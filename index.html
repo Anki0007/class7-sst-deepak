@@ -10298,12 +10298,10 @@ function renderMonths(year) {
         function openNotice(rows,options={}){
             if(!hasTrackerAccess()||(popupSeenThisTab()&&!options.force))return;
             closeNotice();
-            const sortedNoticeRows=rows.slice().sort((a,b)=>uploadTime(b.row[12])-uploadTime(a.row[12]));
-            const allPopupCovers=[...new Set(sortedNoticeRows.flatMap(item=>rowImages(item.row[13]).covers))];
-            const cards=sortedNoticeRows.map(item=>{
+            const cards=rows.slice().sort((a,b)=>uploadTime(b.row[12])-uploadTime(a.row[12])).map(item=>{
                 const r=item.row,subjectCell=window.parseHomeworkLabel(r[0],'Subject'),sub=(subjectCell.custom?subjectCell.label:subjectCell.value)||'Other',type=String(r[8]||'').trim(),f=family(sub);
                 const chapterSections=window.parseHomeworkSections(r[1],'Chapter','chapterNumber'),titleSections=window.parseHomeworkSections(r[2],'','chapterName'),pageSections=window.parseHomeworkSections(r[3],'Page No.','page'),topicSections=window.parseHomeworkSections(r[4],'Topic','topic');
-                const firstChNum=chapterSections[0]?.lines[0]||'',firstTitle=titleSections[0]?.lines[0]||'',date=uploadDate(r[12]),images=rowImages(r[13]),image=images.main||'',coverImages=allPopupCovers,bgImage=coverImages[0]||'';
+                const firstChNum=chapterSections[0]?.lines[0]||'',firstTitle=titleSections[0]?.lines[0]||'',date=uploadDate(r[12]),images=rowImages(r[13]),image=images.main||'',coverImages=images.covers,bgImage=images.bg||'';
                 const subject=f==='sst'?'SST':f==='math'?'Maths':f==='science'?'Science':f==='english'?'English':sub;
                 const hasSubject=Boolean(sub&&String(sub).toLowerCase()!=='other'),tagChapter=[firstChNum?`Chapter ${firstChNum}`:'',firstTitle].filter(Boolean).join(': ');
                 const tags=window.getChapterTopicTags(hasSubject?subject:'',tagChapter);
