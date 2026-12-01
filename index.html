@@ -438,7 +438,7 @@
             height: 100px;
             justify-self: center;
             align-self: start;
-            margin: 44px 0 4px;
+            margin: 12px 0 4px;
         }
         #subject-orbs-container .subject-topic-tags {
             position: absolute;
@@ -4579,6 +4579,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 const modal = window.homeworkYouTubeModal;
                 if (!modal) return;
                 const returnToPicker = modal.returnToPicker && Array.isArray(modal.variants) && modal.variants.length > 1 && modal.playButton?.isConnected;
+                modal.cancelYouTubeHandoff?.(false);
                 window.homeworkYouTubeModal = null;
                 modal.closed = true;
                 document.removeEventListener('keydown', modal.onKeyDown);
@@ -4671,7 +4672,10 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     window.homeworkYouTubeModal.returnToPicker = false;
                     window.closeHomeworkYouTubePlayer();
                 }
-                const variantChoices = Array.isArray(variants) ? variants.filter(item => /^[\w-]{11}$/.test(String(item?.videoId || ''))) : [];
+                const variantChoices = Array.isArray(variants)
+                    ? variants.filter(item => /^[\w-]{11}$/.test(String(item?.videoId || '')))
+                        .filter((item, index, all) => all.findIndex(candidate => candidate.videoId === item.videoId) === index)
+                    : [];
                 const hasVariantChoices = variantChoices.length > 1;
                 const slideshow = playButton && playButton.closest('.slideshow-box');
                 const controller = slideshow && slideshow._slideController;
@@ -4698,9 +4702,11 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 const playerWidth = Math.min(594, Math.max(180, Math.floor(window.innerWidth * 0.94) - 22), Math.floor(frameHeightLimit * 16 / 9));
                 const playerHeight = Math.round(playerWidth * 9 / 16);
                 playerHost.style.cssText = `width:min(100%,${playerWidth}px);height:${playerHeight}px;aspect-ratio:16/9;margin:0 auto;overflow:hidden;border-radius:12px;background:#000;box-shadow:0 10px 26px rgba(0,0,0,.32);`;
-                const status = document.createElement('div');
-                status.textContent = 'Starting video…';
-                status.style.cssText = 'margin-top:8px;text-align:center;color:#aeb8c7;font:700 12px sans-serif;';
+                const status = document.createElement('span');
+                status.textContent = 'STARTING VIDEO…';
+                status.setAttribute('role', 'status');
+                status.setAttribute('aria-live', 'polite');
+                status.style.cssText = 'flex:0 1 92px;min-width:0;max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;color:#aeb8c7;font:800 8px/1.1 sans-serif;letter-spacing:.04em;text-transform:uppercase;';
                 const currentVideoName = document.createElement('div');
                 currentVideoName.style.cssText = 'display:flex;align-items:center;gap:8px;min-width:0;margin:6px 0 7px;padding:6px;border:1px solid rgba(148,163,184,.16);border-radius:12px;background:linear-gradient(105deg,rgba(30,41,59,.7),rgba(15,23,42,.4));';
                 const currentVideoThumb = document.createElement('img');
@@ -4746,6 +4752,8 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     overlay, controller, slideshow, player: null, closed: false,
                     variants: variantChoices, rawTitle: rawTitle || videoTitle, playButton,
                     activeVideoId: videoId, playerReady: false, returnToPicker: hasVariantChoices, autoplayNext: true, isVideoPaused: false,
+                    playbackQueue: variantChoices.slice(variantChoices.findIndex(item => item.videoId === videoId) + 1),
+                    deferredVideos: [], deferredVideoIds: new Set(), youtubeHandoffTimer: 0,
                     setVideoPaused(paused) {
                         this.isVideoPaused = Boolean(paused);
                         this.isVideoBuffering = false;
@@ -4766,6 +4774,133 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     onKeyDown: event => { if (event.key === 'Escape') window.closeHomeworkYouTubePlayer(); }
                 };
                 window.homeworkYouTubeModal = modal;
+                const autoplayRow = document.createElement('div');
+                autoplayRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:4px;width:100%;min-width:0;margin:0 2px 7px;color:#cbd5e1;font:700 10px/1.2 sans-serif;';
+                const autoplaySwitch = document.createElement('div');
+                autoplaySwitch.className = 'deadbolt-checkbox-box';
+                autoplaySwitch.setAttribute('title', 'AUTO-PLAY NEXT VIDEO');
+                const autoplayToggle = document.createElement('input');
+                autoplayToggle.type = 'checkbox';
+                autoplayToggle.id = 'deadbolt-trigger';
+                autoplayToggle.className = 'deadbolt-input';
+                autoplayToggle.checked = true;
+                autoplayToggle.setAttribute('aria-label', 'AUTO-PLAY NEXT VIDEO');
+                const autoplayLabel = document.createElement('label');
+                autoplayLabel.htmlFor = autoplayToggle.id;
+                autoplayLabel.className = 'deadbolt-autoplay-label';
+                autoplayLabel.textContent = 'AUTO-PLAY NEXT VIDEO';
+                autoplayLabel.style.cssText = 'flex:0 1 118px;max-width:118px;overflow:hidden;text-overflow:ellipsis;';
+                const updateAutoplayLabel = () => {
+                    modal.autoplayNext = autoplayToggle.checked;
+                    autoplayLabel.classList.toggle('is-autoplay-on', modal.autoplayNext);
+                    autoplayLabel.classList.toggle('is-autoplay-off', !modal.autoplayNext);
+                    autoplayLabel.title = 'AUTO-PLAY NEXT VIDEO: ' + (modal.autoplayNext ? 'ON' : 'OFF');
+                };
+                autoplayToggle.addEventListener('change', updateAutoplayLabel);
+                const autoplayFrame = document.createElement('label');
+                autoplayFrame.className = 'deadbolt-frame';
+                autoplayFrame.htmlFor = autoplayToggle.id;
+                const boltReceiver = document.createElement('div');
+                boltReceiver.className = 'bolt-receiver';
+                const boltBar = document.createElement('div');
+                boltBar.className = 'bolt-bar';
+                const boltRivet = document.createElement('div');
+                boltRivet.className = 'bolt-rivet';
+                boltBar.appendChild(boltRivet);
+                const statusDrum = document.createElement('div');
+                statusDrum.className = 'status-drum';
+                autoplayFrame.append(boltReceiver, boltBar, statusDrum);
+                autoplaySwitch.append(autoplayToggle, autoplayFrame);
+                modal.autoplayIndicator = autoplaySwitch;
+                modal.autoplayLabel = autoplayLabel;
+                updateAutoplayLabel();
+                autoplayRow.append(autoplaySwitch, autoplayLabel, status);
+
+                const youtubeHandoffRow = document.createElement('div');
+                youtubeHandoffRow.style.cssText = 'display:none;align-items:center;gap:5px;width:100%;min-width:0;margin:0 2px 7px;color:#fff;font:800 8px/1 sans-serif;';
+                const youtubeLogo = document.createElement('span');
+                youtubeLogo.setAttribute('aria-label', 'YouTube');
+                youtubeLogo.style.cssText = 'display:grid;place-items:center;flex:0 0 24px;width:24px;height:17px;border-radius:5px;background:#ff0033;color:#fff;font:900 10px/1 sans-serif;';
+                youtubeLogo.innerHTML = '<svg viewBox="0 0 24 17" width="18" height="13" aria-hidden="true"><path fill="#fff" d="M9 4.2v8.6l7-4.3z"/></svg>';
+                const youtubeHandoffLabel = document.createElement('span');
+                youtubeHandoffLabel.style.cssText = 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff;font:900 8px/1 sans-serif;letter-spacing:.02em;';
+                const openYouTubeNow = document.createElement('button');
+                openYouTubeNow.type = 'button';
+                openYouTubeNow.textContent = 'OPEN NOW';
+                openYouTubeNow.style.cssText = 'flex:0 0 auto;padding:5px 6px;border:1px solid rgba(255,0,51,.58);border-radius:7px;background:rgba(255,0,51,.16);color:#fff;font:900 7px/1 sans-serif;';
+                const cancelYouTubeOpen = document.createElement('button');
+                cancelYouTubeOpen.type = 'button';
+                cancelYouTubeOpen.textContent = 'CANCEL';
+                cancelYouTubeOpen.style.cssText = 'flex:0 0 auto;padding:5px 6px;border:1px solid rgba(148,163,184,.32);border-radius:7px;background:rgba(15,23,42,.8);color:#cbd5e1;font:900 7px/1 sans-serif;';
+                youtubeHandoffRow.append(youtubeLogo, youtubeHandoffLabel, openYouTubeNow, cancelYouTubeOpen);
+                let youtubeHandoffVideoId = '';
+                modal.cancelYouTubeHandoff = (resetStatus = true) => {
+                    if (modal.youtubeHandoffTimer) window.clearInterval(modal.youtubeHandoffTimer);
+                    modal.youtubeHandoffTimer = 0;
+                    youtubeHandoffRow.style.display = 'none';
+                    autoplayRow.style.display = 'flex';
+                    status.style.display = '';
+                    if (resetStatus) {
+                        modal.setVideoPaused(false);
+                        modal.setVideoBuffering(false);
+                        status.textContent = '';
+                    }
+                };
+                modal.navigateToYouTube = () => {
+                    const targetId = String(youtubeHandoffVideoId || modal.activeVideoId || '');
+                    if (!/^[\w-]{11}$/.test(targetId)) return;
+                    if (modal.youtubeHandoffTimer) window.clearInterval(modal.youtubeHandoffTimer);
+                    modal.youtubeHandoffTimer = 0;
+                    const targetUrl = 'https://www.youtube.com/watch?v=' + targetId;
+                    if (typeof window.location.assign === 'function') window.location.assign(targetUrl);
+                    else window.location.href = targetUrl;
+                };
+                modal.startYouTubeHandoff = item => {
+                    const targetId = String(item?.videoId || modal.activeVideoId || '');
+                    if (!/^[\w-]{11}$/.test(targetId) || modal.closed) return;
+                    modal.cancelYouTubeHandoff(false);
+                    youtubeHandoffVideoId = targetId;
+                    status.textContent = '';
+                    autoplayRow.style.display = 'none';
+                    youtubeHandoffRow.style.display = 'flex';
+                    let secondsRemaining = 5;
+                    youtubeHandoffLabel.textContent = 'OPENING IN YOUTUBE · ' + secondsRemaining + 'S';
+                    modal.youtubeHandoffTimer = window.setInterval(() => {
+                        secondsRemaining -= 1;
+                        if (secondsRemaining <= 0) {
+                            modal.navigateToYouTube();
+                            return;
+                        }
+                        youtubeHandoffLabel.textContent = 'OPENING IN YOUTUBE · ' + secondsRemaining + 'S';
+                    }, 1000);
+                };
+                openYouTubeNow.addEventListener('click', () => modal.navigateToYouTube());
+                cancelYouTubeOpen.addEventListener('click', () => modal.cancelYouTubeHandoff());
+                modal.setCurrentVideo = item => {
+                    if (!item?.videoId) return;
+                    modal.activeVideoId = item.videoId;
+                    const labelText = item.label || variantName(item.videoId);
+                    currentVideoLabel.textContent = labelText;
+                    currentVideoThumb.src = 'https://i.ytimg.com/vi/' + item.videoId + '/mqdefault.jpg';
+                    currentVideoThumb.alt = 'Thumbnail for ' + labelText;
+                    openOnYouTube.href = 'https://www.youtube.com/watch?v=' + item.videoId;
+                };
+                modal.handleUnplayableVideo = ({ canContinue = true } = {}) => {
+                    const failedVideo = variantChoices.find(item => item.videoId === modal.activeVideoId) || {
+                        videoId: modal.activeVideoId,
+                        label: variantName(modal.activeVideoId)
+                    };
+                    if (!modal.deferredVideoIds.has(failedVideo.videoId)) {
+                        modal.deferredVideoIds.add(failedVideo.videoId);
+                        modal.deferredVideos.push(failedVideo);
+                    }
+                    status.textContent = '';
+                    modal.setVideoPaused(false);
+                    if (canContinue && modal.autoplayNext && modal.playNextRelatedVideo?.()) return;
+                    modal.startYouTubeHandoff(failedVideo);
+                };
+                modal.setVideoBuffering(true);
+
 
                 if (hasVariantChoices) {
                     const variantSection = document.createElement('section');
@@ -4782,47 +4917,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     variantStrip.setAttribute('role', 'group');
                     variantStrip.setAttribute('aria-label', 'Choose another related video');
                     variantStrip.style.cssText = 'display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(148,163,184,.45) transparent;-webkit-overflow-scrolling:touch;';
-                    const autoplayRow = document.createElement('div');
-                    autoplayRow.style.cssText = 'display:flex;align-items:center;justify-content:flex-end;gap:5px;margin:0 2px 7px;color:#cbd5e1;font:700 10px/1.2 sans-serif;';
-                    const autoplaySwitch = document.createElement('div');
-                    autoplaySwitch.className = 'deadbolt-checkbox-box';
-                    autoplaySwitch.setAttribute('title', 'Autoplay next video');
-                    const autoplayToggle = document.createElement('input');
-                    autoplayToggle.type = 'checkbox';
-                    autoplayToggle.id = 'deadbolt-trigger';
-                    autoplayToggle.className = 'deadbolt-input';
-                    autoplayToggle.checked = true;
-                    autoplayToggle.setAttribute('aria-label', 'Autoplay next related video');
-                    const autoplayLabel = document.createElement('label');
-                    autoplayLabel.htmlFor = autoplayToggle.id;
-                    autoplayLabel.className = 'deadbolt-autoplay-label';
-                    autoplayLabel.textContent = 'Auto-play next video';
-                    const updateAutoplayLabel = () => {
-                        modal.autoplayNext = autoplayToggle.checked;
-                        autoplayLabel.classList.toggle('is-autoplay-on', modal.autoplayNext);
-                        autoplayLabel.classList.toggle('is-autoplay-off', !modal.autoplayNext);
-                        autoplayLabel.title = `Auto-play next related video: ${modal.autoplayNext ? 'on' : 'off'}`;
-                    };
-                    autoplayToggle.addEventListener('change', updateAutoplayLabel);
-                    const autoplayFrame = document.createElement('label');
-                    autoplayFrame.className = 'deadbolt-frame';
-                    autoplayFrame.htmlFor = autoplayToggle.id;
-                    const boltReceiver = document.createElement('div');
-                    boltReceiver.className = 'bolt-receiver';
-                    const boltBar = document.createElement('div');
-                    boltBar.className = 'bolt-bar';
-                    const boltRivet = document.createElement('div');
-                    boltRivet.className = 'bolt-rivet';
-                    boltBar.appendChild(boltRivet);
-                    const statusDrum = document.createElement('div');
-                    statusDrum.className = 'status-drum';
-                    autoplayFrame.append(boltReceiver, boltBar, statusDrum);
-                    autoplaySwitch.append(autoplayToggle, autoplayFrame);
-                    modal.autoplayIndicator = autoplaySwitch;
-                    modal.autoplayLabel = autoplayLabel;
-                    updateAutoplayLabel();
-                    autoplayRow.append(autoplaySwitch, autoplayLabel);
-                    modal.setVideoBuffering(true);
+
                     const renderVariantChoices = () => {
                         const alternatives = variantChoices.filter(item => item.videoId !== modal.activeVideoId);
                         const hasMoreToScroll = alternatives.length > 6;
@@ -4853,14 +4948,16 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                             label.style.cssText = 'display:-webkit-box;min-height:21px;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;word-break:break-word;color:#e2e8f0;font:750 8px/1.2 sans-serif;';
                             button.append(thumbnailFrame, label);
                             button.addEventListener('click', () => {
-                                modal.activeVideoId = item.videoId;
-                                currentVideoLabel.textContent = labelText;
-                                currentVideoThumb.src = `https://i.ytimg.com/vi/${item.videoId}/mqdefault.jpg`;
-                                currentVideoThumb.alt = `Thumbnail for ${labelText}`;
-                                openOnYouTube.href = 'https://www.youtube.com/watch?v=' + item.videoId;
-                                status.textContent = 'Switching video…';
+                                modal.cancelYouTubeHandoff?.();
+                                const selectedIndex = variantChoices.indexOf(item);
+                                modal.playbackQueue = selectedIndex >= 0 ? variantChoices.slice(selectedIndex + 1) : [];
+                                modal.deferredVideos = [];
+                                modal.deferredVideoIds.clear();
+                                modal.setCurrentVideo(item);
+                                status.textContent = 'SWITCHING VIDEO…';
                                 renderVariantChoices();
                                 if (modal.playerReady && modal.player && typeof modal.player.loadVideoById === 'function') {
+                                    modal.setVideoPaused(false);
                                     modal.setVideoBuffering(true);
                                     modal.player.loadVideoById(item.videoId);
                                 }
@@ -4869,26 +4966,29 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                         });
                     };
                     modal.playNextRelatedVideo = () => {
-                        const currentIndex = variantChoices.findIndex(item => item.videoId === modal.activeVideoId);
-                        const next = currentIndex >= 0 ? variantChoices[currentIndex + 1] : null;
-                        if (!next || !modal.playerReady || !modal.player || typeof modal.player.loadVideoById !== 'function') return false;
-                        modal.activeVideoId = next.videoId;
-                        const labelText = next.label || `Option ${currentIndex + 2}`;
-                        currentVideoLabel.textContent = labelText;
-                        currentVideoThumb.src = `https://i.ytimg.com/vi/${next.videoId}/mqdefault.jpg`;
-                        currentVideoThumb.alt = `Thumbnail for ${labelText}`;
-                        openOnYouTube.href = 'https://www.youtube.com/watch?v=' + next.videoId;
-                        status.textContent = 'Playing next related video…';
-                        renderVariantChoices();
-                        modal.setVideoBuffering(true);
-                        modal.player.loadVideoById(next.videoId);
-                        return true;
+                        while (modal.playbackQueue.length) {
+                            const next = modal.playbackQueue.shift();
+                            if (!next || modal.deferredVideoIds.has(next.videoId)) continue;
+                            if (!modal.playerReady || !modal.player || typeof modal.player.loadVideoById !== 'function') return false;
+                            modal.setCurrentVideo(next);
+                            status.textContent = 'PLAYING NEXT VIDEO…';
+                            renderVariantChoices();
+                            modal.setVideoBuffering(true);
+                            modal.player.loadVideoById(next.videoId);
+                            return true;
+                        }
+                        const deferredVideo = modal.deferredVideos[0];
+                        if (deferredVideo) {
+                            modal.startYouTubeHandoff(deferredVideo);
+                            return true;
+                        }
+                        return false;
                     };
                     renderVariantChoices();
                     variantSection.append(variantSectionHeader, variantStrip);
-                    panel.append(closeButtonWrap, playerHost, currentVideoName, status, autoplayRow, variantSection, openOnYouTube);
+                    panel.append(closeButtonWrap, playerHost, currentVideoName, autoplayRow, youtubeHandoffRow, variantSection);
                 } else {
-                    panel.append(closeButtonWrap, playerHost, currentVideoName, status, openOnYouTube);
+                    panel.append(closeButtonWrap, playerHost, currentVideoName, autoplayRow, youtubeHandoffRow);
                 }
                 overlay.appendChild(panel);
                 document.body.appendChild(overlay);
@@ -4916,24 +5016,22 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                                 if (modal.closed) return;
                                 if (event.data === YT.PlayerState.ENDED) {
                                     modal.setVideoPaused(false);
-                                    if (!modal.autoplayNext || !modal.playNextRelatedVideo?.()) status.textContent = 'Video ended';
+                                    if (!modal.autoplayNext || !modal.playNextRelatedVideo?.()) status.textContent = 'VIDEO ENDED';
                                 }
-                                else if (event.data === YT.PlayerState.PAUSED) { modal.setVideoPaused(true); status.textContent = 'Video paused'; }
+                                else if (event.data === YT.PlayerState.PAUSED) { modal.setVideoPaused(true); status.textContent = 'VIDEO PAUSED'; }
                                 else if (event.data === YT.PlayerState.PLAYING) { modal.setVideoPaused(false); status.textContent = ''; }
-                                else if (event.data === YT.PlayerState.BUFFERING) { modal.setVideoBuffering(true); status.textContent = 'Buffering video…'; }
+                                else if (event.data === YT.PlayerState.BUFFERING) { modal.setVideoBuffering(true); status.textContent = 'BUFFERING VIDEO…'; }
                             },
                             onError: () => {
                                 if (modal.closed) return;
                                 modal.setVideoPaused(false);
-                                status.textContent = 'This video cannot play here. Try opening it on YouTube.';
-                                openOnYouTube.style.display = 'block';
+                                modal.handleUnplayableVideo();
                             }
                         }
                     });
                 }).catch(() => {
                     if (!modal.closed) {
-                        status.textContent = 'Could not load the YouTube player. Try opening it on YouTube.';
-                        openOnYouTube.style.display = 'block';
+                        modal.handleUnplayableVideo({ canContinue: false });
                     }
                 });
             };
@@ -7833,6 +7931,8 @@ window.recoverInterruptedNotesSession = function() {
                         if ((sheetSubj && rawMatch.includes(sheetSubj)) || (resolvedNode && resolvedSheet && resolvedNode === resolvedSheet)) {
                             if (!node.querySelector('.tag-floating-capsule')) {
                                 const pipeTagOffset = 32;
+                                node.style.top = pipeTagOffset + 'px';
+                                node.style.marginBottom = '20px';
                                 node.dataset.pipeTagOffset = String(pipeTagOffset);
 
                                 const resolvedTagSubj = window.resolveSubject ? window.resolveSubject(subj).display : subj;
