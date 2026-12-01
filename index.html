@@ -4723,17 +4723,17 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 handoffPreview.append(handoffPreviewImage, handoffPreviewPlay, handoffPreviewTitle);
                 const startOverButton = document.createElement('button');
                 startOverButton.type = 'button';
-                startOverButton.textContent = 'START OVER';
+                startOverButton.textContent = 'START OVER VIDEO';
                 startOverButton.setAttribute('aria-label', 'Start this video over');
-                startOverButton.style.cssText = 'display:none;position:absolute;top:8px;right:8px;z-index:8;padding:7px 9px;border:1px solid rgba(255,255,255,.45);border-radius:9px;background:rgba(2,6,23,.9);color:#fff;font:900 9px/1 sans-serif;box-shadow:0 3px 12px #0009;touch-action:manipulation;';
-                playerSurface.append(playerHost, handoffPreview, startOverButton);
+                startOverButton.style.cssText = 'display:none;position:relative;flex:0 0 auto;align-self:center;margin-left:auto;min-height:30px;padding:7px 8px;border:1px solid rgba(255,255,255,.72);border-radius:9px;background:linear-gradient(135deg,#0f172a,#1e293b);color:#fff;font:900 9px/1 sans-serif;letter-spacing:.03em;white-space:nowrap;box-shadow:0 0 12px rgba(103,232,249,.24),0 3px 12px #000c;touch-action:manipulation;';
+                playerSurface.append(playerHost, handoffPreview);
                 const status = document.createElement('span');
                 status.textContent = 'STARTING VIDEO…';
                 status.setAttribute('role', 'status');
                 status.setAttribute('aria-live', 'polite');
                 status.style.cssText = 'position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;';
                 const currentVideoName = document.createElement('div');
-                currentVideoName.style.cssText = 'display:flex;align-items:center;gap:8px;min-width:0;margin:6px 0 7px;padding:6px;border:1px solid rgba(148,163,184,.16);border-radius:12px;background:linear-gradient(105deg,rgba(30,41,59,.7),rgba(15,23,42,.4));';
+                currentVideoName.style.cssText = 'display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap;margin:6px 0 7px;padding:6px;border:1px solid rgba(148,163,184,.16);border-radius:12px;background:linear-gradient(105deg,rgba(30,41,59,.7),rgba(15,23,42,.4));';
                 const currentVideoThumb = document.createElement('img');
                 currentVideoThumb.src = `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`;
                 currentVideoThumb.alt = '';
@@ -4752,7 +4752,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 currentVideoLabel.textContent = variantName(videoId);
                 currentVideoThumb.alt = `Thumbnail for ${currentVideoLabel.textContent}`;
                 currentVideoDetails.append(currentVideoCaption, currentVideoLabel);
-                currentVideoName.append(currentVideoThumb, currentVideoDetails);
+                currentVideoName.append(currentVideoThumb, currentVideoDetails, startOverButton);
                 const openOnYouTube = document.createElement('a');
                 openOnYouTube.href = 'https://www.youtube.com/watch?v=' + videoId;
                 openOnYouTube.target = '_blank';
@@ -4890,7 +4890,6 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     modal.refreshAutoplayText?.();
                 };
                 modal.refreshAutoplayText();
-
                 const youtubeHandoffRow = document.createElement('div');
                 youtubeHandoffRow.style.cssText = 'display:none;align-items:center;gap:4px;width:100%;min-width:0;margin:0 2px 7px;flex-wrap:wrap;';
                 const youtubeBrandButton = document.createElement('button');
