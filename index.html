@@ -435,7 +435,7 @@
         }
         #subject-orbs-container.syllabus-orb-grid .subject-node {
             width: min(82px, 100%);
-            height: 124px;
+            height: 100px;
             justify-self: center;
             align-self: start;
             margin: 44px 0 4px;
@@ -881,8 +881,10 @@
         .pdf-download-title { overflow:hidden; color:var(--loader-accent); font-size:1em; font-weight:900; letter-spacing:.04em; text-align:center; text-overflow:ellipsis; text-transform:uppercase; white-space:nowrap; }
         .pdf-download-progress-head { display:flex; align-items:center; justify-content:space-between; gap:10px; color:#f1f5f9; font-weight:800; }
         .pdf-download-progress-value { color:#fff; font-size:1.08em; font-variant-numeric:tabular-nums; font-weight:900; white-space:nowrap; }
-        .pdf-download-track { height:8px; overflow:hidden; border-radius:99px; background:#27303c; }
-        .pdf-download-fill { width:100%; height:100%; border-radius:inherit; background:var(--loader-accent); transform:scaleX(0); transform-origin:left center; transition:transform .12s linear; }
+        .pdf-download-track { height:12px; overflow:hidden; border:1px solid rgba(255,255,255,.16); border-radius:99px; background:#27303c; box-shadow:inset 0 1px 3px rgba(0,0,0,.65); }
+        .pdf-download-fill { width:100%; height:100%; border-radius:inherit; background:linear-gradient(90deg,#22d3ee,var(--loader-accent)); transform:scaleX(0); transform-origin:left center; transition:transform .12s linear; box-shadow:0 0 8px currentColor; }
+        #pdf-loader .pdf-download-status[data-download-state="registering"] .pdf-download-fill { animation:pdf-register-pulse 1.1s ease-in-out infinite; }
+        @keyframes pdf-register-pulse { 0%,100% { transform:scaleX(.16); } 50% { transform:scaleX(.58); } }
         .pdf-download-details { display:grid; gap:5px; }
         .pdf-download-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; border-top:1px solid rgba(255,255,255,.17); padding-top:5px; color:#e2e8f0; font-weight:700; }
         .pdf-download-row span:last-child { color:#fff; font-variant-numeric:tabular-nums; font-weight:900; text-align:right; white-space:nowrap; }
@@ -1304,7 +1306,7 @@
         </div>
     </div>
     <!-- ============================================================================== -->
-<!-- NAYA: G-Docs Viewer Modal (Full Screen & Download) -->
+<!-- Notes viewer modal (full screen and download) -->
     <div id="gdocs-modal" class="fixed inset-0 z-[10000] bg-black/98 backdrop-blur-xl opacity-0 pointer-events-none transition-all duration-500 flex flex-col hidden">
         <div class="flex justify-between items-center p-4 bg-[#0a0a0f] border-b border-purple-500/30 shadow-[0_0_20px_rgba(168,85,247,0.2)] z-10 relative">
             <div class="flex items-center gap-3">
@@ -1397,7 +1399,16 @@
         @keyframes deadbolt-led-green{0%,100%{opacity:.35;box-shadow:0 0 2px #22c55e}50%{opacity:1;box-shadow:0 0 7px #22c55e}}
         @keyframes deadbolt-led-red{0%,100%{opacity:.3;box-shadow:0 0 2px #ef4444}50%{opacity:1;box-shadow:0 0 7px #ef4444}}
         @keyframes deadbolt-led-yellow{0%,100%{opacity:.35;box-shadow:0 0 2px #ffb700}50%{opacity:1;box-shadow:0 0 7px #ffb700}}
-        @media(prefers-reduced-motion:reduce){.deadbolt-input:checked~.deadbolt-frame .bolt-bar,.deadbolt-input:not(:checked)~.deadbolt-frame .bolt-bar,.deadbolt-input:checked~.deadbolt-frame .status-drum,.deadbolt-input:not(:checked)~.deadbolt-frame .status-drum{animation:none!important}}
+        .deadbolt-autoplay-label{display:inline-flex;align-items:center;gap:5px;min-width:0;max-width:160px;padding:4px 7px;border:1px solid rgba(148,163,184,.24);border-radius:999px;background:rgba(15,23,42,.72);font:800 9px/1.1 sans-serif;letter-spacing:.02em;white-space:nowrap;transition:color .2s ease,border-color .2s ease,box-shadow .2s ease}
+        .deadbolt-autoplay-label::before{content:"";width:6px;height:6px;flex:none;border-radius:50%;background:currentColor;box-shadow:0 0 6px currentColor}
+        .deadbolt-autoplay-label.is-autoplay-on{color:#86efac;border-color:#22c55e88;animation:deadbolt-label-green .45s ease-in-out infinite}
+        .deadbolt-autoplay-label.is-autoplay-off{color:#fca5a5;border-color:#ef444488;animation:deadbolt-label-red .45s ease-in-out infinite}
+        .deadbolt-autoplay-label.is-video-paused{color:#facc15!important;border-color:#facc1588!important;animation:none!important;box-shadow:0 0 6px #facc1544}
+        .deadbolt-autoplay-label.is-video-buffering{color:#facc15!important;border-color:#facc1588!important;animation:deadbolt-label-yellow .45s ease-in-out infinite!important}
+        @keyframes deadbolt-label-green{0%,100%{text-shadow:0 0 2px #22c55e66;box-shadow:0 0 2px #22c55e33}50%{text-shadow:0 0 8px #22c55e;box-shadow:0 0 8px #22c55e66}}
+        @keyframes deadbolt-label-red{0%,100%{text-shadow:0 0 2px #ef444466;box-shadow:0 0 2px #ef444433}50%{text-shadow:0 0 8px #ef4444;box-shadow:0 0 8px #ef444466}}
+        @keyframes deadbolt-label-yellow{0%,100%{text-shadow:0 0 2px #facc1566;box-shadow:0 0 2px #facc1533}50%{text-shadow:0 0 8px #facc15;box-shadow:0 0 8px #facc1566}}
+        @media(prefers-reduced-motion:reduce){.deadbolt-input:checked~.deadbolt-frame .bolt-bar,.deadbolt-input:not(:checked)~.deadbolt-frame .bolt-bar,.deadbolt-input:checked~.deadbolt-frame .status-drum,.deadbolt-input:not(:checked)~.deadbolt-frame .status-drum,.deadbolt-autoplay-label,#pdf-loader .pdf-download-status .pdf-download-fill{animation:none!important}}
         .download-popup-card{box-sizing:border-box;max-height:calc(100dvh - 16px);display:flex;flex-direction:column;overflow:hidden}
         .download-carousel-section{display:flex;flex:0 1 auto;flex-direction:column;align-items:center;min-height:0;margin-top:12px}
         #dl-youtube-carousel{width:min(100%,46.2vh,380px);aspect-ratio:16/9;flex:0 1 auto;min-height:0}
@@ -1499,7 +1510,7 @@
             return name.includes('math') ? 'orange' : name.includes('sst') ? 'pink' : name.includes('english') ? 'blue' : name.includes('science') ? 'green' : 'purple';
         };
         const gdocsInitialLoader = document.getElementById('gdocs-iframe-container');
-        if (gdocsInitialLoader) gdocsInitialLoader.innerHTML = window.studyLoaderMarkup('Connecting to Google Docs…', 'purple', '', 'absolute inset-0 z-0 bg-[#0a0a0f]');
+        if (gdocsInitialLoader) gdocsInitialLoader.innerHTML = window.studyLoaderMarkup('Connecting to Ankit’s Cloud…', 'purple', '', 'absolute inset-0 z-0 bg-[#0a0a0f]');
         const pdfInitialLoader = document.getElementById('pdf-loader');
         if (pdfInitialLoader) pdfInitialLoader.innerHTML = window.studyLoaderMarkup('Preparing PDF…', 'cyan', 'pdf-loader-text');
     </script>
@@ -2251,7 +2262,7 @@
                 `;
             });
             
-            // ================= G-SHEET LIVE SYNC ENGINE =================
+            // ================= LIVE HOMEWORK SYNC ENGINE =================
             window.parseCSVData = function(csvText) {
                 const arr = []; let quote = false; let row = 0, col = 0;
                 for (let c = 0; c < csvText.length; c++) {
@@ -2270,7 +2281,7 @@
 
 	    window.extractDriveId = function(url) {
                 if(!url) return null;
-                // NAYA FIX: G-Docs aur G-Drive ka clash roka (Ab docs ko PDF nahi manega)
+                // Keep notes links separate from downloadable PDF links.
                 if(url.includes('docs.google.com/document')) return null;
                 let match = url.match(/\/d\/([a-zA-Z0-9_-]+)/);
                 return match ? match[1] : null;
@@ -2451,32 +2462,44 @@
             };
 
             window.activityId = function() { return (window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)).replace(/-/g, ''); };
-window.startSpyTracker = async function(subj, chap) {
+window.cancelPendingStudySessionStart = function() { window._studySessionStartToken = window.activityId(); };
+window.startSpyTracker = async function(subj, chap, requestToken) {
+    const startToken = requestToken || window.activityId();
+    window._studySessionStartToken = startToken;
     if (window.studySession && window.studySession.active) await window.stopSpyTracker();
+    if (window._studySessionStartToken !== startToken) return false;
     if (!window.studentName || window.studentName === 'Admin' || window.isAdmin) { window.studySession = { active: false }; return true; }
     const now = Date.now();
-            const notesMeta = window.lookupHomeworkChapterMeta ? window.lookupHomeworkChapterMeta(subj, chap) : {};
+    const notesMeta = window.lookupHomeworkChapterMeta ? window.lookupHomeworkChapterMeta(subj, chap) : {};
     const pendingButton = window._pendingHomeworkButton && now - window._pendingHomeworkButton.timestamp < 30000 && window.historyNameKey(window._pendingHomeworkButton.subject) === window.historyNameKey(subj) ? window._pendingHomeworkButton : null;
     const record = { id: window.activityId(), kind: 'notes_session', student: window.studentName, subject: window.cleanTrackerMetadata(subj), chapterNumber: notesMeta.chapterNumber || pendingButton?.chapterNumber || '', chapterName: notesMeta.chapterName || window.cleanTrackerMetadata(chap, 'chapterName') || pendingButton?.chapterName || '', pageNumber: pendingButton?.pageNumber || '', topic: notesMeta.topic || pendingButton?.topic || '', buttonName: pendingButton?.buttonName || 'Notes', buttonSource: pendingButton?.buttonSource || 'GDocs_Link', fileSize: pendingButton?.fileSize || '', timestamp: now, updatedAt: now, startedAt: now, lastSeenAt: now, endedAt: null, duration: 0 };
     window._pendingHomeworkButton = null;
-    window.studySession = { active: false, activity: record };
-    localStorage.setItem('tracker_active_notes_session', JSON.stringify(record));
     const saved = await window.recordActivity?.(record, { requireCloud: true });
     if (!saved) {
-        localStorage.removeItem('tracker_active_notes_session');
-        window.studySession = { active: false };
+        if (window._studySessionStartToken === startToken) window.studySession = { active: false };
         return false;
     }
-    window.studySession.active = true;
+    if (window._studySessionStartToken !== startToken) {
+        const endedAt = Date.now();
+        Object.assign(record, { updatedAt: endedAt, lastSeenAt: endedAt, endedAt, duration: Math.max(0, endedAt - record.startedAt) });
+        await window.recordActivity?.(record, { requireCloud: true, keepalive: true });
+        try {
+            const pending = JSON.parse(sessionStorage.getItem('tracker_active_notes_session') || 'null');
+            if (pending?.id === record.id) sessionStorage.removeItem('tracker_active_notes_session');
+        } catch {}
+        return false;
+    }
+    window.studySession = { active: true, activity: record };
+    try { sessionStorage.setItem('tracker_active_notes_session', JSON.stringify(record)); } catch {}
     window.studySession.timer = setInterval(function() {
         const active = window.studySession;
         if (!active || !active.active) return;
         const tick = Date.now();
         Object.assign(active.activity, { updatedAt: tick, lastSeenAt: tick, duration: tick - active.activity.startedAt });
-        localStorage.setItem('tracker_active_notes_session', JSON.stringify(active.activity));
-        window.rememberActivity?.(active.activity);
+        try { sessionStorage.setItem('tracker_active_notes_session', JSON.stringify(active.activity)); } catch {}
+        window.recordActivity?.(active.activity);
     }, 30000);
-    return true;
+    return record.id;
 };
 window.stopSpyTracker = function(isBeacon) {
     const session = window.studySession;
@@ -2485,10 +2508,11 @@ window.stopSpyTracker = function(isBeacon) {
     clearInterval(session.timer);
     session.active = false;
     Object.assign(session.activity, { updatedAt: endedAt, lastSeenAt: endedAt, endedAt: endedAt, duration: endedAt - session.activity.startedAt });
-    localStorage.removeItem('tracker_active_notes_session');
-    window.recordActivity && window.recordActivity(session.activity, { immediate: true, keepalive: Boolean(isBeacon) });
+    try { sessionStorage.removeItem('tracker_active_notes_session'); } catch {}
+    return window.recordActivity && window.recordActivity(session.activity, { requireCloud: true, keepalive: Boolean(isBeacon) });
 };
 window.addEventListener('pagehide', () => {
+    window.cancelPendingStudySessionStart?.();
     if (window.studySession?.active) window.stopSpyTracker(true);
 });
 document.addEventListener('visibilitychange', function() { window.SceneActivity && window.SceneActivity.scheduleRefresh(); });
@@ -2565,12 +2589,23 @@ window.updateNativeChapterTitleMarquee = function(modal, prefix) {
 
 // ================= NAYA: PRO NATIVE NOTES READER (NO IFRAME, NO HANG, ZOOM FIXED) =================
 window.openGDocsModal = async function(title, size, srcUrl, drivePdfUrl, subjectName) {
-                const trackingReady = await window.startSpyTracker(subjectName || 'Unknown', title);
-                if (!trackingReady) return;
+                const openRequestId = (window._gdocsOpenRequestId || 0) + 1;
+                window._gdocsOpenRequestId = openRequestId;
+                const studyRequestToken = window.activityId();
+                const requestModal = document.getElementById('gdocs-modal');
+                const requestContainer = document.getElementById('gdocs-iframe-container');
+                if (requestContainer) requestContainer.innerHTML = window.studyLoaderMarkup('Sending request to Ankit’s Cloud…', window.studyLoaderToneForSubject(subjectName), '', 'absolute inset-0 z-0 bg-[#0a0a0f]');
+                requestModal?.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+                const trackingReady = await window.startSpyTracker(subjectName || 'Unknown', title, studyRequestToken);
+                if (openRequestId !== window._gdocsOpenRequestId) return;
+                if (!trackingReady) {
+                    if (requestContainer) requestContainer.innerHTML = window.studyLoaderMarkup('Ankit’s Cloud could not confirm this session. Check your connection and retry.', 'red', '', 'absolute inset-0 z-0 bg-[#0a0a0f]');
+                    return;
+                }
                 let modal = document.getElementById('gdocs-modal');
                 modal.style.zIndex = "999999"; 
 
-                // NAYA FIX: Agar G-Drive link nahi hai to Header ka Download button hide rahega
+                // Keep the header download button hidden when this item has no PDF link.
                 let hasDriveLink = (drivePdfUrl && drivePdfUrl !== 'null' && drivePdfUrl.trim() !== '');
                 let downloadBtnHtml = hasDriveLink ? '<button id="btn-gdocs-pdf" class="w-7 h-7 rounded-full bg-[#12121a] border border-gray-700 text-purple-400 flex items-center justify-center active:scale-90 transition-all shadow-md group"><i class="fa-solid fa-download text-[11px] "></i></button>' : '';
                 
@@ -2678,7 +2713,7 @@ window.openGDocsModal = async function(title, size, srcUrl, drivePdfUrl, subject
                         }
                         #native-notes-content a { word-break: break-all !important; }
                     </style>
-                    <div id="notes-loader" class="absolute inset-0 z-0 bg-[#0a0a0f] flex items-center justify-center overflow-hidden">${window.studyLoaderMarkup('Loading notes from Google Docs…', window.studyLoaderToneForSubject(subjectName))}</div>
+                    <div id="notes-loader" class="absolute inset-0 z-0 bg-[#0a0a0f] flex items-center justify-center overflow-hidden">${window.studyLoaderMarkup('Loading notes from Ankit’s Cloud…', window.studyLoaderToneForSubject(subjectName))}</div>
                     <!-- NAYA FIX: Removed laggy 'transition: zoom' to completely stop CPU overload -->
                     <div id="native-notes-content" class="w-full h-full relative z-10 overflow-y-auto overflow-x-hidden overscroll-contain bg-[#0a0a0f] p-4 sm:p-6 hidden" style="-webkit-overflow-scrolling: touch;">
                     </div>
@@ -3097,6 +3132,8 @@ window.openGDocsModal = async function(title, size, srcUrl, drivePdfUrl, subject
             };
 
             window.closeGDocsModal = function() {
+                window._gdocsOpenRequestId = (window._gdocsOpenRequestId || 0) + 1;
+                window.cancelPendingStudySessionStart?.();
                 let modal = document.getElementById('gdocs-modal');
                 
                 // NAYA: Spy Tracker Stop & History Save
@@ -3403,7 +3440,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                         close.textContent = '×';
                         close.style.cssText = 'width:36px;height:36px;border:1px solid #64748b;border-radius:50%;background:#172033;color:#fff;font-size:24px;line-height:1;touch-action:manipulation';
                         const frame = document.createElement('iframe');
-                        frame.title = 'Google Drive download warning page in browser';
+                        frame.title = 'Ankit’s Cloud download warning page';
                         frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-downloads allow-same-origin');
                         frame.setAttribute('referrerpolicy', 'no-referrer');
                         frame.style.cssText = 'width:100%;height:calc(100% - 48px);flex:1;min-height:0;border:0;background:#fff';
@@ -3513,6 +3550,10 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 operation.progressTimer = null;
                 operation.pendingProgress = null;
                 activePdfOperation = null;
+                if (operation.downloadRequest) {
+                    try { operation.downloadRequest.abort(); } catch (_) {}
+                    operation.downloadRequest = null;
+                }
                 if (operation.renderTask) {
                     try { operation.renderTask.cancel(); } catch (_) {}
                     operation.renderTask = null;
@@ -3543,11 +3584,13 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
             };
             const setPdfDownloadStatus = (loaderText, title, percent, loaded, total, speed) => {
                 if (!loaderText) return;
-                const progressLabel = percent === null ? 'Calculating…' : `${percent}%`;
+                const registering = /sending request/i.test(title);
+                const complete = /download complete/i.test(title);
+                const progressLabel = percent === null ? (registering ? 'Waiting…' : 'Preparing…') : `${percent}%`;
                 const sizeLabel = total > 0
                     ? `${formatPdfBytes(loaded)} / ${formatPdfBytes(total)}`
-                    : `${formatPdfBytes(loaded)} / Calculating…`;
-                const speedLabel = formatPdfSpeed(speed);
+                    : complete ? `${formatPdfBytes(loaded)} downloaded` : `${formatPdfBytes(loaded)} / Calculating…`;
+                const speedLabel = complete ? 'Download complete' : (registering ? 'Ankit’s Cloud confirmation' : formatPdfSpeed(speed));
                 loaderText.classList.add('pdf-download-status');
                 let ui = loaderText._pdfStatusUI;
                 if (!ui || ui.card.parentElement !== loaderText) {
@@ -3564,8 +3607,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     };
                     loaderText._pdfStatusUI = ui;
                 }
-                const complete = /download complete/i.test(title);
-                loaderText.dataset.downloadState = complete ? 'complete' : 'active';
+                loaderText.dataset.downloadState = complete ? 'complete' : registering ? 'registering' : 'active';
                 ui.title.textContent = title;
                 ui.progress.textContent = progressLabel;
                 ui.size.textContent = sizeLabel;
@@ -3575,7 +3617,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 loaderText.setAttribute('aria-label', `${title}. Download progress ${progressLabel}. Downloaded ${sizeLabel}. Download speed ${speedLabel}.`);
             };
             const updatePdfDownloadProgress = (operation, progress) => {
-                if (!isCurrentPdfOperation(operation) || operation.documentReady || operation.passwordUpdate) return;
+                if (!isCurrentPdfOperation(operation) || operation.documentReady || operation.downloadComplete || operation.passwordUpdate) return;
                 const loaded = Math.max(operation.loadedBytes || 0, Number(progress.loaded) || 0);
                 const total = Number(progress.total) || operation.totalBytes || 0;
                 const now = performance.now();
@@ -3601,6 +3643,32 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     setPdfDownloadStatus(loaderText, "Downloading PDF from Ankit's Cloud…", pending.percent, pending.loaded, pending.total, pending.speed);
                 }, 120);
             };
+            const downloadPdfWithProgress = (operation, pdfUrl, loaderText) => new Promise((resolve, reject) => {
+                const request = new XMLHttpRequest();
+                operation.downloadRequest = request;
+                request.open('GET', pdfUrl, true);
+                request.responseType = 'arraybuffer';
+                request.onprogress = event => updatePdfDownloadProgress(operation, event);
+                request.onerror = () => { operation.downloadRequest = null; reject(new Error('PDF download failed. Check your connection.')); };
+                request.onabort = () => { operation.downloadRequest = null; reject(new Error('PDF download was cancelled.')); };
+                request.onload = () => {
+                    if (!isCurrentPdfOperation(operation)) { reject(new Error('PDF download was cancelled.')); return; }
+                    operation.downloadRequest = null;
+                    if (request.status < 200 || request.status >= 300) { reject(new Error(`Server response (${request.status})`)); return; }
+                    if (!(request.response instanceof ArrayBuffer)) { reject(new Error('The file source returned no PDF data.')); return; }
+                    const data = new Uint8Array(request.response);
+                    const loaded = data.byteLength;
+                    operation.downloadComplete = true;
+                    operation.loadedBytes = loaded;
+                    operation.totalBytes = loaded;
+                    if (operation.progressTimer) clearTimeout(operation.progressTimer);
+                    operation.progressTimer = null;
+                    operation.pendingProgress = null;
+                    setPdfDownloadStatus(loaderText, 'Download complete', 100, loaded, loaded, operation.speedBytesPerSecond);
+                    resolve(data);
+                };
+                request.send();
+            });
 
             let activePdfPasswordPromptOperation = null;
             let pdfPasswordViewportFrame = 0;
@@ -3825,12 +3893,29 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 const requestId = ++pdfOpenRequestId;
                 await cancelActivePdfOperation();
                 if (requestId !== pdfOpenRequestId) return;
-                const trackingReady = await window.startSpyTracker(subjectName || 'Unknown', title);
-                if (!trackingReady || requestId !== pdfOpenRequestId) return;
+                const requestModal = document.getElementById('pdf-native-modal');
+                const requestLoader = document.getElementById('pdf-loader');
+                const requestLoaderText = document.getElementById('pdf-loader-text');
+                const requestPageControls = document.getElementById('pdf-page-controls');
+                const requestRotateControls = document.getElementById('pdf-rotate-controls');
+                if (requestPageControls) { requestPageControls.classList.add('hidden'); requestPageControls.style.display = 'none'; }
+                if (requestRotateControls) { requestRotateControls.classList.add('hidden'); requestRotateControls.style.display = 'none'; }
+                if (requestLoader) { requestLoader.style.display = 'flex'; requestLoader.style.opacity = '1'; }
+                if (requestLoaderText) setPdfDownloadStatus(requestLoaderText, 'Sending request to Ankit’s Cloud…', null, 0, 0, 0);
+                requestModal?.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+                const studyRequestToken = window.activityId();
+                const trackingReady = await window.startSpyTracker(subjectName || 'Unknown', title, studyRequestToken);
+                if (requestId !== pdfOpenRequestId) return;
+                if (!trackingReady) {
+                    setPdfDownloadStatus(requestLoaderText, 'Ankit’s Cloud could not confirm this session', null, 0, 0, 0);
+                    const requestVisual = requestLoader?.querySelector('.parachute-loader');
+                    if (requestVisual) { requestVisual.dataset.tone = 'red'; requestVisual.dataset.error = 'true'; }
+                    return;
+                }
                 hidePdfPasswordPrompt();
                 const passwordCacheKey = getPdfPasswordCacheKey(pdfUrl);
                 const operation = {
-                    url: pdfUrl, passwordCacheKey, passwordCandidate: null, documentReady: false, cancelled: false, loadingTask: null, renderTask: null,
+                    url: pdfUrl, passwordCacheKey, passwordCandidate: null, documentReady: false, downloadComplete: false, downloadRequest: null, cancelled: false, loadingTask: null, renderTask: null,
                     loadedBytes: 0, totalBytes: 0, lastSampleBytes: 0,
                     lastProgressAt: performance.now(), speedBytesPerSecond: 0, progressTimer: null, pendingProgress: null,
                     pageSlot: null, pageCanvas: null, pageProxy: null,
@@ -3973,15 +4058,19 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 }, 50);
 
                 try {
-                    const pdfOptions = { url: pdfUrl, rangeChunkSize: 1024 * 1024 };
+                    setPdfDownloadStatus(loaderText, "Downloading PDF from Ankit's Cloud…", null, 0, 0, 0);
+                    const pdfData = await downloadPdfWithProgress(operation, pdfUrl, loaderText);
+                    if (!isCurrentPdfOperation(operation)) return;
+                    const pdfOptions = { data: pdfData };
                     if (pdfPasswordCache.has(passwordCacheKey)) pdfOptions.password = pdfPasswordCache.get(passwordCacheKey);
                     const loadingTask = window['pdfjs-dist/build/pdf'].getDocument(pdfOptions);
                     operation.loadingTask = loadingTask;
-                    loadingTask.onProgress = progress => updatePdfDownloadProgress(operation, progress);
                     loadingTask.onPassword = (updatePassword, reason) => requestPdfPassword(operation, updatePassword, reason);
                     const pdfDoc = await loadingTask.promise;
                     if (!isCurrentPdfOperation(operation)) return;
                     operation.documentReady = true;
+                    const completeBytes = Math.max(operation.loadedBytes || 0, operation.totalBytes || 0);
+                    setPdfDownloadStatus(loaderText, 'Download complete', 100, completeBytes, completeBytes, operation.speedBytesPerSecond);
                     if (operation.progressTimer) clearTimeout(operation.progressTimer);
                     operation.progressTimer = null;
                     operation.pendingProgress = null;
@@ -4123,15 +4212,15 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                             setPdfRotateButtons(true);
                             if (!initial) await animatePageTurn(slot, direction, true);
                             if (initial) {
-                                loader.style.opacity = '0';
                                 pdfLoaderHideTimer = setTimeout(() => {
                                     if (isCurrentPdfOperation(operation)) {
+                                        loader.style.opacity = '0';
                                         loader.style.display = 'none';
                                         if (pageControls) { pageControls.classList.remove('hidden'); pageControls.style.display = 'grid'; }
                                         if (rotateControls) { rotateControls.classList.remove('hidden'); rotateControls.style.display = 'flex'; }
                                     }
                                     pdfLoaderHideTimer = null;
-                                }, 0);
+                                }, 800);
                             }
                         } catch (error) {
                             operation.isRenderingPage = false;
@@ -4181,9 +4270,9 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     loaderText.classList.remove('pdf-download-status');
                     const loadError = String(err && err.message || '');
                     loaderText.textContent = /server response\s*\((?:401|403|404|502)\)/i.test(loadError)
-                        ? 'Google Drive did not return the PDF. Check the file link and sharing access.'
+                        ? 'Ankit’s Cloud did not return the PDF. Check the file link and access.'
                         : /invalid pdf|missing pdf|pdf header|startxref/i.test(loadError)
-                            ? 'The file source did not return valid PDF data. Check the Drive file and try again.'
+                            ? 'The file source did not return valid PDF data. Check the file and try again.'
                             : 'Could not load PDF. Check the file link and connection.';
                     const loaderVisual = loader.querySelector('.parachute-loader');
                     if (loaderVisual) { loaderVisual.dataset.tone = 'red'; loaderVisual.dataset.error = 'true'; }
@@ -4192,6 +4281,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
 
             window.closePdfNativeModal = function() {
                 ++pdfOpenRequestId;
+                window.cancelPendingStudySessionStart?.();
                 let modal = document.getElementById('pdf-native-modal');
                 if (pdfLoaderHideTimer) { clearTimeout(pdfLoaderHideTimer); pdfLoaderHideTimer = null; }
                 if (pdfModalRevealTimer) { clearTimeout(pdfModalRevealTimer); pdfModalRevealTimer = null; }
@@ -4661,12 +4751,16 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                         this.isVideoBuffering = false;
                         this.autoplayIndicator?.classList.toggle('is-video-paused', this.isVideoPaused);
                         this.autoplayIndicator?.classList.remove('is-video-buffering');
+                        this.autoplayLabel?.classList.toggle('is-video-paused', this.isVideoPaused);
+                        this.autoplayLabel?.classList.remove('is-video-buffering');
                     },
                     setVideoBuffering(buffering) {
                         this.isVideoBuffering = Boolean(buffering);
                         this.isVideoPaused = false;
                         this.autoplayIndicator?.classList.remove('is-video-paused');
                         this.autoplayIndicator?.classList.toggle('is-video-buffering', this.isVideoBuffering);
+                        this.autoplayLabel?.classList.remove('is-video-paused');
+                        this.autoplayLabel?.classList.toggle('is-video-buffering', this.isVideoBuffering);
                     },
                     previousBodyOverflow: document.body.style.overflow,
                     onKeyDown: event => { if (event.key === 'Escape') window.closeHomeworkYouTubePlayer(); }
@@ -4699,7 +4793,17 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     autoplayToggle.className = 'deadbolt-input';
                     autoplayToggle.checked = true;
                     autoplayToggle.setAttribute('aria-label', 'Autoplay next related video');
-                    autoplayToggle.addEventListener('change', () => { modal.autoplayNext = autoplayToggle.checked; });
+                    const autoplayLabel = document.createElement('label');
+                    autoplayLabel.htmlFor = autoplayToggle.id;
+                    autoplayLabel.className = 'deadbolt-autoplay-label';
+                    autoplayLabel.textContent = 'Auto-play next video';
+                    const updateAutoplayLabel = () => {
+                        modal.autoplayNext = autoplayToggle.checked;
+                        autoplayLabel.classList.toggle('is-autoplay-on', modal.autoplayNext);
+                        autoplayLabel.classList.toggle('is-autoplay-off', !modal.autoplayNext);
+                        autoplayLabel.title = `Auto-play next related video: ${modal.autoplayNext ? 'on' : 'off'}`;
+                    };
+                    autoplayToggle.addEventListener('change', updateAutoplayLabel);
                     const autoplayFrame = document.createElement('label');
                     autoplayFrame.className = 'deadbolt-frame';
                     autoplayFrame.htmlFor = autoplayToggle.id;
@@ -4715,10 +4819,10 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     autoplayFrame.append(boltReceiver, boltBar, statusDrum);
                     autoplaySwitch.append(autoplayToggle, autoplayFrame);
                     modal.autoplayIndicator = autoplaySwitch;
-                    const autoplayLabel = document.createElement('label');
-                    autoplayLabel.htmlFor = autoplayToggle.id;
-                    autoplayLabel.textContent = 'Autoplay next';
+                    modal.autoplayLabel = autoplayLabel;
+                    updateAutoplayLabel();
                     autoplayRow.append(autoplaySwitch, autoplayLabel);
+                    modal.setVideoBuffering(true);
                     const renderVariantChoices = () => {
                         const alternatives = variantChoices.filter(item => item.videoId !== modal.activeVideoId);
                         const hasMoreToScroll = alternatives.length > 6;
@@ -4756,7 +4860,10 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                                 openOnYouTube.href = 'https://www.youtube.com/watch?v=' + item.videoId;
                                 status.textContent = 'Switching video…';
                                 renderVariantChoices();
-                                if (modal.playerReady && modal.player && typeof modal.player.loadVideoById === 'function') modal.player.loadVideoById(item.videoId);
+                                if (modal.playerReady && modal.player && typeof modal.player.loadVideoById === 'function') {
+                                    modal.setVideoBuffering(true);
+                                    modal.player.loadVideoById(item.videoId);
+                                }
                             });
                             variantStrip.appendChild(button);
                         });
@@ -4773,6 +4880,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                         openOnYouTube.href = 'https://www.youtube.com/watch?v=' + next.videoId;
                         status.textContent = 'Playing next related video…';
                         renderVariantChoices();
+                        modal.setVideoBuffering(true);
                         modal.player.loadVideoById(next.videoId);
                         return true;
                     };
@@ -4816,6 +4924,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                             },
                             onError: () => {
                                 if (modal.closed) return;
+                                modal.setVideoPaused(false);
                                 status.textContent = 'This video cannot play here. Try opening it on YouTube.';
                                 openOnYouTube.style.display = 'block';
                             }
@@ -5816,7 +5925,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                         } catch(err) {
                             console.error('Admin verification request failed:', err);
                             const pageOrigin = location.origin === 'null' ? 'null (local file or opaque origin)' : location.origin;
-                            alert("🔴 Could not reach the admin verification service. Page origin: " + pageOrigin + ". Cloudflare currently allows https://anki0007.github.io; if these differ, open the hosted page or update ALLOWED_ORIGIN in wrangler.jsonc and redeploy the Worker.");
+                            alert("🔴 Ankit’s Cloud admin verification could not be reached. Page origin: " + pageOrigin + ". Allowed origin: https://anki0007.github.io. Open the hosted page or update the service origin setting and redeploy Ankit’s Cloud.");
                         }
                     }
                 } else {
@@ -5871,10 +5980,13 @@ window.recordActivity = async function(record, options = {}) {
             const response = await window.syncActivityBatch([record], { keepalive: Boolean(options.keepalive) });
             if (response.forceLogout && (!response.forceLogoutStudents || response.forceLogoutStudents.some(name => window.historyNameKey(name) === window.historyNameKey(record.student)))) { window.studentLogout?.(true, 'New Update By Ankit, Please Login Again'); return false; }
             const saved = Number(response.saved || 0) > 0;
-            if (!saved) window.discardLocalActivity(record.id);
+            if (saved) window.discardLocalActivity(record.id);
+            else if (!record.endedAt) window.discardLocalActivity(record.id);
+            else window.scheduleActivityRetry?.();
             return saved;
         } catch (error) {
-            window.discardLocalActivity(record.id);
+            if (!record.endedAt) window.discardLocalActivity(record.id);
+            else window.scheduleActivityRetry?.();
             return false;
         }
     }
@@ -5918,8 +6030,8 @@ window.renderCloudflareAdminNotice = function() {
     const banner = node || document.createElement('div');
     banner.id = nodeId;
     banner.className = 'fixed right-3 top-12 z-[100002] max-w-[260px] rounded-xl border border-amber-400/50 bg-[#211809]/95 p-3 text-left text-[10px] text-amber-100 shadow-xl backdrop-blur';
-    banner.innerHTML = '<div class="flex items-start gap-2"><span class="text-amber-300">⚠</span><div><b class="block text-[11px]">Cloudflare sync issue</b><span data-worker-notice-message></span><div class="mt-1 text-[9px] text-amber-200/70">Local records stay on this device and retry when Cloudflare responds.</div></div><button type="button" data-dismiss-worker-notice class="ml-1 text-sm leading-none text-amber-200" aria-label="Dismiss">×</button></div>';
-    banner.querySelector('[data-worker-notice-message]').textContent = issue.message || 'Repeated Worker failures. Check connection or Cloudflare usage limits.';
+    banner.innerHTML = '<div class="flex items-start gap-2"><span class="text-amber-300">⚠</span><div><b class="block text-[11px]">Ankit’s Cloud sync issue</b><span data-worker-notice-message></span><div class="mt-1 text-[9px] text-amber-200/70">Local records stay on this device and retry when Ankit’s Cloud responds.</div></div><button type="button" data-dismiss-worker-notice class="ml-1 text-sm leading-none text-amber-200" aria-label="Dismiss">×</button></div>';
+    banner.querySelector('[data-worker-notice-message]').textContent = issue.message || 'Repeated sync failures. Check the connection or service usage limits.';
     banner.querySelector('[data-dismiss-worker-notice]')?.addEventListener('click', () => { try { localStorage.removeItem(key); } catch {} banner.remove(); });
     if (!node) document.body.appendChild(banner);
 };
@@ -5931,7 +6043,7 @@ window.noteCloudflareWorkerFailure = function(error) {
     const message = String(error?.message || 'Worker request failed');
     const limitSignal = status === 429 || status === 1027 || /(?:error\s*)?1027\b|quota|daily request limit|daily limit|rate limit|too many requests|exceeded.*limit/i.test(message);
     if (!limitSignal && window._workerFailureCount < 3) return;
-    const notice = { at: now, failures: window._workerFailureCount, status, message: status === 1027 || /1027\b/.test(message) ? 'Cloudflare Error 1027: the daily Worker request limit was reached.' : limitSignal ? `Worker returned a limit error${status ? ` (${status})` : ''}.` : `Worker failed ${window._workerFailureCount} times in one minute. This may be a usage limit or a connection issue.` };
+    const notice = { at: now, failures: window._workerFailureCount, status, message: status === 1027 || /1027\b/.test(message) ? 'Ankit’s Cloud error 1027: the daily request limit was reached.' : limitSignal ? `The service returned a limit error${status ? ` (${status})` : ''}.` : `The service failed ${window._workerFailureCount} times in one minute. This may be a usage limit or a connection issue.` };
     try { localStorage.setItem('tracker_cloudflare_worker_notice', JSON.stringify(notice)); } catch {}
     window.renderCloudflareAdminNotice?.();
 };
@@ -5953,7 +6065,7 @@ window.postTrackerJson = async function(action, payload, options = {}) {
     let data;
     try { data = JSON.parse(raw); }
     catch {
-        const error = new Error(/1027\b/.test(raw) ? 'Cloudflare Error 1027: daily Worker request limit reached' : `Worker returned an invalid response (${response.status})`);
+        const error = new Error(/1027\b/.test(raw) ? 'Ankit’s Cloud daily request limit reached' : `The service returned an invalid response (${response.status})`);
         error.status = response.status;
         window.noteCloudflareWorkerFailure(error);
         throw error;
@@ -5976,7 +6088,7 @@ window.currentStudentLoginAt = function() {
     return loginAt;
 };
 window.syncActivityBatch = function(batch, options = {}) {
-    const prior = window._activitySyncChain || Promise.resolve();
+    const prior = options.keepalive ? Promise.resolve() : (window._activitySyncChain || Promise.resolve());
     const task = prior.catch(() => {}).then(async () => {
         if (!navigator.onLine) throw new Error('Internet connection is unavailable');
         if (window.isAdmin) return { success: true, saved: 0 };
@@ -6020,7 +6132,7 @@ window.syncActivityBatch = function(batch, options = {}) {
         if (window._activityRetryTimer && !remaining.length) { clearTimeout(window._activityRetryTimer); window._activityRetryTimer = null; }
         return { success: true, saved, forceLogout: forceLogoutStudents.length > 0, forceLogoutStudents };
     });
-    window._activitySyncChain = task.catch(() => {});
+    if (!options.keepalive) window._activitySyncChain = task.catch(() => {});
     return task;
 };
 window.scheduleActivityRetry = function() {
@@ -6097,15 +6209,22 @@ window.recoverInterruptedNotesSession = function() {
     clearTimeout(window._notesRecoveryTimer);
     const inspect = () => {
         try {
-            const session = JSON.parse(localStorage.getItem('tracker_active_notes_session') || 'null');
+            if (window.studySession?.active) return;
+            let session = JSON.parse(sessionStorage.getItem('tracker_active_notes_session') || 'null');
+            const fromLegacyLocalStorage = !session;
+            if (!session) session = JSON.parse(localStorage.getItem('tracker_active_notes_session') || 'null');
             if (!session || session.endedAt || window.historyNameKey(session.student) !== window.historyNameKey(window.studentName)) return;
             const now = Date.now(), lastSeenAt = Number(session.lastSeenAt || session.startedAt || session.timestamp);
-            if (now - lastSeenAt >= 60000) {
-                Object.assign(session, { endedAt: lastSeenAt, duration: Math.max(0, lastSeenAt - Number(session.startedAt || session.timestamp)), updatedAt: now, recovered: true });
-                localStorage.removeItem('tracker_active_notes_session');
-                window.recordActivity(session, { immediate: true });
+            if (fromLegacyLocalStorage && now - lastSeenAt < 60000) {
+                window._notesRecoveryTimer = setTimeout(inspect, 15000);
                 return;
             }
+            const endedAt = Number.isFinite(lastSeenAt) ? Math.min(now, lastSeenAt) : now;
+            Object.assign(session, { endedAt, duration: Math.max(0, endedAt - Number(session.startedAt || session.timestamp)), updatedAt: now, recovered: true });
+            try { sessionStorage.removeItem('tracker_active_notes_session'); } catch {}
+            try { localStorage.removeItem('tracker_active_notes_session'); } catch {}
+            window.recordActivity(session, { immediate: true });
+            return;
         } catch {}
         window._notesRecoveryTimer = setTimeout(inspect, 15000);
     };
@@ -7012,7 +7131,7 @@ window.recoverInterruptedNotesSession = function() {
                 let homeworkHtml = `
                     <div id="hw-container-${safeID}" class="w-full flex flex-col gap-3 min-h-[200px] relative">
                         <!-- Loading State (Ye tab tak dikhega jab tak API fetch karega) -->
-                        <div id="hw-loader-${safeID}" class="absolute inset-0 flex items-center justify-center bg-[#0a0a0f]/80 rounded-[24px] border border-purple-500/20 backdrop-blur-sm z-10 transition-opacity duration-500">${window.studyLoaderMarkup('Fetching homework from Google Sheets…', window.studyLoaderToneForSubject(subjectName), '', 'parachute-loader--compact')}</div>
+                        <div id="hw-loader-${safeID}" class="absolute inset-0 flex items-center justify-center bg-[#0a0a0f]/80 rounded-[24px] border border-purple-500/20 backdrop-blur-sm z-10 transition-opacity duration-500">${window.studyLoaderMarkup('Fetching homework from Ankit’s Cloud…', window.studyLoaderToneForSubject(subjectName), '', 'parachute-loader--compact')}</div>
                         
                         <!-- Yahan JavaScript se Cards Inject Honge -->
                         <div id="hw-list-${safeID}" class="flex flex-col gap-3 w-full pb-4">
@@ -7465,7 +7584,7 @@ window.recoverInterruptedNotesSession = function() {
 
                 // 🚀 NAYA: "The Holographic Monolith" - Safe & Optimized for Android (No Freezes)
                 const orbHtml = `
-                 <button type="button" aria-label="Open ${safeSubject}" data-subject="${safeSubject}" data-layout-slot="${slotName}" data-ongoing="${isOngoing ? 'true' : 'false'}" class="subject-node relative flex flex-col items-center justify-end w-[82px] h-[124px] cursor-pointer touch-manipulation select-none transition-transform duration-200 active:scale-[0.92] z-10" style="grid-column:${column};grid-row:${row};appearance:none;border:0;padding:0;background:transparent;color:inherit;font:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation">
+                 <button type="button" aria-label="Open ${safeSubject}" data-subject="${safeSubject}" data-layout-slot="${slotName}" data-ongoing="${isOngoing ? 'true' : 'false'}" class="subject-node relative flex flex-col items-center justify-end w-[82px] h-[100px] cursor-pointer touch-manipulation select-none transition-transform duration-200 active:scale-[0.92] z-10" style="grid-column:${column};grid-row:${row};appearance:none;border:0;padding:0;background:transparent;color:inherit;font:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation">
 
                     <!-- 1. Top Hardware Emitter (Center Socket) -->
                     <div class="subject-emitter absolute top-0 w-[55px] h-[8px] bg-[#12121a] rounded-t-[6px] border-t-[2px] border-x border-gray-700/80 z-20 flex justify-center p-[2px] shadow-[0_-3px_15px_rgba(0,0,0,0.6)]" style="border-top-color: ${colorObj.glow.replace('0.6','0.8')}; box-shadow: 0 -4px 12px ${colorObj.glow.replace('0.6', '0.2')};">
@@ -7474,7 +7593,7 @@ window.recoverInterruptedNotesSession = function() {
                     </div>
 
                     <!-- 2. Holographic Projection Field (GPU SAFE - Overflow fixed) -->
-                    <div class="subject-display w-full flex-1 flex flex-col items-center justify-center relative z-10 mt-[7px] mb-[56px] overflow-hidden"
+                    <div class="subject-display w-full flex-1 flex flex-col items-center justify-center relative z-10 mt-[7px] mb-[32px] overflow-hidden"
                          style="background: linear-gradient(to bottom, ${colorObj.glow.replace('0.6','0.15')} 0%, transparent 20%, transparent 80%, ${colorObj.glow.replace('0.6','0.05')} 100%); 
                                 border-left: 1px solid ${colorObj.glow.replace('0.6','0.15')}; 
                                 border-right: 1px solid ${colorObj.glow.replace('0.6','0.15')};">
@@ -7514,14 +7633,12 @@ window.recoverInterruptedNotesSession = function() {
             // Fit each tag to the actual pill dimensions. Try larger type first,
             // then reduce only as needed; long labels wrap instead of clipping.
             const fitSubjectTopicPills = () => {
-                let gridRowHeight = 172;
                 subjectContainer.querySelectorAll('.subject-node').forEach(orb => {
                     const pill = orb.querySelector('.subject-topic-tags');
                     const stage = pill?.querySelector('.subject-topic-tag-flip-stage');
                     const slides = Array.from(stage?.querySelectorAll('.subject-topic-tag-slide') || []);
                     if (!pill || !stage || !slides.length) return;
 
-                    let pillHeight = 28;
                     slides.forEach(slide => {
                         const text = slide.querySelector('.subject-topic-tag-text');
                         if (!text) return;
@@ -7559,21 +7676,15 @@ window.recoverInterruptedNotesSession = function() {
                             }
                             text.style.fontSize = `${best}px`;
                         } else {
-                            // Exceptionally long future labels keep every character visible.
-                            const neededHeight = Math.ceil(text.scrollHeight + 2);
-                            pillHeight = Math.max(pillHeight, neededHeight);
+                            // Keep every tag inside the fixed pill so loading a new label cannot
+                            // resize a subject node or move the connected pipes.
+                            const measuredWidth = Math.max(1, text.scrollWidth);
+                            const measuredHeight = Math.max(1, text.scrollHeight);
+                            const fitScale = Math.min(1, maxTextWidth / measuredWidth, maxTextHeight / measuredHeight) * .96;
+                            best = Math.max(1, low * fitScale);
                         }
                         text.style.fontSize = `${best}px`;
                     });
-
-                    if (pillHeight > 28) {
-                        pill.style.height = `${pillHeight}px`;
-                        const nodeHeight = 96 + pillHeight;
-                        orb.style.height = `${nodeHeight}px`;
-                        const display = orb.querySelector('.subject-display');
-                        if (display) display.style.marginBottom = `${nodeHeight - 68}px`;
-                        gridRowHeight = Math.max(gridRowHeight, 144 + pillHeight);
-                    }
 
                     if (slides.length > 1 && window.SceneActivity?.setVisibleInterval) {
                         let activeTagIndex = 0;
@@ -7590,7 +7701,6 @@ window.recoverInterruptedNotesSession = function() {
                         }, 2800);
                     }
                 });
-                subjectContainer.style.gridAutoRows = `${gridRowHeight}px`;
             };
             let topicFitFrame = 0;
             const scheduleSubjectTopicFit = () => {
@@ -9306,7 +9416,7 @@ function renderMonths(year) {
             drawWings();
         }, 150));
 
-        // Backup redraw path: repaint when the G-Sheet tag is inserted or the tracker layout resizes.
+        // Backup redraw path: repaint when a sheet tag is inserted or the tracker layout resizes.
         const pipeSubjectContainer = document.getElementById('subject-orbs-container');
         if (pipeSubjectContainer && !window._pipeLayoutObserver) {
             window._pipeLayoutObserver = new MutationObserver(() => {
@@ -9435,7 +9545,7 @@ function renderMonths(year) {
         window.adminLogout = async function() {
             if (!confirm('Logout Admin session?')) return;
             const token = localStorage.getItem('admin_token') || '';
-            try { if (token) await window.adminWorkerRequest('admin_logout', { token }); } catch (error) { console.warn('Admin logout could not reach Cloudflare:', error.message); }
+            try { if (token) await window.adminWorkerRequest('admin_logout', { token }); } catch (error) { console.warn('Ankit’s Cloud could not complete admin logout:', error.message); }
             localStorage.removeItem('admin_token');
             window.isAdmin = false;
             window.stopAdminSessionMonitor?.();
@@ -9578,7 +9688,7 @@ function renderMonths(year) {
             if (!window.isAdmin) return;
             const label = target.all ? (target.kind ? `all ${target.kind.replace('_', ' ')} records` : 'all student history')
                 : target.student ? `${target.student}'s ${target.kind ? target.kind.replace('_', ' ') + ' ' : ''}history` : 'this history record';
-            if (!confirm(`Delete ${label} from Cloudflare? This cannot be undone.`)) return;
+            if (!confirm(`Delete ${label} from Ankit’s Cloud? This cannot be undone.`)) return;
             try {
                 const result = await window.adminWorkerRequest('delete_student_events', target);
                 alert(`${Number(result.deleted || 0)} cloud record(s) deleted.`);
@@ -9635,10 +9745,10 @@ function renderMonths(year) {
                 ? `${category === 'activity' ? '<button type="button" data-force-logout-all class="rounded-lg border border-orange-500/40 px-3 py-2 text-[10px] font-bold text-orange-200">Force logout all students</button>' : ''}<button type="button" data-delete-scope class="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-[10px] font-bold text-red-300">Delete this section</button><button type="button" data-delete-all class="rounded-lg border border-red-500/40 px-3 py-2 text-[10px] font-bold text-red-300">Delete all history</button>`
                 : `<button type="button" data-hide-scope class="rounded-lg border border-white/15 px-3 py-2 text-[10px] font-bold text-gray-300">Clear this section</button>`;
             const heading = window.isAdmin ? 'Student history' : 'My history';
-            document.body.insertAdjacentHTML('beforeend', `<div id="student-events-modal" class="fixed inset-0 z-[100001] flex items-center justify-center bg-black/80 p-3" role="dialog" aria-modal="true"><section class="flex max-h-[88vh] w-[min(94vw,620px)] flex-col rounded-2xl border border-gray-700 bg-[#0a0a0f] p-4"><header class="mb-3 border-b border-gray-800 pb-3"><div class="flex items-start justify-between gap-3"><div class="min-w-0"><h2 class="text-sm font-black uppercase tracking-widest text-white">${heading} · ${config.title}</h2><p class="mt-1 break-words text-[10px] text-gray-400">${subject ? `Subject: ${subject} · ` : ''}${window.isAdmin ? 'Student names and admin controls enabled' : 'Only your records are shown'}</p><p data-events-status class="mt-1 text-[10px] text-cyan-300">Contacting Cloudflare…</p></div><button type="button" data-close-events class="h-8 w-8 shrink-0 rounded-full border border-white/10 text-white" aria-label="Close">×</button></div><div class="mt-3 flex flex-wrap gap-2"><button type="button" data-history-back class="rounded-lg border border-white/15 px-3 py-2 text-[10px] font-bold text-gray-200">‹ History sections</button>${adminControls}</div></header><div data-events-content class="min-h-0 flex-1 overflow-y-auto pr-1"></div></section></div>`);
+            document.body.insertAdjacentHTML('beforeend', `<div id="student-events-modal" class="fixed inset-0 z-[100001] flex items-center justify-center bg-black/80 p-3" role="dialog" aria-modal="true"><section class="flex max-h-[88vh] w-[min(94vw,620px)] flex-col rounded-2xl border border-gray-700 bg-[#0a0a0f] p-4"><header class="mb-3 border-b border-gray-800 pb-3"><div class="flex items-start justify-between gap-3"><div class="min-w-0"><h2 class="text-sm font-black uppercase tracking-widest text-white">${heading} · ${config.title}</h2><p class="mt-1 break-words text-[10px] text-gray-400">${subject ? `Subject: ${subject} · ` : ''}${window.isAdmin ? 'Student names and admin controls enabled' : 'Only your records are shown'}</p><p data-events-status class="mt-1 text-[10px] text-cyan-300">Contacting Ankit’s Cloud…</p></div><button type="button" data-close-events class="h-8 w-8 shrink-0 rounded-full border border-white/10 text-white" aria-label="Close">×</button></div><div class="mt-3 flex flex-wrap gap-2"><button type="button" data-history-back class="rounded-lg border border-white/15 px-3 py-2 text-[10px] font-bold text-gray-200">‹ History sections</button>${adminControls}</div></header><div data-events-content class="min-h-0 flex-1 overflow-y-auto pr-1"></div></section></div>`);
             const root = document.getElementById('student-events-modal');
             const loaderTone = category === 'notes' ? 'purple' : category === 'downloads' ? 'cyan' : 'yellow';
-            const loaderMessage = category === 'notes' ? 'Loading notes history…' : category === 'downloads' ? 'Loading download history…' : 'Syncing activity history with Cloudflare…';
+            const loaderMessage = category === 'notes' ? 'Loading notes history…' : category === 'downloads' ? 'Loading download history…' : 'Syncing activity history with Ankit’s Cloud…';
             root.querySelector('[data-events-content]').innerHTML = window.studyLoaderMarkup(loaderMessage, loaderTone);
             const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
             const fmtDate = value => window.formatTrackerDateTime(value);

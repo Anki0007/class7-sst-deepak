@@ -1,5 +1,6 @@
 const JSON_HEADERS = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
 const ACTIVITY_TTL_SECONDS = 48 * 60 * 60;
+const NOTES_SESSION_STALE_MS = 2 * 60 * 1000;
 
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS, ...headers } });
@@ -392,10 +393,10 @@ export default {
         if (method !== "GET") return json({ error: "Use GET" }, 405, cors);
         const raw = url.searchParams.get("url");
         let doc;
-        try { doc = new URL(raw); } catch { return json({ error: "Valid Google Docs URL required" }, 400, cors); }
-        if (doc.protocol !== "https:" || doc.hostname !== "docs.google.com" || !/^\/document\//.test(doc.pathname)) return json({ error: "Only Google Docs document URLs are allowed" }, 403, cors);
+        try { doc = new URL(raw); } catch { return json({ error: "Valid notes document link required" }, 400, cors); }
+        if (doc.protocol !== "https:" || doc.hostname !== "docs.google.com" || !/^\/document\//.test(doc.pathname)) return json({ error: "Only supported notes document links are allowed" }, 403, cors);
         const upstream = await fetch(doc.toString(), { redirect: "follow", headers: { "Accept": "text/html" } });
-        if (!upstream.ok || !upstream.headers.get("content-type")?.includes("text/html")) return json({ error: "Could not fetch Google Docs HTML" }, 502, cors);
+        if (!upstream.ok || !upstream.headers.get("content-type")?.includes("text/html")) return json({ error: "Could not fetch the notes document" }, 502, cors);
         const finalUrl = new URL(upstream.url);
         if (finalUrl.hostname !== "docs.google.com" && finalUrl.hostname !== "drive.google.com") return json({ error: "Unexpected upstream redirect" }, 502, cors);
         let html = await upstream.text();
@@ -614,7 +615,20 @@ export class AdminSessionLock {
         const expiredDeleted = deletedRows.filter(([key, timestamp]) => Number(timestamp) < now - ACTIVITY_TTL_SECONDS * 1000).map(([key]) => key);
         if (expiredDeleted.length) await this.state.storage.delete(expiredDeleted);
         const deletedIds = cutoffDeleted.map(([key]) => key.slice("deleted:".length));
-        const records = [...current.values()].filter(row => (body.admin || nameKey(row.student) === owner) && (body.admin || !hidden.has(row.id)));
+        const records = [...current.values()]
+          .filter(row => (body.admin || nameKey(row.student) === owner) && (body.admin || !hidden.has(row.id)))
+          .map(row => {
+            if (row.kind !== "notes_session" || row.endedAt) return row;
+            const lastSeenAt = Number(row.lastSeenAt || row.updatedAt || row.timestamp);
+            if (!Number.isFinite(lastSeenAt) || now - lastSeenAt < NOTES_SESSION_STALE_MS) return row;
+            return {
+              ...row,
+              endedAt: lastSeenAt,
+              duration: Math.max(0, lastSeenAt - Number(row.startedAt || row.timestamp)),
+              updatedAt: now,
+              recovered: true
+            };
+          });
         records.sort((a, b) => Number(b.timestamp) - Number(a.timestamp));
         return json({ records, hiddenIds: body.admin ? [] : hiddenIds, deletedIds: body.admin ? [] : deletedIds, refreshedAt: now });
       }
