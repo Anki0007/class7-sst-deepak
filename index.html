@@ -29,9 +29,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+    <link rel="preconnect" href="https://docs.google.com" crossorigin>
     <script defer src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+    <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" onload="this.onload=null;this.rel='stylesheet'">
     
     <script>
         window.tailwind = window.tailwind || {};
@@ -10397,23 +10398,24 @@ function renderMonths(year) {
         }
         function startNoticeImageCycle(stack){
             let items=[];try{items=JSON.parse(stack.dataset.previewItems||'[]');}catch{}if(!items.length)return;
-            const card=stack.closest('.notice-card');let active=stack.querySelector('.is-preview-active'),idle=stack.querySelector('.is-preview-idle'),current=Math.max(0,items.findIndex(item=>item.url===active?.getAttribute('src'))),busy=false;const failed=new Set();
+            const card=stack.closest('.notice-card');let active=stack.querySelector('.is-preview-active'),idle=stack.querySelector('.is-preview-idle'),current=Math.max(0,items.findIndex(item=>item.url===active?.getAttribute('src'))),busy=false;const failed=new Set();let previewSized=false;
+            const previewVisible=()=>{if(document.hidden)return false;const r=stack.getBoundingClientRect(),list=stack.closest('.notice-list'),clip=list?.getBoundingClientRect(),top=Math.max(0,clip?.top??0),bottom=Math.min(window.innerHeight,clip?.bottom??window.innerHeight);return r.width>0&&r.height>0&&r.bottom>top&&r.top<bottom&&r.right>0&&r.left<window.innerWidth;};
             const disable=()=>{stack.remove();if(card)card.style.gridTemplateColumns='';};
             const watchActive=(img,index)=>{const item=items[index];let fallbackTried=Boolean(item.fallback&&img.getAttribute('src')===item.fallback);img.onerror=()=>{if(!fallbackTried&&item.fallback){fallbackTried=true;img.src=item.fallback;return;}failed.add(index);if(img===active){if(failed.size>=items.length)disable();else advance();}};};
             const advance=()=>{
-                if(!stack.isConnected||busy||items.length<2)return;
+                if(!stack.isConnected||busy||items.length<2||(!previewVisible()&&!failed.has(current)))return;
                 for(let step=1;step<=items.length;step++){
                     const index=(current+step)%items.length;if(index===current||failed.has(index))continue;busy=true;const item=items[index];let fallbackTried=false,settled=false;
-                    idle.onload=()=>{if(settled)return;settled=true;idle.onload=null;if(!stack.isConnected){busy=false;return;}requestAnimationFrame(()=>{if(!stack.isConnected){busy=false;return;}active.classList.remove('is-preview-active');active.classList.add('is-preview-idle');idle.classList.remove('is-preview-idle');idle.classList.add('is-preview-active');const previous=active;active=idle;idle=previous;current=index;watchActive(active,index);busy=false;});};
+                    idle.onload=()=>{if(settled)return;settled=true;idle.onload=null;if(!stack.isConnected){busy=false;return;}requestAnimationFrame(()=>{if(!stack.isConnected){busy=false;return;}active.classList.remove('is-preview-active');active.classList.add('is-preview-idle');idle.classList.remove('is-preview-idle');idle.classList.add('is-preview-active');const previous=active;active=idle;idle=previous;current=index;if(!previewSized){fitImage(active);previewSized=true;}watchActive(active,index);busy=false;});};
                     idle.onerror=()=>{if(!fallbackTried&&item.fallback){fallbackTried=true;idle.src=item.fallback;return;}if(settled)return;settled=true;failed.add(index);busy=false;if(failed.size>=items.length)disable();else advance();};
                     idle.src=item.url;return;
                 }
                 if(failed.size>=items.length)disable();
             };
             if(!active)return;const first=items[current];let initialFallback=Boolean(first.fallback&&active.getAttribute('src')===first.fallback);
-            active.onload=()=>{if(stack.isConnected){fitImage(active);watchActive(active,current);}};
+            active.onload=()=>{if(stack.isConnected){fitImage(active);previewSized=true;watchActive(active,current);}};
             active.onerror=()=>{if(!initialFallback&&first.fallback){initialFallback=true;active.src=first.fallback;return;}failed.add(current);if(items.length===1||failed.size>=items.length)disable();else advance();};
-            if(active.complete){if(active.naturalWidth){fitImage(active);watchActive(active,current);}else active.onerror();}
+            if(active.complete){if(active.naturalWidth){fitImage(active);previewSized=true;watchActive(active,current);}else active.onerror();}
             else if(active.getAttribute('src')!==first.url)active.src=first.url;
             stack._nextPreview=advance;
         }
@@ -10436,7 +10438,7 @@ function renderMonths(year) {
                 const firstTopicHtml=topicSections.length>=2?(()=>{const sec=topicSections[0],prefix=sec.custom?(sec.label?`<span style="color:#a78bfa;font-weight:800">${esc(sec.label)}: </span>`:''):`<span style="color:#a78bfa;font-weight:800">Topic: </span>`;return`<span style="display:block;margin-top:3px;color:#e9d5ff;font-size:10px;line-height:1.3;text-align:justify;white-space:normal;overflow-wrap:anywhere;word-break:break-word">${prefix}${sec.lines.map(esc).join('<br>')}</span>`;})():'';
                 const pageHtml=pageSections.map((sec,idx)=>{const prefix=sec.custom?(sec.label?esc(sec.label)+': ':''):'Page No. ';return`<span style="display:block;margin-top:${idx===0?3:4}px;color:#cbd5e1;font-size:10px;line-height:1.3;white-space:normal;overflow-wrap:anywhere;word-break:break-word">${prefix}${sec.lines.map(esc).join('<br>')}</span>`;}).join('');
                 const bgHtml=bgImage?`<img class="notice-bg is-cover-active" src="${esc(bgImage)}" data-covers="${esc(JSON.stringify(coverImages))}" alt="" aria-hidden="true" loading="eager"><img class="notice-bg is-cover-idle" src="${esc(bgImage)}" alt="" aria-hidden="true" loading="eager">`:'';
-                const imageHtml=previewItems.length?`<div class="notice-image-stack" data-preview-items="${esc(JSON.stringify(previewItems))}"><img class="notice-image is-preview-active" src="${esc(previewItems[0].url)}" alt="Study material" loading="eager"><img class="notice-image is-preview-idle" alt="" aria-hidden="true"></div>`:'';
+                const imageHtml=previewItems.length?`<div class="notice-image-stack" data-preview-items="${esc(JSON.stringify(previewItems))}"><img class="notice-image is-preview-active" src="${esc(previewItems[0].url)}" alt="Study material" loading="lazy"><img class="notice-image is-preview-idle" alt="" aria-hidden="true"></div>`:'';
                 const tone=date.relative==='Uploaded Today'?'today':date.relative==='Uploaded Yesterday'?'yesterday':'old',uploadColor=tone==='today'?'#4ade80':tone==='yesterday'?'#fbbf24':'#94a3b8';
                 const upload=`<div class="notice-upload is-${tone}"><span style="color:${uploadColor};font-size:8.5px;font-weight:900">${esc(date.relative)}</span>${date.full?`<span style="margin-top:1px;color:#cbd5e1;font-size:8.5px;font-weight:800">${esc(date.full)}</span><span style="margin-top:1px;color:#94a3b8;font-size:7.5px;font-weight:700">${esc(date.weekday)}</span>`:''}</div>`;
                 return `<article class="notice-card${bgImage?' has-notice-bg':''}" data-notice-open="${item.index}" data-notice-subject="${esc(sub)}" role="button" tabindex="0" aria-label="Open ${esc(subject)} homework update">${bgHtml}<div class="notice-copy">${subjectRow}${chapterRow}${titleHtml}${firstTopicHtml}${pageHtml}${upload}</div>${imageHtml}</article>`;
