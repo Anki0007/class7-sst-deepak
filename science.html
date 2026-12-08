@@ -1359,7 +1359,12 @@
                 const images=rowHomeworkImages(r[13]),previewItems=images.popupOnly.length?images.popupOnly:(images.covers[0]?[{url:images.covers[0],fallback:''}]:[]),bgImage=images.bg||'';
                 const chapterNumber=chapterSections[0]?.lines[0]||'';
                 const firstTitle=titleSections[0]?.lines[0]||'';
-                const subSubjects=[...new Set(tagRows.filter(item=>subjectFamily(item.subject)===family&&(chapterNumber&&chapterMatch(item.chapter,chapterNumber)||chapterMatch(item.chapter,firstTitle))).flatMap(item=>Array.isArray(item.tags)?item.tags:[]).filter(value=>/^(history|civics|biology|geography|physics|economics|chemistry|culture\s*(?:&|and)\s*heritage)$/i.test(String(value).trim())))];
+                const seenTopicTags=new Set();
+                const subSubjects=tagRows
+                    .filter(item=>subjectFamily(item.subject)===family&&(chapterNumber&&chapterMatch(item.chapter,chapterNumber)||chapterMatch(item.chapter,firstTitle)))
+                    .flatMap(item=>Array.isArray(item.tags)?item.tags:[])
+                    .map(value=>String(value??'').normalize('NFKC').trim().replace(/\s+/g,' '))
+                    .filter(value=>{const key=value.toLocaleLowerCase();if(!key||seenTopicTags.has(key))return false;seenTopicTags.add(key);return true;});
                 const uploadBlock=`<div class="summary-homework-upload${dateInfo.relative==='Uploaded Today'?' is-today':''}" style="margin-top:5px;padding:4px 6px;border-left:2px solid ${dateInfo.color};border-radius:5px;background:rgba(2,6,23,.42);line-height:1.2"><span style="display:block;color:${dateInfo.color};font-size:8.5px;font-weight:900">${escHTML(dateInfo.relative)}</span>${dateInfo.full?`<span style="display:block;margin-top:1px;color:#cbd5e1;font-size:8.5px;font-weight:800">${escHTML(dateInfo.full)}</span><span style="display:block;margin-top:1px;color:#94a3b8;font-size:7.5px;font-weight:700">${escHTML(dateInfo.weekday)}</span>`:''}</div>`;
                 const activeSubSubject=subSubjects[0]||'';
                 const subSubjectChip=activeSubSubject?`<span class="summary-homework-subject-tag"${subSubjects.length>1?` data-tags="${escHTML(JSON.stringify(subSubjects))}" data-tag-index="0" aria-label="${escHTML(subSubjects.join(', '))}"`:''}>${escHTML(activeSubSubject)}</span>`:'';
@@ -1589,7 +1594,7 @@
                 subjectFilterRoot.appendChild(button);
             });
             if (!scienceFilterSubjects.some(value => normalizeFilterSubject(value) === normalizeFilterSubject(state.subject))) state.subject = 'ALL';
-            const selectedFilter = subjectFilterRoot.querySelector(`[data-sub="${CSS.escape(state.subject)}"]`);
+            const selectedFilter = [...subjectFilterRoot.querySelectorAll('.sub-keycap[data-sub]')].find(button => normalizeFilterSubject(button.dataset.sub) === normalizeFilterSubject(state.subject));
             subjectFilterRoot.querySelectorAll('.sub-keycap').forEach(button => {
                 const selected = button === selectedFilter;
                 button.classList.toggle('is-selected', selected);
