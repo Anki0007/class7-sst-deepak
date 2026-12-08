@@ -756,11 +756,6 @@
                 </p>
                 <div id="subject-filters" class="flex flex-wrap gap-1.5">
                     <button type="button" data-sub="ALL" class="sub-keycap is-selected flex-grow">All</button>
-                    <button type="button" data-sub="Geography" class="sub-keycap flex-grow">Geography</button>
-                    <button type="button" data-sub="History" class="sub-keycap flex-grow">History</button>
-                    <button type="button" data-sub="Civics" class="sub-keycap flex-grow">Civics</button>
-                    <button type="button" data-sub="Economics" class="sub-keycap flex-grow">Economics</button>
-                    <button type="button" data-sub="Culture & Heritage" class="sub-keycap flex-grow">Culture & Heritage</button>
                 </div>
             </div>
             
@@ -1575,14 +1570,43 @@
         ui.closeBtn.addEventListener('click', () => toggleSidebar(false));
         ui.overlay.addEventListener('click', () => toggleSidebar(false));
 
-        document.querySelectorAll('#subject-filters .sub-keycap').forEach(btn => {
-            btn.addEventListener('click', () => {
-                document.querySelectorAll('#subject-filters .sub-keycap').forEach(b => b.classList.remove('is-selected'));
-                btn.classList.add('is-selected');
-                state.subject = btn.dataset.sub;
+        const subjectFilterRoot = document.getElementById('subject-filters');
+        const normalizeFilterSubject = value => String(value || '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+        const scienceFilterSubjects = [...new Map(chaptersData.flatMap(chapter => Array.isArray(chapter.subjects) ? chapter.subjects : [])
+            .map(value => String(value || '').normalize('NFKC').trim().replace(/\s+/g, ' '))
+            .filter(Boolean)
+            .map(value => [normalizeFilterSubject(value), value])).values()]
+            .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+        if (subjectFilterRoot) {
+            subjectFilterRoot.replaceChildren();
+            [['ALL', 'All'], ...scienceFilterSubjects.map(value => [value, value])].forEach(([value, label]) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.dataset.sub = value;
+                button.className = `sub-keycap flex-grow${normalizeFilterSubject(state.subject) === normalizeFilterSubject(value) ? ' is-selected' : ''}`;
+                button.textContent = label;
+                button.setAttribute('aria-pressed', String(normalizeFilterSubject(state.subject) === normalizeFilterSubject(value)));
+                subjectFilterRoot.appendChild(button);
+            });
+            if (!scienceFilterSubjects.some(value => normalizeFilterSubject(value) === normalizeFilterSubject(state.subject))) state.subject = 'ALL';
+            const selectedFilter = subjectFilterRoot.querySelector(`[data-sub="${CSS.escape(state.subject)}"]`);
+            subjectFilterRoot.querySelectorAll('.sub-keycap').forEach(button => {
+                const selected = button === selectedFilter;
+                button.classList.toggle('is-selected', selected);
+                button.setAttribute('aria-pressed', String(selected));
+            });
+            subjectFilterRoot.addEventListener('click', event => {
+                const button = event.target.closest('.sub-keycap[data-sub]');
+                if (!button || !subjectFilterRoot.contains(button)) return;
+                state.subject = button.dataset.sub;
+                subjectFilterRoot.querySelectorAll('.sub-keycap').forEach(item => {
+                    const selected = item === button;
+                    item.classList.toggle('is-selected', selected);
+                    item.setAttribute('aria-pressed', String(selected));
+                });
                 renderNavigation(ui.search.value);
             });
-        });
+        }
 
         /* ========================================================
            #1. SUPER SMART CHAPTER SEARCH (Handles "Ch 1", "chapter one", 
