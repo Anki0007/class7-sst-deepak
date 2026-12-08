@@ -766,11 +766,12 @@
         .font-control-limit { opacity:.28 !important; filter:grayscale(.75) brightness(.75); box-shadow:0 1px 0 #05070c,inset 0 1px 2px rgba(0,0,0,.75) !important; transform:translateY(1px); }
         .delay-date-group { --delay-rod-color:#22d3ee; position:relative; z-index:1; width:100%; margin:0 0 15px; }
         .delay-date-group::before { content:""; position:absolute; left:-26px; top:12px; z-index:2; width:14px; height:14px; border:2px solid var(--delay-rod-color); border-radius:50%; background:#080b10; box-shadow:0 0 0 3px rgba(34,211,238,.12),0 0 10px var(--delay-rod-color); }
-        .delay-date-group::after { content:""; position:absolute; left:-12px; top:18px; z-index:1; width:12px; height:2px; background:linear-gradient(90deg,var(--delay-rod-color),rgba(34,211,238,.28)); box-shadow:0 0 7px var(--delay-rod-color); }
+        .delay-date-group::after { content:""; position:absolute; left:-12px; top:18px; z-index:1; width:12px; height:2px; background:linear-gradient(90deg,var(--delay-rod-color),transparent); box-shadow:0 0 7px var(--delay-rod-color); }
         .delay-date-group.today-delay-history-group { --delay-rod-color:#fb7185; }
         .delay-date-group.today-delay-history-group::before { box-shadow:0 0 0 3px rgba(248,113,133,.14),0 0 10px #fb7185; }
         .delay-date-heading { position:relative; z-index:2; display:flex; flex-wrap:wrap; align-items:center; gap:6px; width:fit-content; max-width:100%; min-height:38px; padding:6px 11px; border:1px solid #475569; border-left:3px solid var(--delay-rod-color,#22d3ee); border-radius:11px; color:#f8fafc; background:linear-gradient(135deg,#151e2b,#0d131d); box-shadow:0 3px 12px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.035); }
         .delay-date-group.today-delay-history-group .delay-date-heading { border-left-color:#fb7185; background:linear-gradient(135deg,#28171d,#171116); }
+        .delay-date-group .delay-date-heading .fa-calendar-day { color:var(--delay-rod-color); }
         .delay-date-value { color: #fff; font-size: 14px; line-height: 1.2; font-weight: 900; letter-spacing: .02em; }
         .delay-date-weekday { color: #cbd5e1; font-size: 11px; line-height: 1.2; font-weight: 750; }
         .delay-date-count-label { color: #ffe4e6; border: 1px solid #914352; border-radius: 999px; padding: 2px 6px; font-size: 10px; line-height: 1.2; font-weight: 850; text-transform: uppercase; }
