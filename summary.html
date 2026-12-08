@@ -5,7 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>SST Part 2 - Study Studio</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://cdn.tailwindcss.com">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+    <script defer src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <style>
         body {
@@ -519,7 +523,7 @@
         .summary-homework-bg { position:absolute; inset:-1px; width:calc(100% + 2px); height:calc(100% + 2px); max-width:none; max-height:none; box-sizing:border-box; object-fit:fill; object-position:center; z-index:0; pointer-events:none; user-select:none; transition:opacity .36s ease; }
         .summary-homework-bg.is-cover-fading { opacity:0; }
         .summary-homework-card:has(.summary-homework-image) { grid-template-columns:minmax(0,57%) minmax(0,1fr); }
-        .summary-homework-card:has(.summary-homework-image) .summary-homework-image { justify-self:end; }
+        .summary-homework-card:has(.summary-homework-image) .summary-homework-image-stack { grid-column:2; justify-self:end; }
         .summary-homework-copy { min-width:0; max-width:100%; overflow-wrap:anywhere; word-break:break-word; }
         .summary-homework-meta-row { display:flex; min-height:22px; flex-wrap:wrap; align-items:center; gap:4px; min-width:0; max-width:100%; }
         .summary-homework-meta-row + .summary-homework-meta-row { margin-top:4px; }
@@ -535,7 +539,10 @@
         .summary-homework-subject-tag.is-flipping { animation:summary-tag-flip .22s ease-out; }
         @keyframes summary-tag-flip { from { transform:rotateX(80deg); opacity:.35; } to { transform:rotateX(0); opacity:1; } }
         .summary-homework-card:last-child { margin-bottom:0; }
-        .summary-homework-image { grid-row:auto; display:block; width:auto; height:auto; max-width:100%; max-height:none; object-fit:contain; object-position:center; align-self:start; border:0; border-radius:10px; background:transparent; filter:drop-shadow(0 3px 10px rgba(0,0,0,.45)); }
+                .summary-homework-image-stack { position:relative; display:block; grid-column:2; justify-self:end; align-self:start; overflow:hidden; border-radius:10px; filter:drop-shadow(0 3px 10px rgba(0,0,0,.45)); }
+        .summary-homework-image { position:absolute; inset:0; display:block; width:100%; height:100%; max-width:none; max-height:none; object-fit:contain; object-position:center; align-self:start; border:0; border-radius:10px; background:transparent; opacity:0; transition:opacity .3s ease; }
+        .summary-homework-image.is-preview-active { opacity:1; }
+        .summary-homework-image.is-preview-idle { opacity:0; }
         .summary-homework-upload { display:inline-flex; width:max-content; max-width:100%; flex-direction:column; align-self:flex-start; }
         .summary-homework-upload.is-today { border-left-color:#22c55e !important; background:rgba(22,163,74,.2) !important; }
         .summary-homework-upload.is-today > span { color:#bbf7d0 !important; }
@@ -1452,9 +1459,31 @@
         const normKey = v => String(v??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
         const chapterNumberOf = v => {const raw=String(v??'').normalize('NFKC'), value=(raw.match(/[:：]\s*,\s*([\s\S]*)$/)||[])[1]||raw, m=value.match(/(?:^|\b)(?:chapter|ch)?\s*([0-9]+)/i);return m?String(Number(m[1])):'';};
         const chapterNameOf = v => String(v??'').normalize('NFKC').trim().replace(/^(?:chapter|ch)\s*[0-9]+\s*[:：–—-]?\s*/i,'').trim();
-        function rowHomeworkImages(value){let popupOnly='',covers=[];for(const rawLine of String(value??'').split(/\r?\n/)){const trimmed=rawLine.trim();if(!trimmed)continue;const isPopupOnly=/^no[:：]{2}(?!\s*[:：])/i.test(trimmed),line=isPopupOnly?trimmed.replace(/^no[:：]{2}\s*/i,''):trimmed;const candidates=[...line.matchAll(/https?:\/\/[^\s<>"')\]]+/ig)].map(m=>m[0].replace(/[.,;!?]+$/,''));for(const found of candidates){try{const u=new URL(found);if(!['http:','https:'].includes(u.protocol))continue;const host=u.hostname.toLowerCase(),path=u.pathname.toLowerCase();if(/(?:^|\.)(?:youtube\.com|youtu\.be|youtube-nocookie\.com|vimeo\.com|dailymotion\.com|tenor\.com|giphy\.com|docs\.google\.com)$/.test(host))continue;if(/\.(?:gifv|mp4|webm|mov|m4v|mkv|avi|ogg|mp3|wav|pdf)$/.test(path))continue;const id=(u.pathname.match(/\/file\/d\/([\w-]+)/)||[])[1]||(u.search.match(/[?&]id=([\w-]+)/)||[])[1],finalUrl=id&&/(?:^|\.)drive\.google\.com$/.test(host)?'https://drive.google.com/uc?export=view&id='+encodeURIComponent(id):u.href;if(isPopupOnly){if(!popupOnly)popupOnly=finalUrl;}else if(!covers.includes(finalUrl))covers.push(finalUrl);}catch{}}}return{main:popupOnly||covers[0]||'',bg:covers[0]||'',covers};}
+        function rowHomeworkImages(value){
+            const popupOnly=[],covers=[],seenPopup=new Set(),seenCovers=new Set();
+            for(const rawLine of String(value??'').split(/\r?\n/)){
+                const trimmed=rawLine.trim();if(!trimmed)continue;
+                const isPopupOnly=/^no[:：]{2}(?!\s*[:：])/i.test(trimmed),line=isPopupOnly?trimmed.replace(/^no[:：]{2}\s*/i,''):trimmed;
+                const candidates=[...line.matchAll(/https?:\/\/[^\s<>"')\]]+/ig)].map(m=>m[0].replace(/[.,;!?]+$/,''));
+                for(const found of candidates){
+                    try{
+                        const u=new URL(found);if(!['http:','https:'].includes(u.protocol))continue;
+                        const host=u.hostname.toLowerCase(),path=u.pathname.toLowerCase();
+                        const supportedGifHost=/(?:^|\.)(?:media\.giphy\.com|i\.giphy\.com|media\.tenor\.com|c\.tenor\.com)$/.test(host);
+                        if(/(?:^|\.)(?:youtube\.com|youtu\.be|youtube-nocookie\.com|vimeo\.com|dailymotion\.com|tenor\.com|giphy\.com|docs\.google\.com)$/.test(host)&&!supportedGifHost)continue;
+                        if(/\.(?:gifv|mp4|webm|mov|m4v|mkv|avi|m3u8?|ts|ogg|mp3|wav|pdf)$/.test(path))continue;
+                        const id=(u.pathname.match(/\/file\/d\/([\w-]+)/)||[])[1]||(u.search.match(/[?&]id=([\w-]+)/)||[])[1],isDrive=Boolean(id&&/(?:^|\.)drive\.google\.com$/.test(host));
+                        const finalUrl=isDrive?'https://drive.google.com/uc?export=view&id='+encodeURIComponent(id):u.href;
+                        const item={url:finalUrl,fallback:isDrive?'https://drive.google.com/thumbnail?id='+encodeURIComponent(id)+'&sz=w1200':''};
+                        const target=isPopupOnly?popupOnly:covers,seen=isPopupOnly?seenPopup:seenCovers;
+                        if(!seen.has(finalUrl)){seen.add(finalUrl);target.push(item);}
+                    }catch{}
+                }
+            }
+            return{main:popupOnly[0]?.url||covers[0]?.url||'',popupOnly,covers:covers.map(item=>item.url),bg:covers[0]?.url||''};
+        }
         function sheetExpiryIsActive(v){const m=String(v??'').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);if(!m)return true;const d=new Date(+m[3],+m[2]-1,+m[1],+(m[4]||23),+(m[5]||59),+(m[6]||59));return Number.isNaN(d.getTime())||d.getTime()>=Date.now();}
-        let homeworkRowsPromise=null, homeworkRowsFetchedAt=0, trackerDataPromise=null, homeworkSheetFingerprint='';
+        let homeworkRowsPromise=null, homeworkRowsFetchedAt=0, trackerDataPromise=null, trackerDataFetchedAt=0, trackerDataSnapshot=null, trackerDataEntityTag='', trackerDataLoading=false, homeworkSheetFingerprint='';
         let homeworkNotificationRows=[], homeworkTagRows=[], homeworkAutoShown=false, homeworkTagCycleTimer=null, homeworkPopupChapter=null, homeworkPollingTimer=null, homeworkPollBusy=false, homeworkLastPollAt=0;
         let homeworkRowsLoaded=false, homeworkRowsLoadFailed=false;
         const popupSessionKey='tracker_homework_notice_shown_v2';
@@ -1467,7 +1496,7 @@
         function fingerprintHomeworkRows(rows){const source=JSON.stringify(rows.map(row=>row.map(value=>String(value??''))));let hash=2166136261;for(let i=0;i<source.length;i++){hash^=source.charCodeAt(i);hash=Math.imul(hash,16777619);}return`${rows.length}:${source.length}:${(hash>>>0).toString(36)}`;}
         function readHomeworkFingerprint(){try{return sessionStorage.getItem(popupFingerprintKey)||'';}catch{return'';}}
         function saveHomeworkFingerprint(value){try{sessionStorage.setItem(popupFingerprintKey,value);}catch{}}
-        function loadHomeworkRows(force=false){if(force||!homeworkRowsPromise||Date.now()-homeworkRowsFetchedAt>60000){if(force)homeworkRowsPromise=null;homeworkRowsFetchedAt=Date.now();homeworkRowsPromise=fetch(HOMEWORK_SHEET_CSV,{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Google Sheet unavailable');return r.text();}).then(parseCSVData).then(parsed=>{const allRows=parsed.slice(1).filter(row=>row.some(value=>String(value??'').trim()));homeworkSheetFingerprint=fingerprintHomeworkRows(allRows);return allRows.filter(r=>r[0]?.trim()&&r.slice(1).some(v=>String(v??'').trim())&&sheetExpiryIsActive(r[11]));});}return homeworkRowsPromise;}
+        function loadHomeworkRows(force=false){if(force||!homeworkRowsPromise||Date.now()-homeworkRowsFetchedAt>60000){if(force)homeworkRowsPromise=null;homeworkRowsFetchedAt=Date.now();homeworkRowsPromise=fetch((()=>{const u=new URL(HOMEWORK_SHEET_CSV,location.href);u.searchParams.set('_sync',Date.now().toString(36));return u.href;})(),{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Updates feed unavailable');return r.text();}).then(parseCSVData).then(parsed=>{const allRows=parsed.slice(1).filter(row=>row.some(value=>String(value??'').trim()));homeworkSheetFingerprint=fingerprintHomeworkRows(allRows);return allRows.filter(r=>r[0]?.trim()&&r.slice(1).some(v=>String(v??'').trim())&&sheetExpiryIsActive(r[11]));});}return homeworkRowsPromise;}
         const sstSubSubjects=new Set(['geography','history','civics','economics','cultureandheritage']);
         const subjectFamily=value=>{const k=normKey(value);if(k.includes('sst')||k.includes('socialstudies')||k.includes('socialscience'))return'sst';if(sstSubSubjects.has(k))return'sst';if(k.includes('science'))return'science';if(k.includes('math'))return'math';if(k.includes('english'))return'english';return k;};
         function formatUploadDate(value){const raw=String(value??'').trim();if(!raw)return{relative:'Upload date unavailable',full:'',weekday:'',color:'#9ca3af'};let date=null;const dm=raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);if(dm)date=new Date(+dm[3],+dm[2]-1,+dm[1],+(dm[4]||0),+(dm[5]||0),+(dm[6]||0));else{const parsed=new Date(raw);if(!Number.isNaN(parsed.getTime()))date=parsed;}if(!date||Number.isNaN(date.getTime()))return{relative:'Upload date unavailable',full:'',weekday:'',color:'#9ca3af'};const day=new Date(date.getFullYear(),date.getMonth(),date.getDate()),today=new Date();today.setHours(0,0,0,0);const diff=Math.round((today-day)/86400000),full=date.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}),weekday=date.toLocaleDateString('en-GB',{weekday:'long'});if(diff===0)return{relative:'Uploaded Today',full,weekday,color:'#4ade80'};if(diff===1)return{relative:'Uploaded Yesterday',full,weekday,color:'#fbbf24'};if(diff>1)return{relative:`Uploaded ${diff} days ago`,full,weekday,color:'#9ca3af'};return{relative:`Uploaded in ${Math.abs(diff)} days`,full,weekday,color:'#9ca3af'};}
@@ -1484,7 +1513,39 @@
         const parseTrackerDate=v=>{const m=String(v??'').trim().match(/^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/);if(!m)return null;const d=new Date(Number(m[3]),new Date(`${m[2]} 1, ${m[3]}`).getMonth(),Number(m[1]));return Number.isNaN(d.getTime())?null:d;};
         const subjectMatch=(a,b)=>{const x=normKey(a),y=normKey(b);return!!x&&!!y&&(x===y||x.includes(y)||y.includes(x));};
         const chapterMatch=(a,b)=>{const x=chapterNumberOf(a),y=chapterNumberOf(b);if(x&&y)return x===y;const p=normKey(chapterNameOf(a)||a),q=normKey(chapterNameOf(b)||b);return!!p&&!!q&&(p===q||p.includes(q)||q.includes(p));};
-        function loadTrackerData(){if(!trackerDataPromise)trackerDataPromise=fetch(TRACKER_PAGE_URL,{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Tracker unavailable');return r.text();}).then(source=>{const syllabus=trackerLiteral(source,'syllabusData'),delays=trackerLiteral(source,'delayData'),tags=trackerLiteral(source,'chapterTagData'),map=new Map();syllabus.slice().sort((a,b)=>(parseTrackerDate(a.date)?.getTime()||0)-(parseTrackerDate(b.date)?.getTime()||0)).forEach(x=>{const k=normKey(x.subject)+'|'+normKey(x.chapter);if(!map.has(k))map.set(k,{subject:x.subject,chapter:x.chapter,start:null,end:null});const item=map.get(k);if(/^(started|ongoing)$/i.test(x.status||'')){item.start=x;item.end=null;}else if(/^finished$/i.test(x.status||''))item.end=x;});const chapters=[...map.values()].map(x=>{const logs=delays.filter(d=>subjectMatch(d.subject,x.subject)&&chapterMatch(d.targetChapter,x.chapter));return{...x,status:x.end&&x.start?'Finished':x.start?'Ongoing':'Not started',logs,absents:logs.filter(d=>String(d.classHeld??'').trim()===''||String(d.classHeld).trim().toLowerCase()==='off').length,delayDays:logs.reduce((a,d)=>a+(Number(d.days)||0),0)};});return{chapters,delays,tags};});return trackerDataPromise;}
+        function loadTrackerData(){
+            const now=Date.now();
+            if(trackerDataLoading&&trackerDataPromise)return trackerDataPromise;
+            if(trackerDataSnapshot&&now-trackerDataFetchedAt<(trackerDataEntityTag?45000:150000))return Promise.resolve(trackerDataSnapshot);
+            const requestUrl=new URL(TRACKER_PAGE_URL,location.href);
+            requestUrl.searchParams.set('_sync',now.toString(36));
+            trackerDataLoading=true;
+            const pending=(async()=>{
+                if(trackerDataSnapshot){
+                    try{
+                        const head=await fetch(requestUrl.href,{method:'HEAD',cache:'no-store'});
+                        const version=head.headers.get('etag')||head.headers.get('last-modified')||'';
+                        if(head.ok&&version&&trackerDataEntityTag&&version===trackerDataEntityTag){trackerDataFetchedAt=Date.now();return trackerDataSnapshot;}
+                    }catch{}
+                }
+                const response=await fetch(requestUrl.href,{cache:'no-store'});
+                if(!response.ok)throw Error('Tracker data unavailable');
+                const version=response.headers.get('etag')||response.headers.get('last-modified')||'';
+                const source=await response.text();
+                const syllabus=trackerLiteral(source,'syllabusData'),delays=trackerLiteral(source,'delayData'),tags=trackerLiteral(source,'chapterTagData'),map=new Map();
+                syllabus.slice().sort((a,b)=>(parseTrackerDate(a.date)?.getTime()||0)-(parseTrackerDate(b.date)?.getTime()||0)).forEach(x=>{const k=normKey(x.subject)+'|'+normKey(x.chapter);if(!map.has(k))map.set(k,{subject:x.subject,chapter:x.chapter,start:null,end:null});const item=map.get(k);if(/^(started|ongoing)$/i.test(x.status||'')){item.start=x;item.end=null;}else if(/^finished$/i.test(x.status||''))item.end=x;});
+                const chapters=[...map.values()].map(x=>{const logs=delays.filter(d=>subjectMatch(d.subject,x.subject)&&chapterMatch(d.targetChapter,x.chapter));return{...x,status:x.end&&x.start?'Finished':x.start?'Ongoing':'Not started',logs,absents:logs.filter(d=>String(d.classHeld??'').trim()===''||String(d.classHeld).trim().toLowerCase()==='off').length,delayDays:logs.reduce((a,d)=>a+(Number(d.days)||0),0)};});
+                const result={chapters,delays,tags};
+                trackerDataSnapshot=result;trackerDataEntityTag=version;trackerDataFetchedAt=Date.now();
+                return result;
+            })().catch(error=>{
+                if(trackerDataSnapshot){trackerDataFetchedAt=Date.now();return trackerDataSnapshot;}
+                if(trackerDataPromise===pending)trackerDataPromise=null;
+                throw error;
+            }).finally(()=>{if(trackerDataPromise===pending)trackerDataLoading=false;});
+            trackerDataPromise=pending;
+            return pending;
+        }
         function trackerRowsForSummaryChapter(data,ch){return data.chapters.filter(x=>/sst/i.test(x.subject)&&chapterMatch(x.chapter,`${ch.id}: ${ch.title}`));}
         function updateHomeworkNotificationButton(){
             const button=document.querySelector('[data-summary-notifications]');
@@ -1721,25 +1782,19 @@
         }
 
         function fitSummaryHomeworkImage(image){
-            const card=image.closest('.summary-homework-card'),copy=card?.querySelector('.summary-homework-copy');
+            const card=image.closest('.summary-homework-card'),copy=card?.querySelector('.summary-homework-copy'),stack=image.closest('.summary-homework-image-stack');
             if(!card||!copy||!image.naturalWidth||!image.naturalHeight)return;
-            card.style.gridTemplateColumns='';
-            image.style.width='0px';image.style.height='0px';image.style.marginTop='0px';
+            card.style.gridTemplateColumns='';image.style.width='0px';image.style.height='0px';image.style.marginTop='0px';
             const cs=getComputedStyle(card),padL=parseFloat(cs.paddingLeft)||0,padR=parseFloat(cs.paddingRight)||0,gap=parseFloat(cs.columnGap)||10,innerW=Math.max(0,card.getBoundingClientRect().width-padL-padR),copyRect=copy.getBoundingClientRect(),baseH=copyRect.height;
-            let maxRight=copyRect.left;
-            copy.querySelectorAll('.summary-homework-subject,.summary-homework-subject-tag,.summary-homework-type,.summary-homework-chapter,.summary-homework-upload').forEach(el=>{const r=el.getBoundingClientRect().right;if(r>maxRight)maxRight=r;});
-            const walker=document.createTreeWalker(copy,NodeFilter.SHOW_TEXT),range=document.createRange();
-            let node;
+            let maxRight=copyRect.left;copy.querySelectorAll('.summary-homework-subject,.summary-homework-subject-tag,.summary-homework-type,.summary-homework-chapter,.summary-homework-upload').forEach(el=>{const r=el.getBoundingClientRect().right;if(r>maxRight)maxRight=r;});
+            const walker=document.createTreeWalker(copy,NodeFilter.SHOW_TEXT),range=document.createRange();let node;
             while((node=walker.nextNode())){if(!node.nodeValue||!node.nodeValue.trim())continue;range.selectNodeContents(node);const rects=range.getClientRects();for(let i=0;i<rects.length;i++)if(rects[i].right>maxRight)maxRight=rects[i].right;}
-            const maxCopyW=Math.floor(innerW*0.57),hasRotating=Boolean(copy.querySelector('.summary-homework-subject-tag[data-tags]'));
-            let leftW=hasRotating?maxCopyW:Math.min(maxCopyW,Math.max(40,Math.ceil(maxRight-copyRect.left)+4));
-            card.style.gridTemplateColumns=`${leftW}px minmax(0,1fr)`;
-            if(copy.getBoundingClientRect().height>baseH+1.5){leftW=maxCopyW;card.style.gridTemplateColumns=`${leftW}px minmax(0,1fr)`;}
+            const maxCopyW=Math.floor(innerW*0.57),hasRotating=Boolean(copy.querySelector('.summary-homework-subject-tag[data-tags]'));let leftW=hasRotating?maxCopyW:Math.min(maxCopyW,Math.max(40,Math.ceil(maxRight-copyRect.left)+4));
+            card.style.gridTemplateColumns=`${leftW}px minmax(0,1fr)`;if(copy.getBoundingClientRect().height>baseH+1.5){leftW=maxCopyW;card.style.gridTemplateColumns=`${leftW}px minmax(0,1fr)`;}
             const freshCopyRect=copy.getBoundingClientRect(),topEl=copy.querySelector('.summary-homework-subject')||copy.firstElementChild||copy,bottomEl=copy.querySelector('.summary-homework-upload')||copy.lastElementChild||copy,topEdge=topEl.getBoundingClientRect().top,bottomEdge=bottomEl.getBoundingClientRect().bottom,targetH=Math.max(24,bottomEdge-topEdge),topOffset=Math.max(0,topEdge-freshCopyRect.top),availW=Math.max(24,Math.floor(innerW-leftW-gap)),ratio=image.naturalWidth/image.naturalHeight,idealW=targetH*ratio;
-            let finalW,finalH,marginTop;
-            if(idealW<=availW){finalH=targetH;finalW=idealW;marginTop=topOffset;}
-            else{finalW=availW;finalH=availW/ratio;marginTop=topOffset+Math.max(0,(targetH-finalH)/2);}
-            image.style.width=`${Math.max(1,Math.round(finalW))}px`;image.style.height=`${Math.max(1,Math.round(finalH))}px`;image.style.maxWidth='100%';image.style.maxHeight='none';image.style.marginTop=`${Math.max(0,Math.round(marginTop))}px`;
+            let finalW,finalH,marginTop;if(idealW<=availW){finalH=targetH;finalW=idealW;marginTop=topOffset;}else{finalW=availW;finalH=availW/ratio;marginTop=topOffset+Math.max(0,(targetH-finalH)/2);}
+            if(stack){stack.style.width=`${Math.max(1,Math.round(finalW))}px`;stack.style.height=`${Math.max(1,Math.round(finalH))}px`;stack.style.marginTop=`${Math.max(0,Math.round(marginTop))}px`;stack.querySelectorAll('img').forEach(layer=>{layer.style.width='100%';layer.style.height='100%';layer.style.maxWidth='none';layer.style.maxHeight='none';});}
+            else{image.style.width=`${Math.max(1,Math.round(finalW))}px`;image.style.height=`${Math.max(1,Math.round(finalH))}px`;image.style.maxWidth='100%';image.style.maxHeight='none';image.style.marginTop=`${Math.max(0,Math.round(marginTop))}px`;}
         }
         function bindSummaryImageInteractions(container){
             if(!container||container._summaryImageInteractionsBound)return;
@@ -1758,8 +1813,31 @@
             if(homeworkTagCycleTimer){clearInterval(homeworkTagCycleTimer);homeworkTagCycleTimer=null;}
             const root=document.getElementById('summary-homework-popup');
             if(root?._coverCycleTimer)clearInterval(root._coverCycleTimer);
+            if(root?._previewCycleTimer)clearInterval(root._previewCycleTimer);
             if(root?._onResize)window.removeEventListener('resize',root._onResize);
             root?.remove();
+        }
+        function startSummaryHomeworkImageCycle(stack){
+            let items=[];try{items=JSON.parse(stack.dataset.previewItems||'[]');}catch{}if(!items.length)return;
+            const card=stack.closest('.summary-homework-card');let active=stack.querySelector('.is-preview-active'),idle=stack.querySelector('.is-preview-idle'),current=Math.max(0,items.findIndex(item=>item.url===active?.getAttribute('src'))),busy=false;const failed=new Set();
+            const disable=()=>{stack.remove();if(card)card.style.gridTemplateColumns='';};
+            const watchActive=(img,index)=>{const item=items[index];let fallbackTried=Boolean(item.fallback&&img.getAttribute('src')===item.fallback);img.onerror=()=>{if(!fallbackTried&&item.fallback){fallbackTried=true;img.src=item.fallback;return;}failed.add(index);if(img===active){if(failed.size>=items.length)disable();else advance();}};};
+            const advance=()=>{
+                if(!stack.isConnected||busy||items.length<2)return;
+                for(let step=1;step<=items.length;step++){
+                    const index=(current+step)%items.length;if(index===current||failed.has(index))continue;busy=true;const item=items[index];let fallbackTried=false,settled=false;
+                    idle.onload=()=>{if(settled)return;settled=true;idle.onload=null;if(!stack.isConnected){busy=false;return;}requestAnimationFrame(()=>{if(!stack.isConnected){busy=false;return;}active.classList.remove('is-preview-active');active.classList.add('is-preview-idle');idle.classList.remove('is-preview-idle');idle.classList.add('is-preview-active');const previous=active;active=idle;idle=previous;current=index;watchActive(active,index);busy=false;});};
+                    idle.onerror=()=>{if(!fallbackTried&&item.fallback){fallbackTried=true;idle.src=item.fallback;return;}if(settled)return;settled=true;failed.add(index);busy=false;if(failed.size>=items.length)disable();else advance();};
+                    idle.src=item.url;return;
+                }
+                if(failed.size>=items.length)disable();
+            };
+            if(!active)return;const first=items[current];let initialFallback=Boolean(first.fallback&&active.getAttribute('src')===first.fallback);
+            active.onload=()=>{if(stack.isConnected){fitSummaryHomeworkImage(active);watchActive(active,current);}};
+            active.onerror=()=>{if(!initialFallback&&first.fallback){initialFallback=true;active.src=first.fallback;return;}failed.add(current);if(items.length===1||failed.size>=items.length)disable();else advance();};
+            if(active.complete){if(active.naturalWidth){fitSummaryHomeworkImage(active);watchActive(active,current);}else active.onerror();}
+            else if(active.getAttribute('src')!==first.url)active.src=first.url;
+            stack._nextPreview=advance;
         }
         function openHomeworkSyncPopup(ch,rows,tagRows=homeworkTagRows,options={}){
             closeHomeworkSyncPopup();
@@ -1778,7 +1856,7 @@
                 const topicSections=parseSheetSections(r[4],'Topic','topic');
                 const tag=String(r[8]||'').trim();
                 const dateInfo=formatUploadDate(r[12]);
-                const images=rowHomeworkImages(r[13]),image=images.main||'',bgImage=images.bg||'';
+                const images=rowHomeworkImages(r[13]),previewItems=images.popupOnly.length?images.popupOnly:(images.covers[0]?[{url:images.covers[0],fallback:''}]:[]),bgImage=images.bg||'';
                 const chapterNumber=chapterSections[0]?.lines[0]||'';
                 const firstTitle=titleSections[0]?.lines[0]||'';
                 const subSubjects=[...new Set(tagRows.filter(item=>subjectFamily(item.subject)===family&&(chapterNumber&&chapterMatch(item.chapter,chapterNumber)||chapterMatch(item.chapter,firstTitle))).flatMap(item=>Array.isArray(item.tags)?item.tags:[]).filter(value=>/^(history|civics|biology|geography|physics|economics|chemistry|culture\s*(?:&|and)\s*heritage)$/i.test(String(value).trim())))];
@@ -1791,21 +1869,22 @@
                 const firstTopicHtml=topicSections.length>=2?(()=>{const sec=topicSections[0],prefix=sec.custom?(sec.label?`<span class="summary-homework-topic-label">${escHTML(sec.label)}: </span>`:''):`<span class="summary-homework-topic-label">Topic: </span>`;return`<span class="summary-homework-topic">${prefix}${sec.lines.map(escHTML).join('<br>')}</span>`;})():'';
                 const pageHtml=pageSections.map((sec,idx)=>{const prefix=sec.custom?(sec.label?escHTML(sec.label)+': ':''):'Page No. ';return`<span style="display:block;margin-top:${idx===0?3:4}px;color:#cbd5e1;font-size:10px;line-height:1.3;white-space:normal;overflow-wrap:anywhere;word-break:break-word">${prefix}${sec.lines.map(escHTML).join('<br>')}</span>`;}).join('');
                 const bgHtml=bgImage?`<img class="summary-homework-bg" src="${escHTML(bgImage)}" data-covers="${escHTML(JSON.stringify(images.covers))}" alt="" aria-hidden="true" loading="eager">`:'';
-                const imageHtml=image?`<img class="summary-homework-image" src="${escHTML(image)}" alt="Attached study material" loading="lazy" onerror="const c=this.closest('.summary-homework-card');if(c)c.style.gridTemplateColumns='';this.remove()">`:'';
+                const imageHtml=previewItems.length?`<div class="summary-homework-image-stack" data-preview-items="${escHTML(JSON.stringify(previewItems))}"><img class="summary-homework-image is-preview-active" src="${escHTML(previewItems[0].url)}" alt="Attached study material" loading="eager"><img class="summary-homework-image is-preview-idle" alt="" aria-hidden="true"></div>`:'';
                 return `<article class="summary-homework-card${bgImage?' has-homework-bg':''}" data-summary-open="${escHTML(target)}" role="link" tabindex="0" aria-label="Open ${escHTML(subjectLabel)} homework update">${bgHtml}<div class="summary-homework-copy"><div class="summary-homework-meta-row"><span class="summary-homework-subject">${escHTML(subjectLabel)}</span>${subSubjectChip}</div>${chapterRow}${titleHtml}${firstTopicHtml}${pageHtml}${uploadBlock}</div>${imageHtml}</article>`;
             }).join('');
             const popupHeading=options.newUpdates?'New updates from':'Updates from';
             document.body.insertAdjacentHTML('beforeend',`<div id="summary-homework-popup" class="summary-sync-modal" role="dialog" aria-modal="true" aria-label="${popupHeading} ANKIT's Cloud" onclick="if(event.target===this)window.closeSummaryHomeworkPopup()"><section class="summary-sync-modal-box" style="width:min(100%,390px)"><header style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 13px;border-bottom:1px solid rgba(255,255,255,.08)"><div><b style="color:#fff;font-size:12px;font-weight:600">${popupHeading} <strong class="summary-brand-title">𝗔𝗡𝗞𝗜𝗧'𝘀 𝗖𝗹𝗼𝘂𝗱</strong></b></div><button type="button" onclick="window.closeSummaryHomeworkPopup()" aria-label="Close" style="width:32px;height:32px;border:1px solid rgba(248,113,113,.4);border-radius:50%;background:#3b1118;color:#fca5a5;font-size:19px">×</button></header><div class="summary-homework-items">${cards}</div></section></div>`);
             markPopupSeenThisTab();
             const popupRoot=document.getElementById('summary-homework-popup');
+            const previewStacks=[...popupRoot.querySelectorAll('.summary-homework-image-stack')];previewStacks.forEach(startSummaryHomeworkImageCycle);if(previewStacks.some(stack=>{try{return JSON.parse(stack.dataset.previewItems||'[]').length>1;}catch{return false;}}))popupRoot._previewCycleTimer=setInterval(()=>previewStacks.forEach(stack=>stack._nextPreview?.()),2500);
             popupRoot.addEventListener('click',event=>{const card=event.target.closest('.summary-homework-card[data-summary-open]');if(card)window.location.assign(card.dataset.summaryOpen);});
             popupRoot.addEventListener('keydown',event=>{if((event.key==='Enter'||event.key===' ')&&event.target.matches('.summary-homework-card[data-summary-open]')){event.preventDefault();window.location.assign(event.target.dataset.summaryOpen);}});
             const rotateCover=img=>{let urls=[];try{urls=JSON.parse(img.dataset.covers||'[]');}catch{}const card=img.closest('.summary-homework-card'),disable=()=>{card?.classList.remove('has-homework-bg');img.remove();};if(!urls.length){disable();return;}if(urls.length<2){img.addEventListener('error',disable,{once:true});return;}let current=Math.max(0,urls.indexOf(img.getAttribute('src'))),busy=false;const failed=new Set();const next=start=>{if(!img.isConnected||busy)return;for(let step=0;step<urls.length;step++){const idx=(start+step)%urls.length;if(failed.has(idx)||idx===current)continue;busy=true;const probe=new Image();probe.onload=()=>{if(!img.isConnected){busy=false;return;}img.classList.add('is-cover-fading');setTimeout(()=>{if(!img.isConnected){busy=false;return;}img.src=urls[idx];current=idx;img.dataset.coverIndex=String(idx);requestAnimationFrame(()=>{img.classList.remove('is-cover-fading');busy=false;});},180);};probe.onerror=()=>{failed.add(idx);busy=false;if(failed.size<urls.length)next(idx+1);else disable();};probe.src=urls[idx];return;}if(failed.size>=urls.length)disable();};img.addEventListener('error',()=>{failed.add(current);if(failed.size<urls.length)next(current+1);else disable();});img._coverNext=next;};
             popupRoot.querySelectorAll('.summary-homework-bg[data-covers]').forEach(rotateCover);
             popupRoot._coverCycleTimer=setInterval(()=>popupRoot.querySelectorAll('.summary-homework-bg[data-covers]').forEach(img=>img._coverNext?.((Number(img.dataset.coverIndex||0)+1)%Math.max(1,JSON.parse(img.dataset.covers||'[]').length))),2500);
             popupRoot.querySelectorAll('.summary-homework-bg[data-covers]').forEach(img=>{let urls=[];try{urls=JSON.parse(img.dataset.covers||'[]');}catch{}img.dataset.coverIndex=String(Math.max(0,urls.indexOf(img.getAttribute('src'))));});
-            const refitAll=()=>document.querySelectorAll('#summary-homework-popup .summary-homework-image').forEach(img=>{if(img.complete&&img.naturalWidth)fitSummaryHomeworkImage(img);});
-            document.querySelectorAll('#summary-homework-popup .summary-homework-image').forEach(image=>{
+            const refitAll=()=>document.querySelectorAll('#summary-homework-popup .summary-homework-image.is-preview-active').forEach(img=>{if(img.complete&&img.naturalWidth)fitSummaryHomeworkImage(img);});
+            document.querySelectorAll('#summary-homework-popup .summary-homework-image.is-preview-active').forEach(image=>{
                 if(image.complete&&image.naturalWidth)requestAnimationFrame(()=>fitSummaryHomeworkImage(image));
                 else image.addEventListener('load',()=>requestAnimationFrame(()=>fitSummaryHomeworkImage(image)),{once:true});
             });
@@ -1828,7 +1907,7 @@
                 let rows;
                 if(force){
                     const loaded=await Promise.all([loadHomeworkRows(true),loadTrackerData().catch(()=>({tags:[]}))]);
-                    rows=loaded[0];homeworkTagRows=loaded[1].tags||[];homeworkNotificationRows=rows;homeworkRowsLoaded=true;homeworkRowsLoadFailed=false;updateHomeworkNotificationButton();
+                    rows=loaded[0];homeworkTagRows=loaded[1].tags||[];homeworkNotificationRows=rows;homeworkRowsLoaded=true;homeworkRowsLoadFailed=false;updateHomeworkNotificationButton();const activeChapter=chaptersData[state.current-1];if(activeChapter)renderTrackerMini(activeChapter,loaded[1]);
                 }else rows=await ensureHomeworkNotificationsLoaded();
                 const fingerprint=homeworkSheetFingerprint,previous=readHomeworkFingerprint();
                 const changed=Boolean(previous&&fingerprint&&previous!==fingerprint);
@@ -1841,8 +1920,8 @@
             if(readPopupMode||homeworkPollingTimer)return;
             homeworkPollingTimer=setInterval(()=>{if(!document.hidden&&navigator.onLine)checkHomeworkNotifications(homeworkPopupChapter,true);},60000);
         }
-        window.addEventListener('online',()=>{if(!readPopupMode)checkHomeworkNotifications(homeworkPopupChapter,true);});
-        document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!readPopupMode&&Date.now()-homeworkLastPollAt>15000)checkHomeworkNotifications(homeworkPopupChapter,true);});
+        window.addEventListener('online',()=>{trackerDataFetchedAt=0;if(!readPopupMode)checkHomeworkNotifications(homeworkPopupChapter,true);});
+        document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!readPopupMode&&Date.now()-homeworkLastPollAt>15000){trackerDataFetchedAt=0;checkHomeworkNotifications(homeworkPopupChapter,true);}});
         function syncHomeworkPopup(ch){
             if(readPopupMode)return;
             homeworkPopupChapter=ch;
