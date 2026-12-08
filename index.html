@@ -10,6 +10,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <style>
+        .hidden{display:none;} .opacity-0{opacity:0;} .pointer-events-none{pointer-events:none;} .invisible{visibility:hidden;}
+        
         html.tracker-auth-required,html.tracker-auth-required body{min-height:100%;overflow:hidden!important;background:#050505!important}
         html.tracker-auth-required body>:not(#name-prompt-modal),html.tracker-auth-required body>:not(#name-prompt-modal) *{visibility:hidden!important;pointer-events:none!important}
         html.tracker-auth-required #name-prompt-modal{position:fixed!important;inset:0!important;z-index:2147483647!important;display:flex!important;align-items:center!important;justify-content:center!important;visibility:visible!important;pointer-events:auto!important}
@@ -30,7 +32,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
     <link rel="preconnect" href="https://docs.google.com" crossorigin>
-    <script defer src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
     <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" onload="this.onload=null;this.rel='stylesheet'">
     
@@ -57,6 +59,7 @@
     </script>
     
     <style>
+        
         :root {
             --glow-primary: 0 0 20px rgba(0, 243, 255, 0.6);
             --glow-secondary: 0 0 20px rgba(255, 0, 234, 0.6);
@@ -2742,6 +2745,7 @@ window.openGDocsModal = async function(title, size, srcUrl, drivePdfUrl, subject
                 let iframeContainer = document.getElementById('gdocs-iframe-container');
                 iframeContainer.innerHTML = `
                     <style>
+        
                         /* NAYA FIX: Har cheez ko screen ke andar force karna taaki overlap na ho */
                         #native-notes-content * { 
                             max-width: 100% !important; 
@@ -10303,6 +10307,7 @@ function renderMonths(year) {
         }
     </script>
     <style>
+        
         #tracker-homework-notice{position:fixed;inset:0;z-index:1000002;display:flex;align-items:center;justify-content:center;padding:max(10px,env(safe-area-inset-top)) 10px max(18px,env(safe-area-inset-bottom));background:rgba(0,0,0,.82);pointer-events:auto;isolation:isolate}
         #tracker-homework-notice .notice-box{width:min(100%,390px);max-height:min(90dvh,calc(100dvh - 32px));overflow:hidden;border:1px solid rgba(148,163,184,.24);border-radius:18px;background:#0d1018;box-shadow:0 20px 60px rgba(0,0,0,.6);color:#e5e7eb}
         #tracker-homework-notice .notice-list{max-height:min(74dvh,calc(100dvh - 132px));overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:8px 12px 12px}
