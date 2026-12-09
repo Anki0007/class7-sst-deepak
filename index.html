@@ -2356,12 +2356,12 @@
 
 <style id="pdf-touch-selection-guard">#pdf-native-modal,#pdf-native-modal *{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important;-webkit-tap-highlight-color:transparent}#pdf-native-modal{background:#07080d!important;isolation:isolate}#pdf-render-container{background:#0a0a0f!important}#pdf-rotate-controls{position:relative;z-index:31;flex:none;min-height:52px;padding-top:4px;padding-bottom:4px;border-top:1px solid rgba(34,211,238,.24);background:#080a10!important;isolation:isolate}#pdf-page-controls{position:relative;z-index:32;background:#080a10!important;isolation:isolate}#pdf-native-modal .pdf-password-input{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important}#pdf-password-dialog{overflow-y:auto;overscroll-behavior:contain}#pdf-password-form{max-height:calc(100% - 16px);overflow-y:auto;overscroll-behavior:contain}@keyframes pdf-title-scroll{from{transform:translateX(0)}to{transform:translateX(var(--pdf-title-distance))}}.pdf-title-track.pdf-title-overflow{animation:pdf-title-scroll var(--pdf-title-duration,10s) linear infinite;will-change:transform}</style>
     <style id="pdf-theme-side-controls">
-        #pdf-native-modal .pdf-header-theme-slot { grid-area:theme; display:flex; width:46px; height:26px; align-items:center; justify-content:center; overflow:hidden; }
-        #pdf-native-modal .pdf-header-theme-slot > .pdf-theme-switch { --toggle-size:7.5px; position:relative !important; inset:auto !important; width:46px !important; height:26px !important; margin:0 !important; transform:none !important; z-index:1 !important; display:flex !important; align-items:center; justify-content:center; }
+        #pdf-native-modal .pdf-header-theme-slot { grid-area:theme; display:flex; width:46px; height:24px; align-items:center; justify-content:center; overflow:hidden; }
+        #pdf-native-modal .pdf-header-theme-slot > .pdf-theme-switch { --toggle-size:7px; position:relative !important; inset:auto !important; width:46px !important; height:24px !important; margin:0 !important; transform:none !important; z-index:1 !important; display:flex !important; align-items:center; justify-content:center; }
         #pdf-native-modal .pdf-header-theme-slot .theme-switch__container { max-width:100%; }
         #pdf-native-modal .pdf-header-theme-slot, #pdf-native-modal .pdf-header-theme-slot * { touch-action:manipulation !important; }
         #pdf-native-modal:has(#pdf-password-dialog:not(.hidden)) .pdf-header-theme-slot { visibility:hidden; pointer-events:none; }
-        #pdf-native-modal .native-reader-actions-grid--pdf { box-sizing:border-box; grid-template-columns:46px 24px 24px; grid-template-rows:28px 28px; grid-template-areas:"spacer zoom-in zoom-out" "theme reset close"; place-items:center; gap:4.8px 8.4px; width:131px; height:61px; min-height:61px; padding:0 10px; }
+        #pdf-native-modal .native-reader-actions-grid--pdf { box-sizing:border-box; grid-template-columns:46px 24px 24px; grid-template-rows:24px 24px; grid-template-areas:"spacer zoom-in zoom-out" "theme reset close"; place-items:center; align-content:center; justify-content:center; gap:4.8px 8.4px; width:131px; height:61px; min-height:61px; padding:0 10px; }
         #pdf-native-modal #btn-pdf-zoom-in { grid-area:zoom-in; }
         #pdf-native-modal #btn-pdf-zoom-out { grid-area:zoom-out; }
         #pdf-native-modal .pdf-header-theme-spacer { grid-area:spacer; }
@@ -11915,12 +11915,12 @@ function renderMonths(year) {
             const destination = target === 'header' ? document.getElementById('pdf-header-theme-slot') : null;
             if (!toggle || !destination) return;
             destination.appendChild(toggle);
-            toggle.style.cssText = '--toggle-size:7.5px;position:relative;width:46px;height:26px;margin:0;transform:none;z-index:1;display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;';
+            toggle.style.cssText = '--toggle-size:7px;position:relative;width:46px;height:24px;margin:0;transform:none;z-index:1;display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;';
         };
         const pdfThemeMirror = window.createThemeSwitchMirror?.('night-mode-checkbox-pdf');
         if (pdfThemeMirror) {
             pdfThemeMirror.classList.add('pdf-theme-switch');
-            pdfThemeMirror.style.cssText = '--toggle-size:7.5px;position:relative;width:46px;height:26px;margin:0;transform:none;z-index:1;display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;';
+            pdfThemeMirror.style.cssText = '--toggle-size:7px;position:relative;width:46px;height:24px;margin:0;transform:none;z-index:1;display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;';
             window.pdfThemeSwitchElement = pdfThemeMirror;
             window.movePdfThemeSwitch?.('header');
         }
