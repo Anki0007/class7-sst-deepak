@@ -1445,8 +1445,9 @@
     html.day-theme-active #today-delay-summary.today-absence-alert .summary-absence-count { color:#b91c1c !important; text-shadow:none !important; filter:none !important; }
 
     html.day-theme-active #locked-svg rect[fill="#0c0c12"] { fill:#d4dfed !important; }
-    html.day-theme-active #locked-svg path.base-glass-pipe { opacity:0.68 !important; }
-    html.day-theme-active #locked-svg path.ongoing-stream[stroke="#000000"] { stroke:#1e293b !important; }
+    html.day-theme-active #locked-svg path.base-glass-pipe { opacity:0.20 !important; }
+    html.day-theme-active #locked-svg path.tag-liquid-stream { opacity:0.95 !important; stroke-width:6.2px; filter:brightness(0.92); }
+    html.day-theme-active #locked-svg path.ongoing-stream[stroke="#000000"] { stroke:#0f172a !important; }
     html.day-theme-active #subject-orbs-container .subject-node { filter:none !important; }
     html.day-theme-active #subject-orbs-container .subject-emitter { background:linear-gradient(180deg,#ffffff,#dce6f3) !important; border:1.5px solid #7b92ae !important; box-shadow:0 -2px 6px rgba(15,23,42,.12),inset 0 1px 0 #ffffff !important; }
     html.day-theme-active #subject-orbs-container .subject-emitter > div { background:#475569 !important; border-color:#334155 !important; }
@@ -1623,8 +1624,9 @@
     html.day-theme-active #subject-overview-popup .pro-face.text-gray-300 { color:#1e293b !important; background-color:#e2e8f0 !important; border-color:#94a3b8 !important; }
     html.day-theme-active #subject-overview-popup .pro-face.pro-back:not(.text-green-400):not(.text-yellow-500) { color:#0369a1 !important; background-color:#e0f2fe !important; border-color:#38bdf8 !important; box-shadow:none !important; }
     html.day-theme-active .slideshow-box,
-    html.day-theme-active #dl-youtube-carousel { background:#0f172a !important; border:1.5px solid #64748b !important; box-shadow:0 4px 12px rgba(15,23,42,.18) !important; }
-    html.day-theme-active .slideshow-box .hw-slide-vignette { box-shadow:inset 0 0 12px rgba(15,23,42,.48) !important; }
+    html.day-theme-active #dl-youtube-carousel { background:#090d16 !important; border:1.5px solid #64748b !important; box-shadow:0 6px 16px rgba(15,23,42,.2) !important; }
+    html.day-theme-active .slideshow-box .hw-slide-loader { background:rgba(9,13,22,.78) !important; }
+    html.day-theme-active .slideshow-box .hw-slide-vignette { box-shadow:inset 0 0 18px rgba(0,0,0,.78) !important; }
     html.day-theme-active .slideshow-box .slide-title,
     html.day-theme-active .slideshow-box .yt-play-button,
     html.day-theme-active .slideshow-box .yt-play-button *,
@@ -1659,7 +1661,12 @@
     html.day-theme-active #tracker-homework-notice .notice-header-title { color:#0b1628 !important; }
     html.day-theme-active #tracker-homework-notice .notice-box > header button[data-notice-close] { background:#fee2e2 !important; border-color:#ef4444 !important; color:#b91c1c !important; }
     html.day-theme-active #tracker-homework-notice .notice-card { border-width:1.5px !important; border-color:#7b92ae !important; background:#ffffff !important; box-shadow:0 4px 12px rgba(15,23,42,.08) !important; }
-    html.day-theme-active #tracker-homework-notice .notice-card.has-notice-bg::before { background:linear-gradient(96deg,rgba(255,255,255,.97) 0%,rgba(248,250,252,.92) 52%,rgba(248,250,252,.28) 80%,rgba(248,250,252,.06) 100%) !important; }
+    html.day-theme-active #tracker-homework-notice .notice-card.has-notice-bg::before { background:linear-gradient(110deg,rgba(255,255,255,.46) 0%,rgba(248,250,252,.34) 55%,rgba(241,245,249,.2) 100%) !important; }
+    html.day-theme-active #tracker-homework-notice .notice-card.has-notice-bg .notice-chip { background:rgba(255,255,255,.88) !important; }
+    html.day-theme-active #tracker-homework-notice .notice-card.has-notice-bg .notice-upload { background:rgba(241,245,249,.88) !important; }
+    html.day-theme-active #tracker-homework-notice .notice-card.has-notice-bg .notice-title,
+    html.day-theme-active #tracker-homework-notice .notice-card.has-notice-bg .notice-topic,
+    html.day-theme-active #tracker-homework-notice .notice-card.has-notice-bg .notice-page { text-shadow:0 1px 1px rgba(255,255,255,.98),0 0 8px rgba(255,255,255,.96),0 0 15px rgba(255,255,255,.88) !important; }
     html.day-theme-active #tracker-homework-notice .notice-copy > b,
     html.day-theme-active #tracker-homework-notice .notice-title { color:#0b1628 !important; font-weight:900 !important; }
     html.day-theme-active #tracker-homework-notice .notice-copy > b > span,
@@ -6398,7 +6405,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                                 sortTime = new Date(`${dParts[2]}-${dParts[1]}-${dParts[0]}T${timeFormatted}`).getTime();
                             }
                             
-                            validHomeworks.push({row: row, subjectName: rSubj, index: i, targetTime, exactExpiryStr, finalDateStr, sortTime});
+                            validHomeworks.push({row: row, subjectName: rSubj, customHomeworkBtnName: (subjectCell.custom && subjectCell.value) ? subjectCell.value.split(/\r?\n/)[0].trim() : '', index: i, targetTime, exactExpiryStr, finalDateStr, sortTime});
                         }
                     }
 
@@ -6691,10 +6698,9 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                                 const playHtml = item.videoId ? `<button type="button" aria-label="Play YouTube video" class="yt-play-button absolute right-2.5 bottom-2.5 z-40 flex items-center gap-1.5 rounded-full border border-white/70 bg-red-600/90 px-3 py-1.5 text-[9px] font-black uppercase tracking-wider text-white shadow-lg active:scale-95"><span class="inline-block h-0 w-0 border-y-[4.5px] border-y-transparent border-l-[7px] border-l-white"></span>Play</button>` : '';
                                 slidesHtml += `
                                 <div class="slide-wrapper absolute inset-0 transition-opacity duration-300 ease-in-out ${activeClass}" data-duration="${duration}" ${ytAttrs}>
-                                    <div class="slide-blur absolute inset-0 bg-cover bg-center scale-[1.06] opacity-25" ${blurStyle}></div>
-                                    <div class="absolute inset-0 bg-gradient-to-b from-slate-950/65 via-slate-900/55 to-slate-950/75 pointer-events-none"></div>
+                                    <div class="slide-blur absolute inset-0 bg-cover bg-center scale-[1.1] blur-[14px] opacity-55 brightness-75" ${blurStyle}></div>
                                     <div class="hw-slide-loader absolute inset-0 z-20 flex items-center justify-center bg-[#050508]/75 pointer-events-none"><span class="w-7 h-7 rounded-full border-2 border-cyan-400/25 border-t-cyan-300 animate-spin"></span></div>
-                                    <img ${imageSourceAttr} data-gif="${item.isGif ? 'true' : 'false'}" alt="${safeTitle || (item.videoId ? 'YouTube video thumbnail' : 'Homework image')}" loading="${idx === 0 ? 'eager' : 'lazy'}" decoding="async" onload="this.classList.remove('opacity-0');const ld=this.previousElementSibling;if(ld)ld.style.display='none';const bl=this.parentElement?.querySelector('.slide-blur');if(bl&&this.src)bl.style.backgroundImage='url('+JSON.stringify(this.src)+')'" onerror="const ld=this.previousElementSibling;if(ld)ld.style.display='none'" class="absolute inset-0 m-auto max-w-full max-h-full opacity-0 transition-opacity duration-200" style="-webkit-mask-image: linear-gradient(to right, transparent 0%, black 7%, black 93%, transparent 100%); mask-image: linear-gradient(to right, transparent 0%, black 7%, black 93%, transparent 100%);">
+                                    <img ${imageSourceAttr} data-gif="${item.isGif ? 'true' : 'false'}" alt="${safeTitle || (item.videoId ? 'YouTube video thumbnail' : 'Homework image')}" loading="${idx === 0 ? 'eager' : 'lazy'}" decoding="async" onload="this.classList.remove('opacity-0');const ld=this.previousElementSibling;if(ld)ld.style.display='none';const bl=this.parentElement?.querySelector('.slide-blur');if(bl&&this.src)bl.style.backgroundImage='url('+JSON.stringify(this.src)+')'" onerror="const ld=this.previousElementSibling;if(ld)ld.style.display='none'" class="absolute inset-0 m-auto max-w-full max-h-full opacity-0 transition-opacity duration-200" style="-webkit-mask-image: linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%); mask-image: linear-gradient(to right, transparent 0%, black 14%, black 86%, transparent 100%);">
                                     ${titleHtml}${playHtml}
                                 </div>`;
                             });
@@ -7078,7 +7084,13 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
 
 // ================= NAYA: MASTER ROUTING & LOCK LOGIC (BUG FIXED) =================
                     let hwBento = document.getElementById(`bento-homework-${safeID}`);
+                    const customHwBtnText = validHomeworks.find(v => v.customHomeworkBtnName)?.customHomeworkBtnName || '';
+                    window.subjectHomeworkLabelMap = window.subjectHomeworkLabelMap || {};
+                    if (customHwBtnText) window.subjectHomeworkLabelMap[metadataSubjectKey] = customHwBtnText;
+                    else if (foundCount > 0) delete window.subjectHomeworkLabelMap[metadataSubjectKey];
                     if (hwBento) {
+                        const hwBtnTitleEl = hwBento.querySelector('[data-hw-btn-label]');
+                        if (hwBtnTitleEl) hwBtnTitleEl.textContent = customHwBtnText || 'HOMEWORK';
                         let locks = hwBento.querySelectorAll('[data-bento-lock], .fa-lock');
                         if (foundCount > 0) {
                             hwBento.classList.remove('bento-widget-empty');
@@ -8539,7 +8551,7 @@ window.recoverInterruptedNotesSession = function() {
                             <!-- Widget: Homework -->
                             <button id="bento-homework-${safeID}" type="button" aria-pressed="false" aria-disabled="true" style="--bento-accent:#ad8bef" onclick="switchBento('homework')" class="bento-widget bento-widget-empty">
                                 <i data-bento-lock class="fa-solid fa-lock absolute top-[6px] right-[8px] text-gray-600 text-[10px] opacity-80 z-10" style="color:var(--ui-muted)"></i>
-                                <span class="bento-count-tile"><i class="fa-solid fa-folder-open"></i></span><span class="bento-tile-copy bento-homework-copy"><span>HOMEWORK</span><span>EXPLORE FILES</span></span>
+                                <span class="bento-count-tile"><i class="fa-solid fa-folder-open"></i></span><span class="bento-tile-copy bento-homework-copy"><span data-hw-btn-label>${(() => { const k = String(subjectName || '').normalize('NFKC').toLowerCase().replace(/[\s_-]/g, ''); const saved = window.subjectHomeworkLabelMap?.[k]; return saved ? String(saved).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])) : 'HOMEWORK'; })()}</span><span>EXPLORE FILES</span></span>
                             </button>
                         </div>
                     </div>
@@ -8971,6 +8983,7 @@ window.recoverInterruptedNotesSession = function() {
                 const currentTime = new Date().getTime();
                 
                 let subjectTagsMap = {}; // NAYA: Ek subject ke saare tags store karne ke liye
+                let subjectBtnLabelMap = {};
 
                 for(let i = 1; i < data.length; i++) {
                     if(data[i].length < 5) continue; 
@@ -8978,7 +8991,6 @@ window.recoverInterruptedNotesSession = function() {
                     let subj = subjectCell.custom ? subjectCell.label : subjectCell.value;
                     if(!subj) continue; // NAYA: Blank subject hone par ye row skip ho jayegi aur Tag leak nahi hoga
                     let rawTag = data[i][8] ? data[i][8].trim() : ''; 
-                    if (!rawTag || rawTag === '') continue; 
 
                     let expRaw = data[i][11] ? data[i][11].trim() : '';
                     let targetTime = NaN;
@@ -9016,11 +9028,30 @@ window.recoverInterruptedNotesSession = function() {
                             let timeF = tPart.length === 5 ? tPart + ":00" : tPart; 
                             sortTime = new Date(`${dParts[2]}-${dParts[1]}-${dParts[0]}T${timeF}`).getTime();
                         }
+
+                        if (subjectCell.custom && subjectCell.value) {
+                            const customBtnName = subjectCell.value.split(/\r?\n/)[0].trim();
+                            if (customBtnName) {
+                                const k = String(resolvedSubj || subj).normalize('NFKC').toLowerCase().replace(/[\s_-]/g, '');
+                                const prev = subjectBtnLabelMap[k];
+                                if (!prev || sortTime > prev.sortTime || (sortTime === prev.sortTime && i > prev.index)) {
+                                    subjectBtnLabelMap[k] = { label: customBtnName, sortTime, index: i };
+                                }
+                            }
+                        }
                         
-                        if(!subjectTagsMap[subj]) subjectTagsMap[subj] = [];
-                        subjectTagsMap[subj].push({tag: rawTag, sortTime: sortTime});
+                        if (rawTag && rawTag !== '') {
+                            if(!subjectTagsMap[subj]) subjectTagsMap[subj] = [];
+                            subjectTagsMap[subj].push({tag: rawTag, sortTime: sortTime});
+                        }
                     }
                 }
+                window.subjectHomeworkLabelMap = Object.assign(window.subjectHomeworkLabelMap || {}, Object.fromEntries(Object.entries(subjectBtnLabelMap).map(([k, v]) => [k, v.label])));
+                document.querySelectorAll('[id^="bento-homework-"] [data-hw-btn-label]').forEach(el => {
+                    const btn = el.closest('[id^="bento-homework-"]');
+                    const subjSlug = btn ? btn.id.replace(/^bento-homework-/, '').toLowerCase() : '';
+                    if (subjSlug && window.subjectHomeworkLabelMap[subjSlug]) el.textContent = window.subjectHomeworkLabelMap[subjSlug];
+                });
 
 
 
