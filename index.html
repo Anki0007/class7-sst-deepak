@@ -1578,7 +1578,6 @@
     html.day-theme-active #subject-overview-popup h3 { color:#0b1628 !important; text-shadow:none !important; }
     html.day-theme-active #subject-overview-popup [data-history-open] { background:#e7eff8 !important; border:1.5px solid #7b92ae !important; color:#0f172a !important; }
     html.day-theme-active #subject-overview-popup button[onclick="closePopup()"] { background:#fee2e2 !important; border:1.5px solid #ef4444 !important; color:#b91c1c !important; }
-    html.day-theme-active #subject-overview-popup .bento-widget { border-width:1.5px !important; box-shadow:0 4px 12px rgba(15,23,42,.08) !important; }
     html.day-theme-active #subject-overview-popup [id^="og-card-"] { background:#ffffff !important; border:1.5px solid #7b92ae !important; box-shadow:0 8px 20px rgba(15,23,42,.1) !important; }
     html.day-theme-active #subject-overview-popup .og-main-body > div:first-child { background:#e6eef8 !important; border-right:1.5px solid #8ea3be !important; }
     html.day-theme-active #subject-overview-popup .og-main-body > div:first-child span.text-\[36px\] { text-shadow:none !important; }
@@ -4080,7 +4079,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                                 <p class="text-[9px] font-bold uppercase tracking-[.2em] text-cyan-300">DOWNLOAD CENTER</p>
                                 <p class="mt-1 text-[21px] font-bold leading-tight tracking-tight text-white sm:text-[23px]">Ankit's Cloud</p>
                             </div>
-                            <button type="button" data-close-download aria-label="Close download details" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-600/70 bg-slate-800/60 text-lg text-slate-300 transition-colors hover:bg-slate-700 active:scale-90">×</button>
+                            <button type="button" data-close-download aria-label="Close download details" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-600/70 bg-slate-800/60 text-lg text-slate-300 transition-transform active:scale-90">×</button>
                         </div>
                         <div class="dl-subject mb-1.5 flex flex-wrap items-center gap-1.5 flex-none"><span class="inline-flex max-w-full items-center rounded-lg border border-cyan-400/20 bg-cyan-400/[.08] px-2.5 py-1 text-[10px] font-semibold text-cyan-200">${safeSubject}</span>${dlTagBadge}${dlChapterBadges}</div>
                         ${dlHeadingHtml}
@@ -5352,13 +5351,50 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 navigatePdfButton(target.closest('#pdf-prev-page, #pdf-next-page'));
             });
 
+            window.showEmptyBentoWarning = function(tabId, subjName = '') {
+                if (tabId === 'homework') {
+                    window.showHomeworkWarning?.();
+                    return;
+                }
+                const subj = String(subjName || 'this subject').trim();
+                const map = {
+                    ongoing: { icon: 'fa-bolt-lightning', title: 'No Active Chapter', msg: `No chapter is currently ongoing in ${subj}.` },
+                    delays: { icon: 'fa-shield-halved', title: 'No Delays Recorded', msg: `Zero delay incidents found for ${subj}.` },
+                    finished: { icon: 'fa-circle-check', title: 'No Finished Chapters', msg: `No completed chapters are recorded yet in ${subj}.` }
+                };
+                const info = map[tabId] || { icon: 'fa-circle-info', title: 'Nothing To Show', msg: `No items available here right now.` };
+                document.getElementById('bento-empty-warn')?.remove();
+                clearTimeout(window._bentoEmptyWarnTimer);
+                const isDay = document.documentElement.classList.contains('day-theme-active');
+                const toast = document.createElement('div');
+                toast.id = 'bento-empty-warn';
+                toast.setAttribute('role', 'status');
+                toast.style.cssText = isDay
+                    ? 'position:fixed;top:18px;left:50%;transform:translate3d(-50%,-10px,0);z-index:2147483050;width:min(92vw,350px);padding:11px 14px;border-radius:14px;border:1.5px solid #f59e0b;background:#ffffff;color:#0b1628;box-shadow:0 12px 28px rgba(15,23,42,.18);display:flex;align-items:center;gap:10px;opacity:0;transition:opacity .18s ease,transform .18s ease;'
+                    : 'position:fixed;top:18px;left:50%;transform:translate3d(-50%,-10px,0);z-index:2147483050;width:min(92vw,350px);padding:11px 14px;border-radius:14px;border:1px solid rgba(251,191,36,.45);background:#151b26;color:#f8fafc;box-shadow:0 14px 32px rgba(0,0,0,.55);display:flex;align-items:center;gap:10px;opacity:0;transition:opacity .18s ease,transform .18s ease;';
+                const escW = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+                toast.innerHTML = `<span style="width:32px;height:32px;flex:0 0 32px;border-radius:10px;display:grid;place-items:center;background:${isDay ? '#fef3c7' : 'rgba(245,158,11,.16)'};color:${isDay ? '#b45309' : '#fbbf24'};font-size:14px;"><i class="fa-solid ${info.icon}"></i></span><div style="min-width:0;flex:1;"><div style="font-size:11px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;color:${isDay ? '#92400e' : '#fde68a'};">${escW(info.title)}</div><div style="font-size:11px;font-weight:600;line-height:1.3;margin-top:2px;color:${isDay ? '#1e293b' : '#cbd5e1'};">${escW(info.msg)}</div></div>`;
+                toast.addEventListener('click', () => toast.remove(), { once: true });
+                document.body.appendChild(toast);
+                requestAnimationFrame(() => {
+                    toast.style.opacity = '1';
+                    toast.style.transform = 'translate3d(-50%,0,0)';
+                });
+                window._bentoEmptyWarnTimer = window.setTimeout(() => {
+                    if (!toast.isConnected) return;
+                    toast.style.opacity = '0';
+                    toast.style.transform = 'translate3d(-50%,-8px,0)';
+                    window.setTimeout(() => toast.remove(), 200);
+                }, 2600);
+            };
+
             // NAYA: WhatsApp Warning Modal Function
             window.showHomeworkWarning = function() {
                 let existingWarn = document.getElementById('hw-warn-modal');
                 if(existingWarn) existingWarn.remove();
                 
                 let warnHtml = `
-                    <div id="hw-warn-modal" class="fixed inset-0 z-[999999] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 transition-opacity duration-300 opacity-0" onclick="if(event.target === this) this.remove()">
+                    <div id="hw-warn-modal" class="fixed inset-0 z-[999999] flex items-center justify-center bg-black/80 p-4 transition-opacity duration-300 opacity-0" onclick="if(event.target === this) this.remove()">
                         <div class="bg-[#1c1c1e] border border-white/10 rounded-[28px] w-full max-w-[320px] p-6 shadow-2xl relative flex flex-col items-center text-center transform scale-90 transition-all duration-300" id="hw-warn-box">
                             <button onclick="document.getElementById('hw-warn-modal').remove()" class="absolute top-4 right-4 w-7 h-7 rounded-full bg-[#2c2c2e] text-gray-400  flex items-center justify-center transition-all active:scale-90">
                                 <i class="fa-solid fa-xmark text-[12px]"></i>
@@ -7043,16 +7079,17 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
 // ================= NAYA: MASTER ROUTING & LOCK LOGIC (BUG FIXED) =================
                     let hwBento = document.getElementById(`bento-homework-${safeID}`);
                     if (hwBento) {
-                        let lockIcon = hwBento.querySelector('.fa-lock');
+                        let locks = hwBento.querySelectorAll('[data-bento-lock], .fa-lock');
                         if (foundCount > 0) {
                             hwBento.classList.remove('bento-widget-empty');
-                            if (lockIcon) lockIcon.remove();
+                            hwBento.setAttribute('aria-disabled', 'false');
+                            locks.forEach(l => l.remove());
                             hwBento.setAttribute('onclick', `switchBento('homework')`);
                             
                             // 🌟 FINAL PRIORITY SYNC (Ongoing > Homework > Delays > Finished)
                             if (!window.userManuallySwitchedBento) {
                                 let ongoingWidget = document.getElementById(`bento-ongoing-${safeID}`);
-                                let ongoingCount = ongoingWidget ? parseInt(ongoingWidget.innerText.match(/\d+/) || 0) : 0;
+                                let ongoingCount = ongoingWidget && !ongoingWidget.classList.contains('bento-widget-empty') ? parseInt(ongoingWidget.innerText.match(/\d+/) || 0) : 0;
                                 
                                 // Priority Logic (Jaisa tune manga tha)
                                 // 1. Agar Ongoing > 0, to defaultActive waise hi 'ongoing' tha, wo chalne do (no change needed).
@@ -7064,18 +7101,19 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                             
                         } else {
                             hwBento.classList.add('bento-widget-empty');
+                            hwBento.setAttribute('aria-disabled', 'true');
 
-                            let lock = hwBento.querySelector('.fa-lock');
+                            let lock = hwBento.querySelector('[data-bento-lock], .fa-lock');
                             if (!lock) {
-                                hwBento.insertAdjacentHTML('afterbegin', `<i class="fa-solid fa-lock absolute top-[6px] right-[8px] text-gray-600 text-[10px] opacity-80 z-10" style="color:var(--ui-muted)"></i>`);
+                                hwBento.insertAdjacentHTML('afterbegin', `<i data-bento-lock class="fa-solid fa-lock absolute top-[6px] right-[8px] text-gray-600 text-[10px] opacity-80 z-10" style="color:var(--ui-muted)"></i>`);
                             }
-                            hwBento.setAttribute('onclick', `showHomeworkWarning()`);
+                            hwBento.setAttribute('onclick', `switchBento('homework')`);
                             
-                            // Agar user Homework tab par tha (jo ab empty hai), toh use safely dusre tab par bhejna
+                            // Agar user Homework tab par tha (jo ab empty hai), toh use safely dusre non-empty tab par bhejna
                             let hwPane = document.getElementById(`pane-homework-${safeID}`);
                             if (hwPane && hwPane.classList.contains('active-pane')) {
-                                let ongoingCount = document.getElementById(`bento-ongoing-${safeID}`) ? parseInt(document.getElementById(`bento-ongoing-${safeID}`).innerText.match(/\d+/) || 0) : 0;
-                                let delayCount = document.getElementById(`bento-delays-${safeID}`) ? parseInt(document.getElementById(`bento-delays-${safeID}`).innerText.match(/\d+/) || 0) : 0;
+                                let ongoingCount = document.getElementById(`bento-ongoing-${safeID}`) && !document.getElementById(`bento-ongoing-${safeID}`).classList.contains('bento-widget-empty') ? 1 : 0;
+                                let delayCount = document.getElementById(`bento-delays-${safeID}`) && !document.getElementById(`bento-delays-${safeID}`).classList.contains('bento-widget-empty') ? 1 : 0;
                                 if (ongoingCount > 0) window.switchBento('ongoing', true);
                                 else if (delayCount > 0) window.switchBento('delays', true);
                                 else window.switchBento('finished', true);
@@ -7571,7 +7609,7 @@ window.recoverInterruptedNotesSession = function() {
                             <div class="nebula-particle" style="--tx:14px;--ty:-25px;--delay:.4s"></div>
                             <div class="nebula-particle" style="--tx:84px;--ty:14px;--delay:.6s"></div>
                         </div>
-                        <button onclick="window.saveStudentName()" class="w-full rounded-xl bg-gradient-to-r from-cyan-300 to-sky-400 py-3.5 text-[12px] font-black uppercase tracking-[.14em] text-slate-950 shadow-[0_8px_24px_rgba(0,200,230,.2)] transition-all hover:brightness-110 active:scale-[.98]">
+                        <button onclick="window.saveStudentName()" class="w-full rounded-xl bg-gradient-to-r from-cyan-300 to-sky-400 py-3.5 text-[12px] font-black uppercase tracking-[.14em] text-slate-950 shadow-[0_8px_24px_rgba(0,200,230,.2)] transition-transform active:scale-[.98]">
                             Continue <i class="fa-solid fa-arrow-right ml-2"></i>
                         </button>
                     </div>
@@ -7673,9 +7711,9 @@ window.recoverInterruptedNotesSession = function() {
                         .content-pane-scroll::-webkit-scrollbar { display: none; }
                         
                         /* Compact, subject-colored status tiles. */
-                         .bento-widget { appearance:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;position:relative;display:flex;align-items:center;gap:8px;width:100%;min-width:0;min-height:48px;box-sizing:border-box;padding:6px;text-align:left;border:1px solid var(--ui-border);border-left:3px solid var(--bento-accent);border-radius:12px;background:linear-gradient(145deg,var(--ui-surface-raised),var(--ui-surface));box-shadow:0 3px 9px rgba(2,8,20,.18),var(--ui-inset);transition:background-color .14s ease,border-color .14s ease,box-shadow .14s ease,transform .12s ease; }
- .bento-widget-empty { opacity:.72; }
- .bento-widget:active { transform:scale(.985); }
+                         .bento-widget { order:0;appearance:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;position:relative;display:flex;align-items:center;gap:8px;width:100%;min-width:0;min-height:48px;box-sizing:border-box;padding:6px;text-align:left;border:1px solid var(--ui-border);border-left:3px solid var(--bento-accent);border-radius:12px;background:linear-gradient(145deg,var(--ui-surface-raised),var(--ui-surface));box-shadow:0 3px 9px rgba(2,8,20,.18),var(--ui-inset);transition:background-color .14s ease,border-color .14s ease,box-shadow .14s ease,transform .12s ease; }
+ .bento-widget-empty { order:10;opacity:.48;filter:grayscale(.6); }
+ .bento-widget:not(.bento-widget-empty):active { transform:scale(.985); }
  .bento-count-tile { display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;box-sizing:border-box;border:1px solid var(--ui-border);border-radius:9px;background:var(--ui-surface-soft);color:var(--bento-accent);font-size:13px;font-weight:900;line-height:1; }
  .bento-count-tile i { color:var(--bento-accent);font-size:12px; }
  .bento-tile-copy { display:flex;flex:1;min-width:0;flex-direction:column;gap:2px;overflow:hidden; }
@@ -8395,6 +8433,10 @@ window.recoverInterruptedNotesSession = function() {
                     const tabs = ['delays', 'ongoing', 'finished', 'homework'];
                     if (!tabs.includes(tabId)) return;
                     const selectedWidget = document.getElementById('bento-' + tabId + '-' + safeID);
+                    if (!forceOn && selectedWidget?.classList.contains('bento-widget-empty')) {
+                        window.showEmptyBentoWarning?.(tabId, subjectName);
+                        return;
+                    }
                     const wasAlreadyActive = window.activeTabId === tabId && selectedWidget?.classList.contains('active');
                     if (bentoOffReturnTimer) { clearTimeout(bentoOffReturnTimer); bentoOffReturnTimer = 0; }
                     if (!forceOn) window.userManuallySwitchedBento = true;
@@ -8477,23 +8519,26 @@ window.recoverInterruptedNotesSession = function() {
                         </div>
 
                         <!-- 2. Compact 2x2 Bento Grid -->
-                        <div class="grid grid-cols-2 gap-2">
+                        <div class="bento-grid grid grid-cols-2 gap-2">
                             
                             <!-- Widget: Ongoing -->
-                            <button id="bento-ongoing-${safeID}" type="button" aria-pressed="false" style="--bento-accent:#d8ab4d" onclick="switchBento('ongoing')" class="bento-widget ${ongoingChaps.length ? '' : 'bento-widget-empty'}">
-                                <span class="bento-count-tile">${ongoingChaps.length}</span><span class="bento-tile-copy"><span>ONGOING</span><span>ACTIVE CHAPTER</span></span>
+                            <button id="bento-ongoing-${safeID}" type="button" aria-pressed="false" aria-disabled="${ongoingChaps.length ? 'false' : 'true'}" style="--bento-accent:#d8ab4d" onclick="switchBento('ongoing')" class="bento-widget ${ongoingChaps.length ? '' : 'bento-widget-empty'}">
+                                ${ongoingChaps.length ? '' : '<i data-bento-lock class="fa-solid fa-lock absolute top-[6px] right-[8px] text-[10px] opacity-80 z-10" style="color:var(--ui-muted)"></i>'}
+                                <span class="bento-count-tile">${ongoingChaps.length}</span><span class="bento-tile-copy ${ongoingChaps.length ? '' : 'pr-4'}"><span>ONGOING</span><span>ACTIVE CHAPTER</span></span>
                             </button>
                             <!-- Widget: Delays -->
-                            <button id="bento-delays-${safeID}" type="button" aria-pressed="false" style="--bento-accent:#e9787d" onclick="switchBento('delays')" class="bento-widget">
-                                <span class="bento-count-tile">${totalSubjDelay}</span><span class="bento-tile-copy"><span>DELAYS</span><span>CHECK REASONS</span></span>
+                            <button id="bento-delays-${safeID}" type="button" aria-pressed="false" aria-disabled="${totalSubjDelay ? 'false' : 'true'}" style="--bento-accent:#e9787d" onclick="switchBento('delays')" class="bento-widget ${totalSubjDelay ? '' : 'bento-widget-empty'}">
+                                ${totalSubjDelay ? '' : '<i data-bento-lock class="fa-solid fa-lock absolute top-[6px] right-[8px] text-[10px] opacity-80 z-10" style="color:var(--ui-muted)"></i>'}
+                                <span class="bento-count-tile">${totalSubjDelay}</span><span class="bento-tile-copy ${totalSubjDelay ? '' : 'pr-4'}"><span>DELAYS</span><span>CHECK REASONS</span></span>
                             </button>
                             <!-- Widget: Completed -->
-                            <button id="bento-finished-${safeID}" type="button" aria-pressed="false" style="--bento-accent:#55c58d" onclick="switchBento('finished')" class="bento-widget">
-                                <span class="bento-count-tile">${finishedChaps.length}</span><span class="bento-tile-copy"><span>CH. FINISHED</span><span>VIEW CH. LIST</span></span>
+                            <button id="bento-finished-${safeID}" type="button" aria-pressed="false" aria-disabled="${finishedChaps.length ? 'false' : 'true'}" style="--bento-accent:#55c58d" onclick="switchBento('finished')" class="bento-widget ${finishedChaps.length ? '' : 'bento-widget-empty'}">
+                                ${finishedChaps.length ? '' : '<i data-bento-lock class="fa-solid fa-lock absolute top-[6px] right-[8px] text-[10px] opacity-80 z-10" style="color:var(--ui-muted)"></i>'}
+                                <span class="bento-count-tile">${finishedChaps.length}</span><span class="bento-tile-copy ${finishedChaps.length ? '' : 'pr-4'}"><span>CH. FINISHED</span><span>VIEW CH. LIST</span></span>
                             </button>
                             <!-- Widget: Homework -->
-                            <button id="bento-homework-${safeID}" type="button" aria-pressed="false" style="--bento-accent:#ad8bef" onclick="switchBento('homework')" class="bento-widget">
-                                <i class="fa-solid fa-lock absolute top-[6px] right-[8px] text-gray-600 text-[10px] opacity-80 z-10" style="color:var(--ui-muted)"></i>
+                            <button id="bento-homework-${safeID}" type="button" aria-pressed="false" aria-disabled="true" style="--bento-accent:#ad8bef" onclick="switchBento('homework')" class="bento-widget bento-widget-empty">
+                                <i data-bento-lock class="fa-solid fa-lock absolute top-[6px] right-[8px] text-gray-600 text-[10px] opacity-80 z-10" style="color:var(--ui-muted)"></i>
                                 <span class="bento-count-tile"><i class="fa-solid fa-folder-open"></i></span><span class="bento-tile-copy bento-homework-copy"><span>HOMEWORK</span><span>EXPLORE FILES</span></span>
                             </button>
                         </div>
@@ -11351,73 +11396,62 @@ function renderMonths(year) {
     (() => {
         const nightToggle = document.getElementById('night-mode-checkbox');
         const colorModeKey = 'index-page-color-mode-v1';
+
         let savedColorMode = '';
-        try { savedColorMode = localStorage.getItem(colorModeKey) || ''; } catch (_) {}
+        try {
+            savedColorMode = localStorage.getItem(colorModeKey) || '';
+        } catch (_) {}
+
         if (nightToggle) {
             nightToggle.checked = savedColorMode === 'day' ? false : true;
             const themeRoot = document.documentElement;
-            let themePhaseTimer = 0;
-            let themeSwapTimer = 0;
-            let themeCleanupTimer = 0;
 
-            const setThemeImmediate = (isDay) => {
+            const showThemeRipple = (rect, isDay) => {
+                if (!rect || window.matchMedia?.(
+                    '(prefers-reduced-motion: reduce)'
+                ).matches) return;
+
+                document.querySelector('.theme-ripple')?.remove();
+
+                const ripple = document.createElement('span');
+                ripple.className = 'theme-ripple';
+                ripple.setAttribute('aria-hidden', 'true');
+                ripple.style.left = `${rect.left + rect.width / 2}px`;
+                ripple.style.top = `${rect.top + rect.height / 2}px`;
+                ripple.style.setProperty(
+                    '--theme-ripple-color',
+                    isDay ? 'rgba(0,107,115,.68)' : 'rgba(116,190,219,.72)'
+                );
+
+                document.body.appendChild(ripple);
+                window.setTimeout(() => ripple.remove(), 1100);
+            };
+
+            const applyPageTheme = (animate = false) => {
+                const isDay = !nightToggle.checked;
+                const switchEl = animate
+                    ? nightToggle.closest('.theme-switch')
+                    : null;
+                const switchRect = switchEl
+                    ? switchEl.getBoundingClientRect()
+                    : null;
+
                 themeRoot.classList.toggle('day-theme-active', isDay);
                 document.body.classList.toggle('day-theme-active', isDay);
                 themeRoot.dataset.colorMode = isDay ? 'day' : 'night';
-                try { localStorage.setItem(colorModeKey, isDay ? 'day' : 'night'); } catch (_) {}
-            };
 
-            const spawnWaterRipple = (isDay) => {
-                document.getElementById('theme-ripple-overlay')?.remove();
-                const anchor = nightToggle.closest('.theme-switch')?.querySelector('.theme-switch__container') || nightToggle.closest('.theme-switch') || nightToggle;
-                const rect = anchor.getBoundingClientRect();
-                const cx = rect.width ? rect.left + rect.width * 0.5 : window.innerWidth * 0.85;
-                const cy = rect.height ? rect.top + rect.height * 0.5 : window.innerHeight - 36;
-                const maxRadius = Math.ceil(Math.hypot(Math.max(cx, window.innerWidth - cx), Math.max(cy, window.innerHeight - cy)) * 1.08);
-                const diameter = maxRadius * 2;
+                try {
+                    localStorage.setItem(colorModeKey, isDay ? 'day' : 'night');
+                } catch (_) {}
 
-                const overlay = document.createElement('div');
-                overlay.id = 'theme-ripple-overlay';
-                overlay.className = isDay ? 'theme-ripple--to-day' : 'theme-ripple--to-night';
-                ['crest', 'ring2', 'ring3'].forEach(kind => {
-                    const ring = document.createElement('span');
-                    ring.className = `theme-water-wave theme-water-wave--${kind}`;
-                    ring.style.left = `${cx}px`;
-                    ring.style.top = `${cy}px`;
-                    ring.style.width = `${diameter}px`;
-                    ring.style.height = `${diameter}px`;
-                    overlay.appendChild(ring);
-                });
-                document.body.appendChild(overlay);
-                window.clearTimeout(themeCleanupTimer);
-                themeCleanupTimer = window.setTimeout(() => {
-                    document.getElementById('theme-ripple-overlay')?.remove();
-                }, 920);
-            };
-
-            const applyPageTheme = (animate = true) => {
-                const isDay = !nightToggle.checked;
-                window.clearTimeout(themePhaseTimer);
-                window.clearTimeout(themeSwapTimer);
-                window.clearTimeout(themeCleanupTimer);
-                document.getElementById('theme-ripple-overlay')?.remove();
-
-                if (!animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-                    setThemeImmediate(isDay);
-                    return;
+                if (switchRect) {
+                    requestAnimationFrame(() => {
+                        window.setTimeout(() => showThemeRipple(switchRect, isDay), 70);
+                    });
                 }
-                try { localStorage.setItem(colorModeKey, isDay ? 'day' : 'night'); } catch (_) {}
-                // 1) Let toggle switch knob animation finish smoothly first (~490ms)
-                themePhaseTimer = window.setTimeout(() => {
-                    // 2) Release circular stone-in-water ripples right from the switch position
-                    spawnWaterRipple(isDay);
-                    // 3) Flip theme in one single zero-lag pass right behind the leading wave crest
-                    themeSwapTimer = window.setTimeout(() => {
-                        requestAnimationFrame(() => setThemeImmediate(isDay));
-                    }, 120);
-                }, 490);
             };
-            applyPageTheme(false);
+
+            applyPageTheme();
             nightToggle.addEventListener('change', () => applyPageTheme(true));
         }
 
