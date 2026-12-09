@@ -2361,7 +2361,7 @@
         #pdf-native-modal .pdf-header-theme-slot .theme-switch__container { max-width:100%; }
         #pdf-native-modal .pdf-header-theme-slot, #pdf-native-modal .pdf-header-theme-slot * { touch-action:manipulation !important; }
         #pdf-native-modal:has(#pdf-password-dialog:not(.hidden)) .pdf-header-theme-slot { visibility:hidden; pointer-events:none; }
-        #pdf-native-modal .native-reader-actions-grid--pdf { grid-template-columns:46px 24px 24px; grid-template-rows:26px 26px; grid-template-areas:"spacer zoom-in zoom-out" "theme reset close"; place-items:center; gap:4px; width:102px; height:56px; min-height:56px; padding:0; }
+        #pdf-native-modal .native-reader-actions-grid--pdf { box-sizing:border-box; grid-template-columns:46px 24px 24px; grid-template-rows:26px 26px; grid-template-areas:"spacer zoom-in zoom-out" "theme reset close"; place-items:center; gap:4px 7px; width:128px; height:56px; min-height:56px; padding:0 10px; }
         #pdf-native-modal #btn-pdf-zoom-in { grid-area:zoom-in; }
         #pdf-native-modal #btn-pdf-zoom-out { grid-area:zoom-out; }
         #pdf-native-modal .pdf-header-theme-spacer { grid-area:spacer; }
