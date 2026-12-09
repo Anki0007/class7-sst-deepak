@@ -10182,11 +10182,6 @@ function renderMonths(year) {
             });
             window.closeChapterInfoPopup = function() {
                 window.chapterInfoDelayRecords = null;
-                if (window._chapterInfoResizeHandler) window.removeEventListener('resize', window._chapterInfoResizeHandler);
-                window._chapterInfoResizeHandler = null;
-                if (window._chapterInfoResizeFrame) cancelAnimationFrame(window._chapterInfoResizeFrame);
-                window._chapterInfoResizeFrame = 0;
-                window.refreshChapterInfoScrollRoom = null;
                 document.getElementById('chapter-info-popup')?.remove();
             };
             window.toggleChapterInfoDelays = function(button) {
@@ -10210,15 +10205,12 @@ function renderMonths(year) {
                 button.setAttribute('aria-label', (isHidden ? 'Show' : 'Hide') + ' delay records');
                 const chevron = button.querySelector('[data-delay-chevron]');
                 if (chevron) chevron.className = 'fa-solid ' + (isHidden ? 'fa-chevron-down' : 'fa-chevron-up') + ' text-[9px]';
-                window.refreshChapterInfoScrollRoom?.();
+                const infoCard = document.getElementById('chapter-info-card');
+                const needsScrollRoom = Boolean(infoCard && infoCard.scrollHeight > infoCard.clientHeight + 1);
+                infoCard?.classList.toggle('has-scroll-room', !isHidden && needsScrollRoom);
             };
             window.openChapterInfoPopup = function(subject, chapter, startDate, endDate, duration, page) {
                 window.chapterInfoDelayRecords = null;
-                if (window._chapterInfoResizeHandler) window.removeEventListener('resize', window._chapterInfoResizeHandler);
-                window._chapterInfoResizeHandler = null;
-                if (window._chapterInfoResizeFrame) cancelAnimationFrame(window._chapterInfoResizeFrame);
-                window._chapterInfoResizeFrame = 0;
-                window.refreshChapterInfoScrollRoom = null;
                 document.getElementById('chapter-info-popup')?.remove();
                 document.getElementById('chapter-history-popup')?.remove();
                 document.getElementById('ongoing-chap-modal')?.remove();
@@ -10295,24 +10287,14 @@ function renderMonths(year) {
                 const chapterInfoCard = document.getElementById('chapter-info-card');
                 const chapterInfoTopButton = document.getElementById('chapter-info-back-top');
                 const chapterInfoRing = document.getElementById('chapter-info-scroll-ring');
-                const refreshChapterInfoScrollRoom = () => {
-                    if (!chapterInfoCard?.isConnected) return;
-                    const currentPadding = parseFloat(getComputedStyle(chapterInfoCard).paddingBottom) || 16;
-                    const extraReservedPadding = Math.max(0, currentPadding - 16);
-                    const overflowWithoutReservedPadding = chapterInfoCard.scrollHeight - chapterInfoCard.clientHeight - extraReservedPadding;
-                    chapterInfoCard.classList.toggle('has-scroll-room', overflowWithoutReservedPadding > 1);
-                };
-                window.refreshChapterInfoScrollRoom = refreshChapterInfoScrollRoom;
-                const chapterInfoResizeHandler = () => {
-                    if (window._chapterInfoResizeFrame) return;
-                    window._chapterInfoResizeFrame = requestAnimationFrame(() => {
-                        window._chapterInfoResizeFrame = 0;
-                        refreshChapterInfoScrollRoom();
-                    });
-                };
-                window._chapterInfoResizeHandler = chapterInfoResizeHandler;
-                window.addEventListener('resize', chapterInfoResizeHandler, { passive:true });
-                requestAnimationFrame(refreshChapterInfoScrollRoom);
+                let chapterInfoScrollRoomSet = false;
+                chapterInfoCard?.addEventListener('scroll', event => {
+                    if (event.target !== chapterInfoCard || chapterInfoScrollRoomSet) return;
+                    if (chapterInfoCard.scrollHeight > chapterInfoCard.clientHeight + 1) {
+                        chapterInfoScrollRoomSet = true;
+                        chapterInfoCard.classList.add('has-scroll-room');
+                    }
+                }, { passive:true });
                 const chapterThemeSwitch = window.createThemeSwitchMirror?.('night-mode-checkbox-chapter-info');
                 if (chapterThemeSwitch) {
                     chapterThemeSwitch.style.cssText = '--toggle-size:12px;position:fixed;left:max(12px,env(safe-area-inset-left));bottom:calc(12px + env(safe-area-inset-bottom));z-index:30;display:flex;width:68px;height:40px;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;';
@@ -10346,7 +10328,6 @@ function renderMonths(year) {
                         const scrollTarget = activeChapterInfoScroll?.isConnected ? activeChapterInfoScroll : chapterInfoCard;
                         scrollTarget.scrollTo({ top:0, behavior:'smooth' });
                     });
-                    updateChapterInfoTopButton();
                 }
             };
             window.showChapterHistoryDetail = function(subject, chapter, startDate, endDate, duration, page) {
@@ -11882,7 +11863,8 @@ function renderMonths(year) {
             nightToggle.addEventListener('change', () => applyPageTheme(true, nightToggle));
             document.addEventListener('change', event => {
                 const mirrorToggle = event.target instanceof HTMLInputElement && event.target.matches('.theme-switch__checkbox[data-theme-mirror="true"]') ? event.target : null;
-                if (mirrorToggle) applyPageTheme(true, mirrorToggle);
+                // Popup mirrors keep their small switch transition, but skip the extra page-wide ripple on slower devices.
+                if (mirrorToggle) applyPageTheme(false, mirrorToggle);
             });
         }
 
