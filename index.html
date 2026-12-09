@@ -258,8 +258,8 @@
         
         /* 0. NEW: Today's Delay Boundary (Lightweight Glow) */
         @keyframes delay-alert-pulse {
-            0%, 100% { opacity: 0.2; filter: drop-shadow(0 0 3px rgba(255,0,0,0.5)); }
-            50% { opacity: 0.85; filter: drop-shadow(0 0 8px rgba(255,0,0,0.9)); }
+            0%, 100% { opacity: 0.24; }
+            50% { opacity: 0.78; }
         }
         .delay-shell-stream {
             fill: none;
@@ -1168,8 +1168,6 @@
         border-color:var(--ui-border) !important;
         background:var(--ui-surface) !important;
         box-shadow:var(--ui-shadow),var(--ui-inset) !important;
-        -webkit-backdrop-filter:blur(2px);
-        backdrop-filter:blur(2px);
     }
     html:not(.day-theme-active) .mech-btn, html.day-theme-active .mech-btn {
         color:var(--ui-text) !important;
@@ -1345,7 +1343,6 @@
     html.day-theme-active #hw-yt-variant-picker [data-close-picker] { color:var(--ui-text) !important; background:var(--ui-accent-soft) !important; }
     html.day-theme-active #homework-youtube-player-modal .deadbolt-frame { border-color:var(--ui-border); background:linear-gradient(180deg,var(--ui-surface-raised),var(--ui-surface-soft)); box-shadow:0 2px 4px var(--ui-text-shadow),var(--ui-inset); }
     html.day-theme-active #homework-youtube-player-modal .deadbolt-autoplay-label { color:var(--ui-muted); border-color:var(--ui-border); background:var(--ui-surface-soft) !important; }
-    html.theme-switching #homework-youtube-player-modal { transition:background-color 280ms cubic-bezier(.2,.7,.2,1); }
     /* Notices, account/history sheets, download and readers. Images and videos remain untouched. */
     html:not(.day-theme-active) #tracker-homework-notice, html.day-theme-active #tracker-homework-notice { background:var(--ui-overlay) !important; backdrop-filter:blur(4px) saturate(108%) !important; }
     html:not(.day-theme-active) #tracker-homework-notice .notice-box, html.day-theme-active #tracker-homework-notice .notice-box {
@@ -1386,31 +1383,6 @@
     html:not(.day-theme-active) #pdf-password-dialog, html.day-theme-active #pdf-password-dialog { background:var(--ui-overlay) !important; }
     html:not(.day-theme-active) #pdf-password-form, html.day-theme-active #pdf-password-form { color:var(--ui-text) !important; border-color:var(--ui-border) !important; background:var(--ui-surface) !important; }
     html:not(.day-theme-active) #pdf-password-input, html.day-theme-active #pdf-password-input { color:var(--ui-text) !important; border-color:var(--ui-border) !important; background:var(--ui-surface-soft) !important; }
-
-    /* Animate key surfaces; the soft wash carries the transition across the page. */
-    html.theme-switching body, html.theme-switching #app-layout, html.theme-switching #left-pane,
-    html.theme-switching #right-pane, html.theme-switching #summary-view,
-    html.theme-switching #module-shortcuts .wrap, html.theme-switching #main-header > div,
-    html.theme-switching .glass-panel, html.theme-switching .glass-badge, html.theme-switching .mech-btn,
-    html.theme-switching .summary-choice-card, html.theme-switching .delay-filter-panel,
-    html.theme-switching .delay-history-card, html.theme-switching .delay-date-card,
-    html.theme-switching .delay-date-heading, html.theme-switching .delay-history-reason,
-    html.theme-switching .bento-widget,
-    html.theme-switching #calendar-tabs-container, html.theme-switching #calendar-grid-container,
-    html.theme-switching #date-detail-popup, html.theme-switching #chapter-info-card,
-    html.theme-switching #subject-overview-popup, html.theme-switching #tracker-homework-notice .notice-box,
-    html.theme-switching #gdocs-modal, html.theme-switching #pdf-native-modal, html.theme-switching #download-modal {
-        transition-property:color,background-color,border-color,box-shadow,fill,stroke;
-        transition-duration:280ms; transition-timing-function:cubic-bezier(.2,.7,.2,1);
-    }
-    html.theme-switching::after {
-        content:""; position:fixed; inset:0; z-index:2147483646; pointer-events:none;
-        background:radial-gradient(ellipse at 50% 100%,rgba(139,191,192,.15),transparent 58%);
-        animation:page-theme-wash 480ms ease-out both; will-change:opacity;
-    }
-    html.day-theme-active.theme-switching::after { background:radial-gradient(ellipse at 50% 100%,rgba(197,157,99,.16),transparent 58%); }
-    @keyframes page-theme-wash { 0% { opacity:0; } 26% { opacity:1; } 100% { opacity:0; } }
-    @media (prefers-reduced-motion:reduce) { html.theme-switching::after { animation:none !important; opacity:0 !important; will-change:auto; } }
 
     /* Day-mode contrast: keep the page layered, with distinct selected and status states. */
     html.day-theme-active [class~="bg-black"], html.day-theme-active [class~="bg-gray-950"], html.day-theme-active [class~="bg-gray-900"] { color:var(--ui-text) !important; border-color:var(--ui-border) !important; background-color:#e2eaf3 !important; }
@@ -11049,23 +11021,14 @@ function renderMonths(year) {
         if (nightToggle) {
             nightToggle.checked = savedColorMode === 'day' ? false : true;
             const themeRoot = document.documentElement;
-            let themeTransitionTimer = 0;
-            const applyPageTheme = (animate = true) => {
+            const applyPageTheme = () => {
                 const isDay = !nightToggle.checked;
-                if (animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-                    themeRoot.classList.remove('theme-switching');
-                    void themeRoot.offsetWidth;
-                    themeRoot.classList.add('theme-switching');
-                    window.clearTimeout(themeTransitionTimer);
-                    themeTransitionTimer = window.setTimeout(() => themeRoot.classList.remove('theme-switching'), 520);
-                }
                 themeRoot.classList.toggle('day-theme-active', isDay);
-                document.body.classList.toggle('day-theme-active', isDay);
                 themeRoot.dataset.colorMode = isDay ? 'day' : 'night';
                 try { localStorage.setItem(colorModeKey, isDay ? 'day' : 'night'); } catch (_) {}
             };
-            applyPageTheme(false);
-            nightToggle.addEventListener('change', () => applyPageTheme(true));
+            applyPageTheme();
+            nightToggle.addEventListener('change', applyPageTheme);
         }
 
         const nav = document.getElementById('module-shortcuts');
