@@ -762,7 +762,16 @@
         .native-reader-meta-row { display:flex; align-items:center; width:100%; min-width:0; overflow:hidden; }
         .native-chapter-number { display:inline-flex; align-items:center; justify-content:center; min-height:21px; border:1px solid rgba(34,211,238,.62); border-radius:6px; padding:2px 6px; color:#06131c; background:linear-gradient(135deg,#67e8f9,#22d3ee); box-shadow:inset 0 1px 0 rgba(255,255,255,.42); font-size:8px; line-height:1; font-weight:1000; letter-spacing:.04em; white-space:nowrap; }
         .native-reader-actions-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:repeat(2,minmax(0,1fr)); place-items:center; flex:none; gap:4px 6px; width:clamp(94px,26vw,114px); height:100%; min-height:54px; padding:3px 6px 4px 2px; border:0; border-radius:0; background:transparent; box-shadow:none; overflow:visible; }
-        .native-reader-actions-grid--notes, .native-reader-actions-grid--pdf { border:0; }
+        .native-reader-actions-grid--notes, .native-reader-actions-grid--pdf, .native-reader-actions-grid--pdf-viewer { border:0; }
+        .native-reader-actions-grid--pdf-viewer { grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px 6px; width:clamp(94px,26vw,114px); }
+        .native-reader-actions-grid--pdf-viewer #btn-pdf-zoom-in { grid-column:1; grid-row:1; }
+        .native-reader-actions-grid--pdf-viewer #btn-pdf-zoom-out { grid-column:2; grid-row:1; }
+        .native-reader-actions-grid--pdf-viewer #btn-pdf-zoom-reset { grid-column:1; grid-row:2; }
+        .native-reader-actions-grid--pdf-viewer #pdf-reader-theme-slot { grid-column:2; grid-row:2; }
+        #pdf-native-modal .native-reader-actions-grid--pdf-viewer > button[aria-label="Close PDF"] { grid-column:3; grid-row:2; width:24px; height:24px; }
+        #pdf-reader-theme-slot { display:flex; width:24px; height:24px; align-items:center; justify-content:center; overflow:visible; }
+        #pdf-reader-theme-slot > .pdf-theme-switch { --toggle-size:4.2px !important; position:relative !important; display:flex !important; width:24px !important; height:24px !important; flex:0 0 24px !important; align-items:center !important; justify-content:center !important; overflow:visible !important; cursor:pointer !important; touch-action:manipulation !important; }
+        #pdf-reader-theme-slot .theme-switch__container { max-width:none; touch-action:manipulation !important; }
         .native-reader-actions-grid, .native-reader-actions-grid * { -webkit-user-select:none !important; user-select:none !important; -webkit-touch-callout:none !important; -webkit-tap-highlight-color:transparent; touch-action:none !important; }
         .native-reader-action { position:relative; display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; min-width:0; padding:0; border:1px solid rgba(255,255,255,.22); border-radius:9999px; color:#f1f5f9; background:radial-gradient(circle at 32% 24%,#3b475c 0%,#1c2331 58%,#0d1119 100%); box-shadow:0 3px 0 #05070c,0 4px 7px rgba(0,0,0,.78),inset 0 1.5px 1px rgba(255,255,255,.35),inset 0 -2px 3px rgba(0,0,0,.65); font-size:10.5px; line-height:1; font-weight:950; white-space:nowrap; touch-action:manipulation; transition:transform .08s ease,box-shadow .08s ease,opacity .2s ease,filter .2s ease; }
         .native-reader-action--icon { color:#dbeafe; font-size:11px; }
@@ -1766,8 +1775,8 @@
         box-sizing:border-box !important;
         overflow-x:hidden !important;
     }
-    #chapter-info-popup,
-    #tracker-homework-notice { bottom:0 !important; }
+    #subject-overview-popup { bottom:calc(62px + env(safe-area-inset-bottom)) !important; }
+    #chapter-info-popup #chapter-info-back-top, #subject-overview-popup #subject-delay-back-top { bottom:calc(72px + env(safe-area-inset-bottom)) !important; }
     #date-detail-popup {
         top:calc((100dvh - 62px - env(safe-area-inset-bottom)) / 2) !important;
         left:50% !important;
@@ -2334,12 +2343,8 @@
 
 <style id="pdf-touch-selection-guard">#pdf-native-modal,#pdf-native-modal *{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important;-webkit-tap-highlight-color:transparent}#pdf-native-modal{background:#07080d!important;isolation:isolate}#pdf-render-container{background:#0a0a0f!important}#pdf-rotate-controls{position:relative;z-index:31;flex:none;min-height:52px;padding-top:4px;padding-bottom:4px;border-top:1px solid rgba(34,211,238,.24);background:#080a10!important;isolation:isolate}#pdf-page-controls{position:relative;z-index:32;background:#080a10!important;isolation:isolate}#pdf-native-modal .pdf-password-input{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important}#pdf-password-dialog{overflow-y:auto;overscroll-behavior:contain}#pdf-password-form{max-height:calc(100% - 16px);overflow-y:auto;overscroll-behavior:contain}@keyframes pdf-title-scroll{from{transform:translateX(0)}to{transform:translateX(var(--pdf-title-distance))}}.pdf-title-track.pdf-title-overflow{animation:pdf-title-scroll var(--pdf-title-duration,10s) linear infinite;will-change:transform}</style>
     <style id="pdf-theme-side-controls">
-        #pdf-loader > .pdf-theme-switch { --toggle-size:9px; position:absolute !important; left:max(8px,env(safe-area-inset-left)) !important; bottom:12px !important; z-index:40 !important; display:flex !important; width:52px !important; height:32px !important; align-items:center; justify-content:center; }
-        #pdf-loader.pdf-download-active > .pdf-theme-switch { bottom:calc(2.5% + clamp(150px,25vh,190px)) !important; }
-        #pdf-rotate-controls > .pdf-theme-switch { --toggle-size:8.5px; position:absolute !important; left:4px !important; top:50% !important; bottom:auto !important; width:48px !important; height:34px !important; transform:translateY(-50%) !important; z-index:35 !important; display:flex !important; align-items:center; justify-content:center; }
-        #pdf-rotate-controls > .pdf-theme-switch .theme-switch__container { max-width:100%; }
         @media (max-width:640px) {
-            #download-modal #dl-pop-box { max-height:calc(100vh - 16px) !important; max-height:calc(100dvh - 16px) !important; overflow-x:hidden !important; overflow-y:auto !important; padding-bottom:calc(58px + env(safe-area-inset-bottom)) !important; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
+            #download-modal #dl-pop-box { max-height:calc(100vh - 16px) !important; max-height:calc(100dvh - 16px) !important; overflow-x:hidden !important; overflow-y:auto !important; padding-bottom:12px !important; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
         }
     </style>
     <!-- NAYA: PRO NATIVE PDF.JS VIEWER MODAL -->
@@ -2358,7 +2363,9 @@
                     <button id="btn-pdf-zoom-in" class="px-2 py-1.5 text-gray-400 font-black text-[10px] active:scale-90 transition-transform">A+</button>
                 </div>
                 
-<button onclick="window.closePdfNativeModal()" class="w-7 h-7 rounded-full bg-red-500/10 border border-red-500/40 text-red-500 flex items-center justify-center active:scale-90 transition-all shadow-md">
+<button id="btn-pdf-zoom-reset" type="button" aria-label="Reset zoom" class="w-7 h-7 rounded-full border border-white/20 bg-white/5 text-gray-300 flex items-center justify-center"><i class="fa-solid fa-rotate-left text-[11px]"></i></button>
+                <div id="pdf-reader-theme-slot" aria-label="Day and night mode"></div>
+                <button onclick="window.closePdfNativeModal()" class="w-7 h-7 rounded-full bg-red-500/10 border border-red-500/40 text-red-500 flex items-center justify-center active:scale-90 transition-all shadow-md">
                     <i class="fa-solid fa-xmark text-[13px]"></i>
                 </button>
             </div>
@@ -3783,11 +3790,6 @@ window.openGDocsModal = async function(title, size, srcUrl, drivePdfUrl, subject
                 let gdocsContainerEl = document.getElementById('native-notes-content');
                 const notesBackTop = document.getElementById('notes-back-top');
                 const notesRing = document.getElementById('notes-scroll-ring');
-                const notesThemeSwitch = window.createThemeSwitchMirror?.('night-mode-checkbox-notes');
-                if (notesThemeSwitch) {
-                    notesThemeSwitch.style.cssText = '--toggle-size:12px;position:absolute;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));z-index:40;display:flex;width:68px;height:40px;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;';
-                    document.getElementById('gdocs-modal')?.appendChild(notesThemeSwitch);
-                }
                 let notesProgressFrame = 0;
                 if (gdocsContainerEl && notesBackTop && notesRing) {
                     const ringLength = 138.23;
@@ -4890,7 +4892,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 const requestModal = document.getElementById('pdf-native-modal');
                 const requestLoader = document.getElementById('pdf-loader');
                 const requestLoaderText = document.getElementById('pdf-loader-text');
-                window.movePdfThemeSwitch?.('loader');
+                window.movePdfThemeSwitch?.('header');
                 const requestPageControls = document.getElementById('pdf-page-controls');
                 const requestRotateControls = document.getElementById('pdf-rotate-controls');
                 if (requestPageControls) { requestPageControls.classList.add('hidden'); requestPageControls.style.display = 'none'; }
@@ -5005,8 +5007,9 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 tickerHtml += '</div>';
 
                 modal.firstElementChild.className = "flex justify-between items-stretch p-0 bg-[#0a0a0f] border-b border-cyan-500/30 shadow-[0_0_20px_rgba(0,243,255,0.2)] z-10 relative";
-                modal.firstElementChild.innerHTML = '<div class="flex flex-col flex-1 min-w-0 justify-center gap-[5px] py-2 pl-2.5 pr-2"><div class="flex items-center gap-1.5 w-full min-w-0 overflow-hidden"><span class="native-chapter-number shrink-0">' + chNumStr + '</span><div id="pdf-chapter-title-viewport" class="flex-1 min-w-0 overflow-hidden whitespace-nowrap"><div id="pdf-chapter-title-track" class="pdf-title-track inline-flex w-max items-center gap-8 whitespace-nowrap"><span id="pdf-chapter-title" class="text-white font-extrabold text-[11px] uppercase tracking-wider leading-tight whitespace-nowrap shrink-0">' + chNameStr + '</span><span id="pdf-chapter-title-copy" aria-hidden="true" class="hidden text-white font-extrabold text-[11px] uppercase tracking-wider leading-tight whitespace-nowrap shrink-0">' + chNameStr + '</span></div></div></div><div class="native-reader-meta-row">' + tickerHtml + '</div></div><div class="flex shrink-0 items-stretch self-stretch"><div class="native-reader-actions-grid native-reader-actions-grid--pdf"><button id="btn-pdf-zoom-in" type="button" aria-label="Zoom in" class="native-reader-action">A+</button><button id="btn-pdf-zoom-out" type="button" aria-label="Zoom out" class="native-reader-action">A−</button><button id="btn-pdf-zoom-reset" type="button" aria-label="Reset zoom" class="native-reader-action native-reader-action--icon"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></button><button type="button" aria-label="Close PDF" onclick="window.closePdfNativeModal()" class="native-reader-action native-reader-action--icon"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div></div>';
+                modal.firstElementChild.innerHTML = '<div class="flex flex-col flex-1 min-w-0 justify-center gap-[5px] py-2 pl-2.5 pr-2"><div class="flex items-center gap-1.5 w-full min-w-0 overflow-hidden"><span class="native-chapter-number shrink-0">' + chNumStr + '</span><div id="pdf-chapter-title-viewport" class="flex-1 min-w-0 overflow-hidden whitespace-nowrap"><div id="pdf-chapter-title-track" class="pdf-title-track inline-flex w-max items-center gap-8 whitespace-nowrap"><span id="pdf-chapter-title" class="text-white font-extrabold text-[11px] uppercase tracking-wider leading-tight whitespace-nowrap shrink-0">' + chNameStr + '</span><span id="pdf-chapter-title-copy" aria-hidden="true" class="hidden text-white font-extrabold text-[11px] uppercase tracking-wider leading-tight whitespace-nowrap shrink-0">' + chNameStr + '</span></div></div></div><div class="native-reader-meta-row">' + tickerHtml + '</div></div><div class="flex shrink-0 items-stretch self-stretch"><div class="native-reader-actions-grid native-reader-actions-grid--pdf-viewer"><button id="btn-pdf-zoom-in" type="button" aria-label="Zoom in" class="native-reader-action">A+</button><button id="btn-pdf-zoom-out" type="button" aria-label="Zoom out" class="native-reader-action">A−</button><button id="btn-pdf-zoom-reset" type="button" aria-label="Reset zoom" class="native-reader-action native-reader-action--icon"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></button><span id="pdf-reader-theme-slot" aria-label="Day and night mode"></span><button type="button" aria-label="Close PDF" onclick="window.closePdfNativeModal()" class="native-reader-action native-reader-action--icon"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div></div>';
 
+                window.movePdfThemeSwitch?.('header');
                 window.startNativeTrackerInfoFlip(modal);
                 window.updatePdfChapterTitleMarquee = () => window.updateNativeChapterTitleMarquee(modal, 'pdf');
                 requestAnimationFrame(() => window.updatePdfChapterTitleMarquee());
@@ -5215,7 +5218,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                                     if (isCurrentPdfOperation(operation)) {
                                         loader.style.opacity = '0';
                                         loader.style.display = 'none';
-                                        window.movePdfThemeSwitch?.('rotate');
+                                        window.movePdfThemeSwitch?.('header');
                                         if (pageControls) { pageControls.classList.remove('hidden'); pageControls.style.display = 'grid'; }
                                         if (rotateControls) { rotateControls.classList.remove('hidden'); rotateControls.style.display = 'flex'; }
                                     }
@@ -5593,11 +5596,6 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 document.body.insertAdjacentHTML('beforeend', warnHtml);
                 let wModal = document.getElementById('hw-warn-modal');
                 let wBox = document.getElementById('hw-warn-box');
-                const warnThemeSwitch = window.createThemeSwitchMirror?.('night-mode-checkbox-homework-warning');
-                if (warnThemeSwitch && wBox) {
-                    warnThemeSwitch.style.cssText = '--toggle-size:12px;position:relative;align-self:flex-start;margin-top:12px;display:flex;width:68px;height:40px;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;';
-                    wBox.appendChild(warnThemeSwitch);
-                }
                 setTimeout(() => {
                     wModal.classList.remove('opacity-0');
                     wBox.classList.remove('scale-90');
@@ -7800,12 +7798,6 @@ window.recoverInterruptedNotesSession = function() {
                 window.closeSummaryReadPopup();
                 document.body.classList.add('overflow-hidden');
                 document.body.insertAdjacentHTML('beforeend', `<div id="summary-read-modal" data-color-mode="${isDay ? 'day' : 'night'}" class="fixed inset-0 z-[100000] flex items-center justify-center bg-black/85 p-2 sm:p-4" role="dialog" aria-modal="true" aria-label="${label} chapter summary" onclick="if(event.target===this)window.closeSummaryReadPopup()"><section class="flex w-full max-w-[760px] min-h-0 flex-col overflow-hidden rounded-2xl bg-[#090b12] shadow-2xl" style="border:1px solid ${headerAccent}66"><header class="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 px-3 py-2.5"><div class="min-w-0"><b data-summary-accent-kind="${kind}" class="block text-[11px] font-black uppercase tracking-widest" style="color:${headerAccent}">Chapter ${number} · ${label} Summary</b><span class="block text-[9px] text-gray-500">Read on this tracker page</span></div><button type="button" data-summary-close onclick="window.closeSummaryReadPopup()" aria-label="Close summary" class="h-9 w-9 shrink-0 rounded-full border border-red-400/40 bg-red-500/10 text-lg text-red-300">×</button></header><iframe title="${label} chapter ${number} summary" src="${page}?read=1&ch=${number}&theme=${isDay ? 'day' : 'night'}" class="min-h-0 w-full flex-1 border-0 ${isDay ? 'bg-white' : 'bg-[#0a0c12]'}" style="color-scheme:${isDay ? 'light' : 'dark'};background:${isDay ? '#ffffff' : '#0a0c12'}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></section></div>`);
-                const summaryPopup = document.getElementById('summary-read-modal');
-                const summaryThemeSwitch = window.createThemeSwitchMirror?.('night-mode-checkbox-summary-read');
-                if (summaryPopup && summaryThemeSwitch) {
-                    summaryThemeSwitch.style.cssText = '--toggle-size:12px;position:relative;flex:0 0 40px;align-self:flex-start;margin:0 12px 8px;display:flex;width:68px;height:40px;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;';
-                    summaryPopup.querySelector('section')?.appendChild(summaryThemeSwitch);
-                }
                 const iframe = document.querySelector('#summary-read-modal iframe');
                 if (iframe) iframe.addEventListener('load', () => window.syncSummaryReadTheme(), { passive: true });
             };
@@ -8820,11 +8812,6 @@ window.recoverInterruptedNotesSession = function() {
                 
                 document.body.insertAdjacentHTML('beforeend', popHtml);
                 let popEl = document.getElementById('subject-overview-popup');
-                const bentoThemeSwitch = window.createThemeSwitchMirror?.('night-mode-checkbox-bento-' + safeID);
-                if (bentoThemeSwitch) {
-                    bentoThemeSwitch.style.cssText = '--toggle-size:12px;position:absolute;left:max(12px,env(safe-area-inset-left));bottom:calc(12px + env(safe-area-inset-bottom));z-index:10001;display:flex;width:68px;height:40px;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;';
-                    popEl.appendChild(bentoThemeSwitch);
-                }
                 const subjectDelayScroll = popEl?.querySelector('.content-pane-scroll');
                 const subjectDelayTopButton = popEl?.querySelector('#subject-delay-back-top');
                 const subjectDelayRing = popEl?.querySelector('#subject-delay-scroll-ring');
@@ -10182,6 +10169,7 @@ function renderMonths(year) {
             });
             window.closeChapterInfoPopup = function() {
                 window.chapterInfoDelayRecords = null;
+                window.setChapterInfoActiveScroll = null;
                 document.getElementById('chapter-info-popup')?.remove();
             };
             window.toggleChapterInfoDelays = function(button) {
@@ -10208,6 +10196,7 @@ function renderMonths(year) {
                 const infoCard = document.getElementById('chapter-info-card');
                 const needsScrollRoom = Boolean(infoCard && infoCard.scrollHeight > infoCard.clientHeight + 1);
                 infoCard?.classList.toggle('has-scroll-room', !isHidden && needsScrollRoom);
+                window.setChapterInfoActiveScroll?.(isHidden ? infoCard : list, isHidden);
             };
             window.openChapterInfoPopup = function(subject, chapter, startDate, endDate, duration, page) {
                 window.chapterInfoDelayRecords = null;
@@ -10295,11 +10284,6 @@ function renderMonths(year) {
                         chapterInfoCard.classList.add('has-scroll-room');
                     }
                 }, { passive:true });
-                const chapterThemeSwitch = window.createThemeSwitchMirror?.('night-mode-checkbox-chapter-info');
-                if (chapterThemeSwitch) {
-                    chapterThemeSwitch.style.cssText = '--toggle-size:12px;position:fixed;left:max(12px,env(safe-area-inset-left));bottom:calc(12px + env(safe-area-inset-bottom));z-index:30;display:flex;width:68px;height:40px;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;';
-                    chapterInfoPopup?.appendChild(chapterThemeSwitch);
-                }
                 let activeChapterInfoScroll = chapterInfoCard;
                 let chapterInfoTopFrame = 0;
                 const updateChapterInfoTopButton = () => {
@@ -10318,6 +10302,18 @@ function renderMonths(year) {
                         chapterInfoTopButton.classList.toggle('scale-95', !show);
                         chapterInfoTopButton.classList.toggle('scale-100', show);
                     });
+                };
+                window.setChapterInfoActiveScroll = (target, forceHide = false) => {
+                    activeChapterInfoScroll = target?.isConnected ? target : chapterInfoCard;
+                    if (forceHide) {
+                        if (chapterInfoTopFrame) cancelAnimationFrame(chapterInfoTopFrame);
+                        chapterInfoTopFrame = 0;
+                        chapterInfoRing.style.strokeDashoffset = '138.23';
+                        chapterInfoTopButton.classList.add('opacity-0', 'pointer-events-none', 'scale-95');
+                        chapterInfoTopButton.classList.remove('opacity-100', 'scale-100');
+                        return;
+                    }
+                    updateChapterInfoTopButton();
                 };
                 if (chapterInfoPopup && chapterInfoCard && chapterInfoTopButton && chapterInfoRing) {
                     chapterInfoCard.addEventListener('scroll', event => {
@@ -11432,11 +11428,6 @@ function renderMonths(year) {
             const visibleName = window.isAdmin ? 'Admin' : String(window.studentName || '');
             document.body.insertAdjacentHTML('beforeend', `<div id="history-menu-popup" class="fixed inset-0 z-[100000] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" onclick="if(event.target===this)window.closeHistoryMenu()"><section class="flex w-full max-w-[320px] flex-col gap-3 rounded-2xl border border-gray-700/60 bg-gradient-to-br from-[#12121a] to-[#0a0a0f] p-5 shadow-2xl"><header class="mb-1 flex items-center justify-between border-b border-gray-800 pb-3"><span class="text-xs font-black uppercase tracking-widest text-white"><i class="fa-solid fa-clock-rotate-left mr-2 text-yellow-400"></i>History Logs<small class="mt-1 block text-[10px] normal-case tracking-normal text-cyan-200">${esc(visibleName)}</small></span><div class="flex gap-2">${account}<button type="button" data-history-close class="h-8 w-8 rounded-full border border-red-500/40 text-red-300" aria-label="Close">×</button></div></header>${section('notes','fa-solid fa-file-lines','purple','Open Notes / PDF','Study session duration')}${section('downloads','fa-solid fa-cloud-arrow-down','cyan','Downloads','Completed downloads')}${section('activity','fa-solid fa-chart-line','yellow','Activity','Login records')}</section></div>`);
             const historyPopup = document.getElementById('history-menu-popup');
-            const historyThemeSwitch = window.createThemeSwitchMirror?.('night-mode-checkbox-history-menu');
-            if (historyPopup && historyThemeSwitch) {
-                historyThemeSwitch.style.cssText = '--toggle-size:12px;position:relative;align-self:flex-start;margin-top:4px;display:flex;width:68px;height:40px;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;';
-                historyPopup.querySelector('section')?.appendChild(historyThemeSwitch);
-            }
         };
         window.showStudentHistory = async function(subject = '', category = 'activity') {
             window.closeHistoryMenu();
@@ -11457,11 +11448,6 @@ function renderMonths(year) {
             const loaderTone = category === 'notes' ? 'purple' : category === 'downloads' ? 'cyan' : 'yellow';
             const loaderMessage = category === 'notes' ? 'Loading notes history…' : category === 'downloads' ? 'Loading download history…' : 'Syncing activity history with Ankit’s Cloud…';
             root.querySelector('[data-events-content]').innerHTML = window.studyLoaderMarkup(loaderMessage, loaderTone);
-            const eventsThemeSwitch = window.createThemeSwitchMirror?.('night-mode-checkbox-student-events');
-            if (eventsThemeSwitch) {
-                eventsThemeSwitch.style.cssText = '--toggle-size:12px;position:relative;flex:0 0 40px;align-self:flex-start;margin-top:8px;display:flex;width:68px;height:40px;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;';
-                root.querySelector('section')?.appendChild(eventsThemeSwitch);
-            }
             const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
             const fmtDate = value => window.formatTrackerDateTime(value);
             const fmtDuration = ms => { const sec=Math.max(0,Math.floor(Number(ms||0)/1000)), h=Math.floor(sec/3600), m=Math.floor((sec%3600)/60), s=sec%60; return h ? `${h}h ${m}m ${s}s` : m ? `${m}m ${s}s` : `${s}s`; };
@@ -11553,9 +11539,9 @@ function renderMonths(year) {
     </script>
     <style>
         
-        #tracker-homework-notice{position:fixed;inset:0;z-index:1000002;display:flex;align-items:center;justify-content:center;padding:max(10px,env(safe-area-inset-top)) 10px max(18px,env(safe-area-inset-bottom));background:rgba(0,0,0,.82);pointer-events:auto;isolation:isolate}
+        #tracker-homework-notice{position:fixed;inset:0;bottom:calc(62px + env(safe-area-inset-bottom)) !important;z-index:1000002;display:flex;align-items:center;justify-content:center;padding:max(10px,env(safe-area-inset-top)) 10px max(18px,env(safe-area-inset-bottom));background:rgba(0,0,0,.82);pointer-events:auto;isolation:isolate}
         #tracker-homework-notice .notice-box{width:min(100%,390px);max-height:min(90dvh,calc(100dvh - 32px));overflow:hidden;border:1px solid rgba(148,163,184,.24);border-radius:18px;background:#0d1018;box-shadow:0 20px 60px rgba(0,0,0,.6);color:#e5e7eb}
-        #tracker-homework-notice .notice-list{max-height:min(74dvh,calc(100dvh - 132px));overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:8px 12px 76px}
+        #tracker-homework-notice .notice-list{max-height:min(74dvh,calc(100dvh - 132px));overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:8px 12px 10px}
         #tracker-homework-notice .notice-card{position:relative;overflow:hidden;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px 10px;padding:8px 9px;margin:0 0 8px;border:1px solid rgba(148,163,184,.16);border-radius:12px;background:linear-gradient(130deg,rgba(30,41,59,.68),rgba(15,23,42,.78))}
         #tracker-homework-notice .notice-card > :not(.notice-bg){position:relative;z-index:2}
         #tracker-homework-notice .notice-card.has-notice-bg::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(120deg,rgba(7,11,22,.82) 0%,rgba(9,14,26,.72) 56%,rgba(7,11,22,.56) 100%)}
@@ -11720,8 +11706,6 @@ function renderMonths(year) {
             document.body.insertAdjacentHTML('beforeend',`<div id="tracker-homework-notice" role="dialog" aria-modal="true" aria-label="${popupHeading} ANKIT's Cloud"><section class="notice-box"><header style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 13px;border-bottom:1px solid rgba(255,255,255,.08)"><b class="notice-header-title">${popupHeading} <strong>ANKIT's Cloud</strong></b><button type="button" data-notice-close aria-label="Close" style="width:32px;height:32px;border:1px solid rgba(248,113,113,.4);border-radius:50%;background:#3b1118;color:#fca5a5;font-size:19px">×</button></header><div class="notice-list">${cards}</div></section></div>`);
             markPopupSeenThisTab();
             const noticeRoot=document.getElementById('tracker-homework-notice');
-            const noticeThemeSwitch=window.createThemeSwitchMirror?.('night-mode-checkbox-homework-notice');
-            if(noticeThemeSwitch){noticeThemeSwitch.style.cssText='--toggle-size:12px;position:fixed;left:max(12px,env(safe-area-inset-left));bottom:calc(12px + env(safe-area-inset-bottom));z-index:50;display:flex;width:68px;height:40px;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;';noticeRoot?.appendChild(noticeThemeSwitch);}
             const stopNoticeEvent=event=>event.stopPropagation();
             ['pointerdown','pointerup','touchstart','touchend'].forEach(type=>noticeRoot.addEventListener(type,stopNoticeEvent,type==='touchstart'?{passive:true}:false));
             noticeRoot.addEventListener('click',event=>{
@@ -11860,7 +11844,7 @@ function renderMonths(year) {
             };
 
             applyPageTheme();
-            nightToggle.addEventListener('change', () => applyPageTheme(true, nightToggle));
+            nightToggle.addEventListener('change', () => applyPageTheme(false, nightToggle));
             document.addEventListener('change', event => {
                 const mirrorToggle = event.target instanceof HTMLInputElement && event.target.matches('.theme-switch__checkbox[data-theme-mirror="true"]') ? event.target : null;
                 // Popup mirrors keep their small switch transition, but skip the extra page-wide ripple on slower devices.
@@ -11881,26 +11865,17 @@ function renderMonths(year) {
             return mirror;
         };
         window.movePdfThemeSwitch = target => {
-            const toggle = document.getElementById('night-mode-checkbox-pdf')?.closest('.theme-switch');
-            const destination = target === 'rotate' ? document.getElementById('pdf-rotate-controls') : document.getElementById('pdf-loader');
+            const toggle = window._pdfThemeMirror;
+            const destination = target === 'header' ? document.getElementById('pdf-reader-theme-slot') : null;
             if (!toggle || !destination) return;
             destination.appendChild(toggle);
-            if (target === 'rotate') {
-                toggle.style.cssText = '--toggle-size:8.5px;position:absolute;left:4px;top:50%;bottom:auto;width:48px;height:34px;transform:translateY(-50%);z-index:35;display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;';
-            } else {
-                toggle.style.cssText = '--toggle-size:9px;position:absolute;left:max(8px,env(safe-area-inset-left));bottom:12px;top:auto;width:52px;height:32px;transform:none;z-index:40;display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;';
-            }
+            toggle.style.cssText = '--toggle-size:4.2px;position:relative;width:24px;height:24px;flex:0 0 24px;display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;';
         };
         const pdfThemeMirror = window.createThemeSwitchMirror?.('night-mode-checkbox-pdf');
+        window._pdfThemeMirror = pdfThemeMirror;
         if (pdfThemeMirror) {
             pdfThemeMirror.classList.add('pdf-theme-switch');
-            pdfThemeMirror.style.cssText = '--toggle-size:9px;position:absolute;left:max(8px,env(safe-area-inset-left));bottom:12px;top:auto;width:52px;height:32px;transform:none;z-index:40;display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;';
-            document.getElementById('pdf-loader')?.appendChild(pdfThemeMirror);
-        }
-        const pdfPasswordThemeSwitch = window.createThemeSwitchMirror?.('night-mode-checkbox-pdf-password');
-        if (pdfPasswordThemeSwitch) {
-            pdfPasswordThemeSwitch.style.cssText = '--toggle-size:12px;position:relative;display:flex;width:68px;height:40px;margin-top:10px;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;';
-            document.getElementById('pdf-password-form')?.appendChild(pdfPasswordThemeSwitch);
+            window.movePdfThemeSwitch('header');
         }
 
         const nav = document.getElementById('module-shortcuts');
