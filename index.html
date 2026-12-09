@@ -762,16 +762,7 @@
         .native-reader-meta-row { display:flex; align-items:center; width:100%; min-width:0; overflow:hidden; }
         .native-chapter-number { display:inline-flex; align-items:center; justify-content:center; min-height:21px; border:1px solid rgba(34,211,238,.62); border-radius:6px; padding:2px 6px; color:#06131c; background:linear-gradient(135deg,#67e8f9,#22d3ee); box-shadow:inset 0 1px 0 rgba(255,255,255,.42); font-size:8px; line-height:1; font-weight:1000; letter-spacing:.04em; white-space:nowrap; }
         .native-reader-actions-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:repeat(2,minmax(0,1fr)); place-items:center; flex:none; gap:4px 6px; width:clamp(94px,26vw,114px); height:100%; min-height:54px; padding:3px 6px 4px 2px; border:0; border-radius:0; background:transparent; box-shadow:none; overflow:visible; }
-        .native-reader-actions-grid--notes, .native-reader-actions-grid--pdf, .native-reader-actions-grid--pdf-viewer { border:0; }
-        .native-reader-actions-grid--pdf-viewer { grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px 6px; width:clamp(94px,26vw,114px); }
-        .native-reader-actions-grid--pdf-viewer #btn-pdf-zoom-in { grid-column:1; grid-row:1; }
-        .native-reader-actions-grid--pdf-viewer #btn-pdf-zoom-out { grid-column:2; grid-row:1; }
-        .native-reader-actions-grid--pdf-viewer #btn-pdf-zoom-reset { grid-column:1; grid-row:2; }
-        .native-reader-actions-grid--pdf-viewer #pdf-reader-theme-slot { grid-column:2; grid-row:2; }
-        #pdf-native-modal .native-reader-actions-grid--pdf-viewer > button[aria-label="Close PDF"] { grid-column:3; grid-row:2; width:24px; height:24px; }
-        #pdf-reader-theme-slot { display:flex; width:24px; height:24px; align-items:center; justify-content:center; overflow:visible; }
-        #pdf-reader-theme-slot > .pdf-theme-switch { --toggle-size:4.2px !important; position:relative !important; display:flex !important; width:24px !important; height:24px !important; flex:0 0 24px !important; align-items:center !important; justify-content:center !important; overflow:visible !important; cursor:pointer !important; touch-action:manipulation !important; }
-        #pdf-reader-theme-slot .theme-switch__container { max-width:none; touch-action:manipulation !important; }
+        .native-reader-actions-grid--notes, .native-reader-actions-grid--pdf { border:0; }
         .native-reader-actions-grid, .native-reader-actions-grid * { -webkit-user-select:none !important; user-select:none !important; -webkit-touch-callout:none !important; -webkit-tap-highlight-color:transparent; touch-action:none !important; }
         .native-reader-action { position:relative; display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; min-width:0; padding:0; border:1px solid rgba(255,255,255,.22); border-radius:9999px; color:#f1f5f9; background:radial-gradient(circle at 32% 24%,#3b475c 0%,#1c2331 58%,#0d1119 100%); box-shadow:0 3px 0 #05070c,0 4px 7px rgba(0,0,0,.78),inset 0 1.5px 1px rgba(255,255,255,.35),inset 0 -2px 3px rgba(0,0,0,.65); font-size:10.5px; line-height:1; font-weight:950; white-space:nowrap; touch-action:manipulation; transition:transform .08s ease,box-shadow .08s ease,opacity .2s ease,filter .2s ease; }
         .native-reader-action--icon { color:#dbeafe; font-size:11px; }
@@ -780,12 +771,12 @@
         .native-reader-action:last-child:active { transform:translateY(2.5px); box-shadow:0 .5px 0 #4d040b,0 1px 2px rgba(0,0,0,.85),inset 0 2px 4px rgba(60,0,8,.85); }
         .font-control-limit { opacity:.28 !important; filter:grayscale(.75) brightness(.75); box-shadow:0 1px 0 #05070c,inset 0 1px 2px rgba(0,0,0,.75) !important; transform:translateY(1px); }
         .delay-date-group { --delay-rod-color:#22d3ee; position:relative; z-index:1; width:100%; margin:0 0 14px; padding-left:24px; box-sizing:border-box; }
-        .delay-date-group::before { content:""; position:absolute; left:2px; top:13px; z-index:3; width:13px; height:13px; border:2px solid var(--delay-rod-color); border-radius:4px; transform:rotate(45deg); background:linear-gradient(145deg,#f8fafc 0%,var(--delay-rod-color) 25%,#101827 78%); box-sizing:border-box; box-shadow:0 0 0 2px color-mix(in srgb,var(--delay-rod-color) 18%,transparent); }
+        .delay-date-group::before { content:""; position:absolute; left:1.5px; top:12px; z-index:3; width:14px; height:14px; border:2.5px solid var(--delay-rod-color); border-radius:50%; background:#080b10; box-sizing:border-box; box-shadow:0 0 0 3px rgba(34,211,238,.14); }
         .delay-date-group::after { content:""; position:absolute; left:14.5px; top:17.5px; z-index:1; width:10.5px; height:3px; border-radius:2px; background:var(--delay-rod-color); }
         .delay-date-group.today-delay-history-group { --delay-rod-color:#fb7185; }
-        .delay-date-group.today-delay-history-group::before { box-shadow:0 0 0 2px color-mix(in srgb,var(--delay-rod-color) 18%,transparent); }
+        .delay-date-group.today-delay-history-group::before { box-shadow:0 0 0 3px rgba(248,113,133,.14),0 0 10px #fb7185; }
         .delay-date-heading { position:relative; z-index:2; display:flex; flex-wrap:wrap; align-items:center; gap:6px; width:fit-content; max-width:100%; min-height:38px; padding:6px 11px; border:1px solid #475569; border-left:3px solid var(--delay-rod-color,#22d3ee); border-radius:11px; color:#f8fafc; background:linear-gradient(135deg,#151e2b,#0d131d); box-shadow:0 3px 12px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.035); }
-        .delay-date-group.today-delay-history-group .delay-date-heading { border-left-color:var(--delay-rod-color); background:linear-gradient(135deg,#28171d,#171116); }
+        .delay-date-group.today-delay-history-group .delay-date-heading { border-left-color:#fb7185; background:linear-gradient(135deg,#28171d,#171116); }
         .delay-date-group .delay-date-heading .fa-calendar-day { color:var(--delay-rod-color); }
         .delay-date-value { color: #fff; font-size: 14px; line-height: 1.2; font-weight: 900; letter-spacing: .02em; }
         .delay-date-weekday { color: #cbd5e1; font-size: 11px; line-height: 1.2; font-weight: 750; }
@@ -794,12 +785,11 @@
         .delay-date-record-box--multi { padding:6px; border:1px solid #364355; border-radius:10px; background:#0d1219; }
         .delay-date-group-label { margin:0 0 5px; color:#b9c7d8; font-size:9px; line-height:1.2; font-weight:900; letter-spacing:.06em; text-transform:uppercase; }
         .delay-history-card, .delay-history-card * { animation: none !important; transition: none !important; filter: none !important; backdrop-filter: none !important; box-shadow: none !important; text-shadow: none !important; }
-        #chapter-info-popup, #chapter-info-card, #chapter-info-card * { animation:none !important; transition:none !important; filter:none !important; backdrop-filter:none !important; box-shadow:none !important; text-shadow:none !important; }
+        #chapter-info-popup, #chapter-info-popup * { animation:none !important; transition:none !important; filter:none !important; backdrop-filter:none !important; box-shadow:none !important; text-shadow:none !important; }
         @keyframes chapter-info-spin { to { transform:rotate(360deg); } }
         #chapter-info-popup .chapter-info-spinner { display:inline-block; width:11px; height:11px; flex:0 0 auto; box-sizing:border-box; border:2px solid currentColor; border-top-color:transparent; border-radius:50%; animation:chapter-info-spin 900ms linear infinite !important; }
         #chapter-info-popup { position:fixed; inset:0; z-index:10000; display:flex; align-items:center; justify-content:center; overflow-y:auto; padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom)); background:rgba(0,0,0,.82); overscroll-behavior:contain; }
-        .chapter-info-card { width:min(100%,440px); max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y:auto; border:1px solid #65748a; border-top:3px solid var(--chapter-accent,#a78bfa); border-radius:16px; padding:14px 14px 16px; color:#f8fafc; background:linear-gradient(145deg,#151e2c 0%,#0d131d 52%,#090d14 100%); overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
-        .chapter-info-card.has-scroll-room { padding-bottom:76px; }
+        .chapter-info-card { width:min(100%,440px); max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y:auto; border:1px solid #65748a; border-top:3px solid var(--chapter-accent,#a78bfa); border-radius:16px; padding:14px; color:#f8fafc; background:linear-gradient(145deg,#151e2c 0%,#0d131d 52%,#090d14 100%); overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
         #chapter-info-popup .chapter-info-card { font-family:Arial,Helvetica,sans-serif; }
         #chapter-info-popup .chapter-info-card, #chapter-info-popup .chapter-info-card * { -webkit-text-stroke-width:0; }
         #chapter-info-popup .chapter-info-card h2, #chapter-info-popup .chapter-info-card strong { -webkit-text-stroke:0.22px #03060b; }
@@ -809,7 +799,7 @@
         #chapter-info-popup .chapter-info-card header > div > span { min-height:28px; font-size:11px !important; }
         .chapter-info-delay-toggle { width:100%; min-height:40px; display:flex; align-items:center; justify-content:space-between; gap:8px; border:1px solid #718096; border-radius:9px; padding:8px 10px; color:#f8fafc; background:#151c27; text-align:left; font-size:11px; font-weight:850; cursor:pointer; touch-action:manipulation; }
         .chapter-info-delay-toggle:focus-visible { outline:2px solid #f8fafc; outline-offset:2px; }
-        .chapter-info-delay-list { max-height:230px; overflow-y:auto; margin-top:6px; padding-bottom:68px; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+        .chapter-info-delay-list { max-height:230px; overflow-y:auto; margin-top:6px; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
         .chapter-info-delay-list .delay-history-card { margin-bottom:6px; }
         .chapter-info-summary { margin-top:8px; padding-top:8px; border-top:1px solid #364355; }
         .delay-history-card { border: 1px solid #526174 !important; border-radius: 11px !important; padding: 9px !important; color: #f1f5f9; background: #11161f !important; }
@@ -1088,11 +1078,8 @@
     body.app-screen-delays #main-filter-panel .delay-filter-reset { min-height:27px; padding:3px 9px; font-size:9.5px; }
     body.app-screen-delays #main-filter-panel .delay-filter-label { font-size:8px; line-height:1.1; }
     body.app-screen-delays #main-filter-panel .delay-filter-select { min-height:27px; padding:3px 18px 3px 6px; font-size:10px; line-height:1.2; }
-    body.app-screen-delays #timeline-container { position:relative; flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:2px 3px 82px 6px !important; scrollbar-width:thin; }
-    body.app-screen-delays #timeline-container > .timeline-line { display:block !important; visibility:visible !important; opacity:1 !important; position:absolute; left:0; top:0; bottom:auto !important; width:0; height:0; border-radius:0; background:none !important; box-shadow:none !important; overflow:visible; z-index:0; pointer-events:none; }
-    body.app-screen-delays #timeline-container > .timeline-line .timeline-date-segment { position:absolute; left:0; display:block; width:8px; min-height:1px; box-sizing:border-box; border:1px solid color-mix(in srgb,var(--segment-color) 72%,transparent); border-radius:999px; background:linear-gradient(90deg,color-mix(in srgb,var(--segment-color) 44%,#050912),var(--segment-color) 44%,rgba(255,255,255,.88) 52%,var(--segment-color) 60%,color-mix(in srgb,var(--segment-color) 36%,#050912)); box-shadow:inset 0 0 1px rgba(255,255,255,.62); }
-    body.app-screen-delays #timeline-container > .timeline-line .timeline-date-segment::after { content:""; position:absolute; top:5px; bottom:5px; left:2px; width:1px; border-radius:2px; background:rgba(255,255,255,.74); opacity:.78; }
-    body.app-screen-delays #timeline-container > .timeline-line .timeline-date-segment.is-ending { -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent 100%); mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent 100%); }
+    body.app-screen-delays #timeline-container { position:relative; flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:2px 3px 14px 6px !important; scrollbar-width:thin; }
+    body.app-screen-delays #timeline-container > .timeline-line { display:block !important; visibility:visible !important; opacity:.9 !important; position:absolute; left:13px; top:18px; bottom:auto !important; width:3px; height:0px; border-radius:999px; background:linear-gradient(to bottom,rgba(34,211,238,.94),rgba(168,85,247,.9) 52%,rgba(236,72,153,.9)); box-shadow:none; z-index:0; pointer-events:none; }
     body:not(.app-screen-home) #homepage-account-logout { display:none !important; }
     @media (max-width:380px) { .summary-choice-grid { grid-template-columns:1fr; } #module-shortcuts.app-bottom-nav { gap:3px !important; width:calc(100% - 12px) !important; } #module-shortcuts .module-shortcut-label { font-size:7px; letter-spacing:.015em; } }
     @media (orientation:landscape) { body.app-screen-home #app-layout { display:block !important; } body.app-screen-home #left-pane { width:100% !important; height:auto !important; overflow:visible !important; } }
@@ -1285,13 +1272,14 @@
     }
     html:not(.day-theme-active) .delay-filter-select option, html.day-theme-active .delay-filter-select option { color:var(--ui-text); background:var(--ui-surface); }
     html:not(.day-theme-active) .delay-filter-reset, html.day-theme-active .delay-filter-reset { color:#a83c47 !important; border-color:rgba(208,91,104,.48) !important; background:rgba(208,91,104,.1) !important; box-shadow:0 2px 7px rgba(208,91,104,.12) !important; }
-    html:not(.day-theme-active) #timeline-container > .timeline-line, html.day-theme-active #timeline-container > .timeline-line { background:none !important; box-shadow:none !important; }
-    html:not(.day-theme-active) .delay-date-group::before, html.day-theme-active .delay-date-group::before { border-color:var(--delay-rod-color,#52c9d8) !important; background:linear-gradient(145deg,#f8fafc 0%,var(--delay-rod-color,#52c9d8) 25%,var(--ui-surface) 78%) !important; box-shadow:0 0 0 2px color-mix(in srgb,var(--delay-rod-color,#52c9d8) 18%,transparent) !important; }
-    html.day-theme-active .delay-date-group::before { background:linear-gradient(145deg,#ffffff 0%,var(--delay-rod-color,#0891b2) 25%,#e8eef6 78%) !important; box-shadow:0 0 0 2px color-mix(in srgb,var(--delay-rod-color,#0891b2) 18%,transparent) !important; }
+    html:not(.day-theme-active) #timeline-container > .timeline-line, html.day-theme-active #timeline-container > .timeline-line { background:linear-gradient(to bottom,#50c7d8,#8a78bc 60%,#c8759a) !important; box-shadow:none !important; }
+    html.day-theme-active #timeline-container > .timeline-line { background:linear-gradient(to bottom,#0891b2,#7c3aed 58%,#db2777) !important; }
+    html:not(.day-theme-active) .delay-date-group::before, html.day-theme-active .delay-date-group::before { border-color:var(--delay-rod-color,#52c9d8) !important; background:var(--ui-surface) !important; box-shadow:0 0 0 3px var(--ui-accent-soft) !important; }
+    html.day-theme-active .delay-date-group::before { background:#ffffff !important; box-shadow:0 0 0 3px rgba(8,145,178,.14) !important; }
     html:not(.day-theme-active) .delay-date-group::after, html.day-theme-active .delay-date-group::after { opacity:.92; background:var(--delay-rod-color,#22d3ee) !important; box-shadow:none !important; }
     html.day-theme-active .delay-date-group { --delay-rod-color:#0891b2; }
     html.day-theme-active .delay-date-group.today-delay-history-group { --delay-rod-color:#e11d48; }
-    html.day-theme-active .delay-date-group.today-delay-history-group::before { box-shadow:0 0 0 2px color-mix(in srgb,var(--delay-rod-color) 18%,transparent) !important; }
+    html.day-theme-active .delay-date-group.today-delay-history-group::before { box-shadow:0 0 0 3px rgba(225,29,72,.14) !important; }
     html:not(.day-theme-active) .delay-date-heading, html.day-theme-active .delay-date-heading {
         color:var(--ui-text) !important; border-color:var(--ui-border) !important;
         background:var(--ui-surface-raised) !important; box-shadow:0 3px 10px rgba(0,0,0,.12),var(--ui-inset) !important;
@@ -1775,8 +1763,6 @@
         box-sizing:border-box !important;
         overflow-x:hidden !important;
     }
-    #subject-overview-popup { bottom:calc(62px + env(safe-area-inset-bottom)) !important; }
-    #chapter-info-popup #chapter-info-back-top, #subject-overview-popup #subject-delay-back-top { bottom:calc(72px + env(safe-area-inset-bottom)) !important; }
     #date-detail-popup {
         top:calc((100dvh - 62px - env(safe-area-inset-bottom)) / 2) !important;
         left:50% !important;
@@ -1945,10 +1931,6 @@
                     <div class="timeline-line" aria-hidden="true"></div>
                     <!-- Dynamic grouped timeline items will go here -->
                 </div>
-                <button id="timeline-back-top" type="button" aria-label="Back to top" title="Back to top" class="absolute right-3 bottom-3 z-30 grid h-[54px] w-[54px] place-items-center rounded-full bg-[#0a0a0f]/95 text-cyan-200 opacity-0 pointer-events-none scale-95 transition-all duration-200" style="box-shadow:0 4px 12px rgba(34,211,238,.12);right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));">
-                    <svg class="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="22" fill="none" stroke="rgba(103,232,249,.18)" stroke-width="2.5"></circle><circle id="timeline-scroll-ring" cx="26" cy="26" r="22" fill="none" stroke="#22d3ee" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="138.23" stroke-dashoffset="138.23"></circle></svg>
-                    <i class="fa-solid fa-arrow-up text-[16px] relative z-10"></i>
-                </button>
             </section>
         </div>
     </div>
@@ -2342,11 +2324,6 @@
     </div>
 
 <style id="pdf-touch-selection-guard">#pdf-native-modal,#pdf-native-modal *{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important;-webkit-tap-highlight-color:transparent}#pdf-native-modal{background:#07080d!important;isolation:isolate}#pdf-render-container{background:#0a0a0f!important}#pdf-rotate-controls{position:relative;z-index:31;flex:none;min-height:52px;padding-top:4px;padding-bottom:4px;border-top:1px solid rgba(34,211,238,.24);background:#080a10!important;isolation:isolate}#pdf-page-controls{position:relative;z-index:32;background:#080a10!important;isolation:isolate}#pdf-native-modal .pdf-password-input{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important}#pdf-password-dialog{overflow-y:auto;overscroll-behavior:contain}#pdf-password-form{max-height:calc(100% - 16px);overflow-y:auto;overscroll-behavior:contain}@keyframes pdf-title-scroll{from{transform:translateX(0)}to{transform:translateX(var(--pdf-title-distance))}}.pdf-title-track.pdf-title-overflow{animation:pdf-title-scroll var(--pdf-title-duration,10s) linear infinite;will-change:transform}</style>
-    <style id="pdf-theme-side-controls">
-        @media (max-width:640px) {
-            #download-modal #dl-pop-box { max-height:calc(100vh - 16px) !important; max-height:calc(100dvh - 16px) !important; overflow-x:hidden !important; overflow-y:auto !important; padding-bottom:12px !important; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
-        }
-    </style>
     <!-- NAYA: PRO NATIVE PDF.JS VIEWER MODAL -->
     <div id="pdf-native-modal" class="fixed inset-0 z-[2147483200] bg-black/98 opacity-0 pointer-events-none transition-opacity duration-150 flex flex-col hidden" style="z-index:2147483200;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;">
         <div class="flex justify-between items-center p-3 bg-[#0a0a0f] border-b border-cyan-500/30 shadow-[0_0_20px_rgba(0,243,255,0.2)] z-20 relative gap-2">
@@ -2363,9 +2340,7 @@
                     <button id="btn-pdf-zoom-in" class="px-2 py-1.5 text-gray-400 font-black text-[10px] active:scale-90 transition-transform">A+</button>
                 </div>
                 
-<button id="btn-pdf-zoom-reset" type="button" aria-label="Reset zoom" class="w-7 h-7 rounded-full border border-white/20 bg-white/5 text-gray-300 flex items-center justify-center"><i class="fa-solid fa-rotate-left text-[11px]"></i></button>
-                <div id="pdf-reader-theme-slot" aria-label="Day and night mode"></div>
-                <button onclick="window.closePdfNativeModal()" class="w-7 h-7 rounded-full bg-red-500/10 border border-red-500/40 text-red-500 flex items-center justify-center active:scale-90 transition-all shadow-md">
+<button onclick="window.closePdfNativeModal()" class="w-7 h-7 rounded-full bg-red-500/10 border border-red-500/40 text-red-500 flex items-center justify-center active:scale-90 transition-all shadow-md">
                     <i class="fa-solid fa-xmark text-[13px]"></i>
                 </button>
             </div>
@@ -2386,10 +2361,6 @@
                 <span class="w-px h-5 bg-cyan-500/25"></span>
                 <button id="btn-pdf-rotate-right" type="button" disabled title="Rotate page right" aria-label="Rotate page right" class="-my-1 flex h-11 w-11 items-center justify-center text-cyan-200" style="font-size:14px;opacity:.68"><span class="flex h-7 w-7 items-center justify-center rounded-md border border-cyan-300/55 bg-cyan-400/15"><i class="fa-solid fa-rotate-right"></i></span></button>
             </div>
-            <button id="pdf-back-top" type="button" aria-label="Back to top of PDF" title="Back to top" class="absolute right-1 top-1/2 z-30 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-cyan-400/35 bg-[#0a0a0f] text-cyan-200 opacity-0 pointer-events-none transition-opacity duration-150" style="z-index:35;box-shadow:0 2px 8px rgba(34,211,238,.1);">
-                <svg class="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="22" fill="none" stroke="rgba(103,232,249,.18)" stroke-width="2.5"></circle><circle id="pdf-scroll-ring" cx="26" cy="26" r="22" fill="none" stroke="#22d3ee" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="138.23" stroke-dashoffset="138.23"></circle></svg>
-                <i class="fa-solid fa-arrow-up text-[14px] relative z-10"></i>
-            </button>
         </div>
         <div id="pdf-page-controls" class="hidden shrink-0 w-full grid items-center border-t border-cyan-400/35 bg-[#080a10] z-30" style="display:none;grid-template-columns:minmax(0,1fr) 64px minmax(0,1fr);gap:clamp(4px,1.5vw,10px);padding:0 8px max(4px,env(safe-area-inset-bottom));touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;">
             <button id="pdf-prev-page" type="button" disabled class="min-w-0 min-h-[44px] rounded-xl border-0 bg-transparent p-0 text-white font-bold active:scale-[0.98] transition-transform" style="font-size:clamp(10px,3vw,13px);white-space:nowrap;opacity:.68;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;"><span class="pointer-events-none flex h-[34px] w-full items-center justify-center rounded-lg border border-cyan-300/45 bg-cyan-400/10 shadow-sm">Previous Page</span></button>
@@ -3705,7 +3676,7 @@ window.openGDocsModal = async function(title, size, srcUrl, drivePdfUrl, subject
                     </style>
                     <div id="notes-loader" class="absolute inset-0 z-0 bg-[#0a0a0f] flex items-center justify-center overflow-hidden">${window.studyLoaderMarkup('Loading notes from Ankit’s Cloud…', window.studyLoaderToneForSubject(subjectName))}</div>
                     <!-- NAYA FIX: Removed laggy 'transition: zoom' to completely stop CPU overload -->
-                    <div id="native-notes-content" class="w-full h-full relative z-10 overflow-y-auto overflow-x-hidden overscroll-contain bg-[#0a0a0f] p-4 sm:p-6 hidden" style="-webkit-overflow-scrolling:touch;padding-bottom:84px;">
+                    <div id="native-notes-content" class="w-full h-full relative z-10 overflow-y-auto overflow-x-hidden overscroll-contain bg-[#0a0a0f] p-4 sm:p-6 hidden" style="-webkit-overflow-scrolling: touch;">
                     </div>
                     <button id="notes-back-top" type="button" aria-label="Back to top" title="Back to top" class="absolute right-3 bottom-3 z-30 grid h-[54px] w-[54px] place-items-center rounded-full bg-[#0a0a0f]/95 text-purple-200 opacity-0 pointer-events-none scale-95 transition-all duration-200" style="box-shadow:0 4px 18px rgba(168,85,247,.2);right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));">
                         <svg class="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="22" fill="none" stroke="rgba(192,132,252,.2)" stroke-width="2.5"></circle><circle id="notes-scroll-ring" cx="26" cy="26" r="22" fill="none" stroke="#c084fc" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="138.23" stroke-dashoffset="138.23"></circle></svg>
@@ -4247,11 +4218,6 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                         <p data-download-hint class="dl-download-hint" hidden><span class="dl-hint-mark">!</span><span class="dl-hint-spinner" aria-hidden="true" hidden></span><span data-download-hint-text>✅Download initiated! If not, try clicking the 𝗗𝗢𝗪𝗡𝗟𝗢𝗔𝗗 𝗩𝟮✌️ button.☝️</span></p>
                     </div>`;
 
-                const downloadThemeSwitch = window.createThemeSwitchMirror?.('night-mode-checkbox-download');
-                if (downloadThemeSwitch) {
-                    downloadThemeSwitch.style.cssText = '--toggle-size:12px;position:absolute;left:max(12px,env(safe-area-inset-left));bottom:calc(12px + env(safe-area-inset-bottom));z-index:50;display:flex;width:68px;height:40px;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;';
-                    modal.appendChild(downloadThemeSwitch);
-                }
                 modal.querySelector('[data-close-download]').onclick = window.closeDownloadModal;
                 const downloadButton = modal.querySelector('#btn-confirm-download');
                 const downloadToggle = modal.querySelector('.dl-input');
@@ -4587,7 +4553,6 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     : complete ? `${formatPdfBytes(loaded)} downloaded` : `${formatPdfBytes(loaded)} / Calculating…`;
                 const speedLabel = complete ? 'Download complete' : (registering ? 'Ankit’s Cloud confirmation' : formatPdfSpeed(speed));
                 loaderText.classList.add('pdf-download-status');
-                document.getElementById('pdf-loader')?.classList.add('pdf-download-active');
                 let ui = loaderText._pdfStatusUI;
                 if (!ui || ui.card.parentElement !== loaderText) {
                     loaderText.innerHTML = '<div class="pdf-download-card"><div class="pdf-download-title"></div><div class="pdf-download-progress-head"><span>Download progress</span><strong class="pdf-download-progress-value"></strong></div><div class="pdf-download-track" role="progressbar" aria-label="Download progress" aria-valuemin="0" aria-valuemax="100"><div class="pdf-download-fill"></div></div><div class="pdf-download-details"><div class="pdf-download-row"><span>Downloaded / total</span><span class="pdf-download-size"></span></div><div class="pdf-download-row"><span>Download speed</span><span class="pdf-download-speed"></span></div></div></div>';
@@ -4747,7 +4712,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 feedback.textContent = showIncorrect
                     ? 'That password was incorrect. Please try again.'
                     : '';
-                if (loaderText) { loaderText.classList.remove('pdf-download-status'); document.getElementById('pdf-loader')?.classList.remove('pdf-download-active'); loaderText.textContent = 'Waiting for PDF password…'; }
+                if (loaderText) { loaderText.classList.remove('pdf-download-status'); loaderText.textContent = 'Waiting for PDF password…'; }
                 dialog.classList.remove('hidden');
                 dialog.classList.add('flex');
                 operation.passwordAttemptAutomatic = false;
@@ -4790,7 +4755,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 if (!automatic) activePdfPasswordPromptOperation = null;
                 if (feedback) feedback.textContent = automatic ? 'Checking password…' : '';
                 if (!automatic && dialog) { dialog.classList.add('hidden'); dialog.classList.remove('flex'); }
-                if (loaderText) { loaderText.classList.remove('pdf-download-status'); document.getElementById('pdf-loader')?.classList.remove('pdf-download-active'); loaderText.textContent = 'Checking PDF password…'; }
+                if (loaderText) { loaderText.classList.remove('pdf-download-status'); loaderText.textContent = 'Checking PDF password…'; }
                 try { updatePassword(password); }
                 catch (_) { requestPdfPassword(operation, updatePassword, 2); }
             };
@@ -4892,7 +4857,6 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 const requestModal = document.getElementById('pdf-native-modal');
                 const requestLoader = document.getElementById('pdf-loader');
                 const requestLoaderText = document.getElementById('pdf-loader-text');
-                window.movePdfThemeSwitch?.('header');
                 const requestPageControls = document.getElementById('pdf-page-controls');
                 const requestRotateControls = document.getElementById('pdf-rotate-controls');
                 if (requestPageControls) { requestPageControls.classList.add('hidden'); requestPageControls.style.display = 'none'; }
@@ -5007,9 +4971,8 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 tickerHtml += '</div>';
 
                 modal.firstElementChild.className = "flex justify-between items-stretch p-0 bg-[#0a0a0f] border-b border-cyan-500/30 shadow-[0_0_20px_rgba(0,243,255,0.2)] z-10 relative";
-                modal.firstElementChild.innerHTML = '<div class="flex flex-col flex-1 min-w-0 justify-center gap-[5px] py-2 pl-2.5 pr-2"><div class="flex items-center gap-1.5 w-full min-w-0 overflow-hidden"><span class="native-chapter-number shrink-0">' + chNumStr + '</span><div id="pdf-chapter-title-viewport" class="flex-1 min-w-0 overflow-hidden whitespace-nowrap"><div id="pdf-chapter-title-track" class="pdf-title-track inline-flex w-max items-center gap-8 whitespace-nowrap"><span id="pdf-chapter-title" class="text-white font-extrabold text-[11px] uppercase tracking-wider leading-tight whitespace-nowrap shrink-0">' + chNameStr + '</span><span id="pdf-chapter-title-copy" aria-hidden="true" class="hidden text-white font-extrabold text-[11px] uppercase tracking-wider leading-tight whitespace-nowrap shrink-0">' + chNameStr + '</span></div></div></div><div class="native-reader-meta-row">' + tickerHtml + '</div></div><div class="flex shrink-0 items-stretch self-stretch"><div class="native-reader-actions-grid native-reader-actions-grid--pdf-viewer"><button id="btn-pdf-zoom-in" type="button" aria-label="Zoom in" class="native-reader-action">A+</button><button id="btn-pdf-zoom-out" type="button" aria-label="Zoom out" class="native-reader-action">A−</button><button id="btn-pdf-zoom-reset" type="button" aria-label="Reset zoom" class="native-reader-action native-reader-action--icon"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></button><span id="pdf-reader-theme-slot" aria-label="Day and night mode"></span><button type="button" aria-label="Close PDF" onclick="window.closePdfNativeModal()" class="native-reader-action native-reader-action--icon"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div></div>';
+                modal.firstElementChild.innerHTML = '<div class="flex flex-col flex-1 min-w-0 justify-center gap-[5px] py-2 pl-2.5 pr-2"><div class="flex items-center gap-1.5 w-full min-w-0 overflow-hidden"><span class="native-chapter-number shrink-0">' + chNumStr + '</span><div id="pdf-chapter-title-viewport" class="flex-1 min-w-0 overflow-hidden whitespace-nowrap"><div id="pdf-chapter-title-track" class="pdf-title-track inline-flex w-max items-center gap-8 whitespace-nowrap"><span id="pdf-chapter-title" class="text-white font-extrabold text-[11px] uppercase tracking-wider leading-tight whitespace-nowrap shrink-0">' + chNameStr + '</span><span id="pdf-chapter-title-copy" aria-hidden="true" class="hidden text-white font-extrabold text-[11px] uppercase tracking-wider leading-tight whitespace-nowrap shrink-0">' + chNameStr + '</span></div></div></div><div class="native-reader-meta-row">' + tickerHtml + '</div></div><div class="flex shrink-0 items-stretch self-stretch"><div class="native-reader-actions-grid native-reader-actions-grid--pdf"><button id="btn-pdf-zoom-in" type="button" aria-label="Zoom in" class="native-reader-action">A+</button><button id="btn-pdf-zoom-out" type="button" aria-label="Zoom out" class="native-reader-action">A−</button><button id="btn-pdf-zoom-reset" type="button" aria-label="Reset zoom" class="native-reader-action native-reader-action--icon"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></button><button type="button" aria-label="Close PDF" onclick="window.closePdfNativeModal()" class="native-reader-action native-reader-action--icon"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div></div>';
 
-                window.movePdfThemeSwitch?.('header');
                 window.startNativeTrackerInfoFlip(modal);
                 window.updatePdfChapterTitleMarquee = () => window.updateNativeChapterTitleMarquee(modal, 'pdf');
                 requestAnimationFrame(() => window.updatePdfChapterTitleMarquee());
@@ -5017,7 +4980,6 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 loader.style.display = 'flex';
                 loader.style.opacity = '1';
                 loaderText.classList.remove('pdf-download-status');
-                loader.classList.remove('pdf-download-active');
                 delete loaderText.dataset.downloadState;
                 loaderText.innerText = "Opening PDF from Ankit's Cloud…";
                 const loaderVisual = loader.querySelector('.parachute-loader');
@@ -5218,7 +5180,6 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                                     if (isCurrentPdfOperation(operation)) {
                                         loader.style.opacity = '0';
                                         loader.style.display = 'none';
-                                        window.movePdfThemeSwitch?.('header');
                                         if (pageControls) { pageControls.classList.remove('hidden'); pageControls.style.display = 'grid'; }
                                         if (rotateControls) { rotateControls.classList.remove('hidden'); rotateControls.style.display = 'flex'; }
                                     }
@@ -5264,7 +5225,6 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     };
                     updatePageControls();
                     loaderText.classList.remove('pdf-download-status');
-                    loader.classList.remove('pdf-download-active');
                     loaderText.textContent = 'Preparing first page…';
                     await renderPdfPage(1, 1, true);
                 } catch(err) {
@@ -5272,7 +5232,6 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     hidePdfPasswordPrompt();
                     operation.passwordCandidate = null;
                     loaderText.classList.remove('pdf-download-status');
-                    loader.classList.remove('pdf-download-active');
                     const loadError = String(err && err.message || '');
                     loaderText.textContent = /server response\s*\((?:401|403|404|502)\)/i.test(loadError)
                         ? 'Ankit’s Cloud did not return the PDF. Check the file link and access.'
@@ -5410,27 +5369,6 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
             let pinchZoomFrame = 0;
             let pageSwipeStart = null;
             let pdfContainerEl = document.getElementById('pdf-render-container');
-            const pdfBackTopButton = document.getElementById('pdf-back-top');
-            const pdfScrollRing = document.getElementById('pdf-scroll-ring');
-            let pdfBackTopFrame = 0;
-            const updatePdfBackTop = () => {
-                if (pdfBackTopFrame) return;
-                pdfBackTopFrame = requestAnimationFrame(() => {
-                    pdfBackTopFrame = 0;
-                    const maxScroll = Math.max(0, pdfContainerEl.scrollHeight - pdfContainerEl.clientHeight);
-                    const progress = maxScroll > 0 ? Math.max(0, Math.min(1, pdfContainerEl.scrollTop / maxScroll)) : 0;
-                    if (pdfScrollRing) pdfScrollRing.style.strokeDashoffset = String(138.23 * (1 - progress));
-                    const show = pdfContainerEl.scrollTop > 100;
-                    if (pdfBackTopButton) {
-                        pdfBackTopButton.classList.toggle('opacity-0', !show);
-                        pdfBackTopButton.classList.toggle('opacity-100', show);
-                        pdfBackTopButton.classList.toggle('pointer-events-none', !show);
-                    }
-                });
-            };
-            pdfContainerEl.addEventListener('scroll', updatePdfBackTop, { passive:true });
-            pdfBackTopButton?.addEventListener('click', () => pdfContainerEl.scrollTo({ top:0, behavior:'smooth' }));
-            updatePdfBackTop();
             
             pdfContainerEl.addEventListener('touchstart', (e) => {
                 if (e.touches.length === 1) pageSwipeStart = { x: e.touches[0].pageX, y: e.touches[0].pageY };
@@ -7955,7 +7893,7 @@ window.recoverInterruptedNotesSession = function() {
                     document.head.insertAdjacentHTML('beforeend', `
                     <style id="bento-hud-styles">
                         /* Native Scroll for Content Pane ONLY */
-                        .content-pane-scroll { overflow-y: auto !important; -webkit-overflow-scrolling: touch !important; overscroll-behavior-y: contain !important; touch-action: pan-y !important; padding-bottom: 160px; }
+                        .content-pane-scroll { overflow-y: auto !important; -webkit-overflow-scrolling: touch !important; overscroll-behavior-y: contain !important; touch-action: pan-y !important; padding-bottom: 30px; }
                         .content-pane-scroll::-webkit-scrollbar { display: none; }
                         
                         /* Compact, subject-colored status tiles. */
@@ -8703,7 +8641,6 @@ window.recoverInterruptedNotesSession = function() {
                             bentoOffReturnTimer = 0;
                             if (window.activeTabId === null && document.getElementById('subject-overview-popup')) window.closePopup();
                         }, 1500);
-                        window.updateSubjectDelayTopButton?.();
                         return;
                     }
 
@@ -8725,7 +8662,6 @@ window.recoverInterruptedNotesSession = function() {
                             pane.classList.add('hidden-pane');
                         }
                     });
-                    window.updateSubjectDelayTopButton?.();
                 };
 
                 window.closePopup = function() {
@@ -8803,41 +8739,11 @@ window.recoverInterruptedNotesSession = function() {
                             <div id="pane-homework-${safeID}" class="pane-wrapper hidden-pane flex-col">${homeworkHtml}</div>
                         </div>
                     </div>
-                    <button id="subject-delay-back-top" type="button" aria-label="Back to top of this section" title="Back to top" class="absolute right-3 z-30 grid h-[54px] w-[54px] place-items-center rounded-full bg-[#0a0a0f]/95 text-cyan-200 opacity-0 pointer-events-none scale-95 transition-all duration-200" style="box-shadow:0 4px 12px rgba(34,211,238,.12);right:max(12px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));">
-                        <svg class="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="22" fill="none" stroke="rgba(103,232,249,.18)" stroke-width="2.5"></circle><circle id="subject-delay-scroll-ring" cx="26" cy="26" r="22" fill="none" stroke="${theme.solid}" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="138.23" stroke-dashoffset="138.23"></circle></svg>
-                        <i class="fa-solid fa-arrow-up text-[16px] relative z-10"></i>
-                    </button>
 
                 </div>`;
                 
                 document.body.insertAdjacentHTML('beforeend', popHtml);
                 let popEl = document.getElementById('subject-overview-popup');
-                const subjectDelayScroll = popEl?.querySelector('.content-pane-scroll');
-                const subjectDelayTopButton = popEl?.querySelector('#subject-delay-back-top');
-                const subjectDelayRing = popEl?.querySelector('#subject-delay-scroll-ring');
-                let subjectDelayTopFrame = 0;
-                const updateSubjectDelayTopButton = () => {
-                    if (!subjectDelayScroll || !subjectDelayTopButton || !subjectDelayRing || subjectDelayTopFrame) return;
-                    subjectDelayTopFrame = requestAnimationFrame(() => {
-                        subjectDelayTopFrame = 0;
-                        if (!popEl.isConnected) return;
-                        const maxScroll = Math.max(0, subjectDelayScroll.scrollHeight - subjectDelayScroll.clientHeight);
-                        const progress = maxScroll > 0 ? Math.max(0, Math.min(1, subjectDelayScroll.scrollTop / maxScroll)) : 0;
-                        subjectDelayRing.style.strokeDashoffset = String(138.23 * (1 - progress));
-                        const show = ['ongoing','delays','finished','homework'].includes(window.activeTabId) && subjectDelayScroll.scrollTop > 100;
-                        subjectDelayTopButton.classList.toggle('opacity-0', !show);
-                        subjectDelayTopButton.classList.toggle('opacity-100', show);
-                        subjectDelayTopButton.classList.toggle('pointer-events-none', !show);
-                        subjectDelayTopButton.classList.toggle('scale-95', !show);
-                        subjectDelayTopButton.classList.toggle('scale-100', show);
-                    });
-                };
-                if (subjectDelayScroll && subjectDelayTopButton && subjectDelayRing) {
-                    subjectDelayScroll.addEventListener('scroll', updateSubjectDelayTopButton, { passive:true });
-                    subjectDelayTopButton.addEventListener('click', () => subjectDelayScroll.scrollTo({ top:0, behavior:'smooth' }));
-                    window.updateSubjectDelayTopButton = updateSubjectDelayTopButton;
-                    updateSubjectDelayTopButton();
-                }
 
                 // NAYA: Background mein Live Cloud Sync start karna
                 window.fetchAndRenderHomework(subjectName, safeID);
@@ -8860,7 +8766,6 @@ window.recoverInterruptedNotesSession = function() {
                     
                     // Filter Render Call
                     if(typeof window.renderSubjDelays === 'function') window.renderSubjDelays();
-                    updateSubjectDelayTopButton();
                 }, 10);
             };
 
@@ -9428,76 +9333,24 @@ window.recoverInterruptedNotesSession = function() {
 
             // 3. 🎛️ NAYA: SMART MAIN TIMELINE FILTER ENGINE (CASE 3)
             const timelineContainer = document.getElementById('timeline-container');
-            const timelineBackTop = document.getElementById('timeline-back-top');
-            const timelineScrollRing = document.getElementById('timeline-scroll-ring');
             let timelineRodFrame = 0;
-            let timelineRodObserver = null;
-            let timelineTopFrame = 0;
-            const updateTimelineTopButton = () => {
-                if (!timelineContainer || !timelineBackTop || !timelineScrollRing || timelineTopFrame) return;
-                timelineTopFrame = requestAnimationFrame(() => {
-                    timelineTopFrame = 0;
-                    if (!timelineContainer.isConnected || !timelineBackTop.isConnected) return;
-                    const maxScroll = Math.max(0, timelineContainer.scrollHeight - timelineContainer.clientHeight);
-                    const progress = maxScroll > 0 ? Math.max(0, Math.min(1, timelineContainer.scrollTop / maxScroll)) : 0;
-                    timelineScrollRing.style.strokeDashoffset = String(138.23 * (1 - progress));
-                    const show = timelineContainer.scrollTop > 100;
-                    timelineBackTop.classList.toggle('opacity-0', !show);
-                    timelineBackTop.classList.toggle('opacity-100', show);
-                    timelineBackTop.classList.toggle('pointer-events-none', !show);
-                    timelineBackTop.classList.toggle('scale-95', !show);
-                    timelineBackTop.classList.toggle('scale-100', show);
-                });
-            };
-            if (timelineContainer && timelineBackTop && timelineScrollRing) {
-                timelineContainer.addEventListener('scroll', updateTimelineTopButton, { passive:true });
-                timelineBackTop.addEventListener('click', () => timelineContainer.scrollTo({ top:0, behavior:'smooth' }));
-                window.updateTimelineTopButton = updateTimelineTopButton;
-                updateTimelineTopButton();
-            }
             const updateTimelineRod = () => {
                 timelineRodFrame = 0;
                 const rod = timelineContainer?.querySelector(':scope > .timeline-line');
                 if (!rod) return;
-                const groups = [...timelineContainer.querySelectorAll(':scope > .delay-date-group')];
+                const groups = timelineContainer.querySelectorAll(':scope > .delay-date-group');
                 if (!groups.length) {
                     rod.style.top = '0px';
                     rod.style.height = '0px';
-                    rod.replaceChildren();
                     return;
                 }
-                const rodColors = groups.map((_, index) => `hsl(${Math.round((188 + index * 137.508) % 360)} 82% 65%)`);
+                const firstY = groups[0].offsetTop + 19;
                 const lastGroup = groups[groups.length - 1];
-                const endY = lastGroup.offsetTop + lastGroup.offsetHeight + 30;
-                const markerCenter = groups[0].offsetLeft + 8.5;
-                const rodLeft = `${Math.max(0, markerCenter - 4)}px`;
-                const rodHeight = `${Math.max(0, endY)}px`;
-                if (rod.style.left !== rodLeft) rod.style.left = rodLeft;
-                if (rod.style.top !== '0px') rod.style.top = '0px';
-                if (rod.style.height !== rodHeight) rod.style.height = rodHeight;
-                groups.forEach((group, index) => {
-                    const groupTop = group.offsetTop;
-                    const groupBottom = groupTop + group.offsetHeight;
-                    const previous = groups[index - 1];
-                    const next = groups[index + 1];
-                    const segmentTop = previous
-                        ? Math.round((previous.offsetTop + previous.offsetHeight + groupTop) / 2)
-                        : groupTop + 19;
-                    const segmentBottom = next
-                        ? Math.round((groupBottom + next.offsetTop) / 2)
-                        : endY;
-                    const segmentClass = `timeline-date-segment${index === groups.length - 1 ? ' is-ending' : ''}`;
-                    const segment = rod.children[index] || document.createElement('span');
-                    const segmentTopStyle = `${segmentTop}px`;
-                    const segmentHeightStyle = `${Math.max(1, segmentBottom - segmentTop)}px`;
-                    if (segment.className !== segmentClass) segment.className = segmentClass;
-                    if (segment.style.top !== segmentTopStyle) segment.style.top = segmentTopStyle;
-                    if (segment.style.height !== segmentHeightStyle) segment.style.height = segmentHeightStyle;
-                    if (segment.style.getPropertyValue('--segment-color') !== rodColors[index]) segment.style.setProperty('--segment-color', rodColors[index]);
-                    if (segment.parentElement !== rod) rod.appendChild(segment);
-                    if (group.style.getPropertyValue('--delay-rod-color') !== rodColors[index]) group.style.setProperty('--delay-rod-color', rodColors[index]);
-                });
-                while (rod.children.length > groups.length) rod.lastElementChild.remove();
+                const endY = groups.length > 1
+                    ? (lastGroup.offsetTop + 19)
+                    : (firstY + Math.min(34, Math.max(0, lastGroup.offsetHeight - 24)));
+                rod.style.top = `${Math.max(0, firstY)}px`;
+                rod.style.height = `${Math.max(0, endY - firstY)}px`;
             };
             const scheduleTimelineRod = () => {
                 if (timelineRodFrame) return;
@@ -9506,7 +9359,7 @@ window.recoverInterruptedNotesSession = function() {
             window.updateMainTimelineRod = updateTimelineRod;
             window.addEventListener('resize', scheduleTimelineRod, { passive:true });
             if (window.ResizeObserver && timelineContainer) {
-                timelineRodObserver = new ResizeObserver(scheduleTimelineRod);
+                const timelineRodObserver = new ResizeObserver(scheduleTimelineRod);
                 timelineRodObserver.observe(timelineContainer);
             }
             
@@ -9658,12 +9511,6 @@ window.recoverInterruptedNotesSession = function() {
                     timelineFragment.appendChild(dateBlock);
                 });
                 timelineContainer.appendChild(timelineFragment);
-                if (timelineRodObserver) {
-                    timelineRodObserver.disconnect();
-                    timelineRodObserver.observe(timelineContainer);
-                    timelineContainer.querySelectorAll(':scope > .delay-date-group').forEach(group => timelineRodObserver.observe(group));
-                }
-                updateTimelineTopButton();
                 requestAnimationFrame(() => requestAnimationFrame(updateTimelineRod));
 
             };
@@ -10169,7 +10016,6 @@ function renderMonths(year) {
             });
             window.closeChapterInfoPopup = function() {
                 window.chapterInfoDelayRecords = null;
-                window.setChapterInfoActiveScroll = null;
                 document.getElementById('chapter-info-popup')?.remove();
             };
             window.toggleChapterInfoDelays = function(button) {
@@ -10193,10 +10039,6 @@ function renderMonths(year) {
                 button.setAttribute('aria-label', (isHidden ? 'Show' : 'Hide') + ' delay records');
                 const chevron = button.querySelector('[data-delay-chevron]');
                 if (chevron) chevron.className = 'fa-solid ' + (isHidden ? 'fa-chevron-down' : 'fa-chevron-up') + ' text-[9px]';
-                const infoCard = document.getElementById('chapter-info-card');
-                const needsScrollRoom = Boolean(infoCard && infoCard.scrollHeight > infoCard.clientHeight + 1);
-                infoCard?.classList.toggle('has-scroll-room', !isHidden && needsScrollRoom);
-                window.setChapterInfoActiveScroll?.(isHidden ? infoCard : list, isHidden);
             };
             window.openChapterInfoPopup = function(subject, chapter, startDate, endDate, duration, page) {
                 window.chapterInfoDelayRecords = null;
@@ -10265,66 +10107,9 @@ function renderMonths(year) {
                         '</div>' +
                         '<div class="mt-2">' + delaysPanel + '</div>' +
                         summaryHtml +
-                        '</section>' +
-                        '<button id="chapter-info-back-top" type="button" aria-label="Back to top of chapter history" title="Back to top" class="absolute right-3 bottom-3 z-30 grid h-[54px] w-[54px] place-items-center rounded-full bg-[#0a0a0f]/95 opacity-0 pointer-events-none scale-95 transition-all duration-200" style="position:fixed;right:max(12px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));box-shadow:0 4px 12px ' + accent + '22;color:' + accent + '">' +
-                            '<svg class="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="22" fill="none" stroke="' + accent + '30" stroke-width="2.5"></circle><circle id="chapter-info-scroll-ring" cx="26" cy="26" r="22" fill="none" stroke="' + accent + '" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="138.23" stroke-dashoffset="138.23"></circle></svg>' +
-                            '<i class="fa-solid fa-arrow-up text-[16px] relative z-10"></i>' +
-                        '</button>' +
-                    '</div>';
+                    '</section>' +
+                '</div>';
                 document.body.insertAdjacentHTML('beforeend', modalHtml);
-                const chapterInfoPopup = document.getElementById('chapter-info-popup');
-                const chapterInfoCard = document.getElementById('chapter-info-card');
-                const chapterInfoTopButton = document.getElementById('chapter-info-back-top');
-                const chapterInfoRing = document.getElementById('chapter-info-scroll-ring');
-                let chapterInfoScrollRoomSet = false;
-                chapterInfoCard?.addEventListener('scroll', event => {
-                    if (event.target !== chapterInfoCard || chapterInfoScrollRoomSet) return;
-                    if (chapterInfoCard.scrollHeight > chapterInfoCard.clientHeight + 1) {
-                        chapterInfoScrollRoomSet = true;
-                        chapterInfoCard.classList.add('has-scroll-room');
-                    }
-                }, { passive:true });
-                let activeChapterInfoScroll = chapterInfoCard;
-                let chapterInfoTopFrame = 0;
-                const updateChapterInfoTopButton = () => {
-                    if (!chapterInfoCard || !chapterInfoTopButton || !chapterInfoRing || chapterInfoTopFrame) return;
-                    chapterInfoTopFrame = requestAnimationFrame(() => {
-                        chapterInfoTopFrame = 0;
-                        if (!chapterInfoPopup.isConnected) return;
-                        const scrollTarget = activeChapterInfoScroll?.isConnected ? activeChapterInfoScroll : chapterInfoCard;
-                        const maxScroll = Math.max(0, scrollTarget.scrollHeight - scrollTarget.clientHeight);
-                        const progress = maxScroll > 0 ? Math.max(0, Math.min(1, scrollTarget.scrollTop / maxScroll)) : 0;
-                        chapterInfoRing.style.strokeDashoffset = String(138.23 * (1 - progress));
-                        const show = scrollTarget.scrollTop > 100;
-                        chapterInfoTopButton.classList.toggle('opacity-0', !show);
-                        chapterInfoTopButton.classList.toggle('opacity-100', show);
-                        chapterInfoTopButton.classList.toggle('pointer-events-none', !show);
-                        chapterInfoTopButton.classList.toggle('scale-95', !show);
-                        chapterInfoTopButton.classList.toggle('scale-100', show);
-                    });
-                };
-                window.setChapterInfoActiveScroll = (target, forceHide = false) => {
-                    activeChapterInfoScroll = target?.isConnected ? target : chapterInfoCard;
-                    if (forceHide) {
-                        if (chapterInfoTopFrame) cancelAnimationFrame(chapterInfoTopFrame);
-                        chapterInfoTopFrame = 0;
-                        chapterInfoRing.style.strokeDashoffset = '138.23';
-                        chapterInfoTopButton.classList.add('opacity-0', 'pointer-events-none', 'scale-95');
-                        chapterInfoTopButton.classList.remove('opacity-100', 'scale-100');
-                        return;
-                    }
-                    updateChapterInfoTopButton();
-                };
-                if (chapterInfoPopup && chapterInfoCard && chapterInfoTopButton && chapterInfoRing) {
-                    chapterInfoCard.addEventListener('scroll', event => {
-                        if (event.target instanceof HTMLElement) activeChapterInfoScroll = event.target;
-                        updateChapterInfoTopButton();
-                    }, { capture:true, passive:true });
-                    chapterInfoTopButton.addEventListener('click', () => {
-                        const scrollTarget = activeChapterInfoScroll?.isConnected ? activeChapterInfoScroll : chapterInfoCard;
-                        scrollTarget.scrollTo({ top:0, behavior:'smooth' });
-                    });
-                }
             };
             window.showChapterHistoryDetail = function(subject, chapter, startDate, endDate, duration, page) {
                 return window.openChapterInfoPopup(subject, chapter, startDate, endDate, duration, page);
@@ -11427,7 +11212,6 @@ function renderMonths(year) {
             const section = (kind, icon, color, title, sub) => `<button type="button" data-history-section="${kind}" class="flex w-full items-center gap-3 rounded-xl border border-gray-800 bg-[#12121a] p-3 text-left shadow-md transition-all  active:scale-95"><span class="flex h-9 w-9 items-center justify-center rounded-full border border-${color}-500/30 bg-${color}-500/15 text-${color}-300"><i class="${icon}"></i></span><span><b class="block text-[11px] uppercase tracking-wide text-gray-200">${title}</b><small class="mt-1 block text-[8px] font-black uppercase tracking-widest text-gray-500">${sub}</small></span></button>`;
             const visibleName = window.isAdmin ? 'Admin' : String(window.studentName || '');
             document.body.insertAdjacentHTML('beforeend', `<div id="history-menu-popup" class="fixed inset-0 z-[100000] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" onclick="if(event.target===this)window.closeHistoryMenu()"><section class="flex w-full max-w-[320px] flex-col gap-3 rounded-2xl border border-gray-700/60 bg-gradient-to-br from-[#12121a] to-[#0a0a0f] p-5 shadow-2xl"><header class="mb-1 flex items-center justify-between border-b border-gray-800 pb-3"><span class="text-xs font-black uppercase tracking-widest text-white"><i class="fa-solid fa-clock-rotate-left mr-2 text-yellow-400"></i>History Logs<small class="mt-1 block text-[10px] normal-case tracking-normal text-cyan-200">${esc(visibleName)}</small></span><div class="flex gap-2">${account}<button type="button" data-history-close class="h-8 w-8 rounded-full border border-red-500/40 text-red-300" aria-label="Close">×</button></div></header>${section('notes','fa-solid fa-file-lines','purple','Open Notes / PDF','Study session duration')}${section('downloads','fa-solid fa-cloud-arrow-down','cyan','Downloads','Completed downloads')}${section('activity','fa-solid fa-chart-line','yellow','Activity','Login records')}</section></div>`);
-            const historyPopup = document.getElementById('history-menu-popup');
         };
         window.showStudentHistory = async function(subject = '', category = 'activity') {
             window.closeHistoryMenu();
@@ -11539,9 +11323,9 @@ function renderMonths(year) {
     </script>
     <style>
         
-        #tracker-homework-notice{position:fixed;inset:0;bottom:calc(62px + env(safe-area-inset-bottom)) !important;z-index:1000002;display:flex;align-items:center;justify-content:center;padding:max(10px,env(safe-area-inset-top)) 10px max(18px,env(safe-area-inset-bottom));background:rgba(0,0,0,.82);pointer-events:auto;isolation:isolate}
+        #tracker-homework-notice{position:fixed;inset:0;z-index:1000002;display:flex;align-items:center;justify-content:center;padding:max(10px,env(safe-area-inset-top)) 10px max(18px,env(safe-area-inset-bottom));background:rgba(0,0,0,.82);pointer-events:auto;isolation:isolate}
         #tracker-homework-notice .notice-box{width:min(100%,390px);max-height:min(90dvh,calc(100dvh - 32px));overflow:hidden;border:1px solid rgba(148,163,184,.24);border-radius:18px;background:#0d1018;box-shadow:0 20px 60px rgba(0,0,0,.6);color:#e5e7eb}
-        #tracker-homework-notice .notice-list{max-height:min(74dvh,calc(100dvh - 132px));overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:8px 12px 10px}
+        #tracker-homework-notice .notice-list{max-height:min(74dvh,calc(100dvh - 132px));overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:8px 12px 12px}
         #tracker-homework-notice .notice-card{position:relative;overflow:hidden;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px 10px;padding:8px 9px;margin:0 0 8px;border:1px solid rgba(148,163,184,.16);border-radius:12px;background:linear-gradient(130deg,rgba(30,41,59,.68),rgba(15,23,42,.78))}
         #tracker-homework-notice .notice-card > :not(.notice-bg){position:relative;z-index:2}
         #tracker-homework-notice .notice-card.has-notice-bg::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(120deg,rgba(7,11,22,.82) 0%,rgba(9,14,26,.72) 56%,rgba(7,11,22,.56) 100%)}
@@ -11816,12 +11600,10 @@ function renderMonths(year) {
                 window.setTimeout(() => ripple.remove(), 1100);
             };
 
-            const applyPageTheme = (animate = false, sourceToggle = nightToggle) => {
-                const isNight = Boolean(sourceToggle?.checked);
-                document.querySelectorAll('.theme-switch__checkbox').forEach(toggle => { if (toggle.checked !== isNight) toggle.checked = isNight; });
-                const isDay = !isNight;
+            const applyPageTheme = (animate = false) => {
+                const isDay = !nightToggle.checked;
                 const switchEl = animate
-                    ? sourceToggle?.closest('.theme-switch')
+                    ? nightToggle.closest('.theme-switch')
                     : null;
                 const switchRect = switchEl
                     ? switchEl.getBoundingClientRect()
@@ -11844,38 +11626,7 @@ function renderMonths(year) {
             };
 
             applyPageTheme();
-            nightToggle.addEventListener('change', () => applyPageTheme(false, nightToggle));
-            document.addEventListener('change', event => {
-                const mirrorToggle = event.target instanceof HTMLInputElement && event.target.matches('.theme-switch__checkbox[data-theme-mirror="true"]') ? event.target : null;
-                // Popup mirrors keep their small switch transition, but skip the extra page-wide ripple on slower devices.
-                if (mirrorToggle) applyPageTheme(false, mirrorToggle);
-            });
-        }
-
-        window.createThemeSwitchMirror = inputId => {
-            const source = document.querySelector('#module-shortcuts .theme-switch');
-            const sourceInput = source?.querySelector('.theme-switch__checkbox');
-            if (!source || !sourceInput) return null;
-            const mirror = source.cloneNode(true);
-            const input = mirror.querySelector('.theme-switch__checkbox');
-            if (!input) return null;
-            input.id = String(inputId || 'night-mode-checkbox-mirror').replace(/[^a-zA-Z0-9_-]/g, '');
-            input.checked = sourceInput.checked;
-            input.dataset.themeMirror = 'true';
-            return mirror;
-        };
-        window.movePdfThemeSwitch = target => {
-            const toggle = window._pdfThemeMirror;
-            const destination = target === 'header' ? document.getElementById('pdf-reader-theme-slot') : null;
-            if (!toggle || !destination) return;
-            destination.appendChild(toggle);
-            toggle.style.cssText = '--toggle-size:4.2px;position:relative;width:24px;height:24px;flex:0 0 24px;display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;';
-        };
-        const pdfThemeMirror = window.createThemeSwitchMirror?.('night-mode-checkbox-pdf');
-        window._pdfThemeMirror = pdfThemeMirror;
-        if (pdfThemeMirror) {
-            pdfThemeMirror.classList.add('pdf-theme-switch');
-            window.movePdfThemeSwitch('header');
+            nightToggle.addEventListener('change', () => applyPageTheme(true));
         }
 
         const nav = document.getElementById('module-shortcuts');
@@ -11884,36 +11635,19 @@ function renderMonths(year) {
             window.updateMainTimelineRod = () => {
                 const rod = timelineContainer.querySelector(':scope > .timeline-line');
                 if (!rod) return;
-                const groups = [...timelineContainer.querySelectorAll(':scope > .delay-date-group')];
+                const groups = timelineContainer.querySelectorAll(':scope > .delay-date-group');
                 if (!groups.length) {
                     rod.style.top = '0px';
                     rod.style.height = '0px';
-                    rod.replaceChildren();
                     return;
                 }
+                const firstY = groups[0].offsetTop + 19;
                 const lastGroup = groups[groups.length - 1];
-                const endY = lastGroup.offsetTop + lastGroup.offsetHeight + 30;
-                const rodLeft=`${Math.max(0, groups[0].offsetLeft + 4.5)}px`,rodHeight=`${Math.max(0,endY)}px`;
-                if(rod.style.left!==rodLeft)rod.style.left=rodLeft;
-                if(rod.style.top!=='0px')rod.style.top='0px';
-                if(rod.style.height!==rodHeight)rod.style.height=rodHeight;
-                groups.forEach((group,index) => {
-                    const previous=groups[index-1],next=groups[index+1];
-                    const groupTop=group.offsetTop,groupBottom=groupTop+group.offsetHeight;
-                    const segmentTop=previous?Math.round((previous.offsetTop+previous.offsetHeight+groupTop)/2):groupTop+19;
-                    const segmentBottom=next?Math.round((groupBottom+next.offsetTop)/2):endY;
-                    const color=`hsl(${Math.round((188+index*137.508)%360)} 82% 65%)`;
-                    const segmentClass=`timeline-date-segment${index===groups.length-1?' is-ending':''}`;
-                    const segment=rod.children[index]||document.createElement('span');
-                    const segmentTopStyle=`${segmentTop}px`,segmentHeightStyle=`${Math.max(1,segmentBottom-segmentTop)}px`;
-                    if(segment.className!==segmentClass)segment.className=segmentClass;
-                    if(segment.style.top!==segmentTopStyle)segment.style.top=segmentTopStyle;
-                    if(segment.style.height!==segmentHeightStyle)segment.style.height=segmentHeightStyle;
-                    if(segment.style.getPropertyValue('--segment-color')!==color)segment.style.setProperty('--segment-color',color);
-                    if(segment.parentElement!==rod)rod.appendChild(segment);
-                    if(group.style.getPropertyValue('--delay-rod-color')!==color)group.style.setProperty('--delay-rod-color',color);
-                });
-                while(rod.children.length>groups.length)rod.lastElementChild.remove();
+                const endY = groups.length > 1
+                    ? (lastGroup.offsetTop + 19)
+                    : (firstY + Math.min(34, Math.max(0, lastGroup.offsetHeight - 24)));
+                rod.style.top = `${Math.max(0, firstY)}px`;
+                rod.style.height = `${Math.max(0, endY - firstY)}px`;
             };
             window.addEventListener('resize', () => requestAnimationFrame(window.updateMainTimelineRod), { passive:true });
             if (window.ResizeObserver) {
