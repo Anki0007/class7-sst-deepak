@@ -2361,7 +2361,7 @@
         #pdf-native-modal .pdf-header-theme-slot .theme-switch__container { max-width:100%; }
         #pdf-native-modal .pdf-header-theme-slot, #pdf-native-modal .pdf-header-theme-slot * { touch-action:manipulation !important; }
         #pdf-native-modal:has(#pdf-password-dialog:not(.hidden)) .pdf-header-theme-slot { visibility:hidden; pointer-events:none; }
-        #pdf-native-modal .native-reader-actions-grid--pdf { grid-template-columns:46px 24px 24px; grid-template-rows:26px 26px; grid-template-areas:"zoom-in zoom-out spacer" "theme reset close"; place-items:center; gap:4px; width:110px; height:56px; min-height:56px; padding:0; }
+        #pdf-native-modal .native-reader-actions-grid--pdf { grid-template-columns:46px 24px 24px; grid-template-rows:26px 26px; grid-template-areas:"spacer zoom-in zoom-out" "theme reset close"; place-items:center; gap:4px; width:102px; height:56px; min-height:56px; padding:0; }
         #pdf-native-modal #btn-pdf-zoom-in { grid-area:zoom-in; }
         #pdf-native-modal #btn-pdf-zoom-out { grid-area:zoom-out; }
         #pdf-native-modal .pdf-header-theme-spacer { grid-area:spacer; }
@@ -2380,18 +2380,13 @@
 
                 </div>
             </div>
-            <div class="flex gap-1.5 shrink-0 items-center">
-                <div class="relative flex items-center bg-[#050508] rounded-full border border-cyan-500/30 shadow-[0_0_15px_rgba(0,243,255,0.15)] overflow-hidden">
-                    <button id="btn-pdf-zoom-out" class="px-2 py-1.5 text-gray-400 font-black text-[10px] active:scale-90 transition-transform">A−</button>
-                    <div class="w-[1px] h-3 bg-cyan-500/40"></div>
-                    <button id="btn-pdf-zoom-in" class="px-2 py-1.5 text-gray-400 font-black text-[10px] active:scale-90 transition-transform">A+</button>
-                </div>
+            <div class="native-reader-actions-grid native-reader-actions-grid--pdf shrink-0">
+                <span class="pdf-header-theme-spacer" aria-hidden="true"></span>
+                <button id="btn-pdf-zoom-in" type="button" aria-label="Zoom in" class="native-reader-action">A+</button>
+                <button id="btn-pdf-zoom-out" type="button" aria-label="Zoom out" class="native-reader-action">A−</button>
                 <div id="pdf-header-theme-slot" class="pdf-header-theme-slot"></div>
                 <button id="btn-pdf-zoom-reset" type="button" aria-label="Reset zoom" class="native-reader-action native-reader-action--icon"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></button>
-                
-<button onclick="window.closePdfNativeModal()" class="w-7 h-7 rounded-full bg-red-500/10 border border-red-500/40 text-red-500 flex items-center justify-center active:scale-90 transition-all shadow-md">
-                    <i class="fa-solid fa-xmark text-[13px]"></i>
-                </button>
+                <button type="button" aria-label="Close PDF" onclick="window.closePdfNativeModal()" class="native-reader-action native-reader-action--icon"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
             </div>
             <!-- NAYA FIX: CSS transition hata diya taaki JS directly real-time sync kar sake bina kisi rubber-band jump ke -->
         </div>
@@ -2950,7 +2945,9 @@
             { date: '28 November 2026', shortSub: 'Sci', subject: 'Science', chapter: 'Ch 4: The World of Metals and Non-metals', page: '41', status: 'Finished' },
             { date: '28 November 2026', shortSub: 'SST', subject: 'SST Part ⓶', chapter: 'Ch 4: Turning Tides: 11th and 12th Centuries', tags: ['History'], page: '97', status: 'Started' },
             { date: '03 December 2026', shortSub: 'Math', subject: 'Maths Part ⓶', chapter: 'Ch 3: Finding Common Ground', page: '47', status: 'Finished' },
-            { date: '07 December 2026', shortSub: 'Math', subject: 'Maths Part ⓶', chapter: 'Ch 4: Another Peek Beyond the Point', page: '67', status: 'Started' }
+            { date: '07 December 2026', shortSub: 'Math', subject: 'Maths Part ⓶', chapter: 'Ch 4: Another Peek Beyond the Point', page: '67', status: 'Started' },
+            { date: '09 December 2026', shortSub: 'SST', subject: 'SST Part ⓶', chapter: 'Ch 4: Turning Tides: 11th and 12th Centuries', tags: ['History'], page: '97', status: 'Finished' },
+            { date: '09 December 2026', shortSub: 'SST', subject: 'SST Part ⓶', chapter: 'Ch 2: India and Her Neighbours', tags: ['Geography'], page: '29', status: 'Started' }
         ];
 
         // Advanced Data Processing for Tags & Info Cards
