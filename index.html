@@ -771,12 +771,12 @@
         .native-reader-action:last-child:active { transform:translateY(2.5px); box-shadow:0 .5px 0 #4d040b,0 1px 2px rgba(0,0,0,.85),inset 0 2px 4px rgba(60,0,8,.85); }
         .font-control-limit { opacity:.28 !important; filter:grayscale(.75) brightness(.75); box-shadow:0 1px 0 #05070c,inset 0 1px 2px rgba(0,0,0,.75) !important; transform:translateY(1px); }
         .delay-date-group { --delay-rod-color:#22d3ee; position:relative; z-index:1; width:100%; margin:0 0 14px; padding-left:24px; box-sizing:border-box; }
-        .delay-date-group::before { content:""; position:absolute; left:1.5px; top:12px; z-index:3; width:14px; height:14px; border:2.5px solid var(--delay-rod-color); border-radius:50%; background:#080b10; box-sizing:border-box; box-shadow:0 0 0 3px rgba(34,211,238,.14); }
+        .delay-date-group::before { content:""; position:absolute; left:2px; top:13px; z-index:3; width:13px; height:13px; border:2px solid var(--delay-rod-color); border-radius:4px; transform:rotate(45deg); background:linear-gradient(145deg,#f8fafc 0%,var(--delay-rod-color) 25%,#101827 78%); box-sizing:border-box; box-shadow:0 0 0 2px color-mix(in srgb,var(--delay-rod-color) 18%,transparent); }
         .delay-date-group::after { content:""; position:absolute; left:14.5px; top:17.5px; z-index:1; width:10.5px; height:3px; border-radius:2px; background:var(--delay-rod-color); }
         .delay-date-group.today-delay-history-group { --delay-rod-color:#fb7185; }
-        .delay-date-group.today-delay-history-group::before { box-shadow:0 0 0 3px rgba(248,113,133,.14),0 0 10px #fb7185; }
+        .delay-date-group.today-delay-history-group::before { box-shadow:0 0 0 2px color-mix(in srgb,var(--delay-rod-color) 18%,transparent); }
         .delay-date-heading { position:relative; z-index:2; display:flex; flex-wrap:wrap; align-items:center; gap:6px; width:fit-content; max-width:100%; min-height:38px; padding:6px 11px; border:1px solid #475569; border-left:3px solid var(--delay-rod-color,#22d3ee); border-radius:11px; color:#f8fafc; background:linear-gradient(135deg,#151e2b,#0d131d); box-shadow:0 3px 12px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.035); }
-        .delay-date-group.today-delay-history-group .delay-date-heading { border-left-color:#fb7185; background:linear-gradient(135deg,#28171d,#171116); }
+        .delay-date-group.today-delay-history-group .delay-date-heading { border-left-color:var(--delay-rod-color); background:linear-gradient(135deg,#28171d,#171116); }
         .delay-date-group .delay-date-heading .fa-calendar-day { color:var(--delay-rod-color); }
         .delay-date-value { color: #fff; font-size: 14px; line-height: 1.2; font-weight: 900; letter-spacing: .02em; }
         .delay-date-weekday { color: #cbd5e1; font-size: 11px; line-height: 1.2; font-weight: 750; }
@@ -789,7 +789,7 @@
         @keyframes chapter-info-spin { to { transform:rotate(360deg); } }
         #chapter-info-popup .chapter-info-spinner { display:inline-block; width:11px; height:11px; flex:0 0 auto; box-sizing:border-box; border:2px solid currentColor; border-top-color:transparent; border-radius:50%; animation:chapter-info-spin 900ms linear infinite !important; }
         #chapter-info-popup { position:fixed; inset:0; z-index:10000; display:flex; align-items:center; justify-content:center; overflow-y:auto; padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom)); background:rgba(0,0,0,.82); overscroll-behavior:contain; }
-        .chapter-info-card { width:min(100%,440px); max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y:auto; border:1px solid #65748a; border-top:3px solid var(--chapter-accent,#a78bfa); border-radius:16px; padding:14px; color:#f8fafc; background:linear-gradient(145deg,#151e2c 0%,#0d131d 52%,#090d14 100%); overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+        .chapter-info-card { width:min(100%,440px); max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y:auto; border:1px solid #65748a; border-top:3px solid var(--chapter-accent,#a78bfa); border-radius:16px; padding:14px 14px 160px; color:#f8fafc; background:linear-gradient(145deg,#151e2c 0%,#0d131d 52%,#090d14 100%); overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
         #chapter-info-popup .chapter-info-card { font-family:Arial,Helvetica,sans-serif; }
         #chapter-info-popup .chapter-info-card, #chapter-info-popup .chapter-info-card * { -webkit-text-stroke-width:0; }
         #chapter-info-popup .chapter-info-card h2, #chapter-info-popup .chapter-info-card strong { -webkit-text-stroke:0.22px #03060b; }
@@ -799,7 +799,7 @@
         #chapter-info-popup .chapter-info-card header > div > span { min-height:28px; font-size:11px !important; }
         .chapter-info-delay-toggle { width:100%; min-height:40px; display:flex; align-items:center; justify-content:space-between; gap:8px; border:1px solid #718096; border-radius:9px; padding:8px 10px; color:#f8fafc; background:#151c27; text-align:left; font-size:11px; font-weight:850; cursor:pointer; touch-action:manipulation; }
         .chapter-info-delay-toggle:focus-visible { outline:2px solid #f8fafc; outline-offset:2px; }
-        .chapter-info-delay-list { max-height:230px; overflow-y:auto; margin-top:6px; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+        .chapter-info-delay-list { max-height:230px; overflow-y:auto; margin-top:6px; padding-bottom:42px; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
         .chapter-info-delay-list .delay-history-card { margin-bottom:6px; }
         .chapter-info-summary { margin-top:8px; padding-top:8px; border-top:1px solid #364355; }
         .delay-history-card { border: 1px solid #526174 !important; border-radius: 11px !important; padding: 9px !important; color: #f1f5f9; background: #11161f !important; }
@@ -1078,8 +1078,11 @@
     body.app-screen-delays #main-filter-panel .delay-filter-reset { min-height:27px; padding:3px 9px; font-size:9.5px; }
     body.app-screen-delays #main-filter-panel .delay-filter-label { font-size:8px; line-height:1.1; }
     body.app-screen-delays #main-filter-panel .delay-filter-select { min-height:27px; padding:3px 18px 3px 6px; font-size:10px; line-height:1.2; }
-    body.app-screen-delays #timeline-container { position:relative; flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:2px 3px 14px 6px !important; scrollbar-width:thin; }
-    body.app-screen-delays #timeline-container > .timeline-line { display:block !important; visibility:visible !important; opacity:.9 !important; position:absolute; left:13px; top:18px; bottom:auto !important; width:3px; height:0px; border-radius:999px; background:linear-gradient(to bottom,rgba(34,211,238,.94),rgba(168,85,247,.9) 52%,rgba(236,72,153,.9)); box-shadow:none; z-index:0; pointer-events:none; }
+    body.app-screen-delays #timeline-container { position:relative; flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:2px 3px 82px 6px !important; scrollbar-width:thin; }
+    body.app-screen-delays #timeline-container > .timeline-line { display:block !important; visibility:visible !important; opacity:1 !important; position:absolute; left:0; top:0; bottom:auto !important; width:0; height:0; border-radius:0; background:none !important; box-shadow:none !important; overflow:visible; z-index:0; pointer-events:none; }
+    body.app-screen-delays #timeline-container > .timeline-line .timeline-date-segment { position:absolute; left:0; display:block; width:8px; min-height:1px; box-sizing:border-box; border:1px solid color-mix(in srgb,var(--segment-color) 72%,transparent); border-radius:999px; background:linear-gradient(90deg,color-mix(in srgb,var(--segment-color) 44%,#050912),var(--segment-color) 44%,rgba(255,255,255,.88) 52%,var(--segment-color) 60%,color-mix(in srgb,var(--segment-color) 36%,#050912)); box-shadow:inset 0 0 1px rgba(255,255,255,.62); }
+    body.app-screen-delays #timeline-container > .timeline-line .timeline-date-segment::after { content:""; position:absolute; top:5px; bottom:5px; left:2px; width:1px; border-radius:2px; background:rgba(255,255,255,.74); opacity:.78; }
+    body.app-screen-delays #timeline-container > .timeline-line .timeline-date-segment.is-ending { -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent 100%); mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent 100%); }
     body:not(.app-screen-home) #homepage-account-logout { display:none !important; }
     @media (max-width:380px) { .summary-choice-grid { grid-template-columns:1fr; } #module-shortcuts.app-bottom-nav { gap:3px !important; width:calc(100% - 12px) !important; } #module-shortcuts .module-shortcut-label { font-size:7px; letter-spacing:.015em; } }
     @media (orientation:landscape) { body.app-screen-home #app-layout { display:block !important; } body.app-screen-home #left-pane { width:100% !important; height:auto !important; overflow:visible !important; } }
@@ -1272,14 +1275,13 @@
     }
     html:not(.day-theme-active) .delay-filter-select option, html.day-theme-active .delay-filter-select option { color:var(--ui-text); background:var(--ui-surface); }
     html:not(.day-theme-active) .delay-filter-reset, html.day-theme-active .delay-filter-reset { color:#a83c47 !important; border-color:rgba(208,91,104,.48) !important; background:rgba(208,91,104,.1) !important; box-shadow:0 2px 7px rgba(208,91,104,.12) !important; }
-    html:not(.day-theme-active) #timeline-container > .timeline-line, html.day-theme-active #timeline-container > .timeline-line { background:linear-gradient(to bottom,#50c7d8,#8a78bc 60%,#c8759a) !important; box-shadow:none !important; }
-    html.day-theme-active #timeline-container > .timeline-line { background:linear-gradient(to bottom,#0891b2,#7c3aed 58%,#db2777) !important; }
-    html:not(.day-theme-active) .delay-date-group::before, html.day-theme-active .delay-date-group::before { border-color:var(--delay-rod-color,#52c9d8) !important; background:var(--ui-surface) !important; box-shadow:0 0 0 3px var(--ui-accent-soft) !important; }
-    html.day-theme-active .delay-date-group::before { background:#ffffff !important; box-shadow:0 0 0 3px rgba(8,145,178,.14) !important; }
+    html:not(.day-theme-active) #timeline-container > .timeline-line, html.day-theme-active #timeline-container > .timeline-line { background:none !important; box-shadow:none !important; }
+    html:not(.day-theme-active) .delay-date-group::before, html.day-theme-active .delay-date-group::before { border-color:var(--delay-rod-color,#52c9d8) !important; background:linear-gradient(145deg,#f8fafc 0%,var(--delay-rod-color,#52c9d8) 25%,var(--ui-surface) 78%) !important; box-shadow:0 0 0 2px color-mix(in srgb,var(--delay-rod-color,#52c9d8) 18%,transparent) !important; }
+    html.day-theme-active .delay-date-group::before { background:linear-gradient(145deg,#ffffff 0%,var(--delay-rod-color,#0891b2) 25%,#e8eef6 78%) !important; box-shadow:0 0 0 2px color-mix(in srgb,var(--delay-rod-color,#0891b2) 18%,transparent) !important; }
     html:not(.day-theme-active) .delay-date-group::after, html.day-theme-active .delay-date-group::after { opacity:.92; background:var(--delay-rod-color,#22d3ee) !important; box-shadow:none !important; }
     html.day-theme-active .delay-date-group { --delay-rod-color:#0891b2; }
     html.day-theme-active .delay-date-group.today-delay-history-group { --delay-rod-color:#e11d48; }
-    html.day-theme-active .delay-date-group.today-delay-history-group::before { box-shadow:0 0 0 3px rgba(225,29,72,.14) !important; }
+    html.day-theme-active .delay-date-group.today-delay-history-group::before { box-shadow:0 0 0 2px color-mix(in srgb,var(--delay-rod-color) 18%,transparent) !important; }
     html:not(.day-theme-active) .delay-date-heading, html.day-theme-active .delay-date-heading {
         color:var(--ui-text) !important; border-color:var(--ui-border) !important;
         background:var(--ui-surface-raised) !important; box-shadow:0 3px 10px rgba(0,0,0,.12),var(--ui-inset) !important;
@@ -1931,6 +1933,10 @@
                     <div class="timeline-line" aria-hidden="true"></div>
                     <!-- Dynamic grouped timeline items will go here -->
                 </div>
+                <button id="timeline-back-top" type="button" aria-label="Back to top" title="Back to top" class="absolute right-3 bottom-3 z-30 grid h-[54px] w-[54px] place-items-center rounded-full bg-[#0a0a0f]/95 text-cyan-200 opacity-0 pointer-events-none scale-95 transition-all duration-200" style="box-shadow:0 4px 12px rgba(34,211,238,.12);right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));">
+                    <svg class="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="22" fill="none" stroke="rgba(103,232,249,.18)" stroke-width="2.5"></circle><circle id="timeline-scroll-ring" cx="26" cy="26" r="22" fill="none" stroke="#22d3ee" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="138.23" stroke-dashoffset="138.23"></circle></svg>
+                    <i class="fa-solid fa-arrow-up text-[16px] relative z-10"></i>
+                </button>
             </section>
         </div>
     </div>
@@ -7893,7 +7899,7 @@ window.recoverInterruptedNotesSession = function() {
                     document.head.insertAdjacentHTML('beforeend', `
                     <style id="bento-hud-styles">
                         /* Native Scroll for Content Pane ONLY */
-                        .content-pane-scroll { overflow-y: auto !important; -webkit-overflow-scrolling: touch !important; overscroll-behavior-y: contain !important; touch-action: pan-y !important; padding-bottom: 30px; }
+                        .content-pane-scroll { overflow-y: auto !important; -webkit-overflow-scrolling: touch !important; overscroll-behavior-y: contain !important; touch-action: pan-y !important; padding-bottom: 160px; }
                         .content-pane-scroll::-webkit-scrollbar { display: none; }
                         
                         /* Compact, subject-colored status tiles. */
@@ -8641,6 +8647,7 @@ window.recoverInterruptedNotesSession = function() {
                             bentoOffReturnTimer = 0;
                             if (window.activeTabId === null && document.getElementById('subject-overview-popup')) window.closePopup();
                         }, 1500);
+                        window.updateSubjectDelayTopButton?.();
                         return;
                     }
 
@@ -8662,6 +8669,7 @@ window.recoverInterruptedNotesSession = function() {
                             pane.classList.add('hidden-pane');
                         }
                     });
+                    window.updateSubjectDelayTopButton?.();
                 };
 
                 window.closePopup = function() {
@@ -8739,11 +8747,41 @@ window.recoverInterruptedNotesSession = function() {
                             <div id="pane-homework-${safeID}" class="pane-wrapper hidden-pane flex-col">${homeworkHtml}</div>
                         </div>
                     </div>
+                    <button id="subject-delay-back-top" type="button" aria-label="Back to top of incident history" title="Back to top" class="absolute right-3 z-30 grid h-[54px] w-[54px] place-items-center rounded-full bg-[#0a0a0f]/95 text-cyan-200 opacity-0 pointer-events-none scale-95 transition-all duration-200" style="box-shadow:0 4px 12px rgba(34,211,238,.12);right:max(12px,env(safe-area-inset-right));bottom:calc(64px + env(safe-area-inset-bottom));">
+                        <svg class="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="22" fill="none" stroke="rgba(103,232,249,.18)" stroke-width="2.5"></circle><circle id="subject-delay-scroll-ring" cx="26" cy="26" r="22" fill="none" stroke="${theme.solid}" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="138.23" stroke-dashoffset="138.23"></circle></svg>
+                        <i class="fa-solid fa-arrow-up text-[16px] relative z-10"></i>
+                    </button>
 
                 </div>`;
                 
                 document.body.insertAdjacentHTML('beforeend', popHtml);
                 let popEl = document.getElementById('subject-overview-popup');
+                const subjectDelayScroll = popEl?.querySelector('.content-pane-scroll');
+                const subjectDelayTopButton = popEl?.querySelector('#subject-delay-back-top');
+                const subjectDelayRing = popEl?.querySelector('#subject-delay-scroll-ring');
+                let subjectDelayTopFrame = 0;
+                const updateSubjectDelayTopButton = () => {
+                    if (!subjectDelayScroll || !subjectDelayTopButton || !subjectDelayRing || subjectDelayTopFrame) return;
+                    subjectDelayTopFrame = requestAnimationFrame(() => {
+                        subjectDelayTopFrame = 0;
+                        if (!popEl.isConnected) return;
+                        const maxScroll = Math.max(0, subjectDelayScroll.scrollHeight - subjectDelayScroll.clientHeight);
+                        const progress = maxScroll > 0 ? Math.max(0, Math.min(1, subjectDelayScroll.scrollTop / maxScroll)) : 0;
+                        subjectDelayRing.style.strokeDashoffset = String(138.23 * (1 - progress));
+                        const show = window.activeTabId === 'delays' && subjectDelayScroll.scrollTop > 100;
+                        subjectDelayTopButton.classList.toggle('opacity-0', !show);
+                        subjectDelayTopButton.classList.toggle('opacity-100', show);
+                        subjectDelayTopButton.classList.toggle('pointer-events-none', !show);
+                        subjectDelayTopButton.classList.toggle('scale-95', !show);
+                        subjectDelayTopButton.classList.toggle('scale-100', show);
+                    });
+                };
+                if (subjectDelayScroll && subjectDelayTopButton && subjectDelayRing) {
+                    subjectDelayScroll.addEventListener('scroll', updateSubjectDelayTopButton, { passive:true });
+                    subjectDelayTopButton.addEventListener('click', () => subjectDelayScroll.scrollTo({ top:0, behavior:'smooth' }));
+                    window.updateSubjectDelayTopButton = updateSubjectDelayTopButton;
+                    updateSubjectDelayTopButton();
+                }
 
                 // NAYA: Background mein Live Cloud Sync start karna
                 window.fetchAndRenderHomework(subjectName, safeID);
@@ -8766,6 +8804,7 @@ window.recoverInterruptedNotesSession = function() {
                     
                     // Filter Render Call
                     if(typeof window.renderSubjDelays === 'function') window.renderSubjDelays();
+                    updateSubjectDelayTopButton();
                 }, 10);
             };
 
@@ -9333,24 +9372,76 @@ window.recoverInterruptedNotesSession = function() {
 
             // 3. 🎛️ NAYA: SMART MAIN TIMELINE FILTER ENGINE (CASE 3)
             const timelineContainer = document.getElementById('timeline-container');
+            const timelineBackTop = document.getElementById('timeline-back-top');
+            const timelineScrollRing = document.getElementById('timeline-scroll-ring');
             let timelineRodFrame = 0;
+            let timelineRodObserver = null;
+            let timelineTopFrame = 0;
+            const updateTimelineTopButton = () => {
+                if (!timelineContainer || !timelineBackTop || !timelineScrollRing || timelineTopFrame) return;
+                timelineTopFrame = requestAnimationFrame(() => {
+                    timelineTopFrame = 0;
+                    if (!timelineContainer.isConnected || !timelineBackTop.isConnected) return;
+                    const maxScroll = Math.max(0, timelineContainer.scrollHeight - timelineContainer.clientHeight);
+                    const progress = maxScroll > 0 ? Math.max(0, Math.min(1, timelineContainer.scrollTop / maxScroll)) : 0;
+                    timelineScrollRing.style.strokeDashoffset = String(138.23 * (1 - progress));
+                    const show = timelineContainer.scrollTop > 100;
+                    timelineBackTop.classList.toggle('opacity-0', !show);
+                    timelineBackTop.classList.toggle('opacity-100', show);
+                    timelineBackTop.classList.toggle('pointer-events-none', !show);
+                    timelineBackTop.classList.toggle('scale-95', !show);
+                    timelineBackTop.classList.toggle('scale-100', show);
+                });
+            };
+            if (timelineContainer && timelineBackTop && timelineScrollRing) {
+                timelineContainer.addEventListener('scroll', updateTimelineTopButton, { passive:true });
+                timelineBackTop.addEventListener('click', () => timelineContainer.scrollTo({ top:0, behavior:'smooth' }));
+                window.updateTimelineTopButton = updateTimelineTopButton;
+                updateTimelineTopButton();
+            }
             const updateTimelineRod = () => {
                 timelineRodFrame = 0;
                 const rod = timelineContainer?.querySelector(':scope > .timeline-line');
                 if (!rod) return;
-                const groups = timelineContainer.querySelectorAll(':scope > .delay-date-group');
+                const groups = [...timelineContainer.querySelectorAll(':scope > .delay-date-group')];
                 if (!groups.length) {
                     rod.style.top = '0px';
                     rod.style.height = '0px';
+                    rod.replaceChildren();
                     return;
                 }
-                const firstY = groups[0].offsetTop + 19;
+                const rodColors = groups.map((_, index) => `hsl(${Math.round((188 + index * 137.508) % 360)} 82% 65%)`);
                 const lastGroup = groups[groups.length - 1];
-                const endY = groups.length > 1
-                    ? (lastGroup.offsetTop + 19)
-                    : (firstY + Math.min(34, Math.max(0, lastGroup.offsetHeight - 24)));
-                rod.style.top = `${Math.max(0, firstY)}px`;
-                rod.style.height = `${Math.max(0, endY - firstY)}px`;
+                const endY = lastGroup.offsetTop + lastGroup.offsetHeight + 30;
+                const markerCenter = groups[0].offsetLeft + 8.5;
+                const rodLeft = `${Math.max(0, markerCenter - 4)}px`;
+                const rodHeight = `${Math.max(0, endY)}px`;
+                if (rod.style.left !== rodLeft) rod.style.left = rodLeft;
+                if (rod.style.top !== '0px') rod.style.top = '0px';
+                if (rod.style.height !== rodHeight) rod.style.height = rodHeight;
+                groups.forEach((group, index) => {
+                    const groupTop = group.offsetTop;
+                    const groupBottom = groupTop + group.offsetHeight;
+                    const previous = groups[index - 1];
+                    const next = groups[index + 1];
+                    const segmentTop = previous
+                        ? Math.round((previous.offsetTop + previous.offsetHeight + groupTop) / 2)
+                        : groupTop + 19;
+                    const segmentBottom = next
+                        ? Math.round((groupBottom + next.offsetTop) / 2)
+                        : endY;
+                    const segmentClass = `timeline-date-segment${index === groups.length - 1 ? ' is-ending' : ''}`;
+                    const segment = rod.children[index] || document.createElement('span');
+                    const segmentTopStyle = `${segmentTop}px`;
+                    const segmentHeightStyle = `${Math.max(1, segmentBottom - segmentTop)}px`;
+                    if (segment.className !== segmentClass) segment.className = segmentClass;
+                    if (segment.style.top !== segmentTopStyle) segment.style.top = segmentTopStyle;
+                    if (segment.style.height !== segmentHeightStyle) segment.style.height = segmentHeightStyle;
+                    if (segment.style.getPropertyValue('--segment-color') !== rodColors[index]) segment.style.setProperty('--segment-color', rodColors[index]);
+                    if (segment.parentElement !== rod) rod.appendChild(segment);
+                    if (group.style.getPropertyValue('--delay-rod-color') !== rodColors[index]) group.style.setProperty('--delay-rod-color', rodColors[index]);
+                });
+                while (rod.children.length > groups.length) rod.lastElementChild.remove();
             };
             const scheduleTimelineRod = () => {
                 if (timelineRodFrame) return;
@@ -9359,7 +9450,7 @@ window.recoverInterruptedNotesSession = function() {
             window.updateMainTimelineRod = updateTimelineRod;
             window.addEventListener('resize', scheduleTimelineRod, { passive:true });
             if (window.ResizeObserver && timelineContainer) {
-                const timelineRodObserver = new ResizeObserver(scheduleTimelineRod);
+                timelineRodObserver = new ResizeObserver(scheduleTimelineRod);
                 timelineRodObserver.observe(timelineContainer);
             }
             
@@ -9511,6 +9602,12 @@ window.recoverInterruptedNotesSession = function() {
                     timelineFragment.appendChild(dateBlock);
                 });
                 timelineContainer.appendChild(timelineFragment);
+                if (timelineRodObserver) {
+                    timelineRodObserver.disconnect();
+                    timelineRodObserver.observe(timelineContainer);
+                    timelineContainer.querySelectorAll(':scope > .delay-date-group').forEach(group => timelineRodObserver.observe(group));
+                }
+                updateTimelineTopButton();
                 requestAnimationFrame(() => requestAnimationFrame(updateTimelineRod));
 
             };
@@ -10107,9 +10204,47 @@ function renderMonths(year) {
                         '</div>' +
                         '<div class="mt-2">' + delaysPanel + '</div>' +
                         summaryHtml +
-                    '</section>' +
-                '</div>';
+                        '</section>' +
+                        '<button id="chapter-info-back-top" type="button" aria-label="Back to top of chapter history" title="Back to top" class="absolute right-3 bottom-3 z-30 grid h-[54px] w-[54px] place-items-center rounded-full bg-[#0a0a0f]/95 opacity-0 pointer-events-none scale-95 transition-all duration-200" style="right:max(12px,env(safe-area-inset-right));bottom:calc(64px + env(safe-area-inset-bottom));box-shadow:0 4px 12px ' + accent + '22;color:' + accent + '">' +
+                            '<svg class="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="22" fill="none" stroke="' + accent + '30" stroke-width="2.5"></circle><circle id="chapter-info-scroll-ring" cx="26" cy="26" r="22" fill="none" stroke="' + accent + '" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="138.23" stroke-dashoffset="138.23"></circle></svg>' +
+                            '<i class="fa-solid fa-arrow-up text-[16px] relative z-10"></i>' +
+                        '</button>' +
+                    '</div>';
                 document.body.insertAdjacentHTML('beforeend', modalHtml);
+                const chapterInfoPopup = document.getElementById('chapter-info-popup');
+                const chapterInfoCard = document.getElementById('chapter-info-card');
+                const chapterInfoTopButton = document.getElementById('chapter-info-back-top');
+                const chapterInfoRing = document.getElementById('chapter-info-scroll-ring');
+                let activeChapterInfoScroll = chapterInfoCard;
+                let chapterInfoTopFrame = 0;
+                const updateChapterInfoTopButton = () => {
+                    if (!chapterInfoCard || !chapterInfoTopButton || !chapterInfoRing || chapterInfoTopFrame) return;
+                    chapterInfoTopFrame = requestAnimationFrame(() => {
+                        chapterInfoTopFrame = 0;
+                        if (!chapterInfoPopup.isConnected) return;
+                        const scrollTarget = activeChapterInfoScroll?.isConnected ? activeChapterInfoScroll : chapterInfoCard;
+                        const maxScroll = Math.max(0, scrollTarget.scrollHeight - scrollTarget.clientHeight);
+                        const progress = maxScroll > 0 ? Math.max(0, Math.min(1, scrollTarget.scrollTop / maxScroll)) : 0;
+                        chapterInfoRing.style.strokeDashoffset = String(138.23 * (1 - progress));
+                        const show = scrollTarget.scrollTop > 100;
+                        chapterInfoTopButton.classList.toggle('opacity-0', !show);
+                        chapterInfoTopButton.classList.toggle('opacity-100', show);
+                        chapterInfoTopButton.classList.toggle('pointer-events-none', !show);
+                        chapterInfoTopButton.classList.toggle('scale-95', !show);
+                        chapterInfoTopButton.classList.toggle('scale-100', show);
+                    });
+                };
+                if (chapterInfoPopup && chapterInfoCard && chapterInfoTopButton && chapterInfoRing) {
+                    chapterInfoCard.addEventListener('scroll', event => {
+                        if (event.target instanceof HTMLElement) activeChapterInfoScroll = event.target;
+                        updateChapterInfoTopButton();
+                    }, { capture:true, passive:true });
+                    chapterInfoTopButton.addEventListener('click', () => {
+                        const scrollTarget = activeChapterInfoScroll?.isConnected ? activeChapterInfoScroll : chapterInfoCard;
+                        scrollTarget.scrollTo({ top:0, behavior:'smooth' });
+                    });
+                    updateChapterInfoTopButton();
+                }
             };
             window.showChapterHistoryDetail = function(subject, chapter, startDate, endDate, duration, page) {
                 return window.openChapterInfoPopup(subject, chapter, startDate, endDate, duration, page);
@@ -11635,19 +11770,36 @@ function renderMonths(year) {
             window.updateMainTimelineRod = () => {
                 const rod = timelineContainer.querySelector(':scope > .timeline-line');
                 if (!rod) return;
-                const groups = timelineContainer.querySelectorAll(':scope > .delay-date-group');
+                const groups = [...timelineContainer.querySelectorAll(':scope > .delay-date-group')];
                 if (!groups.length) {
                     rod.style.top = '0px';
                     rod.style.height = '0px';
+                    rod.replaceChildren();
                     return;
                 }
-                const firstY = groups[0].offsetTop + 19;
                 const lastGroup = groups[groups.length - 1];
-                const endY = groups.length > 1
-                    ? (lastGroup.offsetTop + 19)
-                    : (firstY + Math.min(34, Math.max(0, lastGroup.offsetHeight - 24)));
-                rod.style.top = `${Math.max(0, firstY)}px`;
-                rod.style.height = `${Math.max(0, endY - firstY)}px`;
+                const endY = lastGroup.offsetTop + lastGroup.offsetHeight + 30;
+                const rodLeft=`${Math.max(0, groups[0].offsetLeft + 4.5)}px`,rodHeight=`${Math.max(0,endY)}px`;
+                if(rod.style.left!==rodLeft)rod.style.left=rodLeft;
+                if(rod.style.top!=='0px')rod.style.top='0px';
+                if(rod.style.height!==rodHeight)rod.style.height=rodHeight;
+                groups.forEach((group,index) => {
+                    const previous=groups[index-1],next=groups[index+1];
+                    const groupTop=group.offsetTop,groupBottom=groupTop+group.offsetHeight;
+                    const segmentTop=previous?Math.round((previous.offsetTop+previous.offsetHeight+groupTop)/2):groupTop+19;
+                    const segmentBottom=next?Math.round((groupBottom+next.offsetTop)/2):endY;
+                    const color=`hsl(${Math.round((188+index*137.508)%360)} 82% 65%)`;
+                    const segmentClass=`timeline-date-segment${index===groups.length-1?' is-ending':''}`;
+                    const segment=rod.children[index]||document.createElement('span');
+                    const segmentTopStyle=`${segmentTop}px`,segmentHeightStyle=`${Math.max(1,segmentBottom-segmentTop)}px`;
+                    if(segment.className!==segmentClass)segment.className=segmentClass;
+                    if(segment.style.top!==segmentTopStyle)segment.style.top=segmentTopStyle;
+                    if(segment.style.height!==segmentHeightStyle)segment.style.height=segmentHeightStyle;
+                    if(segment.style.getPropertyValue('--segment-color')!==color)segment.style.setProperty('--segment-color',color);
+                    if(segment.parentElement!==rod)rod.appendChild(segment);
+                    if(group.style.getPropertyValue('--delay-rod-color')!==color)group.style.setProperty('--delay-rod-color',color);
+                });
+                while(rod.children.length>groups.length)rod.lastElementChild.remove();
             };
             window.addEventListener('resize', () => requestAnimationFrame(window.updateMainTimelineRod), { passive:true });
             if (window.ResizeObserver) {
