@@ -26,6 +26,9 @@
             }
         })();
     </script>
+    <script>
+        try { if (localStorage.getItem('index-page-color-mode-v1') === 'day') document.documentElement.classList.add('day-theme-active'); } catch (_) {}
+    </script>
     <title>Deepak's Academic Delay Tracker</title>
     <link rel="preconnect" href="https://cdn.tailwindcss.com">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -981,8 +984,7 @@
     #rd-summary:checked ~ .bar, #rd-summary:checked ~ .slidebar { transform:translateX(200%) scaleX(1); }
     #rd-calendar:checked ~ .bar, #rd-calendar:checked ~ .slidebar { transform:translateX(300%) scaleX(1); }
     #module-shortcuts .theme-switch { --toggle-size:clamp(8px,2.75vw,12px); display:flex; width:100%; min-width:0; height:100%; align-self:stretch; justify-self:stretch; box-sizing:border-box; flex-direction:row; align-items:center; justify-content:center; gap:0; padding:0; font-size:var(--toggle-size) !important; position:relative; z-index:2; cursor:pointer; }
-    html.night-filter-active::after { content:""; position:fixed; inset:0; z-index:2147483000; background:rgba(2,8,22,.22); pointer-events:none; }
-    .theme-switch { --toggle-size:30px; --container-width:5.625em; --container-height:2.5em; --container-radius:6.25em; --container-light-bg:#3D7EAE; --container-night-bg:#1D1F2C; --circle-container-diameter:3.375em; --sun-moon-diameter:2.125em; --sun-bg:#ECCA2F; --moon-bg:#C4C9D1; --spot-color:#959DB1; --circle-container-offset:calc((var(--circle-container-diameter) - var(--container-height)) / 2 * -1); --stars-color:#fff; --clouds-color:#F3FDFF; --back-clouds-color:#AACADF; --transition:.5s cubic-bezier(0,-0.02,.4,1.25); --circle-transition:.3s cubic-bezier(0,-0.02,.35,1.17); }
+    .theme-switch { --toggle-size:30px; --container-width:5.625em; --container-height:2.5em; --container-radius:6.25em; --container-light-bg:#8fbcb7; --container-night-bg:#354252; --circle-container-diameter:3.375em; --sun-moon-diameter:2.125em; --sun-bg:#f1c96a; --moon-bg:#d9dfeb; --spot-color:#8590a2; --circle-container-offset:calc((var(--circle-container-diameter) - var(--container-height)) / 2 * -1); --stars-color:#fff; --clouds-color:#F3FDFF; --back-clouds-color:#c2d8d2; --transition:.52s cubic-bezier(.2,.75,.2,1); --circle-transition:.42s cubic-bezier(.2,.75,.2,1); }
     .theme-switch,.theme-switch *,.theme-switch *::before,.theme-switch *::after { -webkit-box-sizing:border-box; box-sizing:border-box; margin:0; padding:0; font-size:var(--toggle-size); }
     #module-shortcuts .theme-switch .theme-switch__checkbox { display:none !important; }
     .theme-switch__container { width:var(--container-width); height:var(--container-height); position:relative; overflow:hidden; border-radius:var(--container-radius); background-color:var(--container-light-bg); cursor:pointer; -webkit-box-shadow:0em -.062em .062em rgba(0,0,0,.25),0em .062em .125em rgba(255,255,255,.94); box-shadow:0em -.062em .062em rgba(0,0,0,.25),0em .062em .125em rgba(255,255,255,.94); -webkit-transition:var(--transition); -o-transition:var(--transition); transition:var(--transition); }
@@ -1035,18 +1037,379 @@
     body.app-screen-delays #right-pane { position:fixed !important; inset:0 0 calc(76px + env(safe-area-inset-bottom)) 0; z-index:80; display:flex !important; width:100% !important; height:auto !important; min-height:0; overflow:hidden !important; padding:10px 12px 0 !important; touch-action:auto; }
     body.app-screen-summary #right-pane { display:none !important; }
     body.app-screen-delays #right-pane > section { display:flex; width:100%; max-width:none; height:100%; min-height:0; flex-direction:column; margin:0 !important; padding:0 0 8px; }
-    body.app-screen-delays #right-pane > section > .flex.justify-between { flex:0 0 auto; margin:0 0 10px !important; }
-    body.app-screen-delays #right-pane h2 { font-size:clamp(20px,5.8vw,26px); }
-    body.app-screen-delays #main-filter-panel { display:flex !important; flex:0 0 auto; gap:6px; margin:0 0 8px !important; padding:8px; }
-    body.app-screen-delays #main-filter-panel .delay-filter-head { padding-bottom:5px; margin-bottom:5px; }
+    body.app-screen-delays #main-filter-panel { display:block !important; flex:0 0 auto; margin:0 0 8px !important; padding:8px; }
     body.app-screen-delays #main-filter-panel .delay-filter-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; }
-    body.app-screen-delays #main-filter-panel .delay-filter-field--main-chapter { grid-column:1/-1; }
+    body.app-screen-delays #main-filter-panel .delay-filter-field--main-chapter { grid-column:1/-1; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:8px; }
+    body.app-screen-delays #main-filter-panel .delay-filter-chapter-control { display:flex; min-width:0; flex-direction:column; gap:3px; }
+    body.app-screen-delays #main-filter-panel .delay-filter-reset { min-height:31px; }
     body.app-screen-delays #main-filter-panel .delay-filter-label { font-size:9px; }
     body.app-screen-delays #main-filter-panel .delay-filter-select { min-height:31px; padding:5px 20px 5px 7px; font-size:10px; }
     body.app-screen-delays #timeline-container { position:relative; flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:2px 3px 16px 32px; scrollbar-width:thin; }
     body.app-screen-delays #timeline-container > .timeline-line { display:block !important; visibility:visible !important; opacity:.88 !important; position:absolute; left:13px; top:12px; bottom:auto !important; width:3px; height:calc(100% - 28px); border-radius:999px; background:linear-gradient(to bottom,rgba(34,211,238,.92),rgba(168,85,247,.88) 52%,rgba(236,72,153,.88)); box-shadow:0 0 8px rgba(34,211,238,.3); z-index:0; pointer-events:none; }
+    body:not(.app-screen-home) #homepage-account-logout { display:none !important; }
+    body.app-screen-home:has(#calendar-view:not(.hidden)) #homepage-account-logout { display:none !important; }
     @media (max-width:380px) { .summary-choice-grid { grid-template-columns:1fr; } #module-shortcuts.app-bottom-nav { gap:3px !important; width:calc(100% - 12px) !important; } #module-shortcuts .module-shortcut-label { font-size:7px; letter-spacing:.015em; } }
     @media (orientation:landscape) { body.app-screen-home #app-layout { display:block !important; } body.app-screen-home #left-pane { width:100% !important; height:auto !important; overflow:visible !important; } }
+
+    html.day-theme-active #calendar-view, html.day-theme-active #calendar-grid-container, html.day-theme-active #calendar-tabs-container { color:#172033; }
+    html.day-theme-active #calendar-tabs-container, html.day-theme-active #calendar-grid-container { border-color:#d5dee9 !important; background:linear-gradient(145deg,#fff,#f1f5f9) !important; box-shadow:0 8px 28px rgba(30,41,59,.12) !important; }
+    html.day-theme-active #date-detail-popup, html.day-theme-active #chapter-info-card, html.day-theme-active #chapter-info-popup > section, html.day-theme-active #history-menu-popup > section, html.day-theme-active #student-events-modal > section, html.day-theme-active #summary-read-modal > section, html.day-theme-active #name-prompt-modal > div, html.day-theme-active #hw-warn-modal > div, html.day-theme-active #subject-overview-popup { color:#172033 !important; border-color:#cbd5e1 !important; background-color:#fff !important; background-image:linear-gradient(145deg,#fff,#f1f5f9) !important; box-shadow:0 18px 45px rgba(15,23,42,.22) !important; }
+    html.day-theme-active #calendar-view, html.day-theme-active #chapter-info-popup, html.day-theme-active #history-menu-popup, html.day-theme-active #student-events-modal, html.day-theme-active #summary-read-modal, html.day-theme-active #name-prompt-modal, html.day-theme-active #hw-warn-modal, html.day-theme-active #pdf-password-dialog, html.day-theme-active #popup-overlay { background-color:rgba(226,232,240,.84) !important; }
+    html.day-theme-active .chapter-info-card { color:#172033 !important; border-color:#cbd5e1 !important; background:linear-gradient(145deg,#fff,#f1f5f9) !important; }
+    html.day-theme-active #subject-overview-popup { background-image:linear-gradient(145deg,#f8fbff,#edf2f8) !important; }
+    html.day-theme-active #tracker-homework-notice { color:#172033 !important; background:rgba(226,232,240,.82) !important; }
+    html.day-theme-active #tracker-homework-notice .notice-box { color:#172033 !important; border-color:#cbd5e1 !important; background:#fff !important; box-shadow:0 20px 60px rgba(15,23,42,.24) !important; }
+    html.day-theme-active #tracker-homework-notice .notice-list { color:#172033; }
+    html.day-theme-active #tracker-homework-notice .notice-card { color:#172033; border-color:rgba(100,116,139,.35); background:linear-gradient(130deg,rgba(248,250,252,.98),rgba(226,232,240,.94)); }
+    html.day-theme-active #tracker-homework-notice .notice-card.has-notice-bg::before { background:linear-gradient(120deg,rgba(248,250,252,.84),rgba(241,245,249,.74) 56%,rgba(226,232,240,.62)); }
+    html.day-theme-active #tracker-homework-notice .notice-chip { color:#243247; border-color:rgba(100,116,139,.35); background:rgba(248,250,252,.94); }
+    html.day-theme-active #tracker-homework-notice .notice-subject { color:#1e293b; background:#dbeafe; }
+    html.day-theme-active #tracker-homework-notice .notice-subject-tag { color:#075985; background:rgba(14,165,233,.14); }
+    html.day-theme-active #tracker-homework-notice .notice-type { color:#6d28d9; background:rgba(139,92,246,.12); }
+    html.day-theme-active #tracker-homework-notice .notice-chapter { color:#92400e; background:rgba(245,158,11,.14); }
+    html.day-theme-active #tracker-homework-notice .notice-upload { color:#334155; background:rgba(226,232,240,.9); }
+    html.day-theme-active #tracker-homework-notice .notice-upload span { color:#475569 !important; }
+    html.day-theme-active #tracker-homework-notice .notice-upload.is-today span, html.day-theme-active #tracker-homework-notice .notice-upload.is-today span:first-child, html.day-theme-active #tracker-homework-notice .notice-upload.is-yesterday span:first-child, html.day-theme-active #tracker-homework-notice .notice-upload.is-old span:first-child { color:#334155 !important; }
+    html.day-theme-active #tracker-homework-notice .notice-image-stack { filter:drop-shadow(0 3px 10px rgba(15,23,42,.2)); }
+    html.day-theme-active #popup-content, html.day-theme-active #chapter-info-popup, html.day-theme-active #history-menu-popup, html.day-theme-active #student-events-modal, html.day-theme-active #summary-read-modal { color:#172033; }
+    html.day-theme-active #gdocs-modal, html.day-theme-active #pdf-native-modal, html.day-theme-active #download-modal { color-scheme:light; color:#172033 !important; background:#edf2f8 !important; }
+    html.day-theme-active #pdf-render-container { background:#e2e8f0 !important; }
+    html.day-theme-active #pdf-rotate-controls, html.day-theme-active #pdf-page-controls { color:#172033 !important; border-color:#cbd5e1 !important; background:#f8fafc !important; }
+    html.day-theme-active #gdocs-modal > *, html.day-theme-active #pdf-native-modal > *, html.day-theme-active #download-modal > * { color:#172033; }
+    html.day-theme-active #pdf-native-modal [class~="bg-black"], html.day-theme-active #gdocs-modal [class~="bg-black"] { color:#172033 !important; background-color:#fff !important; }
+    html.day-theme-active input:not([type="checkbox"]):not([type="radio"]), html.day-theme-active textarea, html.day-theme-active select { color-scheme:light; }
+    html.day-theme-active input:not([type="checkbox"]):not([type="radio"])[class*="bg-[#0"], html.day-theme-active textarea[class*="bg-[#0"], html.day-theme-active select[class*="bg-[#0"] { color:#172033 !important; border-color:#b8c5d5 !important; background:#fff !important; }
+    html.day-theme-active [class~="bg-black"], html.day-theme-active [class~="bg-gray-950"], html.day-theme-active [class~="bg-gray-900"], html.day-theme-active [class~="bg-gray-800"], html.day-theme-active [class~="bg-gray-700"], html.day-theme-active [class~="bg-gray-900/50"], html.day-theme-active [class~="bg-gray-900/60"], html.day-theme-active [class~="bg-gray-900/80"], html.day-theme-active [class~="bg-gray-900/90"], html.day-theme-active [class~="bg-gray-800/20"], html.day-theme-active [class~="bg-gray-800/30"], html.day-theme-active [class~="bg-gray-800/40"], html.day-theme-active [class~="bg-gray-800/50"], html.day-theme-active [class~="bg-gray-800/60"], html.day-theme-active [class~="bg-gray-800/80"], html.day-theme-active [class~="bg-slate-800/60"] { color:#172033 !important; border-color:#cbd5e1; background-color:#fff !important; }
+    html.day-theme-active [class~="bg-[#030305]"], html.day-theme-active [class~="bg-[#050505]"], html.day-theme-active [class~="bg-[#050508]"], html.day-theme-active [class~="bg-[#080a10]"], html.day-theme-active [class~="bg-[#090b12]"], html.day-theme-active [class~="bg-[#0a0a0f]"], html.day-theme-active [class~="bg-[#0a0c12]"], html.day-theme-active [class~="bg-[#0b1017]"], html.day-theme-active [class~="bg-[#0b1019]"], html.day-theme-active [class~="bg-[#0c0c12]"], html.day-theme-active [class~="bg-[#0c1119]"], html.day-theme-active [class~="bg-[#0d1016]"], html.day-theme-active [class~="bg-[#0d111a]"], html.day-theme-active [class~="bg-[#10131a]"], html.day-theme-active [class~="bg-[#11151d]"], html.day-theme-active [class~="bg-[#111925]"], html.day-theme-active [class~="bg-[#12121a]"], html.day-theme-active [class~="bg-[#121722]"], html.day-theme-active [class~="bg-[#1a1a24]"], html.day-theme-active [class~="bg-[#1c1c1e]"] { color:#172033 !important; background-color:#fff !important; }
+    html.day-theme-active [class*="bg-[#0"][class*="/"]:not([class*="bg-[#00f3ff]"]), html.day-theme-active [class*="bg-[#1"][class*="/"] { color:#172033 !important; border-color:#cbd5e1 !important; background-color:#fff !important; }
+    html.day-theme-active [class*="from-[#12121a]"], html.day-theme-active [class*="from-[#0a0a0f]"] { --tw-gradient-from:#fff var(--tw-gradient-from-position) !important; --tw-gradient-to:rgba(255,255,255,0) var(--tw-gradient-to-position) !important; }
+    html.day-theme-active [class~="to-[#0a0a0f]"], html.day-theme-active [class~="to-[#12121a]"] { --tw-gradient-to:#f1f5f9 var(--tw-gradient-to-position) !important; }
+    html.day-theme-active [class~="text-white"], html.day-theme-active [class~="text-gray-100"], html.day-theme-active [class~="text-gray-200"], html.day-theme-active [class~="text-gray-300"], html.day-theme-active [class~="text-gray-400"], html.day-theme-active [class~="text-slate-100"], html.day-theme-active [class~="text-slate-200"], html.day-theme-active [class~="text-slate-300"], html.day-theme-active [class~="text-slate-400"] { color:#243247 !important; }
+    html.day-theme-active [class~="text-gray-500"], html.day-theme-active [class~="text-gray-600"], html.day-theme-active [class~="text-gray-700"], html.day-theme-active [class~="text-gray-800"] { color:#526176 !important; }
+    html.day-theme-active [class~="text-cyan-200"], html.day-theme-active [class~="text-cyan-300"], html.day-theme-active [class~="text-cyan-400"] { color:#0e7490 !important; }
+    html.day-theme-active [class~="text-blue-200"], html.day-theme-active [class~="text-blue-300"], html.day-theme-active [class~="text-blue-400"] { color:#1d4ed8 !important; }
+    html.day-theme-active [class~="text-purple-200"], html.day-theme-active [class~="text-purple-300"], html.day-theme-active [class~="text-purple-400"] { color:#6d28d9 !important; }
+    html.day-theme-active [class~="text-fuchsia-200"], html.day-theme-active [class~="text-fuchsia-300"], html.day-theme-active [class~="text-fuchsia-400"], html.day-theme-active [class~="text-pink-200"], html.day-theme-active [class~="text-pink-300"], html.day-theme-active [class~="text-pink-400"] { color:#a21caf !important; }
+    html.day-theme-active [class~="text-green-200"], html.day-theme-active [class~="text-green-300"], html.day-theme-active [class~="text-green-400"] { color:#15803d !important; }
+    html.day-theme-active [class~="text-emerald-200"], html.day-theme-active [class~="text-emerald-300"], html.day-theme-active [class~="text-emerald-400"] { color:#047857 !important; }
+    html.day-theme-active [class~="text-amber-200"], html.day-theme-active [class~="text-amber-300"], html.day-theme-active [class~="text-amber-400"], html.day-theme-active [class~="text-yellow-200"], html.day-theme-active [class~="text-yellow-300"], html.day-theme-active [class~="text-yellow-400"] { color:#a16207 !important; }
+    html.day-theme-active [class~="text-orange-200"], html.day-theme-active [class~="text-orange-300"], html.day-theme-active [class~="text-orange-400"] { color:#c2410c !important; }
+    html.day-theme-active .tag-face { color:#334155; border-color:rgba(71,85,105,.25) !important; background:#fff !important; box-shadow:0 4px 12px rgba(30,41,59,.12) !important; }
+    html.day-theme-active .tag-text { color:var(--ui-text) !important; text-shadow:0 1px 2px var(--ui-text-shadow) !important; }
+    html.day-theme-active .chapter-topic-tag { color:#334155 !important; border-color:rgba(71,85,105,.28) !important; background:rgba(226,232,240,.72) !important; }
+    html.day-theme-active [class~="border-white/5"], html.day-theme-active [class~="border-white/10"], html.day-theme-active [class~="border-white/15"], html.day-theme-active [class~="border-gray-10"], html.day-theme-active [class~="border-gray-700"], html.day-theme-active [class~="border-gray-800"], html.day-theme-active [class~="border-slate-700"] { border-color:#d5dee9 !important; }
+    html.day-theme-active [class*="border-white/"], html.day-theme-active [class*="border-gray-"], html.day-theme-active [class*="border-slate-"] { border-color:#d5dee9 !important; }
+    html.day-theme-active [class*="text-white/"] { color:#243247 !important; }
+    html.day-theme-active [style*="background-color: #050505"], html.day-theme-active [style*="background-color:#050505"], html.day-theme-active [style*="background-color: #08090d"], html.day-theme-active [style*="background-color:#08090d"], html.day-theme-active [style*="background-color: #0a0a0f"], html.day-theme-active [style*="background-color:#0a0a0f"], html.day-theme-active [style*="background-color: #0b0e16"], html.day-theme-active [style*="background-color:#0b0e16"], html.day-theme-active [style*="background-color: rgba(15,15,20"], html.day-theme-active [style*="background-color:rgba(15,15,20"], html.day-theme-active [style*="rgba(20,20,30"], html.day-theme-active [style*="rgba(5,5,8,0.95"], html.day-theme-active [style*="rgba(8, 10, 17, .98"], html.day-theme-active [style*="rgba(8, 11, 18, .98"], html.day-theme-active [style*="rgba(18, 8, 22, .98"], html.day-theme-active [style*="#15151e, #0b0b10"] { color:#172033 !important; background:#fff !important; }
+    html.day-theme-active #central-arrow .central-merge-hub::after { background:linear-gradient(180deg,#f8fafc,#dbeafe 54%,#eef2ff) !important; }
+    html.day-theme-active #central-arrow .central-merge-hub { filter:drop-shadow(0 2px 4px rgba(15,23,42,.22)); }
+    html.day-theme-active #homepage-account-logout { filter:drop-shadow(0 3px 5px rgba(15,23,42,.2)); }
+    @media (prefers-reduced-motion:reduce) { html.day-theme-active *, html.day-theme-active *::before, html.day-theme-active *::after { scroll-behavior:auto; } }
+
+    /* Calm, high-contrast finish for both palettes. Keep layout and status colors intact. */
+    html {
+        --ui-page:#121a26;
+        --ui-page-soft:#182334;
+        --ui-surface:#1d2b3d;
+        --ui-surface-raised:#26374c;
+        --ui-surface-soft:#202f42;
+        --ui-border:#42566f;
+        --ui-text:#e5edf6;
+        --ui-muted:#b5c2d4;
+        --ui-accent:#75d4df;
+        --ui-accent-soft:rgba(117,212,223,.15);
+        --ui-shadow:0 12px 26px rgba(3,7,15,.34);
+        --ui-inset:inset 0 1px rgba(198,221,255,.09);
+        --ui-outline:rgba(5,9,14,.48); --ui-text-shadow:rgba(3,7,11,.28);
+        --glow-primary:0 0 15px rgba(117,212,223,.22); --glow-secondary:0 0 15px rgba(136,163,227,.18); --glow-tertiary:0 0 15px rgba(227,184,112,.16); --brand-card:rgba(29,43,61,.94);
+        
+    }
+    html.day-theme-active {
+        color-scheme:light; background:var(--ui-page);
+        --ui-page:#eef3fa;
+        --ui-page-soft:#e6edf6;
+        --ui-surface:#fff;
+        --ui-surface-raised:#fff;
+        --ui-surface-soft:#f5f8fc;
+        --ui-border:#c8d5e4;
+        --ui-text:#1d2c42;
+        --ui-muted:#586b82;
+        --ui-accent:#087e8b;
+        --ui-accent-soft:rgba(8,126,139,.11);
+        --ui-shadow:0 12px 26px rgba(36,59,87,.1);
+        --ui-inset:inset 0 1px rgba(255,255,255,.92); --ui-outline:rgba(29,44,66,.2); --ui-text-shadow:rgba(29,44,66,.13);
+        --glow-primary:0 0 15px rgba(8,126,139,.15); --glow-secondary:0 0 15px rgba(80,116,190,.13); --glow-tertiary:0 0 15px rgba(197,147,72,.14); --brand-card:rgba(255,255,255,.92);
+        
+    }
+    html:not(.day-theme-active) { color-scheme:dark; background:var(--ui-page); }
+    html.day-theme-active .pro-back { color:var(--ui-text); background-color:var(--ui-surface-soft) !important; }
+    html.day-theme-active .mech-btn:active { box-shadow:inset 3px 3px 8px var(--ui-border),inset -1px -1px 4px var(--ui-surface-raised) !important; }
+    html.day-theme-active .delay-filter-panel--wide { border-color:#b9a6d4 !important; }
+    html.day-theme-active .delay-filter-head { border-color:var(--ui-border) !important; }
+    html.day-theme-active .delay-filter-select:focus { border-color:var(--ui-accent) !important; outline-color:var(--ui-accent-soft) !important; }
+    html.day-theme-active #timeline-container { scrollbar-color:#a9a193 transparent; }
+    html:not(.day-theme-active) body {
+        color:var(--ui-text) !important;
+        background-color:var(--ui-page) !important;
+        background-image:radial-gradient(ellipse at 18% 0%,rgba(80,148,178,.12),transparent 48%),radial-gradient(ellipse at 100% 75%,rgba(96,111,166,.1),transparent 38%) !important;
+    }
+    html.day-theme-active body {
+        color:var(--ui-text) !important;
+        background-color:var(--ui-page) !important;
+        background-image:radial-gradient(ellipse at 30% 0%,#fff 0%,#f2f6fb 44%,var(--ui-page) 100%) !important;
+    }
+    html:not(.day-theme-active) #app-layout, html:not(.day-theme-active) #left-pane, html:not(.day-theme-active) #right-pane,
+    html.day-theme-active #app-layout, html.day-theme-active #left-pane, html.day-theme-active #right-pane { color:var(--ui-text); background:transparent !important; }
+    html:not(.day-theme-active) .glass-panel, html:not(.day-theme-active) .glass-badge,
+    html.day-theme-active .glass-panel, html.day-theme-active .glass-badge {
+        color:var(--ui-text) !important;
+        border-color:var(--ui-border) !important;
+        background:var(--ui-surface) !important;
+        box-shadow:var(--ui-shadow),var(--ui-inset) !important;
+        -webkit-backdrop-filter:blur(2px);
+        backdrop-filter:blur(2px);
+    }
+    html:not(.day-theme-active) .mech-btn, html.day-theme-active .mech-btn {
+        color:var(--ui-text) !important;
+        border-color:var(--ui-border) !important;
+        background:linear-gradient(155deg,var(--ui-surface-raised),var(--ui-surface)) !important;
+        box-shadow:0 3px 8px rgba(0,0,0,.18),inset 0 1px rgba(255,255,255,.08) !important;
+    }
+    html.day-theme-active .mech-btn { box-shadow:0 3px 9px rgba(36,54,76,.12),inset 0 1px #fff !important; }
+    html:not(.day-theme-active) strong, html.day-theme-active strong { color:var(--ui-accent) !important; background:transparent !important; border:0 !important; padding:0 !important; text-shadow:0 1px 2px var(--ui-text-shadow) !important; letter-spacing:inherit; }
+    html:not(.day-theme-active) #main-header > div, html.day-theme-active #main-header > div {
+        border-color:var(--ui-border) !important;
+        background:linear-gradient(125deg,var(--ui-surface-raised),var(--ui-surface)) !important;
+        box-shadow:var(--ui-shadow),var(--ui-inset) !important;
+    }
+    html.day-theme-active #main-header h1 span.text-white { color:var(--ui-text) !important; }
+    html:not(.day-theme-active) #summary-view, html.day-theme-active #summary-view {
+        color:var(--ui-text) !important;
+        background:radial-gradient(ellipse at 50% 36%,var(--ui-accent-soft),transparent 58%),var(--ui-page) !important;
+    }
+    html:not(.day-theme-active) .summary-choice-card, html.day-theme-active .summary-choice-card {
+        color:var(--ui-text) !important; border-color:var(--ui-border) !important;
+        background:linear-gradient(150deg,var(--ui-surface-raised),var(--ui-surface)) !important;
+        box-shadow:var(--ui-shadow),var(--ui-inset) !important;
+    }
+    html:not(.day-theme-active) .summary-choice-heading h1, html.day-theme-active .summary-choice-heading h1 { color:var(--ui-text) !important; }
+    html:not(.day-theme-active) .summary-choice-kicker, html:not(.day-theme-active) .summary-choice-heading p, html:not(.day-theme-active) .summary-choice-copy small, html:not(.day-theme-active) .summary-choice-arrow,
+    html.day-theme-active .summary-choice-kicker, html.day-theme-active .summary-choice-heading p, html.day-theme-active .summary-choice-copy small, html.day-theme-active .summary-choice-arrow { color:var(--ui-muted) !important; }
+    html:not(.day-theme-active) .summary-choice-card--sst .summary-choice-icon, html.day-theme-active .summary-choice-card--sst .summary-choice-icon { color:#a43cb8 !important; background:rgba(192,75,207,.1) !important; box-shadow:0 2px 7px rgba(192,75,207,.14) !important; }
+    html:not(.day-theme-active) .summary-choice-card--science .summary-choice-icon, html.day-theme-active .summary-choice-card--science .summary-choice-icon { color:#21834f !important; background:rgba(52,168,111,.1) !important; box-shadow:0 2px 7px rgba(52,168,111,.14) !important; }
+
+    /* Bottom navigation keeps its original sliding indicator and touch targets. */
+    html:not(.day-theme-active) #module-shortcuts .wrap, html.day-theme-active #module-shortcuts .wrap {
+        --color-pure:var(--ui-text); --color-primary:var(--ui-surface); --color-secondary:var(--ui-accent); --muted:var(--ui-accent-soft);
+        border-color:var(--ui-border) !important; background:var(--ui-surface) !important;
+        box-shadow:var(--ui-shadow),var(--ui-inset) !important;
+    }
+    html:not(.day-theme-active) #module-shortcuts .label, html.day-theme-active #module-shortcuts .label { color:var(--ui-muted) !important; }
+    html:not(.day-theme-active) #module-shortcuts .wrap input[type="radio"]:checked + label, html.day-theme-active #module-shortcuts .wrap input[type="radio"]:checked + label { color:var(--ui-text) !important; }
+    html:not(.day-theme-active) #module-shortcuts .slidebar, html.day-theme-active #module-shortcuts .slidebar { border-color:rgba(82,201,216,.18) !important; background:var(--ui-accent-soft) !important; }
+    html:not(.day-theme-active) #module-shortcuts .bar::before, html:not(.day-theme-active) #module-shortcuts .bar::after,
+    html.day-theme-active #module-shortcuts .bar::before, html.day-theme-active #module-shortcuts .bar::after { background:var(--ui-accent) !important; }
+    html:not(.day-theme-active) #module-shortcuts .app-nav-label, html.day-theme-active #module-shortcuts .app-nav-label { text-shadow:0 1px 1px rgba(0,0,0,.22) !important; }
+    html.day-theme-active #module-shortcuts .app-nav-label { text-shadow:0 1px #fff !important; }
+    html:not(.day-theme-active) #module-shortcuts .wrap input[type="radio"]:checked + label .app-nav-icon,
+    html.day-theme-active #module-shortcuts .wrap input[type="radio"]:checked + label .app-nav-icon { filter:drop-shadow(0 2px 3px currentColor) !important; }
+    html:not(.day-theme-active) #module-shortcuts .theme-switch, html.day-theme-active #module-shortcuts .theme-switch { background:transparent !important; }
+    html.day-theme-active #module-shortcuts > .container { --color-pure:var(--ui-text); --color-primary:var(--ui-surface); --color-secondary:var(--ui-accent); --muted:var(--ui-accent-soft); }
+
+    /* Delay filters, timeline cards, and the connecting rail. */
+    html:not(.day-theme-active) #main-filter-panel, html:not(.day-theme-active) .delay-filter-panel,
+    html.day-theme-active #main-filter-panel, html.day-theme-active .delay-filter-panel {
+        color:var(--ui-text) !important; border-color:var(--ui-border) !important;
+        background:var(--ui-surface) !important; box-shadow:var(--ui-shadow),var(--ui-inset) !important;
+    }
+    html:not(.day-theme-active) .delay-filter-label, html:not(.day-theme-active) .delay-filter-title, html:not(.day-theme-active) .delay-filter-head,
+    html.day-theme-active .delay-filter-label, html.day-theme-active .delay-filter-title, html.day-theme-active .delay-filter-head { color:var(--ui-muted) !important; }
+    html:not(.day-theme-active) .delay-filter-select, html.day-theme-active .delay-filter-select {
+        color:var(--ui-text) !important; border-color:var(--ui-border) !important; background:var(--ui-surface-soft) !important;
+    }
+    html:not(.day-theme-active) .delay-filter-select option, html.day-theme-active .delay-filter-select option { color:var(--ui-text); background:var(--ui-surface); }
+    html:not(.day-theme-active) .delay-filter-reset, html.day-theme-active .delay-filter-reset { color:#a83c47 !important; border-color:rgba(208,91,104,.48) !important; background:rgba(208,91,104,.1) !important; box-shadow:0 2px 7px rgba(208,91,104,.12) !important; }
+    html:not(.day-theme-active) #timeline-container > .timeline-line, html.day-theme-active #timeline-container > .timeline-line { background:linear-gradient(to bottom,#50c7d8,#8a78bc 60%,#c8759a) !important; box-shadow:0 0 5px rgba(82,201,216,.28) !important; }
+    html:not(.day-theme-active) .delay-date-group::before, html.day-theme-active .delay-date-group::before { border-color:var(--delay-rod-color,#52c9d8) !important; background:var(--ui-surface) !important; box-shadow:0 0 0 3px var(--ui-accent-soft) !important; }
+    html:not(.day-theme-active) .delay-date-group::after, html.day-theme-active .delay-date-group::after { opacity:.72; box-shadow:0 0 5px var(--ui-accent-soft) !important; }
+    html:not(.day-theme-active) .delay-date-heading, html.day-theme-active .delay-date-heading {
+        color:var(--ui-text) !important; border-color:var(--ui-border) !important;
+        background:var(--ui-surface-raised) !important; box-shadow:0 3px 10px rgba(0,0,0,.12),var(--ui-inset) !important;
+    }
+    html.day-theme-active .delay-date-heading { box-shadow:0 3px 10px rgba(36,54,76,.1),var(--ui-inset) !important; }
+    html:not(.day-theme-active) .delay-date-group.today-delay-history-group .delay-date-heading, html.day-theme-active .delay-date-group.today-delay-history-group .delay-date-heading { background:color-mix(in srgb,var(--ui-surface-raised) 88%,#e87985 12%) !important; }
+    html:not(.day-theme-active) .delay-date-value, html.day-theme-active .delay-date-value { color:var(--ui-text) !important; }
+    html:not(.day-theme-active) .delay-date-weekday, html:not(.day-theme-active) .delay-date-group-label,
+    html.day-theme-active .delay-date-weekday, html.day-theme-active .delay-date-group-label { color:var(--ui-muted) !important; }
+    html:not(.day-theme-active) .delay-date-count-label, html.day-theme-active .delay-date-count-label { color:#a84d5d !important; border-color:rgba(201,101,120,.4) !important; background:rgba(201,101,120,.1) !important; }
+    html:not(.day-theme-active) .delay-date-record-box--multi, html.day-theme-active .delay-date-record-box--multi { color:var(--ui-text) !important; border-color:var(--ui-border) !important; background:var(--ui-surface-soft) !important; }
+    html:not(.day-theme-active) .delay-history-card, html:not(.day-theme-active) .delay-date-card,
+    html.day-theme-active .delay-history-card, html.day-theme-active .delay-date-card {
+        color:var(--ui-text) !important; border-color:var(--ui-border) !important;
+        background:var(--ui-surface-raised) !important; box-shadow:0 4px 12px rgba(0,0,0,.1) !important;
+    }
+    html.day-theme-active .delay-history-card, html.day-theme-active .delay-date-card { box-shadow:0 4px 12px rgba(36,54,76,.08) !important; }
+    html:not(.day-theme-active) .delay-history-card .today-delay-history-inner, html.day-theme-active .delay-history-card .today-delay-history-inner { background:transparent !important; }
+    html:not(.day-theme-active) .delay-history-card .delay-history-date, html.day-theme-active .delay-history-card .delay-history-date,
+    html:not(.day-theme-active) .delay-history-reason, html:not(.day-theme-active) .delay-history-reason p, html:not(.day-theme-active) .delay-history-card .reason-justify,
+    html.day-theme-active .delay-history-reason, html.day-theme-active .delay-history-reason p, html.day-theme-active .delay-history-card .reason-justify { color:var(--ui-text) !important; }
+    html:not(.day-theme-active) .delay-history-reason, html.day-theme-active .delay-history-reason { border-color:var(--ui-border) !important; background:var(--ui-surface-soft) !important; }
+    html:not(.day-theme-active) .delay-history-card.today-delay-history-card, html.day-theme-active .delay-history-card.today-delay-history-card { border-color:rgba(206,111,123,.5) !important; background:color-mix(in srgb,var(--ui-surface-raised) 90%,#d97582 10%) !important; }
+    html:not(.day-theme-active) .delay-history-card.today-delay-history-card .delay-history-date, html.day-theme-active .delay-history-card.today-delay-history-card .delay-history-date { color:var(--ui-text) !important; }
+    html:not(.day-theme-active) .delay-history-day-count, html.day-theme-active .delay-history-day-count { color:#a34452 !important; border-color:rgba(206,111,123,.48) !important; background:rgba(206,111,123,.12) !important; }
+    html:not(.day-theme-active) .delay-history-subject, html.day-theme-active .delay-history-subject { background:var(--ui-surface) !important; }
+    html:not(.day-theme-active) .delay-history-chapter-label, html.day-theme-active .delay-history-chapter-label { color:var(--ui-text) !important; border-color:var(--ui-border) !important; background:var(--ui-surface) !important; }
+    html:not(.day-theme-active) .delay-date-group *, html.day-theme-active .delay-date-group * { text-shadow:0 1px 2px var(--ui-text-shadow); }
+
+    /* The home summary receives restrained depth while retaining its subject colors. */
+    html:not(.day-theme-active) #today-delay-summary .today-delay-total-value, html:not(.day-theme-active) #today-delay-summary .summary-absence-count,
+    html.day-theme-active #today-delay-summary .today-delay-total-value, html.day-theme-active #today-delay-summary .summary-absence-count { color:var(--ui-text) !important; text-shadow:0 1px 2px var(--ui-text-shadow) !important; }
+    html:not(.day-theme-active) #today-delay-summary .summary-total-orbit { background:radial-gradient(circle at 35% 25%,#203343,var(--ui-surface) 75%) !important; box-shadow:0 4px 14px rgba(0,0,0,.2),inset 0 0 0 3px rgba(82,201,216,.08) !important; }
+    html.day-theme-active #today-delay-summary .summary-total-orbit { background:radial-gradient(circle at 35% 25%,#fff,var(--ui-surface-soft) 75%) !important; box-shadow:0 4px 14px rgba(36,54,76,.1),inset 0 0 0 3px rgba(8,127,145,.06) !important; }
+    html:not(.day-theme-active) #today-delay-summary .summary-absence-orbit { background:radial-gradient(circle at 35% 25%,#38273d,var(--ui-surface) 75%) !important; box-shadow:0 4px 14px rgba(0,0,0,.2) !important; }
+    html.day-theme-active #today-delay-summary .summary-absence-orbit { background:radial-gradient(circle at 35% 25%,#fff,#f8f0f6 75%) !important; box-shadow:0 4px 14px rgba(36,54,76,.1) !important; }
+    html:not(.day-theme-active) #today-delay-summary .summary-total-title { color:#72d5e1 !important; }
+    html.day-theme-active #today-delay-summary .summary-total-title { color:#087f91 !important; }
+    html:not(.day-theme-active) #today-delay-summary .summary-total-caption, html.day-theme-active #today-delay-summary .summary-total-caption { color:var(--ui-accent) !important; border-color:rgba(82,201,216,.4) !important; background:var(--ui-accent-soft) !important; box-shadow:0 2px 7px var(--ui-accent-soft) !important; text-shadow:0 1px 2px var(--ui-text-shadow) !important; }
+    html:not(.day-theme-active) #today-delay-summary .summary-absence-word, html.day-theme-active #today-delay-summary .summary-absence-word { color:var(--ui-muted) !important; }
+    html:not(.day-theme-active) .subject-node .subject-display, html.day-theme-active .subject-node .subject-display { filter:saturate(.86); }
+    html:not(.day-theme-active) .subject-node .subject-nameplate, html.day-theme-active .subject-node .subject-nameplate { box-shadow:0 8px 18px rgba(0,0,0,.16) !important; }
+    html.day-theme-active .subject-node .subject-nameplate { box-shadow:0 8px 18px rgba(36,54,76,.12) !important; }
+    html:not(.day-theme-active) .subject-node.today-delay-alert .subject-display, html.day-theme-active .subject-node.today-delay-alert .subject-display { box-shadow:inset 0 0 12px rgba(220,70,76,.16),0 0 0 2px rgba(220,70,76,.62) !important; }
+
+    /* Calendar and modal layers share the same surface and readable text treatment. */
+    html:not(.day-theme-active) #calendar-view, html:not(.day-theme-active) #chapter-info-popup, html:not(.day-theme-active) #history-menu-popup,
+    html:not(.day-theme-active) #student-events-modal, html:not(.day-theme-active) #summary-read-modal, html:not(.day-theme-active) #name-prompt-modal,
+    html:not(.day-theme-active) #hw-warn-modal, html:not(.day-theme-active) #popup-overlay, html.day-theme-active #calendar-view,
+    html.day-theme-active #chapter-info-popup, html.day-theme-active #history-menu-popup, html.day-theme-active #student-events-modal,
+    html.day-theme-active #summary-read-modal, html.day-theme-active #name-prompt-modal, html.day-theme-active #hw-warn-modal, html.day-theme-active #popup-overlay {
+        background-color:var(--ui-overlay,rgba(7,11,17,.76)) !important; backdrop-filter:blur(3px) saturate(106%) !important;
+    }
+    html:not(.day-theme-active) { --ui-overlay:rgba(7,12,20,.78); }
+    html.day-theme-active { --ui-overlay:rgba(57,75,98,.22); }
+    html:not(.day-theme-active) #date-detail-popup, html:not(.day-theme-active) #chapter-info-card,
+    html:not(.day-theme-active) #history-menu-popup > section, html:not(.day-theme-active) #student-events-modal > section,
+    html:not(.day-theme-active) #summary-read-modal > section, html:not(.day-theme-active) #name-prompt-modal > div,
+    html:not(.day-theme-active) #hw-warn-modal > div, html.day-theme-active #date-detail-popup,
+    html.day-theme-active #chapter-info-card, html.day-theme-active #history-menu-popup > section,
+    html.day-theme-active #student-events-modal > section, html.day-theme-active #summary-read-modal > section,
+    html.day-theme-active #name-prompt-modal > div, html.day-theme-active #hw-warn-modal > div {
+        color:var(--ui-text) !important; border-color:var(--ui-border) !important;
+        background:linear-gradient(150deg,var(--ui-surface-raised),var(--ui-surface)) !important;
+        box-shadow:var(--ui-shadow),var(--ui-inset) !important;
+    }
+    html:not(.day-theme-active) #date-detail-popup *, html:not(.day-theme-active) #chapter-info-popup *,
+    html:not(.day-theme-active) #history-menu-popup *, html:not(.day-theme-active) #student-events-modal *,
+    html:not(.day-theme-active) #summary-read-modal *, html.day-theme-active #date-detail-popup *,
+    html.day-theme-active #chapter-info-popup *, html.day-theme-active #history-menu-popup *,
+    html.day-theme-active #student-events-modal *, html.day-theme-active #summary-read-modal * { -webkit-text-stroke:.18px var(--ui-outline) !important; }
+    html:not(.day-theme-active) #chapter-info-card, html.day-theme-active #chapter-info-card { color:var(--ui-text) !important; }
+    html:not(.day-theme-active) .chapter-info-meta, html:not(.day-theme-active) .chapter-info-delay-toggle,
+    html.day-theme-active .chapter-info-meta, html.day-theme-active .chapter-info-delay-toggle { color:var(--ui-text) !important; border-color:var(--ui-border) !important; background:var(--ui-surface-soft) !important; }
+    html:not(.day-theme-active) .chapter-info-label, html:not(.day-theme-active) .chapter-info-delay-toggle *,
+    html.day-theme-active .chapter-info-label, html.day-theme-active .chapter-info-delay-toggle * { color:var(--ui-text) !important; }
+    html:not(.day-theme-active) #calendar-tabs-container, html:not(.day-theme-active) #calendar-grid-container,
+    html.day-theme-active #calendar-tabs-container, html.day-theme-active #calendar-grid-container {
+        color:var(--ui-text) !important; border-color:var(--ui-border) !important;
+        background:linear-gradient(150deg,var(--ui-surface-raised),var(--ui-surface)) !important;
+        box-shadow:var(--ui-shadow),var(--ui-inset) !important;
+    }
+    html:not(.day-theme-active) #calendar-view .text-white, html.day-theme-active #calendar-view .text-white { color:var(--ui-text) !important; }
+    html:not(.day-theme-active) #calendar-view .text-gray-300, html:not(.day-theme-active) #calendar-view .text-gray-400,
+    html.day-theme-active #calendar-view .text-gray-300, html.day-theme-active #calendar-view .text-gray-400 { color:var(--ui-muted) !important; }
+    html:not(.day-theme-active) #calendar-view .year-btn, html.day-theme-active #calendar-view .year-btn { color:var(--ui-muted) !important; border-color:var(--ui-border) !important; background:var(--ui-surface-soft) !important; box-shadow:0 2px 6px var(--ui-text-shadow) !important; }
+    html:not(.day-theme-active) #calendar-view .active-year, html.day-theme-active #calendar-view .active-year { color:var(--ui-accent) !important; background:var(--ui-accent-soft) !important; }
+
+    /* Rebuilt subject menu controls: calm surfaces, soft depth, preserved subject accents. */
+    html:not(.day-theme-active) #subject-overview-popup, html.day-theme-active #subject-overview-popup {
+        color:var(--ui-text) !important; background:var(--ui-overlay) !important; backdrop-filter:blur(3px) saturate(106%) !important;
+    }
+    html:not(.day-theme-active) #subject-overview-popup > div:first-child, html.day-theme-active #subject-overview-popup > div:first-child { background:transparent !important; }
+    html:not(.day-theme-active) #subject-overview-popup .bento-widget, html.day-theme-active #subject-overview-popup .bento-widget { padding:6px !important; border:1px solid var(--ui-border) !important; border-left:3px solid var(--bento-accent) !important; border-radius:12px !important; background:linear-gradient(145deg,var(--ui-surface-raised),var(--ui-surface)) !important; box-shadow:0 3px 9px rgba(2,8,20,.18),var(--ui-inset) !important; perspective:none !important; }
+    html.day-theme-active #subject-overview-popup .bento-widget { box-shadow:0 3px 9px rgba(36,59,87,.1),var(--ui-inset) !important; }
+    html:not(.day-theme-active) #subject-overview-popup .bento-widget-empty, html.day-theme-active #subject-overview-popup .bento-widget-empty { opacity:.72 !important; }
+    html:not(.day-theme-active) #subject-overview-popup .bento-count-tile, html.day-theme-active #subject-overview-popup .bento-count-tile { color:var(--bento-accent) !important; border-color:var(--ui-border) !important; background:var(--ui-surface-soft) !important; }
+    html:not(.day-theme-active) #subject-overview-popup .bento-tile-copy > span:first-child, html.day-theme-active #subject-overview-popup .bento-tile-copy > span:first-child { color:var(--ui-text) !important; text-shadow:0 1px 2px var(--ui-text-shadow) !important; }
+    html:not(.day-theme-active) #subject-overview-popup .bento-tile-copy > span:last-child, html.day-theme-active #subject-overview-popup .bento-tile-copy > span:last-child { color:var(--ui-muted) !important; }
+    html:not(.day-theme-active) #subject-overview-popup .bento-widget.active, html.day-theme-active #subject-overview-popup .bento-widget.active { border-color:var(--bento-accent) !important; box-shadow:0 4px 12px rgba(2,8,20,.22),var(--ui-inset) !important; }
+    html:not(.day-theme-active) #subject-overview-popup .content-pane-scroll, html.day-theme-active #subject-overview-popup .content-pane-scroll { color:var(--ui-text) !important; }
+
+    /* Theme history and video picker surfaces with the same soft palette. */
+    html:not(.day-theme-active) #student-history-modal, html.day-theme-active #student-history-modal { color:var(--ui-text) !important; background:var(--ui-overlay) !important; backdrop-filter:blur(4px) saturate(108%) !important; }
+    html:not(.day-theme-active) #student-history-modal > div, html.day-theme-active #student-history-modal > div { color:var(--ui-text) !important; border-color:var(--ui-border) !important; background:linear-gradient(145deg,var(--ui-surface-raised),var(--ui-surface)) !important; box-shadow:var(--ui-shadow),var(--ui-inset) !important; }
+    html.day-theme-active #hw-yt-variant-picker > div { color:var(--ui-text) !important; border-color:var(--ui-border) !important; background:linear-gradient(145deg,var(--ui-surface-raised),var(--ui-surface)) !important; box-shadow:var(--ui-shadow) !important; }
+    html.day-theme-active #hw-yt-variant-picker > div > div:first-child { border-color:var(--ui-border) !important; }
+    html.day-theme-active #hw-yt-variant-picker h3 { color:var(--ui-text) !important; }
+    html.day-theme-active #hw-yt-variant-picker [data-pick-yt] { color:var(--ui-text) !important; border-color:var(--ui-border) !important; background:var(--ui-surface-soft) !important; }
+    html.day-theme-active #hw-yt-variant-picker [data-close-picker] { color:var(--ui-text) !important; background:var(--ui-accent-soft) !important; }
+    html.day-theme-active #homework-youtube-player-modal .deadbolt-frame { border-color:var(--ui-border); background:linear-gradient(180deg,var(--ui-surface-raised),var(--ui-surface-soft)); box-shadow:0 2px 4px var(--ui-text-shadow),var(--ui-inset); }
+    html.day-theme-active #homework-youtube-player-modal .deadbolt-autoplay-label { color:var(--ui-muted); border-color:var(--ui-border); background:var(--ui-surface-soft) !important; }
+    html.theme-switching #homework-youtube-player-modal { transition:background-color 280ms cubic-bezier(.2,.7,.2,1); }
+    /* Notices, account/history sheets, download and readers. Images and videos remain untouched. */
+    html:not(.day-theme-active) #tracker-homework-notice, html.day-theme-active #tracker-homework-notice { background:var(--ui-overlay) !important; backdrop-filter:blur(4px) saturate(108%) !important; }
+    html:not(.day-theme-active) #tracker-homework-notice .notice-box, html.day-theme-active #tracker-homework-notice .notice-box {
+        color:var(--ui-text) !important; border-color:var(--ui-border) !important; background:var(--ui-surface) !important; box-shadow:var(--ui-shadow) !important;
+    }
+    html:not(.day-theme-active) #tracker-homework-notice .notice-card, html.day-theme-active #tracker-homework-notice .notice-card { color:var(--ui-text) !important; border-color:var(--ui-border) !important; background:linear-gradient(135deg,var(--ui-surface-raised),var(--ui-surface-soft)) !important; }
+    html:not(.day-theme-active) #tracker-homework-notice .notice-card.has-notice-bg::before, html.day-theme-active #tracker-homework-notice .notice-card.has-notice-bg::before { background:linear-gradient(120deg,rgba(7,11,18,.8),rgba(7,11,18,.58)) !important; }
+    html.day-theme-active #tracker-homework-notice .notice-card.has-notice-bg::before { background:linear-gradient(120deg,rgba(246,249,253,.76),rgba(237,242,248,.54)) !important; }
+    html:not(.day-theme-active) #tracker-homework-notice, html:not(.day-theme-active) #tracker-homework-notice *,
+    html.day-theme-active #tracker-homework-notice, html.day-theme-active #tracker-homework-notice * { -webkit-text-stroke:.18px var(--ui-outline) !important; paint-order:stroke fill !important; text-shadow:0 1px 2px var(--ui-text-shadow) !important; }
+    html:not(.day-theme-active) #tracker-homework-notice .notice-chip, html.day-theme-active #tracker-homework-notice .notice-chip { color:var(--ui-text) !important; border-color:var(--ui-border) !important; background:var(--ui-surface) !important; }
+    html:not(.day-theme-active) #tracker-homework-notice .notice-upload, html.day-theme-active #tracker-homework-notice .notice-upload { color:var(--ui-text) !important; background:rgba(30,48,67,.78) !important; }
+    html.day-theme-active #tracker-homework-notice .notice-upload { background:rgba(233,239,247,.92) !important; }
+    html:not(.day-theme-active) #tracker-homework-notice .notice-upload span, html.day-theme-active #tracker-homework-notice .notice-upload span { color:var(--ui-text) !important; }
+    html:not(.day-theme-active) #gdocs-modal, html:not(.day-theme-active) #pdf-native-modal, html:not(.day-theme-active) #download-modal,
+    html.day-theme-active #gdocs-modal, html.day-theme-active #pdf-native-modal, html.day-theme-active #download-modal { color:var(--ui-text) !important; background:var(--ui-page) !important; }
+    html:not(.day-theme-active) #gdocs-modal > div:first-child, html:not(.day-theme-active) #pdf-native-modal > div:first-child,
+    html.day-theme-active #gdocs-modal > div:first-child, html.day-theme-active #pdf-native-modal > div:first-child { color:var(--ui-text) !important; border-color:var(--ui-border) !important; background:var(--ui-surface) !important; box-shadow:0 4px 16px rgba(0,0,0,.12) !important; }
+    html:not(.day-theme-active) #gdocs-title, html:not(.day-theme-active) #pdf-native-title, html.day-theme-active #gdocs-title, html.day-theme-active #pdf-native-title { color:var(--ui-text) !important; }
+    html:not(.day-theme-active) #pdf-render-container, html:not(.day-theme-active) #pdf-loader,
+    html.day-theme-active #pdf-render-container, html.day-theme-active #pdf-loader { color:var(--ui-text) !important; background:var(--ui-page-soft) !important; }
+    html:not(.day-theme-active) #pdf-rotate-controls, html:not(.day-theme-active) #pdf-page-controls,
+    html.day-theme-active #pdf-rotate-controls, html.day-theme-active #pdf-page-controls { color:var(--ui-text) !important; border-color:var(--ui-border) !important; background:var(--ui-surface) !important; }
+    html:not(.day-theme-active) .pdf-download-card, html.day-theme-active .pdf-download-card { color:var(--ui-text) !important; border-color:var(--ui-border) !important; background:var(--ui-surface) !important; box-shadow:var(--ui-shadow) !important; }
+    html:not(.day-theme-active) .pdf-download-progress-head, html:not(.day-theme-active) .pdf-download-row,
+    html.day-theme-active .pdf-download-progress-head, html.day-theme-active .pdf-download-row { color:var(--ui-muted) !important; border-color:var(--ui-border) !important; }
+    html:not(.day-theme-active) .pdf-download-progress-value, html:not(.day-theme-active) .pdf-download-row span:last-child,
+    html.day-theme-active .pdf-download-progress-value, html.day-theme-active .pdf-download-row span:last-child { color:var(--ui-text) !important; }
+    html.day-theme-active #pdf-loader .pdf-download-status[data-download-state="complete"] .pdf-download-card { color:#14532d !important; border-color:#69b98a !important; background:#f0faf4 !important; }
+    html.day-theme-active #pdf-loader .pdf-download-status[data-download-state="complete"] .pdf-download-title,
+    html.day-theme-active #pdf-loader .pdf-download-status[data-download-state="complete"] .pdf-download-progress-value,
+    html.day-theme-active #pdf-loader .pdf-download-status[data-download-state="complete"] .pdf-download-row,
+    html.day-theme-active #pdf-loader .pdf-download-status[data-download-state="complete"] .pdf-download-row span:last-child { color:#14532d !important; }
+    html.day-theme-active #pdf-loader .pdf-download-status[data-download-state="complete"] .pdf-download-track { background:#d8efe1 !important; }
+    html:not(.day-theme-active) #download-modal .download-popup-card, html.day-theme-active #download-modal .download-popup-card { color:var(--ui-text) !important; border-color:var(--ui-border) !important; background:linear-gradient(150deg,var(--ui-surface-raised),var(--ui-surface)) !important; box-shadow:var(--ui-shadow) !important; }
+    html:not(.day-theme-active) #download-modal .dl-file-size, html:not(.day-theme-active) #download-modal .dl-download-hint,
+    html.day-theme-active #download-modal .dl-file-size, html.day-theme-active #download-modal .dl-download-hint { color:var(--ui-text) !important; border-color:var(--ui-border) !important; background:var(--ui-surface-soft) !important; }
+    html:not(.day-theme-active) #pdf-password-dialog, html.day-theme-active #pdf-password-dialog { background:var(--ui-overlay) !important; }
+    html:not(.day-theme-active) #pdf-password-form, html.day-theme-active #pdf-password-form { color:var(--ui-text) !important; border-color:var(--ui-border) !important; background:var(--ui-surface) !important; }
+    html:not(.day-theme-active) #pdf-password-input, html.day-theme-active #pdf-password-input { color:var(--ui-text) !important; border-color:var(--ui-border) !important; background:var(--ui-surface-soft) !important; }
+
+    /* Animate key surfaces; the soft wash carries the transition across the page. */
+    html.theme-switching body, html.theme-switching #app-layout, html.theme-switching #left-pane,
+    html.theme-switching #right-pane, html.theme-switching #summary-view,
+    html.theme-switching #module-shortcuts .wrap, html.theme-switching #main-header > div,
+    html.theme-switching .glass-panel, html.theme-switching .glass-badge, html.theme-switching .mech-btn,
+    html.theme-switching .summary-choice-card, html.theme-switching .delay-filter-panel,
+    html.theme-switching .delay-history-card, html.theme-switching .delay-date-card,
+    html.theme-switching .delay-date-heading, html.theme-switching .delay-history-reason,
+    html.theme-switching .bento-widget,
+    html.theme-switching #calendar-tabs-container, html.theme-switching #calendar-grid-container,
+    html.theme-switching #date-detail-popup, html.theme-switching #chapter-info-card,
+    html.theme-switching #subject-overview-popup, html.theme-switching #tracker-homework-notice .notice-box,
+    html.theme-switching #gdocs-modal, html.theme-switching #pdf-native-modal, html.theme-switching #download-modal {
+        transition-property:color,background-color,border-color,box-shadow,fill,stroke;
+        transition-duration:280ms; transition-timing-function:cubic-bezier(.2,.7,.2,1);
+    }
+    html.theme-switching::after {
+        content:""; position:fixed; inset:0; z-index:2147483646; pointer-events:none;
+        background:radial-gradient(ellipse at 50% 100%,rgba(139,191,192,.15),transparent 58%);
+        animation:page-theme-wash 480ms ease-out both; will-change:opacity;
+    }
+    html.day-theme-active.theme-switching::after { background:radial-gradient(ellipse at 50% 100%,rgba(197,157,99,.16),transparent 58%); }
+    @keyframes page-theme-wash { 0% { opacity:0; } 26% { opacity:1; } 100% { opacity:0; } }
+    @media (prefers-reduced-motion:reduce) { html.theme-switching::after { animation:none !important; opacity:0 !important; will-change:auto; } }
 </style>
 </head>
 <body class="antialiased min-h-screen pb-0 relative app-screen-home">
@@ -1114,26 +1477,8 @@
         <!-- RIGHT PANE -->
         <div id="right-pane" class="relative pb-20">
             <section class="w-full max-w-md mx-auto px-4 mt-8 relative z-10 landscape:mt-4">
-                <!-- Header + Filter Button -->
-                <div class="flex justify-between items-center w-full mb-6">
-                    <div class="flex items-center gap-3 relative inline-flex">
-                        <div class="w-10 h-10 rounded-xl bg-[#12121a] border border-[#ff00ea]/50 flex items-center justify-center shadow-[0_0_20px_rgba(255,0,234,0.3)] relative overflow-hidden group">
-                            <div class="absolute inset-0 bg-[#ff00ea]/20 animate-pulse"></div>
-                            <i class="fa-solid fa-clock-rotate-left text-[#ff00ea] text-lg relative z-10  transition-transform duration-500"></i>
-                        </div>
-                        <h2 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-white to-gray-400 tracking-wide" style="text-shadow: 0 0 20px rgba(255,255,255,0.2);">Delay History</h2>
-                    </div>
-                </div>
-                
-                <!-- MAIN FILTER PANEL -->
+                <!-- Main delay filters -->
                 <div id="main-filter-panel" class="flex flex-col gap-2 delay-filter-panel delay-filter-panel--wide mb-2">
-                    <div class="delay-filter-head">
-                        <div class="flex items-center gap-2">
-                            <i class="fa-solid fa-filter text-[#00f3ff] text-[10px]"></i>
-                            <span class="delay-filter-title">Refine Delay History</span>
-                        </div>
-                        <button type="button" class="delay-filter-reset" onclick="window.resetMainDelayFilters()"><i class="fa-solid fa-rotate-left"></i> Reset</button>
-                    </div>
                     <div class="delay-filter-grid">
                         <label class="delay-filter-field">
                             <span class="delay-filter-label">Sort by</span>
@@ -1162,12 +1507,15 @@
                                 <!-- Auto-filled by JS -->
                             </select>
                         </label>
-                        <label class="delay-filter-field delay-filter-field--main-chapter">
-                            <span class="delay-filter-label">Chapter</span>
-                            <select id="main-filter-chapter" data-default="all" onchange="window.mainFilterState.chapter = this.value; window.renderMainTimeline();" class="delay-filter-select" disabled>
-                                <option value="all">All chapters</option>
-                            </select>
-                        </label>
+                        <div class="delay-filter-field delay-filter-field--main-chapter">
+                            <div class="delay-filter-chapter-control">
+                                <label for="main-filter-chapter" class="delay-filter-label">Chapter</label>
+                                <select id="main-filter-chapter" data-default="all" onchange="window.mainFilterState.chapter = this.value; window.renderMainTimeline();" class="delay-filter-select" disabled>
+                                    <option value="all">All chapters</option>
+                                </select>
+                            </div>
+                            <button type="button" class="delay-filter-reset" onclick="window.resetMainDelayFilters()"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Reset</button>
+                        </div>
                     </div>
                 </div>
 
@@ -1201,8 +1549,8 @@
             <label for="rd-summary" class="label app-nav-summary" data-app-screen="summary"><span class="app-nav-icon"><i class="fa-solid fa-book-open" aria-hidden="true"></i></span><span class="app-nav-label">SUMMARY</span></label>
             <input type="radio" id="rd-calendar" name="app-screen-nav" class="rd-4" data-app-screen="calendar" aria-label="Calendar">
             <label id="open-calendar-app" for="rd-calendar" class="label app-nav-calendar" data-app-screen="calendar"><span class="app-nav-icon"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i></span><span class="app-nav-label">CALLENDER</span></label>
-            <label class="theme-switch" aria-label="Day and night filter">
-                <input id="night-mode-checkbox" type="checkbox" class="theme-switch__checkbox" aria-label="Toggle the night filter">
+            <label class="theme-switch" aria-label="Day and night mode">
+                <input id="night-mode-checkbox" type="checkbox" class="theme-switch__checkbox" aria-label="Toggle day or night mode" checked>
                 <div class="theme-switch__container">
                     <div class="theme-switch__clouds"></div>
                     <div class="theme-switch__stars-container">
@@ -3625,16 +3973,16 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                         stage.setAttribute('role', 'dialog');
                         stage.setAttribute('aria-modal', 'true');
                         stage.setAttribute('aria-label', 'Download V2 browser page');
-                        stage.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;background:#080b12;color:#f8fafc';
+                        stage.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;background:var(--ui-page);color:var(--ui-text)';
                         const header = document.createElement('header');
-                        header.style.cssText = 'height:48px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 12px;background:#080b12;border-bottom:1px solid #334155;font:700 14px system-ui,sans-serif';
+                        header.style.cssText = 'height:48px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 12px;background:var(--ui-surface);border-bottom:1px solid var(--ui-border);font:700 14px system-ui,sans-serif';
                         const title = document.createElement('span');
                         title.textContent = "Ankit's Cloud · Download V2";
                         const close = document.createElement('button');
                         close.type = 'button';
                         close.setAttribute('aria-label', 'Close browser download page');
                         close.textContent = '×';
-                        close.style.cssText = 'width:36px;height:36px;border:1px solid #64748b;border-radius:50%;background:#172033;color:#fff;font-size:24px;line-height:1;touch-action:manipulation';
+                        close.style.cssText = 'width:36px;height:36px;border:1px solid var(--ui-border);border-radius:50%;background:var(--ui-surface-soft);color:var(--ui-text);font-size:24px;line-height:1;touch-action:manipulation';
                         const frame = document.createElement('iframe');
                         frame.title = 'Ankit’s Cloud download warning page';
                         frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-downloads allow-same-origin');
@@ -4821,7 +5169,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 overlay.id = 'hw-yt-variant-picker';
                 overlay.setAttribute('role', 'dialog');
                 overlay.setAttribute('aria-modal', 'true');
-                overlay.style.cssText = 'position:fixed;inset:0;z-index:2147482900;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.85);';
+                overlay.style.cssText = 'position:fixed;inset:0;z-index:2147482900;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--ui-overlay);backdrop-filter:blur(4px);';
 
                 const closePicker = (resume = true) => {
                     overlay.remove();
@@ -4884,19 +5232,20 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 if (controller) controller.pauseForVideo();
 
                 const overlay = document.createElement('div');
-                overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom));background:radial-gradient(ellipse at 50% 0%,rgba(30,64,175,.22),transparent 55%),rgba(2,6,23,.92);backdrop-filter:blur(14px);';
+                overlay.id = 'homework-youtube-player-modal';
+                overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom));background:radial-gradient(ellipse at 50% 0%,var(--ui-accent-soft),transparent 55%),var(--ui-overlay);backdrop-filter:blur(4px);';
                 overlay.setAttribute('role', 'dialog');
                 overlay.setAttribute('aria-modal', 'true');
                 overlay.setAttribute('aria-label', 'YouTube video player');
                 const panel = document.createElement('div');
-                panel.style.cssText = 'box-sizing:border-box;position:relative;width:min(94vw,620px);max-height:calc(100dvh - 20px);overflow:auto;overscroll-behavior:contain;padding:10px;border:1px solid rgba(148,163,184,.18);border-radius:22px;background:radial-gradient(ellipse at 12% 0%,rgba(30,64,175,.16),transparent 45%),linear-gradient(155deg,#111827,#070b12 72%);box-shadow:0 28px 90px rgba(0,0,0,.72);';
+                panel.style.cssText = 'box-sizing:border-box;position:relative;width:min(94vw,620px);max-height:calc(100dvh - 20px);overflow:auto;overscroll-behavior:contain;padding:10px;border:1px solid var(--ui-border);border-radius:22px;background:radial-gradient(ellipse at 12% 0%,var(--ui-accent-soft),transparent 45%),linear-gradient(155deg,var(--ui-surface-raised),var(--ui-page-soft) 72%);box-shadow:var(--ui-shadow);';
                 const videoTitle = (playButton && playButton.closest('.slide-wrapper') && playButton.closest('.slide-wrapper').querySelector('.slide-title')?.textContent.trim()) || rawTitle || '';
                 const closeButton = document.createElement('button');
                 closeButton.type = 'button';
                 closeButton.setAttribute('aria-label', 'Close video player');
                 closeButton.title = 'Close video player';
                 closeButton.textContent = '×';
-                closeButton.style.cssText = 'flex:0 0 38px;width:38px;height:38px;display:grid;place-items:center;border:1px solid rgba(248,113,113,.3);border-radius:50%;background:rgba(127,29,29,.22);color:#fecaca;font:500 25px/1 sans-serif;';
+                closeButton.style.cssText = 'flex:0 0 38px;width:38px;height:38px;display:grid;place-items:center;border:1px solid rgba(220,108,112,.45);border-radius:50%;background:var(--ui-surface-soft);color:#d96c72;font:500 25px/1 sans-serif;';
                 const playerHost = document.createElement('div');
                 playerHost.id = 'homework-youtube-player-' + Date.now();
                 const frameHeightLimit = Math.max(120, Math.floor(window.innerHeight * (hasVariantChoices ? 0.31 : 0.64)));
@@ -4924,7 +5273,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 startOverButton.type = 'button';
                 startOverButton.textContent = 'START OVER VIDEO';
                 startOverButton.setAttribute('aria-label', 'Start this video over');
-                startOverButton.style.cssText = 'display:none;position:relative;flex:0 0 auto;align-self:center;margin-left:auto;min-height:30px;padding:7px 8px;border:1px solid rgba(255,255,255,.72);border-radius:9px;background:linear-gradient(135deg,#0f172a,#1e293b);color:#fff;font:900 9px/1 sans-serif;letter-spacing:.03em;white-space:nowrap;box-shadow:0 0 12px rgba(103,232,249,.24),0 3px 12px #000c;touch-action:manipulation;';
+                startOverButton.style.cssText = 'display:none;position:relative;flex:0 0 auto;align-self:center;margin-left:auto;min-height:30px;padding:7px 8px;border:1px solid var(--ui-border);border-radius:9px;background:linear-gradient(135deg,var(--ui-surface-soft),var(--ui-surface-raised));color:var(--ui-text);font:900 9px/1 sans-serif;letter-spacing:.03em;white-space:nowrap;box-shadow:var(--glow-primary),0 3px 8px var(--ui-text-shadow);touch-action:manipulation;';
                 playerSurface.append(playerHost, handoffPreview);
                 const status = document.createElement('span');
                 status.textContent = 'STARTING VIDEO…';
@@ -4932,7 +5281,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 status.setAttribute('aria-live', 'polite');
                 status.style.cssText = 'position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;';
                 const currentVideoName = document.createElement('div');
-                currentVideoName.style.cssText = 'display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap;margin:6px 0 7px;padding:6px;border:1px solid rgba(148,163,184,.16);border-radius:12px;background:linear-gradient(105deg,rgba(30,41,59,.7),rgba(15,23,42,.4));';
+                currentVideoName.style.cssText = 'display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap;margin:6px 0 7px;padding:6px;border:1px solid var(--ui-border);border-radius:12px;background:linear-gradient(105deg,var(--ui-surface-raised),var(--ui-surface-soft));box-shadow:0 3px 9px var(--ui-text-shadow);';
                 const currentVideoThumb = document.createElement('img');
                 currentVideoThumb.src = `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`;
                 currentVideoThumb.alt = '';
@@ -4941,9 +5290,9 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 currentVideoDetails.style.cssText = 'display:flex;min-width:0;flex:1;flex-direction:column;gap:3px;';
                 const currentVideoCaption = document.createElement('span');
                 currentVideoCaption.textContent = 'NOW PLAYING';
-                currentVideoCaption.style.cssText = 'color:#7dd3fc;font:800 8px/1.1 sans-serif;letter-spacing:.14em;';
+                currentVideoCaption.style.cssText = 'color:var(--ui-accent);font:800 8px/1.1 sans-serif;letter-spacing:.14em;';
                 const currentVideoLabel = document.createElement('span');
-                currentVideoLabel.style.cssText = 'overflow:hidden;text-overflow:ellipsis;color:#f8fafc;font:800 12px/1.2 sans-serif;';
+                currentVideoLabel.style.cssText = 'overflow:hidden;text-overflow:ellipsis;color:var(--ui-text);font:800 12px/1.2 sans-serif;';
                 const variantName = activeId => {
                     const index = variantChoices.findIndex(item => item.videoId === activeId);
                     return variantChoices[index]?.label || (index >= 0 ? `Option ${index + 1}` : rawTitle || videoTitle || 'Video');
@@ -4957,19 +5306,19 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 openOnYouTube.target = '_blank';
                 openOnYouTube.rel = 'noopener noreferrer';
                 openOnYouTube.textContent = 'Open on YouTube';
-                openOnYouTube.style.cssText = 'display:none;margin:8px auto 0;text-align:center;color:#00f3ff;font:700 12px sans-serif;';
+                openOnYouTube.style.cssText = 'display:none;margin:8px auto 0;text-align:center;color:var(--ui-accent);font:700 12px sans-serif;';
                 closeButton.onclick = window.closeHomeworkYouTubePlayer;
                 overlay.onclick = event => { if (event.target === overlay) window.closeHomeworkYouTubePlayer(); };
                 const closeButtonWrap = document.createElement('div');
-                closeButtonWrap.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 6px;padding:0 0 6px;border-bottom:1px solid rgba(148,163,184,.14);';
+                closeButtonWrap.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 6px;padding:0 0 6px;border-bottom:1px solid var(--ui-border);';
                 const playerHeading = document.createElement('div');
                 playerHeading.style.cssText = 'min-width:0;display:flex;flex-direction:column;gap:3px;';
                 const playerEyebrow = document.createElement('span');
                 playerEyebrow.textContent = hasVariantChoices ? 'VIDEO VERSIONS' : 'NOW PLAYING';
-                playerEyebrow.style.cssText = 'color:#7dd3fc;font:800 9px/1.1 sans-serif;letter-spacing:.16em;';
+                playerEyebrow.style.cssText = 'color:var(--ui-accent);font:800 9px/1.1 sans-serif;letter-spacing:.16em;';
                 const playerGroupTitle = document.createElement('strong');
                 playerGroupTitle.textContent = rawTitle || videoTitle || 'Video';
-                playerGroupTitle.style.cssText = 'max-width:min(68vw,520px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f8fafc;font:800 15px/1.2 sans-serif;';
+                playerGroupTitle.style.cssText = 'max-width:min(68vw,520px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ui-text);font:800 15px/1.2 sans-serif;';
                 playerHeading.append(playerEyebrow, playerGroupTitle);
                 closeButtonWrap.append(playerHeading, closeButton);
                 const modal = {
@@ -5005,7 +5354,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 const autoplayRow = document.createElement('div');
                 autoplayRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:5px;width:100%;min-width:0;margin:0 2px 7px;flex-wrap:wrap;';
                 const autoplayGroup = document.createElement('div');
-                autoplayGroup.style.cssText = 'display:flex;align-items:center;gap:3px;flex:1 1 160px;min-width:0;padding:3px 5px;border:1px solid rgba(148,163,184,.24);border-radius:10px;background:rgba(15,23,42,.72);';
+                autoplayGroup.style.cssText = 'display:flex;align-items:center;gap:3px;flex:1 1 160px;min-width:0;padding:3px 5px;border:1px solid var(--ui-border);border-radius:10px;background:var(--ui-surface);box-shadow:var(--ui-inset);';
                 const autoplaySwitch = document.createElement('div');
                 autoplaySwitch.className = 'deadbolt-checkbox-box';
                 autoplaySwitch.setAttribute('title', 'AUTO-PLAY NEXT VIDEO');
@@ -5048,14 +5397,14 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 autoplayGroup.append(autoplaySwitch, autoplayLabel, status);
 
                 const mediaControls = document.createElement('div');
-                mediaControls.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:3px;flex:0 0 auto;padding:3px;border:1px solid rgba(148,163,184,.24);border-radius:10px;background:rgba(15,23,42,.72);';
+                mediaControls.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:3px;flex:0 0 auto;padding:3px;border:1px solid var(--ui-border);border-radius:10px;background:var(--ui-surface);box-shadow:var(--ui-inset);';
                 const createMediaControl = (label, glyph) => {
                     const button = document.createElement('button');
                     button.type = 'button';
                     button.setAttribute('aria-label', label);
                     button.title = label;
                     button.textContent = glyph;
-                    button.style.cssText = 'display:grid;place-items:center;flex:0 0 25px;width:25px;height:25px;padding:0;border:1px solid rgba(148,163,184,.2);border-radius:7px;background:rgba(30,41,59,.75);color:#e2e8f0;font:900 15px/1 sans-serif;touch-action:manipulation;';
+                    button.style.cssText = 'display:grid;place-items:center;flex:0 0 25px;width:25px;height:25px;padding:0;border:1px solid var(--ui-border);border-radius:7px;background:var(--ui-surface-raised);color:var(--ui-text);font:900 15px/1 sans-serif;touch-action:manipulation;';
                     return button;
                 };
                 const previousVideoButton = createMediaControl('Previous video', '‹');
@@ -5111,17 +5460,17 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 previousYouTubeButton.textContent = '‹';
                 previousYouTubeButton.setAttribute('aria-label', 'Previous video');
                 previousYouTubeButton.title = 'Previous video';
-                previousYouTubeButton.style.cssText = 'display:grid;place-items:center;flex:0 0 26px;width:26px;height:25px;padding:0;border:1px solid rgba(148,163,184,.28);border-radius:7px;background:rgba(15,23,42,.9);color:#e2e8f0;font:900 16px/1 sans-serif;touch-action:manipulation;';
+                previousYouTubeButton.style.cssText = 'display:grid;place-items:center;flex:0 0 26px;width:26px;height:25px;padding:0;border:1px solid var(--ui-border);border-radius:7px;background:var(--ui-surface-soft);color:var(--ui-text);font:900 16px/1 sans-serif;touch-action:manipulation;';
                 const nextYouTubeButton = document.createElement('button');
                 nextYouTubeButton.type = 'button';
                 nextYouTubeButton.textContent = '›';
                 nextYouTubeButton.setAttribute('aria-label', 'Next video');
                 nextYouTubeButton.title = 'Next video';
-                nextYouTubeButton.style.cssText = 'display:grid;place-items:center;flex:0 0 26px;width:26px;height:25px;padding:0;border:1px solid rgba(148,163,184,.28);border-radius:7px;background:rgba(15,23,42,.9);color:#e2e8f0;font:900 16px/1 sans-serif;touch-action:manipulation;';
+                nextYouTubeButton.style.cssText = 'display:grid;place-items:center;flex:0 0 26px;width:26px;height:25px;padding:0;border:1px solid var(--ui-border);border-radius:7px;background:var(--ui-surface-soft);color:var(--ui-text);font:900 16px/1 sans-serif;touch-action:manipulation;';
                 const cancelYouTubeOpen = document.createElement('button');
                 cancelYouTubeOpen.type = 'button';
                 cancelYouTubeOpen.textContent = 'CANCEL';
-                cancelYouTubeOpen.style.cssText = 'flex:0 0 auto;padding:6px 7px;border:1px solid rgba(148,163,184,.32);border-radius:8px;background:rgba(15,23,42,.8);color:#cbd5e1;font:900 7px/1 sans-serif;touch-action:manipulation;';
+                cancelYouTubeOpen.style.cssText = 'flex:0 0 auto;padding:6px 7px;border:1px solid var(--ui-border);border-radius:8px;background:var(--ui-surface-soft);color:var(--ui-text);font:900 7px/1 sans-serif;touch-action:manipulation;';
                 youtubeHandoffRow.append(youtubeBrandButton, openYouTubeNow, previousYouTubeButton, nextYouTubeButton, cancelYouTubeOpen);
                 let youtubeHandoffVideoId = '';
                 modal.youtubeHandoffActive = false;
@@ -5396,14 +5745,14 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
 
                 if (hasVariantChoices) {
                     const variantSection = document.createElement('section');
-                    variantSection.style.cssText = 'margin:0;padding:9px;border:1px solid rgba(148,163,184,.14);border-radius:15px;background:linear-gradient(140deg,rgba(30,41,59,.56),rgba(15,23,42,.35));';
+                    variantSection.style.cssText = 'margin:0;padding:9px;border:1px solid var(--ui-border);border-radius:15px;background:linear-gradient(140deg,var(--ui-surface-raised),var(--ui-surface-soft));box-shadow:0 3px 9px var(--ui-text-shadow);';
                     const variantSectionHeader = document.createElement('div');
                     variantSectionHeader.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 1px 8px;';
                     const variantHeading = document.createElement('span');
                     variantHeading.textContent = 'Other related videos';
-                    variantHeading.style.cssText = 'color:#f8fafc;font:800 12px/1.2 sans-serif;letter-spacing:-.01em;';
+                    variantHeading.style.cssText = 'color:var(--ui-text);font:800 12px/1.2 sans-serif;letter-spacing:-.01em;';
                     const variantCount = document.createElement('span');
-                    variantCount.style.cssText = 'color:#94a3b8;font:700 8px/1.2 sans-serif;text-align:right;';
+                    variantCount.style.cssText = 'color:var(--ui-muted);font:700 8px/1.2 sans-serif;text-align:right;';
                     variantSectionHeader.append(variantHeading, variantCount);
                     const variantStrip = document.createElement('div');
                     variantStrip.setAttribute('role', 'group');
@@ -5423,7 +5772,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                             const button = document.createElement('button');
                             button.type = 'button';
                             button.setAttribute('aria-label', `Switch to ${labelText}`);
-                            button.style.cssText = 'min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:4px;border:1px solid rgba(148,163,184,.15);border-radius:10px;background:linear-gradient(150deg,rgba(51,65,85,.72),rgba(15,23,42,.82));color:#f1f5f9;text-align:left;';
+                            button.style.cssText = 'min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:4px;border:1px solid var(--ui-border);border-radius:10px;background:linear-gradient(150deg,var(--ui-surface-raised),var(--ui-surface));color:var(--ui-text);text-align:left;';
                             const thumbnailFrame = document.createElement('span');
                             thumbnailFrame.style.cssText = 'position:relative;display:block;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:6px;background:#020617;';
                             const thumb = document.createElement('img');
@@ -5437,7 +5786,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                             thumbnailFrame.append(thumb, playMark);
                             const label = document.createElement('span');
                             label.textContent = labelText;
-                            label.style.cssText = 'display:-webkit-box;min-height:21px;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;word-break:break-word;color:#e2e8f0;font:750 8px/1.2 sans-serif;';
+                            label.style.cssText = 'display:-webkit-box;min-height:21px;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;word-break:break-word;color:var(--ui-text);font:750 8px/1.2 sans-serif;';
                             button.append(thumbnailFrame, label);
                             button.addEventListener('click', () => {
                                 if (modal.deferredVideoIds.has(item.videoId)) {
@@ -5619,7 +5968,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     window.homeworkChapterMeta = (window.homeworkChapterMeta || []).filter(meta => meta.subjectKey !== String(subjectName || '').normalize('NFKC').toLowerCase().replace(/[\s_-]/g, ''));
                     const metadataSubjectKey = String(subjectName || '').normalize('NFKC').toLowerCase().replace(/[\s_-]/g, '');
                     let validHomeworks = [];
-                    let customHomeworkButtonName = '';
+                    
 
                     for(let i = 1; i < data.length; i++) {
                         let row = data[i]; 
@@ -5630,7 +5979,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                         if(!rSubj) continue; // On/Off Switch: Blank hone par pura row ignore hoga
                         
                         if(String(rSubj).toLowerCase().includes(String(subjectName).toLowerCase()) || String(subjectName).toLowerCase().includes(String(rSubj).toLowerCase())) {
-                            if (subjectCell.custom && subjectCell.value && !customHomeworkButtonName) customHomeworkButtonName = subjectCell.value;
+                            
                             
                             let expRaw = row[11] ? row[11].trim() : ""; 
                             let uploadRaw = row[12] ? row[12].trim() : ""; // NAYA: Column M (Upload Date)
@@ -5708,13 +6057,6 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
 
                     let foundCount = validHomeworks.length;
                     let isMulti = foundCount > 1; 
-                    const homeworkButtonName = customHomeworkButtonName || 'Homework';
-                    const homeworkButtonLabel = document.getElementById(`bento-homework-label-${safeID}`);
-                    if (homeworkButtonLabel) {
-                        homeworkButtonLabel.textContent = homeworkButtonName;
-                        if (customHomeworkButtonName) homeworkButtonLabel.style.textTransform = 'none';
-                        else homeworkButtonLabel.style.removeProperty('text-transform');
-                    }
                     let html = '';
                     let hasHomeworkYouTube = false;
 
@@ -6386,13 +6728,6 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                         let lockIcon = hwBento.querySelector('.fa-lock');
                         if (foundCount > 0) {
                             hwBento.classList.remove('bento-widget-empty');
-                            hwBento.classList.add('bento-homework-notice');
-                            const homeworkLed = hwBento.querySelector('.bento-switch-light');
-                            if (homeworkLed && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
-                                homeworkLed.addEventListener('animationend', () => hwBento.classList.remove('bento-homework-notice'), { once:true });
-                            } else {
-                                hwBento.classList.remove('bento-homework-notice');
-                            }
                             if (lockIcon) lockIcon.remove();
                             hwBento.setAttribute('onclick', `switchBento('homework')`);
                             
@@ -6411,10 +6746,10 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                             
                         } else {
                             hwBento.classList.add('bento-widget-empty');
-                            hwBento.classList.remove('bento-homework-notice');
+
                             let lock = hwBento.querySelector('.fa-lock');
                             if (!lock) {
-                                hwBento.insertAdjacentHTML('afterbegin', `<i class="fa-solid fa-lock absolute top-[6px] right-[8px] text-gray-600 text-[10px] opacity-80 z-10"></i>`);
+                                hwBento.insertAdjacentHTML('afterbegin', `<i class="fa-solid fa-lock absolute top-[6px] right-[8px] text-gray-600 text-[10px] opacity-80 z-10" style="color:var(--ui-muted)"></i>`);
                             }
                             hwBento.setAttribute('onclick', `showHomeworkWarning()`);
                             
@@ -7012,41 +7347,22 @@ window.recoverInterruptedNotesSession = function() {
                         .content-pane-scroll { overflow-y: auto !important; -webkit-overflow-scrolling: touch !important; overscroll-behavior-y: contain !important; touch-action: pan-y !important; padding-bottom: 30px; }
                         .content-pane-scroll::-webkit-scrollbar { display: none; }
                         
-                        /* Wide rocker switches adapted from the supplied 3D switch. */
-                        .bento-widget { appearance:none; -webkit-tap-highlight-color:transparent; touch-action:manipulation; display:block; position:relative; width:100%; box-sizing:border-box; padding:4px; text-align:left; border:1px solid #050506; border-radius:0; background:#08080a; box-shadow:0 0 6px 1px rgba(0,0,0,.24),0 0 1px 2px #000,inset 0 2px 2px -2px #fff,inset 0 0 2px 6px #47434c,inset 0 0 2px 9px #050506; perspective:700px; overflow:visible; }
-                        .bento-widget-empty { opacity:.46; }
-                        .bento-switch-face { display:block; position:relative; width:100%; min-height:54px; box-sizing:border-box; border:1px solid #b10000; border-radius:0; background:linear-gradient(#980000 0%,#6f0000 30%,#6f0000 70%,#980000 100%); transform-origin:center center -8px; transform:translateZ(8px) rotateX(-25deg); transform-style:preserve-3d; transition:transform .3s cubic-bezier(1,0,1,1),box-shadow .3s cubic-bezier(1,0,1,1); }
-                        .bento-switch-face::before { content:""; position:absolute; top:0; left:0; width:100%; height:12px; background:linear-gradient(rgba(255,255,255,.8) 10%,rgba(255,255,255,.3) 30%,#650000 75%,#320000); transform-origin:top; transform:rotateX(-90deg); pointer-events:none; }
-                        .bento-switch-face::after { content:""; position:absolute; bottom:0; left:0; width:100%; height:12px; background:linear-gradient(#650000,#320000); transform-origin:top; transform:translateY(12px) rotateX(-90deg); box-shadow:0 8px 3px rgba(0,0,0,.72),0 12px 5px rgba(0,0,0,.3); pointer-events:none; }
-                        .bento-switch-light,.bento-switch-dots,.bento-switch-shine,.bento-switch-shadow { position:absolute; inset:0; width:100%; height:100%; border-radius:0; pointer-events:none; }
-                        .bento-switch-light { z-index:1; opacity:0; background:radial-gradient(#ffc97e,#ff1818 40%,transparent 70%); }
-                        .bento-switch-dots { z-index:1; opacity:.48; background:radial-gradient(transparent 30%,rgba(101,0,0,.7) 70%); background-size:10px 10px; }
-                        .bento-switch-shine { z-index:1; opacity:.3; background:linear-gradient(#fff,transparent 3%) 50% 50%/97% 97%,linear-gradient(rgba(255,255,255,.5),transparent 50%,transparent 80%,rgba(255,255,255,.5)) 50% 50%/97% 97%; background-repeat:no-repeat; transition:opacity .3s cubic-bezier(1,0,1,1); }
-                        .bento-switch-shadow { z-index:1; opacity:1; background:linear-gradient(transparent 70%,rgba(0,0,0,.8)); transition:opacity .3s cubic-bezier(1,0,1,1); }
-                        .bento-switch-characters { position:relative; z-index:5; display:flex; align-items:center; gap:10px; width:100%; min-height:54px; box-sizing:border-box; padding:4px 8px; transform:translateZ(4px); backface-visibility:hidden; opacity:1 !important; }
-                        .bento-switch-copy { filter:none !important; opacity:1 !important; }
-                        .bento-switch-copy > span:first-child { color:#fff !important; opacity:1 !important; text-shadow:0 1px 1px #000,0 0 2px #000; -webkit-text-stroke:.39px #000; }
-                        .bento-switch-copy > span:last-child { color:#fff !important; opacity:1 !important; text-shadow:0 1px 1px #000,0 0 2px #000; -webkit-text-stroke:.3px #000; }
-                        .bento-switch-characters .bento-count-tile { background:rgba(4,5,8,.88) !important; }
-                        .bento-switch-characters .bento-count-tile span,.bento-switch-characters .bento-count-tile i { opacity:1 !important; text-shadow:0 1px 1px #000,0 0 2px #000; -webkit-text-stroke:.3px #000; }
-                        .bento-count-tile { box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 2px 0 rgba(0,0,0,.65); }
-                        .bento-widget.active .bento-switch-face,.bento-widget:active .bento-switch-face { transform:translateZ(8px) rotateX(25deg); box-shadow:0 -6px 10px rgba(255,24,24,.42); }
-                        .bento-widget.active .bento-switch-light { animation:bento-switch-flicker .2s infinite .3s; }
-                        .bento-widget.active .bento-switch-shine { opacity:1; }
-                        .bento-widget.active .bento-switch-shadow { opacity:0; }
-                        .bento-widget:focus-visible { outline:2px solid var(--bento-accent,#94a3b8); outline-offset:3px; }
-                        @keyframes bento-switch-flicker { 0% { opacity:1; } 80% { opacity:.8; } 100% { opacity:1; } }
-                        @keyframes bento-ongoing-ring { 0%,100% { border-top-color:#fde047; border-right-color:#a16207; border-bottom-color:#713f12; border-left-color:#a16207; } 25% { border-top-color:#a16207; border-right-color:#fde047; border-bottom-color:#a16207; border-left-color:#713f12; } 50% { border-top-color:#713f12; border-right-color:#a16207; border-bottom-color:#fde047; border-left-color:#a16207; } 75% { border-top-color:#a16207; border-right-color:#713f12; border-bottom-color:#a16207; border-left-color:#fde047; } }
-                        .bento-ongoing-running { border-width:2px !important; animation:bento-ongoing-ring 1.6s steps(4,end) infinite; }
-                        @keyframes bento-ongoing-yellow-led { 0%,100% { opacity:0; } 45% { opacity:1; } }
-                        .bento-widget.bento-ongoing-notice .bento-switch-light { background:radial-gradient(#fef9c3,#facc15 40%,rgba(234,179,8,.55) 65%,transparent 78%); animation:bento-ongoing-yellow-led 500ms steps(2,end) 4 both !important; }
-                        @keyframes bento-homework-green-led { 0%,100% { opacity:0; } 45% { opacity:1; } }
-                        .bento-widget.bento-homework-notice .bento-switch-light { background:radial-gradient(#dcfce7,#22c55e 40%,rgba(34,197,94,.55) 65%,transparent 78%); animation:bento-homework-green-led 500ms steps(2,end) 4 both !important; }
-                        @keyframes bento-pane-enter { from { opacity:.65; transform:translateY(5px); } to { opacity:1; transform:translateY(0); } }
-                        .pane-enter { animation:bento-pane-enter 140ms ease-out both; }
-                        @media (prefers-reduced-motion: reduce) { .bento-ongoing-running { animation:none; border-color:#eab308 !important; } .bento-widget.bento-homework-notice .bento-switch-light,.pane-enter,.bento-widget.active .bento-switch-light { animation:none !important; } .bento-switch-face,.bento-switch-shine,.bento-switch-shadow { transition:none !important; } .bento-widget.active .bento-switch-light { opacity:.35; } }
-                        
-                        /* Keep one content pane visible at a time, without a page-turn effect. */
+                        /* Compact, subject-colored status tiles. */
+                         .bento-widget { appearance:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;position:relative;display:flex;align-items:center;gap:8px;width:100%;min-width:0;min-height:48px;box-sizing:border-box;padding:6px;text-align:left;border:1px solid var(--ui-border);border-left:3px solid var(--bento-accent);border-radius:12px;background:linear-gradient(145deg,var(--ui-surface-raised),var(--ui-surface));box-shadow:0 3px 9px rgba(2,8,20,.18),var(--ui-inset);transition:background-color .14s ease,border-color .14s ease,box-shadow .14s ease,transform .12s ease; }
+ .bento-widget-empty { opacity:.72; }
+ .bento-widget:active { transform:scale(.985); }
+ .bento-count-tile { display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;box-sizing:border-box;border:1px solid var(--ui-border);border-radius:9px;background:var(--ui-surface-soft);color:var(--bento-accent);font-size:13px;font-weight:900;line-height:1; }
+ .bento-count-tile i { color:var(--bento-accent);font-size:12px; }
+ .bento-tile-copy { display:flex;flex:1;min-width:0;flex-direction:column;gap:2px;overflow:hidden; }
+  .bento-homework-copy { padding-right:16px; }
+ .bento-tile-copy > span:first-child { overflow:hidden;color:var(--ui-text);font-size:10px;font-weight:900;line-height:1.1;letter-spacing:.055em;text-overflow:ellipsis;text-transform:uppercase;white-space:nowrap;text-shadow:0 1px 2px var(--ui-text-shadow); }
+ .bento-tile-copy > span:last-child { overflow:hidden;color:var(--ui-muted);font-size:8px;font-weight:750;line-height:1.1;letter-spacing:.045em;text-overflow:ellipsis;text-transform:uppercase;white-space:nowrap; }
+ .bento-widget.active { border-color:var(--bento-accent);box-shadow:0 4px 12px rgba(2,8,20,.22),var(--ui-inset); }
+ .bento-widget:focus-visible { outline:2px solid var(--bento-accent);outline-offset:2px; }
+ @keyframes bento-pane-enter { from { opacity:.72;transform:translateY(3px); } to { opacity:1;transform:translateY(0); } }
+ .pane-enter { animation:bento-pane-enter 140ms ease-out both; }
+ @media (prefers-reduced-motion:reduce) { .pane-enter { animation:none !important; } .bento-widget { transition:none !important; } }
+/* Keep one content pane visible at a time, without a page-turn effect. */
                         .content-pane-container { position: relative; width: 100%; min-height: 250px; }
                         .pane-wrapper { position: relative; width: 100%; min-height: 250px; }
                         .active-pane { display: flex !important; }
@@ -7806,16 +8122,16 @@ window.recoverInterruptedNotesSession = function() {
 
                 // ================= FULL PAGE OVERLAY & SCROLL FIX =================
                 let popHtml = `
-                <div id="subject-overview-popup" class="fixed inset-0 z-[10000] bg-[#030305]/98 backdrop-blur-2xl opacity-0 transition-opacity duration-300 pointer-events-auto flex flex-col" onclick="if(event.target === this) { closePopup(); }">
+                <div id="subject-overview-popup" class="fixed inset-0 z-[10000] bg-[#030305]/98 backdrop-blur-sm opacity-0 transition-opacity duration-300 pointer-events-auto flex flex-col" onclick="if(event.target === this) { closePopup(); }">
                     
                     <!-- Ambient Glow -->
-                    <div class="absolute top-0 left-1/2 transform -translate-x-1/2 w-[120%] h-48 blur-[80px] opacity-[0.15] pointer-events-none" style="background-color: ${theme.solid};"></div>
+                    <div class="absolute top-0 left-1/2 transform -translate-x-1/2 w-[120%] h-48 blur-[24px] opacity-[0.15] pointer-events-none" style="background-color: ${theme.solid};"></div>
 
                     <!-- STATIC TOP SECTION (Does Not Scroll) -->
                     <div class="w-full max-w-[400px] mx-auto px-4 pt-5 pb-2 relative z-20 shrink-0 bg-transparent">
                         
                         <!-- 1. Ultra-Compact Floating Header -->
-                        <div class="flex justify-between items-center mb-3 bg-[#12121a]/90 backdrop-blur-xl border border-gray-700/50 p-1.5 pl-3.5 rounded-full shadow-[0_5px_15px_rgba(0,0,0,0.5)]">
+                        <div class="flex justify-between items-center mb-3 bg-[#12121a]/90 backdrop-blur-sm border border-gray-700/50 p-1.5 pl-3.5 rounded-full shadow-[0_5px_15px_rgba(0,0,0,0.5)]">
                             <div class="flex items-center gap-2.5 cursor-pointer select-none" onclick="window.handleAdminTap('${subjectName}')">
                                 <div class="relative flex h-2 w-2">
                                   <span class="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75" style="background-color: ${theme.solid};"></span>
@@ -7836,71 +8152,24 @@ window.recoverInterruptedNotesSession = function() {
                         </div>
 
                         <!-- 2. Compact 2x2 Bento Grid -->
-                        <div class="grid grid-cols-2 gap-2.5">
+                        <div class="grid grid-cols-2 gap-2">
                             
                             <!-- Widget: Ongoing -->
-                            <button id="bento-ongoing-${safeID}" type="button" aria-pressed="false" style="--bento-accent:#eab308" onclick="switchBento('ongoing')" class="bento-widget ${ongoingChaps.length > 0 ? '' : 'bento-widget-empty'} group text-left w-full">
-                                <div class="bento-switch-face">
-                                    <div class="bento-switch-light"></div><div class="bento-switch-dots"></div><div class="bento-switch-shine"></div><div class="bento-switch-shadow"></div>
-                                    <div class="bento-switch-characters">
-                                        <div class="bento-count-tile ${ongoingChaps.length > 0 ? 'bento-ongoing-running' : ''} w-9 h-9 rounded-full flex items-center justify-center shrink-0 border ${ongoingChaps.length > 0 ? 'bg-yellow-500/10 border-yellow-500/30' : 'bg-gray-800/30 border-gray-700/50'}">
-                                            <span class="text-[16px] font-black leading-none ${ongoingChaps.length > 0 ? 'text-yellow-500' : 'text-gray-500'}">${ongoingChaps.length}</span>
-                                        </div>
-                                        <div class="bento-switch-copy min-w-0 flex flex-col overflow-hidden">
-                                            <span class="text-[10px] font-black uppercase tracking-wide ${ongoingChaps.length > 0 ? 'text-yellow-400' : 'text-gray-500'} truncate">Ongoing</span>
-                                            <span class="text-[7.5px] text-gray-500 uppercase tracking-wide font-bold mt-[2px] truncate">Active Chapter</span>
-                                        </div>
-                                    </div>
-                                </div>
+                            <button id="bento-ongoing-${safeID}" type="button" aria-pressed="false" style="--bento-accent:#d8ab4d" onclick="switchBento('ongoing')" class="bento-widget ${ongoingChaps.length ? '' : 'bento-widget-empty'}">
+                                <span class="bento-count-tile">${ongoingChaps.length}</span><span class="bento-tile-copy"><span>ONGOING</span><span>ACTIVE CHAPTER</span></span>
                             </button>
-
                             <!-- Widget: Delays -->
-                            <button id="bento-delays-${safeID}" type="button" aria-pressed="false" style="--bento-accent:#ef4444" onclick="switchBento('delays')" class="bento-widget group text-left w-full">
-                                <div class="bento-switch-face">
-                                    <div class="bento-switch-light"></div><div class="bento-switch-dots"></div><div class="bento-switch-shine"></div><div class="bento-switch-shadow"></div>
-                                    <div class="bento-switch-characters">
-                                        <div class="bento-count-tile w-9 h-9 rounded-full flex items-center justify-center shrink-0 border ${totalSubjDelay > 0 ? 'bg-red-500/10 border-red-500/30' : 'bg-gray-800/30 border-gray-700/50'}">
-                                            <span class="text-[16px] font-black leading-none ${totalSubjDelay > 0 ? 'text-red-500' : 'text-gray-500'}">${totalSubjDelay}</span>
-                                        </div>
-                                        <div class="bento-switch-copy min-w-0 flex flex-col overflow-hidden">
-                                            <span class="text-[10px] font-black uppercase tracking-wide ${totalSubjDelay > 0 ? 'text-red-400' : 'text-gray-500'} truncate">Delays</span>
-                                            <span class="text-[7.5px] text-gray-500 uppercase tracking-wide font-bold mt-[2px] truncate">Check Reasons</span>
-                                        </div>
-                                    </div>
-                                </div>
+                            <button id="bento-delays-${safeID}" type="button" aria-pressed="false" style="--bento-accent:#e9787d" onclick="switchBento('delays')" class="bento-widget">
+                                <span class="bento-count-tile">${totalSubjDelay}</span><span class="bento-tile-copy"><span>DELAYS</span><span>CHECK REASONS</span></span>
                             </button>
-
                             <!-- Widget: Completed -->
-                            <button id="bento-finished-${safeID}" type="button" aria-pressed="false" style="--bento-accent:#4ade80" onclick="switchBento('finished')" class="bento-widget group text-left w-full">
-                                <div class="bento-switch-face">
-                                    <div class="bento-switch-light"></div><div class="bento-switch-dots"></div><div class="bento-switch-shine"></div><div class="bento-switch-shadow"></div>
-                                    <div class="bento-switch-characters">
-                                        <div class="bento-count-tile w-9 h-9 rounded-full flex items-center justify-center shrink-0 border ${finishedChaps.length > 0 ? 'bg-[#4ade80]/10 border-[#4ade80]/30' : 'bg-gray-800/30 border-gray-700/50'}">
-                                            <span class="text-[16px] font-black leading-none ${finishedChaps.length > 0 ? 'text-[#4ade80]' : 'text-gray-500'}">${finishedChaps.length}</span>
-                                        </div>
-                                        <div class="bento-switch-copy min-w-0 flex flex-col overflow-hidden">
-                                            <span class="text-[10px] font-black uppercase tracking-wide ${finishedChaps.length > 0 ? 'text-[#4ade80]' : 'text-gray-500'} truncate">Ch. Finished</span>
-                                            <span class="text-[7.5px] text-gray-500 uppercase tracking-wide font-bold mt-[2px] truncate">View Ch. List</span>
-                                        </div>
-                                    </div>
-                                </div>
+                            <button id="bento-finished-${safeID}" type="button" aria-pressed="false" style="--bento-accent:#55c58d" onclick="switchBento('finished')" class="bento-widget">
+                                <span class="bento-count-tile">${finishedChaps.length}</span><span class="bento-tile-copy"><span>CH. FINISHED</span><span>VIEW CH. LIST</span></span>
                             </button>
-
                             <!-- Widget: Homework -->
-                            <button id="bento-homework-${safeID}" type="button" aria-pressed="false" style="--bento-accent:#a855f7" onclick="switchBento('homework')" class="bento-widget group text-left w-full">
-                                <i class="fa-solid fa-lock absolute top-[6px] right-[8px] text-gray-600 text-[10px] opacity-80 z-10"></i>
-                                <div class="bento-switch-face">
-                                    <div class="bento-switch-light"></div><div class="bento-switch-dots"></div><div class="bento-switch-shine"></div><div class="bento-switch-shadow"></div>
-                                    <div class="bento-switch-characters">
-                                        <div class="bento-count-tile w-9 h-9 rounded-full flex items-center justify-center shrink-0 border bg-purple-500/10 border-purple-500/30">
-                                            <i class="fa-solid fa-folder-open text-[13px] text-purple-500"></i>
-                                        </div>
-                                        <div class="bento-switch-copy min-w-0 flex flex-col">
-                                            <span id="bento-homework-label-${safeID}" class="text-[10px] font-black uppercase tracking-wide text-purple-400 whitespace-normal break-words leading-tight">Homework</span>
-                                            <span class="text-[7.5px] text-gray-500 uppercase tracking-wide font-bold mt-[2px] truncate">Explore Files</span>
-                                        </div>
-                                    </div>
-                                </div>
+                            <button id="bento-homework-${safeID}" type="button" aria-pressed="false" style="--bento-accent:#ad8bef" onclick="switchBento('homework')" class="bento-widget">
+                                <i class="fa-solid fa-lock absolute top-[6px] right-[8px] text-gray-600 text-[10px] opacity-80 z-10" style="color:var(--ui-muted)"></i>
+                                <span class="bento-count-tile"><i class="fa-solid fa-folder-open"></i></span><span class="bento-tile-copy bento-homework-copy"><span>HOMEWORK</span><span>EXPLORE FILES</span></span>
                             </button>
                         </div>
                     </div>
@@ -7920,13 +8189,6 @@ window.recoverInterruptedNotesSession = function() {
                 document.body.insertAdjacentHTML('beforeend', popHtml);
                 let popEl = document.getElementById('subject-overview-popup');
 
-                const ongoingBento = document.getElementById(`bento-ongoing-${safeID}`);
-                const ongoingLed = ongoingBento?.querySelector('.bento-switch-light');
-                if (ongoingChaps.length > 0 && ongoingBento && ongoingLed && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
-                    ongoingBento.classList.add('bento-ongoing-notice');
-                    ongoingLed.addEventListener('animationend', () => ongoingBento.classList.remove('bento-ongoing-notice'), { once:true });
-                }
-                
                 // NAYA: Background mein Live Cloud Sync start karna
                 window.fetchAndRenderHomework(subjectName, safeID);
                 
@@ -10736,10 +10998,29 @@ function renderMonths(year) {
     <script id="app-navigation-fallback">
     (() => {
         const nightToggle = document.getElementById('night-mode-checkbox');
-        const applyNightFilter = () => document.documentElement.classList.toggle('night-filter-active', Boolean(nightToggle?.checked));
+        const colorModeKey = 'index-page-color-mode-v1';
+        let savedColorMode = '';
+        try { savedColorMode = localStorage.getItem(colorModeKey) || ''; } catch (_) {}
         if (nightToggle) {
-            applyNightFilter();
-            nightToggle.addEventListener('change', applyNightFilter);
+            nightToggle.checked = savedColorMode === 'day' ? false : true;
+            const themeRoot = document.documentElement;
+            let themeTransitionTimer = 0;
+            const applyPageTheme = (animate = true) => {
+                const isDay = !nightToggle.checked;
+                if (animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                    themeRoot.classList.remove('theme-switching');
+                    void themeRoot.offsetWidth;
+                    themeRoot.classList.add('theme-switching');
+                    window.clearTimeout(themeTransitionTimer);
+                    themeTransitionTimer = window.setTimeout(() => themeRoot.classList.remove('theme-switching'), 520);
+                }
+                themeRoot.classList.toggle('day-theme-active', isDay);
+                document.body.classList.toggle('day-theme-active', isDay);
+                themeRoot.dataset.colorMode = isDay ? 'day' : 'night';
+                try { localStorage.setItem(colorModeKey, isDay ? 'day' : 'night'); } catch (_) {}
+            };
+            applyPageTheme(false);
+            nightToggle.addEventListener('change', () => applyPageTheme(true));
         }
 
         const nav = document.getElementById('module-shortcuts');
