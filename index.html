@@ -962,22 +962,22 @@
     #module-shortcuts.app-bottom-nav { position:fixed; left:50% !important; right:auto !important; top:auto !important; z-index:100; display:flex !important; width:min(580px,calc(100% - 20px)) !important; max-width:none !important; height:auto; align-items:center; justify-content:center; margin:0 !important; padding:0; transform:translateX(-50%) !important; background:transparent; pointer-events:auto !important; transition:opacity .2s ease; }
     #module-shortcuts.app-bottom-nav.pointer-events-none { pointer-events:none !important; }
     #module-shortcuts > .container { position:relative; display:flex; width:100%; height:auto; align-items:center; justify-content:center; flex-direction:column; margin:0 auto; background:transparent; pointer-events:auto !important; }
-    #module-shortcuts .wrap { --round:10px; --p-x:0px; --p-y:4px; --w-label:20%; --color-pure:#f8fafc; --color-primary:#111720; --color-secondary:#22d3ee; --muted:rgba(34,211,238,.14); display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); width:100%; height:64px; min-width:0; box-sizing:border-box; align-items:center; padding:var(--p-y) var(--p-x); position:relative; z-index:1; overflow:hidden; border:1px solid rgba(103,232,249,.2); border-radius:var(--round); background:var(--color-primary); box-shadow:0 7px 24px rgba(0,0,0,.4),inset 0 1px rgba(255,255,255,.05); isolation:isolate; touch-action:manipulation; pointer-events:auto !important; }
+    #module-shortcuts .wrap { --round:10px; --p-x:0px; --p-y:3px; --w-label:20%; --color-pure:#f8fafc; --color-primary:#111720; --color-secondary:#22d3ee; --muted:rgba(34,211,238,.14); display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); width:100%; height:50px; min-width:0; box-sizing:border-box; align-items:center; padding:var(--p-y) var(--p-x); position:relative; z-index:1; overflow:hidden; border:1px solid rgba(103,232,249,.2); border-radius:var(--round); background:var(--color-primary); box-shadow:0 7px 24px rgba(0,0,0,.4),inset 0 1px rgba(255,255,255,.05); isolation:isolate; touch-action:manipulation; pointer-events:auto !important; }
     #module-shortcuts .wrap input[type="radio"] { position:absolute; z-index:3; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); clip-path:inset(50%); white-space:nowrap; border:0; }
-    #module-shortcuts .label { display:flex; width:100%; min-width:0; height:100%; box-sizing:border-box; align-items:center; justify-content:center; flex-direction:column; gap:4px; position:relative; z-index:2; padding:7px 3px; color:#aeb9c9; background:transparent; font-size:clamp(8px,2.5vw,11px); font-weight:750; letter-spacing:.025em; text-decoration:none; text-transform:uppercase; cursor:pointer; outline:none; outline-offset:-6px; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; touch-action:manipulation; transition:color .25s ease; pointer-events:auto !important; }
+    #module-shortcuts .label { display:flex; width:100%; min-width:0; height:100%; box-sizing:border-box; align-items:center; justify-content:center; flex-direction:column; gap:2px; position:relative; z-index:2; padding:4px 2px; color:#aeb9c9; background:transparent; font-size:clamp(7.5px,2.2vw,10px); font-weight:750; letter-spacing:.025em; text-decoration:none; text-transform:uppercase; cursor:pointer; outline:none; outline-offset:-6px; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; touch-action:manipulation; transition:color .2s ease; pointer-events:auto !important; }
     #module-shortcuts .label span { display:-webkit-box; max-width:100%; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:1; text-overflow:ellipsis; white-space:nowrap; }
     #module-shortcuts .label[data-app-screen] { perspective:420px; transform-style:preserve-3d; }
-    #module-shortcuts .label .app-nav-icon { display:flex; width:100%; height:22px; flex:0 0 22px; align-items:center; justify-content:center; color:var(--color-secondary); font-size:17px; line-height:1; transform:translateZ(7px) rotateX(4deg); filter:drop-shadow(0 2px 1px rgba(0,0,0,.55)) drop-shadow(0 0 4px currentColor); transition:transform .25s ease,filter .25s ease; }
+    #module-shortcuts .label .app-nav-icon { display:flex; width:100%; height:17px; flex:0 0 17px; align-items:center; justify-content:center; color:var(--color-secondary); font-size:14.5px; line-height:1; transform:translateZ(7px) rotateX(4deg); filter:drop-shadow(0 2px 1px rgba(0,0,0,.55)) drop-shadow(0 0 4px currentColor); transition:transform .2s ease,filter .2s ease; }
     #module-shortcuts .app-nav-delays .app-nav-icon { color:#fb7185; }
     #module-shortcuts .app-nav-summary .app-nav-icon { color:#c4b5fd; }
     #module-shortcuts .app-nav-calendar .app-nav-icon { color:#a5b4fc; }
-    #module-shortcuts .app-nav-label { color:inherit; font-size:clamp(7px,2.1vw,9px); font-weight:850; line-height:1; letter-spacing:.045em; text-align:center; transform:translateZ(4px); text-shadow:0 1px 0 rgba(255,255,255,.12),0 2px 1px rgba(0,0,0,.85); transition:transform .25s ease,text-shadow .25s ease; }
+    #module-shortcuts .app-nav-label { color:inherit; font-size:clamp(6.8px,1.9vw,8.5px); font-weight:850; line-height:1; letter-spacing:.04em; text-align:center; transform:translateZ(4px); text-shadow:0 1px 0 rgba(255,255,255,.12),0 2px 1px rgba(0,0,0,.85); transition:transform .2s ease,text-shadow .2s ease; }
     #module-shortcuts .wrap input[type="radio"]:checked + label { color:var(--color-pure); }
     #module-shortcuts .wrap input[type="radio"]:checked + label .app-nav-icon { transform:translateZ(12px) rotateX(-7deg); filter:drop-shadow(0 3px 1px rgba(0,0,0,.65)) drop-shadow(0 0 7px currentColor); }
     #module-shortcuts .wrap input[type="radio"]:checked + label .app-nav-label { transform:translateZ(7px); text-shadow:0 1px 0 rgba(255,255,255,.2),0 2px 1px rgba(0,0,0,.9),0 0 7px currentColor; }
     #module-shortcuts .wrap input[type="radio"]:focus-visible + label { outline:2px solid #67e8f9; outline-offset:-3px; border-radius:8px; }
     #module-shortcuts .bar { display:flex; width:var(--w-label); height:100%; flex-shrink:0; align-items:center; justify-content:center; position:absolute; top:0; bottom:0; left:0; z-index:1; transform-origin:0 0 0; transition:transform .5s cubic-bezier(0.33,0.83,0.99,0.98); pointer-events:none; }
-    #module-shortcuts .bar::before, #module-shortcuts .bar::after { content:""; width:100%; height:4px; position:absolute; background:var(--color-secondary); }
+    #module-shortcuts .bar::before, #module-shortcuts .bar::after { content:""; width:100%; height:3px; position:absolute; background:var(--color-secondary); }
     #module-shortcuts .bar::before { top:0; border-radius:0 0 9999px 9999px; }
     #module-shortcuts .bar::after { bottom:0; border-radius:9999px 9999px 0 0; }
     #module-shortcuts .slidebar { width:var(--w-label); height:calc(100% - (var(--p-y) * 2)); position:absolute; top:var(--p-y); left:0; z-index:0; border:1px solid rgba(34,211,238,.14); border-radius:calc(var(--round) - var(--p-y)); background:var(--muted); transform-origin:0 0 0; transition:transform .5s cubic-bezier(0.33,0.83,0.99,0.98); pointer-events:none; }
@@ -985,7 +985,7 @@
     #rd-delays:checked ~ .bar, #rd-delays:checked ~ .slidebar { transform:translateX(100%) scaleX(1); }
     #rd-summary:checked ~ .bar, #rd-summary:checked ~ .slidebar { transform:translateX(200%) scaleX(1); }
     #rd-calendar:checked ~ .bar, #rd-calendar:checked ~ .slidebar { transform:translateX(300%) scaleX(1); }
-    #module-shortcuts .theme-switch { --toggle-size:clamp(8px,2.75vw,12px); display:flex; width:100%; min-width:0; height:100%; align-self:stretch; justify-self:stretch; box-sizing:border-box; flex-direction:row; align-items:center; justify-content:center; gap:0; padding:0; font-size:var(--toggle-size) !important; position:relative; z-index:2; cursor:pointer; }
+    #module-shortcuts .theme-switch { --toggle-size:clamp(7.2px,2.3vw,10px); display:flex; width:100%; min-width:0; height:100%; align-self:stretch; justify-self:stretch; box-sizing:border-box; flex-direction:row; align-items:center; justify-content:center; gap:0; padding:0; font-size:var(--toggle-size) !important; position:relative; z-index:2; cursor:pointer; }
     .theme-switch { --toggle-size:30px; --container-width:5.625em; --container-height:2.5em; --container-radius:6.25em; --container-light-bg:#6aaeb3; --container-night-bg:#2d3b4e; --circle-container-diameter:3.375em; --sun-moon-diameter:2.125em; --sun-bg:#f4c44e; --moon-bg:#e2e8f0; --spot-color:#7d899c; --circle-container-offset:calc((var(--circle-container-diameter) - var(--container-height)) / 2 * -1); --stars-color:#fff; --clouds-color:#F3FDFF; --back-clouds-color:#c2d8d2; --transition:.84s cubic-bezier(.2,.65,.3,1); --circle-transition:.88s cubic-bezier(.2,.65,.3,1); }
     .theme-switch,.theme-switch *,.theme-switch *::before,.theme-switch *::after { -webkit-box-sizing:border-box; box-sizing:border-box; margin:0; padding:0; font-size:var(--toggle-size); }
     #module-shortcuts .theme-switch .theme-switch__checkbox { display:none !important; }
@@ -1005,8 +1005,8 @@
     .theme-switch__checkbox:checked + .theme-switch__container .theme-switch__moon { transform:translate3d(0,0,0); }
     .theme-switch__checkbox:checked + .theme-switch__container .theme-switch__clouds { transform:translate3d(0,3.437em,0); }
     .theme-switch__checkbox:checked + .theme-switch__container .theme-switch__stars-container { transform:translate3d(0,0,0); }
-    @media (max-width:380px) { .summary-choice-grid { grid-template-columns:1fr; } #module-shortcuts > .container { width:100%; } #module-shortcuts .wrap { height:58px; } #module-shortcuts .app-nav-label { font-size:7px; letter-spacing:.015em; } }
-    #summary-view { position:fixed; inset:0 0 calc(76px + env(safe-area-inset-bottom)) 0; z-index:80; overflow:auto; padding:24px 18px; align-items:center; justify-content:center; background:radial-gradient(ellipse at 50% 38%,rgba(34,52,76,.23),transparent 58%),linear-gradient(180deg,#080b12,#05070b); }
+    @media (max-width:380px) { .summary-choice-grid { grid-template-columns:1fr; } #module-shortcuts > .container { width:100%; } #module-shortcuts .wrap { height:46px; } #module-shortcuts .app-nav-label { font-size:6.5px; letter-spacing:.015em; } }
+    #summary-view { position:fixed; inset:0 0 calc(62px + env(safe-area-inset-bottom)) 0; z-index:80; overflow:auto; padding:24px 18px; align-items:center; justify-content:center; background:radial-gradient(ellipse at 50% 38%,rgba(34,52,76,.23),transparent 58%),linear-gradient(180deg,#080b12,#05070b); }
     body.app-screen-summary #summary-view { display:flex; }
     .summary-choice-wrap { width:min(100%,520px); margin:auto; }
     .summary-choice-heading { margin:0 auto 22px; text-align:center; }
@@ -1028,14 +1028,22 @@
     body.app-screen-home { overflow-x:hidden; }
     @media (orientation:landscape) { html.app-screen-home, body.app-screen-home { height:auto !important; min-height:100dvh !important; overflow-x:hidden !important; overflow-y:auto !important; } }
     body.app-screen-home #app-layout { display:block !important; width:100%; height:auto !important; min-height:0; overflow:visible !important; }
-    body.app-screen-home #left-pane { display:block; width:100% !important; height:auto !important; overflow:visible !important; padding-bottom:96px; }
+    body.app-screen-home #left-pane { display:block; width:100% !important; height:auto !important; overflow:visible !important; padding-bottom:78px; }
     body.app-screen-home #right-pane { display:none !important; }
-    body.app-screen-home #summary-view, body.app-screen-delays #summary-view { display:none !important; }
-    html.app-screen-delays, html.app-screen-summary, body.app-screen-delays, body.app-screen-summary { height:100dvh; min-height:100dvh; overflow:hidden !important; }
-    body.app-screen-delays #app-layout, body.app-screen-summary #app-layout { display:block !important; width:100%; height:100dvh !important; min-height:0; overflow:hidden !important; }
-    body.app-screen-delays #left-pane, body.app-screen-summary #left-pane { display:none !important; }
-    body.app-screen-delays #right-pane { position:fixed !important; inset:0 0 calc(76px + env(safe-area-inset-bottom)) 0; z-index:80; display:flex !important; width:100% !important; height:auto !important; min-height:0; overflow:hidden !important; padding:10px 12px 0 !important; touch-action:auto; }
-    body.app-screen-summary #right-pane { display:none !important; }
+    body.app-screen-home #summary-view, body.app-screen-delays #summary-view, body.app-screen-calendar #summary-view { display:none !important; }
+    body.app-screen-home #calendar-view, body.app-screen-delays #calendar-view, body.app-screen-summary #calendar-view { display:none !important; }
+    html.app-screen-delays, html.app-screen-summary, html.app-screen-calendar, body.app-screen-delays, body.app-screen-summary, body.app-screen-calendar { height:100dvh; min-height:100dvh; overflow:hidden !important; }
+    body.app-screen-delays #app-layout, body.app-screen-summary #app-layout, body.app-screen-calendar #app-layout { display:block !important; width:100%; height:100dvh !important; min-height:0; overflow:hidden !important; }
+    body.app-screen-delays #left-pane, body.app-screen-summary #left-pane, body.app-screen-calendar #left-pane { display:none !important; }
+    body.app-screen-delays #right-pane { position:fixed !important; inset:0 0 calc(62px + env(safe-area-inset-bottom)) 0; z-index:80; display:flex !important; width:100% !important; height:auto !important; min-height:0; overflow:hidden !important; padding:10px 12px 0 !important; touch-action:auto; }
+    body.app-screen-summary #right-pane, body.app-screen-calendar #right-pane { display:none !important; }
+    body.app-screen-calendar #calendar-view { display:flex !important; position:fixed !important; inset:0 0 calc(62px + env(safe-area-inset-bottom)) 0 !important; z-index:80 !important; width:100% !important; height:auto !important; flex-direction:column !important; align-items:center !important; justify-content:flex-start !important; padding:12px 8px 18px !important; opacity:1 !important; pointer-events:auto !important; overflow-y:auto !important; overflow-x:hidden !important; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; transition:none !important; }
+    body.app-screen-calendar #calendar-view > #mini-tracker { margin-top:auto !important; flex-shrink:0; }
+    body.app-screen-calendar #calendar-view > #calendar-grid-container { margin-bottom:auto !important; flex-shrink:0; }
+    body.app-screen-calendar #calendar-view > #calendar-tabs-container { flex-shrink:0; }
+    body.app-screen-calendar #calendar-view #mini-tracker,
+    body.app-screen-calendar #calendar-view #calendar-tabs-container,
+    body.app-screen-calendar #calendar-view #calendar-grid-container { transform:none !important; opacity:1 !important; transition:none !important; }
     body.app-screen-delays #right-pane > section { display:flex; width:100%; max-width:none; height:100%; min-height:0; flex-direction:column; margin:0 !important; padding:0 0 8px; }
     body.app-screen-delays #main-filter-panel { display:block !important; flex:0 0 auto; margin:0 0 8px !important; padding:8px; }
     body.app-screen-delays #main-filter-panel .delay-filter-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; }
@@ -1047,7 +1055,6 @@
     body.app-screen-delays #timeline-container { position:relative; flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:2px 3px 16px 32px; scrollbar-width:thin; }
     body.app-screen-delays #timeline-container > .timeline-line { display:block !important; visibility:visible !important; opacity:.88 !important; position:absolute; left:13px; top:12px; bottom:auto !important; width:3px; height:calc(100% - 28px); border-radius:999px; background:linear-gradient(to bottom,rgba(34,211,238,.92),rgba(168,85,247,.88) 52%,rgba(236,72,153,.88)); box-shadow:0 0 8px rgba(34,211,238,.3); z-index:0; pointer-events:none; }
     body:not(.app-screen-home) #homepage-account-logout { display:none !important; }
-    body.app-screen-home:has(#calendar-view:not(.hidden)) #homepage-account-logout { display:none !important; }
     @media (max-width:380px) { .summary-choice-grid { grid-template-columns:1fr; } #module-shortcuts.app-bottom-nav { gap:3px !important; width:calc(100% - 12px) !important; } #module-shortcuts .module-shortcut-label { font-size:7px; letter-spacing:.015em; } }
     @media (orientation:landscape) { body.app-screen-home #app-layout { display:block !important; } body.app-screen-home #left-pane { width:100% !important; height:auto !important; overflow:visible !important; } }
 
@@ -1288,9 +1295,10 @@
     html:not(.day-theme-active) .subject-node.today-delay-alert .subject-display, html.day-theme-active .subject-node.today-delay-alert .subject-display { box-shadow:inset 0 0 12px rgba(220,70,76,.16),0 0 0 2px rgba(220,70,76,.62) !important; }
 
     /* Calendar and modal layers share the same surface and readable text treatment. */
-    html:not(.day-theme-active) #calendar-view, html:not(.day-theme-active) #chapter-info-popup, html:not(.day-theme-active) #history-menu-popup,
+    html:not(.day-theme-active) #calendar-view { background:radial-gradient(ellipse at 50% 36%,var(--ui-accent-soft),transparent 58%),var(--ui-page) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
+    html:not(.day-theme-active) #chapter-info-popup, html:not(.day-theme-active) #history-menu-popup,
     html:not(.day-theme-active) #student-events-modal, html:not(.day-theme-active) #summary-read-modal, html:not(.day-theme-active) #name-prompt-modal,
-    html:not(.day-theme-active) #hw-warn-modal, html:not(.day-theme-active) #popup-overlay, html.day-theme-active #calendar-view,
+    html:not(.day-theme-active) #hw-warn-modal, html:not(.day-theme-active) #popup-overlay,
     html.day-theme-active #chapter-info-popup, html.day-theme-active #history-menu-popup, html.day-theme-active #student-events-modal,
     html.day-theme-active #summary-read-modal, html.day-theme-active #name-prompt-modal, html.day-theme-active #hw-warn-modal, html.day-theme-active #popup-overlay {
         background-color:var(--ui-overlay,rgba(7,11,17,.84)) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
@@ -1860,11 +1868,11 @@
     </div>
 </nav>
 
-    <!-- 2. Hidden Calendar View Container -->
-    <section id="calendar-view" data-ui-overlay class="fixed inset-0 w-full h-full flex flex-col items-center justify-center px-2 opacity-0 pointer-events-none transition-opacity duration-500 hidden overflow-y-auto py-4" style="z-index: 200; background-color: rgba(5,5,5,0.85); backdrop-filter: blur(3px);">
+    <!-- 2. Calendar Screen Tab -->
+    <section id="calendar-view" aria-hidden="true" class="w-full flex flex-col items-center justify-start px-2 hidden overflow-y-auto py-3">
         
         <!-- NAYA STEP 5: Compact Mini Tracker -->
-        <div class="glass-badge px-3 py-2 rounded-2xl border border-brand-primary mb-2 transform -translate-y-10 opacity-0 transition-all duration-700 shadow-[0_0_15px_rgba(0,243,255,0.3)] flex flex-col items-center justify-center gap-1 w-full max-w-sm" id="mini-tracker">
+        <div class="glass-badge px-3 py-2 rounded-2xl border border-brand-primary mb-2 shadow-[0_0_15px_rgba(0,243,255,0.3)] flex flex-col items-center justify-center gap-1 w-full max-w-sm" id="mini-tracker">
             <div class="flex items-center justify-center gap-2 w-full">
                 <span class="text-[10px] font-semibold text-gray-300 uppercase tracking-widest">Total Delay:</span>
                 <span class="text-xl font-black text-white" style="text-shadow: 0 0 10px rgba(0,243,255,0.8);" id="mini-total-val">0</span>
@@ -1877,7 +1885,7 @@
         </div>
 
         <!-- Tab System: Years & Months -->
-        <div class="glass-panel w-full max-w-sm rounded-2xl p-2 sm:p-4 mb-2 flex flex-col gap-1.5 transform translate-y-10 opacity-0 transition-all duration-700 border-t-2 border-gray-800" id="calendar-tabs-container" style="background: linear-gradient(145deg, rgba(20,20,30,0.8) 0%, rgba(10,10,15,0.9) 100%);">
+        <div class="glass-panel w-full max-w-sm rounded-2xl p-2 sm:p-4 mb-2 flex flex-col gap-1.5 border-t-2 border-gray-800" id="calendar-tabs-container" style="background: linear-gradient(145deg, rgba(20,20,30,0.8) 0%, rgba(10,10,15,0.9) 100%);">
             <div class="flex justify-center" id="year-tabs">
                 <div class="bg-gray-900/90 p-1 rounded-full flex gap-1 border border-gray-700/50 shadow-inner">
                     <button class="year-btn active-year px-5 py-1 rounded-full text-brand-primary font-bold bg-gray-800 shadow-[0_0_10px_rgba(0,243,255,0.2)] transition-all text-[11px] tracking-wide" data-year="2026">2026</button>
@@ -1888,7 +1896,7 @@
         </div>
 
         <!-- Calendar Grid (Super Compact) -->
-        <div class="glass-panel w-full max-w-sm rounded-2xl p-3 sm:p-5 mb-2 transform translate-y-10 opacity-0 transition-all duration-700 border-t-2 border-gray-800" id="calendar-grid-container" style="background: linear-gradient(145deg, rgba(20,20,30,0.8) 0%, rgba(10,10,15,0.9) 100%);">
+        <div class="glass-panel w-full max-w-sm rounded-2xl p-3 sm:p-5 mb-2 border-t-2 border-gray-800" id="calendar-grid-container" style="background: linear-gradient(145deg, rgba(20,20,30,0.8) 0%, rgba(10,10,15,0.9) 100%);">
             <div class="grid grid-cols-7 gap-1 mb-2 text-center text-[8px] sm:text-[9px] font-black text-brand-primary/70 tracking-widest uppercase">
                 <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
             </div>
@@ -1948,13 +1956,6 @@
                 </div>
 
             </div>
-        <!-- NAYA TABAHI CLOSE BUTTON -->
-        <div class="w-full max-w-sm flex justify-center px-4 mt-2 mb-4">
-            <button id="close-calendar-view" class="group relative px-8 py-3 rounded-full bg-[#0a0a0f]/90 border border-red-500/50 text-red-400 font-black tracking-widest text-[10px] uppercase overflow-hidden transition-all duration-300   transform translate-y-10 opacity-0">
-                <div class="absolute inset-0 bg-gradient-to-r from-red-600/20 to-transparent opacity-0  transition-opacity duration-300"></div>
-                <i class="fa-solid fa-power-off mr-2 text-[12px] "></i>CLOSE CALENDAR
-            </button>
-        </div>
     </section>
         <!-- ================= CALENDAR FEATURE END ================= -->
 
@@ -9344,54 +9345,31 @@ window.recoverInterruptedNotesSession = function() {
                 setTimeout(drawWings, 300);
             });
 
-            // ================= DIRECT SUMMARY / CALENDAR SHORTCUTS =================
+            // ================= DIRECT SUMMARY / CALENDAR SCREEN TABS =================
             const moduleShortcuts = document.getElementById('module-shortcuts');
-            const openCalendarApp = document.getElementById('open-calendar-app');
-            const connectionArea = document.getElementById('connection-area');
             const summaryView = document.getElementById('summary-view');
             const calendarView = document.getElementById('calendar-view');
-            const calendarTabs = document.getElementById('calendar-tabs-container');
-            const calendarGridBox = document.getElementById('calendar-grid-container');
-            const miniTracker = document.getElementById('mini-tracker');
-            const closeCalendarViewBtn = document.getElementById('close-calendar-view');
             const appNavInputs = [...moduleShortcuts.querySelectorAll('input[data-app-screen]')];
             const appNavButtons = [...moduleShortcuts.querySelectorAll('label[data-app-screen]')];
-            const showCalendar = () => {
-                if (!calendarView.classList.contains('hidden')) return;
-                const calendarInput = appNavInputs.find(input => input.dataset.appScreen === 'calendar');
-                if (calendarInput) calendarInput.checked = true;
-                appNavButtons.forEach(button => button.removeAttribute('aria-current'));
-                openCalendarApp.setAttribute('aria-current', 'page');
-                document.body.classList.add('overflow-hidden');
-                moduleShortcuts.classList.add('opacity-0', 'pointer-events-none');
-                connectionArea.classList.add('minimize-up');
-                calendarView.classList.remove('hidden');
-                setTimeout(() => {
-                    calendarView.classList.remove('opacity-0', 'pointer-events-none');
-                    window.SceneActivity?.scheduleRefresh();
-                    setTimeout(() => miniTracker.classList.remove('-translate-y-10', 'opacity-0'), 50);
-                    setTimeout(() => calendarTabs.classList.remove('translate-y-10', 'opacity-0'), 150);
-                    setTimeout(() => calendarGridBox.classList.remove('translate-y-10', 'opacity-0'), 250);
-                    setTimeout(() => closeCalendarViewBtn.classList.remove('translate-y-10', 'opacity-0'), 350);
-                }, 50);
-            };
             const setAppScreen = screen => {
-                const allowed = ['home', 'delays', 'summary'];
+                const allowed = ['home', 'delays', 'summary', 'calendar'];
                 const active = allowed.includes(screen) ? screen : 'home';
-                document.body.classList.remove('app-screen-home', 'app-screen-delays', 'app-screen-summary');
-                document.documentElement.classList.remove('app-screen-home', 'app-screen-delays', 'app-screen-summary');
+                document.body.classList.remove('app-screen-home', 'app-screen-delays', 'app-screen-summary', 'app-screen-calendar');
+                document.documentElement.classList.remove('app-screen-home', 'app-screen-delays', 'app-screen-summary', 'app-screen-calendar');
                 document.body.classList.add('app-screen-' + active);
                 document.documentElement.classList.add('app-screen-' + active);
                 summaryView.classList.toggle('hidden', active !== 'summary');
                 summaryView.setAttribute('aria-hidden', String(active !== 'summary'));
+                calendarView.classList.toggle('hidden', active !== 'calendar');
+                calendarView.setAttribute('aria-hidden', String(active !== 'calendar'));
                 const activeNavInput = appNavInputs.find(input => input.dataset.appScreen === active);
                 if (activeNavInput) activeNavInput.checked = true;
                 appNavButtons.forEach(button => {
                     if (button.dataset.appScreen === active) button.setAttribute('aria-current', 'page');
                     else button.removeAttribute('aria-current');
                 });
-                openCalendarApp.removeAttribute('aria-current');
                 moduleShortcuts.classList.remove('opacity-0', 'pointer-events-none');
+                window.SceneActivity?.scheduleRefresh();
                 if (active === 'home') {
                     requestAnimationFrame(() => {
                         window.scrollTo({ top: 0, behavior: 'auto' });
@@ -9404,47 +9382,23 @@ window.recoverInterruptedNotesSession = function() {
                         window.updateMainTimelineRod?.();
                         requestAnimationFrame(() => window.updateMainTimelineRod?.());
                     });
+                } else if (active === 'calendar') {
+                    requestAnimationFrame(() => { calendarView.scrollTop = 0; });
                 }
             };
             appNavInputs.forEach(input => input.addEventListener('change', () => {
-                if (!input.checked) return;
-                if (input.dataset.appScreen === 'calendar') showCalendar();
-                else setAppScreen(input.dataset.appScreen);
+                if (input.checked) setAppScreen(input.dataset.appScreen);
             }));
             appNavButtons.forEach(label => label.addEventListener('click', event => {
                 event.preventDefault();
                 const screen = label.dataset.appScreen;
                 const input = document.getElementById(label.htmlFor);
                 if (input) input.checked = true;
-                if (screen === 'calendar') showCalendar();
-                else setAppScreen(screen);
+                setAppScreen(screen);
             }));
             moduleShortcuts.dataset.navigationBound = 'true';
             window.setIndexAppScreen = setAppScreen;
             setAppScreen('home');
-
-            connectionArea.classList.add('view-transition');
-            connectionArea.addEventListener('transitionend', event => {
-                if (event.target !== connectionArea || event.propertyName !== 'transform' || connectionArea.classList.contains('minimize-up')) return;
-                requestAnimationFrame(() => requestAnimationFrame(drawWings));
-            });
-
-            closeCalendarViewBtn.addEventListener('click', () => {
-                document.body.classList.remove('overflow-hidden');
-                miniTracker.classList.add('-translate-y-10', 'opacity-0');
-                calendarTabs.classList.add('translate-y-10', 'opacity-0');
-                calendarGridBox.classList.add('translate-y-10', 'opacity-0');
-                closeCalendarViewBtn.classList.add('translate-y-10', 'opacity-0');
-                calendarView.classList.add('opacity-0', 'pointer-events-none');
-                setTimeout(() => {
-                    calendarView.classList.add('hidden');
-                    connectionArea.classList.remove('minimize-up');
-                    setAppScreen('home');
-                    window.SceneActivity?.scheduleRefresh();
-                    requestAnimationFrame(() => requestAnimationFrame(drawWings));
-                    setTimeout(() => requestAnimationFrame(drawWings), 850);
-                }, 500);
-            });
             // ================= DIRECT SHORTCUTS END =================
 
            // ================= NAYA STEP 4 & 5: TABS + CALENDAR ENGINE (WITH TIME MACHINE) =================
@@ -10013,10 +9967,9 @@ function renderMonths(year) {
 
             // Main Info Card (Pop-up) dikhane ka function
             window.showDateDetail = function(dateString, dayData, syllabusItems) {
-                document.getElementById('mini-tracker').classList.add('blur-sm', 'opacity-40', 'pointer-events-none', 'transition-all', 'duration-300');
-                document.getElementById('calendar-tabs-container').classList.add('blur-sm', 'opacity-40', 'pointer-events-none', 'transition-all', 'duration-300');
-                document.getElementById('calendar-grid-container').classList.add('blur-sm', 'opacity-40', 'pointer-events-none', 'transition-all', 'duration-300');
-                document.getElementById('close-calendar-view').classList.add('opacity-0', 'pointer-events-none');
+                document.getElementById('mini-tracker')?.classList.add('blur-sm', 'opacity-40', 'pointer-events-none', 'transition-all', 'duration-300');
+                document.getElementById('calendar-tabs-container')?.classList.add('blur-sm', 'opacity-40', 'pointer-events-none', 'transition-all', 'duration-300');
+                document.getElementById('calendar-grid-container')?.classList.add('blur-sm', 'opacity-40', 'pointer-events-none', 'transition-all', 'duration-300');
 
                 currentZoom = 1.0;
                 if (typeof window.updateFontUI === 'function') window.updateFontUI();
@@ -10314,10 +10267,9 @@ function renderMonths(year) {
                 popupBox.classList.add('scale-90', 'opacity-0');
                 
                 // NAYA: Blur & Dim wapas hatana
-                document.getElementById('mini-tracker').classList.remove('blur-sm', 'opacity-40', 'pointer-events-none');
-                document.getElementById('calendar-tabs-container').classList.remove('blur-sm', 'opacity-40', 'pointer-events-none');
-                document.getElementById('calendar-grid-container').classList.remove('blur-sm', 'opacity-40', 'pointer-events-none');
-                document.getElementById('close-calendar-view').classList.remove('opacity-0', 'pointer-events-none');
+                document.getElementById('mini-tracker')?.classList.remove('blur-sm', 'opacity-40', 'pointer-events-none');
+                document.getElementById('calendar-tabs-container')?.classList.remove('blur-sm', 'opacity-40', 'pointer-events-none');
+                document.getElementById('calendar-grid-container')?.classList.remove('blur-sm', 'opacity-40', 'pointer-events-none');
                 
                 popupBox.classList.add('hidden');
             });
@@ -11505,22 +11457,20 @@ function renderMonths(year) {
         const labels = [...nav.querySelectorAll('label[data-app-screen]')];
         const summaryView = document.getElementById('summary-view');
         const calendarView = document.getElementById('calendar-view');
-        const calendarLabel = document.getElementById('open-calendar-app');
-        const connectionArea = document.getElementById('connection-area');
-        const miniTracker = document.getElementById('mini-tracker');
-        const calendarTabs = document.getElementById('calendar-tabs-container');
-        const calendarGrid = document.getElementById('calendar-grid-container');
-        const closeCalendar = document.getElementById('close-calendar-view');
 
         const setScreen = screen => {
-            const active = ['home', 'delays', 'summary'].includes(screen) ? screen : 'home';
-            document.body.classList.remove('app-screen-home', 'app-screen-delays', 'app-screen-summary');
-            document.documentElement.classList.remove('app-screen-home', 'app-screen-delays', 'app-screen-summary');
+            const active = ['home', 'delays', 'summary', 'calendar'].includes(screen) ? screen : 'home';
+            document.body.classList.remove('app-screen-home', 'app-screen-delays', 'app-screen-summary', 'app-screen-calendar');
+            document.documentElement.classList.remove('app-screen-home', 'app-screen-delays', 'app-screen-summary', 'app-screen-calendar');
             document.body.classList.add(`app-screen-${active}`);
             document.documentElement.classList.add(`app-screen-${active}`);
             if (summaryView) {
                 summaryView.classList.toggle('hidden', active !== 'summary');
                 summaryView.setAttribute('aria-hidden', String(active !== 'summary'));
+            }
+            if (calendarView) {
+                calendarView.classList.toggle('hidden', active !== 'calendar');
+                calendarView.setAttribute('aria-hidden', String(active !== 'calendar'));
             }
             inputs.forEach(input => { input.checked = input.dataset.appScreen === active; });
             labels.forEach(label => {
@@ -11528,6 +11478,7 @@ function renderMonths(year) {
                 else label.removeAttribute('aria-current');
             });
             nav.classList.remove('opacity-0', 'pointer-events-none');
+            window.SceneActivity?.scheduleRefresh();
             if (active === 'home') {
                 requestAnimationFrame(() => {
                     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -11540,54 +11491,20 @@ function renderMonths(year) {
                     window.updateMainTimelineRod?.();
                     requestAnimationFrame(() => window.updateMainTimelineRod?.());
                 });
+            } else if (active === 'calendar' && calendarView) {
+                requestAnimationFrame(() => { calendarView.scrollTop = 0; });
             }
         };
 
-        const showCalendar = () => {
-            if (!calendarView || !calendarView.classList.contains('hidden')) return;
-            inputs.forEach(input => { input.checked = input.dataset.appScreen === 'calendar'; });
-            labels.forEach(label => label.removeAttribute('aria-current'));
-            calendarLabel?.setAttribute('aria-current', 'page');
-            document.body.classList.add('overflow-hidden');
-            nav.classList.add('opacity-0', 'pointer-events-none');
-            connectionArea?.classList.add('minimize-up');
-            calendarView.classList.remove('hidden');
-            setTimeout(() => {
-                calendarView.classList.remove('opacity-0', 'pointer-events-none');
-                window.SceneActivity?.scheduleRefresh();
-                setTimeout(() => miniTracker?.classList.remove('-translate-y-10', 'opacity-0'), 50);
-                setTimeout(() => calendarTabs?.classList.remove('translate-y-10', 'opacity-0'), 150);
-                setTimeout(() => calendarGrid?.classList.remove('translate-y-10', 'opacity-0'), 250);
-                setTimeout(() => closeCalendar?.classList.remove('translate-y-10', 'opacity-0'), 350);
-            }, 50);
-        };
-
-        const hideCalendar = () => {
-            document.body.classList.remove('overflow-hidden');
-            miniTracker?.classList.add('-translate-y-10', 'opacity-0');
-            calendarTabs?.classList.add('translate-y-10', 'opacity-0');
-            calendarGrid?.classList.add('translate-y-10', 'opacity-0');
-            closeCalendar?.classList.add('translate-y-10', 'opacity-0');
-            calendarView?.classList.add('opacity-0', 'pointer-events-none');
-            setTimeout(() => {
-                calendarView?.classList.add('hidden');
-                connectionArea?.classList.remove('minimize-up');
-                setScreen('home');
-                window.SceneActivity?.scheduleRefresh();
-                window.drawWings?.();
-            }, 500);
-        };
-
         inputs.forEach(input => input.addEventListener('change', () => {
-            if (input.checked) input.dataset.appScreen === 'calendar' ? showCalendar() : setScreen(input.dataset.appScreen);
+            if (input.checked) setScreen(input.dataset.appScreen);
         }));
         labels.forEach(label => label.addEventListener('click', event => {
             event.preventDefault();
             const screen = label.dataset.appScreen;
             inputs.forEach(input => { input.checked = input.dataset.appScreen === screen; });
-            screen === 'calendar' ? showCalendar() : setScreen(screen);
+            setScreen(screen);
         }));
-        closeCalendar?.addEventListener('click', hideCalendar);
         nav.dataset.navigationBound = 'true';
         window.setIndexAppScreen = setScreen;
         setScreen('home');
