@@ -1015,17 +1015,17 @@
     .theme-switch { --toggle-size:30px; --container-width:5.625em; --container-height:2.5em; --container-radius:6.25em; --container-light-bg:#6aaeb3; --container-night-bg:#2d3b4e; --circle-container-diameter:3.375em; --sun-moon-diameter:2.125em; --sun-bg:#f4c44e; --moon-bg:#e2e8f0; --spot-color:#7d899c; --circle-container-offset:calc((var(--circle-container-diameter) - var(--container-height)) / 2 * -1); --stars-color:#fff; --clouds-color:#F3FDFF; --back-clouds-color:#c2d8d2; --transition:.84s cubic-bezier(.2,.65,.3,1); --circle-transition:.88s cubic-bezier(.2,.65,.3,1); }
     .theme-switch,.theme-switch *,.theme-switch *::before,.theme-switch *::after { -webkit-box-sizing:border-box; box-sizing:border-box; margin:0; padding:0; font-size:var(--toggle-size); }
     #module-shortcuts .theme-switch .theme-switch__checkbox { display:none !important; }
-    .theme-switch__container { width:var(--container-width); height:var(--container-height); position:relative; overflow:hidden; border-radius:var(--container-radius); background-color:var(--container-light-bg); cursor:pointer; border:1px solid rgba(15,23,42,.18); box-shadow:0 .062em .187em rgba(15,23,42,.18); transition:background-color var(--transition),box-shadow var(--transition); }
+    .theme-switch__container { width:var(--container-width); height:var(--container-height); position:relative; overflow:hidden; border-radius:var(--container-radius); background-color:var(--container-light-bg); cursor:pointer; border:1px solid rgba(15,23,42,.18); box-shadow:0 .062em .187em rgba(15,23,42,.18); transition:background-color var(--transition); contain:layout style paint; transform:translateZ(0); backface-visibility:hidden; }
     .theme-switch__container::before { content:""; position:absolute; z-index:1; inset:0; border-radius:var(--container-radius); box-shadow:inset 0 .062em .187em rgba(0,0,0,.22); pointer-events:none; }
     .theme-switch__checkbox { display:none; }
-    .theme-switch__circle-container { display:flex; width:var(--circle-container-diameter); height:var(--circle-container-diameter); position:absolute; top:var(--circle-container-offset); left:var(--circle-container-offset); border-radius:var(--container-radius); background-color:rgba(255,255,255,.12); box-shadow:0 0 0 .55em rgba(255,255,255,.1),0 0 0 1.1em rgba(255,255,255,.08); transform:translate3d(0,0,0); will-change:transform; transition:transform var(--circle-transition); pointer-events:none; }
-    .theme-switch__sun-moon-container { position:relative; z-index:2; width:var(--sun-moon-diameter); height:var(--sun-moon-diameter); margin:auto; border-radius:var(--container-radius); background-color:var(--sun-bg); box-shadow:.062em .062em .062em 0em rgba(254,255,239,.65) inset,0em -.062em .062em 0em #a1872a inset,0 .1em .25em rgba(0,0,0,.28); overflow:hidden; transition:transform var(--transition),background-color var(--transition); pointer-events:auto; }
-    .theme-switch__moon { position:relative; width:100%; height:100%; transform:translate3d(100%,0,0); border-radius:inherit; background-color:var(--moon-bg); box-shadow:.062em .062em .062em 0em rgba(254,255,239,.65) inset,0em -.062em .062em 0em #94a3b8 inset; transition:transform var(--transition); will-change:transform; }
+    .theme-switch__circle-container { display:flex; width:var(--circle-container-diameter); height:var(--circle-container-diameter); position:absolute; top:var(--circle-container-offset); left:var(--circle-container-offset); border-radius:var(--container-radius); background-color:rgba(255,255,255,.12); box-shadow:0 0 0 .55em rgba(255,255,255,.1),0 0 0 1.1em rgba(255,255,255,.08); transform:translate3d(0,0,0); will-change:transform; transition:transform var(--circle-transition); backface-visibility:hidden; pointer-events:none; }
+    .theme-switch__sun-moon-container { position:relative; z-index:2; width:var(--sun-moon-diameter); height:var(--sun-moon-diameter); margin:auto; border-radius:var(--container-radius); background-color:var(--sun-bg); box-shadow:.062em .062em .062em 0em rgba(254,255,239,.65) inset,0em -.062em .062em 0em #a1872a inset,0 .1em .25em rgba(0,0,0,.28); overflow:hidden; transition:transform var(--transition),background-color var(--transition); backface-visibility:hidden; pointer-events:auto; }
+    .theme-switch__moon { position:relative; width:100%; height:100%; transform:translate3d(100%,0,0); border-radius:inherit; background-color:var(--moon-bg); box-shadow:.062em .062em .062em 0em rgba(254,255,239,.65) inset,0em -.062em .062em 0em #94a3b8 inset; transition:transform var(--transition); will-change:transform; backface-visibility:hidden; }
     .theme-switch__spot { position:absolute; top:.75em; left:.312em; width:.75em; height:.75em; border-radius:var(--container-radius); background-color:var(--spot-color); box-shadow:0em .0312em .062em rgba(0,0,0,.25) inset; }
     .theme-switch__spot:nth-of-type(2) { top:.937em; left:1.375em; width:.375em; height:.375em; }
     .theme-switch__spot:nth-last-of-type(3) { top:.312em; left:.812em; width:.25em; height:.25em; }
-    .theme-switch__clouds { position:absolute; bottom:-.625em; left:.312em; width:1.25em; height:1.25em; border-radius:var(--container-radius); background-color:var(--clouds-color); box-shadow:.937em .312em var(--clouds-color),-.312em -.312em var(--back-clouds-color),1.437em .375em var(--clouds-color),.5em -.125em var(--back-clouds-color),2.187em 0 var(--clouds-color),1.25em -.062em var(--back-clouds-color),2.937em .312em var(--clouds-color),2em -.312em var(--back-clouds-color),3.625em -.062em var(--clouds-color),2.625em 0em var(--back-clouds-color),4.5em -.312em var(--clouds-color),3.375em -.437em var(--back-clouds-color),4.625em -1.75em 0 .437em var(--clouds-color),4em -.625em var(--back-clouds-color),4.125em -2.125em 0 .437em var(--back-clouds-color); transform:translate3d(0,0,0); transition:transform var(--transition); will-change:transform; }
-    .theme-switch__stars-container { position:absolute; top:0; left:.312em; width:2.75em; height:auto; color:var(--stars-color); transform:translate3d(0,-110%,0); transition:transform var(--transition); will-change:transform; }
+    .theme-switch__clouds { position:absolute; bottom:-.625em; left:.312em; width:1.25em; height:1.25em; border-radius:var(--container-radius); background-color:var(--clouds-color); box-shadow:.937em .312em var(--clouds-color),-.312em -.312em var(--back-clouds-color),1.437em .375em var(--clouds-color),.5em -.125em var(--back-clouds-color),2.187em 0 var(--clouds-color),1.25em -.062em var(--back-clouds-color),2.937em .312em var(--clouds-color),2em -.312em var(--back-clouds-color),3.625em -.062em var(--clouds-color),2.625em 0em var(--back-clouds-color),4.5em -.312em var(--clouds-color),3.375em -.437em var(--back-clouds-color),4.625em -1.75em 0 .437em var(--clouds-color),4em -.625em var(--back-clouds-color),4.125em -2.125em 0 .437em var(--back-clouds-color); transform:translate3d(0,0,0); transition:transform var(--transition); will-change:transform; backface-visibility:hidden; }
+    .theme-switch__stars-container { position:absolute; top:0; left:.312em; width:2.75em; height:auto; color:var(--stars-color); transform:translate3d(0,-110%,0); transition:transform var(--transition); will-change:transform; backface-visibility:hidden; }
     .theme-switch__checkbox:checked + .theme-switch__container { background-color:var(--container-night-bg); }
     .theme-switch__checkbox:checked + .theme-switch__container .theme-switch__circle-container { transform:translate3d(calc(var(--container-width) - var(--container-height)),0,0); }
     .theme-switch__checkbox:checked + .theme-switch__container .theme-switch__moon { transform:translate3d(0,0,0); }
@@ -1101,11 +1101,11 @@
     body.app-screen-delays #main-filter-panel .delay-filter-reset { min-height:27px; padding:3px 9px; font-size:9.5px; }
     body.app-screen-delays #main-filter-panel .delay-filter-label { font-size:8px; line-height:1.1; }
     body.app-screen-delays #main-filter-panel .delay-filter-select { min-height:27px; padding:3px 18px 3px 6px; font-size:10px; line-height:1.2; }
-    body.app-screen-delays #timeline-container { position:relative; flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:2px 3px 82px 6px !important; scrollbar-width:thin; }
+    body.app-screen-delays #timeline-container { position:relative; flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:2px 3px 22px 6px !important; scrollbar-width:thin; }
     body.app-screen-delays #timeline-container > .timeline-line { display:block !important; visibility:visible !important; opacity:1 !important; position:absolute; left:0; top:0; bottom:auto !important; width:0; height:0; border-radius:0; background:none !important; box-shadow:none !important; overflow:visible; z-index:0; pointer-events:none; }
     body.app-screen-delays #timeline-container > .timeline-line .timeline-date-segment { position:absolute; left:0; display:block; width:8px; min-height:1px; box-sizing:border-box; border:1px solid color-mix(in srgb,var(--segment-color) 72%,transparent); border-radius:999px; background:linear-gradient(90deg,color-mix(in srgb,var(--segment-color) 44%,#050912),var(--segment-color) 44%,rgba(255,255,255,.88) 52%,var(--segment-color) 60%,color-mix(in srgb,var(--segment-color) 36%,#050912)); box-shadow:inset 0 0 1px rgba(255,255,255,.62); }
     body.app-screen-delays #timeline-container > .timeline-line .timeline-date-segment::after { content:""; position:absolute; top:5px; bottom:5px; left:2px; width:1px; border-radius:2px; background:rgba(255,255,255,.74); opacity:.78; }
-    body.app-screen-delays #timeline-container > .timeline-line .timeline-date-segment.is-ending { -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent 100%); mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent 100%); }
+    body.app-screen-delays #timeline-container > .timeline-line .timeline-date-segment.is-ending { -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 34px),transparent 100%); mask-image:linear-gradient(to bottom,#000 calc(100% - 34px),transparent 100%); }
     body:not(.app-screen-home) #homepage-account-logout { display:none !important; }
     @media (max-width:380px) { .summary-choice-grid { grid-template-columns:1fr; } #module-shortcuts.app-bottom-nav { gap:3px !important; width:calc(100% - 12px) !important; } #module-shortcuts .module-shortcut-label { font-size:7px; letter-spacing:.015em; } }
     @media (orientation:landscape) { body.app-screen-home #app-layout { display:block !important; } body.app-screen-home #left-pane { width:100% !important; height:auto !important; overflow:visible !important; } }
@@ -1396,7 +1396,7 @@
 
     /* Rebuilt subject menu controls: calm surfaces, soft depth, preserved subject accents. */
     html:not(.day-theme-active) #subject-overview-popup {
-        color:var(--ui-text) !important; background:rgba(8,12,20,.96) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+        color:var(--ui-text) !important; background:#090d16 !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
     }
     html.day-theme-active #subject-overview-popup {
         color:var(--ui-text) !important; background:linear-gradient(180deg,#eef3fa 0%,#dfe8f3 100%) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
@@ -1476,7 +1476,7 @@
     html:not(.day-theme-active) #pdf-password-input, html.day-theme-active #pdf-password-input { color:var(--ui-text) !important; border-color:var(--ui-border) !important; background:var(--ui-surface-soft) !important; }
 
     .theme-ripple { position:fixed; z-index:1000001; width:16px; height:16px; margin:-8px 0 0 -8px; pointer-events:none; contain:strict; }
-    .theme-ripple::before, .theme-ripple::after { content:""; position:absolute; inset:0; border:1.5px solid var(--theme-ripple-color, #0b8791); border-radius:50%; opacity:0; transform:scale(.55); animation:theme-ripple-wave .82s cubic-bezier(.18,.65,.35,1) forwards; }
+    .theme-ripple::before, .theme-ripple::after { content:""; position:absolute; inset:0; border:1.5px solid var(--theme-ripple-color, #0b8791); border-radius:50%; opacity:0; transform:scale(.55); will-change:transform,opacity; animation:theme-ripple-wave .82s cubic-bezier(.18,.65,.35,1) forwards; }
     .theme-ripple::after { animation-delay:.14s; }
     @keyframes theme-ripple-wave { 0% { opacity:.62; transform:scale(.55); } 100% { opacity:0; transform:scale(8); } }
     @media (prefers-reduced-motion:reduce) { .theme-ripple { display:none !important; } }
@@ -1844,6 +1844,16 @@
     html.day-theme-active #history-menu-popup header span.text-white { color:#0f172a !important; }
     html.day-theme-active #history-menu-popup header small.text-cyan-200 { color:#0369a1 !important; }
     html.day-theme-active #history-menu-popup button[data-history-close] { background:#fee2e2 !important; border-color:#ef4444 !important; color:#b91c1c !important; }
+
+    /* Background scroll/interaction isolation, opaque full-screen overlays, and zero theme-toggle repaint jitter */
+    html.ui-modal-open, body.ui-modal-open { overflow:hidden !important; overscroll-behavior:none !important; }
+    .ui-bg-locked { pointer-events:none !important; touch-action:none !important; -webkit-user-select:none !important; user-select:none !important; }
+    #popup-overlay, #subject-overview-popup, #chapter-info-popup, #summary-read-modal, #history-menu-popup, #student-events-modal, #student-history-modal, #hw-warn-modal, #tracker-homework-notice, #download-modal, #homework-youtube-player-modal, #hw-media-fullview, #name-prompt-modal { touch-action:none; overscroll-behavior:contain; }
+    #popup-content, .content-pane-scroll, #tracker-homework-notice .notice-list, #chapter-info-card, .chapter-info-delay-list, #student-history-modal > div > div:last-child, [data-events-content], #analytics-dashboard, .download-popup-card, #pdf-render-container { touch-action:pan-y; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+    #promotion-lock-screen.pointer-events-none, #analytics-dashboard.pointer-events-none { visibility:hidden !important; }
+    html:not(.day-theme-active) #promotion-lock-screen, html:not(.day-theme-active) #analytics-dashboard, html:not(.day-theme-active) #gdocs-modal, html:not(.day-theme-active) #pdf-native-modal, html:not(.day-theme-active) #name-prompt-modal, html:not(.day-theme-active) #hw-media-fullview { background-color:#070b12 !important; }
+    html:not(.day-theme-active) #download-modal { background-color:rgba(5,8,14,.92) !important; }
+    html.theme-snap #app-layout *, html.theme-snap #calendar-view *, html.theme-snap #summary-view *, html.theme-snap #main-header, html.theme-snap #main-header *, html.theme-snap #subject-overview-popup *, html.theme-snap #date-detail-popup, html.theme-snap #popup-content *, html.theme-snap #chapter-info-popup *, html.theme-snap #summary-read-modal > section, html.theme-snap #tracker-homework-notice * { transition-duration:0s !important; }
 </style>
 </head>
 <body class="antialiased min-h-screen pb-0 relative app-screen-home">
@@ -3109,12 +3119,48 @@
                 const findActiveOverlays = () => Array.from(document.querySelectorAll(overlaySelector))
                     .filter(element => {
                         if (!isRendered(element)) return false;
+                        if (element.classList.contains('pointer-events-none')) return false;
                         const style = window.getComputedStyle(element);
+                        if (style.pointerEvents === 'none') return false;
                         const opacity = Number.parseFloat(style.opacity);
                         return Number.isFinite(opacity) && opacity > 0.015;
                     })
                     .map(element => ({ element, z: overlayZIndex(element) }))
                     .sort((a, b) => b.z - a.z);
+
+                const baseBgSelectors = '#app-layout, #left-pane, #right-pane, #summary-view, #calendar-view';
+                const navBarSafeModals = new Set(['date-detail-popup', 'popup-overlay', 'chapter-info-popup', 'summary-read-modal', 'tracker-homework-notice']);
+                const setElementLocked = (el, locked) => {
+                    if (!el || !el.isConnected) return;
+                    if ('inert' in el && el.inert !== locked) el.inert = locked;
+                    el.classList.toggle('ui-bg-locked', locked);
+                };
+                const syncModalOverlayLocks = (overlays) => {
+                    const top = overlays.length ? overlays[0] : null;
+                    const hasModal = Boolean(top);
+                    document.documentElement.classList.toggle('ui-modal-open', hasModal);
+                    document.body.classList.toggle('ui-modal-open', hasModal);
+                    document.querySelectorAll(baseBgSelectors).forEach(el => setElementLocked(el, hasModal));
+                    const navEl = document.getElementById('module-shortcuts');
+                    if (navEl) {
+                        const allowNav = !hasModal || navBarSafeModals.has(top.element.id);
+                        setElementLocked(navEl, !allowNav);
+                    }
+                    const topEl = top ? top.element : null;
+                    document.querySelectorAll(overlaySelector).forEach(el => {
+                        if (!el.isConnected) return;
+                        if (!hasModal) {
+                            setElementLocked(el, false);
+                            return;
+                        }
+                        const keepInteractive = el === topEl || el.contains(topEl) || (topEl && el.id === 'popup-overlay' && topEl.id === 'date-detail-popup');
+                        setElementLocked(el, !keepInteractive);
+                    });
+                };
+                const isBlockedTarget = element => {
+                    if (!(element instanceof Element)) return false;
+                    return Boolean(element.closest('[inert], .ui-bg-locked'));
+                };
 
                 const getOwnerElement = owner => typeof owner === 'function' ? owner() : owner;
 
@@ -3175,15 +3221,19 @@
                     });
                 };
 
+                let refreshRaf = 0;
                 const refresh = () => {
                     refreshTimer = 0;
+                    refreshRaf = 0;
                     const overlays = findActiveOverlays();
                     activeOverlay = overlays.length ? overlays[0] : null;
+                    syncModalOverlayLocks(overlays);
                     const animations = typeof document.getAnimations === 'function' ? document.getAnimations() : [];
                     const liveAnimations = new Set(animations);
                     animations.forEach(animation => {
                         const target = animation.effect && animation.effect.target;
                         if (!target || !target.isConnected) return;
+                        if (target.closest('.theme-switch, .theme-ripple')) return;
                         const timing = animation.effect && animation.effect.getTiming ? animation.effect.getTiming() : null;
                         const loopsContinuously = Boolean(timing && timing.iterations === Infinity);
                         if (!loopsContinuously) {
@@ -3204,7 +3254,12 @@
                     syncVisibleTimeouts();
                 };
 
-                const scheduleRefresh = () => { if (!refreshTimer) refreshTimer = window.setTimeout(refresh, 100); };
+                const scheduleRefresh = () => {
+                    if (refreshTimer || document.hidden) return;
+                    refreshTimer = window.setTimeout(() => {
+                        if (!refreshRaf) refreshRaf = requestAnimationFrame(refresh);
+                    }, 90);
+                };
                 const setVisibleInterval = (owner, callback, delay) => {
                     const token = {};
                     visibleIntervals.set(token, { owner, callback, delay, timer: null });
@@ -3230,15 +3285,32 @@
                     visibleTimeouts.delete(token);
                 };
 
-                const observer = new MutationObserver(scheduleRefresh);
-                observer.observe(document.body, { subtree: true, childList: true });
-                ['transitionend', 'animationend', 'pageshow', 'pagehide', 'focus', 'blur', 'visibilitychange', 'resize'].forEach(eventName => {
+                const isNoiseMutation = mutation => {
+                    if (mutation.type === 'attributes') {
+                        const t = mutation.target;
+                        if (!(t instanceof Element)) return true;
+                        if (t.classList.contains('theme-ripple') || t.classList.contains('timeline-date-segment')) return true;
+                        return false;
+                    }
+                    const nodes = [...mutation.addedNodes, ...mutation.removedNodes];
+                    return nodes.length > 0 && nodes.every(n => n instanceof Element && (n.classList.contains('theme-ripple') || n.classList.contains('timeline-date-segment')));
+                };
+                const observer = new MutationObserver(mutations => {
+                    if (mutations.every(isNoiseMutation)) return;
+                    scheduleRefresh();
+                });
+                observer.observe(document.body, { childList: true });
+                ['date-detail-popup', 'popup-overlay', 'student-history-modal', 'gdocs-modal', 'download-modal', 'pdf-native-modal', 'promotion-lock-screen', 'analytics-dashboard']
+                    .forEach(id => {
+                        const staticOverlay = document.getElementById(id);
+                        if (staticOverlay) observer.observe(staticOverlay, { attributes: true, attributeFilter: ['class', 'hidden'] });
+                    });
+                ['pageshow', 'pagehide', 'focus', 'blur', 'visibilitychange', 'resize'].forEach(eventName => {
                     const target = ['pageshow', 'pagehide', 'focus', 'blur', 'resize'].includes(eventName) ? window : document;
                     target.addEventListener(eventName, scheduleRefresh, { passive: true });
                 });
-                document.addEventListener('scroll', scheduleRefresh, { capture: true, passive: true });
                 document.addEventListener('scrollend', scheduleRefresh, { capture: true, passive: true });
-                return { refresh, scheduleRefresh, isForeground, setVisibleInterval, clearVisibleInterval, setVisibleTimeout, clearVisibleTimeout };
+                return { refresh, scheduleRefresh, isForeground, isBlockedTarget, setVisibleInterval, clearVisibleInterval, setVisibleTimeout, clearVisibleTimeout };
             })();
             window.SceneActivity = sceneController;
             sceneController.refresh();
@@ -7771,7 +7843,7 @@ window.recoverInterruptedNotesSession = function() {
             };
             window.closeSummaryReadPopup = function() {
                 document.getElementById('summary-read-modal')?.remove();
-                document.body.classList.remove('overflow-hidden');
+                window.SceneActivity?.refresh?.();
             };
             window.syncSummaryReadTheme = function() {
                 const modal = document.getElementById('summary-read-modal');
@@ -7831,6 +7903,7 @@ window.recoverInterruptedNotesSession = function() {
                 }
                 const iframe = document.querySelector('#summary-read-modal iframe');
                 if (iframe) iframe.addEventListener('load', () => window.syncSummaryReadTheme(), { passive: true });
+                window.SceneActivity?.refresh?.();
             };
             window.summaryChapterControls = function(subject, chapter, themeAccent = '') {
                 const subjectKey = String(subject || '').toLowerCase().replace(/[^a-z]/g, '');
@@ -8765,7 +8838,8 @@ window.recoverInterruptedNotesSession = function() {
                     if (!p) return;
                     p.classList.remove('opacity-100');
                     p.style.pointerEvents = 'none';
-                    setTimeout(()=> p.remove(), 300);
+                    window.SceneActivity?.refresh?.();
+                    setTimeout(()=> { p.remove(); window.SceneActivity?.refresh?.(); }, 300);
                 };
 
                 // ================= FULL PAGE OVERLAY & SCROLL FIX =================
@@ -9491,27 +9565,32 @@ window.recoverInterruptedNotesSession = function() {
                 window.updateTimelineTopButton = updateTimelineTopButton;
                 updateTimelineTopButton();
             }
+            let lastRodEndY = -1;
             const updateTimelineRod = () => {
                 timelineRodFrame = 0;
                 const rod = timelineContainer?.querySelector(':scope > .timeline-line');
                 if (!rod) return;
                 const groups = [...timelineContainer.querySelectorAll(':scope > .delay-date-group')];
                 if (!groups.length) {
+                    lastRodEndY = 0;
                     rod.style.top = '0px';
                     rod.style.height = '0px';
                     rod.replaceChildren();
                     return;
                 }
-                const rodColors = groups.map((_, index) => `hsl(${Math.round((188 + index * 137.508) % 360)} 82% 65%)`);
+                const isDayMode = document.documentElement.classList.contains('day-theme-active');
+                const rodColors = groups.map((_, index) => `hsl(${Math.round((188 + index * 137.508) % 360)} ${isDayMode ? 76 : 82}% ${isDayMode ? 44 : 65}%)`);
                 const lastGroup = groups[groups.length - 1];
-                const endY = lastGroup.offsetTop + lastGroup.offsetHeight + 30;
+                const endY = lastGroup.offsetTop + lastGroup.offsetHeight + 18;
                 const markerCenter = groups[0].offsetLeft + 8.5;
                 const rodLeft = `${Math.max(0, markerCenter - 4)}px`;
                 const rodHeight = `${Math.max(0, endY)}px`;
+                lastRodEndY = endY;
                 if (rod.style.left !== rodLeft) rod.style.left = rodLeft;
                 if (rod.style.top !== '0px') rod.style.top = '0px';
                 if (rod.style.height !== rodHeight) rod.style.height = rodHeight;
                 groups.forEach((group, index) => {
+                    if (timelineRodObserver) timelineRodObserver.observe(group);
                     const groupTop = group.offsetTop;
                     const groupBottom = groupTop + group.offsetHeight;
                     const previous = groups[index - 1];
@@ -9541,6 +9620,13 @@ window.recoverInterruptedNotesSession = function() {
             };
             window.updateMainTimelineRod = updateTimelineRod;
             window.addEventListener('resize', scheduleTimelineRod, { passive:true });
+            if (timelineContainer) {
+                timelineContainer.addEventListener('contentvisibilityautostatechange', scheduleTimelineRod, { passive:true });
+                timelineContainer.addEventListener('scroll', () => {
+                    const last = timelineContainer.querySelector(':scope > .delay-date-group:last-of-type');
+                    if (last && (last.offsetTop + last.offsetHeight + 18) !== lastRodEndY) scheduleTimelineRod();
+                }, { passive:true });
+            }
             if (window.ResizeObserver && timelineContainer) {
                 timelineRodObserver = new ResizeObserver(scheduleTimelineRod);
                 timelineRodObserver.observe(timelineContainer);
@@ -10206,6 +10292,7 @@ function renderMonths(year) {
             window.closeChapterInfoPopup = function() {
                 window.chapterInfoDelayRecords = null;
                 document.getElementById('chapter-info-popup')?.remove();
+                window.SceneActivity?.refresh?.();
             };
             window.toggleChapterInfoDelays = function(button) {
                 const list = button?.nextElementSibling;
@@ -10308,6 +10395,7 @@ function renderMonths(year) {
                     '</div>';
                 document.body.insertAdjacentHTML('beforeend', modalHtml);
                 const chapterInfoPopup = document.getElementById('chapter-info-popup');
+                window.SceneActivity?.refresh?.();
                 const chapterInfoCard = document.getElementById('chapter-info-card');
                 const chapterInfoTopButton = document.getElementById('chapter-info-back-top');
                 const chapterInfoRing = document.getElementById('chapter-info-scroll-ring');
@@ -10403,9 +10491,9 @@ function renderMonths(year) {
 
             // Main Info Card (Pop-up) dikhane ka function
             window.showDateDetail = function(dateString, dayData, syllabusItems) {
-                document.getElementById('mini-tracker')?.classList.add('opacity-40', 'pointer-events-none');
-                document.getElementById('calendar-tabs-container')?.classList.add('opacity-40', 'pointer-events-none');
-                document.getElementById('calendar-grid-container')?.classList.add('opacity-40', 'pointer-events-none');
+                document.getElementById('mini-tracker')?.classList.add('pointer-events-none');
+                document.getElementById('calendar-tabs-container')?.classList.add('pointer-events-none');
+                document.getElementById('calendar-grid-container')?.classList.add('pointer-events-none');
                 const overlayEl = document.getElementById('popup-overlay');
                 if (overlayEl) {
                     overlayEl.classList.remove('hidden', 'opacity-0');
@@ -10692,6 +10780,7 @@ function renderMonths(year) {
                 }
 
                     popupBox.classList.remove('hidden');
+                    window.SceneActivity?.refresh?.();
                     
                     // BUG FIX: Browser display:none me scroll reset ignore karta hai, 
                     // isliye 'hidden' hatane ke turant baad scroll 0 karna zaroori hai!
@@ -10710,6 +10799,7 @@ function renderMonths(year) {
                 document.getElementById('mini-tracker')?.classList.remove('blur-sm', 'opacity-40', 'pointer-events-none');
                 document.getElementById('calendar-tabs-container')?.classList.remove('blur-sm', 'opacity-40', 'pointer-events-none');
                 document.getElementById('calendar-grid-container')?.classList.remove('blur-sm', 'opacity-40', 'pointer-events-none');
+                window.SceneActivity?.refresh?.();
             };
             closePopupBtn.addEventListener('click', closePopupBackdrop);
             document.getElementById('popup-overlay')?.addEventListener('click', closePopupBackdrop);
@@ -10858,7 +10948,7 @@ function renderMonths(year) {
                     if (!event.isTrusted) return;
                     const target = event.target instanceof Element ? event.target : event.target?.parentElement;
                     const el = target?.closest(targets);
-                    if (!el || el.closest(':disabled, [aria-disabled="true"], [inert]') || el.dataset.haptic === 'off') return;
+                    if (!el || el.closest(':disabled, [aria-disabled="true"], [inert], .ui-bg-locked') || el.dataset.haptic === 'off') return;
                     const type = el.dataset.haptic || (el.matches('#btn-see-delayed, #btn-overall-data, .mech-btn, #calendar-btn, #close-calendar-view, #btn-back-congrats') ? 'action' : el.matches('.delayed-date, .today-delayed, .subject-node, .year-btn, #calendar-grid > div, [role="tab"]') ? 'select' : 'tap');
                     pulse(type);
                 };
@@ -11775,7 +11865,7 @@ function renderMonths(year) {
             window.addEventListener('resize',noticeRoot._onResize);
             const rotating=[...document.querySelectorAll('#tracker-homework-notice .notice-subject-tag[data-tags]')];if(rotating.length)tagTimer=setInterval(()=>rotating.forEach(chip=>{let tags=[];try{tags=JSON.parse(chip.dataset.tags||'[]');}catch{}if(tags.length<2)return;const index=(Number(chip.dataset.index||0)+1)%tags.length;chip.classList.add('is-flipping');setTimeout(()=>{chip.textContent=tags[index];chip.dataset.index=String(index);chip.classList.remove('is-flipping');},110);}),2600);
         }
-        function closeNotice(root=document.getElementById('tracker-homework-notice')){if(root?._onResize)window.removeEventListener('resize',root._onResize);if(root?._coverCycleTimer)clearInterval(root._coverCycleTimer);if(root?._previewCycleTimer)clearInterval(root._previewCycleTimer);root?.remove();if(tagTimer){clearInterval(tagTimer);tagTimer=0;}}
+        function closeNotice(root=document.getElementById('tracker-homework-notice')){if(root?._onResize)window.removeEventListener('resize',root._onResize);if(root?._coverCycleTimer)clearInterval(root._coverCycleTimer);if(root?._previewCycleTimer)clearInterval(root._previewCycleTimer);root?.remove();if(tagTimer){clearInterval(tagTimer);tagTimer=0;}window.SceneActivity?.refresh?.();}
         window.closeHomeworkNotice = closeNotice;
         async function checkIndexNotifications(initial=false){
             if(!hasTrackerAccess()||!navigator.onLine||notificationPollBusy)return;
@@ -11862,30 +11952,41 @@ function renderMonths(year) {
                 window.setTimeout(() => ripple.remove(), 1100);
             };
 
+            let themeSnapTimer = 0;
             const applyPageTheme = (animate = false, sourceToggle = nightToggle) => {
                 const isNight = Boolean(sourceToggle?.checked);
-                document.querySelectorAll('.theme-switch__checkbox').forEach(toggle => { if (toggle.checked !== isNight) toggle.checked = isNight; });
                 const isDay = !isNight;
-                const switchEl = animate
-                    ? sourceToggle?.closest('.theme-switch')
-                    : null;
-                const switchRect = switchEl
-                    ? switchEl.getBoundingClientRect()
-                    : null;
+                const switchEl = animate ? sourceToggle?.closest('.theme-switch') : null;
+                const switchRect = switchEl ? switchEl.getBoundingClientRect() : null;
 
-                themeRoot.classList.toggle('day-theme-active', isDay);
-                document.body.classList.toggle('day-theme-active', isDay);
-                themeRoot.dataset.colorMode = isDay ? 'day' : 'night';
-                window.syncSummaryReadTheme?.();
+                document.querySelectorAll('.theme-switch__checkbox').forEach(toggle => {
+                    if (toggle !== sourceToggle && toggle.checked !== isNight) toggle.checked = isNight;
+                });
 
                 try {
                     localStorage.setItem(colorModeKey, isDay ? 'day' : 'night');
                 } catch (_) {}
 
-                if (switchRect) {
+                const commitTheme = () => {
+                    if (themeSnapTimer) clearTimeout(themeSnapTimer);
+                    themeRoot.classList.add('theme-snap');
+                    themeRoot.classList.toggle('day-theme-active', isDay);
+                    themeRoot.dataset.colorMode = isDay ? 'day' : 'night';
+                    window.syncSummaryReadTheme?.();
+                    window.updateMainTimelineRod?.();
+                    themeSnapTimer = window.setTimeout(() => {
+                        themeRoot.classList.remove('theme-snap');
+                        themeSnapTimer = 0;
+                    }, 90);
+                };
+
+                if (animate) {
                     requestAnimationFrame(() => {
-                        window.setTimeout(() => showThemeRipple(switchRect, isDay), 70);
+                        commitTheme();
+                        if (switchRect) window.setTimeout(() => showThemeRipple(switchRect, isDay), 55);
                     });
+                } else {
+                    commitTheme();
                 }
             };
 
