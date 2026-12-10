@@ -1087,6 +1087,81 @@
     html.tracker-tab-hidden .theme-switch *,
     .ui-bg-locked .theme-switch *,
     [inert] .theme-switch * { animation-play-state:paused !important; transition-duration:0s !important; }
+    .theme-switch.is-hold-arming { transform:scale(0.95); transition:transform 0.16s ease; }
+    .tracker-global-overlay { position:fixed; inset:0; pointer-events:none; contain:strict; }
+    #tracker-brightness-overlay { z-index:2147483400; display:none; }
+    #tracker-color-filter-overlay { z-index:2147483410; display:none; }
+    #tracker-weather-overlay { z-index:2147483420; display:none; overflow:hidden; }
+    .weather-layer-tint { position:absolute; inset:0; pointer-events:none; }
+    .weather-rain-drop { position:absolute; top:-28px; width:1.5px; height:18px; border-radius:99px; background:linear-gradient(180deg,transparent,rgba(147,213,255,0.72)); will-change:transform; animation:hkWeatherRain var(--w-dur,0.95s) linear var(--w-delay,0s) infinite; }
+    html.day-theme-active .weather-rain-drop { background:linear-gradient(180deg,transparent,rgba(14,116,144,0.52)); }
+    .weather-cold-flake { position:absolute; top:-16px; width:var(--w-size,5px); height:var(--w-size,5px); border-radius:50%; background:rgba(219,234,254,0.82); will-change:transform; animation:hkWeatherCold var(--w-dur,4.8s) linear var(--w-delay,0s) infinite; }
+    html.day-theme-active .weather-cold-flake { background:rgba(14,165,233,0.48); box-shadow:0 0 0 1px rgba(255,255,255,0.55); }
+    .weather-hot-glow { position:absolute; inset:0; background:radial-gradient(ellipse 90% 34% at 50% -6%,rgba(251,146,60,0.18),rgba(250,204,21,0.06) 56%,transparent 100%); will-change:opacity; animation:hkWeatherHeat 4.6s ease-in-out infinite alternate; }
+    html.day-theme-active .weather-hot-glow { background:radial-gradient(ellipse 90% 34% at 50% -6%,rgba(249,115,22,0.16),rgba(245,158,11,0.05) 56%,transparent 100%); }
+    .weather-cold-mist { position:absolute; inset:0; background:linear-gradient(180deg,rgba(125,211,252,0.13),transparent 26%,transparent 78%,rgba(125,211,252,0.11)); }
+    html.day-theme-active .weather-cold-mist { background:linear-gradient(180deg,rgba(56,189,248,0.14),transparent 26%,transparent 78%,rgba(14,165,233,0.12)); }
+    .weather-rain-mist { position:absolute; inset:0; background:linear-gradient(180deg,rgba(30,58,138,0.14),transparent 34%,rgba(15,23,42,0.12)); }
+    html.day-theme-active .weather-rain-mist { background:linear-gradient(180deg,rgba(51,65,85,0.10),transparent 34%,rgba(100,116,139,0.08)); }
+    @keyframes hkWeatherRain { 0% { transform:translate3d(0,0,0) rotate(10deg); } 100% { transform:translate3d(-18px,106vh,0) rotate(10deg); } }
+    @keyframes hkWeatherCold { 0% { transform:translate3d(0,0,0); opacity:0; } 12% { opacity:0.88; } 88% { opacity:0.82; } 100% { transform:translate3d(var(--w-drift,20px),104vh,0); opacity:0; } }
+    @keyframes hkWeatherHeat { 0% { opacity:0.65; } 100% { opacity:1; } }
+    html.tracker-tab-hidden #tracker-weather-overlay * { animation-play-state:paused !important; }
+    #theme-switcher-menu { position:fixed; inset:0; z-index:2147483600; display:flex; align-items:center; justify-content:center; padding:max(12px,env(safe-area-inset-top)) 12px max(14px,env(safe-area-inset-bottom)); background:rgba(2,6,23,0.78); touch-action:none; overscroll-behavior:contain; }
+    .tsm-card { width:min(100%,372px); max-height:min(88dvh,640px); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; border:1px solid rgba(103,232,249,0.28); border-radius:20px; background:linear-gradient(160deg,#0f172a,#070b14); color:#f1f5f9; box-shadow:0 20px 52px rgba(0,0,0,0.68); padding:13px; display:flex; flex-direction:column; gap:10px; touch-action:pan-y; -webkit-text-stroke:0; }
+    .tsm-header { display:flex; align-items:center; justify-content:space-between; gap:8px; border-bottom:1px solid rgba(148,163,184,0.18); padding-bottom:9px; }
+    .tsm-title-wrap { min-width:0; flex:1; }
+    .tsm-kicker { display:block; font-size:9px; font-weight:900; letter-spacing:0.16em; text-transform:uppercase; color:#22d3ee; }
+    .tsm-title { display:block; font-size:14px; font-weight:900; color:#f8fafc; margin-top:2px; }
+    .tsm-actions { display:flex; align-items:center; gap:6px; flex-shrink:0; }
+    .tsm-btn-reset { padding:6px 10px; border:1px solid rgba(251,191,36,0.42); border-radius:9px; background:rgba(245,158,11,0.14); color:#fde68a; font-size:10px; font-weight:850; letter-spacing:0.04em; text-transform:uppercase; touch-action:manipulation; }
+    .tsm-btn-close { width:32px; height:32px; border:1px solid rgba(248,113,113,0.42); border-radius:50%; background:rgba(239,68,68,0.16); color:#fca5a5; font-size:18px; line-height:1; display:grid; place-items:center; touch-action:manipulation; }
+    .tsm-section { border:1px solid rgba(148,163,184,0.18); border-radius:14px; background:rgba(15,23,42,0.72); padding:10px; display:flex; flex-direction:column; gap:8px; }
+    .tsm-row-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .tsm-label { font-size:11px; font-weight:850; color:#e2e8f0; display:flex; align-items:center; gap:6px; }
+    .tsm-sub { font-size:9.5px; color:#94a3b8; font-weight:700; }
+    .tsm-pill-toggle { display:inline-flex; align-items:center; gap:5px; padding:4px 9px; border-radius:999px; border:1px solid rgba(148,163,184,0.3); background:rgba(30,41,59,0.9); color:#cbd5e1; font-size:10px; font-weight:900; touch-action:manipulation; }
+    .tsm-pill-toggle.is-on { border-color:rgba(34,211,238,0.6); background:rgba(8,145,178,0.28); color:#67e8f9; }
+    .tsm-time-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    .tsm-time-field { display:flex; flex-direction:column; gap:4px; background:rgba(2,6,23,0.45); border:1px solid rgba(148,163,184,0.2); border-radius:10px; padding:6px 8px; }
+    .tsm-time-field span { font-size:9px; font-weight:850; letter-spacing:0.06em; text-transform:uppercase; color:#94a3b8; }
+    .tsm-time-field input[type="time"] { width:100%; background:transparent; border:0; color:#f8fafc; font-size:12px; font-weight:800; color-scheme:dark; outline:none; }
+    .tsm-slider-row { display:flex; flex-direction:column; gap:5px; }
+    .tsm-slider { width:100%; accent-color:#22d3ee; height:6px; cursor:pointer; }
+    .tsm-chips { display:flex; flex-wrap:wrap; gap:5px; }
+    .tsm-chip { padding:5px 8px; border-radius:8px; border:1px solid rgba(148,163,184,0.25); background:rgba(30,41,59,0.75); color:#cbd5e1; font-size:10px; font-weight:800; touch-action:manipulation; }
+    .tsm-chip.is-active { border-color:#22d3ee; background:rgba(6,182,212,0.24); color:#ffffff; }
+    .tsm-weather-card { display:flex; align-items:center; gap:10px; }
+    .tsm-w-anim { width:44px; height:44px; flex:0 0 44px; border-radius:12px; border:1px solid rgba(56,189,248,0.3); background:linear-gradient(155deg,#13223b,#0a1222); display:grid; place-items:center; position:relative; overflow:hidden; }
+    .tsm-w-glyph { font-size:21px; line-height:1; animation:tsmWeatherBob 2.6s ease-in-out infinite; }
+    @keyframes tsmWeatherBob { 0%,100% { transform:translate3d(0,-1.5px,0); } 50% { transform:translate3d(0,2px,0); } }
+    .tsm-w-meta { min-width:0; flex:1; }
+    .tsm-w-temp { font-size:15px; font-weight:950; color:#f8fafc; }
+    .tsm-w-desc { font-size:10.5px; color:#cbd5e1; font-weight:750; margin-top:1px; }
+    .tsm-w-badge { display:inline-block; margin-top:4px; padding:2px 7px; border-radius:999px; font-size:9px; font-weight:850; border:1px solid rgba(56,189,248,0.35); background:rgba(14,116,144,0.24); color:#bae6fd; }
+    .tsm-w-refresh { width:30px; height:30px; flex:0 0 30px; border-radius:9px; border:1px solid rgba(148,163,184,0.28); background:rgba(30,41,59,0.72); color:#bae6fd; font-size:12px; display:grid; place-items:center; touch-action:manipulation; }
+    html.day-theme-active #theme-switcher-menu { background:rgba(15,23,42,0.52); }
+    html.day-theme-active #theme-switcher-menu .tsm-card { background:linear-gradient(160deg,#ffffff,#f1f5f9); border-color:#94a3b8; color:#0f172a; box-shadow:0 20px 52px rgba(15,23,42,0.22); }
+    html.day-theme-active #theme-switcher-menu .tsm-header { border-bottom-color:#cbd5e1; }
+    html.day-theme-active #theme-switcher-menu .tsm-kicker { color:#0369a1; }
+    html.day-theme-active #theme-switcher-menu .tsm-title { color:#0f172a; }
+    html.day-theme-active #theme-switcher-menu .tsm-btn-reset { background:#fef3c7; border-color:#f59e0b; color:#92400e; }
+    html.day-theme-active #theme-switcher-menu .tsm-btn-close { background:#fee2e2; border-color:#ef4444; color:#b91c1c; }
+    html.day-theme-active #theme-switcher-menu .tsm-section { background:#f8fafc; border-color:#cbd5e1; }
+    html.day-theme-active #theme-switcher-menu .tsm-label { color:#0f172a; }
+    html.day-theme-active #theme-switcher-menu .tsm-sub { color:#475569; }
+    html.day-theme-active #theme-switcher-menu .tsm-pill-toggle { background:#e2e8f0; border-color:#94a3b8; color:#334155; }
+    html.day-theme-active #theme-switcher-menu .tsm-pill-toggle.is-on { background:#0284c7; border-color:#0369a1; color:#ffffff; }
+    html.day-theme-active #theme-switcher-menu .tsm-time-field { background:#ffffff; border-color:#cbd5e1; }
+    html.day-theme-active #theme-switcher-menu .tsm-time-field span { color:#475569; }
+    html.day-theme-active #theme-switcher-menu .tsm-time-field input[type="time"] { color:#0f172a; color-scheme:light; }
+    html.day-theme-active #theme-switcher-menu .tsm-chip { background:#ffffff; border-color:#cbd5e1; color:#334155; }
+    html.day-theme-active #theme-switcher-menu .tsm-chip.is-active { background:#0284c7; border-color:#0369a1; color:#ffffff; }
+    html.day-theme-active #theme-switcher-menu .tsm-w-anim { background:linear-gradient(155deg,#e0f2fe,#bae6fd); border-color:#7dd3fc; }
+    html.day-theme-active #theme-switcher-menu .tsm-w-temp { color:#0f172a; }
+    html.day-theme-active #theme-switcher-menu .tsm-w-desc { color:#334155; }
+    html.day-theme-active #theme-switcher-menu .tsm-w-badge { background:#e0f2fe; border-color:#38bdf8; color:#0369a1; }
+    html.day-theme-active #theme-switcher-menu .tsm-w-refresh { background:#ffffff; border-color:#cbd5e1; color:#0369a1; }
     @media (max-width:380px) { .summary-choice-grid { grid-template-columns:1fr; } #module-shortcuts > .container { width:100%; } #module-shortcuts .wrap { height:46px; } #module-shortcuts .app-nav-label { font-size:6.5px; letter-spacing:.015em; } }
     #summary-view { position:fixed; inset:0; z-index:80; overflow:auto; padding:24px 18px calc(76px + env(safe-area-inset-bottom)); align-items:center; justify-content:center; background:radial-gradient(ellipse at 50% 38%,rgba(34,52,76,.23),transparent 58%),linear-gradient(180deg,#080b12,#05070b); }
     body.app-screen-summary #summary-view { display:flex; }
@@ -3452,7 +3527,7 @@
                     animations.forEach(animation => {
                         const target = animation.effect && animation.effect.target;
                         if (!target || !target.isConnected) return;
-                        if (target.closest('.theme-switch, .theme-ripple')) return;
+                        if (target.closest('.theme-switch, .theme-ripple, #tracker-weather-overlay')) return;
                         const timing = animation.effect && animation.effect.getTiming ? animation.effect.getTiming() : null;
                         const loopsContinuously = Boolean(timing && timing.iterations === Infinity);
                         if (!loopsContinuously) {
@@ -3509,11 +3584,11 @@
                     if (mutation.type === 'attributes') {
                         const t = mutation.target;
                         if (!(t instanceof Element)) return true;
-                        if (t.classList.contains('theme-ripple') || t.classList.contains('timeline-date-segment')) return true;
+                        if (t.classList.contains('theme-ripple') || t.classList.contains('timeline-date-segment') || t.classList.contains('tracker-global-overlay')) return true;
                         return false;
                     }
                     const nodes = [...mutation.addedNodes, ...mutation.removedNodes];
-                    return nodes.length > 0 && nodes.every(n => n instanceof Element && (n.classList.contains('theme-ripple') || n.classList.contains('timeline-date-segment')));
+                    return nodes.length > 0 && nodes.every(n => n instanceof Element && (n.classList.contains('theme-ripple') || n.classList.contains('timeline-date-segment') || n.classList.contains('tracker-global-overlay')));
                 };
                 const observer = new MutationObserver(mutations => {
                     if (mutations.every(isNoiseMutation)) return;
@@ -4570,6 +4645,7 @@ window.openGDocsModal = async function(title, size, srcUrl, drivePdfUrl, subject
                 }
 
                 modal.classList.add('opacity-0', 'pointer-events-none');
+                window.syncWeatherVideoCutout?.();
                 window.SceneActivity?.refresh?.();
                 setTimeout(() => {
                     modal.classList.add('hidden');
@@ -4921,6 +4997,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 let box = document.getElementById('dl-pop-box');
                 if(box) box.classList.add('scale-90');
                 modal.classList.add('opacity-0', 'pointer-events-none');
+                window.syncWeatherVideoCutout?.();
                 window.SceneActivity?.refresh?.();
                 if (modal._downloadCloseTimer) clearTimeout(modal._downloadCloseTimer);
                 modal._downloadCloseTimer = setTimeout(() => {
@@ -5673,6 +5750,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 }
 
                 modal.classList.add('opacity-0', 'pointer-events-none');
+                window.syncWeatherVideoCutout?.();
                 window.SceneActivity?.refresh?.();
                 if (pdfCloseTimer) clearTimeout(pdfCloseTimer);
                 pdfCloseTimer = setTimeout(() => {
@@ -6031,6 +6109,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 document.removeEventListener('keydown', modal.onKeyDown);
                 if (modal.player) { try { modal.player.destroy(); } catch (_) {} }
                 modal.overlay.remove();
+                window.syncWeatherVideoCutout?.();
                 window.SceneActivity?.refresh?.();
                 document.body.style.overflow = modal.previousBodyOverflow;
                 if (modal.slideshow && returnToPicker) modal.slideshow.dataset.youtubePlaying = 'true';
@@ -6152,6 +6231,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 const playerWidth = Math.min(594, Math.max(180, Math.floor(window.innerWidth * 0.94) - 22), Math.floor(frameHeightLimit * 16 / 9));
                 const playerHeight = Math.round(playerWidth * 9 / 16);
                 const playerSurface = document.createElement('div');
+                playerSurface.dataset.weatherVideoSurface = 'true';
                 playerSurface.style.cssText = 'position:relative;width:min(100%,' + playerWidth + 'px);height:' + playerHeight + 'px;margin:0 auto;overflow:hidden;border-radius:12px;background:#000;box-shadow:0 10px 26px rgba(0,0,0,.32);';
                 playerHost.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:hidden;';
                 const handoffPreview = document.createElement('div');
@@ -6237,6 +6317,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                         this.autoplayLabel?.classList.remove('is-video-buffering');
                         this.refreshAutoplayText?.();
                         this.updatePlayPauseControl?.();
+                        window.syncWeatherVideoCutout?.();
                     },
                     setVideoBuffering(buffering) {
                         this.isVideoBuffering = Boolean(buffering);
@@ -6246,6 +6327,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                         this.autoplayLabel?.classList.remove('is-video-paused');
                         this.autoplayLabel?.classList.toggle('is-video-buffering', this.isVideoBuffering);
                         this.refreshAutoplayText?.();
+                        window.syncWeatherVideoCutout?.();
                     },
                     previousBodyOverflow: document.body.style.overflow,
                     onKeyDown: event => { if (event.key === 'Escape') window.closeHomeworkYouTubePlayer(); }
@@ -6733,6 +6815,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 overlay.appendChild(panel);
                 document.body.appendChild(overlay);
                 document.body.style.overflow = 'hidden';
+                window.syncWeatherVideoCutout?.();
                 window.SceneActivity?.refresh?.();
                 document.addEventListener('keydown', modal.onKeyDown);
 
@@ -12142,7 +12225,24 @@ function renderMonths(year) {
         html.day-theme-active #tracker-homework-notice .notice-upload.is-yesterday .notice-upload-rel{color:#92400e!important}
         html.day-theme-active #tracker-homework-notice .notice-upload-date{color:#0f172a!important}
         html.day-theme-active #tracker-homework-notice .notice-upload-day{color:#334155!important}
-        @media(prefers-reduced-motion:reduce){#tracker-homework-notice .notice-subject-tag{transition:none}}
+        #tracker-homework-notice .notice-head-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+        #tracker-homework-notice .notice-user-pill{display:inline-flex;align-items:center;gap:4px;max-width:118px;padding:4px 8px;border-radius:999px;border:1px solid rgba(34,211,238,.4);background:rgba(8,145,178,.18);color:#cffafe;font-size:10px;font-weight:850;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        #tracker-homework-notice .notice-user-pill.is-admin{border-color:rgba(251,191,36,.55);background:rgba(245,158,11,.18);color:#fde68a}
+        #tracker-homework-notice .notice-logout-btn{width:30px;height:30px;border-radius:50%;border:1px solid rgba(56,189,248,.42);background:rgba(15,23,42,.85);color:#bae6fd;font-size:11.5px;display:grid;place-items:center;flex:0 0 30px;touch-action:manipulation}
+        #tracker-homework-notice .notice-logout-btn.is-admin{border-color:rgba(251,191,36,.5);color:#fde68a}
+        #tracker-homework-notice .notice-weather-strip{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 13px;border-bottom:1px solid rgba(148,163,184,.16);background:rgba(15,23,42,.72);color:#e2e8f0;font-size:10px;font-weight:800;line-height:1.25}
+        #tracker-homework-notice .notice-w-left{display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        #tracker-homework-notice .notice-w-icon{display:inline-block;font-size:13px;line-height:1;animation:tsmWeatherBob 2.6s ease-in-out infinite}
+        #tracker-homework-notice .notice-w-badge{flex:0 0 auto;padding:2px 7px;border-radius:999px;border:1px solid rgba(56,189,248,.35);background:rgba(14,116,144,.22);color:#bae6fd;font-size:9px;font-weight:850;white-space:nowrap}
+        html.day-theme-active #tracker-homework-notice .notice-box{background:#ffffff!important;border-color:#94a3b8!important;color:#0f172a!important}
+        html.day-theme-active #tracker-homework-notice header{border-bottom-color:#cbd5e1!important}
+        html.day-theme-active #tracker-homework-notice .notice-user-pill{border-color:#0891b2!important;background:#e0f2fe!important;color:#0e7490!important}
+        html.day-theme-active #tracker-homework-notice .notice-user-pill.is-admin{border-color:#d97706!important;background:#fef3c7!important;color:#92400e!important}
+        html.day-theme-active #tracker-homework-notice .notice-logout-btn{border-color:#0891b2!important;background:#f8fafc!important;color:#0369a1!important}
+        html.day-theme-active #tracker-homework-notice .notice-logout-btn.is-admin{border-color:#d97706!important;background:#fffbeb!important;color:#b45309!important}
+        html.day-theme-active #tracker-homework-notice .notice-weather-strip{background:#f1f5f9!important;border-bottom-color:#cbd5e1!important;color:#0f172a!important}
+        html.day-theme-active #tracker-homework-notice .notice-w-badge{background:#e0f2fe!important;border-color:#38bdf8!important;color:#0369a1!important}
+        @media(prefers-reduced-motion:reduce){#tracker-homework-notice .notice-subject-tag{transition:none}#tracker-homework-notice .notice-w-icon{animation:none}}
     </style>
     <script>
     (()=>{
@@ -12251,13 +12351,22 @@ function renderMonths(year) {
                 return `<article class="notice-card${bgImage?' has-notice-bg':''}" data-notice-open="${item.index}" data-notice-subject="${esc(sub)}" role="button" tabindex="0" aria-label="Open ${esc(subject)} homework update">${bgHtml}<div class="notice-copy">${subjectRow}${chapterRow}${titleHtml}${firstTopicHtml}${pageHtml}${upload}</div>${imageHtml}</article>`;
             }).join('');
             const popupHeading=options.newUpdates?'New updates from':'Updates from';
-            document.body.insertAdjacentHTML('beforeend',`<div id="tracker-homework-notice" role="dialog" aria-modal="true" aria-label="${popupHeading} ANKIT's Cloud"><section class="notice-box"><header style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 13px;border-bottom:1px solid rgba(255,255,255,.08)"><b class="notice-header-title">${popupHeading} <strong>ANKIT's Cloud</strong></b><button type="button" data-notice-close aria-label="Close" style="width:32px;height:32px;border:1px solid rgba(248,113,113,.4);border-radius:50%;background:#3b1118;color:#fca5a5;font-size:19px">×</button></header><div class="notice-list">${cards}</div></section></div>`);
+            const noticeAcctName=window.isAdmin?'Admin':(window.studentName||localStorage.getItem('tracker_student_name')||'User');
+            const noticeAdminFlag=Boolean(window.isAdmin);
+            const noticeWeatherHtml=typeof window.getRanchiWeatherStripHtml==='function'?window.getRanchiWeatherStripHtml():'<span class="notice-w-left"><span class="notice-w-icon" aria-hidden="true">🌦️</span><span>Ranchi · Loading weather…</span></span><span class="notice-w-badge">Syncing</span>';
+            document.body.insertAdjacentHTML('beforeend',`<div id="tracker-homework-notice" role="dialog" aria-modal="true" aria-label="${popupHeading} ANKIT's Cloud"><section class="notice-box"><header style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-bottom:1px solid rgba(255,255,255,.08)"><b class="notice-header-title" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${popupHeading} <strong>ANKIT's Cloud</strong></b><div class="notice-head-actions"><span class="notice-user-pill${noticeAdminFlag?' is-admin':''}" title="${esc(noticeAcctName)}"><i class="fa-solid ${noticeAdminFlag?'fa-shield-halved':'fa-user'}" aria-hidden="true"></i><span style="overflow:hidden;text-overflow:ellipsis">${esc(noticeAcctName)}</span></span><button type="button" data-notice-logout class="notice-logout-btn${noticeAdminFlag?' is-admin':''}" title="${esc(noticeAcctName)} · Logout" aria-label="Logout"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i></button><button type="button" data-notice-close aria-label="Close" style="width:30px;height:30px;border:1px solid rgba(248,113,113,.4);border-radius:50%;background:#3b1118;color:#fca5a5;font-size:18px;flex:0 0 30px;display:grid;place-items:center">×</button></div></header><div class="notice-weather-strip" data-ranchi-weather-strip>${noticeWeatherHtml}</div><div class="notice-list">${cards}</div></section></div>`);
             markPopupSeenThisTab();
             const noticeRoot=document.getElementById('tracker-homework-notice');
             const stopNoticeEvent=event=>event.stopPropagation();
             ['pointerdown','pointerup','touchstart','touchend'].forEach(type=>noticeRoot.addEventListener(type,stopNoticeEvent,type==='touchstart'?{passive:true}:false));
             noticeRoot.addEventListener('click',event=>{
                 event.stopPropagation();
+                if(event.target.closest('[data-notice-logout]')){
+                    closeNotice(noticeRoot);
+                    if(window.isAdmin)window.adminLogout?.();
+                    else window.studentLogout?.();
+                    return;
+                }
                 const closeButton=event.target.closest('[data-notice-close]');
                 if(event.target===noticeRoot||closeButton){closeNotice(noticeRoot);return;}
                 const card=event.target.closest('.notice-card[data-notice-open]');
@@ -12338,6 +12447,76 @@ function renderMonths(year) {
     (() => {
         const nightToggle = document.getElementById('night-mode-checkbox');
         const colorModeKey = 'index-page-color-mode-v1';
+        const prefsStorageKey = 'index-theme-preferences-v1';
+        const weatherCacheKey = 'ranchi_weather_cache_v1';
+
+        const DEFAULT_PREFS = {
+            autoNightEnabled: true,
+            nightStart: '18:00',
+            nightEnd: '06:00',
+            dayBrightness: 100,
+            nightBrightness: 100,
+            dayFilter: 'none',
+            nightFilter: 'none',
+            manualWindow: '',
+            manualMode: ''
+        };
+
+        const COLOR_FILTERS = [
+            { id: 'none', label: 'Normal' },
+            { id: 'warm', label: 'Warm Eye' },
+            { id: 'sepia', label: 'Sepia' },
+            { id: 'amber', label: 'Bedtime' },
+            { id: 'cool', label: 'Cool Blue' },
+            { id: 'oled', label: 'Soft Dim' },
+            { id: 'grayscale', label: 'B&W' }
+        ];
+
+        const parseMinutes = hhmm => {
+            const m = String(hhmm || '').match(/^(\d{1,2}):(\d{2})$/);
+            if (!m) return null;
+            const h = Math.max(0, Math.min(23, Number(m[1])));
+            const min = Math.max(0, Math.min(59, Number(m[2])));
+            return h * 60 + min;
+        };
+
+        const isNightBySchedule = prefs => {
+            const start = parseMinutes(prefs.nightStart);
+            const end = parseMinutes(prefs.nightEnd);
+            if (start === null || end === null || start === end) return false;
+            const now = new Date();
+            const cur = now.getHours() * 60 + now.getMinutes();
+            return start > end ? (cur >= start || cur < end) : (cur >= start && cur < end);
+        };
+
+        const loadThemePrefs = () => {
+            try {
+                const raw = localStorage.getItem(prefsStorageKey);
+                if (!raw) return { ...DEFAULT_PREFS };
+                const parsed = JSON.parse(raw);
+                const validFilterIds = new Set(COLOR_FILTERS.map(f => f.id));
+                return {
+                    autoNightEnabled: typeof parsed.autoNightEnabled === 'boolean' ? parsed.autoNightEnabled : DEFAULT_PREFS.autoNightEnabled,
+                    nightStart: parseMinutes(parsed.nightStart) !== null ? parsed.nightStart : DEFAULT_PREFS.nightStart,
+                    nightEnd: parseMinutes(parsed.nightEnd) !== null ? parsed.nightEnd : DEFAULT_PREFS.nightEnd,
+                    dayBrightness: Math.max(55, Math.min(120, Number(parsed.dayBrightness) || 100)),
+                    nightBrightness: Math.max(55, Math.min(120, Number(parsed.nightBrightness) || 100)),
+                    dayFilter: validFilterIds.has(parsed.dayFilter) ? parsed.dayFilter : 'none',
+                    nightFilter: validFilterIds.has(parsed.nightFilter) ? parsed.nightFilter : 'none',
+                    manualWindow: parsed.manualWindow === 'day' || parsed.manualWindow === 'night' ? parsed.manualWindow : '',
+                    manualMode: parsed.manualMode === 'day' || parsed.manualMode === 'night' ? parsed.manualMode : ''
+                };
+            } catch (_) {
+                return { ...DEFAULT_PREFS };
+            }
+        };
+
+        let themePrefs = loadThemePrefs();
+        const saveThemePrefs = () => {
+            try {
+                localStorage.setItem(prefsStorageKey, JSON.stringify(themePrefs));
+            } catch (_) {}
+        };
 
         let savedColorMode = '';
         try {
@@ -12345,7 +12524,17 @@ function renderMonths(year) {
         } catch (_) {}
 
         if (nightToggle) {
-            nightToggle.checked = savedColorMode === 'day' ? false : true;
+            const resolveInitialNightState = () => {
+                if (themePrefs.autoNightEnabled) {
+                    const schedWindow = isNightBySchedule(themePrefs) ? 'night' : 'day';
+                    if (themePrefs.manualWindow === schedWindow && (themePrefs.manualMode === 'day' || themePrefs.manualMode === 'night')) {
+                        return themePrefs.manualMode === 'night';
+                    }
+                    return schedWindow === 'night';
+                }
+                return savedColorMode === 'day' ? false : true;
+            };
+            nightToggle.checked = resolveInitialNightState();
             const themeRoot = document.documentElement;
 
             const showThemeRipple = (rect, isDay) => {
@@ -12494,6 +12683,7 @@ function renderMonths(year) {
                         localStorage.setItem(colorModeKey, isDay ? 'day' : 'night');
                     } catch (_) {}
                     window.syncDaySwitchBirds?.(isDay);
+                    window.syncThemeVisualAdjustments?.(isDay);
                 };
 
                 if (themeApplyRaf) {
@@ -12800,16 +12990,649 @@ function renderMonths(year) {
                 };
             })();
 
+            // =========================================================================
+            // Brightness, Colour Filters, Ranchi Weather Overlays & Video Aspect Cutout
+            // =========================================================================
+            const ensureGlobalOverlay = (id, className = 'tracker-global-overlay') => {
+                let el = document.getElementById(id);
+                if (!el && document.body) {
+                    el = document.createElement('div');
+                    el.id = id;
+                    el.className = className;
+                    el.setAttribute('aria-hidden', 'true');
+                    document.body.appendChild(el);
+                }
+                return el;
+            };
+
+            const collectActiveVideoRects = () => {
+                const rects = [];
+                const pushRect = r => {
+                    if (!r || r.width < 12 || r.height < 12) return;
+                    const l = Math.max(0, Math.floor(r.left));
+                    const t = Math.max(0, Math.floor(r.top));
+                    const ri = Math.min(window.innerWidth, Math.ceil(r.right));
+                    const b = Math.min(window.innerHeight, Math.ceil(r.bottom));
+                    if (ri - l >= 12 && b - t >= 12) rects.push([l, t, ri, b]);
+                };
+
+                // 1. Dedicated YouTube Homework Modal (only while playing/buffering, not paused)
+                if (window.homeworkYouTubeModal && !window.homeworkYouTubeModal.isVideoPaused) {
+                    const surf = document.querySelector('#homework-youtube-player-modal [data-weather-video-surface="true"]');
+                    if (surf) pushRect(surf.getBoundingClientRect());
+                }
+
+                // 2. Native <video> elements currently playing
+                document.querySelectorAll('video').forEach(video => {
+                    if (!video.paused && !video.ended && video.readyState > 0 && video.offsetParent !== null) {
+                        pushRect(video.getBoundingClientRect());
+                    }
+                });
+
+                // 3. Active G-Docs Notes video iframes (YouTube / Drive) while interacted inside #gdocs-modal
+                const gdocsModal = document.getElementById('gdocs-modal');
+                if (gdocsModal && !gdocsModal.classList.contains('hidden') && !gdocsModal.classList.contains('opacity-0')) {
+                    gdocsModal.querySelectorAll('.n-notes-media-frame[data-video-active="true"]').forEach(frame => {
+                        if (frame.offsetParent !== null) pushRect(frame.getBoundingClientRect());
+                    });
+                }
+
+                return rects;
+            };
+
+            let cutoutRaf = 0;
+            const syncWeatherVideoCutout = () => {
+                cutoutRaf = 0;
+                const bEl = document.getElementById('tracker-brightness-overlay');
+                const cEl = document.getElementById('tracker-color-filter-overlay');
+                const wEl = document.getElementById('tracker-weather-overlay');
+                const overlays = [bEl, cEl, wEl].filter(el => el && el.style.display !== 'none');
+                if (!overlays.length) return;
+
+                const rects = collectActiveVideoRects();
+                if (!rects.length) {
+                    overlays.forEach(el => {
+                        if (el.style.clipPath) el.style.clipPath = '';
+                    });
+                    return;
+                }
+
+                const W = Math.max(1, window.innerWidth);
+                const H = Math.max(1, window.innerHeight);
+                const holes = rects.map(([l, t, r, b]) => `${l}px ${t}px, ${l}px ${b}px, ${r}px ${b}px, ${r}px ${t}px, ${l}px ${t}px`).join(', ');
+                const poly = `polygon(evenodd, 0px 0px, ${W}px 0px, ${W}px ${H}px, 0px ${H}px, 0px 0px, ${holes})`;
+                overlays.forEach(el => {
+                    el.style.clipPath = poly;
+                });
+            };
+            const scheduleVideoCutout = () => {
+                if (cutoutRaf) return;
+                cutoutRaf = requestAnimationFrame(syncWeatherVideoCutout);
+            };
+            window.syncWeatherVideoCutout = syncWeatherVideoCutout;
+
+            document.addEventListener('play', scheduleVideoCutout, { capture: true, passive: true });
+            document.addEventListener('pause', scheduleVideoCutout, { capture: true, passive: true });
+            document.addEventListener('ended', scheduleVideoCutout, { capture: true, passive: true });
+            window.addEventListener('blur', () => {
+                window.setTimeout(() => {
+                    const activeEl = document.activeElement;
+                    const frame = activeEl && activeEl.tagName === 'IFRAME' ? activeEl.closest('.n-notes-media-frame') : null;
+                    if (frame) {
+                        frame.dataset.videoActive = 'true';
+                        scheduleVideoCutout();
+                    }
+                }, 0);
+            }, { passive: true });
+            document.addEventListener('pointerdown', e => {
+                if (!e.target.closest?.('.n-notes-media-frame')) {
+                    const prev = document.querySelectorAll('.n-notes-media-frame[data-video-active="true"]');
+                    if (prev.length) {
+                        prev.forEach(node => delete node.dataset.videoActive);
+                        scheduleVideoCutout();
+                    }
+                }
+            }, { capture: true, passive: true });
+            window.addEventListener('resize', scheduleVideoCutout, { passive: true });
+            document.getElementById('gdocs-iframe-container')?.addEventListener('scroll', () => {
+                if (document.querySelector('.n-notes-media-frame[data-video-active="true"], #gdocs-modal video')) scheduleVideoCutout();
+            }, { passive: true });
+
+            const syncThemeVisualAdjustments = (isDay = themeRoot.classList.contains('day-theme-active')) => {
+                const brightness = isDay ? themePrefs.dayBrightness : themePrefs.nightBrightness;
+                const filterId = isDay ? themePrefs.dayFilter : themePrefs.nightFilter;
+
+                const bEl = ensureGlobalOverlay('tracker-brightness-overlay');
+                if (bEl) {
+                    if (brightness === 100) {
+                        bEl.style.display = 'none';
+                        bEl.style.background = 'none';
+                    } else if (brightness < 100) {
+                        const alpha = Math.min(0.46, Math.max(0, (100 - brightness) / 100));
+                        bEl.style.background = `rgba(0,0,0,${alpha.toFixed(3)})`;
+                        bEl.style.display = 'block';
+                    } else {
+                        const lift = Math.min(0.18, Math.max(0, (brightness - 100) / 140));
+                        bEl.style.background = `rgba(255,253,246,${lift.toFixed(3)})`;
+                        bEl.style.display = 'block';
+                    }
+                }
+
+                const cEl = ensureGlobalOverlay('tracker-color-filter-overlay');
+                if (cEl) {
+                    cEl.style.backdropFilter = 'none';
+                    cEl.style.webkitBackdropFilter = 'none';
+                    cEl.style.mixBlendMode = 'normal';
+                    if (!filterId || filterId === 'none') {
+                        cEl.style.display = 'none';
+                        cEl.style.background = 'none';
+                    } else if (filterId === 'warm') {
+                        cEl.style.background = isDay ? 'rgba(255,174,82,0.16)' : 'rgba(251,146,60,0.14)';
+                        cEl.style.display = 'block';
+                    } else if (filterId === 'sepia') {
+                        cEl.style.background = isDay ? 'rgba(186,138,76,0.22)' : 'rgba(161,114,56,0.20)';
+                        cEl.style.display = 'block';
+                    } else if (filterId === 'amber') {
+                        cEl.style.background = isDay ? 'rgba(245,115,22,0.20)' : 'rgba(234,88,12,0.22)';
+                        cEl.style.display = 'block';
+                    } else if (filterId === 'cool') {
+                        cEl.style.background = isDay ? 'rgba(56,189,248,0.14)' : 'rgba(59,130,246,0.16)';
+                        cEl.style.display = 'block';
+                    } else if (filterId === 'oled') {
+                        cEl.style.background = isDay ? 'rgba(15,23,42,0.14)' : 'rgba(2,6,23,0.34)';
+                        cEl.style.display = 'block';
+                    } else if (filterId === 'grayscale') {
+                        cEl.style.background = 'transparent';
+                        cEl.style.backdropFilter = 'grayscale(1)';
+                        cEl.style.webkitBackdropFilter = 'grayscale(1)';
+                        cEl.style.display = 'block';
+                    }
+                }
+                scheduleVideoCutout();
+            };
+            window.syncThemeVisualAdjustments = syncThemeVisualAdjustments;
+
+            // =========================================================================
+            // Ranchi Live Weather Forecast & Ultra-Low-End Reactive Page Effects
+            // =========================================================================
+            let ranchiWeather = (() => {
+                try {
+                    const cached = JSON.parse(localStorage.getItem(weatherCacheKey) || 'null');
+                    if (cached && typeof cached.temp === 'number') return cached;
+                } catch (_) {}
+                return null;
+            })();
+            let lastWeatherFetchAt = ranchiWeather?.fetchedAt || 0;
+            let weatherFetchBusy = false;
+            let currentRenderedEffectKey = '';
+
+            const describeWmoCode = (code, isDayFlag) => {
+                const c = Number(code);
+                if (c === 0) return { label: isDayFlag ? 'Clear Sunny' : 'Clear Night', icon: isDayFlag ? '☀️' : '🌙' };
+                if (c === 1 || c === 2) return { label: 'Partly Cloudy', icon: isDayFlag ? '🌤️' : '☁️' };
+                if (c === 3) return { label: 'Overcast', icon: '☁️' };
+                if (c === 45 || c === 48) return { label: 'Misty Fog', icon: '🌫️' };
+                if ([51, 53, 55, 56, 57].includes(c)) return { label: 'Light Drizzle', icon: '🌦️' };
+                if ([61, 63, 65, 66, 67, 80, 81, 82].includes(c)) return { label: 'Rainy', icon: '🌧️' };
+                if ([71, 73, 75, 77, 85, 86].includes(c)) return { label: 'Cold Frost', icon: '❄️' };
+                if ([95, 96, 99].includes(c)) return { label: 'Thunderstorm', icon: '⛈️' };
+                return { label: 'Balanced Sky', icon: isDayFlag ? '⛅' : '🌙' };
+            };
+
+            const classifyRanchiWeather = w => {
+                if (!w || typeof w.temp !== 'number') return 'none';
+                const c = Number(w.code);
+                if ([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99].includes(c)) return 'rain';
+                if (w.temp <= 18 || ((c === 45 || c === 48) && w.temp <= 20)) return 'cold';
+                if (w.temp >= 31) return 'hot';
+                // Mild / neither cold nor hot (19°C - 30°C dry): keep page completely clean with no effect
+                return 'none';
+            };
+
+            const effectBadgeText = kind => {
+                if (kind === 'rain') return 'Rain Effect On';
+                if (kind === 'cold') return 'Cold Effect On';
+                if (kind === 'hot') return 'Heat Shimmer On';
+                return 'Pleasant · No Page Effect';
+            };
+
+            window.getRanchiWeatherStripHtml = () => {
+                if (!ranchiWeather) {
+                    return '<span class="notice-w-left"><span class="notice-w-icon" aria-hidden="true">🌦️</span><span>Ranchi · Fetching live weather…</span></span><span class="notice-w-badge">Offline/Sync</span>';
+                }
+                const info = describeWmoCode(ranchiWeather.code, ranchiWeather.isDay);
+                const kind = classifyRanchiWeather(ranchiWeather);
+                const tempTxt = `${Math.round(ranchiWeather.temp)}°C`;
+                const feelTxt = typeof ranchiWeather.feels === 'number' ? ` · Feels ${Math.round(ranchiWeather.feels)}°C` : '';
+                return `<span class="notice-w-left"><span class="notice-w-icon" aria-hidden="true">${info.icon}</span><span>Ranchi · <b>${tempTxt}</b> · ${info.label}${feelTxt}</span></span><span class="notice-w-badge">${effectBadgeText(kind)}</span>`;
+            };
+
+            const renderWeatherPageEffect = () => {
+                const el = ensureGlobalOverlay('tracker-weather-overlay');
+                if (!el) return;
+                const reduced = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+                const kind = reduced ? 'none' : classifyRanchiWeather(ranchiWeather);
+                if (kind === 'none') {
+                    if (currentRenderedEffectKey !== 'none') {
+                        el.replaceChildren();
+                        el.style.display = 'none';
+                        currentRenderedEffectKey = 'none';
+                    }
+                    scheduleVideoCutout();
+                    return;
+                }
+                if (currentRenderedEffectKey === kind && el.style.display === 'block') {
+                    scheduleVideoCutout();
+                    return;
+                }
+                currentRenderedEffectKey = kind;
+                const frag = document.createDocumentFragment();
+
+                if (kind === 'hot') {
+                    const glow = document.createElement('div');
+                    glow.className = 'weather-hot-glow weather-layer-tint';
+                    frag.appendChild(glow);
+                } else if (kind === 'rain') {
+                    const mist = document.createElement('div');
+                    mist.className = 'weather-rain-mist weather-layer-tint';
+                    frag.appendChild(mist);
+                    // Tightly bounded GPU-only raindrops (14 nodes max for ultra-low-end phones)
+                    for (let i = 0; i < 14; i++) {
+                        const drop = document.createElement('i');
+                        drop.className = 'weather-rain-drop';
+                        drop.style.left = `${(4 + i * 6.9 + (i % 3) * 1.4).toFixed(1)}%`;
+                        drop.style.setProperty('--w-dur', `${(0.75 + (i % 5) * 0.14).toFixed(2)}s`);
+                        drop.style.setProperty('--w-delay', `${(-0.19 * i).toFixed(2)}s`);
+                        frag.appendChild(drop);
+                    }
+                } else if (kind === 'cold') {
+                    const mist = document.createElement('div');
+                    mist.className = 'weather-cold-mist weather-layer-tint';
+                    frag.appendChild(mist);
+                    // Tightly bounded GPU frost flakes (12 nodes max)
+                    for (let i = 0; i < 12; i++) {
+                        const flake = document.createElement('i');
+                        flake.className = 'weather-cold-flake';
+                        flake.style.left = `${(5 + i * 7.8 + (i % 2) * 2.1).toFixed(1)}%`;
+                        flake.style.setProperty('--w-size', `${3.5 + (i % 3) * 1.4}px`);
+                        flake.style.setProperty('--w-dur', `${(3.8 + (i % 4) * 0.85).toFixed(2)}s`);
+                        flake.style.setProperty('--w-delay', `${(-0.45 * i).toFixed(2)}s`);
+                        flake.style.setProperty('--w-drift', `${(i % 2 === 0 ? 18 : -16)}px`);
+                        frag.appendChild(flake);
+                    }
+                }
+                el.replaceChildren(frag);
+                el.style.display = 'block';
+                scheduleVideoCutout();
+            };
+
+            const refreshWeatherDisplays = () => {
+                document.querySelectorAll('[data-ranchi-weather-strip]').forEach(strip => {
+                    strip.innerHTML = window.getRanchiWeatherStripHtml();
+                });
+                const menu = document.getElementById('theme-switcher-menu');
+                if (menu) updateMenuWeatherCard(menu);
+                renderWeatherPageEffect();
+            };
+
+            const fetchRanchiWeather = async (force = false) => {
+                if (weatherFetchBusy) return;
+                if (!force && ranchiWeather && Date.now() - lastWeatherFetchAt < 20 * 60 * 1000) {
+                    refreshWeatherDisplays();
+                    return;
+                }
+                if (!navigator.onLine) {
+                    refreshWeatherDisplays();
+                    return;
+                }
+                weatherFetchBusy = true;
+                const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+                const timer = ctrl ? window.setTimeout(() => ctrl.abort(), 6000) : 0;
+                try {
+                    const url = 'https://api.open-meteo.com/v1/forecast?latitude=23.3441&longitude=85.3096&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=Asia%2FKolkata';
+                    const res = await fetch(url, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
+                    if (!res.ok) throw new Error('Weather unavailable');
+                    const data = await res.json();
+                    const cur = data?.current || {};
+                    if (typeof cur.temperature_2m === 'number') {
+                        ranchiWeather = {
+                            temp: cur.temperature_2m,
+                            feels: typeof cur.apparent_temperature === 'number' ? cur.apparent_temperature : cur.temperature_2m,
+                            humidity: cur.relative_humidity_2m ?? null,
+                            wind: cur.wind_speed_10m ?? null,
+                            code: cur.weather_code ?? 0,
+                            isDay: cur.is_day !== 0,
+                            max: Array.isArray(data?.daily?.temperature_2m_max) ? data.daily.temperature_2m_max[0] : null,
+                            min: Array.isArray(data?.daily?.temperature_2m_min) ? data.daily.temperature_2m_min[0] : null,
+                            fetchedAt: Date.now()
+                        };
+                        lastWeatherFetchAt = ranchiWeather.fetchedAt;
+                        try { localStorage.setItem(weatherCacheKey, JSON.stringify(ranchiWeather)); } catch (_) {}
+                    }
+                } catch (_) {
+                    // Preserve cached weather cleanly on slow/offline networks
+                } finally {
+                    if (timer) clearTimeout(timer);
+                    weatherFetchBusy = false;
+                    refreshWeatherDisplays();
+                }
+            };
+
+            // =========================================================================
+            // Auto Night Timer (Default 6:00 PM -> 6:00 AM) + Press & Hold Menu
+            // =========================================================================
+            let lastSchedWindow = isNightBySchedule(themePrefs) ? 'night' : 'day';
+            const evaluateAutoNightSchedule = (forceImmediate = false) => {
+                if (!themePrefs.autoNightEnabled) return;
+                const schedWindow = isNightBySchedule(themePrefs) ? 'night' : 'day';
+                const windowCrossed = schedWindow !== lastSchedWindow;
+                lastSchedWindow = schedWindow;
+                if (windowCrossed) {
+                    themePrefs.manualWindow = '';
+                    themePrefs.manualMode = '';
+                    saveThemePrefs();
+                }
+                if (forceImmediate || !themePrefs.manualWindow || themePrefs.manualWindow !== schedWindow) {
+                    const targetIsNight = schedWindow === 'night';
+                    if (Boolean(nightToggle.checked) !== targetIsNight) {
+                        const activeBox = [...document.querySelectorAll('.theme-switch')].find(sw => sw.offsetParent !== null && !sw.closest('.ui-bg-locked, [inert], .hidden'))?.querySelector('.theme-switch__checkbox') || nightToggle;
+                        activeBox.checked = targetIsNight;
+                        applyPageTheme(true, activeBox, true);
+                    }
+                }
+            };
+            window.setInterval(() => {
+                if (!document.hidden) evaluateAutoNightSchedule(false);
+            }, 30000);
+
+            const updateMenuWeatherCard = menu => {
+                const box = menu?.querySelector('[data-tsm-weather]');
+                if (!box) return;
+                if (!ranchiWeather) {
+                    box.innerHTML = `<div class="tsm-w-anim"><span class="tsm-w-glyph">🌦️</span></div><div class="tsm-w-meta"><div class="tsm-w-temp">Ranchi · --°C</div><div class="tsm-w-desc">${navigator.onLine ? 'Syncing live Ranchi weather…' : 'Offline · Waiting for network'}</div><span class="tsm-w-badge">Pleasant · No Page Effect</span></div><button type="button" data-tsm-weather-refresh class="tsm-w-refresh" aria-label="Refresh weather"><i class="fa-solid fa-rotate-right"></i></button>`;
+                    return;
+                }
+                const info = describeWmoCode(ranchiWeather.code, ranchiWeather.isDay);
+                const kind = classifyRanchiWeather(ranchiWeather);
+                const hiLo = (typeof ranchiWeather.max === 'number' && typeof ranchiWeather.min === 'number')
+                    ? ` · H:${Math.round(ranchiWeather.max)}° L:${Math.round(ranchiWeather.min)}°`
+                    : '';
+                const hum = ranchiWeather.humidity !== null ? ` · ${ranchiWeather.humidity}% RH` : '';
+                box.innerHTML = `<div class="tsm-w-anim"><span class="tsm-w-glyph">${info.icon}</span></div><div class="tsm-w-meta"><div class="tsm-w-temp">Ranchi · ${Math.round(ranchiWeather.temp)}°C</div><div class="tsm-w-desc">${info.label}${hum}${hiLo}</div><span class="tsm-w-badge">${effectBadgeText(kind)}</span></div><button type="button" data-tsm-weather-refresh class="tsm-w-refresh" aria-label="Refresh weather"><i class="fa-solid fa-rotate-right"></i></button>`;
+            };
+
+            const closeThemeSwitcherMenu = () => {
+                const menu = document.getElementById('theme-switcher-menu');
+                if (!menu) return;
+                menu.remove();
+                window.SceneActivity?.refresh?.();
+            };
+
+            const renderFilterChips = (modeKey, selectedId) => COLOR_FILTERS.map(f =>
+                `<button type="button" class="tsm-chip${selectedId === f.id ? ' is-active' : ''}" data-tsm-filter-mode="${modeKey}" data-tsm-filter-id="${f.id}">${f.label}</button>`
+            ).join('');
+
+            const openThemeSwitcherMenu = () => {
+                if (document.getElementById('theme-switcher-menu')) return;
+                const dayCur = themePrefs.dayBrightness;
+                const nightCur = themePrefs.nightBrightness;
+                document.body.insertAdjacentHTML('beforeend', `
+                    <div id="theme-switcher-menu" role="dialog" aria-modal="true" data-ui-overlay="true" aria-label="Display and weather settings">
+                        <section class="tsm-card">
+                            <header class="tsm-header">
+                                <div class="tsm-title-wrap">
+                                    <span class="tsm-kicker">Mode Switcher Settings</span>
+                                    <b class="tsm-title">Display, Timer &amp; Ranchi Weather</b>
+                                </div>
+                                <div class="tsm-actions">
+                                    <button type="button" data-tsm-reset class="tsm-btn-reset">Reset</button>
+                                    <button type="button" data-tsm-close class="tsm-btn-close" aria-label="Close">×</button>
+                                </div>
+                            </header>
+
+                            <div class="tsm-section">
+                                <div class="tsm-row-head">
+                                    <div>
+                                        <span class="tsm-label"><i class="fa-solid fa-clock"></i> Auto Night Mode Timer</span>
+                                        <span class="tsm-sub">Default: 6:00 PM to 6:00 AM</span>
+                                    </div>
+                                    <button type="button" data-tsm-auto-toggle class="tsm-pill-toggle${themePrefs.autoNightEnabled ? ' is-on' : ''}">${themePrefs.autoNightEnabled ? 'ON' : 'OFF'}</button>
+                                </div>
+                                <div class="tsm-time-grid">
+                                    <label class="tsm-time-field">
+                                        <span>Night ON</span>
+                                        <input type="time" data-tsm-night-start value="${themePrefs.nightStart}">
+                                    </label>
+                                    <label class="tsm-time-field">
+                                        <span>Night OFF</span>
+                                        <input type="time" data-tsm-night-end value="${themePrefs.nightEnd}">
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="tsm-section">
+                                <div class="tsm-slider-row">
+                                    <div class="tsm-row-head">
+                                        <span class="tsm-label"><i class="fa-solid fa-sun"></i> Day Mode Brightness</span>
+                                        <span class="tsm-sub" data-tsm-day-bval>${dayCur}%</span>
+                                    </div>
+                                    <input type="range" min="55" max="120" step="5" value="${dayCur}" data-tsm-day-brightness class="tsm-slider" aria-label="Day mode brightness">
+                                </div>
+                                <div class="tsm-slider-row" style="margin-top:4px;">
+                                    <div class="tsm-row-head">
+                                        <span class="tsm-label"><i class="fa-solid fa-moon"></i> Night Mode Brightness</span>
+                                        <span class="tsm-sub" data-tsm-night-bval>${nightCur}%</span>
+                                    </div>
+                                    <input type="range" min="55" max="120" step="5" value="${nightCur}" data-tsm-night-brightness class="tsm-slider" aria-label="Night mode brightness">
+                                </div>
+                            </div>
+
+                            <div class="tsm-section">
+                                <span class="tsm-label"><i class="fa-solid fa-palette"></i> Day Colour Filter</span>
+                                <div class="tsm-chips" data-tsm-filter-group="day">${renderFilterChips('day', themePrefs.dayFilter)}</div>
+                                <span class="tsm-label" style="margin-top:4px;"><i class="fa-solid fa-eye"></i> Night Colour Filter</span>
+                                <div class="tsm-chips" data-tsm-filter-group="night">${renderFilterChips('night', themePrefs.nightFilter)}</div>
+                            </div>
+
+                            <div class="tsm-section">
+                                <div class="tsm-weather-card" data-tsm-weather></div>
+                            </div>
+                        </section>
+                    </div>
+                `);
+                const menu = document.getElementById('theme-switcher-menu');
+                updateMenuWeatherCard(menu);
+                fetchRanchiWeather(false);
+
+                menu.addEventListener('click', event => {
+                    if (event.target === menu || event.target.closest('[data-tsm-close]')) {
+                        closeThemeSwitcherMenu();
+                        return;
+                    }
+                    const autoBtn = event.target.closest('[data-tsm-auto-toggle]');
+                    if (autoBtn) {
+                        themePrefs.autoNightEnabled = !themePrefs.autoNightEnabled;
+                        themePrefs.manualWindow = '';
+                        themePrefs.manualMode = '';
+                        saveThemePrefs();
+                        autoBtn.classList.toggle('is-on', themePrefs.autoNightEnabled);
+                        autoBtn.textContent = themePrefs.autoNightEnabled ? 'ON' : 'OFF';
+                        if (themePrefs.autoNightEnabled) evaluateAutoNightSchedule(true);
+                        return;
+                    }
+                    const filterChip = event.target.closest('[data-tsm-filter-id]');
+                    if (filterChip) {
+                        const modeKey = filterChip.dataset.tsmFilterMode;
+                        const fid = filterChip.dataset.tsmFilterId;
+                        if (modeKey === 'day') themePrefs.dayFilter = fid;
+                        else themePrefs.nightFilter = fid;
+                        saveThemePrefs();
+                        const grp = menu.querySelector(`[data-tsm-filter-group="${modeKey}"]`);
+                        if (grp) grp.innerHTML = renderFilterChips(modeKey, fid);
+                        syncThemeVisualAdjustments();
+                        return;
+                    }
+                    if (event.target.closest('[data-tsm-weather-refresh]')) {
+                        const icon = event.target.closest('[data-tsm-weather-refresh]').querySelector('i');
+                        if (icon) icon.classList.add('fa-spin');
+                        fetchRanchiWeather(true).finally(() => icon?.classList.remove('fa-spin'));
+                        return;
+                    }
+                    if (event.target.closest('[data-tsm-reset]')) {
+                        themePrefs = { ...DEFAULT_PREFS };
+                        saveThemePrefs();
+                        const autoPill = menu.querySelector('[data-tsm-auto-toggle]');
+                        if (autoPill) {
+                            autoPill.classList.add('is-on');
+                            autoPill.textContent = 'ON';
+                        }
+                        const startIn = menu.querySelector('[data-tsm-night-start]');
+                        const endIn = menu.querySelector('[data-tsm-night-end]');
+                        const dayRange = menu.querySelector('[data-tsm-day-brightness]');
+                        const nightRange = menu.querySelector('[data-tsm-night-brightness]');
+                        const dayVal = menu.querySelector('[data-tsm-day-bval]');
+                        const nightVal = menu.querySelector('[data-tsm-night-bval]');
+                        if (startIn) startIn.value = themePrefs.nightStart;
+                        if (endIn) endIn.value = themePrefs.nightEnd;
+                        if (dayRange) dayRange.value = '100';
+                        if (nightRange) nightRange.value = '100';
+                        if (dayVal) dayVal.textContent = '100%';
+                        if (nightVal) nightVal.textContent = '100%';
+                        const dGrp = menu.querySelector('[data-tsm-filter-group="day"]');
+                        const nGrp = menu.querySelector('[data-tsm-filter-group="night"]');
+                        if (dGrp) dGrp.innerHTML = renderFilterChips('day', 'none');
+                        if (nGrp) nGrp.innerHTML = renderFilterChips('night', 'none');
+                        syncThemeVisualAdjustments();
+                        evaluateAutoNightSchedule(true);
+                    }
+                });
+
+                menu.addEventListener('input', event => {
+                    const target = event.target;
+                    if (!(target instanceof HTMLInputElement)) return;
+                    if (target.hasAttribute('data-tsm-day-brightness')) {
+                        themePrefs.dayBrightness = Number(target.value) || 100;
+                        const label = menu.querySelector('[data-tsm-day-bval]');
+                        if (label) label.textContent = `${themePrefs.dayBrightness}%`;
+                        saveThemePrefs();
+                        syncThemeVisualAdjustments();
+                    } else if (target.hasAttribute('data-tsm-night-brightness')) {
+                        themePrefs.nightBrightness = Number(target.value) || 100;
+                        const label = menu.querySelector('[data-tsm-night-bval]');
+                        if (label) label.textContent = `${themePrefs.nightBrightness}%`;
+                        saveThemePrefs();
+                        syncThemeVisualAdjustments();
+                    } else if (target.hasAttribute('data-tsm-night-start')) {
+                        if (parseMinutes(target.value) !== null) {
+                            themePrefs.nightStart = target.value;
+                            themePrefs.manualWindow = '';
+                            saveThemePrefs();
+                            if (themePrefs.autoNightEnabled) evaluateAutoNightSchedule(true);
+                        }
+                    } else if (target.hasAttribute('data-tsm-night-end')) {
+                        if (parseMinutes(target.value) !== null) {
+                            themePrefs.nightEnd = target.value;
+                            themePrefs.manualWindow = '';
+                            saveThemePrefs();
+                            if (themePrefs.autoNightEnabled) evaluateAutoNightSchedule(true);
+                        }
+                    }
+                });
+
+                window.SceneActivity?.refresh?.();
+            };
+            window.addEventListener('keydown', event => {
+                if (event.key === 'Escape' && document.getElementById('theme-switcher-menu')) {
+                    closeThemeSwitcherMenu();
+                }
+            });
+
+            // Delegated Press & Hold handler on ANY .theme-switch (Home or popup mirror)
+            let holdTimer = 0;
+            let holdSwitchEl = null;
+            let holdStartX = 0;
+            let holdStartY = 0;
+            let suppressNextSwitchClickUntil = 0;
+            const cancelSwitchHold = () => {
+                if (holdTimer) {
+                    clearTimeout(holdTimer);
+                    holdTimer = 0;
+                }
+                if (holdSwitchEl) {
+                    holdSwitchEl.classList.remove('is-hold-arming');
+                    holdSwitchEl = null;
+                }
+            };
+            document.addEventListener('pointerdown', event => {
+                const sw = event.target?.closest?.('.theme-switch');
+                if (!sw || (typeof event.button === 'number' && event.button !== 0)) return;
+                cancelSwitchHold();
+                holdSwitchEl = sw;
+                holdStartX = event.clientX || 0;
+                holdStartY = event.clientY || 0;
+                holdTimer = window.setTimeout(() => {
+                    holdTimer = 0;
+                    if (!holdSwitchEl || !holdSwitchEl.isConnected) return;
+                    holdSwitchEl.classList.remove('is-hold-arming');
+                    holdSwitchEl = null;
+                    suppressNextSwitchClickUntil = Date.now() + 900;
+                    openThemeSwitcherMenu();
+                }, 460);
+                sw.classList.add('is-hold-arming');
+            }, { capture: true, passive: true });
+            document.addEventListener('pointermove', event => {
+                if (!holdSwitchEl) return;
+                if (Math.hypot((event.clientX || 0) - holdStartX, (event.clientY || 0) - holdStartY) > 10) {
+                    cancelSwitchHold();
+                }
+            }, { capture: true, passive: true });
+            ['pointerup', 'pointercancel'].forEach(evt => document.addEventListener(evt, cancelSwitchHold, { capture: true, passive: true }));
+            document.addEventListener('click', event => {
+                if (Date.now() < suppressNextSwitchClickUntil && event.target?.closest?.('.theme-switch')) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    suppressNextSwitchClickUntil = 0;
+                }
+            }, { capture: true });
+            document.addEventListener('contextmenu', event => {
+                if (event.target?.closest?.('.theme-switch')) event.preventDefault();
+            }, { capture: true });
+
+            const recordManualSwitchChoice = isNightNow => {
+                if (!themePrefs.autoNightEnabled) return;
+                themePrefs.manualWindow = isNightBySchedule(themePrefs) ? 'night' : 'day';
+                themePrefs.manualMode = isNightNow ? 'night' : 'day';
+                saveThemePrefs();
+            };
+
             applyPageTheme(false, nightToggle, false);
+            syncThemeVisualAdjustments(!nightToggle.checked);
+            fetchRanchiWeather(false);
+
             document.addEventListener('visibilitychange', () => {
                 const isHidden = Boolean(document.hidden);
                 themeRoot.classList.toggle('tracker-tab-hidden', isHidden);
                 window.syncDaySwitchBirds?.(!isHidden && themeRoot.classList.contains('day-theme-active'));
+                if (!isHidden) {
+                    evaluateAutoNightSchedule(false);
+                    fetchRanchiWeather(false);
+                }
             }, { passive: true });
-            nightToggle.addEventListener('change', () => applyPageTheme(true, nightToggle, true));
+            window.addEventListener('pageshow', () => {
+                evaluateAutoNightSchedule(false);
+                fetchRanchiWeather(false);
+            }, { passive: true });
+
+            nightToggle.addEventListener('change', () => {
+                recordManualSwitchChoice(nightToggle.checked);
+                applyPageTheme(true, nightToggle, true);
+            });
             document.addEventListener('change', event => {
                 const mirrorToggle = event.target instanceof HTMLInputElement && event.target.matches('.theme-switch__checkbox[data-theme-mirror="true"]') ? event.target : null;
-                if (mirrorToggle) applyPageTheme(true, mirrorToggle, true);
+                if (mirrorToggle) {
+                    recordManualSwitchChoice(mirrorToggle.checked);
+                    applyPageTheme(true, mirrorToggle, true);
+                }
             });
         }
 
