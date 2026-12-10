@@ -925,6 +925,16 @@
         }
         @keyframes study-loader-pulse { 0%,100% { opacity:1; } 50% { opacity:.5; } }
         @media (prefers-reduced-motion: reduce) { .parachute-loader-wind,.parachute-loader-cloud,.parachutist-wrapper,.parachute-loader-text { animation:none; } }
+        html.day-theme-active .parachute-loader { --loader-accent:#0284c7; }
+        html.day-theme-active .parachute-loader[data-tone="purple"] { --loader-accent:#7c3aed; }
+        html.day-theme-active .parachute-loader[data-tone="blue"] { --loader-accent:#1d4ed8; }
+        html.day-theme-active .parachute-loader[data-tone="orange"] { --loader-accent:#c2410c; }
+        html.day-theme-active .parachute-loader[data-tone="green"] { --loader-accent:#15803d; }
+        html.day-theme-active .parachute-loader[data-tone="yellow"] { --loader-accent:#b45309; }
+        html.day-theme-active .parachute-loader[data-tone="pink"] { --loader-accent:#be185d; }
+        html.day-theme-active .parachute-loader[data-tone="red"] { --loader-accent:#b91c1c; }
+        html.day-theme-active .parachute-loader-wind { background:rgba(59,130,246,.4) !important; }
+        html.day-theme-active .parachute-loader-cloud { background:#bfd7f4 !important; opacity:.92 !important; }
 
         /* ================= NAYA: RESPONSIVE SPLIT-SCREEN LOGIC ================= */
         #module-shortcuts { pointer-events: none !important; }
@@ -1291,9 +1301,9 @@
     .hbw-card { width:100%; box-sizing:border-box; padding:6px 9px; border-radius:0 12px 12px 12px; border:1px solid rgba(103,232,249,.36); background:linear-gradient(180deg,#0f182a 0%,#080d16 100%); color:#f8fafc; box-shadow:0 5px 14px rgba(0,0,0,.38); display:flex; flex-direction:column; gap:5px; position:relative; z-index:1; }
     .hbw-card.no-tab { border-radius:12px; }
     .hbw-row-top { display:flex; align-items:center; justify-content:space-between; gap:6px; min-width:0; flex-wrap:nowrap; }
-    .hbw-city-btn { display:inline-flex; align-items:center; gap:4px; max-width:44%; padding:2.5px 8px; border-radius:999px; border:1px solid rgba(103,232,249,.48); background:rgba(8,145,178,.24); color:#bae6fd; font-size:clamp(10px,2.85vw,11.5px); font-weight:900; line-height:1.15; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; touch-action:manipulation; flex:0 1 auto; }
+    .hbw-city-btn { display:inline-flex; align-items:center; gap:4px; max-width:100%; min-width:0; padding:2.5px 8px; border-radius:999px; border:1px solid rgba(103,232,249,.48); background:rgba(8,145,178,.24); color:#bae6fd; font-size:clamp(10px,2.85vw,11.5px); font-weight:900; line-height:1.15; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; touch-action:manipulation; flex:0 1 auto; }
     .hbw-city-btn span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .hbw-clock-wrap { display:inline-flex; align-items:baseline; justify-content:flex-end; gap:5px; min-width:0; flex:1 1 auto; white-space:nowrap; overflow:hidden; }
+    .hbw-clock-wrap { display:inline-flex; align-items:baseline; justify-content:flex-end; gap:5px; min-width:0; flex:0 0 auto; white-space:nowrap; overflow:hidden; }
     .hbw-time { font-size:clamp(11.4px,3.2vw,13.4px); font-weight:950; color:#ffffff; letter-spacing:.015em; font-variant-numeric:tabular-nums; line-height:1.15; }
     .hbw-date { font-size:clamp(9.6px,2.7vw,11.2px); font-weight:850; color:#cbd5e1; line-height:1.15; white-space:nowrap; }
     .hbw-row-weather { display:flex; align-items:center; justify-content:space-between; gap:6px; min-width:0; flex-wrap:nowrap; line-height:1.2; }
@@ -12160,7 +12170,7 @@ function renderMonths(year) {
                 ? `${category === 'activity' ? '<button type="button" data-force-logout-all class="rounded-lg border border-orange-500/40 px-3 py-2 text-[10px] font-bold text-orange-200">Force logout all students</button>' : ''}<button type="button" data-delete-scope class="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-[10px] font-bold text-red-300">Delete this section</button><button type="button" data-delete-all class="rounded-lg border border-red-500/40 px-3 py-2 text-[10px] font-bold text-red-300">Delete all history</button>`
                 : `<button type="button" data-hide-scope class="rounded-lg border border-white/15 px-3 py-2 text-[10px] font-bold text-gray-300">Clear this section</button>`;
             const heading = window.isAdmin ? 'Student history' : 'My history';
-            document.body.insertAdjacentHTML('beforeend', `<div id="student-events-modal" class="fixed inset-0 z-[100001] flex items-center justify-center bg-black/80 p-3" role="dialog" aria-modal="true"><section class="flex max-h-[88vh] w-[min(94vw,620px)] flex-col rounded-2xl border border-gray-700 bg-[#0a0a0f] p-4"><header class="mb-3 border-b border-gray-800 pb-3"><div class="flex items-start justify-between gap-3"><div class="min-w-0"><h2 class="text-sm font-black uppercase tracking-widest text-white">${heading} · ${config.title}</h2><p class="mt-1 break-words text-[10px] text-gray-400">${subject ? `Subject: ${subject} · ` : ''}${window.isAdmin ? 'Student names and admin controls enabled' : 'Only your records are shown'}</p><p data-events-status class="mt-1 text-[10px] text-cyan-300">Contacting Ankit’s Cloud…</p></div><button type="button" data-close-events class="h-8 w-8 shrink-0 rounded-full border border-white/10 text-white" aria-label="Close">×</button></div><div class="mt-3 flex flex-wrap gap-2"><button type="button" data-history-back class="rounded-lg border border-white/15 px-3 py-2 text-[10px] font-bold text-gray-200">‹ History sections</button>${adminControls}</div></header><div data-events-content class="min-h-0 flex-1 overflow-y-auto pr-1"></div></section></div>`);
+            document.body.insertAdjacentHTML('beforeend', `<div id="student-events-modal" class="fixed inset-0 z-[100001] flex items-center justify-center bg-black/80 p-3" role="dialog" aria-modal="true"><section class="flex max-h-[88vh] w-[min(94vw,620px)] flex-col rounded-2xl border border-gray-700 bg-[#0a0a0f] p-4"><header class="mb-3 border-b border-gray-800 pb-3"><div class="flex items-start justify-between gap-3"><div class="min-w-0"><h2 class="text-sm font-black uppercase tracking-widest text-white">${heading} · ${config.title}</h2><p class="mt-1 break-words text-[10px] text-gray-400">${subject ? `Subject: ${subject} · ` : ''}${window.isAdmin ? 'Student names and admin controls enabled' : 'Only your records are shown'}</p><p data-events-status class="mt-1 text-[10px] text-cyan-300">Contacting Ankit’s Cloud…</p></div><button type="button" data-close-events class="h-8 w-8 shrink-0 rounded-full border border-white/10 text-white" aria-label="Close">×</button></div><div class="mt-3 flex flex-wrap gap-2"><button type="button" data-history-back class="rounded-lg border border-white/15 px-3 py-2 text-[10px] font-bold text-gray-200"><i class="fa-solid fa-chevron-left mr-1" aria-hidden="true"></i>History sections</button>${adminControls}</div></header><div data-events-content class="min-h-0 flex-1 overflow-y-auto pr-1"></div></section></div>`);
             const root = document.getElementById('student-events-modal');
             const loaderTone = category === 'notes' ? 'purple' : category === 'downloads' ? 'cyan' : 'yellow';
             const loaderMessage = category === 'notes' ? 'Loading notes history…' : category === 'downloads' ? 'Loading download history…' : 'Syncing activity history with Ankit’s Cloud…';
@@ -12327,12 +12337,16 @@ function renderMonths(year) {
         #tracker-homework-notice .notice-logout-btn{width:28px;height:28px;border-radius:50%;border:1px solid rgba(56,189,248,.42);background:rgba(15,23,42,.85);color:#bae6fd;font-size:11px;display:grid;place-items:center;flex:0 0 28px;touch-action:manipulation}
         #tracker-homework-notice .notice-logout-btn.is-admin{border-color:rgba(251,191,36,.5);color:#fde68a}
         #tracker-homework-notice .notice-weather-strip{display:flex;flex-direction:column;gap:5px;padding:7px 12px;border-bottom:1px solid rgba(148,163,184,.18);background:rgba(15,23,42,.76);color:#e2e8f0;font-size:11px;font-weight:850;line-height:1.25}
-        #tracker-homework-notice .notice-w-row{display:flex;align-items:center;justify-content:flex-start;gap:6px;min-width:0}
-        #tracker-homework-notice .notice-w-left{display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-        #tracker-homework-notice .notice-city-btn{display:inline-flex;align-items:center;gap:3px;max-width:118px;padding:2px 7px;border-radius:999px;border:1px solid rgba(56,189,248,.5);background:rgba(14,116,144,.28);color:#bae6fd;font-size:10px;font-weight:900;line-height:1.15;cursor:pointer;touch-action:manipulation;flex:none}
+        #tracker-homework-notice .notice-w-row{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+        #tracker-homework-notice .notice-w-left{display:flex;align-items:center;gap:5px;min-width:0;flex:1 1 auto;overflow:hidden}
+        #tracker-homework-notice .notice-w-tempcond{display:inline-flex;align-items:center;gap:3px;min-width:0;padding:2px 7.5px;border-radius:999px;border:1px solid rgba(56,189,248,.46);background:linear-gradient(135deg,rgba(14,116,144,.34),rgba(30,58,138,.28));color:#ffffff;font-size:10.8px;font-weight:900;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        #tracker-homework-notice .notice-w-hilo{flex:0 0 auto;padding:2px 7px;border-radius:999px;border:1px solid rgba(56,189,248,.34);background:rgba(15,23,42,.58);font-size:10.5px;font-weight:900;color:#bae6fd;font-variant-numeric:tabular-nums;white-space:nowrap}
+        #tracker-homework-notice .notice-city-btn{display:inline-flex;align-items:center;gap:3px;max-width:110px;padding:2px 7px;border-radius:999px;border:1px solid rgba(56,189,248,.5);background:rgba(14,116,144,.28);color:#bae6fd;font-size:10px;font-weight:900;line-height:1.15;cursor:pointer;touch-action:manipulation;flex:none}
         #tracker-homework-notice .notice-city-btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         html.day-theme-active #tracker-homework-notice .notice-head-time{color:#0b1628!important}
         html.day-theme-active #tracker-homework-notice .notice-head-date{color:#334155!important}
+        html.day-theme-active #tracker-homework-notice .notice-w-tempcond{border-color:#0284c7!important;background:linear-gradient(135deg,#e0f2fe,#dbeafe)!important;color:#09111e!important}
+        html.day-theme-active #tracker-homework-notice .notice-w-hilo{border-color:#94a3b8!important;background:#e2e8f0!important;color:#075985!important}
         html.day-theme-active #tracker-homework-notice .notice-city-btn{border-color:#0284c7!important;background:#e0f2fe!important;color:#075985!important}
         #tracker-homework-notice .notice-w-icon{display:inline-block;font-size:14px;line-height:1;animation:tsmWeatherBob 2.6s ease-in-out infinite}
         #tracker-homework-notice .notice-aqi-badge{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;padding:2.5px 8px;border-radius:999px;border:1px solid var(--aqi-bd,rgba(56,189,248,.4));background:var(--aqi-bg,rgba(14,116,144,.24));color:var(--aqi-fg,#bae6fd);font-size:10px;font-weight:900;white-space:nowrap}
@@ -13536,14 +13550,14 @@ function renderMonths(year) {
                 const aqiMeta = classifyRanchiAqi(ranchiWeather.aqi);
                 const tempTxt = `${Math.round(ranchiWeather.temp)}°C`;
                 const hiLoStr = (typeof ranchiWeather.max === 'number' && typeof ranchiWeather.min === 'number')
-                    ? ` · ↑${Math.round(ranchiWeather.max)}° ↓${Math.round(ranchiWeather.min)}°`
+                    ? `↑${Math.round(ranchiWeather.max)}° ↓${Math.round(ranchiWeather.min)}°`
                     : '';
                 const flipItems = [];
-                if (ranchiWeather.humidity !== null) flipItems.push(`Humidity ${Math.round(ranchiWeather.humidity)}%`);
-                if (typeof ranchiWeather.wind === 'number') flipItems.push(`Wind ${Math.round(ranchiWeather.wind)} km/h`);
-                flipItems.push(formatRainText(ranchiWeather));
-                const firstFlip = flipItems[weatherFlipIdx % flipItems.length] || 'Weather Synced';
-                return `<div class="notice-w-row"><span class="notice-w-left"><span class="notice-w-icon" aria-hidden="true">${info.icon}</span>${cityBtn}<span><b>${tempTxt}</b> · ${info.label}${hiLoStr}</span></span></div><div class="notice-clock-row"><span class="notice-aqi-badge" style="${aqiMeta.vars}"><span class="tsm-aqi-dot"></span><span>${aqiMeta.label}</span></span><div class="notice-flip-box"><span class="notice-flip-text" data-weather-flip data-flip-items="${escapeDockText(JSON.stringify(flipItems))}">${escapeDockText(firstFlip)}</span></div></div>`;
+                if (ranchiWeather.humidity !== null) flipItems.push(`💧 Humidity ${Math.round(ranchiWeather.humidity)}%`);
+                if (typeof ranchiWeather.wind === 'number') flipItems.push(`💨 Wind ${Math.round(ranchiWeather.wind)} km/h`);
+                flipItems.push(`🌧️ ${formatRainText(ranchiWeather)}`);
+                const firstFlip = flipItems[weatherFlipIdx % flipItems.length] || '🌤️ Synced';
+                return `<div class="notice-w-row"><span class="notice-w-left"><span class="notice-w-icon" aria-hidden="true">${info.icon}</span>${cityBtn}<span class="notice-w-tempcond"><b>${tempTxt}</b> · ${info.label}</span></span>${hiLoStr ? `<span class="notice-w-hilo">${hiLoStr}</span>` : ''}</div><div class="notice-clock-row"><span class="notice-aqi-badge" style="${aqiMeta.vars}"><span class="tsm-aqi-dot"></span><span>${aqiMeta.label}</span></span><div class="notice-flip-box"><span class="notice-flip-text" data-weather-flip data-flip-items="${escapeDockText(JSON.stringify(flipItems))}">${escapeDockText(firstFlip)}</span></div></div>`;
             };
 
             const renderHomeWeatherDock = () => {
@@ -13570,7 +13584,16 @@ function renderMonths(year) {
                 const acctTabHtml = acctName
                     ? `<div class="hbw-acct-tab${isAdminAcc ? ' is-admin' : ''}"><i class="fa-solid ${isAdminAcc ? 'fa-user-shield' : 'fa-user'}" aria-hidden="true"></i><span class="hbw-acct-name" data-marquee-wrap><span data-marquee-track>${escapeDockText(acctName)}</span></span><button type="button" class="hbw-logout-btn${isAdminAcc ? ' is-admin' : ''}" data-dock-logout aria-label="Logout ${escapeDockText(acctName)}" title="Logout (${escapeDockText(acctName)})"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i></button></div>`
                     : '';
-                const cityChipHtml = `<button type="button" class="hbw-city-btn" data-open-location-picker aria-label="Change city (${escapeDockText(loc.name)})"><span>📍 ${escapeDockText(loc.name)} ▾</span></button>`;
+                const shortLocTxt = `📍 ${loc.name} ▾`;
+                const midLocTxt = loc.state && loc.state.toLowerCase() !== loc.name.toLowerCase()
+                    ? `📍 ${loc.name}, ${loc.state} ▾`
+                    : shortLocTxt;
+                const fullLocTxt = loc.country
+                    ? (midLocTxt === shortLocTxt
+                        ? `📍 ${loc.name}, ${loc.country} ▾`
+                        : `📍 ${loc.name}, ${loc.state}, ${loc.country} ▾`)
+                    : midLocTxt;
+                const cityChipHtml = `<button type="button" class="hbw-city-btn" data-open-location-picker data-loc-short="${escapeDockText(shortLocTxt)}" data-loc-mid="${escapeDockText(midLocTxt)}" data-loc-full="${escapeDockText(fullLocTxt)}" aria-label="Change city (${escapeDockText(loc.name)})"><span>${escapeDockText(shortLocTxt)}</span></button>`;
 
                 let weatherRowHtml;
                 if (!ranchiWeather) {
@@ -13578,27 +13601,52 @@ function renderMonths(year) {
                 } else {
                     const info = describeWmoCode(ranchiWeather.code, ranchiWeather.isDay);
                     const aqiMeta = classifyRanchiAqi(ranchiWeather.aqi);
-                    const flipItems = [];
+                    const flipItems = [`${info.icon} ${info.label}`];
                     if (typeof ranchiWeather.max === 'number' && typeof ranchiWeather.min === 'number') {
-                        flipItems.push(`High ${Math.round(ranchiWeather.max)}° · Low ${Math.round(ranchiWeather.min)}°`);
+                        flipItems.push(`🌡️ High ${Math.round(ranchiWeather.max)}° · Low ${Math.round(ranchiWeather.min)}°`);
                     }
                     if (ranchiWeather.humidity !== null) {
-                        flipItems.push(`Humidity ${Math.round(ranchiWeather.humidity)}%`);
+                        flipItems.push(`💧 Humidity ${Math.round(ranchiWeather.humidity)}%`);
                     }
-                    flipItems.push(formatRainText(ranchiWeather));
+                    flipItems.push(`🌧️ ${formatRainText(ranchiWeather)}`);
                     if (typeof ranchiWeather.wind === 'number') {
-                        flipItems.push(`Wind ${Math.round(ranchiWeather.wind)} km/h`);
+                        flipItems.push(`💨 Wind ${Math.round(ranchiWeather.wind)} km/h`);
                     }
-                    const firstFlip = flipItems[weatherFlipIdx % flipItems.length] || info.label;
+                    const firstFlip = flipItems[weatherFlipIdx % flipItems.length] || `${info.icon} ${info.label}`;
                     weatherRowHtml = `<span class="hbw-temp-focus"><span class="hbw-weather-icon" aria-hidden="true">${info.icon}</span><b class="hbw-temp">${Math.round(ranchiWeather.temp)}°C</b></span><div class="hbw-flip-box"><span class="hbw-flip-text" data-weather-flip data-flip-items="${escapeDockText(JSON.stringify(flipItems))}">${escapeDockText(firstFlip)}</span></div><span class="hbw-aqi-badge" style="${aqiMeta.vars}"><span class="tsm-aqi-dot"></span><span>${aqiMeta.short}</span></span>`;
                 }
 
                 dock.innerHTML = `${acctTabHtml}<div class="hbw-card${acctTabHtml ? '' : ' no-tab'}"><div class="hbw-row-top">${cityChipHtml}<div class="hbw-clock-wrap"><span class="hbw-time" data-home-clock-time>${timeText}</span><span class="hbw-date" data-home-clock-date>${dateText}</span></div></div><div class="hbw-row-weather">${weatherRowHtml}</div></div>`;
                 if (isHomeDockVisible()) {
                     ensureLiveClockTicker();
-                    requestAnimationFrame(() => syncOverflowMarquee(dock));
+                    requestAnimationFrame(() => {
+                        syncOverflowMarquee(dock);
+                        syncAdaptiveDockLocation(dock);
+                    });
                 }
             };
+            const syncAdaptiveDockLocation = root => {
+                const dock = root || document.getElementById('home-bottom-weather-bar');
+                if (!dock) return;
+                const row = dock.querySelector('.hbw-row-top');
+                const btn = dock.querySelector('.hbw-city-btn');
+                const clock = dock.querySelector('.hbw-clock-wrap');
+                const span = btn?.querySelector('span');
+                if (!row || !btn || !clock || !span) return;
+                const availW = Math.max(60, Math.floor(row.clientWidth - clock.getBoundingClientRect().width - 8));
+                btn.style.maxWidth = `${availW}px`;
+                const fullTxt = btn.dataset.locFull || span.textContent;
+                const midTxt = btn.dataset.locMid || fullTxt;
+                const shortTxt = btn.dataset.locShort || midTxt;
+                span.textContent = fullTxt;
+                if (btn.scrollWidth > availW + 1) {
+                    span.textContent = midTxt;
+                    if (btn.scrollWidth > availW + 1) {
+                        span.textContent = shortTxt;
+                    }
+                }
+            };
+            window.syncAdaptiveDockLocation = syncAdaptiveDockLocation;
             window.renderHomeWeatherDock = renderHomeWeatherDock;
 
             const renderWeatherPageEffect = () => {
@@ -13674,7 +13722,7 @@ function renderMonths(year) {
                 if (weatherFetchBusy) return;
                 const loc = getActiveLoc();
                 const locKey = getLocationKey(loc);
-                if (!force && ranchiWeather && ranchiWeather.locationKey === locKey && typeof ranchiWeather.aqi === 'number' && Date.now() - lastWeatherFetchAt < 5 * 60 * 1000) {
+                if (!force && ranchiWeather && ranchiWeather.locationKey === locKey && 'rainChance' in ranchiWeather && typeof ranchiWeather.aqi === 'number' && Date.now() - lastWeatherFetchAt < 5 * 60 * 1000) {
                     refreshWeatherDisplays();
                     return;
                 }
@@ -13775,6 +13823,7 @@ function renderMonths(year) {
                 if (ranchiWeather.humidity !== null) details.push(`💧 ${Math.round(ranchiWeather.humidity)}%`);
                 if (typeof ranchiWeather.max === 'number') details.push(`↑ ${Math.round(ranchiWeather.max)}°`);
                 if (typeof ranchiWeather.min === 'number') details.push(`↓ ${Math.round(ranchiWeather.min)}°`);
+                details.push(`🌧️ ${formatRainText(ranchiWeather)}`);
                 if (typeof ranchiWeather.wind === 'number') details.push(`💨 ${Math.round(ranchiWeather.wind)} km/h`);
                 const subLine = details.length ? details.join(' · ') : '';
                 box.innerHTML = `<div class="tsm-w-anim"><span class="tsm-w-glyph">${info.icon}</span></div><div class="tsm-w-meta">${locBtnHtml}<div class="tsm-w-temp">${Math.round(ranchiWeather.temp)}°C · ${info.label}</div>${subLine ? `<div class="tsm-w-desc">${subLine}</div>` : ''}<span class="tsm-aqi-pill" style="${aqiMeta.vars}"><span class="tsm-aqi-dot"></span><span>${aqiMeta.label}</span></span></div><button type="button" data-tsm-weather-refresh class="tsm-w-refresh" aria-label="Refresh weather"><i class="fa-solid fa-rotate-right"></i></button>`;
@@ -14248,7 +14297,10 @@ function renderMonths(year) {
                 if (!document.hidden && navigator.onLine) fetchRanchiWeather(false);
             }, 5 * 60 * 1000);
             window.addEventListener('online', () => fetchRanchiWeather(true), { passive: true });
-            window.addEventListener('resize', () => syncOverflowMarquee(), { passive: true });
+            window.addEventListener('resize', () => {
+                syncOverflowMarquee();
+                syncAdaptiveDockLocation();
+            }, { passive: true });
 
             document.addEventListener('visibilitychange', () => {
                 const isHidden = Boolean(document.hidden);
