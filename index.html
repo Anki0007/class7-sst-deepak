@@ -1012,15 +1012,16 @@
     #rd-summary:checked ~ .bar, #rd-summary:checked ~ .slidebar { transform:translateX(200%) scaleX(1); }
     #rd-calendar:checked ~ .bar, #rd-calendar:checked ~ .slidebar { transform:translateX(300%) scaleX(1); }
     #module-shortcuts .theme-switch { --toggle-size:clamp(8px,2.35vw,10.2px); display:flex; width:100%; min-width:0; height:100%; align-self:stretch; justify-self:stretch; box-sizing:border-box; flex-direction:row; align-items:center; justify-content:center; gap:0; padding:0; font-size:var(--toggle-size) !important; position:relative; z-index:2; cursor:pointer; }
-    .theme-switch { --toggle-size:30px; --container-width:5.625em; --container-height:2.5em; --container-radius:6.25em; --container-light-bg:#3d7eae; --container-night-bg:#1d1f2c; --circle-container-diameter:3.375em; --sun-moon-diameter:2.125em; --sun-bg:#ecca2f; --moon-bg:#c4c9d1; --spot-color:#959db1; --circle-container-offset:calc((var(--circle-container-diameter) - var(--container-height)) / 2 * -1); --stars-color:#fff; --clouds-color:#f3fdff; --back-clouds-color:#aacadf; --transition:1s cubic-bezier(0.18,0.75,0.35,1.12); --circle-transition:0.6s cubic-bezier(0.18,0.75,0.35,1.12); touch-action:manipulation; -webkit-tap-highlight-color:transparent; -webkit-user-select:none; user-select:none; }
+    .theme-switch { --toggle-size:30px; --container-width:5.625em; --container-height:2.5em; --container-radius:6.25em; --container-light-bg:#3d7eae; --container-night-bg:#1d1f2c; --circle-container-diameter:3.375em; --sun-moon-diameter:2.125em; --sun-bg:#ecca2f; --moon-bg:#c4c9d1; --spot-color:#959db1; --circle-container-offset:calc((var(--circle-container-diameter) - var(--container-height)) / 2 * -1); --stars-color:#fff; --clouds-color:#f3fdff; --back-clouds-color:#aacadf; --transition:1s cubic-bezier(0.22,0.72,0.36,1); --circle-transition:0.6s cubic-bezier(0.22,0.72,0.36,1); touch-action:manipulation; -webkit-tap-highlight-color:transparent; -webkit-user-select:none; user-select:none; }
     .theme-switch,.theme-switch *,.theme-switch *::before,.theme-switch *::after { -webkit-box-sizing:border-box; box-sizing:border-box; margin:0; padding:0; font-size:var(--toggle-size); touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+    .theme-switch__container * { pointer-events:none; }
     #module-shortcuts .theme-switch .theme-switch__checkbox { display:none !important; }
     .theme-switch__container { width:var(--container-width); height:var(--container-height); position:relative; overflow:hidden; border-radius:var(--container-radius); background-color:var(--container-light-bg); background-image:linear-gradient(to bottom,var(--container-light-bg) 0%,#5490c0 100%); cursor:pointer; -webkit-box-shadow:0em -0.062em 0.062em rgba(0,0,0,0.25),0em 0.062em 0.125em rgba(255,255,255,0.94); box-shadow:0em -0.062em 0.062em rgba(0,0,0,0.25),0em 0.062em 0.125em rgba(255,255,255,0.94); contain:strict; isolation:isolate; transform:translateZ(0); backface-visibility:hidden; }
-    .theme-switch__container::after { content:""; position:absolute; z-index:0; inset:0; border-radius:var(--container-radius); background-color:var(--container-night-bg); background-image:linear-gradient(to bottom,var(--container-night-bg) 0%,#2d3142 100%); opacity:0; -webkit-transition:opacity var(--transition); transition:opacity var(--transition); will-change:opacity; pointer-events:none; }
+    .theme-switch__night-bg { position:absolute; z-index:0; inset:0; border-radius:var(--container-radius); background-color:var(--container-night-bg); background-image:linear-gradient(to bottom,var(--container-night-bg) 0%,#2d3142 100%); opacity:0; -webkit-transition:opacity var(--transition); transition:opacity var(--transition); will-change:opacity; }
     .theme-switch__container::before { content:""; position:absolute; z-index:4; inset:0; border-radius:var(--container-radius); -webkit-box-shadow:0em 0.05em 0.187em rgba(0,0,0,0.25) inset,0em 0.05em 0.187em rgba(0,0,0,0.25) inset; box-shadow:0em 0.05em 0.187em rgba(0,0,0,0.25) inset,0em 0.05em 0.187em rgba(0,0,0,0.25) inset; pointer-events:none; }
     .theme-switch__checkbox { display:none; }
-    .theme-switch__circle-container { display:-webkit-box; display:-ms-flexbox; display:flex; width:var(--circle-container-diameter); height:var(--circle-container-diameter); position:absolute; top:var(--circle-container-offset); left:var(--circle-container-offset); z-index:2; border-radius:var(--container-radius); background-color:rgba(255,255,255,0.1); -webkit-box-shadow:inset 0 0 0 3.375em rgba(255,255,255,0.1),inset 0 0 0 3.375em rgba(255,255,255,0.1),0 0 0 0.625em rgba(255,255,255,0.1),0 0 0 1.25em rgba(255,255,255,0.1); box-shadow:inset 0 0 0 3.375em rgba(255,255,255,0.1),inset 0 0 0 3.375em rgba(255,255,255,0.1),0 0 0 0.625em rgba(255,255,255,0.1),0 0 0 1.25em rgba(255,255,255,0.1); -webkit-transform:translate3d(0,0,0); transform:translate3d(0,0,0); will-change:transform; -webkit-transition:-webkit-transform var(--circle-transition); transition:transform var(--circle-transition); backface-visibility:hidden; pointer-events:none; }
-    .theme-switch__sun-moon-container { position:relative; z-index:2; width:var(--sun-moon-diameter); height:var(--sun-moon-diameter); margin:auto; border-radius:var(--container-radius); background-color:var(--sun-bg); -webkit-box-shadow:0.062em 0.062em 0.062em 0em rgba(254,255,239,0.61) inset,0em -0.062em 0.062em 0em #a1872a inset,0.062em 0.125em 0.14em rgba(0,0,0,0.3),0em 0.062em 0.125em rgba(0,0,0,0.22); box-shadow:0.062em 0.062em 0.062em 0em rgba(254,255,239,0.61) inset,0em -0.062em 0.062em 0em #a1872a inset,0.062em 0.125em 0.14em rgba(0,0,0,0.3),0em 0.062em 0.125em rgba(0,0,0,0.22); overflow:hidden; isolation:isolate; transform:scale(1) translateZ(0); backface-visibility:hidden; -webkit-transition:-webkit-transform 0.3s ease; transition:transform 0.3s ease; pointer-events:auto; }
+    .theme-switch__circle-container { display:-webkit-box; display:-ms-flexbox; display:flex; width:var(--circle-container-diameter); height:var(--circle-container-diameter); position:absolute; top:var(--circle-container-offset); left:var(--circle-container-offset); z-index:2; border-radius:var(--container-radius); background-color:rgba(255,255,255,0.1); -webkit-box-shadow:inset 0 0 0 3.375em rgba(255,255,255,0.1),inset 0 0 0 3.375em rgba(255,255,255,0.1),0 0 0 0.625em rgba(255,255,255,0.1),0 0 0 1.25em rgba(255,255,255,0.1); box-shadow:inset 0 0 0 3.375em rgba(255,255,255,0.1),inset 0 0 0 3.375em rgba(255,255,255,0.1),0 0 0 0.625em rgba(255,255,255,0.1),0 0 0 1.25em rgba(255,255,255,0.1); -webkit-transform:translate3d(0,0,0); transform:translate3d(0,0,0); will-change:transform; -webkit-transition:-webkit-transform var(--circle-transition); transition:transform var(--circle-transition); backface-visibility:hidden; }
+    .theme-switch__sun-moon-container { position:relative; z-index:2; width:var(--sun-moon-diameter); height:var(--sun-moon-diameter); margin:auto; border-radius:var(--container-radius); background-color:var(--sun-bg); -webkit-box-shadow:0.062em 0.062em 0.062em 0em rgba(254,255,239,0.61) inset,0em -0.062em 0.062em 0em #a1872a inset,0.062em 0.125em 0.14em rgba(0,0,0,0.3),0em 0.062em 0.125em rgba(0,0,0,0.22); box-shadow:0.062em 0.062em 0.062em 0em rgba(254,255,239,0.61) inset,0em -0.062em 0.062em 0em #a1872a inset,0.062em 0.125em 0.14em rgba(0,0,0,0.3),0em 0.062em 0.125em rgba(0,0,0,0.22); overflow:hidden; isolation:isolate; transform:scale(1) translateZ(0); backface-visibility:hidden; }
     .theme-switch__sun-moon-container::after { content:""; position:absolute; inset:-0.16em; border-radius:50%; background:radial-gradient(circle,rgba(255,255,255,0.2) 0%,transparent 70%); opacity:0; transition:opacity 0.3s ease; pointer-events:none; }
     .theme-switch__moon { position:absolute; inset:-1px; width:calc(100% + 2px); height:calc(100% + 2px); -webkit-transform:translate3d(100%,0,0); transform:translate3d(100%,0,0); border-radius:inherit; background-color:var(--moon-bg); -webkit-box-shadow:0.062em 0.062em 0.062em 0em rgba(254,255,239,0.61) inset,0em -0.062em 0.062em 0em #969696 inset; box-shadow:0.062em 0.062em 0.062em 0em rgba(254,255,239,0.61) inset,0em -0.062em 0.062em 0em #969696 inset; -webkit-transition:-webkit-transform var(--transition); transition:transform var(--transition); will-change:transform; backface-visibility:hidden; }
     .theme-switch__spot { position:absolute; top:0.75em; left:0.312em; width:0.75em; height:0.75em; border-radius:var(--container-radius); background-color:var(--spot-color); -webkit-box-shadow:0em 0.0312em 0.062em rgba(0,0,0,0.25) inset; box-shadow:0em 0.0312em 0.062em rgba(0,0,0,0.25) inset; transition:background-color 0.3s ease; }
@@ -1049,7 +1050,17 @@
     .theme-switch__comets .theme-switch__comet { position:absolute; width:0.09em; height:0.09em; background:linear-gradient(90deg,#fff 0%,transparent 90%); border-radius:50%; }
     .theme-switch__comets .theme-switch__comet:nth-child(1) { top:30%; left:-10%; }
     .theme-switch__comets .theme-switch__comet:nth-child(2) { top:50%; left:-10%; }
-    .theme-switch__checkbox:checked + .theme-switch__container::after { opacity:1; }
+    .theme-switch__birds { position:absolute; inset:0; z-index:1; overflow:hidden; opacity:1; transition:opacity 0.45s ease; }
+    .theme-switch__bird-track { position:absolute; left:0; top:0; color:rgba(19,45,70,0.82); will-change:transform,opacity; pointer-events:none; }
+    .theme-switch__bird-wing { display:block; width:100%; height:100%; transform-origin:50% 60%; animation:hkBirdFlap var(--flap-dur,0.5s) ease-in-out infinite alternate; }
+    .theme-switch[data-waapi="true"] .theme-switch__night-bg,
+    .theme-switch[data-waapi="true"] .theme-switch__circle-container,
+    .theme-switch[data-waapi="true"] .theme-switch__moon,
+    .theme-switch[data-waapi="true"] .theme-switch__clouds,
+    .theme-switch[data-waapi="true"] .theme-switch__stars-container { -webkit-transition:none !important; transition:none !important; }
+    .theme-switch__checkbox:checked + .theme-switch__container .theme-switch__birds { opacity:0; }
+    .theme-switch__checkbox:checked + .theme-switch__container .theme-switch__birds * { animation:none !important; }
+    .theme-switch__checkbox:checked + .theme-switch__container .theme-switch__night-bg { opacity:1; }
     .theme-switch__checkbox:checked + .theme-switch__container .theme-switch__circle-container { -webkit-transform:translate3d(calc(var(--container-width) - var(--container-height)),0,0); transform:translate3d(calc(var(--container-width) - var(--container-height)),0,0); }
     .theme-switch__checkbox:checked + .theme-switch__container .theme-switch__moon { -webkit-transform:translate3d(0,0,0); transform:translate3d(0,0,0); }
     .theme-switch__checkbox:checked + .theme-switch__container .theme-switch__clouds { -webkit-transform:translate3d(0,3.437em,0); transform:translate3d(0,3.437em,0); }
@@ -1066,20 +1077,11 @@
     .theme-switch__checkbox:checked + .theme-switch__container .theme-switch__comets { opacity:1; }
     .theme-switch__checkbox:checked + .theme-switch__container .theme-switch__comets .theme-switch__comet:nth-child(1) { animation:hkCometMove 4.2s linear infinite; }
     .theme-switch__checkbox:checked + .theme-switch__container .theme-switch__comets .theme-switch__comet:nth-child(2) { animation:hkCometMove 6s linear infinite 2s; }
-    @media (hover:hover) and (pointer:fine) {
-        .theme-switch__circle-container:hover { -webkit-transform:translate3d(0.187em,0,0); transform:translate3d(0.187em,0,0); }
-        .theme-switch__checkbox:checked + .theme-switch__container .theme-switch__circle-container:hover { -webkit-transform:translate3d(calc(var(--container-width) - var(--container-height) - 0.187em),0,0); transform:translate3d(calc(var(--container-width) - var(--container-height) - 0.187em),0,0); }
-        .theme-switch__sun-moon-container:hover { transform:scale(1.1) rotate(5deg) translateZ(0); }
-        .theme-switch__sun-moon-container:hover::after { opacity:1; }
-        .theme-switch__moon:hover { transform:rotate(15deg); }
-        .theme-switch__moon:hover .theme-switch__spot { background-color:#7a7f8c; }
-        .theme-switch__container:hover .theme-switch__clouds { transform:translate3d(0.5em,0,0) scale(1.02); }
-    }
     @keyframes hkShootingStar { 0% { transform:translate3d(0,0,0) rotate(45deg); opacity:1; } 100% { transform:translate3d(6.8em,3.8em,0) rotate(45deg); opacity:0; } }
     @keyframes hkMeteor { 0% { transform:translate3d(0,0,0) scale(1); opacity:1; } 100% { transform:translate3d(0,4.2em,0) scale(0.35); opacity:0; } }
     @keyframes hkTwinkle { 0%, 100% { opacity:0.32; transform:scale(1); } 50% { opacity:1; transform:scale(1.2); } }
     @keyframes hkCometMove { 0% { transform:translate3d(0,0,0) rotate(-45deg) scale(1); opacity:0; } 12% { opacity:1; } 88% { opacity:1; } 100% { transform:translate3d(7em,-3em,0) rotate(-45deg) scale(0.25); opacity:0; } }
-    @keyframes hkAuroraWave { 0% { transform:translate3d(-35%,-15%,0); } 100% { transform:translate3d(35%,-15%,0); } }
+    @keyframes hkBirdFlap { 0% { transform:scaleY(1); } 100% { transform:scaleY(0.32); } }
     html.tracker-tab-hidden .theme-switch * { animation-play-state:paused !important; }
     @media (max-width:380px) { .summary-choice-grid { grid-template-columns:1fr; } #module-shortcuts > .container { width:100%; } #module-shortcuts .wrap { height:46px; } #module-shortcuts .app-nav-label { font-size:6.5px; letter-spacing:.015em; } }
     #summary-view { position:fixed; inset:0; z-index:80; overflow:auto; padding:24px 18px calc(76px + env(safe-area-inset-bottom)); align-items:center; justify-content:center; background:radial-gradient(ellipse at 50% 38%,rgba(34,52,76,.23),transparent 58%),linear-gradient(180deg,#080b12,#05070b); }
@@ -2085,6 +2087,8 @@
             <label class="theme-switch" aria-label="Day and night mode">
                 <input id="night-mode-checkbox" type="checkbox" class="theme-switch__checkbox" aria-label="Toggle day or night mode" checked>
                 <div class="theme-switch__container">
+                    <div class="theme-switch__night-bg" aria-hidden="true"></div>
+                    <div class="theme-switch__birds" aria-hidden="true"></div>
                     <div class="theme-switch__clouds"></div>
                     <div class="theme-switch__stars-container">
                         <svg fill="none" viewBox="0 0 144 55" xmlns="http://www.w3.org/2000/svg">
@@ -12354,17 +12358,101 @@ function renderMonths(year) {
                 window.setTimeout(() => ripple.remove(), 1100);
             };
 
+            const switchAnimStates = new WeakMap();
+            const easeOutSoft = t => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 2.4);
+            const sampleAxis = (st, key, now, defaultVal) => {
+                if (!st) return defaultVal;
+                const s = st[key];
+                if (!s) return defaultVal;
+                if (!s.dur || now >= s.start + s.dur) return s.to;
+                return s.from + (s.to - s.from) * easeOutSoft((now - s.start) / s.dur);
+            };
+            const animateThemeSwitchVisual = (switchEl, isNight) => {
+                if (!switchEl || typeof switchEl.animate !== 'function' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+                const container = switchEl.querySelector('.theme-switch__container');
+                const circle = switchEl.querySelector('.theme-switch__circle-container');
+                const moon = switchEl.querySelector('.theme-switch__moon');
+                const clouds = switchEl.querySelector('.theme-switch__clouds');
+                const stars = switchEl.querySelector('.theme-switch__stars-container');
+                const nightBg = switchEl.querySelector('.theme-switch__night-bg');
+                if (!container || !circle || !moon) return;
+                const travelPx = Math.max(1, container.clientWidth - container.clientHeight);
+                if (!travelPx) return;
+                switchEl.dataset.waapi = 'true';
+
+                const target = isNight ? 1 : 0;
+                const now = performance.now();
+                let st = switchAnimStates.get(switchEl);
+                if (!st) {
+                    const initial = isNight ? 0 : 1;
+                    st = {
+                        gen: 0,
+                        anims: [],
+                        circle: { from: initial, to: initial, start: 0, dur: 0 },
+                        morph: { from: initial, to: initial, start: 0, dur: 0 }
+                    };
+                    switchAnimStates.set(switchEl, st);
+                }
+
+                const curCircle = sampleAxis(st, 'circle', now, isNight ? 0 : 1);
+                const curMorph = sampleAxis(st, 'morph', now, isNight ? 0 : 1);
+                st.gen += 1;
+                const myGen = st.gen;
+                st.anims.forEach(a => { try { a.cancel(); } catch {} });
+                st.anims = [];
+
+                const circleDur = Math.max(60, Math.round(Math.abs(target - curCircle) * 600));
+                const morphDur = Math.max(80, Math.round(Math.abs(target - curMorph) * 1000));
+                st.circle = { from: curCircle, to: target, start: now, dur: circleDur };
+                st.morph = { from: curMorph, to: target, start: now, dur: morphDur };
+
+                const pushAnim = (el, keyframes, dur, easing) => {
+                    if (!el) return;
+                    const anim = el.animate(keyframes, { duration: dur, easing, fill: 'forwards' });
+                    anim.onfinish = () => {
+                        if (st.gen === myGen) { try { anim.cancel(); } catch {} }
+                    };
+                    st.anims.push(anim);
+                };
+
+                const ease = 'cubic-bezier(0.22, 0.72, 0.36, 1)';
+                pushAnim(circle, [
+                    { transform: `translate3d(${(curCircle * travelPx).toFixed(2)}px, 0, 0)` },
+                    { transform: `translate3d(${(target * travelPx).toFixed(2)}px, 0, 0)` }
+                ], circleDur, ease);
+                pushAnim(moon, [
+                    { transform: `translate3d(${((1 - curMorph) * 100).toFixed(2)}%, 0, 0)` },
+                    { transform: `translate3d(${((1 - target) * 100).toFixed(2)}%, 0, 0)` }
+                ], morphDur, ease);
+                pushAnim(clouds, [
+                    { transform: `translate3d(0, ${(curMorph * 3.437).toFixed(3)}em, 0)` },
+                    { transform: `translate3d(0, ${(target * 3.437).toFixed(3)}em, 0)` }
+                ], morphDur, ease);
+                pushAnim(stars, [
+                    { transform: `translate3d(0, calc(-50% + ${((1 - curMorph) * -3.35).toFixed(3)}em), 0)` },
+                    { transform: `translate3d(0, calc(-50% + ${((1 - target) * -3.35).toFixed(3)}em), 0)` }
+                ], morphDur, ease);
+                pushAnim(nightBg, [
+                    { opacity: curMorph },
+                    { opacity: target }
+                ], morphDur, 'ease');
+            };
+
             let themeSnapTimer = 0;
             let themeApplyRaf = 0;
             const applyPageTheme = (animate = false, sourceToggle = nightToggle, snapTransitions = true) => {
                 const isNight = Boolean(sourceToggle?.checked);
                 const isDay = !isNight;
-                const switchEl = animate ? sourceToggle?.closest('.theme-switch') : null;
-                const switchRect = switchEl ? switchEl.getBoundingClientRect() : null;
+                const switchEl = sourceToggle?.closest('.theme-switch') || null;
+                const switchRect = animate && switchEl ? switchEl.getBoundingClientRect() : null;
 
                 document.querySelectorAll('.theme-switch__checkbox').forEach(toggle => {
                     if (toggle !== sourceToggle && toggle.checked !== isNight) toggle.checked = isNight;
                 });
+
+                if (snapTransitions && switchEl) {
+                    animateThemeSwitchVisual(switchEl, isNight);
+                }
 
                 const commitTheme = () => {
                     if (themeSnapTimer) {
@@ -12388,6 +12476,7 @@ function renderMonths(year) {
                     try {
                         localStorage.setItem(colorModeKey, isDay ? 'day' : 'night');
                     } catch (_) {}
+                    window.syncDaySwitchBirds?.(isDay);
                 };
 
                 if (themeApplyRaf) {
@@ -12397,7 +12486,6 @@ function renderMonths(year) {
                 if (!snapTransitions) {
                     commitTheme();
                 } else {
-                    // Yield one frame so the switch's GPU transform starts immediately before full-DOM theme recalc.
                     themeApplyRaf = requestAnimationFrame(() => {
                         themeApplyRaf = 0;
                         commitTheme();
@@ -12405,9 +12493,136 @@ function renderMonths(year) {
                 }
             };
 
+            (() => {
+                const rand = (min, max) => min + Math.random() * (max - min);
+                const maxConcurrentBirds = 6;
+                let waveTimer = 0;
+                const subTimers = new Set();
+                const activeBirds = new Set();
+
+                const clearBirds = () => {
+                    if (waveTimer) {
+                        clearTimeout(waveTimer);
+                        waveTimer = 0;
+                    }
+                    subTimers.forEach(t => clearTimeout(t));
+                    subTimers.clear();
+                    activeBirds.forEach(entry => {
+                        try { entry.anim?.cancel(); } catch {}
+                        entry.el?.remove();
+                    });
+                    activeBirds.clear();
+                };
+
+                const isSwitchVisible = sw => {
+                    if (!sw || !sw.isConnected || sw.offsetParent === null) return false;
+                    const cs = getComputedStyle(sw);
+                    return cs.display !== 'none' && cs.visibility !== 'hidden' && cs.opacity !== '0';
+                };
+
+                const spawnBird = layer => {
+                    if (!layer || !layer.isConnected || activeBirds.size >= maxConcurrentBirds) return;
+                    if (document.hidden || !themeRoot.classList.contains('day-theme-active')) return;
+                    if (typeof Element.prototype.animate !== 'function') return;
+
+                    const leftToRight = Math.random() >= 0.45;
+                    const startX = leftToRight ? -0.9 : 6.1;
+                    const endX = leftToRight ? 6.1 : -0.9;
+                    const startY = rand(0.16, 1.45);
+                    const mid1X = leftToRight ? rand(1.1, 2.5) : rand(3.2, 4.7);
+                    const mid2X = leftToRight ? rand(2.8, 4.7) : rand(1.0, 2.9);
+                    const mid1Y = Math.max(0.1, Math.min(1.58, startY + rand(-0.48, 0.48)));
+                    const mid2Y = Math.max(0.1, Math.min(1.58, mid1Y + rand(-0.48, 0.48)));
+                    const endY = Math.max(0.12, Math.min(1.55, mid2Y + rand(-0.38, 0.38)));
+
+                    const sizeEm = rand(0.36, 0.7);
+                    const dur = Math.round(rand(3200, 7400));
+                    const flapDur = rand(0.36, 0.72).toFixed(2);
+                    const peakOpacity = rand(0.56, 0.9);
+                    const midScale = rand(0.84, 1.16);
+                    const tiltDeg = rand(-10, 10);
+
+                    const el = document.createElement('span');
+                    el.className = 'theme-switch__bird-track';
+                    el.style.width = `${sizeEm.toFixed(3)}em`;
+                    el.style.height = `${(sizeEm * 0.56).toFixed(3)}em`;
+                    el.style.setProperty('--flap-dur', `${flapDur}s`);
+                    el.innerHTML = `<svg class="theme-switch__bird-wing" viewBox="0 0 18 10" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1 7C3.2 2.2 6.8 2.2 9 6.2C11.2 2.2 14.8 2.2 17 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>`;
+                    const wing = el.firstElementChild;
+                    if (wing) wing.style.animationDelay = `${(-rand(0, 0.6)).toFixed(2)}s`;
+
+                    layer.appendChild(el);
+                    const anim = el.animate([
+                        { transform: `translate3d(${startX.toFixed(2)}em, ${startY.toFixed(2)}em, 0) rotate(${tiltDeg.toFixed(1)}deg) scale(0.92)`, opacity: 0, offset: 0 },
+                        { opacity: peakOpacity, offset: 0.1 },
+                        { transform: `translate3d(${mid1X.toFixed(2)}em, ${mid1Y.toFixed(2)}em, 0) rotate(${(-tiltDeg * 0.6).toFixed(1)}deg) scale(${midScale.toFixed(2)})`, opacity: peakOpacity, offset: 0.38 },
+                        { transform: `translate3d(${mid2X.toFixed(2)}em, ${mid2Y.toFixed(2)}em, 0) rotate(${(tiltDeg * 0.7).toFixed(1)}deg) scale(${(midScale * 0.96).toFixed(2)})`, opacity: peakOpacity, offset: 0.72 },
+                        { opacity: peakOpacity, offset: 0.88 },
+                        { transform: `translate3d(${endX.toFixed(2)}em, ${endY.toFixed(2)}em, 0) rotate(${(-tiltDeg * 0.4).toFixed(1)}deg) scale(0.9)`, opacity: 0, offset: 1 }
+                    ], { duration: dur, easing: Math.random() > 0.4 ? 'linear' : 'ease-in-out' });
+
+                    const entry = { el, anim };
+                    activeBirds.add(entry);
+                    const cleanup = () => {
+                        activeBirds.delete(entry);
+                        el.remove();
+                    };
+                    anim.onfinish = cleanup;
+                    anim.oncancel = cleanup;
+                };
+
+                const scheduleWave = (immediate = false) => {
+                    if (waveTimer) {
+                        clearTimeout(waveTimer);
+                        waveTimer = 0;
+                    }
+                    if (document.hidden || !themeRoot.classList.contains('day-theme-active') || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+                        return;
+                    }
+                    const delay = immediate ? 120 : Math.round(rand(500, 2300));
+                    waveTimer = window.setTimeout(() => {
+                        waveTimer = 0;
+                        if (document.hidden || !themeRoot.classList.contains('day-theme-active')) return;
+                        const visibleSwitch = [...document.querySelectorAll('.theme-switch')].find(isSwitchVisible);
+                        const layer = visibleSwitch?.querySelector('.theme-switch__birds');
+                        if (layer) {
+                            // Unpredictable batch size (0..5 birds on ongoing waves; 1..4 immediately on Day switch, clamped to maxConcurrentBirds=6)
+                            const roll = Math.random();
+                            const count = immediate
+                                ? (roll < 0.4 ? 1 : (roll < 0.78 ? 2 : (roll < 0.93 ? 3 : 4)))
+                                : (roll < 0.14 ? 0 : (roll < 0.46 ? 1 : (roll < 0.76 ? 2 : (roll < 0.92 ? 3 : Math.floor(rand(4, 6))))));
+                            for (let idx = 0; idx < count; idx++) {
+                                if (activeBirds.size >= maxConcurrentBirds) break;
+                                const stagger = idx === 0 ? 0 : Math.round(rand(120, 750) * idx * 0.65);
+                                if (!stagger) {
+                                    spawnBird(layer);
+                                } else {
+                                    const stId = window.setTimeout(() => {
+                                        subTimers.delete(stId);
+                                        spawnBird(layer);
+                                    }, stagger);
+                                    subTimers.add(stId);
+                                }
+                            }
+                        }
+                        scheduleWave(false);
+                    }, delay);
+                };
+
+                window.syncDaySwitchBirds = isDay => {
+                    if (!isDay || document.hidden || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+                        clearBirds();
+                    } else {
+                        scheduleWave(!activeBirds.size);
+                    }
+                };
+            })();
+
             applyPageTheme(false, nightToggle, false);
             document.addEventListener('visibilitychange', () => {
-                themeRoot.classList.toggle('tracker-tab-hidden', Boolean(document.hidden));
+                const isHidden = Boolean(document.hidden);
+                themeRoot.classList.toggle('tracker-tab-hidden', isHidden);
+                window.syncDaySwitchBirds?.(!isHidden && themeRoot.classList.contains('day-theme-active'));
             }, { passive: true });
             nightToggle.addEventListener('change', () => applyPageTheme(true, nightToggle, true));
             document.addEventListener('change', event => {
@@ -12427,6 +12642,7 @@ function renderMonths(year) {
             input.id = String(inputId || 'night-mode-checkbox-mirror').replace(/[^a-zA-Z0-9_-]/g, '');
             input.checked = sourceInput.checked;
             input.dataset.themeMirror = 'true';
+            requestAnimationFrame(() => window.syncDaySwitchBirds?.(document.documentElement.classList.contains('day-theme-active')));
             return mirror;
         };
         window.movePdfThemeSwitch = target => {
