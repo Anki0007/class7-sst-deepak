@@ -1049,8 +1049,11 @@
     .theme-switch__comets .theme-switch__comet { position:absolute; width:0.09em; height:0.09em; background:linear-gradient(90deg,#fff 0%,transparent 90%); border-radius:50%; }
     .theme-switch__comets .theme-switch__comet:nth-child(1) { top:30%; left:-10%; }
     .theme-switch__comets .theme-switch__comet:nth-child(2) { top:50%; left:-10%; }
-    .theme-switch__birds { position:absolute; inset:0; z-index:1; overflow:hidden; opacity:1; transition:opacity 0.45s ease; }
+    .theme-switch__birds { position:absolute; inset:0; overflow:hidden; opacity:1; pointer-events:none; contain:strict; transition:opacity 0.45s ease; }
+    .theme-switch__birds--back { z-index:1; }
+    .theme-switch__birds--front { z-index:3; }
     .theme-switch__bird-track { position:absolute; left:0; top:0; color:#091d32; will-change:transform,opacity; pointer-events:none; }
+    .theme-switch__bird-track--mist { color:#355d80; }
     .theme-switch__bird-wing { display:block; width:100%; height:100%; transform-origin:50% 62%; animation:hkBirdFlap var(--flap-dur,0.34s) ease-in-out infinite alternate; }
     .theme-switch[data-waapi="true"] .theme-switch__night-bg,
     .theme-switch[data-waapi="true"] .theme-switch__circle-container,
@@ -2088,7 +2091,7 @@
                 <input id="night-mode-checkbox" type="checkbox" class="theme-switch__checkbox" aria-label="Toggle day or night mode" checked>
                 <div class="theme-switch__container">
                     <div class="theme-switch__night-bg" aria-hidden="true"></div>
-                    <div class="theme-switch__birds" aria-hidden="true"></div>
+                    <div class="theme-switch__birds theme-switch__birds--back" aria-hidden="true"></div>
                     <div class="theme-switch__clouds"></div>
                     <div class="theme-switch__stars-container">
                         <svg fill="none" viewBox="0 0 144 55" xmlns="http://www.w3.org/2000/svg">
@@ -2102,6 +2105,7 @@
                             </div>
                         </div>
                     </div>
+                    <div class="theme-switch__birds theme-switch__birds--front" aria-hidden="true"></div>
                     <div class="theme-switch__shooting-star" aria-hidden="true"></div>
                     <div class="theme-switch__shooting-star-2" aria-hidden="true"></div>
                     <div class="theme-switch__meteor" aria-hidden="true"></div>
@@ -12520,30 +12524,65 @@ function renderMonths(year) {
                     return cs.display !== 'none' && cs.visibility !== 'hidden' && cs.opacity !== '0';
                 };
 
-                const spawnBird = layer => {
-                    if (!layer || !layer.isConnected || activeBirds.size >= maxConcurrentBirds) return;
+                const spawnBird = (frontLayer, backLayer) => {
+                    if (!frontLayer || !frontLayer.isConnected || activeBirds.size >= maxConcurrentBirds) return;
                     if (document.hidden || !themeRoot.classList.contains('day-theme-active')) return;
                     if (typeof Element.prototype.animate !== 'function') return;
 
-                    const leftToRight = Math.random() >= 0.45;
-                    const startX = leftToRight ? -1.15 : 6.15;
-                    const endX = leftToRight ? 6.15 : -1.15;
-                    const startY = rand(0.18, 1.32);
-                    const mid1X = leftToRight ? rand(1.1, 2.5) : rand(3.2, 4.7);
-                    const mid2X = leftToRight ? rand(2.8, 4.7) : rand(1.0, 2.9);
-                    const mid1Y = Math.max(0.12, Math.min(1.42, startY + rand(-0.46, 0.46)));
-                    const mid2Y = Math.max(0.12, Math.min(1.42, mid1Y + rand(-0.46, 0.46)));
-                    const endY = Math.max(0.14, Math.min(1.4, mid2Y + rand(-0.36, 0.36)));
+                    // Three natural depth zones:
+                    //  - 'front' (~44%): crisp #091d32 silhouette flying IN FRONT of Sun & clouds
+                    //  - 'mist'  (~26%): soft veil inside clouds (still IN FRONT of Sun when left, dims gently inside cloud banks)
+                    //  - 'back'  (~30%): behind clouds, strictly x >= 2.45em so NEVER behind the yellow Sun (x <= 2.32em)
+                    const depthRoll = Math.random();
+                    const mode = (!backLayer || depthRoll < 0.44)
+                        ? 'front'
+                        : (depthRoll < 0.70 ? 'mist' : 'back');
+                    const targetLayer = mode === 'back' ? backLayer : frontLayer;
 
-                    const sizeEm = rand(0.68, 1.08);
+                    const leftToRight = Math.random() >= 0.45;
+                    let startX;
+                    let endX;
+                    let mid1X;
+                    let mid2X;
+                    let startY;
+                    let mid1Y;
+                    let mid2Y;
+                    let endY;
+
+                    if (mode === 'back') {
+                        // Stay completely clear to the right of the yellow Sun (Sun right edge is ~2.32em)
+                        startX = leftToRight ? rand(2.48, 3.05) : 6.15;
+                        endX = leftToRight ? 6.15 : rand(2.48, 3.15);
+                        mid1X = leftToRight ? rand(3.3, 4.35) : rand(4.35, 5.25);
+                        mid2X = leftToRight ? rand(4.5, 5.45) : rand(3.2, 4.15);
+                        startY = rand(0.45, 1.85);
+                        mid1Y = Math.max(0.28, Math.min(1.98, startY + rand(-0.48, 0.48)));
+                        mid2Y = Math.max(0.32, Math.min(2.05, mid1Y + rand(-0.48, 0.48)));
+                        endY = Math.max(0.38, Math.min(2.05, mid2Y + rand(-0.36, 0.42)));
+                    } else {
+                        startX = leftToRight ? -1.15 : 6.15;
+                        endX = leftToRight ? 6.15 : -1.15;
+                        mid1X = leftToRight ? rand(1.05, 2.45) : rand(3.25, 4.75);
+                        mid2X = leftToRight ? rand(2.85, 4.75) : rand(1.05, 2.85);
+                        const yMax = mode === 'mist' ? 1.82 : 1.55;
+                        startY = rand(0.16, mode === 'mist' ? 1.72 : 1.38);
+                        mid1Y = Math.max(0.12, Math.min(yMax, startY + rand(-0.48, 0.48)));
+                        mid2Y = Math.max(0.12, Math.min(yMax, mid1Y + rand(-0.48, 0.48)));
+                        endY = Math.max(0.14, Math.min(yMax, mid2Y + rand(-0.38, 0.38)));
+                    }
+
+                    const sizeEm = mode === 'back' ? rand(0.58, 0.92) : (mode === 'mist' ? rand(0.64, 0.98) : rand(0.70, 1.10));
                     const dur = Math.round(rand(2600, 5200));
                     const flapDur = rand(0.24, 0.42).toFixed(2);
-                    const peakOpacity = rand(0.86, 1.0);
+                    const peakOpacity = mode === 'back' ? rand(0.72, 0.88) : rand(0.86, 1.0);
+                    const mistOpacity = rand(0.22, 0.38);
                     const midScale = rand(0.88, 1.14);
                     const tiltDeg = rand(-11, 11);
 
                     const el = document.createElement('span');
-                    el.className = 'theme-switch__bird-track';
+                    el.className = mode === 'mist'
+                        ? 'theme-switch__bird-track theme-switch__bird-track--mist'
+                        : 'theme-switch__bird-track';
                     el.style.width = `${sizeEm.toFixed(3)}em`;
                     el.style.height = `${(sizeEm * 0.56).toFixed(3)}em`;
                     el.style.setProperty('--flap-dur', `${flapDur}s`);
@@ -12551,13 +12590,19 @@ function renderMonths(year) {
                     const wing = el.firstElementChild;
                     if (wing) wing.style.animationDelay = `${(-rand(0, 0.6)).toFixed(2)}s`;
 
-                    layer.appendChild(el);
+                    targetLayer.appendChild(el);
+                    const op1 = mode === 'mist'
+                        ? (mid1X > 2.55 || mid1Y > 1.25 ? mistOpacity : rand(0.68, 0.88))
+                        : peakOpacity;
+                    const op2 = mode === 'mist'
+                        ? (mid2X > 2.55 || mid2Y > 1.25 ? mistOpacity : rand(0.68, 0.88))
+                        : peakOpacity;
                     const anim = el.animate([
                         { transform: `translate3d(${startX.toFixed(2)}em, ${startY.toFixed(2)}em, 0) rotate(${tiltDeg.toFixed(1)}deg) scale(0.92)`, opacity: 0, offset: 0 },
-                        { opacity: peakOpacity, offset: 0.1 },
-                        { transform: `translate3d(${mid1X.toFixed(2)}em, ${mid1Y.toFixed(2)}em, 0) rotate(${(-tiltDeg * 0.6).toFixed(1)}deg) scale(${midScale.toFixed(2)})`, opacity: peakOpacity, offset: 0.38 },
-                        { transform: `translate3d(${mid2X.toFixed(2)}em, ${mid2Y.toFixed(2)}em, 0) rotate(${(tiltDeg * 0.7).toFixed(1)}deg) scale(${(midScale * 0.96).toFixed(2)})`, opacity: peakOpacity, offset: 0.72 },
-                        { opacity: peakOpacity, offset: 0.88 },
+                        { opacity: mode === 'mist' && (startX > 2.55 || startY > 1.25) ? mistOpacity : peakOpacity, offset: 0.12 },
+                        { transform: `translate3d(${mid1X.toFixed(2)}em, ${mid1Y.toFixed(2)}em, 0) rotate(${(-tiltDeg * 0.6).toFixed(1)}deg) scale(${midScale.toFixed(2)})`, opacity: op1, offset: 0.38 },
+                        { transform: `translate3d(${mid2X.toFixed(2)}em, ${mid2Y.toFixed(2)}em, 0) rotate(${(tiltDeg * 0.7).toFixed(1)}deg) scale(${(midScale * 0.96).toFixed(2)})`, opacity: op2, offset: 0.72 },
+                        { opacity: mode === 'mist' && (endX > 2.55 || endY > 1.25) ? mistOpacity : peakOpacity, offset: 0.88 },
                         { transform: `translate3d(${endX.toFixed(2)}em, ${endY.toFixed(2)}em, 0) rotate(${(-tiltDeg * 0.4).toFixed(1)}deg) scale(0.9)`, opacity: 0, offset: 1 }
                     ], { duration: dur, easing: Math.random() > 0.4 ? 'linear' : 'ease-in-out' });
 
@@ -12584,9 +12629,10 @@ function renderMonths(year) {
                         waveTimer = 0;
                         if (document.hidden || !themeRoot.classList.contains('day-theme-active')) return;
                         const visibleSwitch = [...document.querySelectorAll('.theme-switch')].find(isSwitchVisible);
-                        const layer = visibleSwitch?.querySelector('.theme-switch__birds');
-                        if (layer) {
-                            // Unpredictable batch size (0..5 birds, 1..4 on immediate Day entry, clamped to maxConcurrentBirds=5)
+                        const frontLayer = visibleSwitch?.querySelector('.theme-switch__birds--front');
+                        const backLayer = visibleSwitch?.querySelector('.theme-switch__birds--back');
+                        if (frontLayer) {
+                            // Unpredictable batch size (0..4 birds per burst, clamped to maxConcurrentBirds=5)
                             const roll = Math.random();
                             const count = immediate
                                 ? (roll < 0.35 ? 1 : (roll < 0.72 ? 2 : (roll < 0.92 ? 3 : 4)))
@@ -12595,11 +12641,11 @@ function renderMonths(year) {
                                 if (activeBirds.size >= maxConcurrentBirds) break;
                                 const stagger = idx === 0 ? 0 : Math.round(rand(120, 750) * idx * 0.65);
                                 if (!stagger) {
-                                    spawnBird(layer);
+                                    spawnBird(frontLayer, backLayer);
                                 } else {
                                     const stId = window.setTimeout(() => {
                                         subTimers.delete(stId);
-                                        spawnBird(layer);
+                                        spawnBird(frontLayer, backLayer);
                                     }, stagger);
                                     subTimers.add(stId);
                                 }
