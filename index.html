@@ -1124,19 +1124,34 @@
     #tracker-color-filter-overlay { z-index:2147483660; display:none; }
     #tracker-weather-overlay { z-index:2147483670; display:none; overflow:hidden; }
     .weather-layer-tint { position:absolute; inset:0; pointer-events:none; }
-    .weather-rain-drop { position:absolute; top:-28px; width:1.5px; height:18px; border-radius:99px; background:linear-gradient(180deg,transparent,rgba(147,213,255,0.72)); will-change:transform; animation:hkWeatherRain var(--w-dur,0.95s) linear var(--w-delay,0s) infinite; }
-    html.day-theme-active .weather-rain-drop { background:linear-gradient(180deg,transparent,rgba(14,116,144,0.52)); }
-    .weather-cold-flake { position:absolute; top:-16px; width:var(--w-size,5px); height:var(--w-size,5px); border-radius:50%; background:rgba(219,234,254,0.82); will-change:transform; animation:hkWeatherCold var(--w-dur,4.8s) linear var(--w-delay,0s) infinite; }
-    html.day-theme-active .weather-cold-flake { background:rgba(14,165,233,0.48); box-shadow:0 0 0 1px rgba(255,255,255,0.55); }
-    .weather-hot-glow { position:absolute; inset:0; background:radial-gradient(ellipse 90% 34% at 50% -6%,rgba(251,146,60,0.18),rgba(250,204,21,0.06) 56%,transparent 100%); will-change:opacity; animation:hkWeatherHeat 4.6s ease-in-out infinite alternate; }
-    html.day-theme-active .weather-hot-glow { background:radial-gradient(ellipse 90% 34% at 50% -6%,rgba(249,115,22,0.16),rgba(245,158,11,0.05) 56%,transparent 100%); }
-    .weather-cold-mist { position:absolute; inset:0; background:linear-gradient(180deg,rgba(125,211,252,0.13),transparent 26%,transparent 78%,rgba(125,211,252,0.11)); }
-    html.day-theme-active .weather-cold-mist { background:linear-gradient(180deg,rgba(56,189,248,0.14),transparent 26%,transparent 78%,rgba(14,165,233,0.12)); }
-    .weather-rain-mist { position:absolute; inset:0; background:linear-gradient(180deg,rgba(30,58,138,0.14),transparent 34%,rgba(15,23,42,0.12)); }
-    html.day-theme-active .weather-rain-mist { background:linear-gradient(180deg,rgba(51,65,85,0.10),transparent 34%,rgba(100,116,139,0.08)); }
-    @keyframes hkWeatherRain { 0% { transform:translate3d(0,0,0) rotate(10deg); } 100% { transform:translate3d(-18px,106vh,0) rotate(10deg); } }
-    @keyframes hkWeatherCold { 0% { transform:translate3d(0,0,0); opacity:0; } 12% { opacity:0.88; } 88% { opacity:0.82; } 100% { transform:translate3d(var(--w-drift,20px),104vh,0); opacity:0; } }
-    @keyframes hkWeatherHeat { 0% { opacity:0.65; } 100% { opacity:1; } }
+    .weather-cloud { position:absolute; top:-22px; height:42px; border-radius:999px; background:radial-gradient(ellipse at 50% 60%,rgba(148,163,184,0.34),rgba(51,65,85,0.22) 72%,transparent 100%); box-shadow:34px 6px 0 -4px rgba(100,116,139,0.22),-28px 8px 0 -6px rgba(148,163,184,0.2); will-change:transform; animation:hkWeatherCloud var(--w-dur,28s) linear var(--w-delay,0s) infinite; }
+    html.day-theme-active .weather-cloud { background:radial-gradient(ellipse at 50% 60%,rgba(100,116,139,0.28),rgba(71,85,105,0.16) 72%,transparent 100%); }
+    .weather-rain-drop { position:absolute; top:-28px; width:var(--w-rw,1.5px); height:var(--w-rh,18px); border-radius:99px; background:linear-gradient(180deg,transparent,rgba(147,213,255,0.78)); will-change:transform; animation:hkWeatherRain var(--w-dur,0.92s) linear var(--w-delay,0s) infinite; }
+    html.day-theme-active .weather-rain-drop { background:linear-gradient(180deg,transparent,rgba(14,116,144,0.62)); }
+    .weather-cold-flake { position:absolute; top:-22px; display:inline-block; font-style:normal; line-height:1; font-size:var(--w-size,11px); color:rgba(224,242,254,0.9); text-shadow:0 0 4px rgba(56,189,248,0.45); will-change:transform,opacity; animation:hkWeatherCold var(--w-dur,5.2s) linear var(--w-delay,0s) infinite; }
+    html.day-theme-active .weather-cold-flake { color:rgba(2,132,199,0.72); text-shadow:0 0 3px rgba(255,255,255,0.88); }
+    .weather-wind-streak { position:absolute; left:-36%; height:1.5px; border-radius:999px; background:linear-gradient(90deg,transparent,rgba(186,230,253,0.42) 48%,transparent); will-change:transform,opacity; animation:hkWeatherWind var(--w-dur,2.8s) linear var(--w-delay,0s) infinite; }
+    html.day-theme-active .weather-wind-streak { background:linear-gradient(90deg,transparent,rgba(15,23,42,0.24) 48%,transparent); }
+    .weather-tornado-vortex { position:absolute; top:12%; left:50%; width:220px; height:220px; margin:-110px 0 0 -110px; border-radius:50%; border:2px dashed rgba(148,163,184,0.32); box-shadow:inset 0 0 28px rgba(56,189,248,0.16); opacity:var(--wx-gale,0.5); will-change:transform; animation:hkWeatherVortex 2.2s linear infinite; }
+    .weather-sun-glow { position:absolute; inset:0; background:radial-gradient(ellipse 95% 40% at 80% -8%,rgba(253,224,71,0.18),rgba(251,191,36,0.06) 54%,transparent 100%); opacity:var(--wx-sun,0.7); }
+    .weather-hot-glow { position:absolute; inset:0; background:radial-gradient(ellipse 92% 36% at 50% -6%,rgba(251,146,60,0.22),rgba(245,158,11,0.08) 58%,transparent 100%); will-change:opacity; animation:hkWeatherHeat 4.2s ease-in-out infinite alternate; }
+    html.day-theme-active .weather-hot-glow { background:radial-gradient(ellipse 92% 36% at 50% -6%,rgba(234,88,12,0.18),rgba(245,158,11,0.07) 58%,transparent 100%); }
+    .weather-cold-mist { position:absolute; inset:0; background:linear-gradient(180deg,rgba(125,211,252,calc(var(--wx-snow,0.3) * 0.2)),transparent 28%,transparent 76%,rgba(125,211,252,calc(var(--wx-snow,0.3) * 0.16))); }
+    html.day-theme-active .weather-cold-mist { background:linear-gradient(180deg,rgba(56,189,248,calc(var(--wx-snow,0.3) * 0.2)),transparent 28%,transparent 76%,rgba(14,165,233,calc(var(--wx-snow,0.3) * 0.16))); }
+    .weather-rain-mist { position:absolute; inset:0; background:linear-gradient(180deg,rgba(30,58,138,calc(var(--wx-rain,0.4) * 0.22)),transparent 36%,rgba(15,23,42,calc(var(--wx-rain,0.4) * 0.18))); }
+    html.day-theme-active .weather-rain-mist { background:linear-gradient(180deg,rgba(51,65,85,calc(var(--wx-rain,0.4) * 0.16)),transparent 36%,rgba(100,116,139,calc(var(--wx-rain,0.4) * 0.12))); }
+    .weather-aqi-haze { position:absolute; inset:0; background:radial-gradient(ellipse 100% 55% at 50% 0%,rgba(217,119,6,calc(var(--wx-aqi,0) * 0.12)),transparent 78%); }
+    @keyframes hkWeatherRain { 0% { transform:translate3d(0,0,0) rotate(var(--wx-rain-deg,10deg)); } 100% { transform:translate3d(var(--wx-rain-dx,-18px),106vh,0) rotate(var(--wx-rain-deg,10deg)); } }
+    @keyframes hkWeatherCold { 0% { transform:translate3d(0,0,0) rotate(0deg); opacity:0; } 12% { opacity:0.92; } 88% { opacity:0.86; } 100% { transform:translate3d(var(--w-drift,22px),105vh,0) rotate(120deg); opacity:0; } }
+    @keyframes hkWeatherWind { 0% { transform:translate3d(-15vw,0,0) rotate(var(--wx-wind-deg,-2deg)); opacity:0; } 18% { opacity:0.82; } 82% { opacity:0.75; } 100% { transform:translate3d(138vw,var(--w-dy,8px),0) rotate(var(--wx-wind-deg,-2deg)); opacity:0; } }
+    @keyframes hkWeatherCloud { 0% { transform:translate3d(-25vw,0,0); } 50% { transform:translate3d(18vw,3px,0); } 100% { transform:translate3d(-25vw,0,0); } }
+    @keyframes hkWeatherVortex { 0% { transform:rotate(0deg) scale(0.94); } 50% { transform:rotate(180deg) scale(1.06); } 100% { transform:rotate(360deg) scale(0.94); } }
+    @keyframes hkWeatherHeat { 0% { opacity:0.55; } 100% { opacity:1; } }
+    html.wx-frost .subject-orb-card, html.wx-frost .hbw-card, html.wx-frost .hbw-acct-tab, html.wx-frost #module-shortcuts .wrap, html.wx-frost #today-delay-summary, html.wx-frost .calendar-tab-btn { border-top-color:rgba(224,242,254,calc(0.32 + var(--wx-snow,0.3) * 0.6)) !important; box-shadow:inset 0 calc(1.5px + var(--wx-snow,0.3) * 2.5px) 0 rgba(248,252,255,calc(0.24 + var(--wx-snow,0.3) * 0.68)),inset 0 6px 10px rgba(186,230,253,calc(var(--wx-snow,0.3) * 0.28)) !important; }
+    html.day-theme-active.wx-frost .subject-orb-card, html.day-theme-active.wx-frost .hbw-card, html.day-theme-active.wx-frost .hbw-acct-tab, html.day-theme-active.wx-frost #module-shortcuts .wrap { border-top-color:#7dd3fc !important; box-shadow:inset 0 calc(1.5px + var(--wx-snow,0.3) * 2.5px) 0 #e0f2fe,inset 0 5px 8px rgba(14,165,233,calc(var(--wx-snow,0.3) * 0.16)) !important; }
+    html.wx-rain:not(.wx-frost) .subject-orb-card, html.wx-rain:not(.wx-frost) .hbw-card, html.wx-rain:not(.wx-frost) #module-shortcuts .wrap { border-top-color:rgba(56,189,248,calc(0.26 + var(--wx-rain,0.4) * 0.45)) !important; box-shadow:inset 0 2px 0 rgba(125,211,252,calc(var(--wx-rain,0.4) * 0.35)) !important; }
+    html.wx-heat .subject-orb-card, html.wx-heat .hbw-card, html.wx-heat #module-shortcuts .wrap { border-top-color:rgba(251,146,60,calc(0.26 + var(--wx-heat,0.3) * 0.48)) !important; box-shadow:inset 0 2px 0 rgba(253,186,116,calc(var(--wx-heat,0.3) * 0.32)) !important; }
+    html.day-theme-active.wx-sun:not(.wx-rain):not(.wx-frost) .subject-orb-card, html.day-theme-active.wx-sun:not(.wx-rain):not(.wx-frost) .hbw-card { box-shadow:2px 6px 14px rgba(15,23,42,calc(0.10 + var(--wx-sun,0.5) * 0.08)) !important; }
     html.tracker-tab-hidden #tracker-weather-overlay * { animation-play-state:paused !important; }
     body:has(#subject-overview-popup:not(.hidden):not(.opacity-0), #pdf-native-modal:not(.hidden):not(.opacity-0), #gdocs-modal:not(.hidden):not(.opacity-0)) #app-layout { visibility:hidden !important; }
     #theme-switcher-menu { position:fixed; inset:0; z-index:2147483600; display:flex; align-items:center; justify-content:center; padding:max(12px,env(safe-area-inset-top)) 10px max(14px,env(safe-area-inset-bottom)); background:rgba(2,6,23,0.8); touch-action:none; overscroll-behavior:contain; }
@@ -3557,6 +3572,7 @@
                     document.documentElement.classList.toggle('ui-modal-open', hasModal);
                     document.body.classList.toggle('ui-modal-open', hasModal);
                     if (!hasModal) window.ensureLiveClockTicker?.();
+                    if (typeof window.syncWeatherVideoCutout === 'function') requestAnimationFrame(window.syncWeatherVideoCutout);
                     document.querySelectorAll(baseBgSelectors).forEach(el => setElementLocked(el, hasModal));
                     const navEl = document.getElementById('module-shortcuts');
                     if (navEl) {
@@ -13216,30 +13232,56 @@ function renderMonths(year) {
                 return rects;
             };
 
+            const collectReadingPageCutouts = () => {
+                const rects = [];
+                const pushRect = r => {
+                    if (!r || r.width < 12 || r.height < 12) return;
+                    const l = Math.max(0, Math.floor(r.left));
+                    const t = Math.max(0, Math.floor(r.top));
+                    const ri = Math.min(window.innerWidth, Math.ceil(r.right));
+                    const b = Math.min(window.innerHeight, Math.ceil(r.bottom));
+                    if (ri - l >= 12 && b - t >= 12) rects.push([l, t, ri, b]);
+                };
+                // Exclude PDF document pages area so reading PDF pages stays unobstructed
+                const pdfModal = document.getElementById('pdf-native-modal');
+                if (pdfModal && !pdfModal.classList.contains('hidden') && !pdfModal.classList.contains('opacity-0')) {
+                    const pdfPages = document.getElementById('pdf-render-container');
+                    if (pdfPages && pdfPages.offsetParent !== null) pushRect(pdfPages.getBoundingClientRect());
+                }
+                // Exclude G-Sheet synced notes reading area inside #gdocs-modal
+                const gdocsModal = document.getElementById('gdocs-modal');
+                if (gdocsModal && !gdocsModal.classList.contains('hidden') && !gdocsModal.classList.contains('opacity-0')) {
+                    const notesArea = document.getElementById('gdocs-iframe-container');
+                    if (notesArea && notesArea.offsetParent !== null) pushRect(notesArea.getBoundingClientRect());
+                }
+                return rects;
+            };
+
+            const applyPolygonCutout = (el, rects) => {
+                if (!el || el.style.display === 'none') return;
+                if (!rects.length) {
+                    if (el.style.clipPath) el.style.clipPath = '';
+                    return;
+                }
+                const W = Math.max(1, window.innerWidth);
+                const H = Math.max(1, window.innerHeight);
+                const holes = rects.map(([l, t, r, b]) => `${l}px ${t}px, ${l}px ${b}px, ${r}px ${b}px, ${r}px ${t}px, ${l}px ${t}px`).join(', ');
+                el.style.clipPath = `polygon(evenodd, 0px 0px, ${W}px 0px, ${W}px ${H}px, 0px ${H}px, 0px 0px, ${holes})`;
+            };
+
             let cutoutRaf = 0;
             const syncWeatherVideoCutout = () => {
                 cutoutRaf = 0;
                 const bEl = document.getElementById('tracker-brightness-overlay');
                 const cEl = document.getElementById('tracker-color-filter-overlay');
                 const wEl = document.getElementById('tracker-weather-overlay');
-                const overlays = [bEl, cEl, wEl].filter(el => el && el.style.display !== 'none');
-                if (!overlays.length) return;
-
-                const rects = collectActiveVideoRects();
-                if (!rects.length) {
-                    overlays.forEach(el => {
-                        if (el.style.clipPath) el.style.clipPath = '';
-                    });
-                    return;
+                const videoRects = collectActiveVideoRects();
+                applyPolygonCutout(bEl, videoRects);
+                applyPolygonCutout(cEl, videoRects);
+                if (wEl && wEl.style.display !== 'none') {
+                    const docRects = collectReadingPageCutouts();
+                    applyPolygonCutout(wEl, docRects.length ? [...videoRects, ...docRects] : videoRects);
                 }
-
-                const W = Math.max(1, window.innerWidth);
-                const H = Math.max(1, window.innerHeight);
-                const holes = rects.map(([l, t, r, b]) => `${l}px ${t}px, ${l}px ${b}px, ${r}px ${b}px, ${r}px ${t}px, ${l}px ${t}px`).join(', ');
-                const poly = `polygon(evenodd, 0px 0px, ${W}px 0px, ${W}px ${H}px, 0px ${H}px, 0px 0px, ${holes})`;
-                overlays.forEach(el => {
-                    el.style.clipPath = poly;
-                });
             };
             const scheduleVideoCutout = () => {
                 if (cutoutRaf) return;
@@ -13270,6 +13312,10 @@ function renderMonths(year) {
                 }
             }, { capture: true, passive: true });
             window.addEventListener('resize', scheduleVideoCutout, { passive: true });
+            document.addEventListener('transitionend', event => {
+                const id = event.target?.id;
+                if (id === 'pdf-native-modal' || id === 'gdocs-modal') scheduleVideoCutout();
+            }, { capture: true, passive: true });
             document.getElementById('gdocs-iframe-container')?.addEventListener('scroll', () => {
                 if (document.querySelector('.n-notes-media-frame[data-video-active="true"], #gdocs-modal video')) scheduleVideoCutout();
             }, { passive: true });
@@ -13362,13 +13408,73 @@ function renderMonths(year) {
                 return { label: 'Balanced Sky', icon: isDayFlag ? '⛅' : '🌙' };
             };
 
+            const clamp01 = n => Math.max(0, Math.min(1, Number(n) || 0));
+
+            const computeAtmosphericProfile = (w, loc) => {
+                if (!w || typeof w.temp !== 'number') return null;
+                const t = Number(w.temp);
+                const feels = typeof w.feels === 'number' ? Number(w.feels) : t;
+                const hum = typeof w.humidity === 'number' ? Number(w.humidity) : 50;
+                const wind = Math.max(0, typeof w.wind === 'number' ? Number(w.wind) : 0);
+                const code = Number(w.code ?? 0);
+                const isDay = w.isDay !== false;
+                const rainChance = typeof w.rainChance === 'number' ? Number(w.rainChance) : 0;
+                const precipMm = typeof w.precipMm === 'number' ? Number(w.precipMm) : 0;
+                const aqi = typeof w.aqi === 'number' ? Number(w.aqi) : 50;
+                const absLat = Math.abs(Number(loc?.lat ?? 23.3441));
+
+                // Equator / latitude climate acclimatization: high latitudes tolerate cooler air before frosting
+                const latFactor = clamp01((absLat - 22) / 36);
+                let effTemp = 0.65 * feels + 0.35 * t;
+                if (hum > 70 && effTemp >= 22) effTemp += (hum - 70) * 0.08;
+                if (wind > 14 && effTemp < 24) effTemp -= Math.min(3.5, (wind - 14) * 0.11);
+
+                // Smooth gradual onset for cold & heat rather than sharp cutoff jumps
+                const coldStart = 21.0 - latFactor * 4.5;
+                const coldFull = 5.0 - latFactor * 5.0;
+                let cold = clamp01((coldStart - effTemp) / Math.max(8, coldStart - coldFull));
+                if ([71, 73, 75, 77, 85, 86].includes(code)) cold = Math.max(cold, 0.86);
+                else if ((code === 45 || code === 48) && effTemp < coldStart + 1.5) cold = Math.max(cold, 0.32);
+
+                const isDrizzle = [51, 53, 56].includes(code);
+                const isModRain = [55, 61, 63, 80, 81].includes(code);
+                const isHeavyRain = [65, 67, 82, 95, 96, 99].includes(code);
+                const isStorm = [95, 96, 99].includes(code);
+                let rain = 0;
+                if (isHeavyRain) rain = Math.max(0.88, Math.min(1, 0.85 + precipMm * 0.05));
+                else if (isModRain) rain = Math.max(0.55, Math.min(0.86, 0.52 + precipMm * 0.08));
+                else if (isDrizzle) rain = Math.max(0.24, Math.min(0.48, 0.24 + precipMm * 0.1));
+                else if (precipMm > 0.15) rain = clamp01(precipMm / 4) * 0.65;
+
+                const clouds = rain > 0.15
+                    ? clamp01(0.45 + rain * 0.55)
+                    : (code === 3 ? 0.55 : (code === 2 || (rainChance >= 60 && code >= 1) ? 0.28 : 0));
+
+                const windScore = clamp01((wind - 9) / 42);
+                const gale = (wind >= 46 || code === 96 || code === 99)
+                    ? clamp01(Math.max((wind - 42) / 28, isStorm ? 0.45 : 0))
+                    : 0;
+
+                const heatStart = 28.5 - latFactor * 2.5;
+                const heatFull = 40.5 - latFactor * 3.0;
+                const heat = rain < 0.22 ? clamp01((effTemp - heatStart) / Math.max(7, heatFull - heatStart)) : 0;
+
+                const sun = (isDay && code <= 2 && rain < 0.15 && cold < 0.65)
+                    ? (code === 0 ? 0.85 : code === 1 ? 0.55 : 0.35)
+                    : 0;
+
+                const aqiHaze = clamp01((aqi - 115) / 220);
+
+                return { cold, rain, clouds, windScore, gale, heat, sun, aqiHaze, wind, rainDeg: Math.round(Math.min(42, wind * 0.68)) };
+            };
+
             const classifyRanchiWeather = w => {
-                if (!w || typeof w.temp !== 'number') return 'none';
-                const c = Number(w.code);
-                if ([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99].includes(c)) return 'rain';
-                if (w.temp <= 18 || ((c === 45 || c === 48) && w.temp <= 20)) return 'cold';
-                if (w.temp >= 31) return 'hot';
-                // Mild / neither cold nor hot (19°C - 30°C dry): keep page completely clean with no effect
+                const p = computeAtmosphericProfile(w, getActiveLoc());
+                if (!p) return 'none';
+                if (p.rain >= 0.22) return 'rain';
+                if (p.cold >= 0.12) return 'cold';
+                if (p.heat >= 0.12) return 'hot';
+                if (p.windScore >= 0.16 || p.sun >= 0.35 || p.clouds >= 0.35 || p.aqiHaze >= 0.2) return 'ambient';
                 return 'none';
             };
 
@@ -13667,8 +13773,23 @@ function renderMonths(year) {
                 const el = ensureGlobalOverlay('tracker-weather-overlay');
                 if (!el) return;
                 const reduced = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-                const kind = reduced ? 'none' : classifyRanchiWeather(ranchiWeather);
-                if (kind === 'none') {
+                const prof = reduced ? null : computeAtmosphericProfile(ranchiWeather, getActiveLoc());
+                const isActive = Boolean(prof && (prof.cold >= 0.08 || prof.rain >= 0.18 || prof.heat >= 0.08 || prof.windScore >= 0.14 || prof.clouds >= 0.25 || prof.sun >= 0.3 || prof.aqiHaze >= 0.15));
+
+                themeRoot.classList.toggle('wx-frost', Boolean(prof && prof.cold >= 0.12));
+                themeRoot.classList.toggle('wx-rain', Boolean(prof && prof.rain >= 0.2));
+                themeRoot.classList.toggle('wx-heat', Boolean(prof && prof.heat >= 0.12));
+                themeRoot.classList.toggle('wx-sun', Boolean(prof && prof.sun >= 0.3));
+                themeRoot.style.setProperty('--wx-snow', prof ? prof.cold.toFixed(2) : '0');
+                themeRoot.style.setProperty('--wx-rain', prof ? prof.rain.toFixed(2) : '0');
+                themeRoot.style.setProperty('--wx-heat', prof ? prof.heat.toFixed(2) : '0');
+                themeRoot.style.setProperty('--wx-sun', prof ? prof.sun.toFixed(2) : '0');
+                themeRoot.style.setProperty('--wx-aqi', prof ? prof.aqiHaze.toFixed(2) : '0');
+                themeRoot.style.setProperty('--wx-gale', prof ? prof.gale.toFixed(2) : '0');
+                themeRoot.style.setProperty('--wx-rain-deg', prof ? `${prof.rainDeg}deg` : '8deg');
+                themeRoot.style.setProperty('--wx-rain-dx', prof ? `${-Math.round(8 + prof.wind * 1.1)}px` : '-14px');
+
+                if (!isActive) {
                     if (currentRenderedEffectKey !== 'none') {
                         el.replaceChildren();
                         el.style.display = 'none';
@@ -13677,46 +13798,96 @@ function renderMonths(year) {
                     scheduleVideoCutout();
                     return;
                 }
-                if (currentRenderedEffectKey === kind && el.style.display === 'block') {
+
+                // Quantize state key gently so identical mood avoids regenerating particle DOM
+                const snowCount = prof.cold >= 0.12 ? Math.min(11, Math.max(3, Math.round(prof.cold * 11))) : 0;
+                const rainCount = prof.rain >= 0.2 ? Math.min(14, Math.max(4, Math.round(prof.rain * 14))) : 0;
+                const windCount = prof.windScore >= 0.14 ? Math.min(5, Math.max(2, Math.round(prof.windScore * 5))) : 0;
+                const cloudCount = prof.clouds >= 0.25 ? (prof.clouds >= 0.65 ? 2 : 1) : 0;
+                const renderKey = `${snowCount}|${rainCount}|${windCount}|${cloudCount}|${prof.heat >= 0.12 ? 1 : 0}|${prof.sun >= 0.3 ? 1 : 0}|${prof.gale >= 0.35 ? 1 : 0}|${prof.aqiHaze >= 0.15 ? 1 : 0}|${prof.rainDeg}`;
+                if (currentRenderedEffectKey === renderKey && el.style.display === 'block') {
                     scheduleVideoCutout();
                     return;
                 }
-                currentRenderedEffectKey = kind;
+                currentRenderedEffectKey = renderKey;
                 const frag = document.createDocumentFragment();
 
-                if (kind === 'hot') {
+                if (prof.sun >= 0.3) {
+                    const sunEl = document.createElement('div');
+                    sunEl.className = 'weather-sun-glow weather-layer-tint';
+                    frag.appendChild(sunEl);
+                }
+                if (prof.heat >= 0.12) {
                     const glow = document.createElement('div');
                     glow.className = 'weather-hot-glow weather-layer-tint';
+                    glow.style.opacity = Math.min(1, 0.32 + prof.heat * 0.68).toFixed(2);
                     frag.appendChild(glow);
-                } else if (kind === 'rain') {
-                    const mist = document.createElement('div');
-                    mist.className = 'weather-rain-mist weather-layer-tint';
-                    frag.appendChild(mist);
-                    // Tightly bounded GPU-only raindrops (14 nodes max for ultra-low-end phones)
-                    for (let i = 0; i < 14; i++) {
-                        const drop = document.createElement('i');
-                        drop.className = 'weather-rain-drop';
-                        drop.style.left = `${(4 + i * 6.9 + (i % 3) * 1.4).toFixed(1)}%`;
-                        drop.style.setProperty('--w-dur', `${(0.75 + (i % 5) * 0.14).toFixed(2)}s`);
-                        drop.style.setProperty('--w-delay', `${(-0.19 * i).toFixed(2)}s`);
-                        frag.appendChild(drop);
-                    }
-                } else if (kind === 'cold') {
+                }
+                if (prof.cold >= 0.12) {
                     const mist = document.createElement('div');
                     mist.className = 'weather-cold-mist weather-layer-tint';
                     frag.appendChild(mist);
-                    // Tightly bounded GPU frost flakes (12 nodes max)
-                    for (let i = 0; i < 12; i++) {
-                        const flake = document.createElement('i');
-                        flake.className = 'weather-cold-flake';
-                        flake.style.left = `${(5 + i * 7.8 + (i % 2) * 2.1).toFixed(1)}%`;
-                        flake.style.setProperty('--w-size', `${3.5 + (i % 3) * 1.4}px`);
-                        flake.style.setProperty('--w-dur', `${(3.8 + (i % 4) * 0.85).toFixed(2)}s`);
-                        flake.style.setProperty('--w-delay', `${(-0.45 * i).toFixed(2)}s`);
-                        flake.style.setProperty('--w-drift', `${(i % 2 === 0 ? 18 : -16)}px`);
-                        frag.appendChild(flake);
-                    }
                 }
+                if (prof.rain >= 0.2) {
+                    const rMist = document.createElement('div');
+                    rMist.className = 'weather-rain-mist weather-layer-tint';
+                    frag.appendChild(rMist);
+                }
+                if (prof.aqiHaze >= 0.15) {
+                    const haze = document.createElement('div');
+                    haze.className = 'weather-aqi-haze weather-layer-tint';
+                    frag.appendChild(haze);
+                }
+                for (let i = 0; i < cloudCount; i++) {
+                    const cloud = document.createElement('div');
+                    cloud.className = 'weather-cloud';
+                    cloud.style.left = `${i === 0 ? 10 : 52}%`;
+                    cloud.style.width = `${i === 0 ? 155 : 190}px`;
+                    cloud.style.setProperty('--w-dur', `${26 + i * 9}s`);
+                    cloud.style.setProperty('--w-delay', `${-i * 11}s`);
+                    frag.appendChild(cloud);
+                }
+                if (prof.gale >= 0.35) {
+                    const vortex = document.createElement('div');
+                    vortex.className = 'weather-tornado-vortex';
+                    frag.appendChild(vortex);
+                }
+                // Capped ultra-lightweight GPU raindrops, real snowflake glyphs, & breeze streaks
+                const rainSpeedScale = 1.05 - prof.rain * 0.38;
+                for (let i = 0; i < rainCount; i++) {
+                    const drop = document.createElement('i');
+                    drop.className = 'weather-rain-drop';
+                    drop.style.left = `${(4 + i * (90 / Math.max(1, rainCount)) + (i % 3)).toFixed(1)}%`;
+                    drop.style.setProperty('--w-rw', prof.rain >= 0.7 ? '1.8px' : '1.3px');
+                    drop.style.setProperty('--w-rh', `${Math.round(13 + prof.rain * 10)}px`);
+                    drop.style.setProperty('--w-dur', `${((0.68 + (i % 5) * 0.12) * rainSpeedScale).toFixed(2)}s`);
+                    drop.style.setProperty('--w-delay', `${(-0.18 * i).toFixed(2)}s`);
+                    frag.appendChild(drop);
+                }
+                const windDriftBase = Math.round(12 + prof.wind * 1.4);
+                for (let i = 0; i < snowCount; i++) {
+                    const flake = document.createElement('i');
+                    flake.className = 'weather-cold-flake';
+                    flake.textContent = i % 2 === 0 ? '❄' : '✻';
+                    flake.style.left = `${(5 + i * (88 / Math.max(1, snowCount))).toFixed(1)}%`;
+                    flake.style.setProperty('--w-size', `${(9 + (i % 3) * 2.2 + prof.cold * 2).toFixed(1)}px`);
+                    flake.style.setProperty('--w-dur', `${(4.1 + (i % 4) * 0.75 - prof.windScore * 1.1).toFixed(2)}s`);
+                    flake.style.setProperty('--w-delay', `${(-0.48 * i).toFixed(2)}s`);
+                    flake.style.setProperty('--w-drift', `${i % 3 === 0 ? -windDriftBase * 0.6 : windDriftBase}px`);
+                    frag.appendChild(flake);
+                }
+                const windBaseDur = Math.max(0.85, 3.1 - prof.windScore * 1.9);
+                for (let i = 0; i < windCount; i++) {
+                    const streak = document.createElement('i');
+                    streak.className = 'weather-wind-streak';
+                    streak.style.top = `${(12 + i * 17).toFixed(1)}%`;
+                    streak.style.width = `${Math.round(70 + prof.windScore * 85)}px`;
+                    streak.style.setProperty('--w-dur', `${(windBaseDur + (i % 3) * 0.42).toFixed(2)}s`);
+                    streak.style.setProperty('--w-delay', `${(-0.55 * i).toFixed(2)}s`);
+                    streak.style.setProperty('--w-dy', `${(i % 2 === 0 ? 12 : -8)}px`);
+                    frag.appendChild(streak);
+                }
+
                 el.replaceChildren(frag);
                 el.style.display = 'block';
                 scheduleVideoCutout();
@@ -14305,7 +14476,11 @@ function renderMonths(year) {
             syncThemeVisualAdjustments(!nightToggle.checked);
             renderHomeWeatherDock();
             ensureLiveClockTicker();
-            fetchRanchiWeather(false);
+            if (typeof window.requestIdleCallback === 'function') {
+                window.requestIdleCallback(() => fetchRanchiWeather(false), { timeout: 220 });
+            } else {
+                window.setTimeout(() => fetchRanchiWeather(false), 60);
+            }
 
             window.setInterval(() => {
                 if (!document.hidden && navigator.onLine) fetchRanchiWeather(false);
