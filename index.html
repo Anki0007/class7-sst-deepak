@@ -1053,7 +1053,6 @@
     .theme-switch__birds--back { z-index:1; }
     .theme-switch__birds--front { z-index:3; }
     .theme-switch__bird-track { position:absolute; left:0; top:0; color:#091d32; will-change:transform,opacity; pointer-events:none; }
-    .theme-switch__bird-track--mist { color:#355d80; }
     .theme-switch__bird-wing { display:block; width:100%; height:100%; transform-origin:50% 62%; animation:hkBirdFlap var(--flap-dur,0.34s) ease-in-out infinite alternate; }
     .theme-switch[data-waapi="true"] .theme-switch__night-bg,
     .theme-switch[data-waapi="true"] .theme-switch__circle-container,
@@ -12499,10 +12498,41 @@ function renderMonths(year) {
 
             (() => {
                 const rand = (min, max) => min + Math.random() * (max - min);
-                const maxConcurrentBirds = 5;
+                const minConcurrentBirds = 4;
+                const maxConcurrentBirds = 7;
                 let waveTimer = 0;
                 const subTimers = new Set();
                 const activeBirds = new Set();
+
+                // Cached SVG template avoids repeated HTML/SVG string parsing on very low-end devices
+                const birdTemplate = document.createElement('span');
+                birdTemplate.className = 'theme-switch__bird-track';
+                birdTemplate.innerHTML = '<svg class="theme-switch__bird-wing" viewBox="0 0 16 9" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M0.6 6.4C2.6 1.2 5.9 1.1 8 5.1C10.1 1.1 13.4 1.2 15.4 6.4C13 3.4 10.2 3.7 8 7.4C5.8 3.7 3 3.4 0.6 6.4Z" fill="currentColor"></path></svg>';
+
+                // Exact .theme-switch__clouds puff circles in em coordinates (5.625em x 2.5em box)
+                const cloudCircles = [
+                    [5.062, 0.375, 1.04],  // top-right light-blue puff
+                    [5.562, 0.750, 1.04],  // top-right white puff
+                    [4.937, 1.875, 0.60],
+                    [5.437, 2.188, 0.60],
+                    [4.312, 2.063, 0.60],
+                    [3.875, 2.188, 0.60],
+                    [2.937, 2.188, 0.60],
+                    [2.187, 2.438, 0.58],
+                    [1.437, 2.375, 0.58],
+                    [0.625, 2.188, 0.58],
+                    [3.562, 2.500, 0.60],
+                    [4.562, 2.438, 0.60]
+                ];
+                const isPointInClouds = (x, y) => {
+                    for (let i = 0; i < cloudCircles.length; i++) {
+                        const c = cloudCircles[i];
+                        const dx = x - c[0];
+                        const dy = y - c[1];
+                        if (dx * dx + dy * dy <= c[2] * c[2]) return true;
+                    }
+                    return y >= 2.05;
+                };
 
                 const clearBirds = () => {
                     if (waveTimer) {
@@ -12524,93 +12554,141 @@ function renderMonths(year) {
                     return cs.display !== 'none' && cs.visibility !== 'hidden' && cs.opacity !== '0';
                 };
 
+                const getVisibleBirdLayers = () => {
+                    const visibleSwitch = [...document.querySelectorAll('.theme-switch')].find(isSwitchVisible);
+                    return {
+                        frontLayer: visibleSwitch?.querySelector('.theme-switch__birds--front') || null,
+                        backLayer: visibleSwitch?.querySelector('.theme-switch__birds--back') || null
+                    };
+                };
+
+                const samplePathPoint = (pts, u) => {
+                    const scaled = Math.max(0, Math.min(1, u)) * 3;
+                    const seg = Math.min(2, Math.floor(scaled));
+                    const localT = scaled - seg;
+                    const a = pts[seg];
+                    const b = pts[seg + 1];
+                    return [a[0] + (b[0] - a[0]) * localT, a[1] + (b[1] - a[1]) * localT];
+                };
+
                 const spawnBird = (frontLayer, backLayer) => {
                     if (!frontLayer || !frontLayer.isConnected || activeBirds.size >= maxConcurrentBirds) return;
                     if (document.hidden || !themeRoot.classList.contains('day-theme-active')) return;
                     if (typeof Element.prototype.animate !== 'function') return;
 
-                    // Three natural depth zones:
-                    //  - 'front' (~44%): crisp #091d32 silhouette flying IN FRONT of Sun & clouds
-                    //  - 'mist'  (~26%): soft veil inside clouds (still IN FRONT of Sun when left, dims gently inside cloud banks)
-                    //  - 'back'  (~30%): behind clouds, strictly x >= 2.45em so NEVER behind the yellow Sun (x <= 2.32em)
+                    // Three natural depth modes — ALL stay strictly in front of the Sun:
+                    //  - 'front' (~42%): crisp across Sun, open sky, & clouds
+                    //  - 'mist'  (~30%): flies in front of Sun & open sky at full opacity, fades ONLY while coordinates intersect cloud puffs
+                    //  - 'back'  (~28%): passes behind clouds (strictly x >= 2.52em, never behind Sun), crisp in open sky
                     const depthRoll = Math.random();
-                    const mode = (!backLayer || depthRoll < 0.44)
+                    const mode = (!backLayer || depthRoll < 0.42)
                         ? 'front'
-                        : (depthRoll < 0.70 ? 'mist' : 'back');
+                        : (depthRoll < 0.72 ? 'mist' : 'back');
                     const targetLayer = mode === 'back' ? backLayer : frontLayer;
 
-                    const leftToRight = Math.random() >= 0.45;
-                    let startX;
-                    let endX;
-                    let mid1X;
-                    let mid2X;
-                    let startY;
-                    let mid1Y;
-                    let mid2Y;
-                    let endY;
+                    const leftToRight = Math.random() >= 0.48;
+                    const pathStyle = Math.random();
+                    let p0;
+                    let p1;
+                    let p2;
+                    let p3;
 
                     if (mode === 'back') {
-                        // Stay completely clear to the right of the yellow Sun (Sun right edge is ~2.32em)
-                        startX = leftToRight ? rand(2.48, 3.05) : 6.15;
-                        endX = leftToRight ? 6.15 : rand(2.48, 3.15);
-                        mid1X = leftToRight ? rand(3.3, 4.35) : rand(4.35, 5.25);
-                        mid2X = leftToRight ? rand(4.5, 5.45) : rand(3.2, 4.15);
-                        startY = rand(0.45, 1.85);
-                        mid1Y = Math.max(0.28, Math.min(1.98, startY + rand(-0.48, 0.48)));
-                        mid2Y = Math.max(0.32, Math.min(2.05, mid1Y + rand(-0.48, 0.48)));
-                        endY = Math.max(0.38, Math.min(2.05, mid2Y + rand(-0.36, 0.42)));
+                        // Stay strictly right of the yellow Sun (right edge ~2.32em); start/end off-edge or deep behind bottom cloud cover
+                        if (pathStyle < 0.36) {
+                            // Top-sky dive behind right/bottom clouds or top exit
+                            const enterTop = Math.random() >= 0.5;
+                            p0 = enterTop ? [rand(2.65, 4.35), -0.52] : [rand(2.58, 3.85), rand(1.95, 2.42)];
+                            p1 = [rand(2.85, 4.45), rand(0.38, 1.15)];
+                            p2 = [rand(3.45, 5.10), rand(0.45, 1.45)];
+                            p3 = enterTop ? [6.15, rand(0.42, 1.90)] : [rand(2.65, 4.55), -0.52];
+                        } else {
+                            p0 = leftToRight ? [rand(2.54, 3.45), rand(1.95, 2.42)] : [6.15, rand(0.30, 1.85)];
+                            p3 = leftToRight ? [6.15, rand(0.32, 1.85)] : [rand(2.54, 3.55), rand(1.95, 2.42)];
+                            p1 = leftToRight
+                                ? [rand(2.95, 4.10), rand(0.30, 1.35)]
+                                : [rand(4.20, 5.20), rand(0.28, 1.55)];
+                            p2 = leftToRight
+                                ? [rand(4.25, 5.35), rand(0.28, 1.55)]
+                                : [rand(2.85, 3.95), rand(0.45, 1.55)];
+                        }
+                    } else if (pathStyle < 0.24) {
+                        // Diagonal top-edge dive or climb over Sun & clouds
+                        const swoopRight = Math.random() >= 0.45;
+                        p0 = swoopRight ? [rand(-0.55, 2.65), -0.52] : [6.15, rand(0.22, 1.68)];
+                        p1 = [rand(1.15, 2.85), rand(0.35, 1.38)];
+                        p2 = [rand(2.65, 4.45), rand(0.26, 1.56)];
+                        p3 = swoopRight ? [6.15, rand(0.24, 1.75)] : [rand(-0.55, 2.75), -0.52];
                     } else {
-                        startX = leftToRight ? -1.15 : 6.15;
-                        endX = leftToRight ? 6.15 : -1.15;
-                        mid1X = leftToRight ? rand(1.05, 2.45) : rand(3.25, 4.75);
-                        mid2X = leftToRight ? rand(2.85, 4.75) : rand(1.05, 2.85);
-                        const yMax = mode === 'mist' ? 1.82 : 1.55;
-                        startY = rand(0.16, mode === 'mist' ? 1.72 : 1.38);
-                        mid1Y = Math.max(0.12, Math.min(yMax, startY + rand(-0.48, 0.48)));
-                        mid2Y = Math.max(0.12, Math.min(yMax, mid1Y + rand(-0.48, 0.48)));
-                        endY = Math.max(0.14, Math.min(yMax, mid2Y + rand(-0.38, 0.38)));
+                        const yMax = mode === 'mist' ? 1.92 : 1.62;
+                        const y0 = rand(0.16, yMax);
+                        const y1 = Math.max(0.12, Math.min(yMax, y0 + rand(-0.58, 0.58)));
+                        const y2 = Math.max(0.12, Math.min(yMax, y1 + rand(-0.58, 0.58)));
+                        const y3 = Math.max(0.14, Math.min(yMax, y2 + rand(-0.46, 0.46)));
+                        p0 = [leftToRight ? -1.15 : 6.15, y0];
+                        p1 = [leftToRight ? rand(0.85, 2.35) : rand(3.35, 4.85), y1];
+                        p2 = [leftToRight ? rand(2.75, 4.65) : rand(0.95, 2.75), y2];
+                        p3 = [leftToRight ? 6.15 : -1.15, y3];
                     }
 
-                    const sizeEm = mode === 'back' ? rand(0.58, 0.92) : (mode === 'mist' ? rand(0.64, 0.98) : rand(0.70, 1.10));
-                    const dur = Math.round(rand(2600, 5200));
-                    const flapDur = rand(0.24, 0.42).toFixed(2);
-                    const peakOpacity = mode === 'back' ? rand(0.72, 0.88) : rand(0.86, 1.0);
-                    const mistOpacity = rand(0.22, 0.38);
-                    const midScale = rand(0.88, 1.14);
-                    const tiltDeg = rand(-11, 11);
+                    const sizeEm = mode === 'back' ? rand(0.56, 0.88) : rand(0.66, 1.08);
+                    const heightEm = sizeEm * 0.56;
+                    const halfW = sizeEm * 0.5;
+                    const halfH = heightEm * 0.5;
+                    const dur = Math.round(rand(2350, 5200));
+                    const flapDur = rand(0.22, 0.42).toFixed(2);
+                    const peakOpacity = rand(0.88, 1.0);
+                    const mistOpacity = rand(0.16, 0.30);
+                    const midScale = rand(0.86, 1.14);
+                    const tiltDeg = rand(-13, 13);
 
-                    const el = document.createElement('span');
-                    el.className = mode === 'mist'
-                        ? 'theme-switch__bird-track theme-switch__bird-track--mist'
-                        : 'theme-switch__bird-track';
+                    const el = birdTemplate.cloneNode(true);
                     el.style.width = `${sizeEm.toFixed(3)}em`;
-                    el.style.height = `${(sizeEm * 0.56).toFixed(3)}em`;
+                    el.style.height = `${heightEm.toFixed(3)}em`;
                     el.style.setProperty('--flap-dur', `${flapDur}s`);
-                    el.innerHTML = `<svg class="theme-switch__bird-wing" viewBox="0 0 16 9" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M0.6 6.4C2.6 1.2 5.9 1.1 8 5.1C10.1 1.1 13.4 1.2 15.4 6.4C13 3.4 10.2 3.7 8 7.4C5.8 3.7 3 3.4 0.6 6.4Z" fill="currentColor"></path></svg>`;
                     const wing = el.firstElementChild;
                     if (wing) wing.style.animationDelay = `${(-rand(0, 0.6)).toFixed(2)}s`;
 
+                    const pts = [p0, p1, p2, p3];
+                    const steps = [0, 0.10, 0.22, 0.36, 0.50, 0.64, 0.78, 0.90, 1];
+                    const keyframes = steps.map(u => {
+                        const [x, y] = samplePathPoint(pts, u);
+                        const edgeFade = u === 0 || u === 1;
+                        let op = peakOpacity;
+                        if (edgeFade) {
+                            op = 0;
+                        } else if (mode === 'mist' && isPointInClouds(x + halfW, y + halfH)) {
+                            op = mistOpacity;
+                        }
+                        const waveTilt = tiltDeg * Math.cos(u * Math.PI * 1.8);
+                        const sc = 0.92 + Math.sin(u * Math.PI) * (midScale - 0.92);
+                        return {
+                            transform: `translate3d(${x.toFixed(2)}em, ${y.toFixed(2)}em, 0) rotate(${waveTilt.toFixed(1)}deg) scale(${sc.toFixed(2)})`,
+                            opacity: op,
+                            offset: u
+                        };
+                    });
+
                     targetLayer.appendChild(el);
-                    const op1 = mode === 'mist'
-                        ? (mid1X > 2.55 || mid1Y > 1.25 ? mistOpacity : rand(0.68, 0.88))
-                        : peakOpacity;
-                    const op2 = mode === 'mist'
-                        ? (mid2X > 2.55 || mid2Y > 1.25 ? mistOpacity : rand(0.68, 0.88))
-                        : peakOpacity;
-                    const anim = el.animate([
-                        { transform: `translate3d(${startX.toFixed(2)}em, ${startY.toFixed(2)}em, 0) rotate(${tiltDeg.toFixed(1)}deg) scale(0.92)`, opacity: 0, offset: 0 },
-                        { opacity: mode === 'mist' && (startX > 2.55 || startY > 1.25) ? mistOpacity : peakOpacity, offset: 0.12 },
-                        { transform: `translate3d(${mid1X.toFixed(2)}em, ${mid1Y.toFixed(2)}em, 0) rotate(${(-tiltDeg * 0.6).toFixed(1)}deg) scale(${midScale.toFixed(2)})`, opacity: op1, offset: 0.38 },
-                        { transform: `translate3d(${mid2X.toFixed(2)}em, ${mid2Y.toFixed(2)}em, 0) rotate(${(tiltDeg * 0.7).toFixed(1)}deg) scale(${(midScale * 0.96).toFixed(2)})`, opacity: op2, offset: 0.72 },
-                        { opacity: mode === 'mist' && (endX > 2.55 || endY > 1.25) ? mistOpacity : peakOpacity, offset: 0.88 },
-                        { transform: `translate3d(${endX.toFixed(2)}em, ${endY.toFixed(2)}em, 0) rotate(${(-tiltDeg * 0.4).toFixed(1)}deg) scale(0.9)`, opacity: 0, offset: 1 }
-                    ], { duration: dur, easing: Math.random() > 0.4 ? 'linear' : 'ease-in-out' });
+                    const anim = el.animate(keyframes, {
+                        duration: dur,
+                        easing: Math.random() > 0.4 ? 'linear' : 'ease-in-out'
+                    });
 
                     const entry = { el, anim };
                     activeBirds.add(entry);
                     const cleanup = () => {
-                        activeBirds.delete(entry);
+                        if (!activeBirds.delete(entry)) return;
                         el.remove();
+                        const inFlight = activeBirds.size + subTimers.size;
+                        if (!document.hidden && themeRoot.classList.contains('day-theme-active') && inFlight < minConcurrentBirds) {
+                            const repId = window.setTimeout(() => {
+                                subTimers.delete(repId);
+                                const layers = getVisibleBirdLayers();
+                                if (layers.frontLayer) spawnBird(layers.frontLayer, layers.backLayer);
+                            }, Math.round(rand(50, 260)));
+                            subTimers.add(repId);
+                        }
                     };
                     anim.onfinish = cleanup;
                     anim.oncancel = cleanup;
@@ -12624,22 +12702,21 @@ function renderMonths(year) {
                     if (document.hidden || !themeRoot.classList.contains('day-theme-active') || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
                         return;
                     }
-                    const delay = immediate ? 100 : Math.round(rand(350, 1650));
+                    const delay = immediate ? 80 : Math.round(rand(280, 1150));
                     waveTimer = window.setTimeout(() => {
                         waveTimer = 0;
                         if (document.hidden || !themeRoot.classList.contains('day-theme-active')) return;
-                        const visibleSwitch = [...document.querySelectorAll('.theme-switch')].find(isSwitchVisible);
-                        const frontLayer = visibleSwitch?.querySelector('.theme-switch__birds--front');
-                        const backLayer = visibleSwitch?.querySelector('.theme-switch__birds--back');
+                        const { frontLayer, backLayer } = getVisibleBirdLayers();
                         if (frontLayer) {
-                            // Unpredictable batch size (0..4 birds per burst, clamped to maxConcurrentBirds=5)
-                            const roll = Math.random();
-                            const count = immediate
-                                ? (roll < 0.35 ? 1 : (roll < 0.72 ? 2 : (roll < 0.92 ? 3 : 4)))
-                                : (roll < 0.12 ? 0 : (roll < 0.42 ? 1 : (roll < 0.74 ? 2 : (roll < 0.91 ? 3 : 4))));
+                            // Keep active + queued flock unpredictably between minConcurrentBirds (4) and maxConcurrentBirds (7)
+                            const inFlight = activeBirds.size + subTimers.size;
+                            const targetTotal = Math.floor(rand(minConcurrentBirds, maxConcurrentBirds + 1));
+                            const deficit = Math.max(0, minConcurrentBirds - inFlight);
+                            const rawExtra = targetTotal > inFlight ? Math.floor(rand(0, targetTotal - inFlight + 1)) : 0;
+                            const count = Math.min(maxConcurrentBirds - inFlight, Math.max(deficit, rawExtra));
                             for (let idx = 0; idx < count; idx++) {
-                                if (activeBirds.size >= maxConcurrentBirds) break;
-                                const stagger = idx === 0 ? 0 : Math.round(rand(120, 750) * idx * 0.65);
+                                if (activeBirds.size + subTimers.size >= maxConcurrentBirds) break;
+                                const stagger = idx === 0 && deficit > 0 ? 0 : Math.round(rand(75, 420) * idx);
                                 if (!stagger) {
                                     spawnBird(frontLayer, backLayer);
                                 } else {
@@ -12659,7 +12736,7 @@ function renderMonths(year) {
                     if (!isDay || document.hidden || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
                         clearBirds();
                     } else {
-                        scheduleWave(!activeBirds.size);
+                        scheduleWave(activeBirds.size < minConcurrentBirds);
                     }
                 };
             })();
