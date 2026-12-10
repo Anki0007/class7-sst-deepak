@@ -1084,7 +1084,9 @@
     @keyframes hkTwinkle { 0%, 100% { opacity:0.32; transform:scale(1); } 50% { opacity:1; transform:scale(1.2); } }
     @keyframes hkCometMove { 0% { transform:translate3d(0,0,0) rotate(-45deg) scale(1); opacity:0; } 12% { opacity:1; } 88% { opacity:1; } 100% { transform:translate3d(7em,-3em,0) rotate(-45deg) scale(0.25); opacity:0; } }
     @keyframes hkBirdFlap { 0% { transform:translate3d(0,-0.04em,0) scaleY(1); } 100% { transform:translate3d(0,0.06em,0) scaleY(0.18); } }
-    html.tracker-tab-hidden .theme-switch * { animation-play-state:paused !important; }
+    html.tracker-tab-hidden .theme-switch *,
+    .ui-bg-locked .theme-switch *,
+    [inert] .theme-switch * { animation-play-state:paused !important; transition-duration:0s !important; }
     @media (max-width:380px) { .summary-choice-grid { grid-template-columns:1fr; } #module-shortcuts > .container { width:100%; } #module-shortcuts .wrap { height:46px; } #module-shortcuts .app-nav-label { font-size:6.5px; letter-spacing:.015em; } }
     #summary-view { position:fixed; inset:0; z-index:80; overflow:auto; padding:24px 18px calc(76px + env(safe-area-inset-bottom)); align-items:center; justify-content:center; background:radial-gradient(ellipse at 50% 38%,rgba(34,52,76,.23),transparent 58%),linear-gradient(180deg,#080b12,#05070b); }
     body.app-screen-summary #summary-view { display:flex; }
@@ -3469,6 +3471,7 @@
                     });
                     syncVisibleIntervals();
                     syncVisibleTimeouts();
+                    window.syncDaySwitchBirds?.(!document.hidden && document.documentElement.classList.contains('day-theme-active'));
                 };
 
                 const scheduleRefresh = () => {
@@ -3517,7 +3520,7 @@
                     scheduleRefresh();
                 });
                 observer.observe(document.body, { childList: true });
-                ['date-detail-popup', 'popup-overlay', 'student-history-modal', 'gdocs-modal', 'download-modal', 'pdf-native-modal', 'promotion-lock-screen', 'analytics-dashboard']
+                ['date-detail-popup', 'popup-overlay', 'student-history-modal', 'gdocs-modal', 'download-modal', 'pdf-native-modal', 'pdf-password-dialog', 'promotion-lock-screen', 'analytics-dashboard']
                     .forEach(id => {
                         const staticOverlay = document.getElementById(id);
                         if (staticOverlay) observer.observe(staticOverlay, { attributes: true, attributeFilter: ['class', 'hidden'] });
@@ -3527,7 +3530,7 @@
                     target.addEventListener(eventName, scheduleRefresh, { passive: true });
                 });
                 document.addEventListener('scrollend', scheduleRefresh, { capture: true, passive: true });
-                return { refresh, scheduleRefresh, isForeground, isBlockedTarget, hasActiveOverlay: () => Boolean(activeOverlay), setVisibleInterval, clearVisibleInterval, setVisibleTimeout, clearVisibleTimeout };
+                return { refresh, scheduleRefresh, isForeground, isBlockedTarget, hasActiveOverlay: () => Boolean(activeOverlay), getActiveOverlay: () => activeOverlay ? activeOverlay.element : null, setVisibleInterval, clearVisibleInterval, setVisibleTimeout, clearVisibleTimeout };
             })();
             window.SceneActivity = sceneController;
             sceneController.refresh();
@@ -8163,46 +8166,51 @@ window.recoverInterruptedNotesSession = function() {
                                 if (!m) return null;
                                 return { r: +m[1], g: +m[2], b: +m[3], a: m[4] === undefined ? 1 : +m[4] };
                             };
+                            const pendingWrites = [];
+                            const skipTags = new Set(['SVG', 'PATH', 'CIRCLE', 'RECT', 'LINE', 'POLYGON', 'IMG', 'VIDEO', 'CANVAS', 'SCRIPT', 'STYLE', 'BR', 'HR']);
                             doc.body.querySelectorAll('*').forEach(el => {
                                 const tag = el.tagName;
-                                if (!tag || ['SVG', 'PATH', 'CIRCLE', 'RECT', 'LINE', 'POLYGON', 'IMG', 'VIDEO', 'CANVAS', 'SCRIPT', 'STYLE', 'BR', 'HR'].includes(tag)) return;
+                                if (!tag || skipTags.has(tag)) return;
                                 const cs = view.getComputedStyle(el);
                                 const bg = parseRgb(cs.backgroundColor);
                                 const bgLum = bg ? ((0.299 * bg.r + 0.587 * bg.g + 0.114 * bg.b) / 255) : 1;
                                 const bgSpread = bg ? (Math.max(bg.r, bg.g, bg.b) - Math.min(bg.r, bg.g, bg.b)) : 0;
                                 const hasDarkNeutralBg = bg && bg.a > 0.2 && bgLum < 0.44 && bgSpread <= 42;
                                 const hasDarkGradient = /linear-gradient|radial-gradient/i.test(cs.backgroundImage) && /rgba?\(\s*([0-2]?\d)\s*,\s*([0-3]?\d)\s*,\s*([0-4]?\d)/i.test(cs.backgroundImage);
+                                let nextBg = '';
                                 let convertedToLight = false;
                                 if (hasDarkNeutralBg || hasDarkGradient) {
-                                    if (!('trackerOrigBg' in el.dataset)) el.dataset.trackerOrigBg = el.style.backgroundColor || '';
-                                    if (!('trackerOrigBgImg' in el.dataset)) el.dataset.trackerOrigBgImg = el.style.backgroundImage || '';
-                                    if (!('trackerOrigBorder' in el.dataset)) el.dataset.trackerOrigBorder = el.style.borderColor || '';
-                                    const isLinkBtn = tag === 'A';
-                                    const isButton = tag === 'BUTTON' || el.getAttribute('role') === 'button';
-                                    el.style.setProperty('background', isLinkBtn ? '#eff6ff' : (isButton ? '#f1f5f9' : '#ffffff'), 'important');
-                                    el.style.setProperty('background-image', 'none', 'important');
-                                    el.style.setProperty('border-color', '#94a3b8', 'important');
+                                    nextBg = tag === 'A' ? '#eff6ff' : ((tag === 'BUTTON' || el.getAttribute('role') === 'button') ? '#f1f5f9' : '#ffffff');
                                     convertedToLight = true;
                                 }
+                                let nextFg = '';
                                 const fg = parseRgb(cs.color);
                                 const onDarkBadge = !convertedToLight && bg && bg.a > 0.5 && bgSpread > 42 && bgLum < 0.55;
                                 if (fg && fg.a > 0.2 && !onDarkBadge) {
                                     const lum = (0.299 * fg.r + 0.587 * fg.g + 0.114 * fg.b) / 255;
                                     const spread = Math.max(fg.r, fg.g, fg.b) - Math.min(fg.r, fg.g, fg.b);
                                     if (lum > 0.44) {
-                                        if (!('trackerOrigColor' in el.dataset)) el.dataset.trackerOrigColor = el.style.color || '';
-                                        if (spread < 38) {
-                                            el.style.setProperty('color', '#1e293b', 'important');
-                                        } else if (fg.r > fg.g && fg.g >= fg.b) {
-                                            el.style.setProperty('color', '#b45309', 'important');
-                                        } else if (fg.b >= fg.r && fg.g >= fg.r) {
-                                            el.style.setProperty('color', '#0369a1', 'important');
-                                        } else if (fg.g > fg.r && fg.g > fg.b) {
-                                            el.style.setProperty('color', '#15803d', 'important');
-                                        } else {
-                                            el.style.setProperty('color', '#7e22ce', 'important');
-                                        }
+                                        if (spread < 38) nextFg = '#1e293b';
+                                        else if (fg.r > fg.g && fg.g >= fg.b) nextFg = '#b45309';
+                                        else if (fg.b >= fg.r && fg.g >= fg.r) nextFg = '#0369a1';
+                                        else if (fg.g > fg.r && fg.g > fg.b) nextFg = '#15803d';
+                                        else nextFg = '#7e22ce';
                                     }
+                                }
+                                if (nextBg || nextFg) pendingWrites.push([el, nextBg, nextFg]);
+                            });
+                            pendingWrites.forEach(([el, nextBg, nextFg]) => {
+                                if (nextBg) {
+                                    if (!('trackerOrigBg' in el.dataset)) el.dataset.trackerOrigBg = el.style.backgroundColor || '';
+                                    if (!('trackerOrigBgImg' in el.dataset)) el.dataset.trackerOrigBgImg = el.style.backgroundImage || '';
+                                    if (!('trackerOrigBorder' in el.dataset)) el.dataset.trackerOrigBorder = el.style.borderColor || '';
+                                    el.style.setProperty('background', nextBg, 'important');
+                                    el.style.setProperty('background-image', 'none', 'important');
+                                    el.style.setProperty('border-color', '#94a3b8', 'important');
+                                }
+                                if (nextFg) {
+                                    if (!('trackerOrigColor' in el.dataset)) el.dataset.trackerOrigColor = el.style.color || '';
+                                    el.style.setProperty('color', nextFg, 'important');
                                 }
                             });
                         }
@@ -12372,15 +12380,12 @@ function renderMonths(year) {
             };
             const animateThemeSwitchVisual = (switchEl, isNight) => {
                 if (!switchEl || typeof switchEl.animate !== 'function' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-                const container = switchEl.querySelector('.theme-switch__container');
                 const circle = switchEl.querySelector('.theme-switch__circle-container');
                 const moon = switchEl.querySelector('.theme-switch__moon');
                 const clouds = switchEl.querySelector('.theme-switch__clouds');
                 const stars = switchEl.querySelector('.theme-switch__stars-container');
                 const nightBg = switchEl.querySelector('.theme-switch__night-bg');
-                if (!container || !circle || !moon) return;
-                const travelPx = Math.max(1, container.clientWidth - container.clientHeight);
-                if (!travelPx) return;
+                if (!circle || !moon) return;
                 switchEl.dataset.waapi = 'true';
 
                 const target = isNight ? 1 : 0;
@@ -12390,6 +12395,7 @@ function renderMonths(year) {
                     const initial = isNight ? 0 : 1;
                     st = {
                         gen: 0,
+                        remaining: 0,
                         anims: [],
                         circle: { from: initial, to: initial, start: 0, dur: 0 },
                         morph: { from: initial, to: initial, start: 0, dur: 0 }
@@ -12403,6 +12409,7 @@ function renderMonths(year) {
                 const myGen = st.gen;
                 st.anims.forEach(a => { try { a.cancel(); } catch {} });
                 st.anims = [];
+                st.remaining = 0;
 
                 const circleDur = Math.max(60, Math.round(Math.abs(target - curCircle) * 600));
                 const morphDur = Math.max(80, Math.round(Math.abs(target - curMorph) * 1000));
@@ -12411,17 +12418,21 @@ function renderMonths(year) {
 
                 const pushAnim = (el, keyframes, dur, easing) => {
                     if (!el) return;
+                    st.remaining += 1;
                     const anim = el.animate(keyframes, { duration: dur, easing, fill: 'forwards' });
                     anim.onfinish = () => {
-                        if (st.gen === myGen) { try { anim.cancel(); } catch {} }
+                        if (st.gen !== myGen) return;
+                        try { anim.cancel(); } catch {}
+                        st.remaining = Math.max(0, st.remaining - 1);
+                        if (st.remaining === 0) delete switchEl.dataset.waapi;
                     };
                     st.anims.push(anim);
                 };
 
                 const ease = 'cubic-bezier(0.22, 0.72, 0.36, 1)';
                 pushAnim(circle, [
-                    { transform: `translate3d(${(curCircle * travelPx).toFixed(2)}px, 0, 0)` },
-                    { transform: `translate3d(${(target * travelPx).toFixed(2)}px, 0, 0)` }
+                    { transform: `translate3d(${(curCircle * 3.125).toFixed(4)}em, 0, 0)` },
+                    { transform: `translate3d(${(target * 3.125).toFixed(4)}em, 0, 0)` }
                 ], circleDur, ease);
                 pushAnim(moon, [
                     { transform: `translate3d(${((1 - curMorph) * 100).toFixed(2)}%, 0, 0)` },
@@ -12443,6 +12454,7 @@ function renderMonths(year) {
 
             let themeSnapTimer = 0;
             let themeApplyRaf = 0;
+            let themeApplyRaf2 = 0;
             const applyPageTheme = (animate = false, sourceToggle = nightToggle, snapTransitions = true) => {
                 const isNight = Boolean(sourceToggle?.checked);
                 const isDay = !isNight;
@@ -12455,6 +12467,10 @@ function renderMonths(year) {
 
                 if (snapTransitions && switchEl) {
                     animateThemeSwitchVisual(switchEl, isNight);
+                }
+
+                if (animate && switchRect) {
+                    requestAnimationFrame(() => showThemeRipple(switchRect, isDay));
                 }
 
                 const commitTheme = () => {
@@ -12474,8 +12490,6 @@ function renderMonths(year) {
                         }, 1050);
                     }
 
-                    if (animate && switchRect) showThemeRipple(switchRect, isDay);
-
                     try {
                         localStorage.setItem(colorModeKey, isDay ? 'day' : 'night');
                     } catch (_) {}
@@ -12486,12 +12500,20 @@ function renderMonths(year) {
                     cancelAnimationFrame(themeApplyRaf);
                     themeApplyRaf = 0;
                 }
+                if (themeApplyRaf2) {
+                    cancelAnimationFrame(themeApplyRaf2);
+                    themeApplyRaf2 = 0;
+                }
                 if (!snapTransitions) {
                     commitTheme();
                 } else {
+                    // Yield 2 compositor frames so switch WAAPI + water ripple paint smoothly before full-DOM theme toggle
                     themeApplyRaf = requestAnimationFrame(() => {
                         themeApplyRaf = 0;
-                        commitTheme();
+                        themeApplyRaf2 = requestAnimationFrame(() => {
+                            themeApplyRaf2 = 0;
+                            commitTheme();
+                        });
                     });
                 }
             };
@@ -12501,6 +12523,7 @@ function renderMonths(year) {
                 const minConcurrentBirds = 4;
                 const maxConcurrentBirds = 7;
                 let waveTimer = 0;
+                let currentOwnerSwitch = null;
                 const subTimers = new Set();
                 const activeBirds = new Set();
 
@@ -12550,15 +12573,38 @@ function renderMonths(year) {
 
                 const isSwitchVisible = sw => {
                     if (!sw || !sw.isConnected || sw.offsetParent === null) return false;
+                    if (sw.closest('[inert], .ui-bg-locked, .hidden')) return false;
+                    const overlayBlocked = sw.closest('.opacity-0, .pointer-events-none');
+                    if (overlayBlocked && !sw.closest('#module-shortcuts')) return false;
                     const cs = getComputedStyle(sw);
                     return cs.display !== 'none' && cs.visibility !== 'hidden' && cs.opacity !== '0';
                 };
 
+                const findForegroundThemeSwitch = () => {
+                    const topOverlay = window.SceneActivity?.getActiveOverlay?.() || null;
+                    if (topOverlay) {
+                        const modalSwitches = [...topOverlay.querySelectorAll('.theme-switch')];
+                        for (let i = modalSwitches.length - 1; i >= 0; i--) {
+                            if (isSwitchVisible(modalSwitches[i])) return modalSwitches[i];
+                        }
+                        const homeSw = document.querySelector('#module-shortcuts .theme-switch');
+                        return isSwitchVisible(homeSw) ? homeSw : null;
+                    }
+                    const candidates = [...document.querySelectorAll('.theme-switch')];
+                    for (let i = candidates.length - 1; i >= 0; i--) {
+                        if (isSwitchVisible(candidates[i])) return candidates[i];
+                    }
+                    return null;
+                };
+
                 const getVisibleBirdLayers = () => {
-                    const visibleSwitch = [...document.querySelectorAll('.theme-switch')].find(isSwitchVisible);
+                    const owner = currentOwnerSwitch && isSwitchVisible(currentOwnerSwitch)
+                        ? currentOwnerSwitch
+                        : findForegroundThemeSwitch();
+                    currentOwnerSwitch = owner || null;
                     return {
-                        frontLayer: visibleSwitch?.querySelector('.theme-switch__birds--front') || null,
-                        backLayer: visibleSwitch?.querySelector('.theme-switch__birds--back') || null
+                        frontLayer: owner?.querySelector('.theme-switch__birds--front') || null,
+                        backLayer: owner?.querySelector('.theme-switch__birds--back') || null
                     };
                 };
 
@@ -12733,10 +12779,23 @@ function renderMonths(year) {
                 };
 
                 window.syncDaySwitchBirds = isDay => {
-                    if (!isDay || document.hidden || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+                    const activeSwitch = isDay && !document.hidden && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+                        ? findForegroundThemeSwitch()
+                        : null;
+                    if (!activeSwitch) {
+                        currentOwnerSwitch = null;
                         clearBirds();
-                    } else {
-                        scheduleWave(activeBirds.size < minConcurrentBirds);
+                        return;
+                    }
+                    if (activeSwitch !== currentOwnerSwitch) {
+                        clearBirds();
+                        currentOwnerSwitch = activeSwitch;
+                        activeSwitch.querySelectorAll('.theme-switch__birds').forEach(layer => layer.replaceChildren());
+                        scheduleWave(true);
+                        return;
+                    }
+                    if (activeBirds.size + subTimers.size < minConcurrentBirds && !waveTimer) {
+                        scheduleWave(true);
                     }
                 };
             })();
@@ -12750,8 +12809,7 @@ function renderMonths(year) {
             nightToggle.addEventListener('change', () => applyPageTheme(true, nightToggle, true));
             document.addEventListener('change', event => {
                 const mirrorToggle = event.target instanceof HTMLInputElement && event.target.matches('.theme-switch__checkbox[data-theme-mirror="true"]') ? event.target : null;
-                // Popup mirrors keep their small switch transition, but skip the extra page-wide ripple on slower devices.
-                if (mirrorToggle) applyPageTheme(false, mirrorToggle, true);
+                if (mirrorToggle) applyPageTheme(true, mirrorToggle, true);
             });
         }
 
@@ -12760,11 +12818,14 @@ function renderMonths(year) {
             const sourceInput = source?.querySelector('.theme-switch__checkbox');
             if (!source || !sourceInput) return null;
             const mirror = source.cloneNode(true);
+            mirror.removeAttribute('data-waapi');
+            mirror.querySelectorAll('.theme-switch__birds').forEach(layer => layer.replaceChildren());
             const input = mirror.querySelector('.theme-switch__checkbox');
             if (!input) return null;
             input.id = String(inputId || 'night-mode-checkbox-mirror').replace(/[^a-zA-Z0-9_-]/g, '');
             input.checked = sourceInput.checked;
             input.dataset.themeMirror = 'true';
+            window.SceneActivity?.scheduleRefresh?.();
             requestAnimationFrame(() => window.syncDaySwitchBirds?.(document.documentElement.classList.contains('day-theme-active')));
             return mirror;
         };
