@@ -1110,60 +1110,90 @@
     @keyframes hkWeatherCold { 0% { transform:translate3d(0,0,0); opacity:0; } 12% { opacity:0.88; } 88% { opacity:0.82; } 100% { transform:translate3d(var(--w-drift,20px),104vh,0); opacity:0; } }
     @keyframes hkWeatherHeat { 0% { opacity:0.65; } 100% { opacity:1; } }
     html.tracker-tab-hidden #tracker-weather-overlay * { animation-play-state:paused !important; }
-    #theme-switcher-menu { position:fixed; inset:0; z-index:2147483600; display:flex; align-items:center; justify-content:center; padding:max(12px,env(safe-area-inset-top)) 12px max(14px,env(safe-area-inset-bottom)); background:rgba(2,6,23,0.78); touch-action:none; overscroll-behavior:contain; }
-    .tsm-card { width:min(100%,372px); max-height:min(88dvh,640px); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; border:1px solid rgba(103,232,249,0.28); border-radius:20px; background:linear-gradient(160deg,#0f172a,#070b14); color:#f1f5f9; box-shadow:0 20px 52px rgba(0,0,0,0.68); padding:13px; display:flex; flex-direction:column; gap:10px; touch-action:pan-y; -webkit-text-stroke:0; }
-    .tsm-header { display:flex; align-items:center; justify-content:space-between; gap:8px; border-bottom:1px solid rgba(148,163,184,0.18); padding-bottom:9px; }
-    .tsm-user-group { display:flex; align-items:center; gap:6px; min-width:0; flex:1; }
-    .tsm-user-pill { display:inline-flex; align-items:center; gap:5px; max-width:138px; padding:5px 9px; border-radius:999px; border:1px solid rgba(34,211,238,0.45); background:rgba(8,145,178,0.2); color:#cffafe; font-size:11px; font-weight:900; line-height:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    .tsm-user-pill.is-admin { border-color:rgba(251,191,36,0.58); background:rgba(245,158,11,0.2); color:#fde68a; }
-    .tsm-logout-btn { width:30px; height:30px; flex:0 0 30px; border-radius:50%; border:1px solid rgba(56,189,248,0.45); background:rgba(15,23,42,0.88); color:#bae6fd; font-size:11.5px; display:grid; place-items:center; touch-action:manipulation; }
-    .tsm-logout-btn.is-admin { border-color:rgba(251,191,36,0.52); color:#fde68a; }
-    .tsm-actions { display:flex; align-items:center; gap:6px; flex-shrink:0; }
+    #theme-switcher-menu { position:fixed; inset:0; z-index:2147483600; display:flex; align-items:center; justify-content:center; padding:max(12px,env(safe-area-inset-top)) 10px max(14px,env(safe-area-inset-bottom)); background:rgba(2,6,23,0.8); touch-action:none; overscroll-behavior:contain; }
+    .tsm-card { width:min(100%,376px); max-height:min(89dvh,660px); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; border:1px solid rgba(56,189,248,0.28); border-radius:22px; background:linear-gradient(165deg,#0d1526 0%,#060a13 100%); color:#f1f5f9; box-shadow:0 18px 46px rgba(0,0,0,0.68); padding:13px; display:flex; flex-direction:column; gap:9px; touch-action:pan-y; -webkit-text-stroke:0; }
+    .tsm-header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; border-bottom:1px solid rgba(148,163,184,0.18); padding-bottom:9px; }
+    .tsm-user-group { display:flex; align-items:center; gap:5px; min-width:0; flex:1 1 auto; }
+    .tsm-user-pill { display:inline-flex; align-items:center; gap:5px; max-width:128px; padding:5px 9px; border-radius:999px; border:1px solid rgba(34,211,238,0.45); background:rgba(8,145,178,0.2); color:#cffafe; font-size:11px; font-weight:900; line-height:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .tsm-user-pill.is-admin { border-color:rgba(251,191,36,0.6); background:rgba(245,158,11,0.2); color:#fde68a; }
+    .tsm-logout-btn { width:29px; height:29px; flex:0 0 29px; border-radius:50%; border:1px solid rgba(56,189,248,0.45); background:rgba(15,23,42,0.9); color:#bae6fd; font-size:11px; display:grid; place-items:center; touch-action:manipulation; }
+    .tsm-logout-btn.is-admin { border-color:rgba(251,191,36,0.55); color:#fde68a; }
+    .tsm-actions { display:flex; align-items:center; gap:5px; flex-shrink:0; }
     .tsm-switch-slot { display:flex; align-items:center; justify-content:center; }
-    .tsm-btn-reset { padding:6px 10px; border:1px solid rgba(251,191,36,0.42); border-radius:9px; background:rgba(245,158,11,0.14); color:#fde68a; font-size:10px; font-weight:850; letter-spacing:0.04em; text-transform:uppercase; touch-action:manipulation; }
-    .tsm-btn-close { width:30px; height:30px; border:1px solid rgba(248,113,113,0.42); border-radius:50%; background:rgba(239,68,68,0.16); color:#fca5a5; font-size:17px; line-height:1; display:grid; place-items:center; touch-action:manipulation; }
+    .tsm-btn-reset { padding:5px 9px; border:1px solid rgba(251,191,36,0.45); border-radius:9px; background:rgba(245,158,11,0.16); color:#fde68a; font-size:9.5px; font-weight:900; letter-spacing:0.04em; text-transform:uppercase; touch-action:manipulation; }
+    .tsm-btn-close { width:29px; height:29px; border:1px solid rgba(248,113,113,0.48); border-radius:50%; background:rgba(239,68,68,0.18); color:#fca5a5; font-size:17px; line-height:1; display:grid; place-items:center; touch-action:manipulation; }
+    .tsm-section { border:1px solid rgba(148,163,184,0.18); border-radius:15px; background:rgba(15,23,42,0.82); padding:10px 11px; display:flex; flex-direction:column; gap:8px; }
+    .tsm-row-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .tsm-row-head > div { min-width:0; display:flex; flex-direction:column; gap:2px; }
+    .tsm-label { font-size:11.5px; font-weight:850; color:#f1f5f9; display:flex; align-items:center; gap:6px; line-height:1.2; }
+    .tsm-label i { color:#38bdf8; font-size:11px; width:13px; text-align:center; }
+    .tsm-sub { font-size:9.5px; color:#94a3b8; font-weight:750; line-height:1.2; }
+    .tsm-bval-badge { padding:2px 7px; border-radius:999px; background:rgba(56,189,248,0.14); border:1px solid rgba(56,189,248,0.32); color:#7dd3fc; font-size:10px; font-weight:900; font-variant-numeric:tabular-nums; }
+    .tsm-pill-toggle { min-width:46px; padding:5px 11px; border-radius:999px; border:1px solid rgba(148,163,184,0.32); background:rgba(30,41,59,0.92); color:#cbd5e1; font-size:10px; font-weight:900; letter-spacing:0.04em; text-align:center; flex-shrink:0; touch-action:manipulation; }
+    .tsm-pill-toggle.is-on { border-color:#22d3ee; background:linear-gradient(135deg,#0891b2,#0284c7); color:#ffffff; }
+    .tsm-time-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    .tsm-time-field { display:flex; flex-direction:column; gap:3px; background:rgba(2,6,23,0.52); border:1px solid rgba(148,163,184,0.22); border-radius:11px; padding:6px 9px; }
+    .tsm-time-field span { font-size:8.5px; font-weight:900; letter-spacing:0.08em; text-transform:uppercase; color:#94a3b8; }
+    .tsm-time-field input[type="time"] { width:100%; background:transparent; border:0; color:#f8fafc; font-size:13px; font-weight:850; font-variant-numeric:tabular-nums; color-scheme:dark; outline:none; }
+    .tsm-slider-row { display:flex; flex-direction:column; gap:6px; }
+    .tsm-slider { -webkit-appearance:none; appearance:none; width:100%; height:6px; border-radius:999px; background:rgba(148,163,184,0.26); outline:none; cursor:pointer; }
+    .tsm-slider::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; width:17px; height:17px; border-radius:50%; background:#38bdf8; border:2px solid #ffffff; box-shadow:0 1px 4px rgba(0,0,0,0.4); }
+    .tsm-slider::-moz-range-thumb { width:17px; height:17px; border-radius:50%; background:#38bdf8; border:2px solid #ffffff; }
+    .tsm-chips { display:flex; flex-wrap:wrap; gap:6px; }
+    .tsm-chip { display:inline-flex; align-items:center; gap:5px; padding:5px 9px; border-radius:999px; border:1px solid rgba(148,163,184,0.28); background:rgba(30,41,59,0.78); color:#cbd5e1; font-size:10px; font-weight:850; line-height:1.1; touch-action:manipulation; }
+    .tsm-chip-dot { width:8px; height:8px; border-radius:50%; border:1px solid rgba(255,255,255,0.45); flex:none; }
+    .tsm-chip.is-active { border-color:#38bdf8; background:rgba(8,145,178,0.28); color:#ffffff; box-shadow:0 0 0 1px rgba(56,189,248,0.35); }
     .tsm-clock-bar { display:flex; align-items:center; justify-content:space-between; gap:8px; }
     .tsm-clock-copy { min-width:0; flex:1; display:flex; flex-direction:column; gap:2px; }
-    .tsm-clock-time { font-size:15px; font-weight:950; color:#f8fafc; font-variant-numeric:tabular-nums; letter-spacing:0.02em; }
-    .tsm-clock-date { font-size:10px; font-weight:750; color:#94a3b8; }
-    .tsm-fmt-switch { display:inline-flex; align-items:center; border:1px solid rgba(148,163,184,0.28); border-radius:999px; background:rgba(2,6,23,0.55); padding:2px; gap:2px; flex-shrink:0; }
-    .tsm-fmt-btn { padding:4px 8px; border-radius:999px; border:0; background:transparent; color:#94a3b8; font-size:9.5px; font-weight:900; touch-action:manipulation; }
-    .tsm-fmt-btn.is-active { background:rgba(8,145,178,0.38); color:#e0f2fe; }
-    .tsm-w-meta { min-width:0; flex:1; }
-    .tsm-w-temp { font-size:14px; font-weight:950; color:#f8fafc; }
-    .tsm-w-desc { font-size:10.5px; color:#cbd5e1; font-weight:750; margin-top:2px; line-height:1.35; }
+    .tsm-clock-time { font-size:17px; font-weight:950; color:#f8fafc; font-variant-numeric:tabular-nums; letter-spacing:0.02em; line-height:1.15; }
+    .tsm-clock-date { font-size:10.5px; font-weight:750; color:#94a3b8; line-height:1.2; }
+    .tsm-fmt-switch { display:inline-flex; align-items:center; border:1px solid rgba(148,163,184,0.28); border-radius:999px; background:rgba(2,6,23,0.62); padding:2px; gap:2px; flex-shrink:0; }
+    .tsm-fmt-btn { padding:4px 9px; border-radius:999px; border:0; background:transparent; color:#94a3b8; font-size:9.5px; font-weight:900; touch-action:manipulation; }
+    .tsm-fmt-btn.is-active { background:linear-gradient(135deg,#0891b2,#0284c7); color:#ffffff; }
+    .tsm-weather-card { display:flex; align-items:center; gap:10px; }
+    .tsm-w-anim { width:46px; height:46px; flex:0 0 46px; border-radius:13px; border:1px solid rgba(56,189,248,0.32); background:linear-gradient(155deg,#13223b,#0a1222); display:grid; place-items:center; position:relative; overflow:hidden; }
+    .tsm-w-glyph { font-size:22px; line-height:1; animation:tsmWeatherBob 2.6s ease-in-out infinite; }
+    @keyframes tsmWeatherBob { 0%,100% { transform:translate3d(0,-1.5px,0); } 50% { transform:translate3d(0,2px,0); } }
+    .tsm-w-meta { min-width:0; flex:1; display:flex; flex-direction:column; align-items:flex-start; }
+    .tsm-w-temp { font-size:13.5px; font-weight:950; color:#f8fafc; line-height:1.2; }
+    .tsm-w-desc { font-size:10px; color:#cbd5e1; font-weight:750; margin-top:2px; line-height:1.3; }
     .tsm-aqi-pill { display:inline-flex; align-items:center; gap:5px; margin-top:5px; padding:3px 8px; border-radius:999px; font-size:9.5px; font-weight:900; border:1px solid var(--aqi-bd,rgba(56,189,248,0.4)); background:var(--aqi-bg,rgba(14,116,144,0.22)); color:var(--aqi-fg,#bae6fd); }
     .tsm-aqi-dot { width:6px; height:6px; border-radius:50%; background:currentColor; flex:none; }
-    .tsm-w-refresh { width:30px; height:30px; flex:0 0 30px; border-radius:9px; border:1px solid rgba(148,163,184,0.28); background:rgba(30,41,59,0.72); color:#bae6fd; font-size:12px; display:grid; place-items:center; touch-action:manipulation; }
-    html.day-theme-active #theme-switcher-menu { background:rgba(15,23,42,0.52); }
-    html.day-theme-active #theme-switcher-menu .tsm-card { background:linear-gradient(160deg,#ffffff,#f1f5f9); border-color:#94a3b8; color:#0f172a; box-shadow:0 20px 52px rgba(15,23,42,0.22); }
+    .tsm-w-refresh { width:32px; height:32px; flex:0 0 32px; border-radius:10px; border:1px solid rgba(148,163,184,0.28); background:rgba(30,41,59,0.78); color:#bae6fd; font-size:12px; display:grid; place-items:center; touch-action:manipulation; }
+    html.day-theme-active #theme-switcher-menu { background:rgba(15,23,42,0.5); }
+    html.day-theme-active #theme-switcher-menu .tsm-card { background:linear-gradient(165deg,#f8fbff 0%,#ebf1f8 100%); border-color:#94a3b8; color:#0f172a; box-shadow:0 18px 46px rgba(15,23,42,0.22); }
     html.day-theme-active #theme-switcher-menu .tsm-header { border-bottom-color:#cbd5e1; }
     html.day-theme-active #theme-switcher-menu .tsm-user-pill { border-color:#0891b2; background:#e0f2fe; color:#0e7490; }
     html.day-theme-active #theme-switcher-menu .tsm-user-pill.is-admin { border-color:#d97706; background:#fef3c7; color:#92400e; }
     html.day-theme-active #theme-switcher-menu .tsm-logout-btn { border-color:#0891b2; background:#ffffff; color:#0369a1; }
     html.day-theme-active #theme-switcher-menu .tsm-logout-btn.is-admin { border-color:#d97706; background:#fffbeb; color:#b45309; }
-    html.day-theme-active #theme-switcher-menu .tsm-clock-time { color:#0f172a; }
+    html.day-theme-active #theme-switcher-menu .tsm-clock-time { color:#0b1628; }
     html.day-theme-active #theme-switcher-menu .tsm-clock-date { color:#475569; }
     html.day-theme-active #theme-switcher-menu .tsm-fmt-switch { background:#e2e8f0; border-color:#cbd5e1; }
     html.day-theme-active #theme-switcher-menu .tsm-fmt-btn { color:#475569; }
     html.day-theme-active #theme-switcher-menu .tsm-fmt-btn.is-active { background:#0284c7; color:#ffffff; }
     html.day-theme-active #theme-switcher-menu .tsm-btn-reset { background:#fef3c7; border-color:#f59e0b; color:#92400e; }
     html.day-theme-active #theme-switcher-menu .tsm-btn-close { background:#fee2e2; border-color:#ef4444; color:#b91c1c; }
-    html.day-theme-active #theme-switcher-menu .tsm-section { background:#f8fafc; border-color:#cbd5e1; }
+    html.day-theme-active #theme-switcher-menu .tsm-section { background:#ffffff; border-color:#cbd5e1; box-shadow:0 2px 8px rgba(15,23,42,0.04); }
     html.day-theme-active #theme-switcher-menu .tsm-label { color:#0f172a; }
+    html.day-theme-active #theme-switcher-menu .tsm-label i { color:#0284c7; }
     html.day-theme-active #theme-switcher-menu .tsm-sub { color:#475569; }
+    html.day-theme-active #theme-switcher-menu .tsm-bval-badge { background:#e0f2fe; border-color:#7dd3fc; color:#0369a1; }
     html.day-theme-active #theme-switcher-menu .tsm-pill-toggle { background:#e2e8f0; border-color:#94a3b8; color:#334155; }
-    html.day-theme-active #theme-switcher-menu .tsm-pill-toggle.is-on { background:#0284c7; border-color:#0369a1; color:#ffffff; }
-    html.day-theme-active #theme-switcher-menu .tsm-time-field { background:#ffffff; border-color:#cbd5e1; }
+    html.day-theme-active #theme-switcher-menu .tsm-pill-toggle.is-on { background:linear-gradient(135deg,#0891b2,#0284c7); border-color:#0369a1; color:#ffffff; }
+    html.day-theme-active #theme-switcher-menu .tsm-time-field { background:#f8fafc; border-color:#cbd5e1; }
     html.day-theme-active #theme-switcher-menu .tsm-time-field span { color:#475569; }
     html.day-theme-active #theme-switcher-menu .tsm-time-field input[type="time"] { color:#0f172a; color-scheme:light; }
-    html.day-theme-active #theme-switcher-menu .tsm-chip { background:#ffffff; border-color:#cbd5e1; color:#334155; }
-    html.day-theme-active #theme-switcher-menu .tsm-chip.is-active { background:#0284c7; border-color:#0369a1; color:#ffffff; }
+    html.day-theme-active #theme-switcher-menu .tsm-slider { background:#cbd5e1; }
+    html.day-theme-active #theme-switcher-menu .tsm-slider::-webkit-slider-thumb { background:#0284c7; border-color:#ffffff; box-shadow:0 1px 4px rgba(15,23,42,0.28); }
+    html.day-theme-active #theme-switcher-menu .tsm-chip { background:#f8fafc; border-color:#cbd5e1; color:#1e293b; }
+    html.day-theme-active #theme-switcher-menu .tsm-chip-dot { border-color:rgba(15,23,42,0.25); }
+    html.day-theme-active #theme-switcher-menu .tsm-chip.is-active { background:#0284c7; border-color:#0369a1; color:#ffffff; box-shadow:0 2px 8px rgba(2,132,199,0.28); }
     html.day-theme-active #theme-switcher-menu .tsm-w-anim { background:linear-gradient(155deg,#e0f2fe,#bae6fd); border-color:#7dd3fc; }
     html.day-theme-active #theme-switcher-menu .tsm-w-temp { color:#0f172a; }
     html.day-theme-active #theme-switcher-menu .tsm-w-desc { color:#334155; }
     html.day-theme-active #theme-switcher-menu .tsm-aqi-pill { border-color:var(--aqi-day-bd,#38bdf8); background:var(--aqi-day-bg,#e0f2fe); color:var(--aqi-day-fg,#0369a1); }
-    html.day-theme-active #theme-switcher-menu .tsm-w-refresh { background:#ffffff; border-color:#cbd5e1; color:#0369a1; }
+    html.day-theme-active #theme-switcher-menu .tsm-w-refresh { background:#f8fafc; border-color:#cbd5e1; color:#0369a1; }
     @media (max-width:380px) { .summary-choice-grid { grid-template-columns:1fr; } #module-shortcuts > .container { width:100%; } #module-shortcuts .wrap { height:46px; } #module-shortcuts .app-nav-label { font-size:6.5px; letter-spacing:.015em; } }
     #summary-view { position:fixed; inset:0; z-index:80; overflow:auto; padding:24px 18px calc(76px + env(safe-area-inset-bottom)); align-items:center; justify-content:center; background:radial-gradient(ellipse at 50% 38%,rgba(34,52,76,.23),transparent 58%),linear-gradient(180deg,#080b12,#05070b); }
     body.app-screen-summary #summary-view { display:flex; }
@@ -12469,13 +12499,13 @@ function renderMonths(year) {
         };
 
         const COLOR_FILTERS = [
-            { id: 'none', label: 'Normal' },
-            { id: 'warm', label: 'Warm Eye' },
-            { id: 'sepia', label: 'Sepia' },
-            { id: 'amber', label: 'Bedtime' },
-            { id: 'cool', label: 'Cool Blue' },
-            { id: 'oled', label: 'Soft Dim' },
-            { id: 'grayscale', label: 'B&W' }
+            { id: 'none', label: 'Normal', dot: '#38bdf8' },
+            { id: 'warm', label: 'Warm Eye', dot: '#fb923c' },
+            { id: 'sepia', label: 'Sepia', dot: '#b8864b' },
+            { id: 'amber', label: 'Bedtime', dot: '#ea580c' },
+            { id: 'cool', label: 'Cool Blue', dot: '#3b82f6' },
+            { id: 'oled', label: 'Soft Dim', dot: '#334155' },
+            { id: 'grayscale', label: 'B&W', dot: '#94a3b8' }
         ];
 
         const parseMinutes = hhmm => {
@@ -13225,7 +13255,7 @@ function renderMonths(year) {
                     minute: '2-digit',
                     second: '2-digit',
                     hour12
-                });
+                }).replace(/\b(am|pm)\b/gi, m => m.toUpperCase());
                 const dateText = now.toLocaleDateString('en-GB', {
                     weekday: 'short',
                     day: '2-digit',
@@ -13347,7 +13377,7 @@ function renderMonths(year) {
 
             const fetchRanchiWeather = async (force = false) => {
                 if (weatherFetchBusy) return;
-                if (!force && ranchiWeather && Date.now() - lastWeatherFetchAt < 20 * 60 * 1000) {
+                if (!force && ranchiWeather && typeof ranchiWeather.aqi === 'number' && Date.now() - lastWeatherFetchAt < 20 * 60 * 1000) {
                     refreshWeatherDisplays();
                     return;
                 }
@@ -13360,7 +13390,7 @@ function renderMonths(year) {
                 const timer = ctrl ? window.setTimeout(() => ctrl.abort(), 6000) : 0;
                 try {
                     const weatherUrl = 'https://api.open-meteo.com/v1/forecast?latitude=23.3441&longitude=85.3096&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=Asia%2FKolkata';
-                    const aqiUrl = 'https://air-quality-api.open-meteo.com/v1/air-quality?latitude=23.3441&longitude=85.3096&current=us_aqi,pm2_5&timezone=Asia%2FKolkata';
+                    const aqiUrl = 'https://air-quality-api.open-meteo.com/v1/air-quality?latitude=23.3441&longitude=85.3096&current=us_aqi,european_aqi,pm2_5&timezone=Asia%2FKolkata';
                     const [weatherRes, aqiRes] = await Promise.allSettled([
                         fetch(weatherUrl, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined }),
                         fetch(aqiUrl, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
@@ -13373,6 +13403,9 @@ function renderMonths(year) {
                     }
                     const cur = data?.current || {};
                     const aqiCur = aqiData?.current || {};
+                    const resolvedAqi = typeof aqiCur.us_aqi === 'number'
+                        ? aqiCur.us_aqi
+                        : (typeof aqiCur.european_aqi === 'number' ? aqiCur.european_aqi : (ranchiWeather?.aqi ?? null));
                     if (typeof cur.temperature_2m === 'number') {
                         ranchiWeather = {
                             temp: cur.temperature_2m,
@@ -13383,7 +13416,7 @@ function renderMonths(year) {
                             isDay: cur.is_day !== 0,
                             max: Array.isArray(data?.daily?.temperature_2m_max) ? data.daily.temperature_2m_max[0] : null,
                             min: Array.isArray(data?.daily?.temperature_2m_min) ? data.daily.temperature_2m_min[0] : null,
-                            aqi: typeof aqiCur.us_aqi === 'number' ? aqiCur.us_aqi : (ranchiWeather?.aqi ?? null),
+                            aqi: resolvedAqi,
                             pm25: typeof aqiCur.pm2_5 === 'number' ? aqiCur.pm2_5 : (ranchiWeather?.pm25 ?? null),
                             fetchedAt: Date.now()
                         };
@@ -13452,7 +13485,7 @@ function renderMonths(year) {
             };
 
             const renderFilterChips = selectedId => COLOR_FILTERS.map(f =>
-                `<button type="button" class="tsm-chip${selectedId === f.id ? ' is-active' : ''}" data-tsm-filter-id="${f.id}">${f.label}</button>`
+                `<button type="button" class="tsm-chip${selectedId === f.id ? ' is-active' : ''}" data-tsm-filter-id="${f.id}"><span class="tsm-chip-dot" style="background:${f.dot}" aria-hidden="true"></span><span>${f.label}</span></button>`
             ).join('');
 
             const openThemeSwitcherMenu = () => {
@@ -13516,14 +13549,14 @@ function renderMonths(year) {
                                 <div class="tsm-slider-row">
                                     <div class="tsm-row-head">
                                         <span class="tsm-label"><i class="fa-solid fa-sun"></i> Day Mode Brightness</span>
-                                        <span class="tsm-sub" data-tsm-day-bval>${dayCur}%</span>
+                                        <span class="tsm-bval-badge" data-tsm-day-bval>${dayCur}%</span>
                                     </div>
                                     <input type="range" min="55" max="120" step="5" value="${dayCur}" data-tsm-day-brightness class="tsm-slider" aria-label="Day mode brightness">
                                 </div>
                                 <div class="tsm-slider-row" style="margin-top:4px;">
                                     <div class="tsm-row-head">
                                         <span class="tsm-label"><i class="fa-solid fa-moon"></i> Night Mode Brightness</span>
-                                        <span class="tsm-sub" data-tsm-night-bval>${nightCur}%</span>
+                                        <span class="tsm-bval-badge" data-tsm-night-bval>${nightCur}%</span>
                                     </div>
                                     <input type="range" min="55" max="120" step="5" value="${nightCur}" data-tsm-night-brightness class="tsm-slider" aria-label="Night mode brightness">
                                 </div>
