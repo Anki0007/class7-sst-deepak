@@ -1154,13 +1154,10 @@
     .tsm-time-field { display:flex; flex-direction:column; gap:3px; background:rgba(2,6,23,0.52); border:1px solid rgba(148,163,184,0.22); border-radius:11px; padding:6px 9px; }
     .tsm-time-field span { font-size:8.5px; font-weight:900; letter-spacing:0.08em; text-transform:uppercase; color:#94a3b8; }
     .tsm-time-field input[type="time"] { width:100%; background:transparent; border:0; color:#f8fafc; font-size:13px; font-weight:850; font-variant-numeric:tabular-nums; color-scheme:dark; outline:none; }
-    .tsm-slider-row { display:flex; flex-direction:column; gap:7px; }
-    .tsm-bctrl { display:inline-flex; align-items:center; gap:5px; }
-    .tsm-b-step { width:22px; height:22px; border-radius:7px; border:1px solid rgba(56,189,248,0.36); background:rgba(15,23,42,0.88); color:#bae6fd; font-size:13px; font-weight:950; line-height:1; display:grid; place-items:center; touch-action:manipulation; cursor:pointer; }
-    .tsm-b-step:active { transform:scale(0.92); }
-    .tsm-slider { -webkit-appearance:none; appearance:none; width:100%; height:8px; border-radius:999px; background:rgba(148,163,184,0.28); outline:none; cursor:pointer; touch-action:none; margin:2px 0; }
-    .tsm-slider::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; width:22px; height:22px; border-radius:50%; background:#38bdf8; border:2.5px solid #ffffff; box-shadow:0 1px 5px rgba(0,0,0,0.45); }
-    .tsm-slider::-moz-range-thumb { width:22px; height:22px; border-radius:50%; background:#38bdf8; border:2.5px solid #ffffff; }
+    .tsm-slider-row { display:flex; flex-direction:column; gap:8px; }
+    .tsm-slider { -webkit-appearance:none; appearance:none; width:100%; height:10px; border-radius:999px; background:rgba(148,163,184,0.3); outline:none; cursor:pointer; touch-action:none; margin:2px 0; }
+    .tsm-slider::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; width:24px; height:24px; border-radius:50%; background:#38bdf8; border:2.5px solid #ffffff; box-shadow:0 1px 6px rgba(0,0,0,0.48); }
+    .tsm-slider::-moz-range-thumb { width:24px; height:24px; border-radius:50%; background:#38bdf8; border:2.5px solid #ffffff; }
     .tsm-loc-btn { display:inline-flex; align-items:center; gap:4px; max-width:100%; margin-bottom:2px; padding:3px 8px; border-radius:999px; border:1px solid rgba(56,189,248,0.42); background:rgba(14,116,144,0.24); color:#7dd3fc; font-size:10.5px; font-weight:900; line-height:1.2; cursor:pointer; touch-action:manipulation; }
     .tsm-loc-btn span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     #tracker-location-picker { position:fixed; inset:0; z-index:2147483620; display:flex; align-items:center; justify-content:center; padding:max(12px,env(safe-area-inset-top)) 10px max(14px,env(safe-area-inset-bottom)); background:rgba(2,6,23,0.82); touch-action:none; overscroll-behavior:contain; }
@@ -1227,8 +1224,7 @@
     html.day-theme-active #theme-switcher-menu .tsm-time-field span { color:#475569; }
     html.day-theme-active #theme-switcher-menu .tsm-time-field input[type="time"] { color:#0f172a; color-scheme:light; }
     html.day-theme-active #theme-switcher-menu .tsm-slider { background:#cbd5e1; }
-    html.day-theme-active #theme-switcher-menu .tsm-slider::-webkit-slider-thumb { background:#0284c7; border-color:#ffffff; box-shadow:0 1px 4px rgba(15,23,42,0.28); }
-    html.day-theme-active #theme-switcher-menu .tsm-b-step { background:#f1f5f9; border-color:#7dd3fc; color:#0369a1; }
+    html.day-theme-active #theme-switcher-menu .tsm-slider::-webkit-slider-thumb { background:#0284c7; border-color:#ffffff; box-shadow:0 1px 5px rgba(15,23,42,0.28); }
     html.day-theme-active #theme-switcher-menu .tsm-loc-btn { background:#e0f2fe; border-color:#0284c7; color:#0369a1; }
     html.day-theme-active #tracker-location-picker { background:rgba(15,23,42,0.5); }
     html.day-theme-active #tracker-location-picker .tlp-card { background:linear-gradient(165deg,#f8fbff 0%,#ebf1f8 100%); border-color:#94a3b8; color:#0f172a; box-shadow:0 18px 46px rgba(15,23,42,0.22); }
@@ -1275,41 +1271,51 @@
     body.app-screen-home #app-layout { display:block !important; width:100%; height:auto !important; min-height:0; overflow:visible !important; }
     html, body, #app-layout, #module-shortcuts, .home-bottom-weather-bar, #theme-switcher-menu, #tracker-homework-notice, #tracker-location-picker, .theme-switch, button, label, [role="button"] { -webkit-user-select:none !important; user-select:none !important; -webkit-touch-callout:none !important; }
     input, textarea, [contenteditable="true"] { -webkit-user-select:text !important; user-select:text !important; -webkit-touch-callout:default !important; }
-    body.app-screen-home #left-pane { display:block; width:100% !important; height:auto !important; overflow:visible !important; padding-bottom:118px; }
-    .home-bottom-weather-bar { display:none; width:100%; box-sizing:border-box; margin:0 0 5px; padding:6px 8px; border-radius:12px; border:1px solid rgba(103,232,249,.32); background:linear-gradient(155deg,rgba(14,22,38,.98),rgba(8,13,22,.99)); color:#f8fafc; box-shadow:0 4px 12px rgba(0,0,0,.36),inset 0 1px rgba(255,255,255,.08); flex-direction:column; gap:4px; contain:layout style; pointer-events:auto !important; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; -webkit-text-stroke:0; }
+    [data-marquee-wrap] { display:block; min-width:0; max-width:100%; overflow:hidden; white-space:nowrap; }
+    [data-marquee-track] { display:inline-block; white-space:nowrap; }
+    [data-marquee-wrap].is-marquee [data-marquee-track] { animation:uiMarqueePingPong var(--mq-dur,4.8s) ease-in-out infinite alternate; }
+    @keyframes uiMarqueePingPong { 0%,18% { transform:translate3d(0,0,0); } 82%,100% { transform:translate3d(var(--mq-dist,-24px),0,0); } }
+    html.tracker-tab-hidden [data-marquee-wrap].is-marquee [data-marquee-track] { animation-play-state:paused !important; }
+    @media (prefers-reduced-motion:reduce) { [data-marquee-wrap].is-marquee [data-marquee-track] { animation:none !important; } }
+    body.app-screen-home #left-pane { display:block; width:100% !important; height:auto !important; overflow:visible !important; padding-bottom:136px; }
+    .home-bottom-weather-bar { display:none; width:100%; box-sizing:border-box; margin:0 0 5px; padding:0; background:none; border:0; flex-direction:column; align-items:stretch; contain:layout style; pointer-events:auto !important; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; -webkit-text-stroke:0; }
     body.app-screen-home .home-bottom-weather-bar { display:flex; }
     body:not(.app-screen-home) .home-bottom-weather-bar, html.ui-modal-open .home-bottom-weather-bar, body.ui-modal-open .home-bottom-weather-bar, body:has(#tracker-homework-notice) .home-bottom-weather-bar, body:has(#theme-switcher-menu) .home-bottom-weather-bar, body:has(#tracker-location-picker) .home-bottom-weather-bar { display:none !important; }
-    .hbw-row-top { display:flex; align-items:center; justify-content:space-between; gap:5px; min-width:0; flex-wrap:nowrap; }
-    .hbw-acct { display:inline-flex; align-items:center; gap:4px; min-width:0; flex:1 1 auto; }
-    .hbw-user-pill { display:inline-flex; align-items:center; gap:4px; max-width:clamp(58px,19vw,84px); padding:2.5px 7px; border-radius:999px; border:1px solid rgba(56,189,248,.48); background:rgba(14,116,144,.28); color:#e0f2fe; font-size:clamp(9.2px,2.55vw,10.8px); font-weight:900; line-height:1.15; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    .hbw-user-pill span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .hbw-user-pill.is-admin { border-color:rgba(251,191,36,.6); background:rgba(245,158,11,.24); color:#fef08a; }
-    .hbw-logout-btn { width:23px; height:23px; flex:0 0 23px; border-radius:50%; border:1px solid rgba(248,113,113,.55); background:rgba(153,27,27,.42); color:#fecaca; font-size:10px; display:inline-grid; place-items:center; padding:0; cursor:pointer; touch-action:manipulation; }
+    .hbw-acct-tab { align-self:flex-start; display:inline-flex; align-items:center; gap:5px; max-width:100%; min-width:0; padding:3.5px 9px 3px 8px; border-radius:10px 10px 0 0; border:1px solid rgba(103,232,249,.36); border-bottom:0; background:#0f182a; margin-bottom:-1px; position:relative; z-index:2; color:#e0f2fe; font-size:clamp(10px,2.8vw,11.5px); font-weight:900; line-height:1.15; }
+    .hbw-acct-tab.is-admin { color:#fef08a; }
+    .hbw-acct-tab > i { flex:none; font-size:10.5px; color:#38bdf8; }
+    .hbw-acct-tab.is-admin > i { color:#fbbf24; }
+    .hbw-acct-name { flex:0 1 auto; min-width:0; }
+    .hbw-logout-btn { width:20px; height:20px; flex:0 0 20px; border-radius:50%; border:1px solid rgba(248,113,113,.55); background:rgba(153,27,27,.45); color:#fecaca; font-size:9px; display:inline-grid; place-items:center; padding:0; cursor:pointer; touch-action:manipulation; }
     .hbw-logout-btn:active { transform:scale(.92); }
-    .hbw-city-btn { display:inline-flex; align-items:center; gap:3px; max-width:clamp(68px,22vw,106px); padding:2.5px 7px; border-radius:999px; border:1px solid rgba(103,232,249,.45); background:rgba(8,145,178,.22); color:#bae6fd; font-size:clamp(9.4px,2.6vw,11px); font-weight:900; line-height:1.15; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; touch-action:manipulation; flex:0 1 auto; }
+    .hbw-card { width:100%; box-sizing:border-box; padding:6px 9px; border-radius:0 12px 12px 12px; border:1px solid rgba(103,232,249,.36); background:linear-gradient(180deg,#0f182a 0%,#080d16 100%); color:#f8fafc; box-shadow:0 5px 14px rgba(0,0,0,.38); display:flex; flex-direction:column; gap:5px; position:relative; z-index:1; }
+    .hbw-card.no-tab { border-radius:12px; }
+    .hbw-row-top { display:flex; align-items:center; justify-content:space-between; gap:6px; min-width:0; flex-wrap:nowrap; }
+    .hbw-city-btn { display:inline-flex; align-items:center; gap:4px; max-width:44%; padding:2.5px 8px; border-radius:999px; border:1px solid rgba(103,232,249,.48); background:rgba(8,145,178,.24); color:#bae6fd; font-size:clamp(10px,2.85vw,11.5px); font-weight:900; line-height:1.15; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; touch-action:manipulation; flex:0 1 auto; }
     .hbw-city-btn span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .hbw-clock-wrap { display:inline-flex; align-items:baseline; justify-content:flex-end; gap:4px; min-width:0; flex:0 1 auto; white-space:nowrap; }
-    .hbw-time { font-size:clamp(10.8px,3vw,12.8px); font-weight:950; color:#ffffff; letter-spacing:.01em; font-variant-numeric:tabular-nums; line-height:1.15; }
-    .hbw-date { font-size:clamp(9.2px,2.55vw,10.8px); font-weight:850; color:#cbd5e1; line-height:1.15; white-space:nowrap; }
-    .hbw-row-weather { display:flex; align-items:center; justify-content:space-between; gap:6px; min-width:0; flex-wrap:nowrap; font-size:clamp(10.2px,2.85vw,11.6px); font-weight:850; color:#e2e8f0; line-height:1.2; }
-    .hbw-weather-main { display:flex; align-items:center; justify-content:space-between; gap:5px; min-width:0; flex:1 1 auto; overflow:hidden; white-space:nowrap; }
-    .hbw-temp-group { display:inline-flex; align-items:center; gap:4px; flex:none; }
-    .hbw-weather-icon { font-size:clamp(12px,3.4vw,14px); line-height:1; flex:none; }
-    .hbw-temp { font-size:clamp(11.4px,3.2vw,13.2px); font-weight:950; color:#ffffff; flex:none; }
-    .hbw-metrics { display:inline-flex; align-items:center; justify-content:space-around; gap:clamp(4px,1.5vw,8px); min-width:0; flex:1 1 auto; overflow:hidden; font-variant-numeric:tabular-nums; white-space:nowrap; }
-    .hbw-metric { display:inline-flex; align-items:center; gap:2px; font-size:clamp(9.8px,2.75vw,11.4px); font-weight:900; color:#bae6fd; white-space:nowrap; }
-    .hbw-aqi-badge { flex:0 0 auto; display:inline-flex; align-items:center; gap:4px; padding:2.5px 7px; border-radius:999px; border:1px solid var(--aqi-bd,rgba(56,189,248,.45)); background:var(--aqi-bg,rgba(14,116,144,.28)); color:var(--aqi-fg,#e0f2fe); font-size:clamp(9.2px,2.5vw,10.5px); font-weight:900; line-height:1.15; white-space:nowrap; }
-    html.day-theme-active .home-bottom-weather-bar { border:1.5px solid #64748b !important; background:linear-gradient(155deg,#ffffff,#e6eef9) !important; color:#0b1628 !important; box-shadow:0 3px 10px rgba(15,23,42,.14),inset 0 1px rgba(255,255,255,.95) !important; }
-    html.day-theme-active .home-bottom-weather-bar .hbw-user-pill { border-color:#0284c7 !important; background:#e0f2fe !important; color:#0c4a6e !important; }
-    html.day-theme-active .home-bottom-weather-bar .hbw-user-pill.is-admin { border-color:#d97706 !important; background:#fef3c7 !important; color:#78350f !important; }
-    html.day-theme-active .home-bottom-weather-bar .hbw-logout-btn { border-color:#dc2626 !important; background:#fee2e2 !important; color:#991b1b !important; }
-    html.day-theme-active .home-bottom-weather-bar .hbw-city-btn { border-color:#0284c7 !important; background:#e0f2fe !important; color:#075985 !important; }
-    html.day-theme-active .home-bottom-weather-bar .hbw-time, html.day-theme-active .home-bottom-weather-bar .hbw-temp { color:#09111e !important; }
-    html.day-theme-active .home-bottom-weather-bar .hbw-date { color:#334155 !important; }
-    html.day-theme-active .home-bottom-weather-bar .hbw-row-weather { color:#0f172a !important; }
-    html.day-theme-active .home-bottom-weather-bar .hbw-metric { color:#0c4a6e !important; }
-    html.day-theme-active .home-bottom-weather-bar .hbw-aqi-badge { background:var(--aqi-day-bg,#e0f2fe) !important; border-color:var(--aqi-day-bd,#0284c7) !important; color:var(--aqi-day-fg,#0c4a6e) !important; }
-    @media (max-width:345px) { .home-bottom-weather-bar { padding:5px 6px; gap:3px; } .hbw-user-pill { max-width:52px; padding:2px 5px; } .hbw-city-btn { max-width:60px; padding:2px 5px; } .hbw-logout-btn { width:20px; height:20px; flex-basis:20px; font-size:9px; } .hbw-aqi-badge { padding:2px 5px; } }
+    .hbw-clock-wrap { display:inline-flex; align-items:baseline; justify-content:flex-end; gap:5px; min-width:0; flex:1 1 auto; white-space:nowrap; overflow:hidden; }
+    .hbw-time { font-size:clamp(11.4px,3.2vw,13.4px); font-weight:950; color:#ffffff; letter-spacing:.015em; font-variant-numeric:tabular-nums; line-height:1.15; }
+    .hbw-date { font-size:clamp(9.6px,2.7vw,11.2px); font-weight:850; color:#cbd5e1; line-height:1.15; white-space:nowrap; }
+    .hbw-row-weather { display:flex; align-items:center; justify-content:space-between; gap:6px; min-width:0; flex-wrap:nowrap; line-height:1.2; }
+    .hbw-temp-focus { flex:0 0 auto; display:inline-flex; align-items:center; gap:5px; padding:2.5px 8px; border-radius:999px; border:1px solid rgba(56,189,248,.5); background:linear-gradient(135deg,rgba(14,116,144,.34),rgba(30,58,138,.28)); box-shadow:0 0 10px rgba(56,189,248,.16); }
+    .hbw-weather-icon { font-size:clamp(13px,3.6vw,15px); line-height:1; flex:none; }
+    .hbw-temp { font-size:clamp(12px,3.4vw,14px); font-weight:950; color:#ffffff; letter-spacing:.01em; flex:none; }
+    .hbw-flip-box { min-width:0; flex:1 1 auto; display:flex; align-items:center; justify-content:center; text-align:center; overflow:hidden; white-space:nowrap; padding:0 2px; }
+    .hbw-flip-text { display:inline-block; font-size:clamp(10.2px,2.9vw,11.8px); font-weight:900; color:#bae6fd; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+    .hbw-aqi-badge { flex:0 0 auto; display:inline-flex; align-items:center; gap:4px; padding:2.5px 7.5px; border-radius:999px; border:1px solid var(--aqi-bd,rgba(56,189,248,.48)); background:var(--aqi-bg,rgba(14,116,144,.28)); color:var(--aqi-fg,#e0f2fe); font-size:clamp(9.6px,2.65vw,11px); font-weight:900; line-height:1.15; white-space:nowrap; }
+    html.day-theme-active .hbw-acct-tab { border:1.5px solid #64748b !important; border-bottom:0 !important; background:#ffffff !important; color:#0b1628 !important; margin-bottom:-1.5px; }
+    html.day-theme-active .hbw-acct-tab > i { color:#0284c7 !important; }
+    html.day-theme-active .hbw-acct-tab.is-admin { color:#78350f !important; }
+    html.day-theme-active .hbw-acct-tab.is-admin > i { color:#d97706 !important; }
+    html.day-theme-active .hbw-logout-btn { border-color:#dc2626 !important; background:#fee2e2 !important; color:#991b1b !important; }
+    html.day-theme-active .hbw-card { border:1.5px solid #64748b !important; background:linear-gradient(180deg,#ffffff 0%,#e7eff9 100%) !important; color:#0b1628 !important; box-shadow:0 4px 12px rgba(15,23,42,.15) !important; }
+    html.day-theme-active .hbw-city-btn { border-color:#0284c7 !important; background:#e0f2fe !important; color:#075985 !important; }
+    html.day-theme-active .hbw-time, html.day-theme-active .hbw-temp { color:#09111e !important; }
+    html.day-theme-active .hbw-date { color:#334155 !important; }
+    html.day-theme-active .hbw-temp-focus { border-color:#0284c7 !important; background:linear-gradient(135deg,#e0f2fe,#dbeafe) !important; box-shadow:0 1px 4px rgba(2,132,199,.18) !important; }
+    html.day-theme-active .hbw-flip-text { color:#075985 !important; }
+    html.day-theme-active .hbw-aqi-badge { background:var(--aqi-day-bg,#e0f2fe) !important; border-color:var(--aqi-day-bd,#0284c7) !important; color:var(--aqi-day-fg,#0c4a6e) !important; }
+    @media (max-width:345px) { .hbw-acct-tab { padding:3px 7px; font-size:9.6px; } .hbw-card { padding:5px 7px; gap:4px; } .hbw-city-btn { padding:2px 6px; } .hbw-temp-focus { padding:2px 6px; } .hbw-aqi-badge { padding:2px 6px; } }
     body.app-screen-home #right-pane { display:none !important; }
     body.app-screen-home #summary-view, body.app-screen-delays #summary-view, body.app-screen-calendar #summary-view { display:none !important; }
     body.app-screen-home #calendar-view, body.app-screen-delays #calendar-view, body.app-screen-summary #calendar-view { display:none !important; }
@@ -3074,24 +3080,6 @@
                 days: 1,
                 classHeld: 'sst',
                 reason: 'आपने बताया <mark>Time नहीं था कल, रात को तो पूरा स्कूल का H.W. बनाए हैं, और अभी स्कूल से आए तो सर मैं दर्द हो रहा था, ऊपर से दुकान में भी बैठना था क्योंकि, भईया को Coaching जाना था, तो Time नहीं मिला।</mark>, यह <strong>CHAPTER 4: Another Peek Beyond the Point</strong> का 1st Delay है।'
-		},
-		{
-                date: '10 December 2026',
-                day: 'Thursday',
-                subject: 'Maths',
-                targetChapter: 'Ch 4: Another Peek Beyond the Point',
-                days: 1,
-                classHeld: 'off',
-                reason: 'Soon Updated...'
-		},
-		{
-                date: '10 December 2026',
-                day: 'Thursday',
-                subject: 'sst',
-                targetChapter: 'Ch 4: Another Peek Beyond the Point',
-                days: 1,
-                classHeld: 'off',
-                reason: 'Soon Updated...'
 		}
         ];
 // ================= NAYA: UNIVERSAL DELAY & 13-SUBJECT SMART ENGINE =================
@@ -12329,20 +12317,29 @@ function renderMonths(year) {
         html.day-theme-active #tracker-homework-notice .notice-upload.is-yesterday .notice-upload-rel{color:#92400e!important}
         html.day-theme-active #tracker-homework-notice .notice-upload-date{color:#0f172a!important}
         html.day-theme-active #tracker-homework-notice .notice-upload-day{color:#334155!important}
-        #tracker-homework-notice .notice-head-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
-        #tracker-homework-notice .notice-user-pill{display:inline-flex;align-items:center;gap:4px;max-width:118px;padding:4px 8px;border-radius:999px;border:1px solid rgba(34,211,238,.4);background:rgba(8,145,178,.18);color:#cffafe;font-size:10px;font-weight:850;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-        #tracker-homework-notice .notice-user-pill.is-admin{border-color:rgba(251,191,36,.55);background:rgba(245,158,11,.18);color:#fde68a}
-        #tracker-homework-notice .notice-logout-btn{width:30px;height:30px;border-radius:50%;border:1px solid rgba(56,189,248,.42);background:rgba(15,23,42,.85);color:#bae6fd;font-size:11.5px;display:grid;place-items:center;flex:0 0 30px;touch-action:manipulation}
+        #tracker-homework-notice .notice-head-clock{display:flex;flex-direction:column;gap:1px;min-width:0;flex:0 0 auto}
+        #tracker-homework-notice .notice-head-time{font-size:14.5px;font-weight:950;color:#ffffff;letter-spacing:.015em;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}
+        #tracker-homework-notice .notice-head-date{font-size:10.5px;font-weight:850;color:#cbd5e1;line-height:1.15;white-space:nowrap}
+        #tracker-homework-notice .notice-head-actions{display:flex;align-items:center;justify-content:flex-end;gap:5px;min-width:0;flex:1 1 auto}
+        #tracker-homework-notice .notice-user-pill{display:inline-flex;align-items:center;gap:4px;min-width:44px;max-width:100%;flex:0 1 auto;padding:4px 8px;border-radius:999px;border:1px solid rgba(34,211,238,.45);background:rgba(8,145,178,.2);color:#cffafe;font-size:10.5px;font-weight:900;line-height:1.15;overflow:hidden}
+        #tracker-homework-notice .notice-user-pill > i{flex:none}
+        #tracker-homework-notice .notice-user-pill.is-admin{border-color:rgba(251,191,36,.58);background:rgba(245,158,11,.2);color:#fde68a}
+        #tracker-homework-notice .notice-logout-btn{width:28px;height:28px;border-radius:50%;border:1px solid rgba(56,189,248,.42);background:rgba(15,23,42,.85);color:#bae6fd;font-size:11px;display:grid;place-items:center;flex:0 0 28px;touch-action:manipulation}
         #tracker-homework-notice .notice-logout-btn.is-admin{border-color:rgba(251,191,36,.5);color:#fde68a}
-        #tracker-homework-notice .notice-weather-strip{display:flex;flex-direction:column;gap:4px;padding:6px 12px;border-bottom:1px solid rgba(148,163,184,.16);background:rgba(15,23,42,.72);color:#e2e8f0;font-size:10px;font-weight:800;line-height:1.25}
-        #tracker-homework-notice .notice-w-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+        #tracker-homework-notice .notice-weather-strip{display:flex;flex-direction:column;gap:5px;padding:7px 12px;border-bottom:1px solid rgba(148,163,184,.18);background:rgba(15,23,42,.76);color:#e2e8f0;font-size:11px;font-weight:850;line-height:1.25}
+        #tracker-homework-notice .notice-w-row{display:flex;align-items:center;justify-content:flex-start;gap:6px;min-width:0}
         #tracker-homework-notice .notice-w-left{display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-        #tracker-homework-notice .notice-city-btn{display:inline-flex;align-items:center;gap:3px;max-width:118px;padding:1.5px 6.5px;border-radius:999px;border:1px solid rgba(56,189,248,.48);background:rgba(14,116,144,.28);color:#bae6fd;font-size:9.5px;font-weight:900;line-height:1.15;cursor:pointer;touch-action:manipulation;flex:none}
+        #tracker-homework-notice .notice-city-btn{display:inline-flex;align-items:center;gap:3px;max-width:118px;padding:2px 7px;border-radius:999px;border:1px solid rgba(56,189,248,.5);background:rgba(14,116,144,.28);color:#bae6fd;font-size:10px;font-weight:900;line-height:1.15;cursor:pointer;touch-action:manipulation;flex:none}
         #tracker-homework-notice .notice-city-btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        html.day-theme-active #tracker-homework-notice .notice-head-time{color:#0b1628!important}
+        html.day-theme-active #tracker-homework-notice .notice-head-date{color:#334155!important}
         html.day-theme-active #tracker-homework-notice .notice-city-btn{border-color:#0284c7!important;background:#e0f2fe!important;color:#075985!important}
-        #tracker-homework-notice .notice-w-icon{display:inline-block;font-size:13px;line-height:1;animation:tsmWeatherBob 2.6s ease-in-out infinite}
-        #tracker-homework-notice .notice-aqi-badge{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;border:1px solid var(--aqi-bd,rgba(56,189,248,.35));background:var(--aqi-bg,rgba(14,116,144,.22));color:var(--aqi-fg,#bae6fd);font-size:9px;font-weight:850;white-space:nowrap}
-        #tracker-homework-notice .notice-clock-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:9.5px;font-weight:800;color:#cbd5e1;font-variant-numeric:tabular-nums}
+        #tracker-homework-notice .notice-w-icon{display:inline-block;font-size:14px;line-height:1;animation:tsmWeatherBob 2.6s ease-in-out infinite}
+        #tracker-homework-notice .notice-aqi-badge{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;padding:2.5px 8px;border-radius:999px;border:1px solid var(--aqi-bd,rgba(56,189,248,.4));background:var(--aqi-bg,rgba(14,116,144,.24));color:var(--aqi-fg,#bae6fd);font-size:10px;font-weight:900;white-space:nowrap}
+        #tracker-homework-notice .notice-clock-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+        #tracker-homework-notice .notice-flip-box{min-width:0;flex:1 1 auto;display:flex;align-items:center;justify-content:flex-end;overflow:hidden;white-space:nowrap}
+        #tracker-homework-notice .notice-flip-text{display:inline-block;font-size:11px;font-weight:900;color:#bae6fd;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        html.day-theme-active #tracker-homework-notice .notice-flip-text{color:#0369a1!important}
         html.day-theme-active #tracker-homework-notice .notice-box{background:#ffffff!important;border-color:#94a3b8!important;color:#0f172a!important}
         html.day-theme-active #tracker-homework-notice header{border-bottom-color:#cbd5e1!important}
         html.day-theme-active #tracker-homework-notice .notice-user-pill{border-color:#0891b2!important;background:#e0f2fe!important;color:#0e7490!important}
@@ -12460,14 +12457,15 @@ function renderMonths(year) {
                 const upload=`<div class="notice-upload is-${tone}"><span class="notice-upload-rel">${esc(date.relative)}</span>${date.full?`<span class="notice-upload-date">${esc(date.full)}</span><span class="notice-upload-day">${esc(date.weekday)}</span>`:''}</div>`;
                 return `<article class="notice-card${bgImage?' has-notice-bg':''}" data-notice-open="${item.index}" data-notice-subject="${esc(sub)}" role="button" tabindex="0" aria-label="Open ${esc(subject)} homework update">${bgHtml}<div class="notice-copy">${subjectRow}${chapterRow}${titleHtml}${firstTopicHtml}${pageHtml}${upload}</div>${imageHtml}</article>`;
             }).join('');
-            const popupHeading=options.newUpdates?'New updates from':'Updates from';
+            const clockParts=typeof window.getFormattedClockParts==='function'?window.getFormattedClockParts():{timeText:new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}).toUpperCase(),dateText:new Date().toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short',year:'numeric'})};
             const noticeAcctName=window.isAdmin?'Admin':(window.studentName||localStorage.getItem('tracker_student_name')||'User');
             const noticeAdminFlag=Boolean(window.isAdmin);
-            const noticeWeatherHtml=typeof window.getRanchiWeatherStripHtml==='function'?window.getRanchiWeatherStripHtml():'<div class="notice-w-row"><span class="notice-w-left"><span class="notice-w-icon" aria-hidden="true">🌦️</span><span>Ranchi · Loading weather…</span></span></div><div class="notice-clock-row" data-live-clock></div>';
-            document.body.insertAdjacentHTML('beforeend',`<div id="tracker-homework-notice" role="dialog" aria-modal="true" aria-label="${popupHeading} ANKIT's Cloud"><section class="notice-box"><header style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-bottom:1px solid rgba(255,255,255,.08)"><b class="notice-header-title" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${popupHeading} <strong>ANKIT's Cloud</strong></b><div class="notice-head-actions"><span class="notice-user-pill${noticeAdminFlag?' is-admin':''}" title="${esc(noticeAcctName)}"><i class="fa-solid ${noticeAdminFlag?'fa-shield-halved':'fa-user'}" aria-hidden="true"></i><span style="overflow:hidden;text-overflow:ellipsis">${esc(noticeAcctName)}</span></span><button type="button" data-notice-logout class="notice-logout-btn${noticeAdminFlag?' is-admin':''}" title="${esc(noticeAcctName)} · Logout" aria-label="Logout"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i></button><button type="button" data-notice-close aria-label="Close" style="width:30px;height:30px;border:1px solid rgba(248,113,113,.4);border-radius:50%;background:#3b1118;color:#fca5a5;font-size:18px;flex:0 0 30px;display:grid;place-items:center">×</button></div></header><div class="notice-weather-strip" data-ranchi-weather-strip>${noticeWeatherHtml}</div><div class="notice-list">${cards}</div></section></div>`);
+            const noticeWeatherHtml=typeof window.getRanchiWeatherStripHtml==='function'?window.getRanchiWeatherStripHtml():'<div class="notice-w-row"><span class="notice-w-left"><span class="notice-w-icon" aria-hidden="true">🌦️</span><span>Loading weather…</span></span></div><div class="notice-clock-row"><span class="notice-aqi-badge">AQI · Syncing</span><div class="notice-flip-box"><span class="notice-flip-text">Syncing…</span></div></div>';
+            document.body.insertAdjacentHTML('beforeend',`<div id="tracker-homework-notice" role="dialog" aria-modal="true" aria-label="Homework Updates"><section class="notice-box"><header style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-bottom:1px solid rgba(255,255,255,.08)"><div class="notice-head-clock"><span class="notice-head-time" data-notice-clock-time>${esc(clockParts.timeText)}</span><span class="notice-head-date" data-notice-clock-date>${esc(clockParts.dateText)}</span></div><div class="notice-head-actions"><span class="notice-user-pill${noticeAdminFlag?' is-admin':''}" title="${esc(noticeAcctName)}"><i class="fa-solid ${noticeAdminFlag?'fa-shield-halved':'fa-user'}" aria-hidden="true"></i><span data-marquee-wrap><span data-marquee-track>${esc(noticeAcctName)}</span></span></span><button type="button" data-notice-logout class="notice-logout-btn${noticeAdminFlag?' is-admin':''}" title="${esc(noticeAcctName)} · Logout" aria-label="Logout"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i></button><button type="button" data-notice-close aria-label="Close" style="width:28px;height:28px;border:1px solid rgba(248,113,113,.4);border-radius:50%;background:#3b1118;color:#fca5a5;font-size:17px;flex:0 0 28px;display:grid;place-items:center">×</button></div></header><div class="notice-weather-strip" data-ranchi-weather-strip>${noticeWeatherHtml}</div><div class="notice-list">${cards}</div></section></div>`);
             markPopupSeenThisTab();
             window.ensureLiveClockTicker?.();
             const noticeRoot=document.getElementById('tracker-homework-notice');
+            requestAnimationFrame(()=>window.syncOverflowMarquee?.(noticeRoot));
             const stopNoticeEvent=event=>event.stopPropagation();
             ['pointerdown','pointerup','touchstart','touchend'].forEach(type=>noticeRoot.addEventListener(type,stopNoticeEvent,type==='touchstart'?{passive:true}:false));
             noticeRoot.addEventListener('click',event=>{
@@ -13405,6 +13403,79 @@ function renderMonths(year) {
                 !document.getElementById('theme-switcher-menu')
             );
 
+            window.getFormattedClockParts = getFormattedClockParts;
+
+            const syncOverflowMarquee = root => {
+                (root || document).querySelectorAll('[data-marquee-wrap]').forEach(wrap => {
+                    const track = wrap.querySelector('[data-marquee-track]');
+                    if (!track) return;
+                    wrap.classList.remove('is-marquee');
+                    track.style.removeProperty('--mq-dist');
+                    track.style.removeProperty('--mq-dur');
+                    const overflowPx = Math.ceil(track.scrollWidth - wrap.clientWidth);
+                    if (overflowPx > 2) {
+                        track.style.setProperty('--mq-dist', `-${overflowPx + 6}px`);
+                        track.style.setProperty('--mq-dur', `${Math.max(3.6, Math.min(9, (overflowPx + 30) / 18)).toFixed(2)}s`);
+                        wrap.classList.add('is-marquee');
+                    }
+                });
+            };
+            window.syncOverflowMarquee = syncOverflowMarquee;
+
+            let weatherFlipIdx = 0;
+            let weatherFlipTimer = 0;
+            const flipStepMetrics = () => {
+                const notice = document.getElementById('tracker-homework-notice');
+                const homeVisible = isHomeDockVisible();
+                if (!notice && !homeVisible) {
+                    if (weatherFlipTimer) {
+                        clearInterval(weatherFlipTimer);
+                        weatherFlipTimer = 0;
+                    }
+                    return;
+                }
+                weatherFlipIdx = (weatherFlipIdx + 1) % 60;
+                const reduced = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+                document.querySelectorAll('[data-weather-flip]').forEach(el => {
+                    let items = [];
+                    try { items = JSON.parse(el.dataset.flipItems || '[]'); } catch (_) {}
+                    if (items.length < 2) return;
+                    const nextTxt = String(items[weatherFlipIdx % items.length] || '');
+                    if (!nextTxt || el.textContent === nextTxt) return;
+                    el.textContent = nextTxt;
+                    if (!reduced && typeof el.animate === 'function') {
+                        el.animate(
+                            [{ opacity: 0, transform: 'translate3d(0,6px,0)' }, { opacity: 1, transform: 'translate3d(0,0,0)' }],
+                            { duration: 240, easing: 'cubic-bezier(0.2,0.7,0.3,1)' }
+                        );
+                    }
+                });
+            };
+            const ensureWeatherFlipTicker = () => {
+                if (!document.getElementById('tracker-homework-notice') && !isHomeDockVisible()) {
+                    if (weatherFlipTimer) {
+                        clearInterval(weatherFlipTimer);
+                        weatherFlipTimer = 0;
+                    }
+                    return;
+                }
+                if (!weatherFlipTimer) {
+                    weatherFlipTimer = window.setInterval(() => {
+                        if (!document.hidden) flipStepMetrics();
+                    }, 2800);
+                }
+            };
+
+            const formatRainText = w => {
+                if (!w) return 'Rain 0%';
+                const mm = typeof w.precipMm === 'number' && w.precipMm > 0 ? `${w.precipMm.toFixed(1)} mm` : '';
+                const pct = typeof w.rainChance === 'number' ? `${Math.round(w.rainChance)}%` : '';
+                if (mm && pct) return `Rain ${pct} (${mm})`;
+                if (mm) return `Rain ${mm}`;
+                if (pct) return `Rain ${pct}`;
+                return 'Rain 0%';
+            };
+
             const updateAllLiveClocks = () => {
                 const menu = document.getElementById('theme-switcher-menu');
                 const notice = document.getElementById('tracker-homework-notice');
@@ -13416,8 +13487,12 @@ function renderMonths(year) {
                     }
                     return;
                 }
-                const { timeText, dateText, shortDateText } = getFormattedClockParts();
+                const { timeText, dateText } = getFormattedClockParts();
                 if (notice) {
+                    const nTime = notice.querySelector('[data-notice-clock-time]');
+                    const nDate = notice.querySelector('[data-notice-clock-date]');
+                    if (nTime) nTime.textContent = timeText;
+                    if (nDate && nDate.textContent !== dateText) nDate.textContent = dateText;
                     document.querySelectorAll('[data-live-clock]').forEach(el => {
                         el.textContent = `${timeText} · ${dateText}`;
                     });
@@ -13438,6 +13513,7 @@ function renderMonths(year) {
             };
             const ensureLiveClockTicker = () => {
                 updateAllLiveClocks();
+                ensureWeatherFlipTicker();
                 if (!liveClockTimer) {
                     liveClockTimer = window.setInterval(() => {
                         if (!document.hidden) updateAllLiveClocks();
@@ -13451,23 +13527,23 @@ function renderMonths(year) {
             const getActiveLoc = () => sanitizeLocationObj(themePrefs.location);
 
             window.getRanchiWeatherStripHtml = () => {
-                const { timeText, dateText } = getFormattedClockParts();
                 const loc = getActiveLoc();
                 const cityBtn = `<button type="button" class="notice-city-btn" data-open-location-picker aria-label="Change location (${escapeDockText(loc.name)})"><span>📍 ${escapeDockText(loc.name)} ▾</span></button>`;
                 if (!ranchiWeather) {
-                    return `<div class="notice-w-row"><span class="notice-w-left"><span class="notice-w-icon" aria-hidden="true">🌦️</span>${cityBtn}<span>${navigator.onLine ? 'Loading…' : 'Offline'}</span></span></div><div class="notice-clock-row"><span data-live-clock>${timeText} · ${dateText}</span><span class="notice-aqi-badge" style="--aqi-bg:rgba(148,163,184,0.18);--aqi-bd:rgba(148,163,184,0.35);--aqi-fg:#cbd5e1;--aqi-day-bg:#e2e8f0;--aqi-day-bd:#94a3b8;--aqi-day-fg:#334155;">AQI · Syncing</span></div>`;
+                    return `<div class="notice-w-row"><span class="notice-w-left"><span class="notice-w-icon" aria-hidden="true">🌦️</span>${cityBtn}<span>${navigator.onLine ? 'Loading weather…' : 'Offline'}</span></span></div><div class="notice-clock-row"><span class="notice-aqi-badge" style="--aqi-bg:rgba(148,163,184,0.18);--aqi-bd:rgba(148,163,184,0.35);--aqi-fg:#cbd5e1;--aqi-day-bg:#e2e8f0;--aqi-day-bd:#94a3b8;--aqi-day-fg:#334155;">AQI · Syncing</span><div class="notice-flip-box"><span class="notice-flip-text">${navigator.onLine ? 'Syncing Metrics…' : 'Offline'}</span></div></div>`;
                 }
                 const info = describeWmoCode(ranchiWeather.code, ranchiWeather.isDay);
                 const aqiMeta = classifyRanchiAqi(ranchiWeather.aqi);
                 const tempTxt = `${Math.round(ranchiWeather.temp)}°C`;
-                const metrics = [];
-                if (ranchiWeather.humidity !== null) metrics.push(`💧${Math.round(ranchiWeather.humidity)}%`);
-                if (typeof ranchiWeather.max === 'number' && typeof ranchiWeather.min === 'number') {
-                    metrics.push(`↑${Math.round(ranchiWeather.max)}° ↓${Math.round(ranchiWeather.min)}°`);
-                }
-                if (typeof ranchiWeather.wind === 'number') metrics.push(`💨${Math.round(ranchiWeather.wind)}km/h`);
-                const metricStr = metrics.length ? ` · ${metrics.join(' · ')}` : '';
-                return `<div class="notice-w-row"><span class="notice-w-left"><span class="notice-w-icon" aria-hidden="true">${info.icon}</span>${cityBtn}<span><b>${tempTxt}</b> · ${info.label}${metricStr}</span></span></div><div class="notice-clock-row"><span data-live-clock>${timeText} · ${dateText}</span><span class="notice-aqi-badge" style="${aqiMeta.vars}"><span class="tsm-aqi-dot"></span><span>${aqiMeta.label}</span></span></div>`;
+                const hiLoStr = (typeof ranchiWeather.max === 'number' && typeof ranchiWeather.min === 'number')
+                    ? ` · ↑${Math.round(ranchiWeather.max)}° ↓${Math.round(ranchiWeather.min)}°`
+                    : '';
+                const flipItems = [];
+                if (ranchiWeather.humidity !== null) flipItems.push(`Humidity ${Math.round(ranchiWeather.humidity)}%`);
+                if (typeof ranchiWeather.wind === 'number') flipItems.push(`Wind ${Math.round(ranchiWeather.wind)} km/h`);
+                flipItems.push(formatRainText(ranchiWeather));
+                const firstFlip = flipItems[weatherFlipIdx % flipItems.length] || 'Weather Synced';
+                return `<div class="notice-w-row"><span class="notice-w-left"><span class="notice-w-icon" aria-hidden="true">${info.icon}</span>${cityBtn}<span><b>${tempTxt}</b> · ${info.label}${hiLoStr}</span></span></div><div class="notice-clock-row"><span class="notice-aqi-badge" style="${aqiMeta.vars}"><span class="tsm-aqi-dot"></span><span>${aqiMeta.label}</span></span><div class="notice-flip-box"><span class="notice-flip-text" data-weather-flip data-flip-items="${escapeDockText(JSON.stringify(flipItems))}">${escapeDockText(firstFlip)}</span></div></div>`;
             };
 
             const renderHomeWeatherDock = () => {
@@ -13491,32 +13567,37 @@ function renderMonths(year) {
                 const loc = getActiveLoc();
                 const isAdminAcc = Boolean(window.isAdmin);
                 const acctName = isAdminAcc ? 'Admin' : (window.studentName || localStorage.getItem('tracker_student_name') || '');
-                const cityChipHtml = `<button type="button" class="hbw-city-btn" data-open-location-picker aria-label="Change city (${escapeDockText(loc.name)})"><span>📍${escapeDockText(loc.name)}▾</span></button>`;
-                const acctHtml = acctName
-                    ? `<span class="hbw-user-pill${isAdminAcc ? ' is-admin' : ''}"><i class="fa-solid ${isAdminAcc ? 'fa-user-shield' : 'fa-user'}" aria-hidden="true"></i><span>${escapeDockText(acctName)}</span></span><button type="button" class="hbw-logout-btn${isAdminAcc ? ' is-admin' : ''}" data-dock-logout aria-label="Logout ${escapeDockText(acctName)}" title="Logout (${escapeDockText(acctName)})"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i></button>${cityChipHtml}`
-                    : `${cityChipHtml}`;
+                const acctTabHtml = acctName
+                    ? `<div class="hbw-acct-tab${isAdminAcc ? ' is-admin' : ''}"><i class="fa-solid ${isAdminAcc ? 'fa-user-shield' : 'fa-user'}" aria-hidden="true"></i><span class="hbw-acct-name" data-marquee-wrap><span data-marquee-track>${escapeDockText(acctName)}</span></span><button type="button" class="hbw-logout-btn${isAdminAcc ? ' is-admin' : ''}" data-dock-logout aria-label="Logout ${escapeDockText(acctName)}" title="Logout (${escapeDockText(acctName)})"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i></button></div>`
+                    : '';
+                const cityChipHtml = `<button type="button" class="hbw-city-btn" data-open-location-picker aria-label="Change city (${escapeDockText(loc.name)})"><span>📍 ${escapeDockText(loc.name)} ▾</span></button>`;
 
                 let weatherRowHtml;
                 if (!ranchiWeather) {
-                    weatherRowHtml = `<span class="hbw-weather-main"><span class="hbw-temp-group"><span class="hbw-weather-icon" aria-hidden="true">🌦️</span><b class="hbw-temp">${escapeDockText(loc.name)} · ${navigator.onLine ? 'Syncing…' : 'Offline'}</b></span></span><span class="hbw-aqi-badge" style="--aqi-bg:rgba(148,163,184,0.18);--aqi-bd:rgba(148,163,184,0.35);--aqi-fg:#cbd5e1;--aqi-day-bg:#e2e8f0;--aqi-day-bd:#94a3b8;--aqi-day-fg:#334155;"><span class="tsm-aqi-dot"></span><span>AQI · --</span></span>`;
+                    weatherRowHtml = `<span class="hbw-temp-focus"><span class="hbw-weather-icon" aria-hidden="true">🌦️</span><b class="hbw-temp">--°C</b></span><div class="hbw-flip-box"><span class="hbw-flip-text">${navigator.onLine ? 'Loading weather…' : 'Offline'}</span></div><span class="hbw-aqi-badge" style="--aqi-bg:rgba(148,163,184,0.18);--aqi-bd:rgba(148,163,184,0.35);--aqi-fg:#cbd5e1;--aqi-day-bg:#e2e8f0;--aqi-day-bd:#94a3b8;--aqi-day-fg:#334155;"><span class="tsm-aqi-dot"></span><span>AQI · --</span></span>`;
                 } else {
                     const info = describeWmoCode(ranchiWeather.code, ranchiWeather.isDay);
                     const aqiMeta = classifyRanchiAqi(ranchiWeather.aqi);
-                    const parts = [];
+                    const flipItems = [];
                     if (typeof ranchiWeather.max === 'number' && typeof ranchiWeather.min === 'number') {
-                        parts.push(`<span class="hbw-metric" title="High / Low">↑${Math.round(ranchiWeather.max)}° ↓${Math.round(ranchiWeather.min)}°</span>`);
+                        flipItems.push(`High ${Math.round(ranchiWeather.max)}° · Low ${Math.round(ranchiWeather.min)}°`);
                     }
                     if (ranchiWeather.humidity !== null) {
-                        parts.push(`<span class="hbw-metric" title="Humidity">💧${Math.round(ranchiWeather.humidity)}%</span>`);
+                        flipItems.push(`Humidity ${Math.round(ranchiWeather.humidity)}%`);
                     }
+                    flipItems.push(formatRainText(ranchiWeather));
                     if (typeof ranchiWeather.wind === 'number') {
-                        parts.push(`<span class="hbw-metric" title="Wind">💨${Math.round(ranchiWeather.wind)}km/h</span>`);
+                        flipItems.push(`Wind ${Math.round(ranchiWeather.wind)} km/h`);
                     }
-                    weatherRowHtml = `<span class="hbw-weather-main"><span class="hbw-temp-group"><span class="hbw-weather-icon" aria-hidden="true">${info.icon}</span><b class="hbw-temp">${Math.round(ranchiWeather.temp)}°C</b></span><span class="hbw-metrics">${parts.join('')}</span></span><span class="hbw-aqi-badge" style="${aqiMeta.vars}"><span class="tsm-aqi-dot"></span><span>${aqiMeta.short}</span></span>`;
+                    const firstFlip = flipItems[weatherFlipIdx % flipItems.length] || info.label;
+                    weatherRowHtml = `<span class="hbw-temp-focus"><span class="hbw-weather-icon" aria-hidden="true">${info.icon}</span><b class="hbw-temp">${Math.round(ranchiWeather.temp)}°C</b></span><div class="hbw-flip-box"><span class="hbw-flip-text" data-weather-flip data-flip-items="${escapeDockText(JSON.stringify(flipItems))}">${escapeDockText(firstFlip)}</span></div><span class="hbw-aqi-badge" style="${aqiMeta.vars}"><span class="tsm-aqi-dot"></span><span>${aqiMeta.short}</span></span>`;
                 }
 
-                dock.innerHTML = `<div class="hbw-row-top"><div class="hbw-acct">${acctHtml}</div><div class="hbw-clock-wrap"><span class="hbw-time" data-home-clock-time>${timeText}</span><span class="hbw-date" data-home-clock-date>${dateText}</span></div></div><div class="hbw-row-weather">${weatherRowHtml}</div>`;
-                if (isHomeDockVisible()) ensureLiveClockTicker();
+                dock.innerHTML = `${acctTabHtml}<div class="hbw-card${acctTabHtml ? '' : ' no-tab'}"><div class="hbw-row-top">${cityChipHtml}<div class="hbw-clock-wrap"><span class="hbw-time" data-home-clock-time>${timeText}</span><span class="hbw-date" data-home-clock-date>${dateText}</span></div></div><div class="hbw-row-weather">${weatherRowHtml}</div></div>`;
+                if (isHomeDockVisible()) {
+                    ensureLiveClockTicker();
+                    requestAnimationFrame(() => syncOverflowMarquee(dock));
+                }
             };
             window.renderHomeWeatherDock = renderHomeWeatherDock;
 
@@ -13605,7 +13686,7 @@ function renderMonths(year) {
                 const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
                 const timer = ctrl ? window.setTimeout(() => ctrl.abort(), 6500) : 0;
                 try {
-                    const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=auto`;
+                    const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,is_day&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto`;
                     const aqiUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${loc.lat}&longitude=${loc.lon}&current=us_aqi,european_aqi,pm2_5&timezone=auto`;
                     const [weatherRes, aqiRes] = await Promise.allSettled([
                         fetch(weatherUrl, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined }),
@@ -13629,6 +13710,8 @@ function renderMonths(year) {
                             feels: typeof cur.apparent_temperature === 'number' ? cur.apparent_temperature : cur.temperature_2m,
                             humidity: cur.relative_humidity_2m ?? null,
                             wind: cur.wind_speed_10m ?? null,
+                            precipMm: typeof cur.precipitation === 'number' ? cur.precipitation : null,
+                            rainChance: Array.isArray(data?.daily?.precipitation_probability_max) ? data.daily.precipitation_probability_max[0] : null,
                             code: cur.weather_code ?? 0,
                             isDay: cur.is_day !== 0,
                             max: Array.isArray(data?.daily?.temperature_2m_max) ? data.daily.temperature_2m_max[0] : null,
@@ -13915,11 +13998,7 @@ function renderMonths(year) {
                                 <div class="tsm-slider-row">
                                     <div class="tsm-row-head">
                                         <span class="tsm-label"><i class="fa-solid fa-sun"></i> Screen Brightness</span>
-                                        <div class="tsm-bctrl">
-                                            <button type="button" class="tsm-b-step" data-tsm-bstep="-0.01" aria-label="Decrease brightness 0.01%">−</button>
-                                            <span class="tsm-bval-badge" data-tsm-bval>${curB.toFixed(2)}%</span>
-                                            <button type="button" class="tsm-b-step" data-tsm-bstep="0.01" aria-label="Increase brightness 0.01%">+</button>
-                                        </div>
+                                        <span class="tsm-bval-badge" data-tsm-bval>${curB.toFixed(2)}%</span>
                                     </div>
                                     <input type="range" min="30" max="125" step="0.01" value="${curB.toFixed(2)}" data-tsm-brightness class="tsm-slider" aria-label="Screen brightness">
                                 </div>
@@ -13967,13 +14046,6 @@ function renderMonths(year) {
                         closeThemeSwitcherMenu();
                         if (window.isAdmin) window.adminLogout?.();
                         else window.studentLogout?.();
-                        return;
-                    }
-                    const bStepBtn = event.target.closest('[data-tsm-bstep]');
-                    if (bStepBtn) {
-                        const delta = Number(bStepBtn.dataset.tsmBstep) || 0;
-                        applyBrightnessFromUi(themePrefs.brightness + delta, false);
-                        saveThemePrefs();
                         return;
                     }
                     const fmtBtn = event.target.closest('[data-tsm-timefmt]');
@@ -14176,6 +14248,7 @@ function renderMonths(year) {
                 if (!document.hidden && navigator.onLine) fetchRanchiWeather(false);
             }, 5 * 60 * 1000);
             window.addEventListener('online', () => fetchRanchiWeather(true), { passive: true });
+            window.addEventListener('resize', () => syncOverflowMarquee(), { passive: true });
 
             document.addEventListener('visibilitychange', () => {
                 const isHidden = Boolean(document.hidden);
