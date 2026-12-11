@@ -717,8 +717,14 @@
         .delay-history-card .chapter-topic-tag { min-height:22px; padding:2px 6px; font-size:10px; line-height:1.15; }
         .delay-history-card .chapter-topic-tags--inline { flex:0 1 auto; }
         .delay-history-count-cluster { display:inline-flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:4px; min-width:0; flex:0 0 auto; }
+        .delay-history-count-flip { display:inline-grid; grid-template-areas:"slot"; align-items:center; justify-items:end; vertical-align:middle; }
+        .delay-history-flip-face { grid-area:slot; width:100%; min-width:max-content; box-sizing:border-box; transform-origin:center center; }
+        .delay-history-card .delay-history-count-flip > .delay-history-flip-face { opacity:0; transform:scaleY(.05); pointer-events:none; transition:transform .14s cubic-bezier(.4,0,1,1), opacity .12s ease !important; }
+        html:not(.delay-badge-show-absent) .delay-history-card .delay-history-count-flip > .delay-history-flip-face--day,
+        html.delay-badge-show-absent .delay-history-card .delay-history-count-flip > .delay-history-flip-face--absent { opacity:1; transform:scaleY(1); pointer-events:auto; transition:transform .17s cubic-bezier(0,0,.2,1) .12s, opacity .14s ease .12s !important; }
+        @media (prefers-reduced-motion:reduce) { .delay-history-card .delay-history-count-flip > .delay-history-flip-face { transition:none !important; } }
         .delay-history-absence-badge { display:inline-flex; align-items:center; justify-content:center; gap:4px; min-height:28px; padding:4px 8px; border:1px solid #9f4957; border-radius:7px; color:#ffe4e6; background:#35171d; font-size:10px; line-height:1.2; font-weight:850; letter-spacing:.025em; white-space:nowrap; }
-        .delay-history-day-count { display:inline-flex; align-items:center; justify-content:center; gap:5px; min-height:28px; padding:4px 8px !important; border:1px solid #a95866 !important; border-radius:7px !important; color:#fff1f2 !important; background:#35171d !important; font-size:12px !important; line-height:1.1 !important; font-weight:900 !important; white-space:nowrap; }
+        .delay-history-day-count { display:inline-flex; align-items:center; justify-content:center; gap:5px; min-height:28px; padding:4px 8px !important; border:1px solid #a95866 !important; border-radius:7px !important; color:#fff1f2 !important; background:#35171d !important; font-size:12px !important; line-height:1.1 !important; font-weight:900 !important; white-space:nowrap; box-sizing:border-box; }
         .delay-history-warn-icon { color:#ef4444; font-size:11px; flex:0 0 auto; }
         .delay-history-day-num { color:#ffffff; font-size:13px; line-height:1; font-weight:900; letter-spacing:-.02em; }
         .delay-history-day-unit { color:#fda4af; font-size:8.5px; line-height:1; font-weight:850; letter-spacing:.08em; text-transform:uppercase; }
@@ -732,7 +738,8 @@
         .delay-history-incident-label { margin-bottom:5px; padding-bottom:4px; border-bottom:1px solid #394557; color:#cbd5e1; font-size:10px; line-height:1.2; font-weight:850; letter-spacing:.04em; text-transform:uppercase; }
         .delay-history-reason p, .delay-history-card .reason-justify { margin:0 !important; color:#f1f5f9 !important; font-size:14px !important; line-height:1.5 !important; font-weight:500 !important; letter-spacing:normal !important; word-spacing:normal !important; text-align:justify !important; hyphens:auto; overflow-wrap:anywhere; }
         .today-delay-history-card { border-color:#f87171 !important; background:#171318 !important; }
-        .today-delay-history-card .delay-history-day-count { border-color:#f87171 !important; background:#501b23 !important; }
+        .today-delay-history-card .delay-history-day-count,
+        .today-delay-history-card .delay-history-absence-badge { border-color:#f87171 !important; background:#501b23 !important; }
         .today-delay-history-card .delay-history-reason { border-color:#89505a !important; }
         #subj-delays-list, #ch-logs-list, [id^="list-og-"] { display:flex; flex-direction:column; gap:7px !important; }
         .today-delay-history-date { border-color: #f87171 !important; box-shadow: none !important; }
@@ -3125,10 +3132,35 @@
                 (state?.isToday ? '<span class="delay-history-status-pill delay-history-today-pill"><i class="fa-solid fa-bolt"></i> TODAY\'S DELAY</span>' : '') +
                 '</div>';
         };
-        window.renderDelayHistoryAbsenceBadge = function(state) {
-            return state?.isAbsent
-                ? '<span class="delay-history-absence-badge" aria-label="Absent on this date"><i class="fa-solid fa-user-slash" aria-hidden="true"></i> ABSENT</span>'
-                : '';
+        window.syncDelayAbsentFlipTicker = function() {
+            const roots = ['date-detail-popup', 'chapter-info-popup', 'subject-overview-popup', 'right-pane'];
+            const hasVisibleFlip = () => !document.hidden && roots.some(id => {
+                const root = document.getElementById(id);
+                if (!root || root.classList.contains('hidden')) return false;
+                const firstFlip = root.querySelector('.delay-history-count-flip');
+                return Boolean(firstFlip && firstFlip.getClientRects().length > 0);
+            });
+            const stopTicker = () => {
+                if (window._delayAbsentFlipTimer) {
+                    clearInterval(window._delayAbsentFlipTimer);
+                    window._delayAbsentFlipTimer = 0;
+                }
+                document.documentElement.classList.remove('delay-badge-show-absent');
+            };
+            if (!hasVisibleFlip()) {
+                stopTicker();
+                return;
+            }
+            if (!window._delayAbsentFlipTimer) {
+                window._delayAbsentFlipTimer = window.setInterval(() => {
+                    if (document.hidden) return;
+                    if (!hasVisibleFlip()) {
+                        stopTicker();
+                        return;
+                    }
+                    document.documentElement.classList.toggle('delay-badge-show-absent');
+                }, 1800);
+            }
         };
         window.renderDelayHistoryCard = function(entry, opts = {}) {
             if (!entry) return '';
@@ -3202,6 +3234,32 @@
             const daysNum = Number(entry.days) || 0;
             const dayWord = daysNum === 1 ? 'Day' : 'Days';
             const reasonHtml = String(entry.reason || '');
+            const dayBadgeHtml =
+                `<div class="delay-history-day-count${historyState.isAbsent ? ' delay-history-flip-face delay-history-flip-face--day' : ''}" aria-label="${daysNum} ${dayWord.toLowerCase()} delay">` +
+                    `<i class="fa-solid fa-triangle-exclamation delay-history-warn-icon" aria-hidden="true"></i>` +
+                    `<span class="delay-history-day-num">+${daysNum}</span>` +
+                    `<span class="delay-history-day-unit">${dayWord}</span>` +
+                `</div>`;
+            let countClusterInner = dayBadgeHtml;
+            if (historyState.isAbsent) {
+                const absentFaceHtml =
+                    `<span class="delay-history-absence-badge delay-history-flip-face delay-history-flip-face--absent" aria-label="Absent on this date">` +
+                        `<i class="fa-solid fa-user-slash" aria-hidden="true"></i>` +
+                        `<span>ABSENT</span>` +
+                    `</span>`;
+                countClusterInner =
+                    `<div class="delay-history-count-flip" aria-label="${daysNum} ${dayWord.toLowerCase()} delay, absent on this date">` +
+                        dayBadgeHtml +
+                        absentFaceHtml +
+                    `</div>`;
+                if (!window._delayFlipSyncQueued) {
+                    window._delayFlipSyncQueued = true;
+                    requestAnimationFrame(() => {
+                        window._delayFlipSyncQueued = false;
+                        window.syncDelayAbsentFlipTicker?.();
+                    });
+                }
+            }
             return (
                 `<article class="calendar-performance-card delay-history-card${historyState.isToday ? ' today-delay-history-card' : ''}">` +
                     statusBadges +
@@ -3217,12 +3275,7 @@
                             `</div>` +
                         `</div>` +
                         `<div class="delay-history-count-cluster">` +
-                            window.renderDelayHistoryAbsenceBadge(historyState) +
-                            `<div class="delay-history-day-count" aria-label="${daysNum} ${dayWord.toLowerCase()} delay">` +
-                                `<i class="fa-solid fa-triangle-exclamation delay-history-warn-icon" aria-hidden="true"></i>` +
-                                `<span class="delay-history-day-num">+${daysNum}</span>` +
-                                `<span class="delay-history-day-unit">${dayWord}</span>` +
-                            `</div>` +
+                            countClusterInner +
                         `</div>` +
                     `</div>` +
                     chapterBarHtml +
@@ -3730,6 +3783,7 @@
                     syncVisibleIntervals();
                     syncVisibleTimeouts();
                     window.syncDaySwitchBirds?.(!document.hidden && document.documentElement.classList.contains('day-theme-active'));
+                    window.syncDelayAbsentFlipTicker?.();
                 };
 
                 const scheduleRefresh = () => {
@@ -9089,6 +9143,7 @@ window.recoverInterruptedNotesSession = function() {
                     if(ambientGlow) ambientGlow.classList.add('hidden');
                     card.classList.remove('overflow-hidden'); 
                     window.renderOgLogs(subj, chap, page, startStr, diffDays, delayCount, targetId, cardId, themeSolid);
+                    window.syncDelayAbsentFlipTicker?.();
                 };
 
                 let ongoingHtml = '';
@@ -10771,6 +10826,7 @@ function renderMonths(year) {
                 const needsScrollRoom = Boolean(infoCard && infoCard.scrollHeight > infoCard.clientHeight + 1);
                 infoCard?.classList.toggle('has-scroll-room', !isHidden && needsScrollRoom);
                 document.getElementById('chapter-info-popup')?.dispatchEvent(new Event('chapter-info-delay-list-toggle'));
+                window.syncDelayAbsentFlipTicker?.();
             };
             window.openChapterInfoPopup = function(subject, chapter, startDate, endDate, duration, page) {
                 window.chapterInfoDelayRecords = null;
