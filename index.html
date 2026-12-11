@@ -76,7 +76,7 @@
             background-image: 
                 radial-gradient(ellipse at 50% 50%, rgba(0, 243, 255, 0.03) 0%, transparent 60%),
                 radial-gradient(circle at top right, rgba(255, 0, 234, 0.03) 0%, transparent 40%);
-            background-attachment: fixed;
+            background-attachment: scroll;
             color: #ffffff;
             font-family: 'Poppins', sans-serif;
             overflow-x: hidden;
@@ -182,7 +182,7 @@
             box-shadow: 3px 3px 6px #030305, -3px -3px 6px #1d1d2b, inset 0px -4px 0px #000;
             border: 1px solid #333;
             border-radius: 12px;
-            transition: all 0.1s ease;
+            transition: transform 0.1s ease;
         }
         .mech-btn:active {
             box-shadow: inset 3px 3px 8px #000, inset -1px -1px 4px #1d1d2b;
@@ -256,20 +256,6 @@
         #popup-content::-webkit-scrollbar { display: none; } 
         #popup-content { -ms-overflow-style: none; scrollbar-width: none; }
         @keyframes hw-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
-
-        /* ================= NAYA: MULTI-LAYER PIPE EFFECTS ================= */
-        
-        /* 0. NEW: Today's Delay Boundary (Zero-Filter Opacity Pulse) */
-        @keyframes delay-alert-pulse {
-            0%, 100% { opacity: 0.25; }
-            50% { opacity: 0.9; }
-        }
-        .delay-shell-stream {
-            fill: none;
-            stroke-linecap: round;
-            /* Smooth pulse without heating the CPU */
-            animation: delay-alert-pulse 1.5s ease-in-out infinite; 
-        }
 
         /* Floating orbit gauges replace the old summary card while preserving its 87px anchor height. */
         #today-delay-summary {
@@ -418,11 +404,6 @@
             letter-spacing: .13em;
             text-transform: uppercase;
         }
-        /* Today's delay alert: same subject-specific state as the red pipe boundary. */
-        .subject-node.today-delay-alert .subject-emitter {
-            border-color: rgba(255, 45, 45, 1) !important;
-            box-shadow: 0 -3px 16px rgba(255, 20, 20, .98), inset 0 1px rgba(255, 150, 150, .7) !important;
-        }
         /* Keep the existing subject-card footprint, but route taps on every visible layer to its button. */
         #subject-orbs-container .subject-node {
             pointer-events: auto !important;
@@ -470,7 +451,6 @@
             border-top: 0;
             border-radius: 0 0 7px 7px;
             background: var(--tag-bg, rgba(148,163,184,.08));
-            transition: border-color .25s ease, background-color .25s ease, box-shadow .25s ease;
             perspective: 320px;
             overflow: hidden;
         }
@@ -505,88 +485,6 @@
           
         #subject-orbs-container .subject-node.has-sheet-tag .tag-floating-capsule {
             pointer-events: none !important;
-        }
-        .subject-node.today-delay-alert .subject-display {
-            outline: 2px solid rgba(255, 35, 35, .98);
-            outline-offset: -2px;
-            box-shadow: inset 0 0 18px rgba(255, 0, 0, .36), 0 0 18px rgba(255, 0, 0, .86), 0 0 28px rgba(255, 0, 0, .50);
-        }
-
-        .subject-node.today-delay-alert .subject-nameplate {
-            border-color: rgba(255, 45, 45, .98) !important;
-            box-shadow: 0 0 16px rgba(255, 0, 0, .72), inset 0 0 10px rgba(255, 0, 0, .22) !important;
-        }
-        #today-delay-summary.today-delay-alert .summary-total-orbit {
-            border-color: rgba(255, 40, 40, 1) !important;
-            box-shadow: 0 0 0 2px rgba(255, 35, 35, .42), 0 0 18px rgba(255, 0, 0, .92), 0 0 28px rgba(255, 0, 0, .50), inset 0 0 13px rgba(255, 0, 0, .28) !important;
-        }
-        #today-delay-summary.today-delay-alert .summary-total-title {
-            color: #ff4b4b !important;
-            text-shadow: 0 0 7px rgba(255, 25, 25, 1), 0 0 14px rgba(255, 0, 0, .82);
-            filter: drop-shadow(0 0 5px rgba(255, 20, 20, .9));
-        }
-        #today-delay-summary.today-delay-alert .summary-total-caption {
-            color: #fff !important;
-            border-color: rgba(255, 55, 55, .98) !important;
-            background: linear-gradient(100deg, rgba(255, 25, 25, .42), rgba(120, 0, 0, .34)) !important;
-            box-shadow: inset 0 0 8px rgba(255, 0, 0, .34), 0 0 12px rgba(255, 0, 0, .86) !important;
-            text-shadow: 0 0 8px rgba(255, 60, 60, .98);
-        }
-
-        /* Delay alert reaches every visual part of the total-days gauge and its divider. */
-        #today-delay-summary.today-delay-alert .today-delay-total-value {
-            color: #fff !important;
-            text-shadow: 0 0 8px rgba(255, 35, 35, 1), 0 0 16px rgba(255, 0, 0, .95) !important;
-            filter: drop-shadow(0 0 7px rgba(255, 0, 0, .96));
-        }
-        #today-delay-summary.today-delay-alert .summary-total-orbit::before {
-            border-color: rgba(255, 50, 50, 1);
-
-            opacity: 1;
-            filter: drop-shadow(0 0 4px rgba(255, 0, 0, .98));
-        }
-        #today-delay-summary.today-delay-alert .summary-orbit-divider {
-            background: linear-gradient(180deg, transparent, #ff3030 24%, #fff0f0 50%, #ff3030 76%, transparent) !important;
-            box-shadow: 0 0 5px rgba(255, 0, 0, 1), 0 0 12px rgba(255, 0, 0, .92), 0 0 20px rgba(255, 0, 0, .62) !important;
-        }
-        /* Absence side turns red only for today's blank/off classHeld state. */
-        #today-delay-summary.today-absence-alert .summary-absence-orbit {
-            border-color: rgba(255, 45, 45, 1) !important;
-            box-shadow: 0 0 0 2px rgba(255, 35, 35, .35), 0 0 16px rgba(255, 0, 0, .9), 0 0 25px rgba(255, 0, 0, .48), inset 0 0 13px rgba(255, 0, 0, .3) !important;
-        }
-        #today-delay-summary.today-absence-alert .summary-absence-orbit::before {
-            border-color: rgba(255, 55, 55, 1);
-
-            opacity: 1;
-            filter: drop-shadow(0 0 4px rgba(255, 0, 0, .98));
-        }
-        #today-delay-summary.today-absence-alert .summary-absence-count {
-            color: #fff !important;
-            text-shadow: 0 0 8px rgba(255, 35, 35, 1), 0 0 16px rgba(255, 0, 0, .95) !important;
-            filter: drop-shadow(0 0 7px rgba(255, 0, 0, .96));
-        }
-        #today-delay-summary.today-absence-alert .summary-absence-includes,
-        #today-delay-summary.today-absence-alert .summary-absence-word {
-            color: #ff4b4b !important;
-            text-shadow: 0 0 6px rgba(255, 25, 25, .96), 0 0 13px rgba(255, 0, 0, .72);
-            filter: drop-shadow(0 0 5px rgba(255, 20, 20, .88));
-        }
-        .subject-node.today-delay-alert .tag-floating-capsule {
-            --tag-bridge-color: rgba(255, 48, 48, .98) !important;
-        }
-        .subject-node.today-delay-alert .tag-floating-capsule .tag-face {
-            border-color: rgba(255, 45, 45, 1) !important;
-            box-shadow: 0 0 16px rgba(255, 0, 0, .82), inset 0 0 10px rgba(255, 0, 0, .24) !important;
-        }
-        .subject-node.today-delay-alert .tag-connection-nozzle {
-            border-color: rgba(255, 45, 45, 1) !important;
-            box-shadow: 0 -2px 14px rgba(255, 0, 0, .98) !important;
-        }
-        .subject-node.today-delay-alert .tag-floating-capsule::after {
-            background: linear-gradient(90deg, #12121a, #ff3030 50%, #12121a) !important;
-            border-left-color: #ff3030 !important;
-            border-right-color: #ff3030 !important;
-            box-shadow: 0 0 14px rgba(255, 0, 0, 1) !important;
         }
 
         /* Layered three-port junction scales visually beyond its fixed layout box only. */
@@ -663,46 +561,39 @@
             background: #dffcff;
             box-shadow: 0 0 5px rgba(0, 243, 255, .72);
         }
-        #central-arrow.today-delay-alert .central-merge-hub {
-            filter: drop-shadow(0 0 5px rgba(255, 0, 0, 1)) drop-shadow(0 0 13px rgba(255, 0, 0, .96)) drop-shadow(0 0 24px rgba(255, 0, 0, .72));
-        }
-        #central-arrow.today-delay-alert .central-merge-hub::before {
-            inset: -5px -8px;
-            background: linear-gradient(100deg, #ff1e1e 0%, #ffb2b2 18%, #a71924 35%, #2b090d 50%, #a71924 72%, #ff1e1e 100%);
-            box-shadow: inset 0 1px rgba(255, 220, 220, .8), 0 0 11px rgba(255, 0, 0, .96), 0 0 22px rgba(255, 0, 0, .72);
-        }
-        #central-arrow.today-delay-alert .central-merge-hub::after {
-            background: linear-gradient(180deg, #391319 0%, #10090d 54%, #241015 100%);
-        }
-        #central-arrow.today-delay-alert .central-hub-core {
-            background: linear-gradient(135deg, #fff, #ff3838 52%, #7b0808);
-            box-shadow: 0 0 8px rgba(255, 20, 20, 1), 0 0 15px rgba(255, 0, 0, .9);
-        }
-        #central-arrow.today-delay-alert .central-merge-nozzle {
-            filter: drop-shadow(0 0 5px rgba(255, 0, 0, .98)) drop-shadow(0 0 12px rgba(255, 0, 0, .7));
-        }
-        #central-arrow.today-delay-alert .central-merge-nozzle::after {
-            background: #ff5555;
-            box-shadow: 0 0 7px rgba(255, 0, 0, 1);
-        }
         .base-glass-pipe { fill: none; stroke-linecap: round; }
-        
-        /* 1. Tag Liquid (Colored Flow) */
-        @keyframes liquid-flow-up { to { stroke-dashoffset: -60; } }
-        .tag-liquid-stream {
-            fill: none;
-            stroke-dasharray: 40 20; 
-            animation: liquid-flow-up 1s linear infinite;
-            stroke-linecap: round;
-        }
+        .pipe-delay-outline { fill: none; stroke: #ef4444; stroke-linecap: round; opacity: 0.96; }
+        .pipe-delay-mask { fill: none; stroke: var(--ui-page, #111824); stroke-linecap: round; opacity: 1; }
+        html.day-theme-active .pipe-delay-outline { stroke: #dc2626; opacity: 0.96; }
+        html.day-theme-active #locked-svg path.base-glass-pipe.is-delay-fill { opacity: 0.36 !important; }
 
-        /* 2. Ongoing Dash-Dot (--- • --- •) */
-        @keyframes stream-flow-up { to { stroke-dashoffset: -26; } }
-        .ongoing-stream {
-            fill: none;
-            stroke-dasharray: 12 6 2 6; 
-            animation: stream-flow-up 0.6s linear infinite;
-            stroke-linecap: round;
+        /* Lightweight Delay & Absent Alert States (Zero heavy blur/filters for ultra-low-end devices) */
+        .subject-node.delay-alert .subject-emitter { border-color: #ef4444 !important; }
+        .subject-node.delay-alert .subject-display {
+            outline: 2px solid #ef4444;
+            outline-offset: -2px;
+            background-color: rgba(239, 68, 68, .14) !important;
+        }
+        .subject-node.delay-alert .subject-nameplate { border-color: #ef4444 !important; }
+        .subject-node.delay-alert .tag-floating-capsule { --tag-bridge-color: #ef4444 !important; }
+        .subject-node.delay-alert .tag-floating-capsule .tag-face,
+        .subject-node.delay-alert .tag-connection-nozzle { border-color: #ef4444 !important; }
+
+        #central-arrow.delay-alert .central-merge-hub::before {
+            background: linear-gradient(100deg, #ef4444 0%, #fecaca 22%, #b91c1c 42%, #450a0a 50%, #b91c1c 62%, #ef4444 100%) !important;
+            box-shadow: inset 0 1px rgba(255, 220, 220, .72) !important;
+        }
+        #central-arrow.delay-alert .central-merge-hub::after {
+            background: linear-gradient(180deg, #2d1015 0%, #11080b 54%, #1f0c11 100%) !important;
+        }
+        #central-arrow.delay-alert .central-hub-core {
+            border-color: #ef4444 !important;
+            background: linear-gradient(135deg, #fff, #fca5a5 52%, #ef4444) !important;
+            box-shadow: none !important;
+        }
+        #central-arrow.delay-alert .central-merge-nozzle::after {
+            background: #f87171 !important;
+            box-shadow: none !important;
         }
         .delay-history-status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 0 0 6px; }
         @media (max-width:640px) {
@@ -1019,7 +910,7 @@
     #module-shortcuts > .container { position:relative; display:flex; width:100%; height:auto; align-items:center; justify-content:center; flex-direction:column; margin:0 auto; background:transparent; pointer-events:auto !important; }
     #module-shortcuts .wrap { --round:10px; --p-x:0px; --p-y:2px; --w-label:20%; --color-pure:#f8fafc; --color-primary:#111720; --color-secondary:#22d3ee; --muted:rgba(34,211,238,.14); display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); width:100%; height:50px; min-width:0; box-sizing:border-box; align-items:center; padding:var(--p-y) var(--p-x); position:relative; z-index:1; overflow:visible; border:1px solid rgba(103,232,249,.2); border-radius:var(--round); background:var(--color-primary); box-shadow:0 7px 24px rgba(0,0,0,.4),inset 0 1px rgba(255,255,255,.05); isolation:isolate; touch-action:manipulation; pointer-events:auto !important; }
     #module-shortcuts .wrap input[type="radio"] { position:absolute; z-index:3; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); clip-path:inset(50%); white-space:nowrap; border:0; }
-    #module-shortcuts .label { display:flex; width:100%; min-width:0; height:100%; box-sizing:border-box; align-items:center; justify-content:center; flex-direction:column; gap:5px; position:relative; z-index:2; padding:2px; color:#aeb9c9; background:transparent; font-size:clamp(7.5px,2.2vw,10px); font-weight:750; letter-spacing:.025em; text-decoration:none; text-transform:uppercase; cursor:pointer; outline:none; outline-offset:-6px; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; touch-action:manipulation; transition:color .18s ease; pointer-events:auto !important; }
+    #module-shortcuts .label { display:flex; width:100%; min-width:0; height:100%; box-sizing:border-box; align-items:center; justify-content:center; flex-direction:column; gap:5px; position:relative; z-index:2; padding:2px; color:#aeb9c9; background:transparent; font-size:clamp(7.5px,2.2vw,10px); font-weight:750; letter-spacing:.025em; text-decoration:none; text-transform:uppercase; cursor:pointer; outline:none; outline-offset:-6px; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; touch-action:manipulation; pointer-events:auto !important; }
     #module-shortcuts .label span { display:-webkit-box; max-width:100%; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:1; text-overflow:ellipsis; white-space:nowrap; }
     #module-shortcuts .label .app-nav-icon { display:flex; width:100%; height:14px; flex:0 0 14px; align-items:center; justify-content:center; color:var(--color-secondary); font-size:13.5px; line-height:1; transition:transform .18s ease; }
     #module-shortcuts .app-nav-delays .app-nav-icon { color:#fb7185; }
@@ -1042,7 +933,7 @@
     #rd-delays:checked ~ .bar, #rd-delays:checked ~ .slidebar { transform:translateX(100%) scaleX(1); }
     #rd-summary:checked ~ .bar, #rd-summary:checked ~ .slidebar { transform:translateX(200%) scaleX(1); }
     #rd-calendar:checked ~ .bar, #rd-calendar:checked ~ .slidebar { transform:translateX(300%) scaleX(1); }
-    #module-shortcuts .theme-switch { --toggle-size:clamp(8px,2.35vw,10.2px); display:flex; width:100%; min-width:0; height:100%; align-self:stretch; justify-self:stretch; box-sizing:border-box; flex-direction:row; align-items:center; justify-content:center; gap:0; padding:0; font-size:var(--toggle-size) !important; position:relative; z-index:2; cursor:pointer; }
+    #module-shortcuts .theme-switch { --toggle-size:clamp(8px,2.35vw,10.2px); display:flex; width:100%; min-width:0; height:100%; align-self:stretch; justify-self:stretch; box-sizing:border-box; flex-direction:row; align-items:center; justify-content:center; gap:0; padding:0; font-size:var(--toggle-size) !important; position:relative; z-index:2; cursor:pointer; contain:layout style; }
     .theme-switch { --toggle-size:30px; --container-width:5.625em; --container-height:2.5em; --container-radius:6.25em; --container-light-bg:#3d7eae; --container-night-bg:#1d1f2c; --circle-container-diameter:3.375em; --sun-moon-diameter:2.125em; --sun-bg:#ecca2f; --moon-bg:#c4c9d1; --spot-color:#959db1; --circle-container-offset:calc((var(--circle-container-diameter) - var(--container-height)) / 2 * -1); --stars-color:#fff; --clouds-color:#f3fdff; --back-clouds-color:#aacadf; --transition:1s cubic-bezier(0.22,0.72,0.36,1); --circle-transition:0.6s cubic-bezier(0.22,0.72,0.36,1); touch-action:manipulation; -webkit-tap-highlight-color:transparent; -webkit-user-select:none; user-select:none; }
     .theme-switch,.theme-switch *,.theme-switch *::before,.theme-switch *::after { -webkit-box-sizing:border-box; box-sizing:border-box; margin:0; padding:0; font-size:var(--toggle-size); touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
     .theme-switch__container * { pointer-events:none; }
@@ -1601,7 +1492,6 @@
     html:not(.day-theme-active) .subject-node .subject-display, html.day-theme-active .subject-node .subject-display { filter:saturate(.86); }
     html:not(.day-theme-active) .subject-node .subject-nameplate, html.day-theme-active .subject-node .subject-nameplate { box-shadow:0 8px 18px rgba(0,0,0,.16) !important; }
     html.day-theme-active .subject-node .subject-nameplate { box-shadow:0 8px 18px rgba(36,54,76,.12) !important; }
-    html:not(.day-theme-active) .subject-node.today-delay-alert .subject-display, html.day-theme-active .subject-node.today-delay-alert .subject-display { box-shadow:inset 0 0 12px rgba(220,70,76,.16),0 0 0 2px rgba(220,70,76,.62) !important; }
 
     /* Calendar and modal layers share the same surface and readable text treatment. */
     html:not(.day-theme-active) #calendar-view { background:radial-gradient(ellipse at 50% 36%,var(--ui-accent-soft),transparent 58%),var(--ui-page) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
@@ -1743,17 +1633,9 @@
 
     /* 2. Home Screen (Monoliths, Pipes, Tags, Capsules - VA/OLED/AMOLED/LCD High-Clarity) */
     html.day-theme-active #today-delay-summary .summary-absence-includes { color:#a21caf !important; font-weight:800 !important; }
-    html.day-theme-active #today-delay-summary.today-delay-alert .summary-total-title,
-    html.day-theme-active #today-delay-summary.today-absence-alert .summary-absence-includes,
-    html.day-theme-active #today-delay-summary.today-absence-alert .summary-absence-word { color:#dc2626 !important; text-shadow:none !important; filter:none !important; }
-    html.day-theme-active #today-delay-summary.today-delay-alert .summary-total-caption { background:#fee2e2 !important; color:#b91c1c !important; border-color:#ef4444 !important; box-shadow:0 2px 10px rgba(220,38,38,.22) !important; text-shadow:none !important; }
-    html.day-theme-active #today-delay-summary.today-delay-alert .today-delay-total-value,
-    html.day-theme-active #today-delay-summary.today-absence-alert .summary-absence-count { color:#b91c1c !important; text-shadow:none !important; filter:none !important; }
 
     html.day-theme-active #locked-svg rect[fill="#0c0c12"] { fill:#d4dfed !important; }
     html.day-theme-active #locked-svg path.base-glass-pipe { opacity:0.20 !important; }
-    html.day-theme-active #locked-svg path.tag-liquid-stream { opacity:0.95 !important; stroke-width:6.2px; filter:brightness(0.92); }
-    html.day-theme-active #locked-svg path.ongoing-stream[stroke="#000000"] { stroke:#0f172a !important; }
     html.day-theme-active #subject-orbs-container .subject-node { filter:none !important; }
     html.day-theme-active #subject-orbs-container .subject-emitter { background:linear-gradient(180deg,#ffffff,#dce6f3) !important; border:1.5px solid #7b92ae !important; box-shadow:0 -2px 6px rgba(15,23,42,.12),inset 0 1px 0 #ffffff !important; }
     html.day-theme-active #subject-orbs-container .subject-emitter > div { background:#475569 !important; border-color:#334155 !important; }
@@ -1769,14 +1651,38 @@
     html.day-theme-active #subject-orbs-container .subject-topic-tags { border:1.5px solid var(--tag-border-day,var(--tag-border,#7b92ae)) !important; border-top:0 !important; background:var(--tag-bg-day,var(--tag-bg,#e8f0fa)) !important; box-shadow:0 4px 10px rgba(15,23,42,.08) !important; }
     html.day-theme-active #subject-orbs-container .subject-topic-tag-text { color:var(--tag-color-day,var(--tag-color,#0f172a)) !important; text-shadow:none !important; }
     html.day-theme-active #subject-orbs-container .subject-node > div.top-\[-5px\] { background:linear-gradient(180deg,#dce6f3,#b4c5da) !important; border:1.5px solid #64748b !important; box-shadow:0 2px 4px rgba(15,23,42,.12) !important; }
-    html.day-theme-active #subject-orbs-container .subject-node.today-delay-alert .subject-display { outline:2px solid #dc2626 !important; box-shadow:inset 0 0 12px rgba(220,38,38,.16),0 0 10px rgba(220,38,38,.25) !important; }
-    html.day-theme-active #subject-orbs-container .subject-node.today-delay-alert .subject-nameplate { border-color:#dc2626 !important; box-shadow:0 4px 12px rgba(220,38,38,.22) !important; }
     html.day-theme-active #module-shortcuts .wrap { border:1.5px solid #7b92ae !important; box-shadow:0 -2px 18px rgba(15,23,42,.12),0 6px 18px rgba(15,23,42,.1) !important; }
     html.day-theme-active #module-shortcuts .slidebar { border:1.5px solid #0891b2 !important; background:rgba(14,116,144,.16) !important; box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 0 10px rgba(8,145,178,.14) !important; }
     html.day-theme-active #module-shortcuts .wrap input[type="radio"]:checked + label .app-nav-icon { filter:none !important; }
     html.day-theme-active #today-delay-summary .summary-total-orbit { border-width:2.5px !important; border-color:#0891b2 !important; box-shadow:0 4px 14px rgba(8,145,178,.2),inset 0 0 0 3px rgba(8,145,178,.08) !important; }
     html.day-theme-active #today-delay-summary .summary-absence-orbit { border-width:2.5px !important; border-color:#c026d3 !important; box-shadow:0 4px 14px rgba(192,38,211,.18),inset 0 0 0 3px rgba(192,38,211,.08) !important; }
     html.day-theme-active #today-delay-summary .summary-total-caption { border:1.5px solid #0284c7 !important; background:#dbeafe !important; color:#0369a1 !important; box-shadow:0 2px 6px rgba(2,132,199,.14) !important; }
+    html.day-theme-active #subject-orbs-container .subject-node.delay-alert .subject-emitter { border-color:#dc2626 !important; background:linear-gradient(180deg,#fff5f5,#fecaca) !important; }
+    html.day-theme-active #subject-orbs-container .subject-node.delay-alert .subject-display { outline:2px solid #dc2626 !important; border-color:#dc2626 !important; background:linear-gradient(180deg,#fff5f5 0%,#fee2e2 100%) !important; }
+    html.day-theme-active #subject-orbs-container .subject-node.delay-alert .subject-nameplate { border-color:#dc2626 !important; background:linear-gradient(180deg,#fff5f5,#fee2e2) !important; }
+    html.day-theme-active #central-arrow.delay-alert .central-merge-hub::after { background:linear-gradient(180deg,#fff5f5,#fee2e2 54%,#fecaca) !important; }
+
+    html:not(.day-theme-active) #today-delay-summary.delay-alert .summary-total-orbit { border-color:#ef4444 !important; color:#ff5c66 !important; background:radial-gradient(circle at 35% 25%,#301319,#0d0f17 74%) !important; box-shadow:0 3px 10px rgba(0,0,0,.22),inset 0 0 0 2px rgba(239,68,68,.12) !important; }
+    html:not(.day-theme-active) #today-delay-summary.delay-alert .summary-total-orbit::before { border:1.5px dotted #ff5c66 !important; opacity:.95 !important; }
+    html:not(.day-theme-active) #today-delay-summary.delay-alert .today-delay-total-value { color:#ff7a82 !important; text-shadow:none !important; }
+    html:not(.day-theme-active) #today-delay-summary.delay-alert .summary-total-title { color:#ff6b73 !important; }
+    html:not(.day-theme-active) #today-delay-summary.delay-alert .summary-total-caption { color:#fecdd3 !important; border-color:#ef4444 !important; background:rgba(239,68,68,.20) !important; box-shadow:none !important; text-shadow:none !important; }
+    html:not(.day-theme-active) #today-delay-summary.absence-alert .summary-absence-orbit { border-color:#ef4444 !important; color:#ff5c66 !important; background:radial-gradient(circle at 35% 25%,#301319,#0d0f17 74%) !important; box-shadow:0 3px 10px rgba(0,0,0,.22),inset 0 0 0 2px rgba(239,68,68,.12) !important; }
+    html:not(.day-theme-active) #today-delay-summary.absence-alert .summary-absence-orbit::before { border:1.5px dotted #ff5c66 !important; opacity:.95 !important; }
+    html:not(.day-theme-active) #today-delay-summary.absence-alert .summary-absence-count { color:#ff7a82 !important; text-shadow:none !important; }
+    html:not(.day-theme-active) #today-delay-summary.absence-alert .summary-absence-includes,
+    html:not(.day-theme-active) #today-delay-summary.absence-alert .summary-absence-word { color:#ff6b73 !important; }
+
+    html.day-theme-active #today-delay-summary.delay-alert .summary-total-orbit { border-color:#dc2626 !important; color:#dc2626 !important; background:radial-gradient(circle at 35% 25%,#fff5f5,#ffe4e6 75%) !important; box-shadow:0 3px 10px rgba(220,38,38,.14),inset 0 0 0 2px rgba(220,38,38,.08) !important; }
+    html.day-theme-active #today-delay-summary.delay-alert .summary-total-orbit::before { border:1.5px dotted #dc2626 !important; opacity:.95 !important; }
+    html.day-theme-active #today-delay-summary.delay-alert .today-delay-total-value,
+    html.day-theme-active #today-delay-summary.delay-alert .summary-total-title { color:#dc2626 !important; text-shadow:none !important; }
+    html.day-theme-active #today-delay-summary.delay-alert .summary-total-caption { color:#b91c1c !important; border-color:#dc2626 !important; background:#fee2e2 !important; box-shadow:none !important; text-shadow:none !important; }
+    html.day-theme-active #today-delay-summary.absence-alert .summary-absence-orbit { border-color:#dc2626 !important; color:#dc2626 !important; background:radial-gradient(circle at 35% 25%,#fff5f5,#ffe4e6 75%) !important; box-shadow:0 3px 10px rgba(220,38,38,.14),inset 0 0 0 2px rgba(220,38,38,.08) !important; }
+    html.day-theme-active #today-delay-summary.absence-alert .summary-absence-orbit::before { border:1.5px dotted #dc2626 !important; opacity:.95 !important; }
+    html.day-theme-active #today-delay-summary.absence-alert .summary-absence-count,
+    html.day-theme-active #today-delay-summary.absence-alert .summary-absence-includes,
+    html.day-theme-active #today-delay-summary.absence-alert .summary-absence-word { color:#dc2626 !important; text-shadow:none !important; }
     html.day-theme-active #homepage-account-logout [data-account-symbol] { border-width:1.5px !important; border-color:#0891b2 !important; background:#ffffff !important; box-shadow:0 3px 10px rgba(15,23,42,.14) !important; }
     html.day-theme-active #homepage-account-logout [data-account-name] { color:#0b1628 !important; font-weight:800 !important; }
 
@@ -2123,7 +2029,6 @@
     html:not(.day-theme-active) #promotion-lock-screen, html:not(.day-theme-active) #analytics-dashboard, html:not(.day-theme-active) #gdocs-modal, html:not(.day-theme-active) #pdf-native-modal, html:not(.day-theme-active) #name-prompt-modal, html:not(.day-theme-active) #hw-media-fullview { background-color:#070b12 !important; }
     #promotion-lock-screen, #analytics-dashboard, #gdocs-modal, #name-prompt-modal, #history-menu-popup, #hw-yt-variant-picker, #homework-youtube-player-modal, #welcome-toast, #subject-overview-popup * { -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
     html:not(.day-theme-active) #download-modal { background-color:rgba(5,8,14,.92) !important; }
-    html.theme-snap :where(body, body *):not(.theme-switch):not(.theme-switch *) { transition-duration:0s !important; transition-delay:0s !important; }
     @media (prefers-reduced-motion:reduce) {
         .theme-switch,
         .theme-switch *,
@@ -8700,7 +8605,7 @@ window.recoverInterruptedNotesSession = function() {
                         .content-pane-scroll::-webkit-scrollbar { display: none; }
                         
                         /* Compact, subject-colored status tiles. */
-                         .bento-widget { order:0;appearance:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;position:relative;display:flex;align-items:center;gap:8px;width:100%;min-width:0;min-height:48px;box-sizing:border-box;padding:6px;text-align:left;border:1px solid var(--ui-border);border-left:3px solid var(--bento-accent);border-radius:12px;background:linear-gradient(145deg,var(--ui-surface-raised),var(--ui-surface));box-shadow:0 3px 9px rgba(2,8,20,.18),var(--ui-inset);transition:background-color .14s ease,border-color .14s ease,box-shadow .14s ease,transform .12s ease; }
+                         .bento-widget { order:0;appearance:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;position:relative;display:flex;align-items:center;gap:8px;width:100%;min-width:0;min-height:48px;box-sizing:border-box;padding:6px;text-align:left;border:1px solid var(--ui-border);border-left:3px solid var(--bento-accent);border-radius:12px;background:linear-gradient(145deg,var(--ui-surface-raised),var(--ui-surface));box-shadow:0 3px 9px rgba(2,8,20,.18),var(--ui-inset);transition:transform .12s ease; }
  .bento-widget-empty { order:10;opacity:.48;filter:grayscale(.6); }
  .bento-widget:not(.bento-widget-empty):active { transform:scale(.985); }
  .bento-count-tile { display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;box-sizing:border-box;border:1px solid var(--ui-border);border-radius:9px;background:var(--ui-surface-soft);color:var(--bento-accent);font-size:13px;font-weight:900;line-height:1; }
@@ -11642,9 +11547,20 @@ function renderMonths(year) {
                 .filter(group => group.hasAttribute('data-pipe-key'))
                 .map(group => [group.getAttribute('data-pipe-key'), group]));
             const activePipeKeys = new Set();
-            const todaySummary = document.getElementById('today-delay-summary');
-            if (todaySummary) todaySummary.classList.remove('today-delay-alert', 'today-absence-alert');
-            centralArrow.classList.remove('today-delay-alert');
+            const todayEntries = (() => {
+                if (typeof groupedByDate === 'undefined') return [];
+                const sysDate = new Date();
+                const mNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+                const todayGroup = Object.entries(groupedByDate).find(([dateKey]) => {
+                    const [entryDay, entryMonth, entryYear] = String(dateKey).trim().split(/\s+/);
+                    return Number(entryDay) === sysDate.getDate() &&
+                        String(entryMonth || '').toLowerCase() === mNames[sysDate.getMonth()].toLowerCase() &&
+                        Number(entryYear) === sysDate.getFullYear();
+                });
+                return Array.isArray(todayGroup?.[1]?.entries) ? todayGroup[1].entries : [];
+            })();
+            let anyTodayDelay = false;
+            let anyTodayAbsence = false;
             
             // EXACT Target Coordinates calculation
             const containerRect = container.getBoundingClientRect();
@@ -11686,56 +11602,17 @@ function renderMonths(year) {
 
                 const pipeKey = resolvedOrbSubject.key || subjCheckName.toLowerCase();
                 activePipeKeys.add(pipeKey);
-                let hasTag = tagCapsule !== null;
-                let isOngoing = false;
-                
-                // Compare date parts instead of date-key strings, so "07 November" matches "7 November".
-                let hasTodayDelay = false;
-                let hasTodayAbsence = false;
-                if (typeof groupedByDate !== 'undefined') {
-                    const sysDate = new Date();
-                    const mNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-                    const todayGroup = Object.entries(groupedByDate).find(([dateKey]) => {
-                        const [entryDay, entryMonth, entryYear] = String(dateKey).trim().split(/\s+/);
-                        return Number(entryDay) === sysDate.getDate() &&
-                            String(entryMonth || '').toLowerCase() === mNames[sysDate.getMonth()].toLowerCase() &&
-                            Number(entryYear) === sysDate.getFullYear();
-                    });
-
-                    if (todayGroup && Array.isArray(todayGroup[1].entries)) {
-                        const targetKey = window.resolveSubject(subjCheckName).key;
-                        const matchingTodayDelays = todayGroup[1].entries.filter(e =>
-                            window.resolveSubject(e.subject).key === targetKey && Number(e.days) > 0
-                        );
-                        hasTodayDelay = matchingTodayDelays.length > 0;
-                        hasTodayAbsence = matchingTodayDelays.some(e => {
-                            const classHeld = String(e.classHeld || '').trim().toLowerCase();
-                            return classHeld === '' || classHeld === 'off';
-                        });
-                    }
-                }
-
-                // Today's delay highlights the pipe, merge core, and total gauge. Absence words alert only for classHeld blank/off.
-                orb.classList.toggle('today-delay-alert', hasTodayDelay);
-                if (hasTodayDelay) {
-                    centralArrow.classList.add('today-delay-alert');
-                    if (todaySummary) todaySummary.classList.add('today-delay-alert');
-                }
-                if (hasTodayAbsence && todaySummary) todaySummary.classList.add('today-absence-alert');
-                
-                // Check Ongoing status strictly within the current orb's scope
-                let scopeHTML = orb.innerHTML;
-                if (wrapper.id !== 'subject-orbs-container') {
-                    scopeHTML += wrapper.innerHTML;
-                }
-                
-                if (orb.dataset.ongoing === 'true' ||
-                    scopeHTML.includes('animate-[spin_10s_linear_infinite]') || 
-                    scopeHTML.includes('fa-satellite-dish') ||
-                    scopeHTML.includes('Days<br>Active') ||
-                    scopeHTML.includes('liquid-flow')) {
-                    isOngoing = true;
-                }
+                const matchingTodayDelays = todayEntries.filter(e =>
+                    window.resolveSubject(e.subject).key === pipeKey && Number(e.days) > 0
+                );
+                const hasTodayDelay = matchingTodayDelays.length > 0;
+                const hasTodayAbsence = matchingTodayDelays.some(e => {
+                    const classHeld = String(e.classHeld || '').trim().toLowerCase();
+                    return classHeld === '' || classHeld === 'off';
+                });
+                if (hasTodayDelay) anyTodayDelay = true;
+                if (hasTodayAbsence) anyTodayAbsence = true;
+                orb.classList.toggle('delay-alert', hasTodayDelay);
 
                 // 🚀 NAYA FIX: Perfect Pipe Mechanism (Top locked, bottom fixed)
                 const exitY = startY - 12; 
@@ -11744,7 +11621,7 @@ function renderMonths(year) {
                 
                 const d = `M ${startX} ${startY+2} L ${startX} ${exitY} C ${startX} ${exitY - bottomCurve}, ${targetX} ${targetY + topCurve}, ${targetX} ${targetY}`;
                 const positionSignature = [startX, startY, targetX, targetY].map(value => (Math.round(value * 2) / 2).toFixed(1)).join(',');
-                const pipeSignature = [positionSignature, subjColor, hasTag, isOngoing, hasTodayDelay].join('|');
+                const pipeSignature = [positionSignature, subjColor, hasTodayDelay].join('|');
                 let g = existingPipeGroups.get(pipeKey);
                 let insertBefore = null;
                 if (g && g.getAttribute('data-pipe-signature') === pipeSignature) return;
@@ -11756,62 +11633,31 @@ function renderMonths(year) {
                 g.setAttribute('data-pipe-key', pipeKey);
                 g.setAttribute('data-pipe-signature', pipeSignature);
                 
-                // ==========================================
-                // LAYER 0 (NEW): TODAY'S DELAY ALERT BOUNDARY
-                // ==========================================
                 if (hasTodayDelay) {
-                    const alertOuter = document.createElementNS("http://www.w3.org/2000/svg", "path");
-                    alertOuter.setAttribute('d', d);
-                    alertOuter.setAttribute('stroke', '#ff0000');
-                    alertOuter.setAttribute('stroke-width', '12.5'); // Moti boundary pipe ke bahar se glow karegi
-                    alertOuter.classList.add('delay-shell-stream');
-                    g.appendChild(alertOuter);
+                    const delayOutline = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                    delayOutline.setAttribute('d', d);
+                    delayOutline.setAttribute('stroke-width', '9.5');
+                    delayOutline.classList.add('pipe-delay-outline');
+                    g.appendChild(delayOutline);
+
+                    const delayMask = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                    delayMask.setAttribute('d', d);
+                    delayMask.setAttribute('stroke-width', '7.1');
+                    delayMask.classList.add('pipe-delay-mask');
+                    g.appendChild(delayMask);
                 }
 
                 // ==========================================
-                // LAYER 1: BASE HOLLOW TRANSPARENT PIPE (Humesha dikhegi)
+                // BASE HOLLOW TRANSPARENT PIPE (Exact 9.5px outer footprint)
                 // ==========================================
                 const pipeOuter = document.createElementNS("http://www.w3.org/2000/svg", "path");
                 pipeOuter.setAttribute('d', d);
                 pipeOuter.setAttribute('stroke', subjColor);
-                pipeOuter.setAttribute('stroke-width', '9.5'); 
-                pipeOuter.setAttribute('opacity', '0.30'); 
+                pipeOuter.setAttribute('stroke-width', hasTodayDelay ? '7.1' : '9.5'); 
+                pipeOuter.setAttribute('opacity', hasTodayDelay ? '0.34' : '0.30'); 
                 pipeOuter.classList.add('base-glass-pipe');
+                if (hasTodayDelay) pipeOuter.classList.add('is-delay-fill');
                 g.appendChild(pipeOuter);
-
-                // ==========================================
-                // LAYER 2: TAG LIQUID FLOW (Badi Width - 4.5px)
-                // ==========================================
-                if (hasTag) {
-                    const liquidPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
-                    liquidPath.setAttribute('d', d);
-                    liquidPath.setAttribute('stroke', subjColor);
-                    liquidPath.setAttribute('stroke-width', '5.5'); 
-                    liquidPath.setAttribute('opacity', '0.85'); 
-                    liquidPath.classList.add('tag-liquid-stream');
-                    g.appendChild(liquidPath);
-                }
-
-                // ==========================================
-                // LAYER 3: ONGOING "--- • --- •" (Black Outline + White Core)
-                // ==========================================
-                if (isOngoing) {
-                    // Kaali Moti Outline (Taaki bright liquid pe mix na ho)
-                    const shadowStream = document.createElementNS("http://www.w3.org/2000/svg", "path");
-                    shadowStream.setAttribute('d', d);
-                    shadowStream.setAttribute('stroke', '#000000'); 
-                    shadowStream.setAttribute('stroke-width', '2.5'); 
-                    shadowStream.classList.add('ongoing-stream');
-                    g.appendChild(shadowStream);
-
-                    // Safed Patli Core (Kaale ke theek upar)
-                    const coreStream = document.createElementNS("http://www.w3.org/2000/svg", "path");
-                    coreStream.setAttribute('d', d);
-                    coreStream.setAttribute('stroke', '#ffffff'); 
-                    coreStream.setAttribute('stroke-width', '2.5'); 
-                    coreStream.classList.add('ongoing-stream');
-                    g.appendChild(coreStream);
-                }
                 
                 // ==========================================
                 // HARDWARE: "TAP WATER" NOZZLE JOINT (Locked & Visible)
@@ -11827,7 +11673,7 @@ function renderMonths(year) {
                 nozzleBase.setAttribute('height', 5);
                 nozzleBase.setAttribute('rx', 2);
                 nozzleBase.setAttribute('fill', '#0c0c12');
-                nozzleBase.setAttribute('stroke', subjColor);
+                nozzleBase.setAttribute('stroke', hasTodayDelay ? '#ef4444' : subjColor);
                 nozzleBase.setAttribute('stroke-width', '1.5');
                 nozzleGroup.appendChild(nozzleBase);
 
@@ -11871,6 +11717,12 @@ function renderMonths(year) {
             existingPipeGroups.forEach((group, key) => {
                 if (!activePipeKeys.has(key)) group.remove();
             });
+            const todaySummary = document.getElementById('today-delay-summary');
+            if (todaySummary) {
+                todaySummary.classList.toggle('delay-alert', anyTodayDelay);
+                todaySummary.classList.toggle('absence-alert', anyTodayAbsence);
+            }
+            centralArrow.classList.toggle('delay-alert', anyTodayDelay);
         }
 
         // ==========================================
@@ -12841,11 +12693,11 @@ function renderMonths(year) {
                     { opacity: curMorph },
                     { opacity: target }
                 ], morphDur, 'ease');
-                return circleDur;
+                return { commitDelayMs: Math.round(Math.max(circleDur * 0.78, morphDur * 0.48)), morphDur };
             };
 
-            let themeSnapTimer = 0;
-            let themeSnapRaf = 0;
+            let themeCommitTimer = 0;
+            let themePostTimer = 0;
             const applyPageTheme = (animate = false, sourceToggle = nightToggle, snapTransitions = true) => {
                 const isNight = Boolean(sourceToggle?.checked);
                 const isDay = !isNight;
@@ -12855,42 +12707,58 @@ function renderMonths(year) {
                     if (toggle !== sourceToggle && toggle.checked !== isNight) toggle.checked = isNight;
                 });
 
-                if (snapTransitions && switchEl) {
-                    animateThemeSwitchVisual(switchEl, isNight);
+                if (themeCommitTimer) {
+                    clearTimeout(themeCommitTimer);
+                    themeCommitTimer = 0;
+                }
+                if (themePostTimer) {
+                    clearTimeout(themePostTimer);
+                    themePostTimer = 0;
                 }
 
-                if (snapTransitions) {
-                    if (themeSnapRaf) {
-                        cancelAnimationFrame(themeSnapRaf);
-                        themeSnapRaf = 0;
+                if (isNight) window.syncDaySwitchBirds?.(false);
+                const animMeta = (animate && snapTransitions && switchEl)
+                    ? animateThemeSwitchVisual(switchEl, isNight)
+                    : null;
+
+                const finishThemeSideEffects = (immediate = false) => {
+                    const saveAndSpawn = () => {
+                        try {
+                            localStorage.setItem(colorModeKey, isDay ? 'day' : 'night');
+                        } catch (_) {}
+                        if (isDay) window.syncDaySwitchBirds?.(true);
+                    };
+                    if (immediate) {
+                        saveAndSpawn();
+                    } else {
+                        const tailDelay = animMeta ? Math.max(80, animMeta.morphDur - animMeta.commitDelayMs + 40) : 80;
+                        themePostTimer = window.setTimeout(() => {
+                            themePostTimer = 0;
+                            saveAndSpawn();
+                        }, tailDelay);
                     }
-                    if (themeSnapTimer) {
-                        clearTimeout(themeSnapTimer);
-                        themeSnapTimer = 0;
+                };
+
+                const commitTheme = (immediateSideEffects = false) => {
+                    themeRoot.classList.toggle('day-theme-active', isDay);
+                    themeRoot.dataset.colorMode = isDay ? 'day' : 'night';
+                    if (document.getElementById('summary-read-modal')) {
+                        requestAnimationFrame(() => window.syncSummaryReadTheme?.());
                     }
-                    themeRoot.classList.add('theme-snap');
-                }
+                    if (themePrefs.colorFilter && themePrefs.colorFilter !== 'none') {
+                        window.syncThemeVisualAdjustments?.(isDay);
+                    }
+                    finishThemeSideEffects(immediateSideEffects);
+                };
 
-                themeRoot.classList.toggle('day-theme-active', isDay);
-                themeRoot.dataset.colorMode = isDay ? 'day' : 'night';
-                if (document.getElementById('summary-read-modal')) {
-                    requestAnimationFrame(() => window.syncSummaryReadTheme?.());
-                }
-
-                try {
-                    localStorage.setItem(colorModeKey, isDay ? 'day' : 'night');
-                } catch (_) {}
-                window.syncDaySwitchBirds?.(isDay);
-                window.syncThemeVisualAdjustments?.(isDay);
-
-                if (snapTransitions) {
-                    themeSnapRaf = requestAnimationFrame(() => {
-                        themeSnapRaf = 0;
-                        themeSnapTimer = window.setTimeout(() => {
-                            themeSnapTimer = 0;
-                            themeRoot.classList.remove('theme-snap');
-                        }, 32);
-                    });
+                if (!animMeta || animMeta.commitDelayMs <= 0) {
+                    commitTheme(true);
+                } else {
+                    // Commit page theme ~480ms into the slide (after launch settles, before unnecessary 1s wait) with 1 single style pass
+                    themeCommitTimer = window.setTimeout(() => {
+                        themeCommitTimer = 0;
+                        requestAnimationFrame(() => commitTheme(false));
+                    }, animMeta.commitDelayMs);
                 }
             };
 
@@ -13303,13 +13171,15 @@ function renderMonths(year) {
             const syncThemeVisualAdjustments = (isDay = themeRoot.classList.contains('day-theme-active')) => {
                 syncBrightnessOverlayOnly(themePrefs.brightness, true);
                 const filterId = themePrefs.colorFilter || 'none';
+                const hasCustomFilter = Boolean(filterId && filterId !== 'none');
+                const hasBrightness = Math.abs(normalizeBrightnessVal(themePrefs.brightness) - 100) >= 0.005;
 
-                const cEl = ensureGlobalOverlay('tracker-color-filter-overlay');
+                const cEl = hasCustomFilter ? ensureGlobalOverlay('tracker-color-filter-overlay') : document.getElementById('tracker-color-filter-overlay');
                 if (cEl) {
                     cEl.style.backdropFilter = 'none';
                     cEl.style.webkitBackdropFilter = 'none';
                     cEl.style.mixBlendMode = 'normal';
-                    if (!filterId || filterId === 'none') {
+                    if (!hasCustomFilter) {
                         cEl.style.display = 'none';
                         cEl.style.background = 'none';
                     } else if (filterId === 'warm') {
@@ -13334,7 +13204,7 @@ function renderMonths(year) {
                         cEl.style.display = 'block';
                     }
                 }
-                scheduleVideoCutout();
+                if (hasCustomFilter || hasBrightness) scheduleVideoCutout();
             };
             window.syncThemeVisualAdjustments = syncThemeVisualAdjustments;
 
