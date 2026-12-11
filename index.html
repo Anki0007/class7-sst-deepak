@@ -2061,68 +2061,6 @@
         .theme-switch *::before,
         .theme-switch *::after { -webkit-transition-duration:.01ms !important; transition-duration:.01ms !important; }
     }
-    /* Lightweight GPU-composited jump-to-top buttons (no Tailwind class mutations or transition-all stalls during scroll) */
-    .tracker-back-top {
-        opacity:0;
-        pointer-events:none;
-        transform:translate3d(0,0,0) scale(.94);
-        transition:opacity .16s ease-out,transform .16s ease-out;
-        will-change:opacity,transform;
-        contain:layout style;
-        backface-visibility:hidden;
-    }
-    .tracker-back-top[data-visible="true"] {
-        opacity:1;
-        pointer-events:auto;
-        transform:translate3d(0,0,0) scale(1);
-    }
-    .tracker-back-top--pdf {
-        transform:translate3d(0,-50%,0) scale(.94);
-    }
-    .tracker-back-top--pdf[data-visible="true"] {
-        transform:translate3d(0,-50%,0) scale(1);
-    }
-    .tracker-back-top svg,
-    .tracker-back-top circle {
-        transition:none !important;
-    }
-    /* Native app style double-back exit pill */
-    #app-back-exit-toast {
-        position:fixed;
-        left:50%;
-        bottom:calc(74px + env(safe-area-inset-bottom));
-        z-index:2147483500;
-        padding:8px 16px;
-        border-radius:999px;
-        border:1px solid rgba(103,232,249,.35);
-        background:rgba(12,18,28,.96);
-        color:#f1f5f9;
-        font-size:11.5px;
-        font-weight:800;
-        letter-spacing:.02em;
-        white-space:nowrap;
-        box-shadow:0 8px 24px rgba(0,0,0,.45);
-        pointer-events:none;
-        opacity:0;
-        transform:translate3d(-50%,10px,0);
-        transition:opacity .16s ease-out,transform .16s ease-out;
-        will-change:opacity,transform;
-        contain:layout style;
-    }
-    #app-back-exit-toast[data-open="true"] {
-        opacity:1;
-        transform:translate3d(-50%,0,0);
-    }
-    html.day-theme-active #app-back-exit-toast {
-        background:#ffffff;
-        color:#0f172a;
-        border-color:#94a3b8;
-        box-shadow:0 8px 22px rgba(15,23,42,.18);
-    }
-    @media (prefers-reduced-motion:reduce) {
-        .tracker-back-top,
-        #app-back-exit-toast { transition:none !important; }
-    }
 </style>
 </head>
 <body class="antialiased min-h-screen pb-0 relative app-screen-home">
@@ -2224,7 +2162,7 @@
                     <div class="timeline-line" aria-hidden="true"></div>
                     <!-- Dynamic grouped timeline items will go here -->
                 </div>
-                <button id="timeline-back-top" type="button" aria-label="Back to top" aria-hidden="true" tabindex="-1" title="Back to top" class="tracker-back-top absolute right-3 bottom-3 z-30 grid h-[54px] w-[54px] place-items-center rounded-full bg-[#0a0a0f]/95 text-cyan-200" style="box-shadow:0 4px 12px rgba(34,211,238,.12);right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));">
+                <button id="timeline-back-top" type="button" aria-label="Back to top" title="Back to top" class="absolute right-3 bottom-3 z-30 grid h-[54px] w-[54px] place-items-center rounded-full bg-[#0a0a0f]/95 text-cyan-200 opacity-0 pointer-events-none scale-95 transition-all duration-200" style="box-shadow:0 4px 12px rgba(34,211,238,.12);right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));">
                     <svg class="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="22" fill="none" stroke="rgba(103,232,249,.18)" stroke-width="2.5"></circle><circle id="timeline-scroll-ring" cx="26" cy="26" r="22" fill="none" stroke="#22d3ee" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="138.23" stroke-dashoffset="138.23"></circle></svg>
                     <i class="fa-solid fa-arrow-up text-[16px] relative z-10"></i>
                 </button>
@@ -2749,7 +2687,7 @@
                 <span class="w-px h-5 bg-cyan-500/25"></span>
                 <button id="btn-pdf-rotate-right" type="button" disabled title="Rotate page right" aria-label="Rotate page right" class="-my-1 flex h-11 w-11 items-center justify-center text-cyan-200" style="font-size:14px;opacity:.68"><span class="flex h-7 w-7 items-center justify-center rounded-md border border-cyan-300/55 bg-cyan-400/15"><i class="fa-solid fa-rotate-right"></i></span></button>
             </div>
-            <button id="pdf-back-top" type="button" aria-label="Back to top of PDF" aria-hidden="true" tabindex="-1" title="Back to top" class="tracker-back-top tracker-back-top--pdf absolute right-1 top-1/2 z-30 grid h-10 w-10 place-items-center rounded-full border border-cyan-400/35 bg-[#0a0a0f] text-cyan-200" style="z-index:35;box-shadow:0 2px 8px rgba(34,211,238,.1);">
+            <button id="pdf-back-top" type="button" aria-label="Back to top of PDF" title="Back to top" class="absolute right-1 top-1/2 z-30 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-cyan-400/35 bg-[#0a0a0f] text-cyan-200 opacity-0 pointer-events-none transition-opacity duration-150" style="z-index:35;box-shadow:0 2px 8px rgba(34,211,238,.1);">
                 <svg class="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="22" fill="none" stroke="rgba(103,232,249,.18)" stroke-width="2.5"></circle><circle id="pdf-scroll-ring" cx="26" cy="26" r="22" fill="none" stroke="#22d3ee" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="138.23" stroke-dashoffset="138.23"></circle></svg>
                 <i class="fa-solid fa-arrow-up text-[14px] relative z-10"></i>
             </button>
@@ -2829,246 +2767,6 @@
         };
         const pdfInitialLoader = document.getElementById('pdf-loader');
         if (pdfInitialLoader) pdfInitialLoader.innerHTML = window.studyLoaderMarkup('Preparing PDF…', 'cyan', 'pdf-loader-text');
-
-        // Shared jump-to-top visual updater: zero classList mutations (avoids Tailwind CDN JIT stalls on scroll).
-        window.syncBackTopVisual = function(button, ring, scrollTarget, allowShow = true) {
-            if (!button || !button.isConnected || !scrollTarget) return;
-            const top = scrollTarget.scrollTop;
-            const show = Boolean(allowShow) && top > 100;
-            const prevShow = button.dataset.visible === 'true';
-            if (show !== prevShow || !button.hasAttribute('data-visible')) {
-                button.dataset.visible = show ? 'true' : 'false';
-                button.setAttribute('aria-hidden', show ? 'false' : 'true');
-                button.tabIndex = show ? 0 : -1;
-            }
-            if (!ring || !show) return;
-            const maxScroll = Math.max(0, scrollTarget.scrollHeight - scrollTarget.clientHeight);
-            const progress = maxScroll > 0 ? Math.max(0, Math.min(1, top / maxScroll)) : 0;
-            const nextOffset = (138.23 * (1 - progress)).toFixed(1);
-            if (ring._lastDashOffset !== nextOffset) {
-                ring._lastDashOffset = nextOffset;
-                ring.style.strokeDashoffset = nextOffset;
-            }
-        };
-
-        // Lightweight native-app Back button controller (Android/mobile History API stack + double-back exit).
-        window.AppBackNav = (() => {
-            if (typeof history === 'undefined' || typeof history.pushState !== 'function') {
-                return { sync() {}, onScreenChange() {} };
-            }
-            const STATE_KEY = '__trackerAppNav';
-            let screenHistory = ['home'];
-            let hasHomeGuard = false;
-            let isHandlingPop = false;
-            let syncQueued = false;
-            let pendingGoTarget = null;
-            let exitArmedUntil = 0;
-            let exitToastTimer = 0;
-            let exitToastEl = null;
-
-            const hasActivation = () => !navigator.userActivation || navigator.userActivation.hasBeenActive;
-            const currentDepth = () => {
-                const st = history.state;
-                return st && st[STATE_KEY] && Number.isFinite(st.depth) ? Math.max(0, st.depth) : 0;
-            };
-            const getCurrentScreen = () => {
-                const cls = document.body?.classList;
-                if (!cls) return 'home';
-                if (cls.contains('app-screen-delays')) return 'delays';
-                if (cls.contains('app-screen-summary')) return 'summary';
-                if (cls.contains('app-screen-calendar')) return 'calendar';
-                return 'home';
-            };
-            const isVisibleOverlay = (el, requireOpacity = true) => {
-                if (!el || !el.isConnected || el.classList.contains('hidden')) return false;
-                if (requireOpacity && (el.classList.contains('opacity-0') || el.classList.contains('pointer-events-none'))) return false;
-                if (el.style.pointerEvents === 'none') return false;
-                return true;
-            };
-
-            // Ordered top-to-bottom priority of dismissible overlays/subviews.
-            const LAYER_DEFS = [
-                { key: 'loc-picker', get: () => document.getElementById('tracker-location-picker'), close: el => el.querySelector('[data-tlp-close]')?.click() },
-                { key: 'theme-menu', get: () => document.getElementById('theme-switcher-menu'), close: el => el.querySelector('[data-tsm-close]')?.click() },
-                { key: 'pdf-pwd', get: () => isVisibleOverlay(document.getElementById('pdf-password-dialog'), false), close: () => document.getElementById('pdf-password-cancel')?.click() },
-                { key: 'dl-v2', get: () => document.getElementById('dl-v2-browser-stage'), close: el => el.querySelector('[aria-label="Close browser download page"]')?.click() },
-                { key: 'yt-player', get: () => document.getElementById('homework-youtube-player-modal'), close: () => window.closeHomeworkYouTubePlayer?.() },
-                { key: 'media-full', get: () => document.getElementById('hw-media-fullview'), close: el => el.querySelector('[data-fv-close]')?.click() },
-                { key: 'yt-picker', get: () => document.getElementById('hw-yt-variant-picker'), close: el => el.querySelector('[data-close-picker]')?.click() },
-                { key: 'hw-notice', get: () => document.getElementById('tracker-homework-notice'), close: () => window.closeHomeworkNotice?.() },
-                { key: 'hw-warn', get: () => document.getElementById('hw-warn-modal'), close: el => { el.remove(); window.SceneActivity?.refresh?.(); } },
-                { key: 'stu-events', get: () => document.getElementById('student-events-modal'), close: el => (el.querySelector('[data-history-back]') || el.querySelector('[data-close-events]'))?.click() },
-                { key: 'hist-menu', get: () => document.getElementById('history-menu-popup'), close: () => window.closeHistoryMenu?.() },
-                { key: 'summary-read', get: () => document.getElementById('summary-read-modal'), close: () => window.closeSummaryReadPopup?.() },
-                { key: 'gdocs', get: () => isVisibleOverlay(document.getElementById('gdocs-modal'), true), close: () => window.closeGDocsModal?.() },
-                { key: 'pdf', get: () => isVisibleOverlay(document.getElementById('pdf-native-modal'), true), close: () => window.closePdfNativeModal?.() },
-                { key: 'download', get: () => isVisibleOverlay(document.getElementById('download-modal'), true), close: () => window.closeDownloadModal?.() },
-                { key: 'chap-info', get: () => document.getElementById('chapter-info-popup'), close: () => window.closeChapterInfoPopup?.() },
-                { key: 'date-detail', get: () => isVisibleOverlay(document.getElementById('date-detail-popup'), true), close: () => document.getElementById('close-popup')?.click() },
-                { key: 'og-logs', get: () => document.querySelector('#subject-overview-popup .active-pane .og-logs-sticky-header'), close: el => el.querySelector('[onclick*="toggleOgLogs"]')?.click() },
-                { key: 'subject', get: () => { const el = document.getElementById('subject-overview-popup'); return el && el.isConnected && el.style.pointerEvents !== 'none' ? el : null; }, close: () => window.closePopup?.() },
-                { key: 'analytics', get: () => isVisibleOverlay(document.getElementById('analytics-dashboard'), true), close: () => document.getElementById('close-analytics')?.click() },
-                { key: 'promo-lock', get: () => isVisibleOverlay(document.getElementById('promotion-lock-screen'), true), close: () => document.getElementById('btn-see-delayed')?.click() },
-                { key: 'stu-hist', get: () => isVisibleOverlay(document.getElementById('student-history-modal'), false), close: () => { document.getElementById('student-history-modal')?.classList.add('hidden'); window.SceneActivity?.refresh?.(); } }
-            ];
-
-            const getTopLayer = () => {
-                for (let i = 0; i < LAYER_DEFS.length; i++) {
-                    const hit = LAYER_DEFS[i].get();
-                    if (hit) return { key: LAYER_DEFS[i].key, close: () => LAYER_DEFS[i].close(hit) };
-                }
-                return null;
-            };
-
-            const countOpenLayers = () => {
-                let count = 0;
-                for (let i = 0; i < LAYER_DEFS.length; i++) {
-                    if (LAYER_DEFS[i].get()) count++;
-                }
-                return count;
-            };
-
-            const getDesiredDepth = () => {
-                const openCount = countOpenLayers();
-                const screenCount = Math.max(0, screenHistory.length - 1);
-                return openCount + screenCount;
-            };
-
-            const computeTargetDepth = (desired) => {
-                if (desired === 0) hasHomeGuard = true;
-                return (hasHomeGuard ? 1 : 0) + desired;
-            };
-
-            const hideExitToast = () => {
-                exitArmedUntil = 0;
-                if (exitToastTimer) { clearTimeout(exitToastTimer); exitToastTimer = 0; }
-                if (exitToastEl) exitToastEl.dataset.open = 'false';
-            };
-
-            const showExitToast = () => {
-                if (!document.body) return;
-                if (!exitToastEl || !exitToastEl.isConnected) {
-                    exitToastEl = document.createElement('div');
-                    exitToastEl.id = 'app-back-exit-toast';
-                    exitToastEl.setAttribute('role', 'status');
-                    exitToastEl.setAttribute('aria-live', 'polite');
-                    exitToastEl.textContent = 'Press back again to exit';
-                    document.body.appendChild(exitToastEl);
-                }
-                exitToastEl.dataset.open = 'true';
-                exitArmedUntil = Date.now() + 2100;
-                if (exitToastTimer) clearTimeout(exitToastTimer);
-                exitToastTimer = window.setTimeout(hideExitToast, 2100);
-            };
-
-            const ensureBaseTagged = () => {
-                const st = history.state;
-                if (!st || !st[STATE_KEY]) {
-                    try { history.replaceState({ ...(st && typeof st === 'object' ? st : {}), [STATE_KEY]: true, depth: 0 }, ''); } catch (_) {}
-                }
-            };
-            ensureBaseTagged();
-
-            const sync = () => {
-                syncQueued = false;
-                if (isHandlingPop || !hasActivation()) return;
-                ensureBaseTagged();
-                const cur = currentDepth();
-                const desired = getDesiredDepth();
-                if (desired > 0) hideExitToast();
-                if (cur === 0 && desired === 0) hasHomeGuard = true;
-                // Keep at least depth 1 (home-guard) once user has interacted so Back shows exit confirmation.
-                const target = computeTargetDepth(desired);
-                if (pendingGoTarget !== null && pendingGoTarget !== target) pendingGoTarget = null;
-                if (target > cur) {
-                    try { history.pushState({ [STATE_KEY]: true, depth: target }, ''); } catch (_) {}
-                } else if (target < cur) {
-                    pendingGoTarget = target;
-                    try { history.go(-(cur - target)); } catch (_) { pendingGoTarget = null; }
-                }
-            };
-
-            const scheduleSync = () => {
-                if (isHandlingPop || syncQueued || !hasActivation()) return;
-                syncQueued = true;
-                Promise.resolve().then(sync);
-            };
-
-            const onScreenChange = (screen, opts = {}) => {
-                if (opts && opts.fromBack) return;
-                const active = ['home', 'delays', 'summary', 'calendar'].includes(screen) ? screen : 'home';
-                if (active === 'home') {
-                    screenHistory = ['home'];
-                } else if (screenHistory[screenHistory.length - 1] !== active) {
-                    screenHistory.push(active);
-                    if (screenHistory.length > 8) screenHistory = ['home', ...screenHistory.slice(-7)];
-                }
-                sync();
-            };
-
-            window.addEventListener('popstate', () => {
-                const landed = currentDepth();
-                if (pendingGoTarget !== null && landed === pendingGoTarget) {
-                    pendingGoTarget = null;
-                    return;
-                }
-                pendingGoTarget = null;
-
-                isHandlingPop = true;
-                try {
-                    const top = getTopLayer();
-                    if (top) {
-                        hideExitToast();
-                        top.close();
-                        const desired = getDesiredDepth();
-                        if (desired === 0 && landed === 0) hasHomeGuard = true;
-                        const needed = (hasHomeGuard ? 1 : 0) + desired;
-                        if (needed > landed) {
-                            try { history.pushState({ [STATE_KEY]: true, depth: needed }, ''); } catch (_) {}
-                        }
-                        return;
-                    }
-
-                    const curScreen = getCurrentScreen();
-                    if (screenHistory.length > 1 || curScreen !== 'home') {
-                        hideExitToast();
-                        if (screenHistory.length > 1) screenHistory.pop();
-                        const prev = screenHistory[screenHistory.length - 1] || 'home';
-                        window.setIndexAppScreen?.(prev, { fromBack: true });
-                        const desired = getDesiredDepth();
-                        if (prev === 'home' && desired === 0 && landed === 0) hasHomeGuard = true;
-                        const needed = (hasHomeGuard ? 1 : 0) + desired;
-                        if (needed > landed) {
-                            try { history.pushState({ [STATE_KEY]: true, depth: needed }, ''); } catch (_) {}
-                        }
-                        return;
-                    }
-
-                    // At Home root with no overlays open: double-back within 2.1s exits cleanly.
-                    if (Date.now() < exitArmedUntil) {
-                        hideExitToast();
-                        hasHomeGuard = false;
-                        try { history.back(); } catch (_) {}
-                        return;
-                    }
-                    hasHomeGuard = true;
-                    showExitToast();
-                    try { history.pushState({ [STATE_KEY]: true, depth: 1 }, ''); } catch (_) {}
-                } finally {
-                    isHandlingPop = false;
-                }
-            });
-
-            ['touchend', 'pointerup', 'click', 'keydown'].forEach(evt => {
-                document.addEventListener(evt, scheduleSync, { capture: true, passive: true });
-            });
-            window.addEventListener('pageshow', () => {
-                hideExitToast();
-                ensureBaseTagged();
-            }, { passive: true });
-
-            return { sync, scheduleSync, onScreenChange };
-        })();
     </script>
 
     <!-- PDF.js is loaded only when a document is opened. -->
@@ -4084,7 +3782,6 @@
                     syncVisibleTimeouts();
                     window.syncDaySwitchBirds?.(!document.hidden && document.documentElement.classList.contains('day-theme-active'));
                     window.syncDelayAbsentFlipTicker?.();
-                    window.AppBackNav?.sync?.();
                 };
 
                 const scheduleRefresh = () => {
@@ -4736,11 +4433,15 @@ window.openGDocsModal = async function(title, size, srcUrl, drivePdfUrl, subject
                         
                         #native-notes-content::-webkit-scrollbar { display: none !important; }
                         
-                        /* NAYA FIX: Low-end friendly scroll without hoarding massive GPU layers */
+                        /* NAYA FIX: GPU Acceleration added for Lag-Free Butter Scrolling */
                         #native-notes-content { 
                             -ms-overflow-style: none !important; 
                             scrollbar-width: none !important; 
                             scroll-behavior: smooth; 
+                            transform: translateZ(0); 
+                            -webkit-transform: translate3d(0,0,0);
+                            will-change: scroll-position, transform; 
+                            backface-visibility: hidden;
                         }
                         
                         /* NAYA FIX: Normal words safe rahenge, aur lambe words box ke andar tootenge */
@@ -4755,7 +4456,7 @@ window.openGDocsModal = async function(title, size, srcUrl, drivePdfUrl, subject
                     <!-- NAYA FIX: Removed laggy 'transition: zoom' to completely stop CPU overload -->
                     <div id="native-notes-content" class="w-full h-full relative z-10 overflow-y-auto overflow-x-hidden overscroll-contain bg-[#0a0a0f] p-4 sm:p-6 hidden" style="-webkit-overflow-scrolling:touch;padding-bottom:84px;">
                     </div>
-                    <button id="notes-back-top" type="button" aria-label="Back to top" aria-hidden="true" tabindex="-1" title="Back to top" class="tracker-back-top absolute right-3 bottom-3 z-30 grid h-[54px] w-[54px] place-items-center rounded-full bg-[#0a0a0f]/95 text-purple-200" style="box-shadow:0 4px 18px rgba(168,85,247,.2);right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));">
+                    <button id="notes-back-top" type="button" aria-label="Back to top" title="Back to top" class="absolute right-3 bottom-3 z-30 grid h-[54px] w-[54px] place-items-center rounded-full bg-[#0a0a0f]/95 text-purple-200 opacity-0 pointer-events-none scale-95 transition-all duration-200" style="box-shadow:0 4px 18px rgba(168,85,247,.2);right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));">
                         <svg class="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="22" fill="none" stroke="rgba(192,132,252,.2)" stroke-width="2.5"></circle><circle id="notes-scroll-ring" cx="26" cy="26" r="22" fill="none" stroke="#c084fc" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="138.23" stroke-dashoffset="138.23"></circle></svg>
                         <i class="fa-solid fa-arrow-up text-[16px] relative z-10"></i>
                     </button>
@@ -4840,15 +4541,23 @@ window.openGDocsModal = async function(title, size, srcUrl, drivePdfUrl, subject
                 const notesRing = document.getElementById('notes-scroll-ring');
                 let notesProgressFrame = 0;
                 if (gdocsContainerEl && notesBackTop && notesRing) {
-                    const updateNotesBackTop = () => {
+                    const ringLength = 138.23;
+                    gdocsContainerEl.addEventListener('scroll', () => {
                         if (notesProgressFrame) return;
                         notesProgressFrame = requestAnimationFrame(() => {
                             notesProgressFrame = 0;
                             if (!gdocsContainerEl.isConnected) return;
-                            window.syncBackTopVisual(notesBackTop, notesRing, gdocsContainerEl, true);
+                            const maxScroll = gdocsContainerEl.scrollHeight - gdocsContainerEl.clientHeight;
+                            const progress = maxScroll > 0 ? Math.max(0, Math.min(1, gdocsContainerEl.scrollTop / maxScroll)) : 0;
+                            notesRing.style.strokeDashoffset = String(ringLength * (1 - progress));
+                            const show = gdocsContainerEl.scrollTop > 100;
+                            notesBackTop.classList.toggle('opacity-0', !show);
+                            notesBackTop.classList.toggle('opacity-100', show);
+                            notesBackTop.classList.toggle('pointer-events-none', !show);
+                            notesBackTop.classList.toggle('scale-95', !show);
+                            notesBackTop.classList.toggle('scale-100', show);
                         });
-                    };
-                    gdocsContainerEl.addEventListener('scroll', updateNotesBackTop, { passive: true });
+                    }, { passive: true });
                     notesBackTop.addEventListener('click', () => gdocsContainerEl.scrollTo({ top: 0, behavior: 'smooth' }));
                 }
                 
@@ -5485,12 +5194,10 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                         close.addEventListener('click', () => {
                             frame.src = 'about:blank';
                             stage.remove();
-                            window.AppBackNav?.sync?.();
                         });
                         header.append(title, close);
                         stage.append(header, frame);
                         modal.appendChild(stage);
-                        window.AppBackNav?.sync?.();
                     }
                     const fallbackFrame = stage.querySelector('iframe');
                     if (!fallbackFrame) return false;
@@ -6398,7 +6105,15 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 if (pdfBackTopFrame) return;
                 pdfBackTopFrame = requestAnimationFrame(() => {
                     pdfBackTopFrame = 0;
-                    window.syncBackTopVisual(pdfBackTopButton, pdfScrollRing, pdfContainerEl, true);
+                    const maxScroll = Math.max(0, pdfContainerEl.scrollHeight - pdfContainerEl.clientHeight);
+                    const progress = maxScroll > 0 ? Math.max(0, Math.min(1, pdfContainerEl.scrollTop / maxScroll)) : 0;
+                    if (pdfScrollRing) pdfScrollRing.style.strokeDashoffset = String(138.23 * (1 - progress));
+                    const show = pdfContainerEl.scrollTop > 100;
+                    if (pdfBackTopButton) {
+                        pdfBackTopButton.classList.toggle('opacity-0', !show);
+                        pdfBackTopButton.classList.toggle('opacity-100', show);
+                        pdfBackTopButton.classList.toggle('pointer-events-none', !show);
+                    }
                 });
             };
             pdfContainerEl.addEventListener('scroll', updatePdfBackTop, { passive:true });
@@ -9419,7 +9134,6 @@ window.recoverInterruptedNotesSession = function() {
                         if(badge) badge.classList.remove('hidden');
                         if(ambientGlow) ambientGlow.classList.remove('hidden');
                         card.classList.add('overflow-hidden'); 
-                        window.AppBackNav?.sync?.();
                         return; 
                     }
                     mainBody.classList.add('hidden'); 
@@ -9428,7 +9142,6 @@ window.recoverInterruptedNotesSession = function() {
                     card.classList.remove('overflow-hidden'); 
                     window.renderOgLogs(subj, chap, page, startStr, diffDays, delayCount, targetId, cardId, themeSolid);
                     window.syncDelayAbsentFlipTicker?.();
-                    window.AppBackNav?.sync?.();
                 };
 
                 let ongoingHtml = '';
@@ -9712,7 +9425,7 @@ window.recoverInterruptedNotesSession = function() {
                             <div id="pane-homework-${safeID}" class="pane-wrapper hidden-pane flex-col">${homeworkHtml}</div>
                         </div>
                     </div>
-                    <button id="subject-delay-back-top" type="button" aria-label="Back to top of this section" aria-hidden="true" tabindex="-1" title="Back to top" class="tracker-back-top absolute right-3 z-30 grid h-[54px] w-[54px] place-items-center rounded-full bg-[#0a0a0f]/95 text-cyan-200" style="box-shadow:0 4px 12px rgba(34,211,238,.12);right:max(12px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));">
+                    <button id="subject-delay-back-top" type="button" aria-label="Back to top of this section" title="Back to top" class="absolute right-3 z-30 grid h-[54px] w-[54px] place-items-center rounded-full bg-[#0a0a0f]/95 text-cyan-200 opacity-0 pointer-events-none scale-95 transition-all duration-200" style="box-shadow:0 4px 12px rgba(34,211,238,.12);right:max(12px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));">
                         <svg class="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="22" fill="none" stroke="rgba(103,232,249,.18)" stroke-width="2.5"></circle><circle id="subject-delay-scroll-ring" cx="26" cy="26" r="22" fill="none" stroke="${theme.solid}" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="138.23" stroke-dashoffset="138.23"></circle></svg>
                         <i class="fa-solid fa-arrow-up text-[16px] relative z-10"></i>
                     </button>
@@ -9735,12 +9448,15 @@ window.recoverInterruptedNotesSession = function() {
                     subjectDelayTopFrame = requestAnimationFrame(() => {
                         subjectDelayTopFrame = 0;
                         if (!popEl.isConnected) return;
-                        window.syncBackTopVisual(
-                            subjectDelayTopButton,
-                            subjectDelayRing,
-                            subjectDelayScroll,
-                            ['ongoing','delays','finished','homework'].includes(window.activeTabId)
-                        );
+                        const maxScroll = Math.max(0, subjectDelayScroll.scrollHeight - subjectDelayScroll.clientHeight);
+                        const progress = maxScroll > 0 ? Math.max(0, Math.min(1, subjectDelayScroll.scrollTop / maxScroll)) : 0;
+                        subjectDelayRing.style.strokeDashoffset = String(138.23 * (1 - progress));
+                        const show = ['ongoing','delays','finished','homework'].includes(window.activeTabId) && subjectDelayScroll.scrollTop > 100;
+                        subjectDelayTopButton.classList.toggle('opacity-0', !show);
+                        subjectDelayTopButton.classList.toggle('opacity-100', show);
+                        subjectDelayTopButton.classList.toggle('pointer-events-none', !show);
+                        subjectDelayTopButton.classList.toggle('scale-95', !show);
+                        subjectDelayTopButton.classList.toggle('scale-100', show);
                     });
                 };
                 if (subjectDelayScroll && subjectDelayTopButton && subjectDelayRing) {
@@ -10360,10 +10076,15 @@ window.recoverInterruptedNotesSession = function() {
                 timelineTopFrame = requestAnimationFrame(() => {
                     timelineTopFrame = 0;
                     if (!timelineContainer.isConnected || !timelineBackTop.isConnected) return;
-                    const last = timelineContainer.lastElementChild;
-                    const needsRodSync = Boolean(last && last.classList?.contains('delay-date-group') && (last.offsetTop + last.offsetHeight + 18) !== lastRodEndY);
-                    window.syncBackTopVisual(timelineBackTop, timelineScrollRing, timelineContainer, true);
-                    if (needsRodSync) scheduleTimelineRod();
+                    const maxScroll = Math.max(0, timelineContainer.scrollHeight - timelineContainer.clientHeight);
+                    const progress = maxScroll > 0 ? Math.max(0, Math.min(1, timelineContainer.scrollTop / maxScroll)) : 0;
+                    timelineScrollRing.style.strokeDashoffset = String(138.23 * (1 - progress));
+                    const show = timelineContainer.scrollTop > 100;
+                    timelineBackTop.classList.toggle('opacity-0', !show);
+                    timelineBackTop.classList.toggle('opacity-100', show);
+                    timelineBackTop.classList.toggle('pointer-events-none', !show);
+                    timelineBackTop.classList.toggle('scale-95', !show);
+                    timelineBackTop.classList.toggle('scale-100', show);
                 });
             };
             if (timelineContainer && timelineBackTop && timelineScrollRing) {
@@ -10386,12 +10107,10 @@ window.recoverInterruptedNotesSession = function() {
                     return;
                 }
                 const isDayMode = document.documentElement.classList.contains('day-theme-active');
-                // Batch all layout reads before DOM style writes to avoid forced layout thrashing on low-end CPUs.
-                const metrics = groups.map(group => ({ top: group.offsetTop, height: group.offsetHeight }));
-                const markerCenter = groups[0].offsetLeft + 8.5;
-                const lastMetric = metrics[metrics.length - 1];
-                const endY = lastMetric.top + lastMetric.height + 18;
                 const rodColors = groups.map((_, index) => `hsl(${Math.round((188 + index * 137.508) % 360)} ${isDayMode ? 76 : 82}% ${isDayMode ? 44 : 65}%)`);
+                const lastGroup = groups[groups.length - 1];
+                const endY = lastGroup.offsetTop + lastGroup.offsetHeight + 18;
+                const markerCenter = groups[0].offsetLeft + 8.5;
                 const rodLeft = `${Math.max(0, markerCenter - 4)}px`;
                 const rodHeight = `${Math.max(0, endY)}px`;
                 lastRodEndY = endY;
@@ -10400,15 +10119,15 @@ window.recoverInterruptedNotesSession = function() {
                 if (rod.style.height !== rodHeight) rod.style.height = rodHeight;
                 groups.forEach((group, index) => {
                     if (timelineRodObserver) timelineRodObserver.observe(group);
-                    const groupTop = metrics[index].top;
-                    const groupBottom = groupTop + metrics[index].height;
-                    const previous = metrics[index - 1];
-                    const next = metrics[index + 1];
+                    const groupTop = group.offsetTop;
+                    const groupBottom = groupTop + group.offsetHeight;
+                    const previous = groups[index - 1];
+                    const next = groups[index + 1];
                     const segmentTop = previous
-                        ? Math.round((previous.top + previous.height + groupTop) / 2)
+                        ? Math.round((previous.offsetTop + previous.offsetHeight + groupTop) / 2)
                         : groupTop + 19;
                     const segmentBottom = next
-                        ? Math.round((groupBottom + next.top) / 2)
+                        ? Math.round((groupBottom + next.offsetTop) / 2)
                         : endY;
                     const segmentClass = `timeline-date-segment${index === groups.length - 1 ? ' is-ending' : ''}`;
                     const segment = rod.children[index] || document.createElement('span');
@@ -10431,6 +10150,10 @@ window.recoverInterruptedNotesSession = function() {
             window.addEventListener('resize', scheduleTimelineRod, { passive:true });
             if (timelineContainer) {
                 timelineContainer.addEventListener('contentvisibilityautostatechange', scheduleTimelineRod, { passive:true });
+                timelineContainer.addEventListener('scroll', () => {
+                    const last = timelineContainer.querySelector(':scope > .delay-date-group:last-of-type');
+                    if (last && (last.offsetTop + last.offsetHeight + 18) !== lastRodEndY) scheduleTimelineRod();
+                }, { passive:true });
             }
             if (window.ResizeObserver && timelineContainer) {
                 timelineRodObserver = new ResizeObserver(scheduleTimelineRod);
@@ -10589,7 +10312,7 @@ window.recoverInterruptedNotesSession = function() {
             const calendarView = document.getElementById('calendar-view');
             const appNavInputs = [...moduleShortcuts.querySelectorAll('input[data-app-screen]')];
             const appNavButtons = [...moduleShortcuts.querySelectorAll('label[data-app-screen]')];
-            const setAppScreen = (screen, opts = {}) => {
+            const setAppScreen = screen => {
                 const allowed = ['home', 'delays', 'summary', 'calendar'];
                 const active = allowed.includes(screen) ? screen : 'home';
                 window.closeAllScreenPopups?.();
@@ -10608,7 +10331,6 @@ window.recoverInterruptedNotesSession = function() {
                     else button.removeAttribute('aria-current');
                 });
                 moduleShortcuts.classList.remove('opacity-0', 'pointer-events-none');
-                window.AppBackNav?.onScreenChange?.(active, opts);
                 window.SceneActivity?.scheduleRefresh();
                 if (active === 'home') {
                     requestAnimationFrame(() => {
@@ -11100,7 +10822,7 @@ function renderMonths(year) {
                 if (chevron) chevron.className = 'fa-solid ' + (isHidden ? 'fa-chevron-down' : 'fa-chevron-up') + ' text-[9px]';
                 const infoCard = document.getElementById('chapter-info-card');
                 const needsScrollRoom = Boolean(infoCard && infoCard.scrollHeight > infoCard.clientHeight + 1);
-                infoCard?.classList.toggle('has-scroll-room', needsScrollRoom);
+                infoCard?.classList.toggle('has-scroll-room', !isHidden && needsScrollRoom);
                 document.getElementById('chapter-info-popup')?.dispatchEvent(new Event('chapter-info-delay-list-toggle'));
                 window.syncDelayAbsentFlipTicker?.();
             };
@@ -11172,7 +10894,7 @@ function renderMonths(year) {
                         '<div class="mt-2">' + delaysPanel + '</div>' +
                         summaryHtml +
                         '</section>' +
-                        '<button id="chapter-info-back-top" type="button" aria-label="Back to top of chapter history" aria-hidden="true" tabindex="-1" title="Back to top" class="tracker-back-top absolute right-3 bottom-3 z-30 grid h-[54px] w-[54px] place-items-center rounded-full bg-[#0a0a0f]/95" style="position:fixed;right:max(12px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));box-shadow:0 4px 12px ' + accent + '22;color:' + accent + '">' +
+                        '<button id="chapter-info-back-top" type="button" aria-label="Back to top of chapter history" title="Back to top" class="absolute right-3 bottom-3 z-30 grid h-[54px] w-[54px] place-items-center rounded-full bg-[#0a0a0f]/95 opacity-0 pointer-events-none scale-95 transition-all duration-200" style="position:fixed;right:max(12px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));box-shadow:0 4px 12px ' + accent + '22;color:' + accent + '">' +
                             '<svg class="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="22" fill="none" stroke="' + accent + '30" stroke-width="2.5"></circle><circle id="chapter-info-scroll-ring" cx="26" cy="26" r="22" fill="none" stroke="' + accent + '" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="138.23" stroke-dashoffset="138.23"></circle></svg>' +
                             '<i class="fa-solid fa-arrow-up text-[16px] relative z-10"></i>' +
                         '</button>' +
@@ -11188,9 +10910,14 @@ function renderMonths(year) {
                 const chapterInfoCard = document.getElementById('chapter-info-card');
                 const chapterInfoTopButton = document.getElementById('chapter-info-back-top');
                 const chapterInfoRing = document.getElementById('chapter-info-scroll-ring');
-                if (chapterInfoCard && chapterInfoCard.scrollHeight > chapterInfoCard.clientHeight + 1) {
-                    chapterInfoCard.classList.add('has-scroll-room');
-                }
+                let chapterInfoScrollRoomSet = false;
+                chapterInfoCard?.addEventListener('scroll', event => {
+                    if (event.target !== chapterInfoCard || chapterInfoScrollRoomSet) return;
+                    if (chapterInfoCard.scrollHeight > chapterInfoCard.clientHeight + 1) {
+                        chapterInfoScrollRoomSet = true;
+                        chapterInfoCard.classList.add('has-scroll-room');
+                    }
+                }, { passive:true });
                 let activeChapterInfoScroll = chapterInfoCard;
                 const getChapterInfoScrollTarget = () => {
                     const active = activeChapterInfoScroll;
@@ -11203,7 +10930,16 @@ function renderMonths(year) {
                     chapterInfoTopFrame = requestAnimationFrame(() => {
                         chapterInfoTopFrame = 0;
                         if (!chapterInfoPopup.isConnected) return;
-                        window.syncBackTopVisual(chapterInfoTopButton, chapterInfoRing, getChapterInfoScrollTarget(), true);
+                        const scrollTarget = getChapterInfoScrollTarget();
+                        const maxScroll = Math.max(0, scrollTarget.scrollHeight - scrollTarget.clientHeight);
+                        const progress = maxScroll > 0 ? Math.max(0, Math.min(1, scrollTarget.scrollTop / maxScroll)) : 0;
+                        chapterInfoRing.style.strokeDashoffset = String(138.23 * (1 - progress));
+                        const show = scrollTarget.scrollTop > 100;
+                        chapterInfoTopButton.classList.toggle('opacity-0', !show);
+                        chapterInfoTopButton.classList.toggle('opacity-100', show);
+                        chapterInfoTopButton.classList.toggle('pointer-events-none', !show);
+                        chapterInfoTopButton.classList.toggle('scale-95', !show);
+                        chapterInfoTopButton.classList.toggle('scale-100', show);
                     });
                 };
                 if (chapterInfoPopup && chapterInfoCard && chapterInfoTopButton && chapterInfoRing) {
@@ -13778,7 +13514,6 @@ function renderMonths(year) {
                 if (!picker) return;
                 picker.remove();
                 updateAllLiveClocks();
-                window.AppBackNav?.sync?.();
             };
 
             const applySelectedLocation = loc => {
@@ -13916,7 +13651,6 @@ function renderMonths(year) {
                         if (item) applySelectedLocation(item);
                     }
                 });
-                window.AppBackNav?.sync?.();
             };
             window.openLocationPicker = openLocationPicker;
 
@@ -14373,7 +14107,7 @@ function renderMonths(year) {
         const summaryView = document.getElementById('summary-view');
         const calendarView = document.getElementById('calendar-view');
 
-        const setScreen = (screen, opts = {}) => {
+        const setScreen = screen => {
             const active = ['home', 'delays', 'summary', 'calendar'].includes(screen) ? screen : 'home';
             window.closeAllScreenPopups?.();
             document.body.classList.remove('app-screen-home', 'app-screen-delays', 'app-screen-summary', 'app-screen-calendar');
@@ -14394,7 +14128,6 @@ function renderMonths(year) {
                 else label.removeAttribute('aria-current');
             });
             nav.classList.remove('opacity-0', 'pointer-events-none');
-            window.AppBackNav?.onScreenChange?.(active, opts);
             window.SceneActivity?.scheduleRefresh();
             if (active === 'home') {
                 window.renderHomeWeatherDock?.();
