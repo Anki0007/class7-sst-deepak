@@ -704,36 +704,37 @@
         #chapter-info-popup .chapter-info-card header > div > span { min-height:28px; font-size:11px !important; }
         .chapter-info-delay-toggle { width:100%; min-height:40px; display:flex; align-items:center; justify-content:space-between; gap:8px; border:1px solid #718096; border-radius:9px; padding:8px 10px; color:#f8fafc; background:#151c27; text-align:left; font-size:11px; font-weight:850; cursor:pointer; touch-action:manipulation; }
         .chapter-info-delay-toggle:focus-visible { outline:2px solid #f8fafc; outline-offset:2px; }
-        .chapter-info-delay-list { max-height:230px; overflow-y:auto; margin-top:6px; padding-bottom:68px; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
-        .chapter-info-delay-list .delay-history-card { margin-bottom:6px; }
+        .chapter-info-delay-list { max-height:230px; overflow-y:auto; margin-top:6px; padding-bottom:68px; display:flex; flex-direction:column; gap:7px; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
         .chapter-info-summary { margin-top:8px; padding-top:8px; border-top:1px solid #364355; }
-        .delay-history-card { border: 1px solid #526174 !important; border-radius: 11px !important; padding: 9px !important; color: #f1f5f9; background: #11161f !important; }
-        .delay-history-card-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; width:100%; }
-        .delay-history-subject-row { display:flex; flex:1 1 140px; flex-wrap:wrap; align-items:center; gap:5px; min-width:0; }
-        .delay-history-subject { display:inline-flex; align-items:center; min-height:26px; border:1px solid currentColor; border-radius:7px; padding:3px 7px; background:#0b1018; font-size:10px; line-height:1.2; font-weight:900; letter-spacing:.045em; text-transform:uppercase; }
-        .delay-history-chapter-label { display:inline-flex; align-items:center; min-height:24px; border:1px solid #536174; border-radius:6px; padding:3px 6px; color:#e2e8f0; background:#171e28; font-size:10px; line-height:1.2; font-weight:800; }
-        .delay-history-subject-row > .delay-history-chapter-label { flex:1 1 220px; min-width:0; }
+        .delay-history-card { width:100%; display:flex; flex-direction:column; gap:7px; border:1px solid #526174 !important; border-radius:12px !important; padding:10px !important; color:#f1f5f9; background:#0d1016 !important; }
+        .delay-history-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; width:100%; }
+        .delay-history-lead { display:flex; align-items:center; gap:8px; min-width:0; flex:1 1 130px; padding-left:2px; }
+        .delay-history-accent { width:4px; height:20px; border-radius:999px; flex:0 0 auto; }
+        .delay-history-lead-meta { display:flex; flex-direction:column; justify-content:center; gap:2px; min-width:0; }
+        .delay-history-title-row { display:flex; flex-wrap:wrap; align-items:center; gap:4px 7px; min-width:0; }
+        .delay-history-title-text { color:#ffffff; font-size:14px; line-height:1.2; font-weight:900; letter-spacing:.08em; text-transform:uppercase; }
+        .delay-history-inline-date { color:#cbd5e1; font-size:11px; line-height:1.2; font-weight:800; letter-spacing:.015em; }
         .delay-history-card .chapter-topic-tag { min-height:22px; padding:2px 6px; font-size:10px; line-height:1.15; }
         .delay-history-card .chapter-topic-tags--inline { flex:0 1 auto; }
-        .delay-history-card .today-delay-history-inner { border: 0 !important; border-radius: 10px !important; background: #11161f !important; box-shadow: none !important; }
-        .delay-history-card .delay-history-date { color: #f8fafc !important; font-size: 12px !important; line-height: 1.25 !important; font-weight: 850 !important; letter-spacing: .01em !important; text-shadow: none !important; }
-        .delay-history-day-count { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 28px; padding: 4px 7px !important; border: 1px solid #a95866 !important; border-radius: 7px !important; color: #fff1f2 !important; background: #35171d !important; font-size: 10px !important; line-height: 1.2 !important; font-weight: 850 !important; text-shadow: none !important; white-space:nowrap; }
-        .delay-history-day-count span { font-size: inherit !important; line-height: inherit !important; }
-        .delay-history-count-cluster { display:inline-flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:4px; min-width:0; }
-        .delay-history-absence-badge { display:inline-flex; align-items:center; justify-content:center; gap:4px; min-height:28px; padding:4px 7px; border:1px solid #9f4957; border-radius:7px; color:#ffe4e6; background:#35171d; font-size:10px; line-height:1.2; font-weight:850; letter-spacing:.025em; white-space:nowrap; }
-        .delay-history-reason { margin-left: 0 !important; padding: 9px !important; border: 1px solid #3f4b5b !important; border-radius: 8px !important; color: #f1f5f9 !important; background: #080c12 !important; text-align: justify !important; }
+        .delay-history-count-cluster { display:inline-flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:4px; min-width:0; flex:0 0 auto; }
+        .delay-history-absence-badge { display:inline-flex; align-items:center; justify-content:center; gap:4px; min-height:28px; padding:4px 8px; border:1px solid #9f4957; border-radius:7px; color:#ffe4e6; background:#35171d; font-size:10px; line-height:1.2; font-weight:850; letter-spacing:.025em; white-space:nowrap; }
+        .delay-history-day-count { display:inline-flex; align-items:center; justify-content:center; gap:5px; min-height:28px; padding:4px 8px !important; border:1px solid #a95866 !important; border-radius:7px !important; color:#fff1f2 !important; background:#35171d !important; font-size:12px !important; line-height:1.1 !important; font-weight:900 !important; white-space:nowrap; }
+        .delay-history-warn-icon { color:#ef4444; font-size:11px; flex:0 0 auto; }
+        .delay-history-day-num { color:#ffffff; font-size:13px; line-height:1; font-weight:900; letter-spacing:-.02em; }
+        .delay-history-day-unit { color:#fda4af; font-size:8.5px; line-height:1; font-weight:850; letter-spacing:.08em; text-transform:uppercase; }
+        .delay-history-chapter-bar { width:100%; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 10px; border:1px solid #3f4b5b; border-radius:7px; background:#121722; text-align:left; cursor:pointer; }
+        .delay-history-chapter-bar--static { cursor:default; }
+        .delay-history-chapter-main { display:flex; flex-wrap:wrap; align-items:center; gap:3px 7px; min-width:0; flex:1 1 auto; }
+        .delay-history-chapter-num { color:#cbd5e1; font-size:10px; line-height:1.25; font-weight:900; letter-spacing:.04em; text-transform:uppercase; flex:0 0 auto; }
+        .delay-history-chapter-title { color:#e2e8f0; font-size:11px; line-height:1.25; font-weight:700; overflow-wrap:anywhere; }
+        .delay-history-chapter-arrow { color:#94a3b8; font-size:8.5px; flex:0 0 auto; }
+        .delay-history-reason { margin-left:0 !important; padding:9px !important; border:1px solid #3f4b5b !important; border-radius:8px !important; color:#f1f5f9 !important; background:#080c12 !important; text-align:justify !important; }
         .delay-history-incident-label { margin-bottom:5px; padding-bottom:4px; border-bottom:1px solid #394557; color:#cbd5e1; font-size:10px; line-height:1.2; font-weight:850; letter-spacing:.04em; text-transform:uppercase; }
-        .delay-history-reason p, .delay-history-card .reason-justify { margin:0 !important; color: #f1f5f9 !important; font-size: 14px !important; line-height: 1.5 !important; font-weight: 500 !important; letter-spacing: normal !important; word-spacing: normal !important; text-align: justify !important; hyphens: auto; overflow-wrap:anywhere; }
-        .today-delay-history-card { border-color: #f87171 !important; background: #171318 !important; }
-        .today-delay-history-card .today-delay-history-inner { background: #171318 !important; }
-        .today-delay-history-card .delay-history-date { color: #fff !important; }
-        .today-delay-history-card .delay-history-day-count { border-color: #f87171 !important; background: #501b23 !important; }
-        .today-delay-history-card .delay-history-reason { border-color: #89505a !important; }
-        .delay-history-record-top { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:5px; }
-        .delay-history-chapter-row { display:flex; flex-wrap:wrap; align-items:center; gap:5px; min-width:0; margin-bottom:5px; }
-        .delay-history-chapter-name { display:inline-flex; flex:1 1 220px; align-items:center; min-width:0; max-width:100%; min-height:24px; border:1px solid #5b3a41; border-radius:6px; padding:3px 6px; color:#fda4af; background:#25151b; font-size:10px; line-height:1.2; font-weight:750; }
-        .delay-history-chapter-row .chapter-topic-tags--inline { flex:0 0 auto; }
-        #subj-delays-list, #ch-logs-list { gap:7px !important; }
+        .delay-history-reason p, .delay-history-card .reason-justify { margin:0 !important; color:#f1f5f9 !important; font-size:14px !important; line-height:1.5 !important; font-weight:500 !important; letter-spacing:normal !important; word-spacing:normal !important; text-align:justify !important; hyphens:auto; overflow-wrap:anywhere; }
+        .today-delay-history-card { border-color:#f87171 !important; background:#171318 !important; }
+        .today-delay-history-card .delay-history-day-count { border-color:#f87171 !important; background:#501b23 !important; }
+        .today-delay-history-card .delay-history-reason { border-color:#89505a !important; }
+        #subj-delays-list, #ch-logs-list, [id^="list-og-"] { display:flex; flex-direction:column; gap:7px !important; }
         .today-delay-history-date { border-color: #f87171 !important; box-shadow: none !important; }
         .today-delay-history-date-label { color: #fecaca !important; text-shadow: none !important; }
 
@@ -1475,23 +1476,31 @@
     html.day-theme-active .delay-date-weekday, html.day-theme-active .delay-date-group-label { color:var(--ui-muted) !important; }
     html:not(.day-theme-active) .delay-date-count-label, html.day-theme-active .delay-date-count-label { color:#a84d5d !important; border-color:rgba(201,101,120,.4) !important; background:rgba(201,101,120,.1) !important; }
     html:not(.day-theme-active) .delay-date-record-box--multi, html.day-theme-active .delay-date-record-box--multi { color:var(--ui-text) !important; border-color:var(--ui-border) !important; background:var(--ui-surface-soft) !important; }
-    html:not(.day-theme-active) .delay-history-card, html:not(.day-theme-active) .delay-date-card,
-    html.day-theme-active .delay-history-card, html.day-theme-active .delay-date-card {
+    html:not(.day-theme-active) .delay-history-card,
+    html.day-theme-active .delay-history-card {
         color:var(--ui-text) !important; border-color:var(--ui-border) !important;
-        background:var(--ui-surface-raised) !important; box-shadow:0 4px 12px rgba(0,0,0,.1) !important;
+        background:var(--ui-surface-raised) !important; box-shadow:none !important;
     }
-    html.day-theme-active .delay-history-card, html.day-theme-active .delay-date-card { box-shadow:0 4px 12px rgba(36,54,76,.08) !important; }
-    html:not(.day-theme-active) .delay-history-card .today-delay-history-inner, html.day-theme-active .delay-history-card .today-delay-history-inner { background:transparent !important; }
-    html:not(.day-theme-active) .delay-history-card .delay-history-date, html.day-theme-active .delay-history-card .delay-history-date,
+    html:not(.day-theme-active) .delay-history-title-text,
+    html:not(.day-theme-active) .delay-history-day-num { color:#ffffff !important; }
+    html:not(.day-theme-active) .delay-history-inline-date { color:var(--ui-muted) !important; }
     html:not(.day-theme-active) .delay-history-reason, html:not(.day-theme-active) .delay-history-reason p, html:not(.day-theme-active) .delay-history-card .reason-justify,
     html.day-theme-active .delay-history-reason, html.day-theme-active .delay-history-reason p, html.day-theme-active .delay-history-card .reason-justify { color:var(--ui-text) !important; }
     html:not(.day-theme-active) .delay-history-reason, html.day-theme-active .delay-history-reason { border-color:var(--ui-border) !important; background:var(--ui-surface-soft) !important; }
     html:not(.day-theme-active) .delay-history-card.today-delay-history-card, html.day-theme-active .delay-history-card.today-delay-history-card { border-color:rgba(206,111,123,.5) !important; background:color-mix(in srgb,var(--ui-surface-raised) 90%,#d97582 10%) !important; }
-    html:not(.day-theme-active) .delay-history-card.today-delay-history-card .delay-history-date, html.day-theme-active .delay-history-card.today-delay-history-card .delay-history-date { color:var(--ui-text) !important; }
-    html:not(.day-theme-active) .delay-history-day-count, html.day-theme-active .delay-history-day-count { color:#a34452 !important; border-color:rgba(206,111,123,.48) !important; background:rgba(206,111,123,.12) !important; }
-    html:not(.day-theme-active) .delay-history-subject, html.day-theme-active .delay-history-subject { background:var(--ui-surface) !important; }
-    html:not(.day-theme-active) .delay-history-chapter-label, html.day-theme-active .delay-history-chapter-label { color:var(--ui-text) !important; border-color:var(--ui-border) !important; background:var(--ui-surface) !important; }
-    html:not(.day-theme-active) .delay-date-group *, html.day-theme-active .delay-date-group * { text-shadow:0 1px 2px var(--ui-text-shadow); }
+    html:not(.day-theme-active) .delay-history-day-count, html.day-theme-active .delay-history-day-count { border-color:rgba(206,111,123,.48) !important; background:rgba(206,111,123,.12) !important; }
+    html:not(.day-theme-active) .delay-history-day-unit { color:#fda4af !important; }
+    html:not(.day-theme-active) .delay-history-chapter-bar { border-color:var(--ui-border) !important; background:#121722 !important; }
+    html:not(.day-theme-active) .delay-history-chapter-num { color:#cbd5e1 !important; }
+    html:not(.day-theme-active) .delay-history-chapter-title { color:#e2e8f0 !important; }
+    html:not(.day-theme-active) .delay-history-chapter-arrow { color:#94a3b8 !important; }
+    html.day-theme-active .delay-history-title-text { color:#0f172a !important; }
+    html.day-theme-active .delay-history-inline-date { color:#475569 !important; }
+    html.day-theme-active .delay-history-chapter-bar { border-color:#cbd5e1 !important; background:#ffffff !important; }
+    html.day-theme-active .delay-history-chapter-num { color:#334155 !important; }
+    html.day-theme-active .delay-history-chapter-title { color:#0f172a !important; }
+    html.day-theme-active .delay-history-chapter-arrow { color:#64748b !important; }
+    html:not(.day-theme-active) .delay-date-group *, html.day-theme-active .delay-date-group * { text-shadow:none !important; }
 
     /* The home summary receives restrained depth while retaining its subject colors. */
     html:not(.day-theme-active) #today-delay-summary .today-delay-total-value, html:not(.day-theme-active) #today-delay-summary .summary-absence-count,
@@ -1707,9 +1716,9 @@
     html.day-theme-active .delay-history-today-pill { color:#ffffff !important; border-color:#dc2626 !important; background:#dc2626 !important; }
     html.day-theme-active .delay-history-day-count,
     html.day-theme-active .delay-history-day-count * { color:#b91c1c !important; }
+    html.day-theme-active .delay-history-day-num { color:#991b1b !important; }
     html.day-theme-active .delay-history-day-count { border-color:#fca5a5 !important; background:#fef2f2 !important; }
-    html.day-theme-active .delay-history-chapter-name { color:#9f1239 !important; border-color:#fecdd3 !important; background:#fff1f2 !important; }
-    html.day-theme-active .delay-history-incident-label { color:#475569 !important; border-bottom-color:#cbd5e1 !important; }
+    html.day-theme-active .delay-history-incident-label { color:#334155 !important; border-bottom-color:#cbd5e1 !important; }
     html.day-theme-active .delay-date-group * { text-shadow:none !important; }
     html.day-theme-active mark { background:rgba(250,204,21,.28) !important; color:#78350f !important; padding:1px 4px; border-radius:4px; border-bottom:1.5px solid #f59e0b; font-weight:600; }
 
@@ -1955,9 +1964,6 @@
     html.day-theme-active .summary-choice-heading p,
     html.day-theme-active .summary-choice-copy small,
     html.day-theme-active .summary-choice-kicker { color:#334155 !important; }
-    html.day-theme-active #date-detail-popup .delay-history-incident-label,
-    html.day-theme-active #popup-content .delay-history-incident-label,
-    html.day-theme-active .delay-history-incident-label { color:#334155 !important; border-bottom-color:#cbd5e1 !important; }
 
     /* Popups cover the full viewport cleanly with safe-area padding, while #tracker-homework-notice keeps room for #module-shortcuts */
     #popup-overlay,
@@ -3123,6 +3129,109 @@
             return state?.isAbsent
                 ? '<span class="delay-history-absence-badge" aria-label="Absent on this date"><i class="fa-solid fa-user-slash" aria-hidden="true"></i> ABSENT</span>'
                 : '';
+        };
+        window.renderDelayHistoryCard = function(entry, opts = {}) {
+            if (!entry) return '';
+            const safeSubject = opts.subject !== undefined ? String(opts.subject || '') : String(entry.subject || '');
+            const dateKey = String(opts.dateKey || entry.date || '');
+            const dateLabel = opts.dateLabel ? String(opts.dateLabel) : '';
+            const colorObj = getSubjectColor(safeSubject);
+            const sGlow = (colorObj && colorObj.glow ? colorObj.glow : 'rgba(192,132,252,0.6)').replace('0.6', '1');
+            const historyState = window.getDelayHistoryState(entry, dateKey);
+            const statusBadges = window.renderDelayHistoryStatusBadges(historyState, entry);
+            const targetChapter = opts.chapter !== undefined ? opts.chapter : entry.targetChapter;
+            const matchedCh = opts.showChapterBar === false
+                ? null
+                : window.getChapterForDelayEntry({ ...entry, subject: safeSubject || entry.subject, targetChapter });
+            const topicChapter = opts.topicChapter || (matchedCh && matchedCh.chapter) || targetChapter || '';
+            const topicTags = (safeSubject && topicChapter && typeof window.renderChapterTopicTags === 'function')
+                ? window.renderChapterTopicTags((matchedCh && matchedCh.subject) || safeSubject, topicChapter, true, true)
+                : '';
+
+            let chapterBarHtml = '';
+            if (opts.showChapterBar !== false) {
+                const rawChapter = matchedCh && matchedCh.startInfo
+                    ? String(matchedCh.chapter || '')
+                    : String(targetChapter || '');
+                if (rawChapter) {
+                    let chNumText = rawChapter;
+                    let chTitleText = '';
+                    if (rawChapter.includes(':')) {
+                        const parts = rawChapter.split(':');
+                        chNumText = parts[0].trim().replace(/^Ch(?:apter)?\s*/i, 'CH ');
+                        chTitleText = parts.slice(1).join(':').trim();
+                    } else {
+                        chNumText = rawChapter.replace(/^Ch(?:apter)?\s*/i, 'CH ');
+                    }
+                    const innerHtml =
+                        `<span class="delay-history-chapter-main">` +
+                            `<span class="delay-history-chapter-num">${chNumText}</span>` +
+                            (!safeSubject && topicChapter && typeof window.renderChapterTopicTags === 'function'
+                                ? window.renderChapterTopicTags((matchedCh && matchedCh.subject) || safeSubject, topicChapter, true, true)
+                                : '') +
+                            (chTitleText ? `<span class="delay-history-chapter-title">${chTitleText}</span>` : '') +
+                        `</span>`;
+
+                    if (matchedCh && matchedCh.startInfo) {
+                        const escJsAttr = v => String(v ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                        const subjSafe = escJsAttr(matchedCh.subject);
+                        const chSafe = escJsAttr(matchedCh.chapter);
+                        const sDateSafe = escJsAttr(matchedCh.startInfo.date);
+                        const pageSafe = matchedCh.startInfo.page ? escJsAttr(matchedCh.startInfo.page) : '';
+                        let chClickAction = '';
+                        if (matchedCh.endInfo && !matchedCh.isOngoing) {
+                            const eDateSafe = escJsAttr(matchedCh.endInfo.date);
+                            const sDateObj = parseSyllabusDate(String(matchedCh.startInfo.date));
+                            const eDateObj = parseSyllabusDate(String(matchedCh.endInfo.date));
+                            const dur = Math.ceil(Math.abs(eDateObj - sDateObj) / (1000 * 60 * 60 * 24)) + 1;
+                            chClickAction = `showChapterHistoryDetail('${subjSafe}', '${chSafe}', '${sDateSafe}', '${eDateSafe}', ${dur}, '${pageSafe}')`;
+                        } else {
+                            chClickAction = `window.showOngoingChapterInfo('${subjSafe}', '${chSafe}', '${sDateSafe}', '${pageSafe}')`;
+                        }
+                        chapterBarHtml =
+                            `<button type="button" onclick="${chClickAction}" class="delay-history-chapter-bar">` +
+                                innerHtml +
+                                `<i class="fa-solid fa-chevron-right delay-history-chapter-arrow" aria-hidden="true"></i>` +
+                            `</button>`;
+                    } else {
+                        chapterBarHtml = `<div class="delay-history-chapter-bar delay-history-chapter-bar--static">${innerHtml}</div>`;
+                    }
+                }
+            }
+
+            const daysNum = Number(entry.days) || 0;
+            const dayWord = daysNum === 1 ? 'Day' : 'Days';
+            const reasonHtml = String(entry.reason || '');
+            return (
+                `<article class="calendar-performance-card delay-history-card${historyState.isToday ? ' today-delay-history-card' : ''}">` +
+                    statusBadges +
+                    `<div class="delay-history-head">` +
+                        `<div class="delay-history-lead">` +
+                            `<span class="delay-history-accent" style="background-color:${sGlow};" aria-hidden="true"></span>` +
+                            `<div class="delay-history-lead-meta">` +
+                                `<div class="delay-history-title-row">` +
+                                    (safeSubject ? `<span class="delay-history-title-text">${safeSubject}</span>` : '') +
+                                    topicTags +
+                                `</div>` +
+                                (dateLabel ? `<span class="delay-history-inline-date">${dateLabel}</span>` : '') +
+                            `</div>` +
+                        `</div>` +
+                        `<div class="delay-history-count-cluster">` +
+                            window.renderDelayHistoryAbsenceBadge(historyState) +
+                            `<div class="delay-history-day-count" aria-label="${daysNum} ${dayWord.toLowerCase()} delay">` +
+                                `<i class="fa-solid fa-triangle-exclamation delay-history-warn-icon" aria-hidden="true"></i>` +
+                                `<span class="delay-history-day-num">+${daysNum}</span>` +
+                                `<span class="delay-history-day-unit">${dayWord}</span>` +
+                            `</div>` +
+                        `</div>` +
+                    `</div>` +
+                    chapterBarHtml +
+                    `<div class="delay-history-reason">` +
+                        `<div class="delay-history-incident-label">Incident details</div>` +
+                        `<p class="reason-justify">${reasonHtml}</p>` +
+                    `</div>` +
+                `</article>`
+            );
         };
 
         // Kaam 0.5: Delay date par check karna ki kaunsa subject padhaya gaya (classHeld: 'off' / 'on' / 'math, sst')
@@ -8734,24 +8843,7 @@ window.recoverInterruptedNotesSession = function() {
                             let dDateObj = new Date(d.date.replace(/ 202[0-9]/, ` ${new Date().getFullYear()}`)); 
                             let dDayStr = isNaN(dDateObj) ? '' : dDateObj.toLocaleDateString('en-US', { weekday: 'long' });
                             let displayDate = dDayStr ? `${dDayStr}, ${d.date.replace(/ 202[0-9]/, '')}` : d.date.replace(/ 202[0-9]/, '');
-                            const historyState = window.getDelayHistoryState(d);
-                            const statusBadges = window.renderDelayHistoryStatusBadges(historyState, d);
-                            
-                            // NAYA: Ab UI mein Chapter ka naam bhi saaf dikhega
-                            let chNameBadge = d.targetChapter ? `<div class="delay-history-chapter-row"><span class="delay-history-chapter-name">${d.targetChapter.replace(/^Ch(?:apter)?\s*/i, 'CH ')}</span>${window.renderChapterTopicTags(subjectName, d.targetChapter, true, true)}</div>` : '';
-
-                            return `
-                            <article class="delay-history-card ${historyState.isToday ? 'today-delay-history-card' : ''}">
-                                ${statusBadges}
-                                <div class="delay-history-record-top">
-                                    <span class="delay-history-date">${displayDate}</span>
-                                    <div class="delay-history-count-cluster">${window.renderDelayHistoryAbsenceBadge(historyState)}<div class="delay-history-day-count"><span>+${d.days}</span><span>DAY${d.days > 1 ? 'S' : ''}</span></div></div>
-                                </div>
-                                ${chNameBadge}
-                                <div class="delay-history-reason">
-                                    <p>${d.reason}</p>
-                                </div>
-                            </article>`;
+                            return window.renderDelayHistoryCard(d, { subject: subjectName, dateKey: d.date, dateLabel: displayDate });
                         }).join('');
 
                         if(filtered.length === 0) html = `<div class="text-center text-gray-500 text-[10px] font-bold uppercase mt-4">No Delays Match Filters</div>`;
@@ -8850,201 +8942,14 @@ window.recoverInterruptedNotesSession = function() {
                         let dDateObj = new Date(d.date.replace(/ 202[0-9]/, ` ${new Date().getFullYear()}`));
                         let dDayStr = isNaN(dDateObj) ? '' : dDateObj.toLocaleDateString('en-US', { weekday: 'long' });
                         let displayDate = dDayStr ? `${dDayStr}, ${d.date.replace(/ 202[0-9]/, '')}` : d.date.replace(/ 202[0-9]/, '');
-                        const historyState = window.getDelayHistoryState(d);
-                        const statusBadges = window.renderDelayHistoryStatusBadges(historyState, d);
-                        return `
-                        <article class="delay-history-card ${historyState.isToday ? 'today-delay-history-card' : ''}">
-                            ${statusBadges}
-                            <div class="delay-history-card-heading">
-                                <div class="delay-history-subject-row">
-                                    <span class="delay-history-subject ${getSubjectColor(subj).text}">${subj}</span>
-                                    ${window.renderChapterTopicTags(subj, chap, true, true)}
-                                </div>
-                                <span class="delay-history-date">${displayDate}</span>
-                                <div class="delay-history-count-cluster">${window.renderDelayHistoryAbsenceBadge(historyState)}<div class="delay-history-day-count"><span>+${d.days}</span><span>DAY${d.days > 1 ? 'S' : ''}</span></div></div>
-                            </div>
-                            <div class="delay-history-reason"><p class="reason-justify">${d.reason}</p></div>
-                        </article>`;
-                    }).join('');
-
-                    if(!logsHtml) logsHtml = '<div class="text-center text-gray-500 text-[10px] font-bold uppercase mt-4 mb-4">No Delays Match Filters</div>';
-                    
-                    let listContainer = document.getElementById('list-' + targetId);
-                    if(listContainer) listContainer.innerHTML = logsHtml;
-                    return logsHtml;
-                };
-
-                window.renderOgLogs = function(subj, chap, page, startStr, diffDays, delayCount, targetId, cardId, themeSolid) {
-                    if(!window.ogFilterState[targetId]) window.ogFilterState[targetId] = { sort: 'newest', month: 'all', absence: 'all' };
-                    let state = window.ogFilterState[targetId];
-                    
-                    let logs = (typeof delayData !== 'undefined') ? delayData.filter(d => window.resolveSubject(d.subject).key === window.resolveSubject(subj).key && d.targetChapter && d.targetChapter.toLowerCase().replace(/chapter|ch/gi, '').trim() === chap.toLowerCase().replace(/chapter|ch/gi, '').trim()) : [];
-                    let uMonths = [...new Set(logs.map(d => new Date(d.date).toLocaleString('en-US', { month: 'short', year: 'numeric' })))];
-                    let mOpts = '<option value="all">All Months</option>' + uMonths.map(m => '<option value="'+m+'">'+m+'</option>').join('');
-                    
-                    let filterId = 'og-filter-' + targetId;
-                    let parts = chap.split(':');
-                    let justChNum = parts[0].trim();
-                    let justChName = parts.slice(1).join(':').trim() || chap;
-
-                    let item1 = page ? 'PAGE NO. ' + page : 'PAGE N/A';
-                    let item2 = 'STARTED ON: ' + startStr;
-                    let item3 = 'ACTIVE FOR: ' + diffDays + ' DAY' + (diffDays>1?'S':'');
-                    let item4 = delayCount > 0 ? delayCount + ' DAY' + (delayCount>1?'S':'') + ' LATE' : 'NO DELAYS';
-                    let item4Color = delayCount > 0 ? 'text-red-500' : 'text-[#4ade80]';
-                    
-                    let flipHtml = `
-                    <div class="h-[14px] overflow-hidden relative w-full mt-[2.5px]">
-                        <div class="flex flex-col transition-transform" style="animation: og-flip-4 12s infinite cubic-bezier(0.4, 0, 0.2, 1);">
-                            <div class="h-[14px] flex items-center"><span class="text-gray-400 text-[9px] font-black tracking-widest uppercase">${item1}</span></div>
-                            <div class="h-[14px] flex items-center"><span class="text-gray-400 text-[9px] font-black tracking-widest uppercase">${item2}</span></div>
-                            <div class="h-[14px] flex items-center"><span class="text-gray-400 text-[9px] font-black tracking-widest uppercase">${item3}</span></div>
-                            <div class="h-[14px] flex items-center"><span class="${item4Color} text-[9px] font-black tracking-widest uppercase drop-shadow-md">${item4}</span></div>
-                            <div class="h-[14px] flex items-center"><span class="text-gray-400 text-[9px] font-black tracking-widest uppercase">${item1}</span></div>
-                        </div>
-                    </div>`;
-
-                    document.getElementById(targetId).innerHTML = `
-                        <div class="og-logs-sticky-header sticky top-[-1px] z-40 backdrop-blur-3xl px-4 py-2.5 -mx-4 -mt-3 mb-3 border-b border-gray-10 rounded-t-[21px]" style="background: linear-gradient(145deg, rgba(5,5,8,0.95) -30%, ${themeSolid}15 100%); box-shadow: 0 15px 20px -15px rgba(0,0,0,0.9);">
-                            <div class="w-full flex justify-between items-center">
-                                <div onclick="window.toggleOgLogs('${subj}', '${chap.replace(/'/g, "\\'")}', '${page}', '${startStr}', '${diffDays}', '${delayCount}', '${targetId}', '${cardId}', '${themeSolid}')" class="flex items-center gap-3 cursor-pointer active:scale-95 transition-transform flex-1 min-w-0 pr-2">
-                                    <div class="flex flex-col items-center justify-center rounded-lg px-1.5 py-1 shadow-sm shrink-0" style="background-color: ${themeSolid}26; border: 3px solid ${themeSolid}66; color: ${themeSolid};">
-                                        <i class="fa-solid fa-chevron-left text-[20px]"></i>
-                                        <span class="text-[6.5px] font-black uppercase tracking-widest mt-[1px] leading-none">BACK</span>
-                                    </div>
-                                    <div class="flex flex-col min-w-0 flex-1 overflow-hidden">
-                                        <div class="flex items-center gap-1.5 w-full">
-                                            <span class="text-gray-200 text-[12.5px] font-black uppercase tracking-wider shrink-0 leading-none">${justChNum}:</span>
-                                            <div id="og-title-viewport-${targetId}" class="flex-1 min-w-0 overflow-hidden relative flex items-center">
-                                                <div id="og-title-track-${targetId}" class="og-title-track inline-flex w-max items-center gap-6 whitespace-nowrap">
-                                                    <span id="og-title-${targetId}" class="text-white text-[12.5px] font-black uppercase tracking-wider leading-none drop-shadow-sm">${justChName}</span>
-                                                    <span id="og-title-copy-${targetId}" aria-hidden="true" class="hidden text-white text-[12.5px] font-black uppercase tracking-wider leading-none drop-shadow-sm">${justChName}</span>
-                                                </div>
-                                            </div>
-                                            ${window.renderChapterTopicTags(subj, chap, true, true)}
-                                        </div>
-                                        ${flipHtml}
-                                    </div>
-                                </div>
-                                <button onclick="document.getElementById('${filterId}').classList.toggle('hidden')" class="w-9 h-9 rounded-lg shadow-sm active:scale-100 shrink-0 ml-2" style="background-color: ${themeSolid}26; border: 3px solid ${themeSolid}66; color: ${themeSolid};">
-                                    <i class="fa-solid fa-sliders text-[18px]"></i>
-                                </button>
-                            </div>
-                            
-                            <div id="${filterId}" class="og-logs-filter-box hidden flex flex-col gap-2.5 p-3.5 rounded-xl mt-3 shadow-inner" style="background-color: #08090d; border: 1px solid ${themeSolid}4D;">
-                                <div class="flex justify-between items-center border-b pb-2.5 mb-0.5" style="border-bottom-color: ${themeSolid}4D;">
-                                    <span class="text-[10px] font-black uppercase tracking-widest flex items-center gap-2" style="color: ${themeSolid}; drop-shadow: 0 0 5px ${themeSolid}80;"><i class="fa-solid fa-filter"></i> Refine Delay History</span>
-                                    <button onclick="window.ogFilterState['${targetId}']={sort:'newest',month:'all',absence:'all'}; document.querySelectorAll('#${filterId} select').forEach(s=>s.selectedIndex=0); window.renderOgLogsList('${subj}', '${chap.replace(/'/g, "\\'")}', '${targetId}')" class="text-[8.5px] text-red-400 border border-red-500/30 px-2.5 py-1 rounded-md bg-red-500/10 font-bold active:scale-90 flex items-center gap-1.5"><i class="fa-solid fa-rotate-left"></i> RESET</button>
-                                </div>
-                                <div class="grid grid-cols-2 gap-2.5">
-                                    <div class="flex flex-col gap-1">
-                                        <span class="text-[8px] text-gray-400 font-black uppercase tracking-[0.15em] pl-1">Sort by</span>
-                                        <select onchange="window.ogFilterState['${targetId}'].sort=this.value; window.renderOgLogsList('${subj}', '${chap.replace(/'/g, "\\'")}', '${targetId}')" class="bg-[#12121a] border border-gray-700 text-white text-[10px] font-bold rounded-lg px-2 py-1.5 outline-none appearance-none text-center shadow-inner"><option value="newest" ${state.sort==='newest'?'selected':''}>Newest first</option><option value="oldest" ${state.sort==='oldest'?'selected':''}>Oldest first</option></select>
-                                    </div>
-                                    <div class="flex flex-col gap-1">
-                                        <span class="text-[8px] text-gray-400 font-black uppercase tracking-[0.15em] pl-1">Month</span>
-                                        <select onchange="window.ogFilterState['${targetId}'].month=this.value; window.renderOgLogsList('${subj}', '${chap.replace(/'/g, "\\'")}', '${targetId}')" class="bg-[#12121a] border border-gray-700 text-white text-[10px] font-bold rounded-lg px-2 py-1.5 outline-none appearance-none text-center shadow-inner">${mOpts.replace('value="'+state.month+'"', 'value="'+state.month+'" selected')}</select>
-                                    </div>
-                                    <div class="flex flex-col gap-1 col-span-2">
-                                        <span class="text-[8px] text-gray-400 font-black uppercase tracking-[0.15em] pl-1">Attendance</span>
-                                        <select onchange="window.ogFilterState['${targetId}'].absence=this.value; window.renderOgLogsList('${subj}', '${chap.replace(/'/g, "\\'")}', '${targetId}')" class="bg-[#12121a] border border-gray-700 text-white text-[10px] font-bold rounded-lg px-2 py-1.5 outline-none appearance-none text-center shadow-inner"><option value="all" ${state.absence==='all'?'selected':''}>All delays</option><option value="with" ${state.absence==='with'?'selected':''}>With absence</option><option value="without" ${state.absence==='without'?'selected':''}>Without absence</option></select>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <div id="list-${targetId}" class="w-full flex flex-col mb-1"></div>
-                    `;
-                    window.renderOgLogsList(subj, chap, targetId);
-
-                    // Robust Marquee Trigger
-                    requestAnimationFrame(() => {
-                        setTimeout(() => {
-                            const track = document.getElementById('og-title-track-' + targetId);
-                            const viewport = document.getElementById('og-title-viewport-' + targetId);
-                            const titleText = document.getElementById('og-title-' + targetId);
-                            const duplicate = document.getElementById('og-title-copy-' + targetId);
-                            
-                            if(track && viewport && titleText && duplicate) {
-                                track.classList.remove('og-title-overflow');
-                                duplicate.classList.add('hidden');
-                                track.style.removeProperty('--og-title-distance');
-                                track.style.removeProperty('--og-title-duration');
-                                
-                                let textWidth = titleText.getBoundingClientRect().width;
-                                let viewWidth = viewport.getBoundingClientRect().width;
-                                
-                                if(textWidth > viewWidth + 1) { 
-                                    const travel = textWidth + 24;
-                                    duplicate.classList.remove('hidden');
-                                    track.style.setProperty('--og-title-distance', '-' + travel + 'px');
-                                    track.style.setProperty('--og-title-duration', Math.max(5, travel / 25) + 's');
-                                    track.classList.add('og-title-overflow');
-                                }
-                            }
-                        }, 200); 
-                    });
-                };
-                
-                window.toggleOgLogs = function(subj, chap, page, startStr, diffDays, delayCount, targetId, cardId, themeSolid) {
-                    let box = document.getElementById(targetId); let card = document.getElementById(cardId);
-                    let mainBody = card.querySelector('.og-main-body');
-                    let badge = card.querySelector('.og-delay-badge');
-                    let ambientGlow = card.querySelector('.og-ambient-glow');
-                    
-                    if(box.innerHTML.trim() !== '') { 
-                        box.innerHTML = ''; 
-                        mainBody.classList.remove('hidden'); 
-                        if(badge) badge.classList.remove('hidden');
-                        if(ambientGlow) ambientGlow.classList.remove('hidden');
-                        card.classList.add('overflow-hidden'); 
-                        return; 
-                    }
-                    mainBody.classList.add('hidden'); 
-                    if(badge) badge.classList.add('hidden');
-                    if(ambientGlow) ambientGlow.classList.add('hidden');
-                    card.classList.remove('overflow-hidden'); 
-                    window.renderOgLogs(subj, chap, page, startStr, diffDays, delayCount, targetId, cardId, themeSolid);
-                };
-
-                // ================= PANE 2: ONGOING DATA =================
-                if(!document.getElementById('og-ticker-css')) {
-                    document.head.insertAdjacentHTML('beforeend', `
-                    <style id="og-ticker-css">
-                        @keyframes og-flip-4 { 0%, 15% { transform: translateY(0); } 20%, 40% { transform: translateY(-14px); } 45%, 65% { transform: translateY(-28px); } 70%, 90% { transform: translateY(-42px); } 95%, 100% { transform: translateY(-56px); } }
-                        @keyframes og-title-scroll { from { transform: translateX(0); } to { transform: translateX(var(--og-title-distance)); } }
-                        .og-title-track.og-title-overflow { animation: og-title-scroll var(--og-title-duration, 8s) linear infinite; will-change: transform; }
-                    </style>`);
-                }
-
-                window.ogFilterState = window.ogFilterState || {};
-                
-                window.renderOgLogsList = function(subj, chap, targetId) {
-                    let state = window.ogFilterState[targetId];
-                    let logs = (typeof delayData !== 'undefined') ? delayData.filter(d => window.resolveSubject(d.subject).key === window.resolveSubject(subj).key && d.targetChapter && d.targetChapter.toLowerCase().replace(/chapter|ch/gi, '').trim() === chap.toLowerCase().replace(/chapter|ch/gi, '').trim()) : [];
-                    if (state.month !== 'all') logs = logs.filter(d => new Date(d.date).toLocaleString('en-US', { month: 'short', year: 'numeric' }) === state.month);
-                    if (state.absence !== 'all') logs = logs.filter(d => window.getDelayHistoryState(d).isAbsent === (state.absence === 'with'));
-                    logs.sort((a,b) => state.sort === 'oldest' ? new Date(a.date) - new Date(b.date) : new Date(b.date) - new Date(a.date));
-                    
-                    let logsHtml = logs.map(d => {
-                        let dDateObj = new Date(d.date.replace(/ 202[0-9]/, ` ${new Date().getFullYear()}`));
-                        let dDayStr = isNaN(dDateObj) ? '' : dDateObj.toLocaleDateString('en-US', { weekday: 'long' });
-                        let displayDate = dDayStr ? `${dDayStr}, ${d.date.replace(/ 202[0-9]/, '')}` : d.date.replace(/ 202[0-9]/, '');
-                        const historyState = window.getDelayHistoryState(d);
-                        const statusBadges = window.renderDelayHistoryStatusBadges(historyState, d);
-                        return `
-                        <article class="delay-history-card ${historyState.isToday ? 'today-delay-history-card' : ''}">
-                            ${statusBadges}
-                            <div class="delay-history-card-heading">
-                                <div class="delay-history-subject-row">
-                                    <span class="delay-history-subject ${getSubjectColor(subj).text}">${subj}</span>
-                                    ${window.renderChapterTopicTags(subj, chap, true, true)}
-                                </div>
-                                <span class="delay-history-date">${displayDate}</span>
-                                <div class="delay-history-count-cluster">${window.renderDelayHistoryAbsenceBadge(historyState)}<div class="delay-history-day-count"><span>+${d.days}</span><span>DAY${d.days > 1 ? 'S' : ''}</span></div></div>
-                            </div>
-                            <div class="delay-history-reason"><p class="reason-justify">${d.reason}</p></div>
-                        </article>`;
+                        return window.renderDelayHistoryCard(d, {
+                            subject: subj,
+                            chapter: chap,
+                            topicChapter: chap,
+                            dateKey: d.date,
+                            dateLabel: displayDate,
+                            showChapterBar: false
+                        });
                     }).join('');
 
                     if(!logsHtml) logsHtml = '<div class="text-center text-gray-500 text-[10px] font-bold uppercase mt-4 mb-4">No Delays Match Filters</div>';
@@ -10315,34 +10220,7 @@ window.recoverInterruptedNotesSession = function() {
                     let cardsHtml = `<section class="${dateBoxClass}" aria-label="${dayData.entries.length} delay records on ${dateKey}">${dateGroupLabel}<div class="flex flex-col gap-1.5">`;
                     
                     dayData.entries.forEach(entry => {
-                        const colorObj = getSubjectColor(entry.subject);
-                        const historyState = window.getDelayHistoryState(entry, dateKey);
-                        const statusBadges = window.renderDelayHistoryStatusBadges(historyState, entry);
-                        const chapterTitle = String(entry.targetChapter || '').replace(/^Ch(?:apter)?\s*/i, '').replace(/\s+/g, ' ').trim();
-                        const plainReason = String(entry.reason || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').toLowerCase();
-                        const chapterAlreadyInReason = chapterTitle && plainReason.includes(chapterTitle.toLowerCase());
-                        const chapterLabel = entry.targetChapter && !chapterAlreadyInReason
-                            ? `<span class="delay-history-chapter-label">${String(entry.targetChapter).replace(/^Ch(?:apter)?\s*/i, 'CH ')}</span>`
-                            : '';
-                        const topicTags = entry.targetChapter ? window.renderChapterTopicTags(entry.subject || '', entry.targetChapter, true, true) : '';
-                        const subjectMeta = entry.subject
-                            ? `<span class="delay-history-subject ${colorObj.text}">${entry.subject}</span>${topicTags}${chapterLabel}`
-                            : `${entry.targetChapter ? `<span class="delay-history-chapter-label">${String(entry.targetChapter).replace(/^Ch(?:apter)?\s*/i, 'CH ')}</span>` : ''}${topicTags}`;
-                        cardsHtml += `
-                            <article class="delay-history-card ${historyState.isToday ? 'today-delay-history-card' : ''}">
-                                ${statusBadges}
-                                <div class="delay-history-card-heading">
-                                    <div class="delay-history-subject-row">${subjectMeta}</div>
-                                    <div class="delay-history-count-cluster">${window.renderDelayHistoryAbsenceBadge(historyState)}<div class="delay-history-day-count" aria-label="${entry.days} day${entry.days > 1 ? 's' : ''} delay">
-                                        <span>+${entry.days}</span><span>DAY${entry.days > 1 ? 'S' : ''}</span>
-                                    </div></div>
-                                </div>
-                                <div class="delay-history-reason">
-                                    <p class="reason-justify">${entry.reason}</p>
-                                </div>
-                            </article>
-                        `;
-
+                        cardsHtml += window.renderDelayHistoryCard(entry, { dateKey });
                     });
                     
                     cardsHtml += `</div></section>`;
@@ -10874,15 +10752,14 @@ function renderMonths(year) {
                 if (!list) return;
                 const isHidden = list.classList.toggle('hidden');
                 if (!isHidden && list.dataset.rendered !== 'true') {
-                    const escapeText = value => String(value ?? '').replace(/[&<>"]/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[character]));
                     const records = Array.isArray(window.chapterInfoDelayRecords) ? window.chapterInfoDelayRecords : [];
                     list.innerHTML = records.map(record => {
-                        const state = window.getDelayHistoryState(record);
-                        return '<article class="delay-history-card ' + (state.isToday ? 'today-delay-history-card' : '') + '">' +
-                            window.renderDelayHistoryStatusBadges(state, record) +
-                            '<div class="delay-history-card-heading"><span class="delay-history-date">' + escapeText((record.formattedDay || '') + ', ' + String(record.date || '').replace(/ 202[0-9]/, '')) + '</span>' +
-                            '<span class="delay-history-count-cluster">' + window.renderDelayHistoryAbsenceBadge(state) + '<span class="delay-history-day-count">+' + escapeText(record.days) + ' Day' + (Number(record.days) === 1 ? '' : 's') + '</span></span></div>' +
-                            '<div class="delay-history-reason"><p class="reason-justify">"' + (record.reason || '') + '"</p></div></article>';
+                        const displayDate = [record.formattedDay || '', String(record.date || '').replace(/ 202[0-9]/, '')].filter(Boolean).join(', ');
+                        return window.renderDelayHistoryCard(record, {
+                            dateKey: record.date,
+                            dateLabel: displayDate,
+                            showChapterBar: false
+                        });
                     }).join('');
                     list.dataset.rendered = 'true';
                 }
@@ -11133,88 +11010,10 @@ function renderMonths(year) {
                     // Chapter details use the shared themed popup.
 
                     let delayHtml = `
-                        <div class="w-full relative flex flex-col gap-3 mt-1 mb-2">
+                        <div class="w-full relative flex flex-col gap-2 mt-1 mb-2">
                     `;
-                    
                     dayData.entries.forEach(entry => {
-                        const colorObj = getSubjectColor(entry.subject);
-                        const historyState = window.getDelayHistoryState(entry, dateString);
-                        const statusBadges = window.renderDelayHistoryStatusBadges(historyState, entry);
-                        let sGlow = colorObj.glow.replace('0.6', '1');
-                        
-                        let chNameText = "";
-                        let chNumText = "";
-                        let chTitleText = "";
-                        
-                        let matchedCh = window.getChapterForDelayEntry(entry);
-                        
-                        let chClickAction = "";
-                        if(matchedCh && matchedCh.startInfo) {
-                            let chNum = String(matchedCh.chapter); 
-                            let chName = "";
-                            if(chNum.includes(':')) {
-                                let parts = chNum.split(':');
-                                chNum = parts[0].trim().replace(/^Ch\s*/i, 'CH ');
-                                chName = parts.slice(1).join(':').trim();
-                            } else {
-                                chNum = chNum.replace(/^Ch\s*/i, 'CH ');
-                            }
-                            chNumText = chNum;
-                            chTitleText = chName;
-                            chNameText = chName ? `${chNum}: ${chName}` : chNum;
-                            
-                            let subjSafe = String(matchedCh.subject).replace(/'/g, "\\'");
-                            let chSafe = String(matchedCh.chapter).replace(/'/g, "\\'");
-                            let sDateSafe = String(matchedCh.startInfo.date);
-                            let pageSafe = matchedCh.startInfo.page ? String(matchedCh.startInfo.page).replace(/'/g, "\\'") : '';
-
-                            if(matchedCh.endInfo && !matchedCh.isOngoing) {
-                                let eDateSafe = String(matchedCh.endInfo.date);
-                                let sDateObj = parseSyllabusDate(sDateSafe);
-                                let eDateObj = parseSyllabusDate(eDateSafe);
-                                let d = Math.ceil(Math.abs(eDateObj - sDateObj)/(1000*60*60*24)) + 1;
-                                chClickAction = `showChapterHistoryDetail('${subjSafe}', '${chSafe}', '${sDateSafe}', '${eDateSafe}', ${d}, '${pageSafe}')`;
-                            } else {
-                                chClickAction = `window.showOngoingChapterInfo('${subjSafe}', '${chSafe}', '${sDateSafe}', '${pageSafe}')`;
-                            }
-                        }
-
-                        delayHtml += `
-                            <div class="calendar-performance-card delay-history-card relative w-full rounded-xl bg-[#0d1016] border border-gray-700/60 p-2.5 mb-1 flex flex-col gap-2 ${historyState.isToday ? 'today-delay-history-card' : ''}">
-                                ${statusBadges}
-                                <div class="flex flex-wrap justify-between items-center gap-2 w-full">
-                                    <div class="flex items-center gap-2 pl-0.5 min-w-0 flex-1">
-                                        <div class="w-1 h-5 rounded-full shrink-0" style="background-color: ${sGlow};"></div>
-                                        <div class="flex flex-col justify-center min-w-0">
-                                            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                                ${entry.subject ? `<span class="font-black tracking-widest uppercase text-[14px] text-white leading-tight">${entry.subject}</span>` : ''}
-                                                ${entry.subject && matchedCh ? window.renderChapterTopicTags(matchedCh.subject || entry.subject, matchedCh.chapter, true, true) : ''}
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="delay-history-count-cluster">${window.renderDelayHistoryAbsenceBadge(historyState)}<div class="delay-history-day-count bg-red-500/10 border border-red-500/30 px-2 py-1 rounded-md flex items-center gap-1.5">
-                                        <i class="fa-solid fa-triangle-exclamation text-red-500 text-[11px]"></i>
-                                        <span class="text-white font-black text-[13px] leading-none tracking-tighter">+${entry.days} <span class="text-[8px] text-red-300 uppercase tracking-widest ml-0.5">Day${entry.days > 1 ? 's' : ''}</span></span>
-                                    </div></div>
-                                </div>
-
-                                ${matchedCh ? `
-                                <button onclick="${chClickAction}" class="flex items-start justify-between gap-2 bg-[#121722] border border-gray-700/60 rounded-md px-2.5 py-1.5 w-full text-left">
-                                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
-                                        <span class="text-[10px] font-black text-gray-300 uppercase tracking-wider shrink-0">${chNumText || chNameText}</span>
-                                        ${!entry.subject ? window.renderChapterTopicTags(matchedCh.subject || entry.subject, matchedCh.chapter, true, true) : ''}
-                                        ${chTitleText ? `<span class="text-[11px] font-bold text-gray-200 whitespace-normal break-words">${chTitleText}</span>` : ''}
-                                    </div>
-                                    <i class="fa-solid fa-chevron-right text-[8px] text-gray-500 shrink-0 mt-1"></i>
-                                </button>
-                                ` : ''}
-
-                                <div class="delay-history-reason">
-                                    <div class="delay-history-incident-label">Incident details</div>
-                                    <p class="reason-justify">${entry.reason}</p>
-                                </div>
-                            </div>
-                        `;
+                        delayHtml += window.renderDelayHistoryCard(entry, { dateKey: dateString });
                     });
                     delayHtml += `</div>`;
                     popupContent.innerHTML += delayHtml;
