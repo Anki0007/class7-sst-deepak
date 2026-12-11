@@ -926,10 +926,8 @@
     body:has(#hw-warn-modal) #subject-overview-popup .theme-switch,
     body:has(#download-modal:not(.hidden)) #subject-overview-popup .theme-switch,
     body:has(#download-modal:not(.hidden)) #chapter-info-popup .theme-switch { visibility:hidden !important; pointer-events:none !important; }
-    /* The notice scrim and calendar date popup sit below the real bottom navigation. */
-    body:has(#tracker-homework-notice) #module-shortcuts.app-bottom-nav,
-    body:has(#date-detail-popup:not(.hidden)) #module-shortcuts.app-bottom-nav,
-    body:has(#popup-overlay:not(.hidden)) #module-shortcuts.app-bottom-nav { z-index:1000003 !important; visibility:visible !important; opacity:1 !important; pointer-events:auto !important; }
+    /* The notice scrim and calendar date popup sit below the real bottom navigation unless an upper modal opens over them. */
+    body:not(:has(#chapter-info-popup, #summary-read-modal, #history-menu-popup, #student-events-modal, #student-history-modal, #hw-warn-modal, #theme-switcher-menu, #download-modal:not(.hidden), #pdf-native-modal:not(.hidden), #gdocs-modal:not(.hidden))):has(#tracker-homework-notice, #date-detail-popup:not(.hidden), #popup-overlay:not(.hidden)) #module-shortcuts.app-bottom-nav { z-index:1000003 !important; visibility:visible !important; opacity:1 !important; pointer-events:auto !important; }
     #module-shortcuts > .container { position:relative; display:flex; width:100%; height:auto; align-items:center; justify-content:center; flex-direction:column; margin:0 auto; background:transparent; pointer-events:auto !important; }
     #module-shortcuts .wrap { --round:10px; --p-x:0px; --p-y:2px; --w-label:20%; --color-pure:#f8fafc; --color-primary:#111720; --color-secondary:#22d3ee; --muted:rgba(34,211,238,.14); display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); width:100%; height:50px; min-width:0; box-sizing:border-box; align-items:center; padding:var(--p-y) var(--p-x); position:relative; z-index:1; overflow:visible; border:1px solid rgba(103,232,249,.2); border-radius:var(--round); background:var(--color-primary); box-shadow:0 7px 24px rgba(0,0,0,.4),inset 0 1px rgba(255,255,255,.05); isolation:isolate; touch-action:manipulation; pointer-events:auto !important; }
     #module-shortcuts .wrap input[type="radio"] { position:absolute; z-index:3; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); clip-path:inset(50%); white-space:nowrap; border:0; }
