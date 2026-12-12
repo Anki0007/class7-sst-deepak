@@ -31,36 +31,14 @@
         try { if (localStorage.getItem('index-page-color-mode-v1') === 'day') document.documentElement.classList.add('day-theme-active'); } catch (_) {}
     </script>
     <title>Deepak's Academic Delay Tracker</title>
-    <link rel="preconnect" href="https://cdn.tailwindcss.com">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
     <link rel="preconnect" href="https://docs.google.com" crossorigin>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Prebuilt utilities avoid downloading and compiling Tailwind in the browser. -->
+    <link rel="stylesheet" href="index-tailwind.css">
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
     <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" onload="this.onload=null;this.rel='stylesheet'">
-    
-    <script>
-        window.tailwind = window.tailwind || {};
-        window.tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        poppins: ['Poppins', 'sans-serif'],
-                    },
-                    colors: {
-                        brand: {
-                            dark: '#0a0a0f',
-                            card: 'rgba(25, 25, 35, 0.65)',
-                            primary: '#00f3ff',
-                            secondary: '#ff00ea',
-                            tertiary: '#b026ff',
-                        }
-                    }
-                }
-            }
-        }
-    </script>
     
     <style>
         
@@ -9872,12 +9850,20 @@ window.recoverInterruptedNotesSession = function() {
             const readGlobalCache = () => { try { return localStorage.getItem('tracker_hw_csv_cache_v1') || ''; } catch { return ''; } };
             const saveGlobalCache = text => { try { if (text && text.length > 20) localStorage.setItem('tracker_hw_csv_cache_v1', text); } catch {} };
             const globalCsvUrl = (() => { const u = new URL(globalSheetCSV, location.href); u.searchParams.set('_sync', Date.now().toString(36)); return u.href; })();
-            (navigator.onLine === false && readGlobalCache()
+            const globalSyncReady = new Promise(resolve => {
+                const scheduleSync = () => {
+                    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(() => resolve(), { timeout: 1600 });
+                    else window.setTimeout(resolve, 450);
+                };
+                if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', scheduleSync, { once: true });
+                else scheduleSync();
+            });
+            globalSyncReady.then(() => (navigator.onLine === false && readGlobalCache()
                 ? Promise.resolve(readGlobalCache())
                 : (window.trackerFetchWithTimeout ? window.trackerFetchWithTimeout(globalCsvUrl, { cache: 'no-store' }, 12000) : fetch(globalCsvUrl, { cache: 'no-store' }))
                     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
                     .then(txt => { saveGlobalCache(txt); return txt; })
-                    .catch(err => { const cached = readGlobalCache(); if (cached) return cached; throw err; }))
+                    .catch(err => { const cached = readGlobalCache(); if (cached) return cached; throw err; })))
             .then(csvText => {
                 if(typeof window.parseCSVData !== 'function') return;
                 const data = window.parseCSVData(csvText);
