@@ -9550,10 +9550,13 @@ window.recoverInterruptedNotesSession = function() {
 
                     const btn = findTappedSubject(t.clientX, t.clientY);
                     if (!btn) return;
+                    // Prevent the browser's synthesized click from landing on a popup control
+                    // that appears under the finger after this touch opens the subject panel.
+                    if (event.cancelable) event.preventDefault();
                     lastTouchOpenAt = Date.now();
                     const subjName = btn.dataset.subject || btn.getAttribute('aria-label')?.replace(/^Open\s+/, '');
                     if (subjName) window.handleSubjectClick?.(subjName);
-                }, { capture: true, passive: true });
+                }, { capture: true, passive: false });
 
                 document.addEventListener('touchcancel', () => { touchStartPos = null; }, { capture: true, passive: true });
 
