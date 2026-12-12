@@ -1,6 +1,6 @@
 // Rebuild with: pnpm dlx tailwindcss@3.4.17 -c tailwind.config.cjs -i tailwind.input.css -o index-tailwind.css --minify
 module.exports = {
-  content: ['./index.html'],
+  content: ['./*.html'],
   theme: {
     extend: {
       fontFamily: { poppins: ['Poppins', 'sans-serif'] },

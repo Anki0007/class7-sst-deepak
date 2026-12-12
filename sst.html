@@ -6,12 +6,11 @@
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <style>.hidden{display:none;}.opacity-0{opacity:0;}.pointer-events-none{pointer-events:none;}.invisible{visibility:hidden;}</style>
     <title>SST Part 2 - Study Studio</title>
-    <link rel="preconnect" href="https://cdn.tailwindcss.com">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
     <link rel="preconnect" href="https://docs.google.com" crossorigin>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="./index-tailwind.css">
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" onload="this.onload=null;this.rel='stylesheet'">
     <style>
         body {
@@ -41,7 +40,7 @@
             --key-top-1: #334155;
             --key-top-2: #1e293b;
             --key-text: #cbd5e1;
-            --key-shadow: rgba(0, 0, 0, 0.75);
+            
             --active-top-1: #0369a1;
             --active-top-2: #0c4a6e;
             --active-badge-text: #f8fafc;
@@ -52,8 +51,8 @@
         }
 
         
-	.summary-brand-title { color: #fde047; font-weight: 950; text-shadow: 0 2px 10px rgba(253, 224, 71, 0.25); }
-        body.day-theme .summary-brand-title { color: #0369a1; text-shadow: none; }
+	.summary-brand-title { color: #fde047; font-weight: 950;  }
+        body.day-theme .summary-brand-title { color: #0369a1;  }
 	body.day-theme {
             --header-bg: #f1f5f9;
             --card-bg: #ffffff;
@@ -64,7 +63,7 @@
             --key-top-1: #ffffff;
             --key-top-2: #f1f5f9;
             --key-text: #334155;
-            --key-shadow: rgba(15, 23, 42, 0.12);
+            
             --active-top-1: #e0f2fe;
             --active-top-2: #bae6fd;
             --active-badge-text: #0369a1;
@@ -78,16 +77,16 @@
         .keycap {
             position: relative; display: inline-flex; align-items: center; justify-content: center;
             border-radius: 10px; background: linear-gradient(180deg, var(--key-base-1), var(--key-base-2));
-            box-shadow: inset -2px 0 4px rgba(0, 0, 0, 0.15), inset 0 -2px 4px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(0, 0, 0, 0.35), 2px 5px 8px var(--key-shadow);
-            overflow: hidden; transition: transform 0.1s ease-in-out, box-shadow 0.1s ease-in, opacity 0.2s ease;
+            
+            overflow: hidden; transition: transform 0.1s ease-in-out, opacity 0.2s ease;
             user-select: none; cursor: pointer;
         }
         .keycap .letter { position: relative; z-index: 10; color: var(--key-text); font-weight: 800; transition: transform 0.1s ease-in-out; }
-        .keycap::before { content: ""; position: absolute; top: 2px; left: 3px; bottom: 6px; right: 5px; background: linear-gradient(90deg, var(--key-top-1), var(--key-top-2)); border-radius: 8px; box-shadow: -2px -2px 5px rgba(255, 255, 255, 0.04), 2px 2px 5px rgba(0, 0, 0, 0.12); border-left: 1px solid rgba(255,255,255,0.06); border-top: 1px solid rgba(255,255,255,0.12); transition: all 0.1s ease-in-out; }
+        .keycap::before { content: ""; position: absolute; top: 2px; left: 3px; bottom: 6px; right: 5px; background: linear-gradient(90deg, var(--key-top-1), var(--key-top-2)); border-radius: 8px;  border-left: 1px solid rgba(255,255,255,0.06); border-top: 1px solid rgba(255,255,255,0.12); transition: all 0.1s ease-in-out; }
         
         .keycap:not(.is-faded):active, .keycap:not(.is-faded).is-pressed {
             transform: translateY(3px);
-            box-shadow: inset -1px 0 2px rgba(0, 0, 0, 0.1), inset 0 -1px 2px rgba(0, 0, 0, 0.1), 0 0 0 1px rgba(0, 0, 0, 0.3), 1px 2px 3px var(--key-shadow);
+            
         }
         .keycap:not(.is-faded):active::before, .keycap:not(.is-faded).is-pressed::before { top: 3px; left: 4px; bottom: 4px; right: 6px; }
         .keycap:not(.is-faded):active .letter, .keycap:not(.is-faded).is-pressed .letter { transform: translateY(1px); }
@@ -99,7 +98,7 @@
         .keycap.is-active {
             opacity: 1 !important; filter: none !important;
             border: 1.5px solid var(--subtitle-color);
-            box-shadow: inset -2px 0 4px rgba(0, 0, 0, 0.15), 0 0 0 2px var(--border-subtle), 2px 6px 12px var(--key-shadow);
+            
         }
         .keycap.is-active::before {
             background: linear-gradient(90deg, var(--active-top-1), var(--active-top-2));
@@ -124,14 +123,14 @@
             padding: 6px 10px; border-radius: 7px; font-size: 10px; font-weight: 800; letter-spacing: 0.04em;
             background: var(--key-base-2); color: var(--key-text);
             border: 1px solid var(--border-subtle);
-            box-shadow: 0 3px 0 rgba(0,0,0,0.45);
-            transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.2s ease, color 0.2s ease;
+            
+            transition: transform 0.08s ease, background 0.2s ease, color 0.2s ease;
             user-select: none; cursor: pointer;
         }
-        .sub-keycap:active, .sub-keycap.is-pressed { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,0.45); }
+        .sub-keycap:active, .sub-keycap.is-pressed { transform: translateY(2px);  }
         .sub-keycap.is-selected {
             background: var(--subtitle-color); color: var(--active-badge-text); border-color: var(--subtitle-color);
-            box-shadow: 0 3px 0 rgba(2, 132, 199, 0.5);
+            
         }
         body.day-theme .sub-keycap.is-selected { background:#0284c7; color:#fff; border-color:#0369a1; }
 
@@ -144,14 +143,14 @@
         }
 
         /* Toast */
-        .app-toast { position: fixed; left: 50%; bottom: 72px; z-index: 100; padding: 7px 14px; color: var(--title-color); border: 1px solid var(--border-subtle); border-radius: 10px; background: var(--card-bg); box-shadow: 0 10px 25px rgba(0,0,0,0.3); font-size: 11px; font-weight: 700; transform: translate3d(-50%, 40px, 0); opacity: 0; transition: all 0.25s ease; pointer-events: none; }
+        .app-toast { position: fixed; left: 50%; bottom: 72px; z-index: 100; padding: 7px 14px; color: var(--title-color); border: 1px solid var(--border-subtle); border-radius: 10px; background: var(--card-bg);  font-size: 11px; font-weight: 700; transform: translate3d(-50%, 40px, 0); opacity: 0; transition: all 0.25s ease; pointer-events: none; }
         .app-toast.show { opacity: 1; transform: translate3d(-50%, 0, 0); }
 
         /* Circular Progress Jump-to-Top Button */
         #scroll-top-btn {
             position: fixed; right: 14px; bottom: var(--scroll-top-bottom, 128px); width: 44px; height: 44px; border-radius: 50%; z-index: 40;
             display: flex; align-items: center; justify-content: center; background: var(--card-bg);
-            box-shadow: 0 6px 18px rgba(0,0,0,0.35); opacity: 0; transform: translateY(16px) scale(0.9);
+             opacity: 0; transform: translateY(16px) scale(0.9);
             pointer-events: none; transition: opacity 0.25s ease, transform 0.25s ease; cursor: pointer; user-select: none;
             border: 1px solid var(--border-subtle);
         }
@@ -204,11 +203,11 @@
         }
         mark.hl-active-focus {
             outline: 2px solid #facc15 !important;
-            box-shadow: 0 0 14px rgba(250, 204, 21, 0.65) !important;
+            
         }
         body.day-theme mark.hl-active-focus {
             outline: 2px solid #0284c7 !important;
-            box-shadow: 0 0 12px rgba(2, 132, 199, 0.45) !important;
+            
         }
 
 /* ========================================================
@@ -229,7 +228,7 @@
             background:linear-gradient(145deg,rgba(30,41,59,.74),rgba(15,23,42,.58));
             -webkit-backdrop-filter:blur(16px);
             backdrop-filter:blur(16px);
-            box-shadow:0 10px 24px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.12);
+            
         }
         body.day-theme .frosted-face {
             background: linear-gradient(145deg, rgba(255, 255, 255, 0.88), rgba(241, 245, 249, 0.94));
@@ -237,7 +236,7 @@
             border-left: 1px solid rgba(255, 255, 255, 0.8);
             border-right: 1px solid rgba(148, 163, 184, 0.35);
             border-bottom: 3px solid rgba(148, 163, 184, 0.55);
-            box-shadow: 0 8px 18px -4px rgba(15, 23, 42, 0.08), inset 0 1px 2px rgba(255, 255, 255, 0.9);
+            
         }
 
         /* 3D Recessed Groove Boundary Between Top Row & Title */
@@ -269,7 +268,7 @@
             border-left: 1px solid rgba(255, 255, 255, 0.12);
             border-right: 1px solid rgba(0, 0, 0, 0.3);
             border-bottom: 2px solid rgba(0, 0, 0, 0.5);
-            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
+            
             color: var(--subtitle-color);
         }
         .frost-pill-primary {
@@ -287,7 +286,7 @@
             border-left: 1px solid #ffffff;
             border-right: 1px solid rgba(148, 163, 184, 0.35);
             border-bottom: 2px solid rgba(148, 163, 184, 0.55);
-            box-shadow: 0 2px 4px rgba(15, 23, 42, 0.06);
+            
         }
         body.day-theme .frost-pill-primary {
             background: linear-gradient(180deg, rgba(224, 242, 254, 0.95), rgba(186, 230, 253, 0.75));
@@ -350,7 +349,7 @@
         body.day-theme .summary-content [style*="color: #6366f1"],body.day-theme .summary-content [style*="color:#6366f1"] { color:#4338ca !important; }
         body.day-theme .summary-content [style*="color: #f59e0b"],body.day-theme .summary-content [style*="color:#f59e0b"],
         body.day-theme .summary-content [style*="color: #eab308"],body.day-theme .summary-content [style*="color:#eab308"] { color:#854d0e !important; }
-        body.day-theme .summary-content [style*="text-shadow"] { text-shadow:none !important; }
+        
         body.day-theme .summary-content [style*="background: rgba(0,0,0"],body.day-theme .summary-content [style*="background:rgba(0,0,0"] { background:#f8fafc !important; }
 
         /* Aesthetic Study Cards & Grids (Dark & Day Mode Adaptive) */
@@ -360,11 +359,11 @@
             border-radius: 12px;
             padding: 12px 14px;
             margin-bottom: 12px;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+            
         }
         body.day-theme .sum-card {
             background: #f8fafc;
-            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+            
         }
         .sum-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin: 10px 0; }
         .sum-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 10px 0; }
@@ -400,7 +399,7 @@
             background: rgba(15, 23, 42, 0.92) !important;
             border: 0 !important;
             border-radius: 12px !important;
-            box-shadow: 0 10px 25px rgba(0,0,0,0.7) !important;
+            
             overflow: visible !important;
             touch-action: none;
         }
@@ -427,9 +426,9 @@
             user-select: none;
             -webkit-user-select: none;
         }
-        .pip-controls { display: none; position: absolute; bottom: -32px; left: 10px; right: 10px; height: 26px; z-index: 100001; padding: 2px; background: rgba(255, 255, 255, 0.15); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-radius: 8px; border: 1px solid rgba(255,255,255,0.25); box-shadow: 0 4px 15px rgba(0,0,0,0.3); touch-action:none; }
+        .pip-controls { display: none; position: absolute; bottom: -32px; left: 10px; right: 10px; height: 26px; z-index: 100001; padding: 2px; background: rgba(255, 255, 255, 0.15); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-radius: 8px; border: 1px solid rgba(255,255,255,0.25);  touch-action:none; }
         .smart-video-box.pip-mode .pip-controls, .aspect-video.pip-mode .pip-controls { display: flex !important; }
-        .pip-btn { flex: 1; background: transparent; border: none; color: #fff; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; border-radius: 6px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.15s ease, transform 0.1s ease; text-shadow: 0 1px 2px rgba(0,0,0,0.6); }
+        .pip-btn { flex: 1; background: transparent; border: none; color: #fff; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; border-radius: 6px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.15s ease, transform 0.1s ease;  }
         .pip-btn:active { background: rgba(255, 255, 255, 0.25); transform: scale(0.95); }
         .pip-btn:first-child { border-right: 1px solid rgba(255,255,255,0.2); border-top-right-radius: 0; border-bottom-right-radius: 0; }
         .pip-btn:last-child { border-top-left-radius: 0; border-bottom-left-radius: 0; }                
@@ -454,7 +453,7 @@
             opacity: 1;
             border-bottom-width: 1px;
             pointer-events: auto;
-            box-shadow: 0 8px 20px rgba(0,0,0,0.18);
+            
         }
 
         body.summary-read-mode { display:block !important; height:auto !important; min-height:100dvh; overflow:auto !important; background:var(--header-bg) !important; }
@@ -466,32 +465,32 @@
         .summary-read-card h1 { margin:0 0 12px; color:var(--title-color); font-size:18px; font-weight:900; line-height:1.3; }
         .summary-read-card .summary-content { font-size:var(--reading-size,16.5px); line-height:1.75; }
         .summary-read-card .summary-content p { margin-bottom:.65em; }
-        .summary-read-card .summary-read-actions { position:fixed; inset:0 0 auto; z-index:60; display:flex; flex-wrap:nowrap; justify-content:space-between; align-items:center; gap:6px; margin:0; padding:8px 10px; border-bottom:1px solid var(--border-subtle); background:var(--header-bg); box-shadow:0 8px 18px rgba(0,0,0,.22); }
+        .summary-read-card .summary-read-actions { position:fixed; inset:0 0 auto; z-index:60; display:flex; flex-wrap:nowrap; justify-content:space-between; align-items:center; gap:6px; margin:0; padding:8px 10px; border-bottom:1px solid var(--border-subtle); background:var(--header-bg);  }
         .summary-read-card button,.summary-read-card a { min-height:34px; border:1px solid var(--border-subtle); border-radius:9px; padding:0 8px; color:var(--title-color); background:var(--card-bg); font-size:10px; font-weight:900; text-decoration:none; }
         .summary-read-card .summary-read-open { display:inline-flex; flex:1; min-width:0; align-items:center; justify-content:center; overflow:hidden; color:var(--subtitle-color); white-space:nowrap; text-overflow:ellipsis; }
         .summary-read-card .summary-read-font-controls { display:flex; flex:none; gap:4px; }
         .font-control-limit { opacity:.34 !important; filter:saturate(.58); }
         .summary-read-font-controls button.font-control-limit { opacity:.34 !important; filter:saturate(.58); }
-        .summary-notes-toolbar { position:sticky; top:0; z-index:60; border-radius:14px 14px 0 0; background:var(--card-bg) !important; box-shadow:0 8px 20px rgba(0,0,0,.22); }
+        .summary-notes-toolbar { position:sticky; top:0; z-index:60; border-radius:14px 14px 0 0; background:var(--card-bg) !important;  }
         .summary-sync-mini { display:none; }
-        .summary-sync-mini.has-data { display:block; border-left:3px solid color-mix(in srgb,var(--tracker-accent,#a855f7) 56%,transparent); border-radius:0 9px 9px 0; background:linear-gradient(100deg,color-mix(in srgb,var(--tracker-accent,#a855f7) 7%,transparent),rgba(148,163,184,.025)); padding:7px 9px; margin-top:6px; box-shadow:none; }
+        .summary-sync-mini.has-data { display:block; border-left:3px solid color-mix(in srgb,var(--tracker-accent,#a855f7) 56%,transparent); border-radius:0 9px 9px 0; background:linear-gradient(100deg,color-mix(in srgb,var(--tracker-accent,#a855f7) 7%,transparent),rgba(148,163,184,.025)); padding:7px 9px; margin-top:6px;  }
         .summary-tracker-head { display:flex; align-items:center; justify-content:space-between; gap:8px; color:#94a3b8; font-size:10px; font-weight:850; }
         .summary-tracker-status { min-width:0; color:color-mix(in srgb,var(--status-color) 78%,#e2e8f0); font-size:11px; line-height:1.25; font-weight:900; }
         .summary-sync-mini.has-data { padding:5px 7px; margin-top:5px; }
         .summary-tracker-layout { display:grid; grid-template-columns:minmax(0,1fr) 60px; grid-template-rows:auto auto; align-items:start; gap:4px 7px; }
         .summary-tracker-status { grid-column:1; grid-row:1; }
-        .tracker-details-key { grid-column:2; grid-row:2; justify-self:end; align-self:end; min-width:56px; height:26px; min-height:26px; border:0; border-radius:8px; padding:0 6px; background:linear-gradient(180deg,var(--key-base-1),var(--key-base-2)); color:var(--key-text); box-shadow:inset -2px 0 4px rgba(0,0,0,.15),inset 0 -2px 4px rgba(0,0,0,.25),0 0 0 1px rgba(0,0,0,.35),2px 3px 5px var(--key-shadow); }
+        .tracker-details-key { grid-column:2; grid-row:2; justify-self:end; align-self:end; min-width:56px; height:26px; min-height:26px; border:0; border-radius:8px; padding:0 6px; background:linear-gradient(180deg,var(--key-base-1),var(--key-base-2)); color:var(--key-text);  }
         .tracker-details-key::before { border-radius:6px; }
         .tracker-details-key .letter { color:var(--key-text); font-size:11px; font-weight:900; }
         .summary-notification-button { grid-column:2; grid-row:1; position:relative; display:grid; width:28px; height:27px; justify-self:end; place-items:center; border:1px solid rgba(56,189,248,.6) !important; border-radius:7px !important; padding:0 !important; background:rgba(8,145,178,.18) !important; color:#bae6fd !important; font-size:16px !important; }
-        .summary-notification-button .summary-notification-count { position:absolute; top:-6px; right:-6px; display:grid; min-width:16px; height:16px; place-items:center; padding:0 3px; border:2px solid #0d1018; border-radius:999px; background:#dc2626; color:#fff; font-size:9px; line-height:1; font-weight:950; box-shadow:0 1px 4px #000; }
+        .summary-notification-button .summary-notification-count { position:absolute; top:-6px; right:-6px; display:grid; min-width:16px; height:16px; place-items:center; padding:0 3px; border:2px solid #0d1018; border-radius:999px; background:#dc2626; color:#fff; font-size:9px; line-height:1; font-weight:950;  }
         .summary-notification-button.is-empty { opacity:.48; border-color:rgba(148,163,184,.45) !important; background:rgba(71,85,105,.16) !important; color:#cbd5e1 !important; }
-        .summary-notification-button.is-empty::after { content:'×'; position:absolute; color:#f87171; font-size:29px; line-height:1; font-weight:950; text-shadow:0 1px 3px #000; }
+        .summary-notification-button.is-empty::after { content:'×'; position:absolute; color:#f87171; font-size:29px; line-height:1; font-weight:950;  }
         .summary-notification-button svg { width:19px; height:19px; }
-        body.day-theme .summary-notification-button:not(.is-empty) { border-color:#0369a1 !important; background:#dbeafe !important; color:#075985 !important; box-shadow:0 1px 4px rgba(15,23,42,.22); }
-        body.day-theme .summary-notification-button .summary-notification-count { border-color:#fff; box-shadow:0 1px 4px rgba(15,23,42,.45); }
+        body.day-theme .summary-notification-button:not(.is-empty) { border-color:#0369a1 !important; background:#dbeafe !important; color:#075985 !important;  }
+        body.day-theme .summary-notification-button .summary-notification-count { border-color:#fff;  }
         body.day-theme .summary-notification-button.is-empty { opacity:.66; border-color:#94a3b8 !important; background:#e2e8f0 !important; color:#64748b !important; }
-        body.day-theme .summary-notification-button.is-empty::after { color:#b91c1c; text-shadow:0 1px 2px #fff; }
+        body.day-theme .summary-notification-button.is-empty::after { color:#b91c1c;  }
         .summary-notification-button:focus-visible,.summary-tracker-head button:focus-visible { outline:2px solid #facc15; outline-offset:2px; }
         .summary-tracker-details { grid-column:1; grid-row:2; display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin-top:0; }
         .summary-tracker-detail { min-width:0; display:inline-flex; align-items:baseline; gap:4px; border:1px solid rgba(255,255,255,.09); border-radius:6px; padding:3px 6px; background:rgba(255,255,255,.025); color:#cbd5e1; font-size:9px; line-height:1.15; }
@@ -516,7 +515,33 @@
         .summary-sync-delay small { color:#fdba74; }
         .summary-sync-values button { min-height:32px; border:1px solid rgba(168,85,247,.4); border-radius:8px; background:rgba(168,85,247,.1); color:#d8b4fe; font-size:8px; font-weight:900; }
         .summary-sync-modal { position:fixed; inset:0; z-index:1000002; display:flex; align-items:center; justify-content:center; padding:max(10px,env(safe-area-inset-top)) 10px max(18px,env(safe-area-inset-bottom)); background:rgba(0,0,0,.82); }
-        .summary-sync-modal-box { width:min(100%,760px); max-height:min(90dvh,calc(100dvh - max(20px,env(safe-area-inset-top)) - max(28px,env(safe-area-inset-bottom)))); overflow:hidden; border:1px solid rgba(148,163,184,.24); border-radius:18px; background:#0d1018; box-shadow:0 20px 60px rgba(0,0,0,.6); color:#e5e7eb; }
+        .summary-live-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.1);background:rgba(15,23,42,.76);color:#e2e8f0}
+        .summary-live-clock{display:flex;min-width:0;flex-direction:column;gap:1px}
+        .summary-live-time{color:#fff;font-size:14px;font-weight:950;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}
+        .summary-live-date{color:#cbd5e1;font-size:9.5px;font-weight:850;line-height:1.15;white-space:nowrap}
+        .summary-live-actions{display:flex;min-width:0;align-items:center;justify-content:flex-end;gap:5px}
+        .summary-live-user{display:inline-flex;min-width:0;max-width:120px;align-items:center;gap:4px;overflow:hidden;padding:4px 8px;border:1px solid rgba(34,211,238,.45);border-radius:999px;background:rgba(8,145,178,.2);color:#cffafe;font-size:10px;font-weight:900}
+        .summary-live-user.is-admin{border-color:rgba(251,191,36,.58);background:rgba(245,158,11,.2);color:#fde68a}
+        .summary-live-action{display:grid;width:28px;height:28px;flex:0 0 28px;place-items:center;border:1px solid rgba(56,189,248,.42);border-radius:50%;background:rgba(15,23,42,.85);color:#bae6fd;font-size:12px;touch-action:manipulation}
+        .summary-live-action.is-close{border-color:rgba(248,113,113,.4);background:#3b1118;color:#fca5a5;font-size:17px}
+        .summary-live-weather{display:flex;flex-direction:column;gap:5px;padding:7px 10px;border-bottom:1px solid rgba(148,163,184,.18);background:rgba(15,23,42,.76);color:#e2e8f0;font-size:10px;font-weight:850}
+        .summary-live-weather-row,.summary-live-weather-left,.summary-live-metrics{display:flex;min-width:0;align-items:center;gap:5px}
+        .summary-live-weather-row,.summary-live-metrics{justify-content:space-between}
+        .summary-live-weather-left{flex:1;overflow:hidden}
+        .summary-live-location,.summary-live-condition,.summary-live-highlow,.summary-live-aqi,.summary-live-humidity{display:inline-flex;min-width:0;align-items:center;gap:3px;overflow:hidden;padding:2px 6px;border:1px solid rgba(56,189,248,.42);border-radius:999px;background:rgba(14,116,144,.24);color:#bae6fd;font-size:9px;font-weight:900;white-space:nowrap}
+        .summary-live-location{max-width:105px}.summary-live-condition{flex:1;border-color:rgba(56,189,248,.46);background:rgba(30,58,138,.25);color:#fff}.summary-live-highlow{flex:none}.summary-live-weather-icon{flex:none}
+        .summary-live-title{padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.08);color:#fff;font-size:11px;font-weight:800}
+        .summary-live-location-dialog{position:fixed;inset:0;z-index:1000004;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(0,0,0,.76)}
+        .summary-live-location-card{width:min(94vw,350px);max-height:75dvh;overflow:auto;padding:10px;border:1px solid rgba(148,163,184,.3);border-radius:14px;background:#0d1018;color:#e5e7eb}
+        .summary-live-location-card button{display:block;width:100%;min-height:38px;margin-top:5px;padding:6px 8px;border:1px solid rgba(148,163,184,.2);border-radius:8px;background:#1e293b;color:#fff;text-align:left}
+        body.day-theme .summary-live-head,body.day-theme .summary-live-weather{background:#f1f5f9;color:#0f172a;border-color:#cbd5e1}
+        body.day-theme .summary-live-time,body.day-theme .summary-live-title{color:#0b1628}body.day-theme .summary-live-date{color:#334155}
+        body.day-theme .summary-live-user{border-color:#0891b2;background:#e0f2fe;color:#0e7490}body.day-theme .summary-live-user.is-admin{border-color:#d97706;background:#fef3c7;color:#92400e}
+        body.day-theme .summary-live-action{border-color:#0891b2;background:#f8fafc;color:#0369a1}body.day-theme .summary-live-action.is-close{border-color:#dc2626;background:#fee2e2;color:#991b1b}
+        body.day-theme .summary-live-location,body.day-theme .summary-live-aqi,body.day-theme .summary-live-humidity{border-color:#0284c7;background:#e0f2fe;color:#075985}
+        body.day-theme .summary-live-condition{border-color:#0284c7;background:#dbeafe;color:#09111e}body.day-theme .summary-live-highlow{border-color:#94a3b8;background:#e2e8f0;color:#075985}
+        body.day-theme .summary-live-location-card{border-color:#cbd5e1;background:#f8fafc;color:#0f172a}body.day-theme .summary-live-location-card button{border-color:#cbd5e1;background:#fff;color:#0f172a}
+        @media(max-width:360px){.summary-live-time{font-size:12px}.summary-live-user{max-width:90px;padding:4px 6px;font-size:9px}.summary-live-location{max-width:82px}.summary-live-weather{padding:6px 7px}}        .summary-sync-modal-box { width:min(100%,760px); max-height:min(90dvh,calc(100dvh - max(20px,env(safe-area-inset-top)) - max(28px,env(safe-area-inset-bottom)))); overflow:hidden; border:1px solid rgba(148,163,184,.24); border-radius:18px; background:#0d1018;  color:#e5e7eb; }
         .summary-homework-items { max-height:min(74dvh,calc(100dvh - 132px)); overflow:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:8px 12px 12px; }
         .summary-homework-card { position:relative; overflow:hidden; isolation:isolate; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:8px 10px; padding:8px 9px; margin:0 0 8px; border:1px solid rgba(148,163,184,.16); border-radius:12px; background:linear-gradient(130deg,rgba(30,41,59,.68),rgba(15,23,42,.78)); }
         .summary-homework-card > :not(.summary-homework-bg) { position:relative; z-index:2; }
@@ -534,14 +559,14 @@
         .summary-homework-topic-label { color:#a78bfa; font-weight:800; }
         body.day-theme .summary-homework-topic { color:#4c1d95; }
         body.day-theme .summary-homework-topic-label { color:#6d28d9; }
-        .summary-homework-subject { border-radius:5px; background:#334155; color:#fff; box-shadow:inset 0 1px 0 rgba(255,255,255,.15); }
+        .summary-homework-subject { border-radius:5px; background:#334155; color:#fff;  }
         .summary-homework-subject-tag { border-color:rgba(56,189,248,.46); border-radius:999px; background:rgba(8,145,178,.22); color:#bae6fd; }
         .summary-homework-type { border-color:rgba(196,181,253,.6); border-radius:6px; background:rgba(109,40,217,.3); color:#ede9fe; }
         .summary-homework-chapter { border-color:rgba(251,191,36,.4); border-radius:4px; background:rgba(120,53,15,.24); color:#fde68a; }
         .summary-homework-subject-tag.is-flipping { animation:summary-tag-flip .22s ease-out; }
         @keyframes summary-tag-flip { from { transform:rotateX(80deg); opacity:.35; } to { transform:rotateX(0); opacity:1; } }
         .summary-homework-card:last-child { margin-bottom:0; }
-                .summary-homework-image-stack { position:relative; display:block; grid-column:2; justify-self:end; align-self:start; overflow:hidden; border-radius:10px; filter:drop-shadow(0 3px 10px rgba(0,0,0,.45)); }
+                .summary-homework-image-stack { position:relative; display:block; grid-column:2; justify-self:end; align-self:start; overflow:hidden; border-radius:10px;  }
         .summary-homework-image { position:absolute; inset:0; display:block; width:100%; height:100%; max-width:none; max-height:none; object-fit:contain; object-position:center; align-self:start; border:0; border-radius:10px; background:transparent; opacity:0; transition:opacity .3s ease; }
         .summary-homework-image.is-preview-active { opacity:1; }
         .summary-homework-image.is-preview-idle { opacity:0; }
@@ -549,8 +574,8 @@
         .summary-homework-upload.is-today { border-left-color:#22c55e !important; background:rgba(22,163,74,.2) !important; }
         .summary-homework-upload.is-today > span { color:#bbf7d0 !important; }
         .summary-homework-upload.is-today > span:first-child { color:#4ade80 !important; }
-        #summary-homework-popup,#summary-homework-popup * { -webkit-text-stroke:.945px #000; paint-order:stroke fill; }
-        body.day-theme #summary-homework-popup,body.day-theme #summary-homework-popup * { -webkit-text-stroke-width:0; }
+        #summary-homework-popup,#summary-homework-popup * {   }
+        body.day-theme #summary-homework-popup,body.day-theme #summary-homework-popup * {  }
         .homework-tracker-link { min-height:38px; border-radius:10px; }
         .homework-tracker-link .letter { font-size:10px; font-weight:950; text-transform:uppercase; letter-spacing:.07em; }
         @media (max-width:360px) { .homework-tracker-link .letter { font-size:9px; letter-spacing:.04em; } }
@@ -681,7 +706,7 @@
     <div id="app-toast" class="app-toast" role="status" aria-live="polite"></div>
 
     <!-- TOP HEADER -->
-    <header class="fixed top-0 w-full z-50 shadow-sm" style="background-color: var(--header-bg); border-bottom: 1px solid rgba(128,128,128,0.2); transition: background-color 0.3s ease;">
+    <header class="fixed top-0 w-full z-50  " style="background-color: var(--header-bg); border-bottom: 1px solid rgba(128,128,128,0.2); transition: background-color 0.3s ease;">
         <div class="flex items-center justify-between px-3 h-[52px]">
             
             <!-- Left: Chapters Button -->
@@ -719,11 +744,11 @@
         <div id="sidebar-overlay" class="fixed inset-0 bg-[#020617]/80 backdrop-blur-sm z-40 hidden opacity-0 transition-opacity duration-300 md:hidden"></div>
 
         <!-- Sidebar Navigation -->
-        <aside id="sidebar" class="fixed inset-y-0 left-0 w-[85vw] max-w-[340px] z-50 transform -translate-x-full transition-transform duration-300 ease-out flex flex-col h-full md:static md:translate-x-0" style="background-color: var(--header-bg); border-right: 1px solid rgba(128,128,128,0.2); box-shadow: 10px 0 30px rgba(0,0,0,0.5);">
+        <aside id="sidebar" class="fixed inset-y-0 left-0 w-[85vw] max-w-[340px] z-50 transform -translate-x-full transition-transform duration-300 ease-out flex flex-col h-full md:static md:translate-x-0" style="background-color: var(--header-bg); border-right: 1px solid rgba(128,128,128,0.2); ">
             
             <!-- Top Row: Smart Chapter Search Bar + Close Button -->
             <div class="px-3.5 pt-3.5 pb-2.5 flex items-center gap-2">
-                <div class="flex-1 relative rounded-[10px] overflow-hidden p-[2px]" style="background: linear-gradient(180deg, var(--key-base-1), var(--key-base-2)); box-shadow: inset -1px 0 2px rgba(0,0,0,0.1), 0 0 0 1px rgba(0,0,0,0.3);">
+                <div class="flex-1 relative rounded-[10px] overflow-hidden p-[2px]" style="background: linear-gradient(180deg, var(--key-base-1), var(--key-base-2)); ">
                     <div class="relative rounded-[8px] flex items-center overflow-hidden" style="background: var(--search-bg);">
                         <svg class="absolute left-3 h-3.5 w-3.5" style="color: var(--subtitle-color);" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="m21 21-4.35-4.35m1.35-5.65a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z" /></svg>
                         <input id="nav-search" type="search" placeholder="Search Chapters" class="w-full bg-transparent py-2 pl-9 pr-2.5 text-[12.5px] font-bold outline-none" style="color: var(--title-color);">
@@ -764,7 +789,7 @@
 <!-- SMART SUMMARY SEARCH BAR (Pushes content down, never hides behind sidebar) -->
             <div id="header-search-drawer">
                 <div class="max-w-[880px] mx-auto flex items-start gap-2">
-                    <div class="flex-1 relative rounded-[10px] overflow-hidden p-[2px]" style="background: linear-gradient(180deg, var(--key-base-1), var(--key-base-2)); box-shadow: inset -1px 0 2px rgba(0,0,0,0.1), 0 0 0 1px rgba(0,0,0,0.3);">
+                    <div class="flex-1 relative rounded-[10px] overflow-hidden p-[2px]" style="background: linear-gradient(180deg, var(--key-base-1), var(--key-base-2)); ">
                         <div class="relative rounded-[8px] flex items-start overflow-hidden" style="background: var(--search-bg);">
                             <svg class="absolute left-3 top-2.5 h-4 w-4 flex-shrink-0" style="color: var(--subtitle-color);" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="m21 21-4.35-4.35m1.35-5.65a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z" /></svg>
                             <textarea id="summary-search-input" rows="1" placeholder="Search within the summary." class="w-full bg-transparent py-2 pl-9 pr-2.5 text-[12px] font-bold outline-none resize-none leading-snug max-h-[84px] overflow-y-auto" style="color: var(--title-color);"></textarea>
@@ -987,7 +1012,7 @@
                     <h2>🗺️ The Big Picture: India's Chessboard</h2>
                     <p style="margin-bottom: 8px; font-size: 0.9em; text-align: justify;">Before we dive into the story, look at this map. This is how power was divided. Keep this picture in your mind, and the whole chapter will feel like a movie!</p>
                     
-                    <div style="display: flex; flex-direction: column; gap: 8px; background: rgba(0,0,0,0.25); padding: 12px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.1); margin-bottom: 20px; box-shadow: inset 0 4px 15px rgba(0,0,0,0.3);">
+                    <div style="display: flex; flex-direction: column; gap: 8px; background: rgba(0,0,0,0.25); padding: 12px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.1); margin-bottom: 20px; ">
                         
                         <!-- Top: Kashmir -->
                         <div style="text-align: center; padding: 8px; background: linear-gradient(to right, transparent, rgba(255,255,255,0.1), transparent); border-radius: 8px; color: #e2e8f0; font-weight: 800; font-size: 0.85em; border-bottom: 1.5px solid rgba(255,255,255,0.2);">
@@ -1004,11 +1029,11 @@
                             </div>
                             
                             <!-- The Prize -->
-                            <div style="flex: 1.2; padding: 8px 4px; background: rgba(234,179,8,0.25); border: 2px solid #eab308; border-radius: 12px; text-align: center; box-shadow: 0 0 15px rgba(234,179,8,0.2); display: flex; align-items: center; justify-content: center; position: relative;">
+                            <div style="flex: 1.2; padding: 8px 4px; background: rgba(234,179,8,0.25); border: 2px solid #eab308; border-radius: 12px; text-align: center;  display: flex; align-items: center; justify-content: center; position: relative;">
                                 <div style="position: absolute; top: -5px; left: -5px; right: -5px; bottom: -5px; border: 1px dashed rgba(234,179,8,0.5); border-radius: 14px; pointer-events: none;"></div>
                                 <div>
                                     <span style="font-size: 0.65em; color: #fef08a; text-transform: uppercase; font-weight: 900; letter-spacing: 0.1em;">The Ultimate Prize</span><br>
-                                    <strong style="color: #facc15; font-size: 1.1em; text-shadow: 0 0 8px rgba(250,204,21,0.5);">👑 KANNAUJ</strong>
+                                    <strong style="color: #facc15; font-size: 1.1em; ">👑 KANNAUJ</strong>
                                 </div>
                             </div>
                             
@@ -1816,10 +1841,23 @@
             const root=document.getElementById('summary-homework-popup');
             if(root?._coverCycleTimer)clearInterval(root._coverCycleTimer);
             if(root?._previewCycleTimer)clearInterval(root._previewCycleTimer);
+            if(root?._summaryClockTimer)clearInterval(root._summaryClockTimer);
+            if(root?._summaryWeatherAbort)root._summaryWeatherAbort.abort();
             if(root?._onResize)window.removeEventListener('resize',root._onResize);
+            document.getElementById('summary-live-city-dialog')?.remove();
             root?.remove();
         }
-        function startSummaryHomeworkImageCycle(stack){
+        const summaryLivePrefsKey='index-theme-preferences-v1',summaryLiveCacheKey='ranchi_weather_cache_v1';
+        const summaryLiveDefault={name:'Ranchi',state:'Jharkhand',country:'India',lat:23.3441,lon:85.3096};
+        const summaryLiveCities=[summaryLiveDefault,{name:'Patna',state:'Bihar',country:'India',lat:25.5941,lon:85.1376},{name:'Delhi',state:'Delhi',country:'India',lat:28.6139,lon:77.209},{name:'Mumbai',state:'Maharashtra',country:'India',lat:19.076,lon:72.8777},{name:'Bengaluru',state:'Karnataka',country:'India',lat:12.9716,lon:77.5946},{name:'Kolkata',state:'West Bengal',country:'India',lat:22.5726,lon:88.3639},{name:'Hyderabad',state:'Telangana',country:'India',lat:17.385,lon:78.4867},{name:'Chennai',state:'Tamil Nadu',country:'India',lat:13.0827,lon:80.2707},{name:'Pune',state:'Maharashtra',country:'India',lat:18.5204,lon:73.8563},{name:'Jaipur',state:'Rajasthan',country:'India',lat:26.9124,lon:75.7872},{name:'Lucknow',state:'Uttar Pradesh',country:'India',lat:26.8467,lon:80.9462},{name:'Ahmedabad',state:'Gujarat',country:'India',lat:23.0225,lon:72.5714},{name:'Bhopal',state:'Madhya Pradesh',country:'India',lat:23.2599,lon:77.4126},{name:'Bhubaneswar',state:'Odisha',country:'India',lat:20.2961,lon:85.8245},{name:'Guwahati',state:'Assam',country:'India',lat:26.1445,lon:91.7362},{name:'London',state:'England',country:'United Kingdom',lat:51.5072,lon:-0.1276},{name:'New York',state:'New York',country:'United States',lat:40.7128,lon:-74.006},{name:'Dubai',state:'Dubai',country:'United Arab Emirates',lat:25.2048,lon:55.2708},{name:'Tokyo',state:'Tokyo',country:'Japan',lat:35.6762,lon:139.6503}];
+        function summaryLivePrefs(){try{return JSON.parse(localStorage.getItem(summaryLivePrefsKey)||'{}')||{};}catch{return {};}}
+        function summaryLiveLoc(){const raw=summaryLivePrefs().location||summaryLiveDefault,lat=Number(raw.lat),lon=Number(raw.lon),name=String(raw.name||'').trim();return name&&Number.isFinite(lat)&&Number.isFinite(lon)?{name,state:String(raw.state||''),country:String(raw.country||''),lat,lon}:{...summaryLiveDefault};}
+        function summaryLiveKey(loc=summaryLiveLoc()){return Number(loc.lat).toFixed(3)+','+Number(loc.lon).toFixed(3);}
+        function summaryLiveClock(){const now=new Date(),hour12=summaryLivePrefs().timeFormat!=='24';return{time:now.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12}).replace(/\b(am|pm)\b/gi,m=>m.toUpperCase()),date:now.toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short',year:'numeric'})};}
+        function summaryLiveWeather(root,data){const box=root?.querySelector('[data-summary-live-weather]');if(!box)return;const loc=summaryLiveLoc(),key=summaryLiveKey(loc),ok=data&&Number.isFinite(Number(data.temp))&&(!data.locationKey||data.locationKey===key),code=Number(data?.code),day=Boolean(data?.isDay);let icon='🌦️',desc=navigator.onLine?'Loading weather…':'Offline';if(ok){if(code===0){icon=day?'☀️':'🌙';desc=day?'Clear Sunny':'Clear Night';}else if(code<=3){icon=code===1?'🌤️':code===2?'⛅':'☁️';desc=['Clear Sunny','Mainly Clear','Partly Cloudy','Overcast'][code];}else if(code===45||code===48){icon='🌫️';desc='Misty Fog';}else if(code>=51&&code<=67){icon='🌦️';desc='Light Drizzle';}else if(code>=71&&code<=86){icon='❄️';desc='Snow / Frost';}else if(code>=95){icon='⛈️';desc='Thunderstorm';}else{icon='🌧️';desc='Rainy';}}const aqi=ok&&Number.isFinite(Number(data.aqi))?Math.round(Number(data.aqi)):null,aqiText=aqi===null?'AQI · --':'AQI '+aqi+' · '+(aqi<=50?'Good Air':aqi<=100?'Moderate':aqi<=150?'Sensitive':aqi<=200?'Unhealthy':aqi<=300?'Very Poor':'Severe'),temp=ok?Math.round(Number(data.temp))+'°C':'--°C',range=ok&&Number.isFinite(Number(data.max))&&Number.isFinite(Number(data.min))?'↑'+Math.round(Number(data.max))+'° ↓'+Math.round(Number(data.min))+'°':'↑--° ↓--°',humidity=ok&&Number.isFinite(Number(data.humidity))?'Humidity '+Math.round(Number(data.humidity))+'%':'Humidity --%';box.innerHTML='<div class="summary-live-weather-row"><div class="summary-live-weather-left"><span class="summary-live-weather-icon">'+icon+'</span><button type="button" class="summary-live-location" data-summary-live-city>📍 '+escHTML(loc.name)+' ▾</button><span class="summary-live-condition">'+temp+' · '+escHTML(desc)+'</span></div><span class="summary-live-highlow">'+range+'</span></div><div class="summary-live-metrics"><span class="summary-live-aqi">'+escHTML(aqiText)+'</span><span class="summary-live-humidity">💧 '+humidity+'</span></div>';box.querySelector('[data-summary-live-city]')?.addEventListener('click',()=>summaryLivePickCity(root));}
+        async function summaryLiveLoad(root,force=false){if(!root?.isConnected||!navigator.onLine||root._summaryWeatherBusy)return;const loc=summaryLiveLoc(),key=summaryLiveKey(loc);let cached=null;try{cached=JSON.parse(localStorage.getItem(summaryLiveCacheKey)||'null');}catch{}if(cached?.locationKey===key)summaryLiveWeather(root,cached);if(!force&&cached?.locationKey===key&&Date.now()-Number(cached.fetchedAt||0)<300000)return;root._summaryWeatherBusy=true;const ctrl=typeof AbortController==='function'?new AbortController():null;root._summaryWeatherAbort=ctrl;try{const url='https://api.open-meteo.com/v1/forecast?latitude='+loc.lat+'&longitude='+loc.lon+'&current=temperature_2m,relative_humidity_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=auto',aqiUrl='https://air-quality-api.open-meteo.com/v1/air-quality?latitude='+loc.lat+'&longitude='+loc.lon+'&current=us_aqi,european_aqi&timezone=auto',rs=await Promise.allSettled([fetch(url,{cache:'no-store',signal:ctrl?.signal}),fetch(aqiUrl,{cache:'no-store',signal:ctrl?.signal})]);if(!root.isConnected||summaryLiveKey()!==key||rs[0].status!=='fulfilled'||!rs[0].value.ok)throw new Error('weather unavailable');const w=await rs[0].value.json();let a=null;if(rs[1].status==='fulfilled'&&rs[1].value.ok){try{a=await rs[1].value.json();}catch{}}const c=w.current||{},ac=a?.current||{};if(typeof c.temperature_2m!=='number')throw new Error('weather unavailable');const result={locationKey:key,fetchedAt:Date.now(),temp:c.temperature_2m,humidity:c.relative_humidity_2m,code:c.weather_code,isDay:Boolean(c.is_day),max:w.daily?.temperature_2m_max?.[0],min:w.daily?.temperature_2m_min?.[0],aqi:typeof ac.us_aqi==='number'?ac.us_aqi:ac.european_aqi};try{localStorage.setItem(summaryLiveCacheKey,JSON.stringify(result));}catch{}summaryLiveWeather(root,result);}catch{if(root.isConnected)summaryLiveWeather(root,cached?.locationKey===key?cached:null);}finally{root._summaryWeatherBusy=false;root._summaryWeatherAbort=null;}}
+        function summaryLivePickCity(root){if(document.getElementById('summary-live-city-dialog'))return;const dialog=document.createElement('div');dialog.id='summary-live-city-dialog';dialog.className='summary-live-location-dialog';dialog.innerHTML='<section class="summary-live-location-card"><b>Choose city / location</b></section>';document.body.appendChild(dialog);const card=dialog.firstElementChild,current=summaryLiveLoc(),list=summaryLiveCities.slice();if(!list.some(x=>summaryLiveKey(x)===summaryLiveKey(current)))list.unshift(current);card.innerHTML='<b>Choose city / location</b>'+list.map((x,i)=>'<button type="button" data-city-index="'+i+'">'+escHTML([x.name,x.state,x.country].filter(Boolean).join(', '))+'</button>').join('');dialog.addEventListener('click',event=>{const button=event.target.closest('[data-city-index]');if(button){const loc=list[Number(button.dataset.cityIndex)],prefs=summaryLivePrefs();prefs.location=loc;try{localStorage.setItem(summaryLivePrefsKey,JSON.stringify(prefs));}catch{}dialog.remove();summaryLiveWeather(root,null);summaryLiveLoad(root,true);}else if(event.target===dialog)dialog.remove();});}
+        function initSummaryNotificationInfo(root){if(!root)return;let admin=false,account='Guest';try{admin=Boolean(localStorage.getItem('admin_token'));account=admin?'Admin':(localStorage.getItem('tracker_student_name')||'Guest');}catch{}const user=root.querySelector('[data-summary-live-user]');if(user){user.title=account;user.classList.toggle('is-admin',admin);user.querySelector('[data-summary-live-user-name]').textContent=account;}const logout=root.querySelector('[data-summary-live-logout]');if(logout&&!admin&&account==='Guest')logout.hidden=true;const tick=()=>{const d=summaryLiveClock();root.querySelector('[data-summary-live-time]').textContent=d.time;root.querySelector('[data-summary-live-date]').textContent=d.date;};tick();root._summaryClockTimer=setInterval(tick,1000);logout?.addEventListener('click',async()=>{let token='',student='';try{token=localStorage.getItem('admin_token')||'';student=localStorage.getItem('tracker_student_name')||'';}catch{}if(!token&&!student)return;if(!confirm(token?'Logout Admin session?':'Logout? Your session will be closed.'))return;if(token){try{await fetch('https://ankits-cloud.minaserver8457.workers.dev/?action=admin_logout',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({token}),cache:'no-store',keepalive:true});}catch{}try{localStorage.removeItem('admin_token');}catch{}}else{try{localStorage.removeItem('tracker_student_name');localStorage.removeItem('tracker_login_at');}catch{}}closeHomeworkSyncPopup();location.href='index.html';});let cache=null;try{cache=JSON.parse(localStorage.getItem(summaryLiveCacheKey)||'null');}catch{}summaryLiveWeather(root,cache?.locationKey===summaryLiveKey()?cache:null);summaryLiveLoad(root,false);}        function startSummaryHomeworkImageCycle(stack){
             let items=[];try{items=JSON.parse(stack.dataset.previewItems||'[]');}catch{}if(!items.length)return;
             const card=stack.closest('.summary-homework-card');let active=stack.querySelector('.is-preview-active'),idle=stack.querySelector('.is-preview-idle'),current=Math.max(0,items.findIndex(item=>item.url===active?.getAttribute('src'))),busy=false;const failed=new Set();let previewSized=false;
             const previewVisible=()=>{if(document.hidden)return false;const r=stack.getBoundingClientRect(),list=stack.closest('.summary-homework-items'),clip=list?.getBoundingClientRect(),top=Math.max(0,clip?.top??0),bottom=Math.min(window.innerHeight,clip?.bottom??window.innerHeight);return r.width>0&&r.height>0&&r.bottom>top&&r.top<bottom&&r.right>0&&r.left<window.innerWidth;};
@@ -1876,9 +1914,9 @@
                 return `<article class="summary-homework-card${bgImage?' has-homework-bg':''}" data-summary-open="${escHTML(target)}" role="link" tabindex="0" aria-label="Open ${escHTML(subjectLabel)} homework update">${bgHtml}<div class="summary-homework-copy"><div class="summary-homework-meta-row"><span class="summary-homework-subject">${escHTML(subjectLabel)}</span>${subSubjectChip}</div>${chapterRow}${titleHtml}${firstTopicHtml}${pageHtml}${uploadBlock}</div>${imageHtml}</article>`;
             }).join('');
             const popupHeading=options.newUpdates?'New updates from':'Updates from';
-            document.body.insertAdjacentHTML('beforeend',`<div id="summary-homework-popup" class="summary-sync-modal" role="dialog" aria-modal="true" aria-label="${popupHeading} ANKIT's Cloud" onclick="if(event.target===this)window.closeSummaryHomeworkPopup()"><section class="summary-sync-modal-box" style="width:min(100%,390px)"><header style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 13px;border-bottom:1px solid rgba(255,255,255,.08)"><div><b style="color:#fff;font-size:12px;font-weight:600">${popupHeading} <strong class="summary-brand-title">𝗔𝗡𝗞𝗜𝗧'𝘀 𝗖𝗹𝗼𝘂𝗱</strong></b></div><button type="button" onclick="window.closeSummaryHomeworkPopup()" aria-label="Close" style="width:32px;height:32px;border:1px solid rgba(248,113,113,.4);border-radius:50%;background:#3b1118;color:#fca5a5;font-size:19px">×</button></header><div class="summary-homework-items">${cards}</div></section></div>`);
+            document.body.insertAdjacentHTML('beforeend',`<div id="summary-homework-popup" class="summary-sync-modal" role="dialog" aria-modal="true" aria-label="${popupHeading} ANKIT's Cloud" onclick="if(event.target===this)window.closeSummaryHomeworkPopup()"><section class="summary-sync-modal-box" style="width:min(100%,390px)"><header class="summary-live-head"><div class="summary-live-clock"><span class="summary-live-time" data-summary-live-time></span><span class="summary-live-date" data-summary-live-date></span></div><div class="summary-live-actions"><span class="summary-live-user" data-summary-live-user><i class="fa-solid fa-user" aria-hidden="true"></i><span data-summary-live-user-name></span></span><button type="button" class="summary-live-action" data-summary-live-logout aria-label="Logout" title="Logout"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i></button><button type="button" class="summary-live-action is-close" onclick="window.closeSummaryHomeworkPopup()" aria-label="Close">×</button></div></header><div class="summary-live-weather" data-summary-live-weather></div><div class="summary-live-title"><b>Homework updates · <strong class="summary-brand-title">𝗔𝗡𝗞𝗜𝗧'𝘀 𝗖𝗹𝗼𝘂𝗱</strong></b></div><div class="summary-homework-items">${cards}</div></section></div>`);
             markPopupSeenThisTab();
-            const popupRoot=document.getElementById('summary-homework-popup');
+            const popupRoot=document.getElementById('summary-homework-popup');initSummaryNotificationInfo(popupRoot);
             const previewStacks=[...popupRoot.querySelectorAll('.summary-homework-image-stack')];previewStacks.forEach(startSummaryHomeworkImageCycle);if(previewStacks.some(stack=>{try{return JSON.parse(stack.dataset.previewItems||'[]').length>1;}catch{return false;}}))popupRoot._previewCycleTimer=setInterval(()=>previewStacks.forEach(stack=>stack._nextPreview?.()),2500);
             popupRoot.addEventListener('click',event=>{const card=event.target.closest('.summary-homework-card[data-summary-open]');if(card)window.location.assign(card.dataset.summaryOpen);});
             popupRoot.addEventListener('keydown',event=>{if((event.key==='Enter'||event.key===' ')&&event.target.matches('.summary-homework-card[data-summary-open]')){event.preventDefault();window.location.assign(event.target.dataset.summaryOpen);}});
@@ -2196,7 +2234,7 @@
 
             if (location.protocol === 'file:' && videoId) {
                 const url = `https://www.youtube.com/watch?v=${videoId}${watchTimeStr}`;
-                return `<div class="lesson-video-surface smart-video-box" data-ytid="${videoId}" style="--vid-ratio: ${defaultRatio};"><img src="https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg" alt="${chapter.title}" class="absolute inset-0 h-full w-full object-cover opacity-65" onerror="this.src='https://i.ytimg.com/vi/${videoId}/hqdefault.jpg'"><div class="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/45 px-6 text-center"><p class="mb-3 text-xs font-semibold text-white">Video opens safely in YouTube.</p><a href="${url}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 rounded-full bg-red-600 px-4 py-2 text-xs font-bold text-white shadow-lg">Watch on YouTube</a></div></div>`;
+                return `<div class="lesson-video-surface smart-video-box" data-ytid="${videoId}" style="--vid-ratio: ${defaultRatio};"><img src="https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg" alt="${chapter.title}" class="absolute inset-0 h-full w-full object-cover opacity-65" onerror="this.src='https://i.ytimg.com/vi/${videoId}/hqdefault.jpg'"><div class="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/45 px-6 text-center"><p class="mb-3 text-xs font-semibold text-white">Video opens safely in YouTube.</p><a href="${url}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 rounded-full bg-red-600 px-4 py-2 text-xs font-bold text-white  ">Watch on YouTube</a></div></div>`;
             }
 
             if (videoId) {
@@ -2306,10 +2344,10 @@
                     <p class="text-[9.5px] font-extrabold uppercase tracking-wider mt-0.5 opacity-80" style="color:var(--subtitle-color)">${chapter.theme}</p>
                 </div></section>
                 <section id="summary-tracker-mini" class="summary-sync-mini" aria-live="polite"></section>
-                ${chapter.videoHtml && chapter.videoHtml.trim() ? '<section class="mt-2.5 rounded-[14px] overflow-hidden shadow-md" style="background: var(--card-bg); border: 1px solid var(--border-subtle);" id="main-video-container"><div class="video-frame">' + videoSurface(chapter) + '</div></section>' : ''}
+                ${chapter.videoHtml && chapter.videoHtml.trim() ? '<section class="mt-2.5 rounded-[14px] overflow-hidden  " style="background: var(--card-bg); border: 1px solid var(--border-subtle);" id="main-video-container"><div class="video-frame">' + videoSurface(chapter) + '</div></section>' : ''}
 
                 <!-- 3. COMPACT SUMMARY NOTES SHEET -->
-                <section id="summary-container" class="mt-3 rounded-[14px] shadow-md" style="background: var(--card-bg); border: 1px solid var(--border-subtle);">
+                <section id="summary-container" class="mt-3 rounded-[14px]  " style="background: var(--card-bg); border: 1px solid var(--border-subtle);">
                     <div class="summary-notes-toolbar px-3.5 py-2 flex justify-between items-center border-b" style="background: rgba(128,128,128,0.05); border-color: var(--border-subtle);">
                         <div class="flex items-center gap-2 pointer-events-none">
                             <span class="w-1 h-4 rounded-full" style="background-color: var(--subtitle-color);"></span>
@@ -2720,12 +2758,12 @@ if (!circleThumb && videoSurfaceEl.dataset.ytid) {
     circleThumb.style.opacity = '0.95';
     
     circleThumb.innerHTML = `
-        <div class="w-[54px] h-[54px] rounded-full overflow-hidden shadow-lg relative flex-shrink-0" style="background: url(https://i.ytimg.com/vi/${videoSurfaceEl.dataset.ytid}/mqdefault.jpg) center/cover; border: 2.5px solid var(--subtitle-color);">
+        <div class="w-[54px] h-[54px] rounded-full overflow-hidden   relative flex-shrink-0" style="background: url(https://i.ytimg.com/vi/${videoSurfaceEl.dataset.ytid}/mqdefault.jpg) center/cover; border: 2.5px solid var(--subtitle-color);">
             <div class="absolute inset-0 bg-black/45 flex items-center justify-center">
-                <svg class="w-6 h-6 text-white drop-shadow-md" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                <svg class="w-6 h-6 text-white  " fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
             </div>
         </div>
-        <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider text-white shadow-md border whitespace-nowrap select-none" style="background: rgba(15,23,42,0.85); backdrop-filter: blur(4px); border-color: rgba(255,255,255,0.15);">Play Video</span>
+        <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider text-white   border whitespace-nowrap select-none" style="background: rgba(15,23,42,0.85); backdrop-filter: blur(4px); border-color: rgba(255,255,255,0.15);">Play Video</span>
     `;
     document.body.appendChild(circleThumb);
     
