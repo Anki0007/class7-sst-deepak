@@ -1987,7 +1987,7 @@
         .theme-switch *::after { -webkit-transition-duration:.01ms !important; transition-duration:.01ms !important; }
     }
 </style>
-<script defer src="./shared-jump-top.js?v=20261213-scroll-v7"></script>
+<script defer src="./shared-jump-top.js?v=20261213-scroll-v8"></script>
 </head>
 <body class="antialiased min-h-screen pb-0 relative app-screen-home">
     
@@ -4123,6 +4123,7 @@ window.updateNativeReaderHeader = function(modal, prefix, title, subjectName, em
     const infoHost = modal?.querySelector('[data-reader-header-info]');
     if (!infoHost) return;
     const cleanSubj = String(subjectName || '').split(' ')[0];
+    modal.style?.setProperty('--reader-accent', getSubjectColor(cleanSubj).solid);
     const safeTitleStr = String(title || '');
     const chParts = safeTitleStr.split(':');
     const chNumStr = chParts[0].trim().replace(/^Ch(?:apter)?\s*/i, 'CH ') || (prefix === 'pdf' ? 'PDF' : 'NOTES');
@@ -4457,8 +4458,8 @@ window.openGDocsModal = async function(title, size, srcUrl, drivePdfUrl, subject
                 window.SharedJumpTop?.mount({
                     scroller: gdocsContainerEl,
                     host: document.getElementById('gdocs-modal'),
-                    color: '#94a3b8',
-                    bottom: 'calc(12px + env(safe-area-inset-bottom))',
+                    color: 'var(--reader-accent, #94a3b8)',
+                    bottom: 'calc(16px + env(safe-area-inset-bottom))',
                     threshold: 24
                 });
                 
@@ -6002,8 +6003,15 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
             window.SharedJumpTop?.mount({
                 scroller: pdfContainerEl,
                 host: document.getElementById('pdf-native-modal'),
-                color: '#94a3b8',
-                bottom: 'calc(12px + env(safe-area-inset-bottom))',
+                color: 'var(--reader-accent, #94a3b8)',
+                bottom: 'calc(16px + env(safe-area-inset-bottom))',
+                alignYWith: () => {
+                    const modal = document.getElementById('pdf-native-modal');
+                    const controls = document.getElementById('pdf-rotate-controls');
+                    if (!modal || modal.classList.contains('hidden') || !controls || controls.classList.contains('hidden')) return null;
+                    if (getComputedStyle(controls).display === 'none') return null;
+                    return controls;
+                },
                 threshold: 24,
                 label: 'Back to top of PDF'
             });
@@ -10680,6 +10688,7 @@ function renderMonths(year) {
                     '</div>';
                 document.body.insertAdjacentHTML('beforeend', modalHtml);
                 const chapterInfoPopup = document.getElementById('chapter-info-popup');
+                const chapterInfoCard = document.getElementById('chapter-info-card');
                 const chapterThemeSwitch = window.createThemeSwitchMirror?.('night-mode-checkbox-chapter-info');
                 if (chapterThemeSwitch) {
                     chapterThemeSwitch.style.cssText = '--toggle-size:12px;position:relative;z-index:1;display:flex;flex:0 0 68px;width:68px;height:40px;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;';
@@ -10688,7 +10697,6 @@ function renderMonths(year) {
                     if (chapterInfoHeader && chapterInfoClose) chapterInfoHeader.insertBefore(chapterThemeSwitch, chapterInfoClose);
                 }
                 window.SceneActivity?.refresh?.();
-                const chapterInfoCard = document.getElementById('chapter-info-card');
                 let activeChapterInfoScroll = chapterInfoCard;
                 const getChapterInfoScrollTarget = () => {
                     const active = activeChapterInfoScroll;
@@ -11705,6 +11713,19 @@ function renderMonths(year) {
                 eventsThemeSwitch.style.cssText = '--toggle-size:12px;position:relative;flex:0 0 40px;align-self:flex-start;margin-top:8px;display:flex;width:68px;height:40px;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;';
                 root.querySelector('section')?.appendChild(eventsThemeSwitch);
             }
+            const eventsContent = root.querySelector('[data-events-content]');
+            const historyJumpAccent = subject
+                ? getSubjectColor(window.resolveSubject(subject).display || subject).solid
+                : '#94a3b8';
+            window.SharedJumpTop?.mount({
+                scroller: eventsContent,
+                host: root,
+                color: historyJumpAccent,
+                bottom: 'calc(16px + env(safe-area-inset-bottom))',
+                alignYWith: () => eventsThemeSwitch,
+                threshold: 24,
+                label: 'Back to top of history'
+            });
             window.SceneActivity?.refresh?.();
             const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
             const fmtDate = value => window.formatTrackerDateTime(value);

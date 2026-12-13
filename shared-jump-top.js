@@ -99,8 +99,9 @@
     let lastProgress = -1;
     let lastVisible = false;
     let lastStyleKey = '';
-    let lastStyledScroller = null;
-    let lastStyledContext = null;
+    let cachedAccentScroller = null;
+    let cachedAccentContext = null;
+    let cachedInferredAccent = neutralAccent;
 
     const update = () => {
       frame = 0;
@@ -123,28 +124,48 @@
       }
 
       const options = activeContext?.options || {};
-      if (scroller !== lastStyledScroller || activeContext !== lastStyledContext) {
-        const accent = options.color || inferAccent(scroller);
-        const bottom = options.bottom || (doc.getElementById('bottom-nav-dock')
-          ? 'var(--scroll-top-bottom, 128px)'
-          : 'calc(76px + env(safe-area-inset-bottom))');
-        const left = options.left || 'auto';
-        const right = options.right || 'max(12px, env(safe-area-inset-right))';
-        const surface = options.surface || 'var(--ui-surface, var(--card-bg, #111827))';
-        const label = options.label || 'Back to top';
-        const styleKey = `${accent}|${bottom}|${left}|${right}|${surface}|${label}`;
-        if (styleKey !== lastStyleKey) {
-          button.style.setProperty('--jump-accent', accent);
-          button.style.setProperty('--jump-surface', surface);
-          button.style.bottom = bottom;
-          button.style.left = left;
-          button.style.right = right;
-          button.setAttribute('aria-label', label);
-          button.title = label;
-          lastStyleKey = styleKey;
+      let accent = options.color;
+      if (!accent) {
+        if (scroller !== cachedAccentScroller || activeContext !== cachedAccentContext) {
+          cachedInferredAccent = inferAccent(scroller);
+          cachedAccentScroller = scroller;
+          cachedAccentContext = activeContext;
         }
-        lastStyledScroller = scroller;
-        lastStyledContext = activeContext;
+        accent = cachedInferredAccent;
+      }
+      const fallbackBottom = options.bottom || (doc.getElementById('bottom-nav-dock')
+        ? 'var(--scroll-top-bottom, 128px)'
+        : 'calc(76px + env(safe-area-inset-bottom))');
+      let bottom = fallbackBottom;
+      if (options.alignYWith) {
+        try {
+          const target = typeof options.alignYWith === 'function'
+            ? options.alignYWith({ scroller, button })
+            : typeof options.alignYWith === 'string' ? doc.querySelector(options.alignYWith) : options.alignYWith;
+          if (target?.isConnected && target.nodeType === 1) {
+            const rect = target.getBoundingClientRect();
+            const targetStyle = view.getComputedStyle(target);
+            if (rect.width > 0 && rect.height > 0 && targetStyle.display !== 'none' && targetStyle.visibility !== 'hidden') {
+              const buttonHeight = button.offsetHeight || 44;
+              bottom = `${Math.max(8, Math.round(view.innerHeight - rect.top - rect.height / 2 - buttonHeight / 2))}px`;
+            }
+          }
+        } catch {}
+      }
+      const left = options.left || 'auto';
+      const right = options.right || 'max(12px, env(safe-area-inset-right))';
+      const surface = options.surface || 'var(--ui-surface, var(--card-bg, #111827))';
+      const label = options.label || 'Back to top';
+      const styleKey = `${accent}|${bottom}|${left}|${right}|${surface}|${label}`;
+      if (styleKey !== lastStyleKey) {
+        button.style.setProperty('--jump-accent', accent);
+        button.style.setProperty('--jump-surface', surface);
+        button.style.bottom = bottom;
+        button.style.left = left;
+        button.style.right = right;
+        button.setAttribute('aria-label', label);
+        button.title = label;
+        lastStyleKey = styleKey;
       }
 
       const top = Math.max(0, Number(scroller.scrollTop) || 0);
@@ -208,7 +229,6 @@
       setActiveScroller(scroller, context) {
         if (scroller && typeof scroller.scrollTop === 'number') activeScroller = scroller;
         activeContext = context || (scroller ? contextsByScroller.get(scroller) : null) || null;
-        lastStyledScroller = null;
         schedule();
       },
       cancelFrame: () => { if (frame) cancelFrame?.(frame); }
