@@ -1987,7 +1987,7 @@
         .theme-switch *::after { -webkit-transition-duration:.01ms !important; transition-duration:.01ms !important; }
     }
 </style>
-<script defer src="./shared-jump-top.js?v=20261213-scroll-v8"></script>
+<script defer src="./shared-jump-top.js?v=20261213-scroll-v9"></script>
 </head>
 <body class="antialiased min-h-screen pb-0 relative app-screen-home">
     
@@ -3593,6 +3593,9 @@
                     if (navEl) {
                         const allowNav = !hasModal || navBarSafeModals.has(top.element.id);
                         setElementLocked(navEl, !allowNav);
+                        // Safe calendar/notice sheets keep the bottom navigation above
+                        // their backdrop so its controls remain tappable on mobile.
+                        navEl.style.zIndex = hasModal && allowNav ? '10001' : '';
                     }
                     const topEl = top ? top.element : null;
                     document.querySelectorAll(overlaySelector).forEach(el => {
@@ -5808,6 +5811,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                                         loader.style.display = 'none';
                                         if (pageControls) { pageControls.classList.remove('hidden'); pageControls.style.display = 'grid'; }
                                         if (rotateControls) { rotateControls.classList.remove('hidden'); rotateControls.style.display = 'flex'; }
+                                        window.pdfJumpTop?.update?.();
                                     }
                                     pdfLoaderHideTimer = null;
                                 }, 800);
@@ -6000,7 +6004,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
             let pinchZoomFrame = 0;
             let pageSwipeStart = null;
             let pdfContainerEl = document.getElementById('pdf-render-container');
-            window.SharedJumpTop?.mount({
+            window.pdfJumpTop = window.SharedJumpTop?.mount({
                 scroller: pdfContainerEl,
                 host: document.getElementById('pdf-native-modal'),
                 color: 'var(--reader-accent, #94a3b8)',
@@ -10689,13 +10693,7 @@ function renderMonths(year) {
                 document.body.insertAdjacentHTML('beforeend', modalHtml);
                 const chapterInfoPopup = document.getElementById('chapter-info-popup');
                 const chapterInfoCard = document.getElementById('chapter-info-card');
-                const chapterThemeSwitch = window.createThemeSwitchMirror?.('night-mode-checkbox-chapter-info');
-                if (chapterThemeSwitch) {
-                    chapterThemeSwitch.style.cssText = '--toggle-size:12px;position:relative;z-index:1;display:flex;flex:0 0 68px;width:68px;height:40px;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;';
-                    const chapterInfoHeader = chapterInfoCard?.querySelector('header');
-                    const chapterInfoClose = chapterInfoHeader?.querySelector('button');
-                    if (chapterInfoHeader && chapterInfoClose) chapterInfoHeader.insertBefore(chapterThemeSwitch, chapterInfoClose);
-                }
+                const chapterThemeSwitch = window.mountPopupThemeSwitch?.(chapterInfoPopup, 'night-mode-checkbox-chapter-info');
                 window.SceneActivity?.refresh?.();
                 let activeChapterInfoScroll = chapterInfoCard;
                 const getChapterInfoScrollTarget = () => {
@@ -10726,7 +10724,15 @@ function renderMonths(year) {
                     },
                     label: 'Back to top of chapter history'
                 });
-                chapterInfoPopup?.addEventListener('chapter-info-delay-list-toggle', () => chapterInfoJumpTop?.update());
+                chapterInfoPopup?.addEventListener('chapter-info-delay-list-toggle', () => {
+                    // Reopening the list does not emit a scroll event. Select the
+                    // visible scroller first, then refresh after layout is committed.
+                    activeChapterInfoScroll = chapterInfoDelayList && !chapterInfoDelayList.classList.contains('hidden')
+                        ? chapterInfoDelayList
+                        : chapterInfoCard;
+                    chapterInfoJumpTop?.update();
+                    requestAnimationFrame(() => chapterInfoJumpTop?.update());
+                });
                 chapterInfoCard?.addEventListener('scroll', event => {
                     const delayList = chapterInfoDelayList || chapterInfoCard.querySelector('#chapter-info-delay-list');
                     if (event.target === chapterInfoCard || event.target === delayList) activeChapterInfoScroll = event.target;
@@ -11708,11 +11714,7 @@ function renderMonths(year) {
             const loaderTone = category === 'notes' ? 'purple' : category === 'downloads' ? 'cyan' : 'yellow';
             const loaderMessage = category === 'notes' ? 'Loading notes history…' : category === 'downloads' ? 'Loading download history…' : 'Syncing activity history with Ankit’s Cloud…';
             root.querySelector('[data-events-content]').innerHTML = window.studyLoaderMarkup(loaderMessage, loaderTone);
-            const eventsThemeSwitch = window.createThemeSwitchMirror?.('night-mode-checkbox-student-events');
-            if (eventsThemeSwitch) {
-                eventsThemeSwitch.style.cssText = '--toggle-size:12px;position:relative;flex:0 0 40px;align-self:flex-start;margin-top:8px;display:flex;width:68px;height:40px;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;';
-                root.querySelector('section')?.appendChild(eventsThemeSwitch);
-            }
+            const eventsThemeSwitch = window.mountPopupThemeSwitch?.(root, 'night-mode-checkbox-student-events');
             const eventsContent = root.querySelector('[data-events-content]');
             const historyJumpAccent = subject
                 ? getSubjectColor(window.resolveSubject(subject).display || subject).solid
@@ -13819,6 +13821,13 @@ function renderMonths(year) {
             input.dataset.themeMirror = 'true';
             window.SceneActivity?.scheduleRefresh?.();
             requestAnimationFrame(() => window.syncDaySwitchBirds?.(document.documentElement.classList.contains('day-theme-active')));
+            return mirror;
+        };
+        window.mountPopupThemeSwitch = (popup, inputId) => {
+            const mirror = window.createThemeSwitchMirror?.(inputId);
+            if (!mirror) return null;
+            mirror.style.cssText = '--toggle-size:12px;position:fixed;left:max(12px,env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));z-index:2147483001;display:flex;width:68px;height:40px;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;';
+            popup?.appendChild(mirror);
             return mirror;
         };
         window.movePdfThemeSwitch = target => {
