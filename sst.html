@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
     <link rel="preconnect" href="https://docs.google.com" crossorigin>
-    <link rel="stylesheet" href="./index-tailwind.css">
+    <link rel="stylesheet" href="./index-tailwind.css?v=20261213-scroll-v6">
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" onload="this.onload=null;this.rel='stylesheet'">
     <style>
         body {
@@ -146,24 +146,10 @@
         .app-toast { position: fixed; left: 50%; bottom: 72px; z-index: 100; padding: 7px 14px; color: var(--title-color); border: 1px solid var(--border-subtle); border-radius: 10px; background: var(--card-bg);  font-size: 11px; font-weight: 700; transform: translate3d(-50%, 40px, 0); opacity: 0; transition: all 0.25s ease; pointer-events: none; }
         .app-toast.show { opacity: 1; transform: translate3d(-50%, 0, 0); }
 
-        /* Circular Progress Jump-to-Top Button */
-        #scroll-top-btn {
-            position: fixed; right: 14px; bottom: var(--scroll-top-bottom, 128px); width: 44px; height: 44px; border-radius: 50%; z-index: 40;
-            display: flex; align-items: center; justify-content: center; background: var(--card-bg);
-             opacity: 0; transform: translateY(16px) scale(0.9);
-            pointer-events: none; transition: opacity 0.25s ease, transform 0.25s ease; cursor: pointer; user-select: none;
-            border: 1px solid var(--border-subtle);
-        }
-        #scroll-top-btn.visible { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
-        #scroll-top-btn:active, #scroll-top-btn.is-pressed { transform: scale(0.92); }
         #circle-thumb { transition:opacity .22s ease,transform .22s ease; }
         body.ui-idle #circle-thumb { opacity:0 !important; visibility:hidden !important; pointer-events:none !important; }
-        body.ui-idle #scroll-top-btn.visible { opacity:.28 !important; visibility:visible !important; pointer-events:auto !important; }
-        #scroll-top-btn svg.progress-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
-        #scroll-top-btn circle.ring-bg { fill: none; stroke: rgba(128, 128, 128, 0.2); stroke-width: 3; }
-        #scroll-top-btn circle.ring-fill { fill: none; stroke: var(--subtitle-color); stroke-width: 3; stroke-linecap: round; transition: stroke-dashoffset 0.1s linear; }
 
-        /* Multi-Layer Smart Search Highlights (Dark & Day Mode Compatible) */
+        /* Multi-Layer Smart Search Highlights/* Multi-Layer Smart Search Highlights (Dark & Day Mode Compatible) */
         .hl-heading-ctx {
             background: rgba(245, 158, 11, 0.16) !important;
             border-left: 4px solid #f59e0b !important;
@@ -457,7 +443,7 @@
         }
 
         body.summary-read-mode { display:block !important; height:auto !important; min-height:100dvh; overflow:auto !important; background:var(--header-bg) !important; }
-        body.summary-read-mode > header, body.summary-read-mode #app-toast, body.summary-read-mode #sidebar-overlay, body.summary-read-mode #sidebar, body.summary-read-mode #header-search-drawer, body.summary-read-mode #scroll-top-btn, body.summary-read-mode #bottom-nav-dock { display:none !important; }
+        body.summary-read-mode > header, body.summary-read-mode #app-toast, body.summary-read-mode #sidebar-overlay, body.summary-read-mode #sidebar, body.summary-read-mode #header-search-drawer, body.summary-read-mode .shared-jump-top, body.summary-read-mode #bottom-nav-dock { display:none !important; }
         body.summary-read-mode #summary-workspace { display:block !important; min-height:100dvh; height:auto !important; overflow:visible !important; padding:0 !important; }
         body.summary-read-mode #content-scroller { height:auto !important; max-height:none !important; overflow:visible !important; padding:0 !important; }
         body.summary-read-mode #main-content { max-width:none !important; padding:0 !important; }
@@ -700,6 +686,7 @@
         }
         @media (prefers-reduced-motion:reduce) { .summary-sync-modal *, .summary-sync-mini * { animation:none !important; transition:none !important; } }
     </style>
+<script defer src="./shared-jump-top.js?v=20261213-scroll-v6"></script>
 </head>
 <body class="flex flex-col h-[100dvh]" style="background-color: var(--header-bg); color: var(--title-color); transition: background-color 0.3s ease;">
     
@@ -805,17 +792,7 @@
                     <!-- JS injected chapter view -->
                 </div>
             </main>
-
-            <!-- CIRCULAR PROGRESS JUMP-TO-TOP BUTTON -->
-            <button id="scroll-top-btn" type="button" title="Jump to Top" aria-label="Jump to Top">
-                <svg class="progress-ring" viewBox="0 0 44 44">
-                    <circle class="ring-bg" cx="22" cy="22" r="19.5"></circle>
-                    <circle id="progress-ring-fill" class="ring-fill" cx="22" cy="22" r="19.5" stroke-dasharray="122.52" stroke-dashoffset="122.52"></circle>
-                </svg>
-                <svg class="w-4 h-4 relative z-10 pointer-events-none" style="color: var(--title-color);" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 15l7-7 7 7" />
-                </svg>
-            </button>
+            
 
             <!-- FIXED BOTTOM TACTILE NAVIGATION BAR -->
             <div id="bottom-nav-dock" class="w-full z-30 px-2.5 py-1.5 border-t backdrop-blur-md" style="background-color: color-mix(in srgb, var(--header-bg) 92%, transparent); border-color: rgba(128,128,128,0.2); padding-bottom:max(6px,env(safe-area-inset-bottom));">
@@ -1372,12 +1349,26 @@
             searchNextMatch: document.getElementById('search-next-match'),
             theme: document.getElementById('theme-btn'),
             scroller: document.getElementById('content-scroller'),
-            scrollTopBtn: document.getElementById('scroll-top-btn'),
-            ringFill: document.getElementById('progress-ring-fill'),
             toast: document.getElementById('app-toast'),
             prevBtn: document.getElementById('fixed-prev-btn'),
             nextBtn: document.getElementById('fixed-next-btn')
         };
+
+        const mountStudyJumpTop = () => {
+            window.studyJumpTop = window.SharedJumpTop?.mount({
+                scroller: ui.scroller,
+                sources: [ui.scroller, ui.nav],
+                activeSource: true,
+                host: document.body,
+                color: 'var(--subtitle-color, #94a3b8)',
+                bottom: 'calc(var(--scroll-top-bottom, 128px) + 12px)',
+                left: 'auto',
+                right: 'max(12px, env(safe-area-inset-right))',
+                threshold: 24
+            });
+        };
+        if (window.SharedJumpTop) mountStudyJumpTop();
+        else document.addEventListener('DOMContentLoaded', mountStudyJumpTop, { once: true });
 
         const getDockTop = () => {
             const dock = document.getElementById('bottom-nav-dock');
@@ -1403,8 +1394,8 @@
             const maxTop = Math.max(50, dockTop - height - belowExtra - 4);
             let x = Math.max(safeLeft, Math.min(maxLeft, Number(left) || safeLeft));
             let y = Math.max(50, Math.min(maxTop, Number(top) || 50));
-            const jump = ui.scrollTopBtn;
-            if (avoidJump && jump?.classList.contains('visible')) {
+            const jump = document.querySelector('.shared-jump-top');
+            if (avoidJump && jump?.classList.contains('is-visible')) {
                 const r = jump.getBoundingClientRect();
                 const h = height + belowExtra;
                 const overlaps = (cx, cy) => cx < r.right + 8 && cx + width > r.left - 8 && cy < r.bottom + 8 && cy + h > r.top - 8;
@@ -1427,7 +1418,6 @@
         const DEFAULT_FONT = 16.5;
         const MIN_FONT = 15;
         const MAX_FONT = 22;
-        const RING_CIRCUMFERENCE = 2 * Math.PI * 19.5;
 
         const stateKey = 'sst-part2-studio';
         const savedState = (() => { try { return JSON.parse(localStorage.getItem(stateKey)) || {}; } catch { return {}; } })();
@@ -1980,19 +1970,7 @@
         const persist = () => { try { const previous = readPopupMode ? JSON.parse(localStorage.getItem(stateKey) || '{}') : {}; localStorage.setItem(stateKey, JSON.stringify({ current: readPopupMode ? (Number(previous.current) || state.current) : state.current, readingSize: state.readingSize, theme: document.body.classList.contains('day-theme') ? 'day' : 'night' })); } catch {} };
         const toast = msg => { clearTimeout(state.toastTimer); ui.toast.textContent = msg; ui.toast.classList.add('show'); state.toastTimer = setTimeout(() => ui.toast.classList.remove('show'), 2200); };
         
-        const updateProgress = () => {
-            const scrollTop = ui.scroller.scrollTop;
-            const total = ui.scroller.scrollHeight - ui.scroller.clientHeight;
-            const ratio = total > 0 ? Math.max(0, Math.min(1, scrollTop / total)) : 0;
-            const offset = RING_CIRCUMFERENCE - (ratio * RING_CIRCUMFERENCE);
-            
-            if (ui.ringFill) ui.ringFill.style.strokeDashoffset = offset;
-            if (ui.scrollTopBtn) {
-                ui.scrollTopBtn.classList.toggle('visible', scrollTop > 120);
-            }
-        };
-
-       // Fix: Sidebar & Overlay always on top of PiP (z-index 999999 bypass)
+        // Fix: Sidebar & Overlay always on top of PiP       // Fix: Sidebar & Overlay always on top of PiP (z-index 999999 bypass)
         ui.sidebar.style.setProperty('z-index', '1000001', 'important');
         ui.overlay.style.setProperty('z-index', '1000000', 'important');
         
@@ -2388,8 +2366,7 @@
             }
 
             ui.scroller.scrollTo({ top: 0, behavior: 'auto' }); 
-            renderNavigation(ui.search.value); 
-            updateProgress();
+            renderNavigation(ui.search.value);
             updateFontButtons();
             autoAdjustVideoRatio(chapter);
             
@@ -2686,20 +2663,12 @@
 
         // Update middle-based counter on scrolling through summary
         ui.scroller.addEventListener('scroll', () => {
-            updateProgress();
             if (searchMatches.length > 1 && ui.searchDrawer.classList.contains('open')) {
                 updateMiddleBasedMatchCounter();
             }
         }, { passive: true });
 
-        // Jump-to-Top Click Handler
-        ui.scrollTopBtn.addEventListener('click', () => {
-            ui.scrollTopBtn.classList.add('is-pressed');
-            setTimeout(() => ui.scrollTopBtn.classList.remove('is-pressed'), 130);
-            ui.scroller.scrollTo({ top: 0, behavior: 'smooth' });
-        });
-
-        // Fixed Bottom Dock Click Handlers
+        // Fixed Bottom Dock Click Handlers        // Fixed Bottom Dock Click Handlers
         ui.prevBtn.addEventListener('click', () => {
             if (ui.prevBtn.dataset.go) loadChapter(Number(ui.prevBtn.dataset.go));
         });
@@ -2716,7 +2685,7 @@
             toast(document.body.classList.contains('day-theme') ? 'Day theme enabled' : 'Night theme enabled'); 
         });
 
-        window.addEventListener('resize', updateProgress, { passive: true });
+        window.addEventListener('resize', () => window.studyJumpTop?.update(), { passive: true });
 
         // UNIVERSAL TACTILE KEYBOARD BUTTON EFFECT
         document.addEventListener('click', function(e) {

@@ -1,0 +1,242 @@
+(() => {
+  const doc = document;
+  const view = doc.defaultView || window;
+  const circumference = 100.53;
+  const neutralAccent = '#94a3b8';
+  const contextsByScroller = new WeakMap();
+  const recordsByScroller = new WeakMap();
+  const inferredContextsByScroller = new WeakMap();
+  const declaredThemeContexts = new WeakMap();
+  let manager = null;
+
+  function inferAccent(scroller) {
+    for (let node = scroller; node && node.nodeType === 1; node = node.parentElement) {
+      const declared = node.getAttribute('data-jump-accent');
+      if (declared) return declared;
+      const style = view.getComputedStyle(node);
+      for (const property of ['--chapter-accent', '--subject-accent', '--jump-accent', '--subtitle-color']) {
+        const value = style.getPropertyValue(property).trim();
+        if (value && value !== 'initial' && value !== 'inherit') return value;
+      }
+    }
+    return neutralAccent;
+  }
+
+  function isUsableScroller(scroller) {
+    if (!scroller || !scroller.isConnected || typeof scroller.scrollTop !== 'number') return false;
+    if (scroller.scrollHeight <= scroller.clientHeight + 1) return false;
+    if (scroller.closest?.('[hidden], .hidden, [aria-hidden="true"], .pointer-events-none, .ui-bg-locked')) return false;
+    const sidebar = scroller.closest?.('#sidebar');
+    if (sidebar && (sidebar.classList.contains('-translate-x-full') || sidebar.classList.contains('md:hidden'))) return false;
+    return true;
+  }
+
+  function contextForScroller(scroller) {
+    for (let node = scroller; node && node.nodeType === 1; node = node.parentElement) {
+      const context = contextsByScroller.get(node);
+      if (context) return context;
+      const declaredAccent = node.getAttribute('data-jump-accent');
+      if (declaredAccent) {
+        let themedContext = declaredThemeContexts.get(node);
+        if (!themedContext) {
+          themedContext = { options: {} };
+          declaredThemeContexts.set(node, themedContext);
+        }
+        const isSubjectPopup = node.id === 'subject-overview-popup' || node.id === 'chapter-info-popup';
+        themedContext.options = {
+          ...(contextsByScroller.get(doc.scrollingElement || doc.documentElement)?.options || {}),
+          color: declaredAccent,
+          ...(isSubjectPopup ? {
+            bottom: 'calc(12px + env(safe-area-inset-bottom))',
+            left: 'auto',
+            right: 'max(12px, env(safe-area-inset-right))'
+          } : {})
+        };
+        return themedContext;
+      }
+    }
+    const inferredAccent = inferAccent(scroller);
+    if (inferredAccent !== neutralAccent) {
+      let themedContext = inferredContextsByScroller.get(scroller);
+      if (!themedContext) {
+        themedContext = { options: {} };
+        inferredContextsByScroller.set(scroller, themedContext);
+      }
+      themedContext.options = {
+        ...(contextsByScroller.get(doc.scrollingElement || doc.documentElement)?.options || {}),
+        color: inferredAccent
+      };
+      return themedContext;
+    }
+    return contextsByScroller.get(doc.scrollingElement || doc.documentElement) || null;
+  }
+
+  function ensureManager() {
+    if (manager?.button.isConnected) return manager;
+    if (!doc.body) {
+      doc.addEventListener('DOMContentLoaded', ensureManager, { once: true });
+      return null;
+    }
+
+    const rootScroller = doc.scrollingElement || doc.documentElement;
+    const button = doc.createElement('button');
+    button.type = 'button';
+    button.className = 'shared-jump-top';
+    button.setAttribute('aria-label', 'Back to top');
+    button.title = 'Back to top';
+    button.dataset.sharedJumpTop = '';
+    button.style.position = 'fixed';
+    button.style.setProperty('--jump-accent', neutralAccent);
+    button.style.setProperty('--jump-surface', 'var(--ui-surface, var(--card-bg, #111827))');
+    button.innerHTML = '<svg class="shared-jump-ring" viewBox="0 0 40 40" aria-hidden="true"><circle class="jump-ring-track" cx="20" cy="20" r="16"></circle><circle class="jump-ring-progress" data-jump-ring cx="20" cy="20" r="16" stroke-dasharray="100.53" stroke-dashoffset="100.53"></circle></svg><svg class="shared-jump-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6M12 8v10"></path></svg>';
+    doc.body.appendChild(button);
+    const progressRing = button.querySelector('[data-jump-ring]');
+    const requestFrame = view.requestAnimationFrame?.bind(view) || (callback => view.setTimeout(callback, 16));
+    const cancelFrame = view.cancelAnimationFrame?.bind(view) || view.clearTimeout?.bind(view);
+    let activeScroller = rootScroller;
+    let activeContext = null;
+    let frame = 0;
+    let lastProgress = -1;
+    let lastVisible = false;
+    let lastStyleKey = '';
+    let lastStyledScroller = null;
+    let lastStyledContext = null;
+
+    const update = () => {
+      frame = 0;
+      if (!button.isConnected) return;
+      let scroller = activeScroller;
+      if (!isUsableScroller(scroller)) {
+        scroller = rootScroller;
+        activeScroller = rootScroller;
+        activeContext = contextsByScroller.get(rootScroller) || null;
+      }
+
+      const options = activeContext?.options || {};
+      if (scroller !== lastStyledScroller || activeContext !== lastStyledContext) {
+        const accent = options.color || inferAccent(scroller);
+        const bottom = options.bottom || (doc.getElementById('bottom-nav-dock')
+          ? 'var(--scroll-top-bottom, 128px)'
+          : 'calc(76px + env(safe-area-inset-bottom))');
+        const left = options.left || 'auto';
+        const right = options.right || 'max(12px, env(safe-area-inset-right))';
+        const surface = options.surface || 'var(--ui-surface, var(--card-bg, #111827))';
+        const label = options.label || 'Back to top';
+        const styleKey = `${accent}|${bottom}|${left}|${right}|${surface}|${label}`;
+        if (styleKey !== lastStyleKey) {
+          button.style.setProperty('--jump-accent', accent);
+          button.style.setProperty('--jump-surface', surface);
+          button.style.bottom = bottom;
+          button.style.left = left;
+          button.style.right = right;
+          button.setAttribute('aria-label', label);
+          button.title = label;
+          lastStyleKey = styleKey;
+        }
+        lastStyledScroller = scroller;
+        lastStyledContext = activeContext;
+      }
+
+      const top = Math.max(0, Number(scroller.scrollTop) || 0);
+      const max = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+      const progress = max > 0 ? Math.min(1, top / max) : 0;
+      if (lastProgress < 0 || Math.abs(progress - lastProgress) >= 0.002 || progress === 0 || progress === 1) {
+        progressRing.style.strokeDashoffset = String((circumference * (1 - progress)).toFixed(2));
+        lastProgress = progress;
+      }
+
+      const threshold = Number(options.threshold) || 24;
+      const blockedByModal = doc.body.classList.contains('ui-modal-open')
+        && (scroller === rootScroller || scroller === doc.body || scroller === doc.documentElement || !!scroller.closest?.('.ui-bg-locked'));
+      const visible = !blockedByModal && max > 0 && top > threshold;
+      if (visible !== lastVisible) {
+        button.classList.toggle('is-visible', visible);
+        lastVisible = visible;
+      }
+    };
+    const schedule = () => {
+      if (!frame) frame = requestFrame(update);
+    };
+    const onScroll = event => {
+      let target = event.target;
+      if (target === doc || target === view || target === doc.body || target === doc.documentElement) target = rootScroller;
+      if (!target || typeof target.scrollTop !== 'number' || target.scrollHeight <= target.clientHeight + 1) return;
+      activeScroller = target;
+      activeContext = contextForScroller(target);
+      schedule();
+    };
+    const onClickOrKey = () => schedule();
+
+    doc.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    view.addEventListener('scroll', onScroll, { passive: true });
+    view.addEventListener('resize', schedule, { passive: true });
+    doc.addEventListener('click', onClickOrKey, { capture: true, passive: true });
+    doc.addEventListener('keydown', onClickOrKey, { capture: true });
+    button.addEventListener('click', event => {
+      event.preventDefault();
+      const target = isUsableScroller(activeScroller) ? activeScroller : rootScroller;
+      try {
+        if (typeof target.scrollTo === 'function' && 'scrollBehavior' in doc.documentElement.style) {
+          target.scrollTo({ top: 0, behavior: 'smooth' });
+        } else {
+          target.scrollTop = 0;
+        }
+      } catch {
+        target.scrollTop = 0;
+      }
+      schedule();
+    });
+
+    manager = {
+      button,
+      schedule,
+      get activeScroller() { return activeScroller; },
+      setActiveScroller(scroller, context) {
+        if (scroller && typeof scroller.scrollTop === 'number') activeScroller = scroller;
+        activeContext = context || (scroller ? contextsByScroller.get(scroller) : null) || null;
+        lastStyledScroller = null;
+        schedule();
+      },
+      cancelFrame: () => { if (frame) cancelFrame?.(frame); }
+    };
+    schedule();
+    return manager;
+  }
+
+  function mount(options = {}) {
+    const firstScroller = typeof options.scroller === 'function' ? options.scroller() : options.scroller;
+    if (!firstScroller || typeof firstScroller.scrollTop !== 'number') return null;
+    const ui = ensureManager();
+    if (!ui) return null;
+
+    const sources = [...new Set([firstScroller, ...(options.sources || [])].filter(source => source && typeof source.scrollTop === 'number'))];
+    let record = recordsByScroller.get(firstScroller);
+    if (!record) {
+      const context = { options, sources };
+      record = {
+        button: ui.button,
+        update: ui.schedule,
+        context,
+        cleanup() {
+          context.sources.forEach(source => {
+            if (contextsByScroller.get(source) === context) contextsByScroller.delete(source);
+          });
+          recordsByScroller.delete(firstScroller);
+        }
+      };
+      recordsByScroller.set(firstScroller, record);
+    } else {
+      record.context.sources.forEach(source => {
+        if (contextsByScroller.get(source) === record.context) contextsByScroller.delete(source);
+      });
+      record.context.options = options;
+      record.context.sources = sources;
+    }
+    sources.forEach(source => contextsByScroller.set(source, record.context));
+    if (sources.includes(ui.activeScroller)) ui.setActiveScroller(ui.activeScroller, record.context);
+    return record;
+  }
+
+  window.SharedJumpTop = { mount };
+  ensureManager();
+})();

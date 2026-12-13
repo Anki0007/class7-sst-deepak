@@ -36,7 +36,7 @@
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
     <link rel="preconnect" href="https://docs.google.com" crossorigin>
     <!-- Prebuilt utilities avoid downloading and compiling Tailwind in the browser. -->
-    <link rel="stylesheet" href="index-tailwind.css">
+    <link rel="stylesheet" href="index-tailwind.css?v=20261213-scroll-v6">
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
     <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" onload="this.onload=null;this.rel='stylesheet'">
     
@@ -233,7 +233,6 @@
         }
         #popup-content::-webkit-scrollbar { display: none; } 
         #popup-content { -ms-overflow-style: none; scrollbar-width: none; }
-        @keyframes hw-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
 
         /* Floating orbit gauges replace the old summary card while preserving its 87px anchor height. */
         #today-delay-summary {
@@ -591,8 +590,7 @@
             #date-detail-popup { display:flex; flex-direction:column; max-height:calc(100dvh - max(18px,env(safe-area-inset-top)) - max(18px,env(safe-area-inset-bottom))); }
             #date-detail-popup.hidden { display:none !important; }
             #tabahi-header { flex:0 0 auto; }
-            #popup-content { min-height:0; max-height:none !important; flex:1 1 auto; }
-            #chapter-info-card, #history-menu-popup > section, #name-prompt-modal > div, #hw-warn-modal > div { max-height:100%; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+            #popup-content { min-height:0; max-height:none !important; flex:1 1 auto; }#chapter-info-card,#history-menu-popup > section,#name-prompt-modal > div{ max-height:100%; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
             .download-popup-card { max-height:calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
         }
         .delay-filter-panel { border: 1px solid #475569; border-radius: 11px; padding: 6px 8px; background: #10141b;  }
@@ -862,50 +860,8 @@
 
 <style id="app-screen-navigation-styles">
     #module-shortcuts.app-bottom-nav { position:fixed; left:50% !important; right:auto !important; top:auto !important; z-index:100; display:flex !important; width:min(620px,calc(100% - 6px)) !important; max-width:none !important; height:auto; align-items:center; justify-content:center; margin:0 !important; padding:0; transform:translateX(-50%) !important; background:transparent; pointer-events:auto !important; transition:opacity .2s ease; }
-    #module-shortcuts.app-bottom-nav.pointer-events-none { pointer-events:none !important; }
-    /* Keep only one visible theme toggle when a popup has its own mirror. */
-    body:has(#subject-overview-popup:not(.hidden) .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,
-    body:has(#chapter-info-popup .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,
-    body:has(#summary-read-modal .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,
-    body:has(#history-menu-popup .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,
-    body:has(#student-events-modal .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,
-    body:has(#hw-warn-modal .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,
-    body:has(#download-modal:not(.hidden) .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,
-    body:has(#pdf-native-modal:not(.hidden) .pdf-header-theme-slot .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,
-    body:has(#pdf-password-dialog:not(.hidden) .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,
-    body:has(#hw-yt-variant-picker .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,
-    body:has(#homework-youtube-player-modal .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,
-    body:has(#theme-switcher-menu .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,
-    body:has(#gdocs-modal:not(.hidden)) #module-shortcuts .theme-switch { visibility:hidden !important; pointer-events:none !important; }
-    body:has(#hw-yt-variant-picker) #subject-overview-popup .theme-switch,
-    body:has(#hw-yt-variant-picker) #chapter-info-popup .theme-switch,
-    body:has(#hw-yt-variant-picker) #download-modal .theme-switch,
-    body:has(#homework-youtube-player-modal) #subject-overview-popup .theme-switch,
-    body:has(#homework-youtube-player-modal) #chapter-info-popup .theme-switch,
-    body:has(#homework-youtube-player-modal) #download-modal .theme-switch,
-    body:has(#homework-youtube-player-modal) #hw-yt-variant-picker .theme-switch,
-    body:has(#theme-switcher-menu) #subject-overview-popup .theme-switch,
-    body:has(#theme-switcher-menu) #chapter-info-popup .theme-switch,
-    body:has(#theme-switcher-menu) #hw-yt-variant-picker .theme-switch,
-    body:has(#theme-switcher-menu) #homework-youtube-player-modal .theme-switch,
-    body:has(#theme-switcher-menu) #summary-read-modal .theme-switch,
-    body:has(#theme-switcher-menu) #download-modal .theme-switch,
-    body:has(#theme-switcher-menu) #pdf-native-modal .theme-switch,
-    body:has(#theme-switcher-menu) #gdocs-modal .theme-switch,
-    body:has(#theme-switcher-menu) #history-menu-popup .theme-switch,
-    body:has(#theme-switcher-menu) #student-events-modal .theme-switch,
-    body:has(#theme-switcher-menu) #hw-warn-modal .theme-switch,
-    body:has(#chapter-info-popup) #subject-overview-popup .theme-switch,
-    body:has(#summary-read-modal) #subject-overview-popup .theme-switch,
-    body:has(#summary-read-modal) #chapter-info-popup .theme-switch,
-    body:has(#history-menu-popup) #subject-overview-popup .theme-switch,
-    body:has(#student-events-modal) #subject-overview-popup .theme-switch,
-    body:has(#student-events-modal) #chapter-info-popup .theme-switch,
-    body:has(#hw-warn-modal) #subject-overview-popup .theme-switch,
-    body:has(#download-modal:not(.hidden)) #subject-overview-popup .theme-switch,
-    body:has(#download-modal:not(.hidden)) #chapter-info-popup .theme-switch { visibility:hidden !important; pointer-events:none !important; }
-    /* The notice scrim and calendar date popup sit below the real bottom navigation unless an upper modal opens over them. */
-    body:not(:has(#chapter-info-popup, #summary-read-modal, #history-menu-popup, #student-events-modal, #student-history-modal, #hw-warn-modal, #theme-switcher-menu, #download-modal:not(.hidden), #pdf-native-modal:not(.hidden), #gdocs-modal:not(.hidden))):has(#tracker-homework-notice, #date-detail-popup:not(.hidden), #popup-overlay:not(.hidden)) #module-shortcuts.app-bottom-nav { z-index:1000003 !important; visibility:visible !important; opacity:1 !important; pointer-events:auto !important; }
+    #module-shortcuts.app-bottom-nav.pointer-events-none { pointer-events:none !important; }/* Keep only one visible theme toggle when a popup has its own mirror. */
+    body:has(#subject-overview-popup:not(.hidden) .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,body:has(#chapter-info-popup .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,body:has(#summary-read-modal .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,body:has(#history-menu-popup .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,body:has(#student-events-modal .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,body:has(#download-modal:not(.hidden) .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,body:has(#pdf-native-modal:not(.hidden) .pdf-header-theme-slot .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,body:has(#pdf-password-dialog:not(.hidden) .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,body:has(#hw-yt-variant-picker .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,body:has(#homework-youtube-player-modal .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,body:has(#theme-switcher-menu .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,body:has(#gdocs-modal:not(.hidden)) #module-shortcuts .theme-switch{ visibility:hidden !important; pointer-events:none !important; }body:has(#hw-yt-variant-picker) #subject-overview-popup .theme-switch,body:has(#hw-yt-variant-picker) #chapter-info-popup .theme-switch,body:has(#hw-yt-variant-picker) #download-modal .theme-switch,body:has(#homework-youtube-player-modal) #subject-overview-popup .theme-switch,body:has(#homework-youtube-player-modal) #chapter-info-popup .theme-switch,body:has(#homework-youtube-player-modal) #download-modal .theme-switch,body:has(#homework-youtube-player-modal) #hw-yt-variant-picker .theme-switch,body:has(#theme-switcher-menu) #subject-overview-popup .theme-switch,body:has(#theme-switcher-menu) #chapter-info-popup .theme-switch,body:has(#theme-switcher-menu) #hw-yt-variant-picker .theme-switch,body:has(#theme-switcher-menu) #homework-youtube-player-modal .theme-switch,body:has(#theme-switcher-menu) #summary-read-modal .theme-switch,body:has(#theme-switcher-menu) #download-modal .theme-switch,body:has(#theme-switcher-menu) #pdf-native-modal .theme-switch,body:has(#theme-switcher-menu) #gdocs-modal .theme-switch,body:has(#theme-switcher-menu) #history-menu-popup .theme-switch,body:has(#theme-switcher-menu) #student-events-modal .theme-switch,body:has(#chapter-info-popup) #subject-overview-popup .theme-switch,body:has(#summary-read-modal) #subject-overview-popup .theme-switch,body:has(#summary-read-modal) #chapter-info-popup .theme-switch,body:has(#history-menu-popup) #subject-overview-popup .theme-switch,body:has(#student-events-modal) #subject-overview-popup .theme-switch,body:has(#student-events-modal) #chapter-info-popup .theme-switch,body:has(#download-modal:not(.hidden)) #subject-overview-popup .theme-switch,body:has(#download-modal:not(.hidden)) #chapter-info-popup .theme-switch{ visibility:hidden !important; pointer-events:none !important; }
     #module-shortcuts > .container { position:relative; display:flex; width:100%; height:auto; align-items:center; justify-content:center; flex-direction:column; margin:0 auto; background:transparent; pointer-events:auto !important; }
     #module-shortcuts .wrap { --round:10px; --p-x:0px; --p-y:2px; --w-label:20%; --color-pure:#f8fafc; --color-primary:#111720; --color-secondary:#22d3ee; --muted:rgba(34,211,238,.14); display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); width:100%; height:50px; min-width:0; box-sizing:border-box; align-items:center; padding:var(--p-y) var(--p-x); position:relative; z-index:1; overflow:visible; border:1px solid rgba(103,232,249,.2); border-radius:var(--round); background:var(--color-primary);  isolation:isolate; touch-action:manipulation; pointer-events:auto !important; }
     #module-shortcuts .wrap input[type="radio"] { position:absolute; z-index:3; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); clip-path:inset(50%); white-space:nowrap; border:0; }
@@ -937,14 +893,14 @@
     .theme-switch,.theme-switch *,.theme-switch *::before,.theme-switch *::after { -webkit-box-sizing:border-box; box-sizing:border-box; margin:0; padding:0; font-size:var(--toggle-size); touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
     .theme-switch__container * { pointer-events:none; }
     #module-shortcuts .theme-switch .theme-switch__checkbox { display:none !important; }
-    .theme-switch__container{ width:var(--container-width); height:var(--container-height); position:relative; overflow:hidden; border-radius:var(--container-radius); background-color:var(--container-light-bg); background-image:linear-gradient(to bottom,var(--container-light-bg) 0%,#5490c0 100%); cursor:pointer;   contain:strict; isolation:isolate; transform:translateZ(0); backface-visibility:hidden;-webkit-box-shadow:0em -0.062em 0.062em rgba(0,0,0,0.25),0em 0.062em 0.125em rgba(255,255,255,0.94);box-shadow:0em -0.062em 0.062em rgba(0,0,0,0.25),0em 0.062em 0.125em rgba(255,255,255,0.94);}
+    .theme-switch__container{ width:var(--container-width); height:var(--container-height); position:relative; overflow:hidden; border-radius:var(--container-radius); background-color:var(--container-light-bg); background-image:linear-gradient(to bottom,var(--container-light-bg) 0%,#5490c0 100%); cursor:pointer;   contain:strict; isolation:isolate; transform:translateZ(0); backface-visibility:hidden;}
     .theme-switch__night-bg { position:absolute; z-index:0; inset:0; border-radius:var(--container-radius); background-color:var(--container-night-bg); background-image:linear-gradient(to bottom,var(--container-night-bg) 0%,#2d3142 100%); opacity:0; -webkit-transition:opacity var(--transition); transition:opacity var(--transition); will-change:opacity; }
-    .theme-switch__container::before{ content:""; position:absolute; z-index:4; inset:0; border-radius:var(--container-radius);   pointer-events:none;-webkit-box-shadow:0em 0.05em 0.187em rgba(0,0,0,0.25) inset,0em 0.05em 0.187em rgba(0,0,0,0.25) inset;box-shadow:0em 0.05em 0.187em rgba(0,0,0,0.25) inset,0em 0.05em 0.187em rgba(0,0,0,0.25) inset;}
+    .theme-switch__container::before{ content:""; position:absolute; z-index:4; inset:0; border-radius:var(--container-radius);   pointer-events:none;}
     .theme-switch__checkbox { display:none; }
-    .theme-switch__circle-container{ display:-webkit-box; display:-ms-flexbox; display:flex; width:var(--circle-container-diameter); height:var(--circle-container-diameter); position:absolute; top:var(--circle-container-offset); left:var(--circle-container-offset); z-index:2; border-radius:var(--container-radius); background-color:transparent;   -webkit-transform:translate3d(0,0,0); transform:translate3d(0,0,0); will-change:transform; -webkit-transition:-webkit-transform var(--circle-transition); transition:transform var(--circle-transition); backface-visibility:hidden;-webkit-box-shadow:none;box-shadow:none;}
-    .theme-switch__sun-moon-container{ position:relative; z-index:2; width:var(--sun-moon-diameter); height:var(--sun-moon-diameter); margin:auto; border-radius:var(--container-radius); background-color:var(--sun-bg);   overflow:hidden; isolation:isolate; transform:scale(1) translateZ(0); backface-visibility:hidden; -webkit-transition:background-color 0.05s linear; transition:background-color 0.05s linear;-webkit-box-shadow:0.062em 0.062em 0.062em 0em rgba(254,255,239,0.61) inset,0em -0.062em 0.062em 0em #a1872a inset,0.062em 0.125em 0.14em rgba(0,0,0,0.3),0em 0.062em 0.125em rgba(0,0,0,0.22);box-shadow:0.062em 0.062em 0.062em 0em rgba(254,255,239,0.61) inset,0em -0.062em 0.062em 0em #a1872a inset,0.062em 0.125em 0.14em rgba(0,0,0,0.3),0em 0.062em 0.125em rgba(0,0,0,0.22);}
-    .theme-switch__moon{ position:absolute; inset:-2px; width:calc(100% + 4px); height:calc(100% + 4px); -webkit-transform:translate3d(100%,0,0); transform:translate3d(100%,0,0); border-radius:inherit; background-color:var(--moon-bg);   -webkit-transition:-webkit-transform var(--transition); transition:transform var(--transition); will-change:transform; backface-visibility:hidden;-webkit-box-shadow:0.062em 0.062em 0.062em 0em rgba(254,255,239,0.61) inset,0em -0.062em 0.062em 0em #969696 inset;box-shadow:0.062em 0.062em 0.062em 0em rgba(254,255,239,0.61) inset,0em -0.062em 0.062em 0em #969696 inset;}
-    .theme-switch__spot{ position:absolute; top:0.75em; left:0.312em; width:0.75em; height:0.75em; border-radius:var(--container-radius); background-color:var(--spot-color);   transition:background-color 0.3s ease;-webkit-box-shadow:0em 0.0312em 0.062em rgba(0,0,0,0.25) inset;box-shadow:0em 0.0312em 0.062em rgba(0,0,0,0.25) inset;}
+    .theme-switch__circle-container{ display:-webkit-box; display:-ms-flexbox; display:flex; width:var(--circle-container-diameter); height:var(--circle-container-diameter); position:absolute; top:var(--circle-container-offset); left:var(--circle-container-offset); z-index:2; border-radius:var(--container-radius); background-color:transparent;   -webkit-transform:translate3d(0,0,0); transform:translate3d(0,0,0); will-change:transform; -webkit-transition:-webkit-transform var(--circle-transition); transition:transform var(--circle-transition); backface-visibility:hidden;}
+    .theme-switch__sun-moon-container{ position:relative; z-index:2; width:var(--sun-moon-diameter); height:var(--sun-moon-diameter); margin:auto; border-radius:var(--container-radius); background-color:var(--sun-bg);   overflow:hidden; isolation:isolate; transform:scale(1) translateZ(0); backface-visibility:hidden; -webkit-transition:background-color 0.05s linear; transition:background-color 0.05s linear;}
+    .theme-switch__moon{ position:absolute; inset:-2px; width:calc(100% + 4px); height:calc(100% + 4px); -webkit-transform:translate3d(100%,0,0); transform:translate3d(100%,0,0); border-radius:inherit; background-color:var(--moon-bg);   -webkit-transition:-webkit-transform var(--transition); transition:transform var(--transition); will-change:transform; backface-visibility:hidden;}
+    .theme-switch__spot{ position:absolute; top:0.75em; left:0.312em; width:0.75em; height:0.75em; border-radius:var(--container-radius); background-color:var(--spot-color);   transition:background-color 0.3s ease;}
     .theme-switch__spot:nth-of-type(2) { top:0.937em; left:1.375em; width:0.375em; height:0.375em; }
     .theme-switch__spot:nth-last-of-type(3) { top:0.312em; left:0.812em; width:0.25em; height:0.25em; }
     .theme-switch__clouds { position:absolute; z-index:1; inset:0; width:100%; height:100%; border-radius:var(--container-radius); background:none; -webkit-transform:translate3d(0,0,0); transform:translate3d(0,0,0); -webkit-transition:-webkit-transform var(--transition); transition:transform var(--transition); will-change:transform; backface-visibility:hidden; pointer-events:none; } .theme-switch__clouds svg { position:absolute; top:-30%; left:0; display:block; width:100%; height:175%; overflow:visible; }
@@ -960,7 +916,7 @@
     .theme-switch__shooting-star-2 { width:0.05em; height:0.05em; border-radius:50%; background:#fff; top:35%; left:-10%; }
     .theme-switch__meteor { width:0.14em; height:0.14em; background:radial-gradient(circle,#ffd700 35%,rgba(255,215,0,0) 100%); border-radius:50%; top:-10%; left:50%; }
     .theme-switch__stars-cluster { inset:0; }
-    .theme-switch__stars-cluster .theme-switch__star{ position:absolute; width:0.075em; height:0.075em; background:#fff; border-radius:50%;box-shadow:0 0 0.14em 0.045em rgba(255,255,255,0.95);}
+    .theme-switch__stars-cluster .theme-switch__star{ position:absolute; width:0.075em; height:0.075em; background:#fff; border-radius:50%;}
     .theme-switch__stars-cluster .theme-switch__star:nth-child(1) { top:20%; left:20%; }
     .theme-switch__stars-cluster .theme-switch__star:nth-child(2) { top:30%; left:55%; }
     .theme-switch__stars-cluster .theme-switch__star:nth-child(3) { top:40%; left:80%; }
@@ -1250,7 +1206,7 @@
     body.app-screen-delays #main-filter-panel .delay-filter-reset { min-height:27px; padding:3px 9px; font-size:9.5px; }
     body.app-screen-delays #main-filter-panel .delay-filter-label { font-size:8px; line-height:1.1; }
     body.app-screen-delays #main-filter-panel .delay-filter-select { min-height:27px; padding:3px 18px 3px 6px; font-size:10px; line-height:1.2; }
-    body.app-screen-delays #timeline-container { position:relative; flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:2px 3px 22px 6px !important; scrollbar-width:thin; }
+    body.app-screen-delays #timeline-container { position:relative; flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:2px 3px calc(90px + env(safe-area-inset-bottom)) 6px !important; scrollbar-width:thin; }
     body.app-screen-delays #timeline-container > .timeline-line { display:block !important; visibility:visible !important; opacity:1 !important; position:absolute; left:0; top:0; bottom:auto !important; width:0; height:0; border-radius:0; background:none !important;  overflow:visible; z-index:0; pointer-events:none; }
     body.app-screen-delays #timeline-container > .timeline-line .timeline-date-segment { position:absolute; left:0; display:block; width:8px; min-height:1px; box-sizing:border-box; border:1px solid color-mix(in srgb,var(--segment-color) 72%,transparent); border-radius:999px; background:linear-gradient(90deg,color-mix(in srgb,var(--segment-color) 44%,#050912),var(--segment-color) 44%,rgba(255,255,255,.88) 52%,var(--segment-color) 60%,color-mix(in srgb,var(--segment-color) 36%,#050912));  }
     body.app-screen-delays #timeline-container > .timeline-line .timeline-date-segment::after { content:""; position:absolute; top:5px; bottom:5px; left:2px; width:1px; border-radius:2px; background:rgba(255,255,255,.74); opacity:.78; }
@@ -1260,10 +1216,8 @@
     @media (orientation:landscape) { body.app-screen-home #app-layout { display:block !important; } body.app-screen-home #left-pane { width:100% !important; height:auto !important; overflow:visible !important; } }
 
     html.day-theme-active #calendar-view, html.day-theme-active #calendar-grid-container, html.day-theme-active #calendar-tabs-container { color:#172033; }
-    html.day-theme-active #calendar-tabs-container, html.day-theme-active #calendar-grid-container { border-color:#cbd5e1 !important; background:linear-gradient(145deg,#ffffff,#f4f8fd) !important;  }
-    html.day-theme-active #date-detail-popup, html.day-theme-active #chapter-info-card, html.day-theme-active #chapter-info-popup > section, html.day-theme-active #history-menu-popup > section, html.day-theme-active #student-events-modal > section, html.day-theme-active #summary-read-modal > section, html.day-theme-active #name-prompt-modal > div, html.day-theme-active #hw-warn-modal > div { color:#132033 !important; border-color:#cbd5e1 !important; background-color:#fff !important; background-image:linear-gradient(145deg,#ffffff,#f4f8fd) !important;  }
-    html.day-theme-active #subject-overview-popup { color:#132033 !important; border-color:#cbd5e1 !important; background:linear-gradient(160deg,rgba(245,249,254,.98) 0%,rgba(232,239,248,.98) 100%) !important;  }
-    html.day-theme-active #chapter-info-popup, html.day-theme-active #history-menu-popup, html.day-theme-active #student-events-modal, html.day-theme-active #summary-read-modal, html.day-theme-active #name-prompt-modal, html.day-theme-active #hw-warn-modal, html.day-theme-active #pdf-password-dialog, html.day-theme-active #popup-overlay { background-color:rgba(15,23,42,.56) !important; }
+    html.day-theme-active #calendar-tabs-container, html.day-theme-active #calendar-grid-container { border-color:#cbd5e1 !important; background:linear-gradient(145deg,#ffffff,#f4f8fd) !important;  }html.day-theme-active #date-detail-popup,html.day-theme-active #chapter-info-card,html.day-theme-active #chapter-info-popup > section,html.day-theme-active #history-menu-popup > section,html.day-theme-active #student-events-modal > section,html.day-theme-active #summary-read-modal > section,html.day-theme-active #name-prompt-modal > div{ color:#132033 !important; border-color:#cbd5e1 !important; background-color:#fff !important; background-image:linear-gradient(145deg,#ffffff,#f4f8fd) !important;  }
+    html.day-theme-active #subject-overview-popup { color:#132033 !important; border-color:#cbd5e1 !important; background:linear-gradient(160deg,rgba(245,249,254,.98) 0%,rgba(232,239,248,.98) 100%) !important;  }html.day-theme-active #chapter-info-popup,html.day-theme-active #history-menu-popup,html.day-theme-active #student-events-modal,html.day-theme-active #summary-read-modal,html.day-theme-active #name-prompt-modal,html.day-theme-active #pdf-password-dialog,html.day-theme-active #popup-overlay{ background-color:rgba(15,23,42,.56) !important; }
     html.day-theme-active #name-prompt-modal { background-color:#dfe8f3 !important; }
     html.day-theme-active #calendar-view { background:linear-gradient(180deg,#eef3fa 0%,#dfe8f3 100%) !important; }
     html.day-theme-active .chapter-info-card { color:#132033 !important; border-color:#cbd5e1 !important; background:linear-gradient(145deg,#ffffff,#f4f8fd) !important; }
@@ -1501,23 +1455,11 @@
     html.day-theme-active .subject-node .subject-nameplate {  }
 
     /* Calendar and modal layers share the same surface and readable text treatment. */
-    html:not(.day-theme-active) #calendar-view { background:radial-gradient(ellipse at 50% 36%,var(--ui-accent-soft),transparent 58%),var(--ui-page) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
-    html:not(.day-theme-active) #chapter-info-popup, html:not(.day-theme-active) #history-menu-popup,
-    html:not(.day-theme-active) #student-events-modal, html:not(.day-theme-active) #summary-read-modal, html:not(.day-theme-active) #name-prompt-modal,
-    html:not(.day-theme-active) #hw-warn-modal, html:not(.day-theme-active) #popup-overlay,
-    html.day-theme-active #chapter-info-popup, html.day-theme-active #history-menu-popup, html.day-theme-active #student-events-modal,
-    html.day-theme-active #summary-read-modal, html.day-theme-active #name-prompt-modal, html.day-theme-active #hw-warn-modal, html.day-theme-active #popup-overlay {
+    html:not(.day-theme-active) #calendar-view { background:radial-gradient(ellipse at 50% 36%,var(--ui-accent-soft),transparent 58%),var(--ui-page) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }html:not(.day-theme-active) #chapter-info-popup,html:not(.day-theme-active) #history-menu-popup,html:not(.day-theme-active) #student-events-modal,html:not(.day-theme-active) #summary-read-modal,html:not(.day-theme-active) #name-prompt-modal,html:not(.day-theme-active) #popup-overlay,html.day-theme-active #chapter-info-popup,html.day-theme-active #history-menu-popup,html.day-theme-active #student-events-modal,html.day-theme-active #summary-read-modal,html.day-theme-active #name-prompt-modal,html.day-theme-active #popup-overlay{
         background-color:var(--ui-overlay,rgba(7,11,17,.84)) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
     }
     html:not(.day-theme-active) { --ui-overlay:rgba(7,12,20,.84); }
-    html.day-theme-active { --ui-overlay:rgba(15,23,42,.52); }
-    html:not(.day-theme-active) #date-detail-popup, html:not(.day-theme-active) #chapter-info-card,
-    html:not(.day-theme-active) #history-menu-popup > section, html:not(.day-theme-active) #student-events-modal > section,
-    html:not(.day-theme-active) #summary-read-modal > section, html:not(.day-theme-active) #name-prompt-modal > div,
-    html:not(.day-theme-active) #hw-warn-modal > div, html.day-theme-active #date-detail-popup,
-    html.day-theme-active #chapter-info-card, html.day-theme-active #history-menu-popup > section,
-    html.day-theme-active #student-events-modal > section, html.day-theme-active #summary-read-modal > section,
-    html.day-theme-active #name-prompt-modal > div, html.day-theme-active #hw-warn-modal > div {
+    html.day-theme-active { --ui-overlay:rgba(15,23,42,.52); }html:not(.day-theme-active) #date-detail-popup,html:not(.day-theme-active) #chapter-info-card,html:not(.day-theme-active) #history-menu-popup > section,html:not(.day-theme-active) #student-events-modal > section,html:not(.day-theme-active) #summary-read-modal > section,html:not(.day-theme-active) #name-prompt-modal > div,html.day-theme-active #date-detail-popup,html.day-theme-active #chapter-info-card,html.day-theme-active #history-menu-popup > section,html.day-theme-active #student-events-modal > section,html.day-theme-active #summary-read-modal > section,html.day-theme-active #name-prompt-modal > div{
         color:var(--ui-text) !important; border-color:var(--ui-border) !important;
         background:linear-gradient(150deg,var(--ui-surface-raised),var(--ui-surface)) !important;
         
@@ -1553,13 +1495,8 @@
     }
     html:not(.day-theme-active) #subject-overview-popup > div:first-child, html.day-theme-active #subject-overview-popup > div:first-child { background:transparent !important; }
     html:not(.day-theme-active) #subject-overview-popup .bento-widget, html.day-theme-active #subject-overview-popup .bento-widget { order:0; padding:6px !important; border:1.5px solid var(--ui-border) !important; border-left:3.5px solid var(--bento-accent) !important; border-radius:12px !important; background:linear-gradient(145deg,var(--ui-surface-raised),var(--ui-surface)) !important;  perspective:none !important; }
-    html.day-theme-active #subject-overview-popup .bento-widget:not(.active):not(.bento-widget-empty) { background:#f0f4fa !important; border-color:#b4c4d8 !important; border-left-color:var(--bento-accent) !important;  }
-    html.day-theme-active #subject-overview-popup .bento-widget:not(.active):not(.bento-widget-empty) .bento-count-tile { background:#dfe8f3 !important; border-color:#b4c4d8 !important; }
-    html:not(.day-theme-active) #subject-overview-popup .bento-widget-empty, html.day-theme-active #subject-overview-popup .bento-widget-empty { order:10 !important; opacity:.44 !important; filter:grayscale(.65) !important;  }
-    html.day-theme-active #subject-overview-popup .bento-widget-empty { opacity:.5 !important; background:#e5ebf3 !important; border-color:#cbd5e1 !important; border-left-color:#94a3b8 !important; }
-    html.day-theme-active #subject-overview-popup .bento-widget-empty .bento-count-tile,
-    html.day-theme-active #subject-overview-popup .bento-widget-empty .bento-count-tile i { color:#64748b !important; background:#dce4ef !important; border-color:#cbd5e1 !important; }
-    html:not(.day-theme-active) #subject-overview-popup .bento-widget-empty:active, html.day-theme-active #subject-overview-popup .bento-widget-empty:active { transform:none !important; }
+    html.day-theme-active #subject-overview-popup .bento-widget:not(.active) { background:#f0f4fa !important; border-color:#b4c4d8 !important; border-left-color:var(--bento-accent) !important;  }
+    html.day-theme-active #subject-overview-popup .bento-widget:not(.active) .bento-count-tile { background:#dfe8f3 !important; border-color:#b4c4d8 !important; }
     html:not(.day-theme-active) #subject-overview-popup .bento-count-tile, html.day-theme-active #subject-overview-popup .bento-count-tile { color:var(--bento-accent) !important; border-color:var(--ui-border) !important; background:var(--ui-surface-soft) !important; }
     html:not(.day-theme-active) #subject-overview-popup .bento-tile-copy > span:first-child, html.day-theme-active #subject-overview-popup .bento-tile-copy > span:first-child { color:var(--ui-text) !important;  }
     html:not(.day-theme-active) #subject-overview-popup .bento-tile-copy > span:last-child, html.day-theme-active #subject-overview-popup .bento-tile-copy > span:last-child { color:var(--ui-muted) !important; }
@@ -1884,13 +1821,11 @@
     html.day-theme-active #pdf-prev-page > span,
     html.day-theme-active #pdf-next-page > span { background:#f1f5f9 !important; border-color:#cbd5e1 !important; color:#132033 !important; }
     html.day-theme-active #pdf-page-indicator { color:#087e8b !important;  }
-    html.day-theme-active #gdocs-modal #notes-back-top { background:#ffffff !important; color:#6d28d9 !important; border:1px solid #cbd5e1;  }
     html.day-theme-active #download-modal .dl-label,
     html.day-theme-active #download-modal .dl-label * { color:#ffffff !important; }
     html.day-theme-active #download-modal .dl-download-hint { background:#f0fdf4 !important; border-color:#86efac !important; color:#166534 !important;  }
     html.day-theme-active #download-modal .dl-hint-mark { background:#fef3c7 !important; border-color:#fcd34d !important; color:#92400e !important; }
     html.day-theme-active #download-modal .download-carousel-nav button { background:#f1f5f9 !important; border-color:#cbd5e1 !important; color:#1e293b !important; }
-    html.day-theme-active #hw-warn-modal button[onclick*="hw-warn-modal"].bg-\[\#25D366\] { background:#16a34a !important; color:#ffffff !important; }
     html.day-theme-active #tracker-homework-notice,
     html.day-theme-active #tracker-homework-notice * {   }
     html.day-theme-active #tracker-homework-notice .notice-box > header { border-bottom-color:#9fb1c7 !important; }
@@ -1946,17 +1881,8 @@
     html.day-theme-active .summary-choice-copy strong { color:#0f172a !important; }
     html.day-theme-active .summary-choice-heading p,
     html.day-theme-active .summary-choice-copy small,
-    html.day-theme-active .summary-choice-kicker { color:#334155 !important; }
-
-    /* Popups cover the full viewport cleanly with safe-area padding, while #tracker-homework-notice keeps room for #module-shortcuts */
-    #popup-overlay,
-    #chapter-info-popup,
-    #summary-read-modal,
-    #history-menu-popup,
-    #student-history-modal,
-    #student-events-modal,
-    #hw-warn-modal,
-    #tracker-homework-notice {
+    html.day-theme-active .summary-choice-kicker { color:#334155 !important; }/* Popups cover the full viewport cleanly with safe-area padding,while #tracker-homework-notice keeps room for #module-shortcuts */
+    #popup-overlay,#chapter-info-popup,#summary-read-modal,#history-menu-popup,#student-history-modal,#student-events-modal,#tracker-homework-notice{
         top:0 !important;
         left:0 !important;
         right:0 !important;
@@ -1991,14 +1917,7 @@
         overflow-y:auto !important;
         overflow-x:hidden !important;
         padding-right:2px !important;
-    }
-    #chapter-info-popup > .chapter-info-card,
-    #summary-read-modal > section,
-    #history-menu-popup > section,
-    #student-history-modal > div,
-    #student-events-modal > section,
-    #hw-warn-modal > div,
-    #tracker-homework-notice .notice-box {
+    }#chapter-info-popup > .chapter-info-card,#summary-read-modal > section,#history-menu-popup > section,#student-history-modal > div,#student-events-modal > section,#tracker-homework-notice .notice-box{
         max-width:calc(100vw - 16px) !important;
         max-height:100% !important;
         box-sizing:border-box !important;
@@ -2026,8 +1945,7 @@
 
     /* Background scroll/interaction isolation, opaque full-screen overlays, and zero theme-toggle repaint jitter */
     html.ui-modal-open, body.ui-modal-open { overflow:hidden !important; overscroll-behavior:none !important; }
-    .ui-bg-locked { pointer-events:none !important; touch-action:none !important; -webkit-user-select:none !important; user-select:none !important; }
-    #popup-overlay, #subject-overview-popup, #chapter-info-popup, #summary-read-modal, #history-menu-popup, #student-events-modal, #student-history-modal, #hw-warn-modal, #tracker-homework-notice, #download-modal, #homework-youtube-player-modal, #hw-media-fullview, #name-prompt-modal { touch-action:none; overscroll-behavior:contain; }
+    .ui-bg-locked { pointer-events:none !important; touch-action:none !important; -webkit-user-select:none !important; user-select:none !important; }#popup-overlay,#subject-overview-popup,#chapter-info-popup,#summary-read-modal,#history-menu-popup,#student-events-modal,#student-history-modal,#tracker-homework-notice,#download-modal,#homework-youtube-player-modal,#hw-media-fullview,#name-prompt-modal{ touch-action:none; overscroll-behavior:contain; }
     #popup-content, .content-pane-scroll, #tracker-homework-notice .notice-list, #chapter-info-card, .chapter-info-delay-list, #student-history-modal > div > div:last-child, [data-events-content], #analytics-dashboard, .download-popup-card, #pdf-render-container { touch-action:pan-y; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
     #promotion-lock-screen.pointer-events-none, #analytics-dashboard.pointer-events-none { visibility:hidden !important; }
     html:not(.day-theme-active) #promotion-lock-screen, html:not(.day-theme-active) #analytics-dashboard, html:not(.day-theme-active) #gdocs-modal, html:not(.day-theme-active) #pdf-native-modal, html:not(.day-theme-active) #name-prompt-modal, html:not(.day-theme-active) #hw-media-fullview { background-color:#070b12 !important; }
@@ -2040,6 +1958,7 @@
         .theme-switch *::after { -webkit-transition-duration:.01ms !important; transition-duration:.01ms !important; }
     }
 </style>
+<script defer src="./shared-jump-top.js?v=20261213-scroll-v6"></script>
 </head>
 <body class="antialiased min-h-screen pb-0 relative app-screen-home">
     
@@ -2140,10 +2059,7 @@
                     <div class="timeline-line" aria-hidden="true"></div>
                     <!-- Dynamic grouped timeline items will go here -->
                 </div>
-                <button id="timeline-back-top" type="button" aria-label="Back to top" title="Back to top" class="absolute right-3 bottom-3 z-30 grid h-[54px] w-[54px] place-items-center rounded-full bg-[#0a0a0f]/95 text-cyan-200 opacity-0 pointer-events-none scale-95 transition-all duration-200" style="right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));">
-                    <svg class="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="22" fill="none" stroke="rgba(103,232,249,.18)" stroke-width="2.5"></circle><circle id="timeline-scroll-ring" cx="26" cy="26" r="22" fill="none" stroke="#22d3ee" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="138.23" stroke-dashoffset="138.23"></circle></svg>
-                    <i class="fa-solid fa-arrow-up text-[16px] relative z-10"></i>
-                </button>
+                
             </section>
         </div>
     </div>
@@ -2665,10 +2581,7 @@
                 <span class="w-px h-5 bg-cyan-500/25"></span>
                 <button id="btn-pdf-rotate-right" type="button" disabled title="Rotate page right" aria-label="Rotate page right" class="-my-1 flex h-11 w-11 items-center justify-center text-cyan-200" style="font-size:14px;opacity:.68"><span class="flex h-7 w-7 items-center justify-center rounded-md border border-cyan-300/55 bg-cyan-400/15"><i class="fa-solid fa-rotate-right"></i></span></button>
             </div>
-            <button id="pdf-back-top" type="button" aria-label="Back to top of PDF" title="Back to top" class="absolute right-1 top-1/2 z-30 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-cyan-400/35 bg-[#0a0a0f] text-cyan-200 opacity-0 pointer-events-none transition-opacity duration-150" style="z-index:35;">
-                <svg class="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="22" fill="none" stroke="rgba(103,232,249,.18)" stroke-width="2.5"></circle><circle id="pdf-scroll-ring" cx="26" cy="26" r="22" fill="none" stroke="#22d3ee" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="138.23" stroke-dashoffset="138.23"></circle></svg>
-                <i class="fa-solid fa-arrow-up text-[14px] relative z-10"></i>
-            </button>
+            
         </div>
         <div id="pdf-page-controls" class="hidden shrink-0 w-full grid items-center border-t border-cyan-400/35 bg-[#080a10] z-30" style="display:none;grid-template-columns:minmax(0,1fr) 64px minmax(0,1fr);gap:clamp(4px,1.5vw,10px);padding:0 8px max(4px,env(safe-area-inset-bottom));touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;">
             <button id="pdf-prev-page" type="button" disabled class="min-w-0 min-h-[44px] rounded-xl border-0 bg-transparent p-0 text-white font-bold active:scale-[0.98] transition-transform" style="font-size:clamp(10px,3vw,13px);white-space:nowrap;opacity:.68;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;"><span class="pointer-events-none flex h-[34px] w-full items-center justify-center rounded-lg border border-cyan-300/45 bg-cyan-400/10  ">Previous Page</span></button>
@@ -4434,10 +4347,7 @@ window.openGDocsModal = async function(title, size, srcUrl, drivePdfUrl, subject
                     <!-- NAYA FIX: Removed laggy 'transition: zoom' to completely stop CPU overload -->
                     <div id="native-notes-content" class="w-full h-full relative z-10 overflow-y-auto overflow-x-hidden overscroll-contain bg-[#0a0a0f] p-4 sm:p-6 hidden" style="-webkit-overflow-scrolling:touch;padding-bottom:84px;">
                     </div>
-                    <button id="notes-back-top" type="button" aria-label="Back to top" title="Back to top" class="absolute right-3 bottom-3 z-30 grid h-[54px] w-[54px] place-items-center rounded-full bg-[#0a0a0f]/95 text-purple-200 opacity-0 pointer-events-none scale-95 transition-all duration-200" style="right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));">
-                        <svg class="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="22" fill="none" stroke="rgba(192,132,252,.2)" stroke-width="2.5"></circle><circle id="notes-scroll-ring" cx="26" cy="26" r="22" fill="none" stroke="#c084fc" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="138.23" stroke-dashoffset="138.23"></circle></svg>
-                        <i class="fa-solid fa-arrow-up text-[16px] relative z-10"></i>
-                    </button>
+                    
                 `;
                 
                 let currentNoteZoom = 1.0;
@@ -4515,29 +4425,13 @@ window.openGDocsModal = async function(title, size, srcUrl, drivePdfUrl, subject
                 let gdocsPinchDist = null;
                 let gdocsStartZoom = 1.0;
                 let gdocsContainerEl = document.getElementById('native-notes-content');
-                const notesBackTop = document.getElementById('notes-back-top');
-                const notesRing = document.getElementById('notes-scroll-ring');
-                let notesProgressFrame = 0;
-                if (gdocsContainerEl && notesBackTop && notesRing) {
-                    const ringLength = 138.23;
-                    gdocsContainerEl.addEventListener('scroll', () => {
-                        if (notesProgressFrame) return;
-                        notesProgressFrame = requestAnimationFrame(() => {
-                            notesProgressFrame = 0;
-                            if (!gdocsContainerEl.isConnected) return;
-                            const maxScroll = gdocsContainerEl.scrollHeight - gdocsContainerEl.clientHeight;
-                            const progress = maxScroll > 0 ? Math.max(0, Math.min(1, gdocsContainerEl.scrollTop / maxScroll)) : 0;
-                            notesRing.style.strokeDashoffset = String(ringLength * (1 - progress));
-                            const show = gdocsContainerEl.scrollTop > 100;
-                            notesBackTop.classList.toggle('opacity-0', !show);
-                            notesBackTop.classList.toggle('opacity-100', show);
-                            notesBackTop.classList.toggle('pointer-events-none', !show);
-                            notesBackTop.classList.toggle('scale-95', !show);
-                            notesBackTop.classList.toggle('scale-100', show);
-                        });
-                    }, { passive: true });
-                    notesBackTop.addEventListener('click', () => gdocsContainerEl.scrollTo({ top: 0, behavior: 'smooth' }));
-                }
+                window.SharedJumpTop?.mount({
+                    scroller: gdocsContainerEl,
+                    host: document.getElementById('gdocs-modal'),
+                    color: '#94a3b8',
+                    bottom: 'calc(12px + env(safe-area-inset-bottom))',
+                    threshold: 24
+                });
                 
                 gdocsContainerEl.addEventListener('touchstart', (e) => {
                     if(e.touches.length === 2) {
@@ -6076,27 +5970,14 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
             let pinchZoomFrame = 0;
             let pageSwipeStart = null;
             let pdfContainerEl = document.getElementById('pdf-render-container');
-            const pdfBackTopButton = document.getElementById('pdf-back-top');
-            const pdfScrollRing = document.getElementById('pdf-scroll-ring');
-            let pdfBackTopFrame = 0;
-            const updatePdfBackTop = () => {
-                if (pdfBackTopFrame) return;
-                pdfBackTopFrame = requestAnimationFrame(() => {
-                    pdfBackTopFrame = 0;
-                    const maxScroll = Math.max(0, pdfContainerEl.scrollHeight - pdfContainerEl.clientHeight);
-                    const progress = maxScroll > 0 ? Math.max(0, Math.min(1, pdfContainerEl.scrollTop / maxScroll)) : 0;
-                    if (pdfScrollRing) pdfScrollRing.style.strokeDashoffset = String(138.23 * (1 - progress));
-                    const show = pdfContainerEl.scrollTop > 100;
-                    if (pdfBackTopButton) {
-                        pdfBackTopButton.classList.toggle('opacity-0', !show);
-                        pdfBackTopButton.classList.toggle('opacity-100', show);
-                        pdfBackTopButton.classList.toggle('pointer-events-none', !show);
-                    }
-                });
-            };
-            pdfContainerEl.addEventListener('scroll', updatePdfBackTop, { passive:true });
-            pdfBackTopButton?.addEventListener('click', () => pdfContainerEl.scrollTo({ top:0, behavior:'smooth' }));
-            updatePdfBackTop();
+            window.SharedJumpTop?.mount({
+                scroller: pdfContainerEl,
+                host: document.getElementById('pdf-native-modal'),
+                color: '#94a3b8',
+                bottom: 'calc(12px + env(safe-area-inset-bottom))',
+                threshold: 24,
+                label: 'Back to top of PDF'
+            });
             
             pdfContainerEl.addEventListener('touchstart', (e) => {
                 if (e.touches.length === 1) pageSwipeStart = { x: e.touches[0].pageX, y: e.touches[0].pageY };
@@ -6197,82 +6078,6 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 if (!target) return;
                 navigatePdfButton(target.closest('#pdf-prev-page, #pdf-next-page'));
             });
-
-            window.showEmptyBentoWarning = function(tabId, subjName = '') {
-                if (tabId === 'homework') {
-                    window.showHomeworkWarning?.();
-                    return;
-                }
-                const subj = String(subjName || 'this subject').trim();
-                const map = {
-                    ongoing: { icon: 'fa-bolt-lightning', title: 'No Active Chapter', msg: `No chapter is currently ongoing in ${subj}.` },
-                    delays: { icon: 'fa-shield-halved', title: 'No Delays Recorded', msg: `Zero delay incidents found for ${subj}.` },
-                    finished: { icon: 'fa-circle-check', title: 'No Finished Chapters', msg: `No completed chapters are recorded yet in ${subj}.` }
-                };
-                const info = map[tabId] || { icon: 'fa-circle-info', title: 'Nothing To Show', msg: `No items available here right now.` };
-                document.getElementById('bento-empty-warn')?.remove();
-                clearTimeout(window._bentoEmptyWarnTimer);
-                const isDay = document.documentElement.classList.contains('day-theme-active');
-                const toast = document.createElement('div');
-                toast.id = 'bento-empty-warn';
-                toast.setAttribute('role', 'status');
-                toast.style.cssText = isDay
-                    ? 'position:fixed;top:18px;left:50%;transform:translate3d(-50%,-10px,0);z-index:2147483050;width:min(92vw,350px);padding:11px 14px;border-radius:14px;border:1.5px solid #f59e0b;background:#ffffff;color:#0b1628;display:flex;align-items:center;gap:10px;opacity:0;transition:opacity .18s ease,transform .18s ease;'
-                    : 'position:fixed;top:18px;left:50%;transform:translate3d(-50%,-10px,0);z-index:2147483050;width:min(92vw,350px);padding:11px 14px;border-radius:14px;border:1px solid rgba(251,191,36,.45);background:#151b26;color:#f8fafc;display:flex;align-items:center;gap:10px;opacity:0;transition:opacity .18s ease,transform .18s ease;';
-                const escW = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
-                toast.innerHTML = `<span style="width:32px;height:32px;flex:0 0 32px;border-radius:10px;display:grid;place-items:center;background:${isDay ? '#fef3c7' : 'rgba(245,158,11,.16)'};color:${isDay ? '#b45309' : '#fbbf24'};font-size:14px;"><i class="fa-solid ${info.icon}"></i></span><div style="min-width:0;flex:1;"><div style="font-size:11px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;color:${isDay ? '#92400e' : '#fde68a'};">${escW(info.title)}</div><div style="font-size:11px;font-weight:600;line-height:1.3;margin-top:2px;color:${isDay ? '#1e293b' : '#cbd5e1'};">${escW(info.msg)}</div></div>`;
-                toast.addEventListener('click', () => toast.remove(), { once: true });
-                document.body.appendChild(toast);
-                requestAnimationFrame(() => {
-                    toast.style.opacity = '1';
-                    toast.style.transform = 'translate3d(-50%,0,0)';
-                });
-                window._bentoEmptyWarnTimer = window.setTimeout(() => {
-                    if (!toast.isConnected) return;
-                    toast.style.opacity = '0';
-                    toast.style.transform = 'translate3d(-50%,-8px,0)';
-                    window.setTimeout(() => toast.remove(), 200);
-                }, 2600);
-            };
-
-            // NAYA: WhatsApp Warning Modal Function
-            window.showHomeworkWarning = function() {
-                let existingWarn = document.getElementById('hw-warn-modal');
-                if(existingWarn) existingWarn.remove();
-                
-                let warnHtml = `
-                    <div id="hw-warn-modal" class="fixed inset-0 z-[999999] flex items-center justify-center bg-black/80 p-4 transition-opacity duration-300 opacity-0" onclick="if(event.target === this) { this.remove(); window.SceneActivity?.refresh?.(); }">
-                        <div class="bg-[#1c1c1e] border border-white/10 rounded-[28px] w-full max-w-[320px] p-6   relative flex flex-col items-center text-center transform scale-90 transition-all duration-300" id="hw-warn-box">
-                            <button onclick="document.getElementById('hw-warn-modal')?.remove(); window.SceneActivity?.refresh?.();" class="absolute top-4 right-4 w-7 h-7 rounded-full bg-[#2c2c2e] text-gray-400  flex items-center justify-center transition-all active:scale-90">
-                                <i class="fa-solid fa-xmark text-[12px]"></i>
-                            </button>
-                            <div class="w-16 h-16 rounded-[20px] bg-[#25D366]/10 flex items-center justify-center mb-4 border border-[#25D366]/20">
-                                <svg class="w-8 h-8 text-[#25D366]" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
-                            </div>
-                            <h3 class="text-white text-[18px] font-bold mb-2">No Homework Found</h3>
-                            <p class="text-gray-400 text-[12px] leading-relaxed font-medium mb-6 px-2">
-                                <mark>No homework, notes, questions, or assignments</mark> are currently available. If you think I missed uploading something, please drop me a <mark>message on WhatsApp</mark>.
-                            </p>
-                            <button onclick="document.getElementById('hw-warn-modal')?.remove(); window.SceneActivity?.refresh?.();" class="w-full bg-[#25D366]  text-white font-bold text-[15px] py-3.5 rounded-[14px] transition-all  ">
-                                Understood
-                            </button>
-                        </div>
-                    </div>
-                `;
-                document.body.insertAdjacentHTML('beforeend', warnHtml);
-                let wModal = document.getElementById('hw-warn-modal');
-                let wBox = document.getElementById('hw-warn-box');
-                const warnThemeSwitch = window.createThemeSwitchMirror?.('night-mode-checkbox-homework-warning');
-                if (warnThemeSwitch && wBox) {
-                    warnThemeSwitch.style.cssText = '--toggle-size:12px;position:relative;align-self:flex-start;margin-top:12px;display:flex;width:68px;height:40px;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;';
-                    wBox.appendChild(warnThemeSwitch);
-                }
-                setTimeout(() => {
-                    wModal.classList.remove('opacity-0');
-                    wBox.classList.remove('scale-90');
-                    window.SceneActivity?.refresh?.();
-                }, 10);
-            };
 
             window.hwTimers = []; 
 
@@ -7940,7 +7745,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     hwLoader.style.opacity = '0'; setTimeout(() => hwLoader.style.display = 'none', 500);
 
 // ================= NAYA: MASTER ROUTING & LOCK LOGIC (BUG FIXED) =================
-                    let hwBento = document.getElementById(`bento-homework-${safeID}`);
+                    const hwBento = document.getElementById('bento-homework-' + safeID);
                     const customHwBtnText = validHomeworks.find(v => v.customHomeworkBtnName)?.customHomeworkBtnName || '';
                     window.subjectHomeworkLabelMap = window.subjectHomeworkLabelMap || {};
                     if (customHwBtnText) window.subjectHomeworkLabelMap[metadataSubjectKey] = customHwBtnText;
@@ -7948,44 +7753,31 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     if (hwBento) {
                         const hwBtnTitleEl = hwBento.querySelector('[data-hw-btn-label]');
                         if (hwBtnTitleEl) hwBtnTitleEl.textContent = customHwBtnText || 'HOMEWORK';
-                        let locks = hwBento.querySelectorAll('[data-bento-lock], .fa-lock');
                         if (foundCount > 0) {
-                            hwBento.classList.remove('bento-widget-empty');
-                            hwBento.setAttribute('aria-disabled', 'false');
-                            locks.forEach(l => l.remove());
-                            hwBento.setAttribute('onclick', `switchBento('homework')`);
-                            
-                            // 🌟 FINAL PRIORITY SYNC (Ongoing > Homework > Delays > Finished)
-                            if (!window.userManuallySwitchedBento) {
-                                let ongoingWidget = document.getElementById(`bento-ongoing-${safeID}`);
-                                let ongoingCount = ongoingWidget && !ongoingWidget.classList.contains('bento-widget-empty') ? parseInt(ongoingWidget.innerText.match(/\d+/) || 0) : 0;
-                                
-                                // Priority Logic (Jaisa tune manga tha)
-                                // 1. Agar Ongoing > 0, to defaultActive waise hi 'ongoing' tha, wo chalne do (no change needed).
-                                // 2. Agar Ongoing 0 hai, lekin Homework mil gaya hai, toh Homework kholo.
-                                if (ongoingCount === 0) {
-                                    window.switchBento('homework', true);
-                                }
+                            hwBento.hidden = false;
+                            if (!window.userManuallySwitchedBento && (hwBento.dataset.openOnLoad === 'true' || !window.activeTabId)) {
+                                window.switchBento('homework', true);
                             }
-                            
                         } else {
-                            hwBento.classList.add('bento-widget-empty');
-                            hwBento.setAttribute('aria-disabled', 'true');
-
-                            let lock = hwBento.querySelector('[data-bento-lock], .fa-lock');
-                            if (!lock) {
-                                hwBento.insertAdjacentHTML('afterbegin', `<i data-bento-lock class="fa-solid fa-lock absolute top-[6px] right-[8px] text-gray-600 text-[10px] opacity-80 z-10" style="color:var(--ui-muted)"></i>`);
-                            }
-                            hwBento.setAttribute('onclick', `switchBento('homework')`);
-                            
-                            // Agar user Homework tab par tha (jo ab empty hai), toh use safely dusre non-empty tab par bhejna
-                            let hwPane = document.getElementById(`pane-homework-${safeID}`);
-                            if (hwPane && hwPane.classList.contains('active-pane')) {
-                                let ongoingCount = document.getElementById(`bento-ongoing-${safeID}`) && !document.getElementById(`bento-ongoing-${safeID}`).classList.contains('bento-widget-empty') ? 1 : 0;
-                                let delayCount = document.getElementById(`bento-delays-${safeID}`) && !document.getElementById(`bento-delays-${safeID}`).classList.contains('bento-widget-empty') ? 1 : 0;
-                                if (ongoingCount > 0) window.switchBento('ongoing', true);
-                                else if (delayCount > 0) window.switchBento('delays', true);
-                                else window.switchBento('finished', true);
+                            hwBento.hidden = true;
+                            if (window.activeTabId === 'homework') {
+                                const fallback = ['ongoing', 'delays', 'finished'].find(tab => {
+                                    const widget = document.getElementById('bento-' + tab + '-' + safeID);
+                                    return widget && !widget.hidden;
+                                });
+                                if (fallback) {
+                                    window.switchBento(fallback, true);
+                                } else {
+                                    window.activeTabId = null;
+                                    ['delays', 'ongoing', 'finished', 'homework'].forEach(tab => {
+                                        const widget = document.getElementById('bento-' + tab + '-' + safeID);
+                                        const pane = document.getElementById('pane-' + tab + '-' + safeID);
+                                        widget?.classList.remove('active');
+                                        widget?.setAttribute('aria-pressed', 'false');
+                                        pane?.classList.remove('active-pane', 'pane-enter');
+                                        pane?.classList.add('hidden-pane');
+                                    });
+                                }
                             }
                         }
                     }
@@ -8759,12 +8551,10 @@ window.recoverInterruptedNotesSession = function() {
                         
                         /* Compact, subject-colored status tiles. */
                          .bento-widget { order:0;appearance:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;position:relative;display:flex;align-items:center;gap:8px;width:100%;min-width:0;min-height:48px;box-sizing:border-box;padding:6px;text-align:left;border:1px solid var(--ui-border);border-left:3px solid var(--bento-accent);border-radius:12px;background:linear-gradient(145deg,var(--ui-surface-raised),var(--ui-surface));transition:transform .12s ease; }
- .bento-widget-empty { order:10;opacity:.48;filter:grayscale(.6); }
- .bento-widget:not(.bento-widget-empty):active { transform:scale(.985); }
+ .bento-widget:active { transform:scale(.985); }
  .bento-count-tile { display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;box-sizing:border-box;border:1px solid var(--ui-border);border-radius:9px;background:var(--ui-surface-soft);color:var(--bento-accent);font-size:13px;font-weight:900;line-height:1; }
  .bento-count-tile i { color:var(--bento-accent);font-size:12px; }
  .bento-tile-copy { display:flex;flex:1;min-width:0;flex-direction:column;gap:2px;overflow:hidden; }
-  .bento-homework-copy { padding-right:16px; }
  .bento-tile-copy > span:first-child { overflow:hidden;color:var(--ui-text);font-size:10px;font-weight:900;line-height:1.1;letter-spacing:.055em;text-overflow:ellipsis;text-transform:uppercase;white-space:nowrap; }
  .bento-tile-copy > span:last-child { overflow:hidden;color:var(--ui-muted);font-size:8px;font-weight:750;line-height:1.1;letter-spacing:.045em;text-overflow:ellipsis;text-transform:uppercase;white-space:nowrap; }
  .bento-widget.active { border-color:var(--bento-accent); }
@@ -8815,17 +8605,14 @@ window.recoverInterruptedNotesSession = function() {
                 let ongoingChaps = subjChapters.filter(ch => ch.isOngoing);
                 let finishedChaps = subjChapters.filter(ch => !ch.isOngoing);
 
-                window.userManuallySwitchedBento = false; // User touch track karne ke liye
-
-                // Auto Select Priority: Backup order (Delays > Finished)
-                let defaultActive = 'finished'; 
-                if (totalSubjDelay > 0) defaultActive = 'delays';
-                if (ongoingChaps.length > 0) defaultActive = 'ongoing';
+                window.userManuallySwitchedBento = false;
+                window.activeTabId = null;
                 const routeParams = new URLSearchParams(location.search);
                 const routeSubject = String(routeParams.get('subject') || '').normalize('NFKC').toLowerCase().replace(/[^a-z0-9]/g, '');
                 const normalizedSubjectName = String(subjectName).normalize('NFKC').toLowerCase().replace(/[^a-z0-9]/g, '');
                 const routeMatchesSubject = routeSubject && (routeSubject === normalizedSubjectName || routeSubject.includes(normalizedSubjectName) || normalizedSubjectName.includes(routeSubject));
-                if (routeParams.get('tab') === 'homework' && routeMatchesSubject) defaultActive = 'homework';
+                const routeWantsHomework = routeParams.get('tab') === 'homework' && Boolean(routeMatchesSubject);
+                const defaultActive = ongoingChaps.length ? 'ongoing' : (totalSubjDelay > 0 ? 'delays' : (finishedChaps.length ? 'finished' : null));
 
                 // ================= PANE 1: DELAYS DATA (Delay History) =================
                 let delayHtml = '';
@@ -9270,64 +9057,43 @@ window.recoverInterruptedNotesSession = function() {
                 // ================= BENTO SWITCHING LOGIC =================
                 window.activeTabId = null; // Track current tab
 
-                let bentoOffReturnTimer = 0;
 
                 window.switchBento = function(tabId, forceOn = false) {
                     if (!window.requireTrackerLogin(subjectName)) return;
                     const tabs = ['delays', 'ongoing', 'finished', 'homework'];
                     if (!tabs.includes(tabId)) return;
                     const selectedWidget = document.getElementById('bento-' + tabId + '-' + safeID);
-                    if (!forceOn && selectedWidget?.classList.contains('bento-widget-empty')) {
-                        window.showEmptyBentoWarning?.(tabId, subjectName);
-                        return;
-                    }
-                    const wasAlreadyActive = window.activeTabId === tabId && selectedWidget?.classList.contains('active');
-                    if (bentoOffReturnTimer) { clearTimeout(bentoOffReturnTimer); bentoOffReturnTimer = 0; }
+                    const selectedPane = document.getElementById('pane-' + tabId + '-' + safeID);
+                    if (!selectedWidget || selectedWidget.hidden || !selectedPane) return;
                     if (!forceOn) window.userManuallySwitchedBento = true;
-
-                    if (wasAlreadyActive && !forceOn) {
-                        window.activeTabId = null;
-                        tabs.forEach(t => {
-                            const widget = document.getElementById('bento-' + t + '-' + safeID);
-                            const pane = document.getElementById('pane-' + t + '-' + safeID);
-                            widget?.classList.remove('active');
-                            widget?.setAttribute('aria-pressed', 'false');
-                            pane?.classList.remove('active-pane', 'pane-enter');
-                            pane?.classList.add('hidden-pane');
-                        });
-                        bentoOffReturnTimer = setTimeout(() => {
-                            bentoOffReturnTimer = 0;
-                            if (window.activeTabId === null && document.getElementById('subject-overview-popup')) window.closePopup();
-                        }, 1500);
-                        window.updateSubjectDelayTopButton?.();
-                        window.SceneActivity?.scheduleRefresh?.();
-                        return;
-                    }
-
+                    const wasAlreadyActive = window.activeTabId === tabId;
                     window.activeTabId = tabId;
                     tabs.forEach(t => {
                         const widget = document.getElementById('bento-' + t + '-' + safeID);
                         const pane = document.getElementById('pane-' + t + '-' + safeID);
-                        if (!widget || !pane) return;
                         if (t === tabId) {
-                            widget.classList.add('active');
-                            pane.classList.remove('hidden-pane');
-                            pane.classList.add('active-pane', 'pane-enter');
-                            setTimeout(() => pane.classList.remove('pane-enter'), 170);
-                            widget.setAttribute('aria-pressed', 'true');
+                            widget?.classList.add('active');
+                            widget?.setAttribute('aria-pressed', 'true');
+                            pane?.classList.remove('hidden-pane');
+                            pane?.classList.add('active-pane');
+                            if (!wasAlreadyActive && pane) {
+                                pane.classList.add('pane-enter');
+                                setTimeout(() => pane.classList.remove('pane-enter'), 170);
+                            } else {
+                                pane?.classList.remove('pane-enter');
+                            }
                         } else {
-                            widget.classList.remove('active');
-                            widget.setAttribute('aria-pressed', 'false');
-                            pane.classList.remove('active-pane', 'pane-enter');
-                            pane.classList.add('hidden-pane');
+                            widget?.classList.remove('active');
+                            widget?.setAttribute('aria-pressed', 'false');
+                            pane?.classList.remove('active-pane', 'pane-enter');
+                            pane?.classList.add('hidden-pane');
                         }
                     });
-                    window.updateSubjectDelayTopButton?.();
                     window.SceneActivity?.scheduleRefresh?.();
                 };
 
                 window.closePopup = function() {
-                    if (bentoOffReturnTimer) { clearTimeout(bentoOffReturnTimer); bentoOffReturnTimer = 0; }
+
                     let p = document.getElementById('subject-overview-popup');
                     if (!p) return;
                     p.classList.remove('opacity-100');
@@ -9368,28 +9134,11 @@ window.recoverInterruptedNotesSession = function() {
                         </div>
 
                         <!-- 2. Compact 2x2 Bento Grid -->
-                        <div class="bento-grid grid grid-cols-2 gap-2">
-                            
-                            <!-- Widget: Ongoing -->
-                            <button id="bento-ongoing-${safeID}" type="button" aria-pressed="false" aria-disabled="${ongoingChaps.length ? 'false' : 'true'}" style="--bento-accent:#d8ab4d" onclick="switchBento('ongoing')" class="bento-widget ${ongoingChaps.length ? '' : 'bento-widget-empty'}">
-                                ${ongoingChaps.length ? '' : '<i data-bento-lock class="fa-solid fa-lock absolute top-[6px] right-[8px] text-[10px] opacity-80 z-10" style="color:var(--ui-muted)"></i>'}
-                                <span class="bento-count-tile">${ongoingChaps.length}</span><span class="bento-tile-copy ${ongoingChaps.length ? '' : 'pr-4'}"><span>ONGOING</span><span>ACTIVE CHAPTER</span></span>
-                            </button>
-                            <!-- Widget: Delays -->
-                            <button id="bento-delays-${safeID}" type="button" aria-pressed="false" aria-disabled="${totalSubjDelay ? 'false' : 'true'}" style="--bento-accent:#e9787d" onclick="switchBento('delays')" class="bento-widget ${totalSubjDelay ? '' : 'bento-widget-empty'}">
-                                ${totalSubjDelay ? '' : '<i data-bento-lock class="fa-solid fa-lock absolute top-[6px] right-[8px] text-[10px] opacity-80 z-10" style="color:var(--ui-muted)"></i>'}
-                                <span class="bento-count-tile">${totalSubjDelay}</span><span class="bento-tile-copy ${totalSubjDelay ? '' : 'pr-4'}"><span>DELAYS</span><span>CHECK REASONS</span></span>
-                            </button>
-                            <!-- Widget: Completed -->
-                            <button id="bento-finished-${safeID}" type="button" aria-pressed="false" aria-disabled="${finishedChaps.length ? 'false' : 'true'}" style="--bento-accent:#55c58d" onclick="switchBento('finished')" class="bento-widget ${finishedChaps.length ? '' : 'bento-widget-empty'}">
-                                ${finishedChaps.length ? '' : '<i data-bento-lock class="fa-solid fa-lock absolute top-[6px] right-[8px] text-[10px] opacity-80 z-10" style="color:var(--ui-muted)"></i>'}
-                                <span class="bento-count-tile">${finishedChaps.length}</span><span class="bento-tile-copy ${finishedChaps.length ? '' : 'pr-4'}"><span>CH. FINISHED</span><span>VIEW CH. LIST</span></span>
-                            </button>
-                            <!-- Widget: Homework -->
-                            <button id="bento-homework-${safeID}" type="button" aria-pressed="false" aria-disabled="true" style="--bento-accent:#ad8bef" onclick="switchBento('homework')" class="bento-widget bento-widget-empty">
-                                <i data-bento-lock class="fa-solid fa-lock absolute top-[6px] right-[8px] text-gray-600 text-[10px] opacity-80 z-10" style="color:var(--ui-muted)"></i>
-                                <span class="bento-count-tile"><i class="fa-solid fa-folder-open"></i></span><span class="bento-tile-copy bento-homework-copy"><span data-hw-btn-label>${(() => { const k = String(subjectName || '').normalize('NFKC').toLowerCase().replace(/[\s_-]/g, ''); const saved = window.subjectHomeworkLabelMap?.[k]; return saved ? String(saved).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])) : 'HOMEWORK'; })()}</span><span>EXPLORE FILES</span></span>
-                            </button>
+                                                <div class="bento-grid grid grid-cols-2 gap-2">
+                            ${ongoingChaps.length ? `<button id="bento-ongoing-${safeID}" type="button" aria-pressed="false" style="--bento-accent:#d8ab4d" onclick="switchBento('ongoing')" class="bento-widget"><span class="bento-count-tile">${ongoingChaps.length}</span><span class="bento-tile-copy"><span>ONGOING</span><span>ACTIVE CHAPTER</span></span></button>` : ''}
+                            ${totalSubjDelay > 0 ? `<button id="bento-delays-${safeID}" type="button" aria-pressed="false" style="--bento-accent:#e9787d" onclick="switchBento('delays')" class="bento-widget"><span class="bento-count-tile">${totalSubjDelay}</span><span class="bento-tile-copy"><span>DELAYS</span><span>CHECK REASONS</span></span></button>` : ''}
+                            ${finishedChaps.length ? `<button id="bento-finished-${safeID}" type="button" aria-pressed="false" style="--bento-accent:#55c58d" onclick="switchBento('finished')" class="bento-widget"><span class="bento-count-tile">${finishedChaps.length}</span><span class="bento-tile-copy"><span>CH. FINISHED</span><span>VIEW CH. LIST</span></span></button>` : ''}
+                            <button id="bento-homework-${safeID}" type="button" aria-pressed="false" hidden data-open-on-load="${routeWantsHomework ? 'true' : 'false'}" style="--bento-accent:#ad8bef" onclick="switchBento('homework')" class="bento-widget"><span class="bento-count-tile"><i class="fa-solid fa-folder-open"></i></span><span class="bento-tile-copy"><span data-hw-btn-label>${(() => { const k = String(subjectName || '').normalize('NFKC').toLowerCase().replace(/[\s_-]/g, ''); const saved = window.subjectHomeworkLabelMap?.[k]; return saved ? String(saved).replace(/[&<>"\']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"\'":'&#39;'}[c])) : 'HOMEWORK'; })()}</span><span>EXPLORE FILES</span></span></button>
                         </div>
                     </div>
 
@@ -9402,69 +9151,62 @@ window.recoverInterruptedNotesSession = function() {
                             <div id="pane-homework-${safeID}" class="pane-wrapper hidden-pane flex-col">${homeworkHtml}</div>
                         </div>
                     </div>
-                    <button id="subject-delay-back-top" type="button" aria-label="Back to top of this section" title="Back to top" class="absolute right-3 z-30 grid h-[54px] w-[54px] place-items-center rounded-full bg-[#0a0a0f]/95 text-cyan-200 opacity-0 pointer-events-none scale-95 transition-all duration-200" style="right:max(12px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));">
-                        <svg class="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="22" fill="none" stroke="rgba(103,232,249,.18)" stroke-width="2.5"></circle><circle id="subject-delay-scroll-ring" cx="26" cy="26" r="22" fill="none" stroke="${theme.solid}" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="138.23" stroke-dashoffset="138.23"></circle></svg>
-                        <i class="fa-solid fa-arrow-up text-[16px] relative z-10"></i>
-                    </button>
+                    
 
                 </div>`;
                 
                 document.body.insertAdjacentHTML('beforeend', popHtml);
                 let popEl = document.getElementById('subject-overview-popup');
+                if (popEl) popEl.dataset.jumpAccent = theme.solid;
                 const bentoThemeSwitch = window.createThemeSwitchMirror?.('night-mode-checkbox-bento-' + safeID);
                 if (bentoThemeSwitch) {
                     bentoThemeSwitch.style.cssText = '--toggle-size:12px;position:absolute;left:max(12px,env(safe-area-inset-left));bottom:calc(12px + env(safe-area-inset-bottom));z-index:10001;display:flex;width:68px;height:40px;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;';
                     popEl.appendChild(bentoThemeSwitch);
                 }
                 const subjectDelayScroll = popEl?.querySelector('.content-pane-scroll');
-                const subjectDelayTopButton = popEl?.querySelector('#subject-delay-back-top');
-                const subjectDelayRing = popEl?.querySelector('#subject-delay-scroll-ring');
-                let subjectDelayTopFrame = 0;
-                const updateSubjectDelayTopButton = () => {
-                    if (!subjectDelayScroll || !subjectDelayTopButton || !subjectDelayRing || subjectDelayTopFrame) return;
-                    subjectDelayTopFrame = requestAnimationFrame(() => {
-                        subjectDelayTopFrame = 0;
-                        if (!popEl.isConnected) return;
-                        const maxScroll = Math.max(0, subjectDelayScroll.scrollHeight - subjectDelayScroll.clientHeight);
-                        const progress = maxScroll > 0 ? Math.max(0, Math.min(1, subjectDelayScroll.scrollTop / maxScroll)) : 0;
-                        subjectDelayRing.style.strokeDashoffset = String(138.23 * (1 - progress));
-                        const show = ['ongoing','delays','finished','homework'].includes(window.activeTabId) && subjectDelayScroll.scrollTop > 100;
-                        subjectDelayTopButton.classList.toggle('opacity-0', !show);
-                        subjectDelayTopButton.classList.toggle('opacity-100', show);
-                        subjectDelayTopButton.classList.toggle('pointer-events-none', !show);
-                        subjectDelayTopButton.classList.toggle('scale-95', !show);
-                        subjectDelayTopButton.classList.toggle('scale-100', show);
-                    });
-                };
-                if (subjectDelayScroll && subjectDelayTopButton && subjectDelayRing) {
-                    subjectDelayScroll.addEventListener('scroll', updateSubjectDelayTopButton, { passive:true });
-                    subjectDelayTopButton.addEventListener('click', () => subjectDelayScroll.scrollTo({ top:0, behavior:'smooth' }));
-                    window.updateSubjectDelayTopButton = updateSubjectDelayTopButton;
-                    updateSubjectDelayTopButton();
-                }
+                const subjectDelayJumpTop = window.SharedJumpTop?.mount({
+                    scroller: subjectDelayScroll,
+                    host: popEl,
+                    color: theme.solid,
+                    bottom: 'calc(12px + env(safe-area-inset-bottom))',
+                    threshold: 24
+                });
 
-                // NAYA: Background mein Live Cloud Sync start karna
+                                // NAYA: Background mein Live Cloud Sync start karna
                 window.fetchAndRenderHomework(subjectName, safeID);
                 
                 setTimeout(() => {
                     popEl.classList.remove('opacity-0');
                     popEl.classList.add('opacity-100');
                     
-                    // Initial setup without animation
-                    window.activeTabId = defaultActive;
+                    // Select the first tab that has data. Keep a tab selected until the user chooses another.
+                    const initialActive = window.activeTabId || defaultActive || null;
+                    window.activeTabId = initialActive;
                     const tabs = ['delays', 'ongoing', 'finished', 'homework'];
                     tabs.forEach(t => {
-                        document.getElementById('pane-' + t + '-' + safeID).classList.add('hidden-pane');
+                        const pane = document.getElementById('pane-' + t + '-' + safeID);
+                        const widget = document.getElementById('bento-' + t + '-' + safeID);
+                        pane?.classList.remove('active-pane', 'pane-enter');
+                        pane?.classList.add('hidden-pane');
+                        widget?.classList.remove('active');
+                        widget?.setAttribute('aria-pressed', 'false');
                     });
-                    document.getElementById('pane-' + defaultActive + '-' + safeID).classList.remove('hidden-pane');
-                    document.getElementById('pane-' + defaultActive + '-' + safeID).classList.add('active-pane');
-                    const activeWidget = document.getElementById('bento-' + defaultActive + '-' + safeID);
-                    if (activeWidget) { activeWidget.classList.add('active'); activeWidget.setAttribute('aria-pressed', 'true'); }
-                    // switchBento call hata diya initial load ke liye
+                    if (initialActive) {
+                        const pane = document.getElementById('pane-' + initialActive + '-' + safeID);
+                        const widget = document.getElementById('bento-' + initialActive + '-' + safeID);
+                        if (pane && widget && !widget.hidden) {
+                            pane.classList.remove('hidden-pane');
+                            pane.classList.add('active-pane');
+                            widget.classList.add('active');
+                            widget.setAttribute('aria-pressed', 'true');
+                        } else {
+                            window.activeTabId = null;
+                        }
+                    }
                     
-                    // Filter Render Call
+                    // Filter Render Call                    // Filter Render Call
                     if(typeof window.renderSubjDelays === 'function') window.renderSubjDelays();
-                    updateSubjectDelayTopButton();
+                    subjectDelayJumpTop?.update();
                     window.SceneActivity?.refresh?.();
                 }, 10);
             };
@@ -9488,7 +9230,7 @@ window.recoverInterruptedNotesSession = function() {
 
                 const isAnyModalOpen = () => {
                     if (!document.body.classList.contains('app-screen-home') || window.SceneActivity?.hasActiveOverlay?.()) return true;
-                    if (document.getElementById('subject-overview-popup') || document.getElementById('tracker-homework-notice') || document.getElementById('name-prompt-modal') || document.getElementById('chapter-info-popup') || document.getElementById('history-menu-popup') || document.getElementById('student-events-modal') || document.getElementById('student-history-modal') || document.getElementById('summary-read-modal') || document.getElementById('hw-warn-modal') || document.getElementById('hw-yt-variant-picker') || document.getElementById('homework-youtube-player-modal') || document.getElementById('hw-media-fullview')) return true;
+                    if (document.getElementById('subject-overview-popup') || document.getElementById('tracker-homework-notice') || document.getElementById('name-prompt-modal') || document.getElementById('chapter-info-popup') || document.getElementById('history-menu-popup') || document.getElementById('student-events-modal') || document.getElementById('student-history-modal') || document.getElementById('summary-read-modal') || document.getElementById('hw-yt-variant-picker') || document.getElementById('homework-youtube-player-modal') || document.getElementById('hw-media-fullview')) return true;
                     const hiddenChecks = ['calendar-view', 'date-detail-popup', 'popup-overlay', 'gdocs-modal', 'download-modal', 'pdf-native-modal'];
                     return hiddenChecks.some(id => {
                         const el = document.getElementById(id);
@@ -10054,33 +9796,20 @@ window.recoverInterruptedNotesSession = function() {
 
             // 3. 🎛️ NAYA: SMART MAIN TIMELINE FILTER ENGINE (CASE 3)
             const timelineContainer = document.getElementById('timeline-container');
-            const timelineBackTop = document.getElementById('timeline-back-top');
-            const timelineScrollRing = document.getElementById('timeline-scroll-ring');
-            let timelineRodFrame = 0;
-            let timelineRodObserver = null;
-            let timelineTopFrame = 0;
-            const updateTimelineTopButton = () => {
-                if (!timelineContainer || !timelineBackTop || !timelineScrollRing || timelineTopFrame) return;
-                timelineTopFrame = requestAnimationFrame(() => {
-                    timelineTopFrame = 0;
-                    if (!timelineContainer.isConnected || !timelineBackTop.isConnected) return;
-                    const maxScroll = Math.max(0, timelineContainer.scrollHeight - timelineContainer.clientHeight);
-                    const progress = maxScroll > 0 ? Math.max(0, Math.min(1, timelineContainer.scrollTop / maxScroll)) : 0;
-                    timelineScrollRing.style.strokeDashoffset = String(138.23 * (1 - progress));
-                    const show = timelineContainer.scrollTop > 100;
-                    timelineBackTop.classList.toggle('opacity-0', !show);
-                    timelineBackTop.classList.toggle('opacity-100', show);
-                    timelineBackTop.classList.toggle('pointer-events-none', !show);
-                    timelineBackTop.classList.toggle('scale-95', !show);
-                    timelineBackTop.classList.toggle('scale-100', show);
+            const mountTimelineJumpTop = () => {
+                const timelineJumpTop = window.SharedJumpTop?.mount({
+                    scroller: timelineContainer,
+                    host: document.getElementById('summary-view'),
+                    color: '#94a3b8',
+                    bottom: 'calc(64px + env(safe-area-inset-bottom))',
+                    left: 'auto',
+                    right: 'max(12px, env(safe-area-inset-right))',
+                    threshold: 24
                 });
+                window.updateTimelineTopButton = timelineJumpTop?.update;
             };
-            if (timelineContainer && timelineBackTop && timelineScrollRing) {
-                timelineContainer.addEventListener('scroll', updateTimelineTopButton, { passive:true });
-                timelineBackTop.addEventListener('click', () => timelineContainer.scrollTo({ top:0, behavior:'smooth' }));
-                window.updateTimelineTopButton = updateTimelineTopButton;
-                updateTimelineTopButton();
-            }
+            if (window.SharedJumpTop) mountTimelineJumpTop();
+            else document.addEventListener('DOMContentLoaded', mountTimelineJumpTop, { once: true });
             let lastRodEndY = -1;
             const updateTimelineRod = () => {
                 timelineRodFrame = 0;
@@ -10386,7 +10115,7 @@ window.recoverInterruptedNotesSession = function() {
                 if (calendarView.classList.contains('hidden') || calendarView.classList.contains('pointer-events-none')) return false;
                 const openIds = ['date-detail-popup', 'popup-overlay', 'gdocs-modal', 'download-modal', 'pdf-native-modal'];
                 if (openIds.some(id => { const el = document.getElementById(id); return el && !el.classList.contains('hidden'); })) return false;
-                return !document.querySelector('#subject-overview-popup, #chapter-info-popup, #history-menu-popup, #student-events-modal, #student-history-modal, #summary-read-modal, #hw-warn-modal, #tracker-homework-notice, #name-prompt-modal, #hw-yt-variant-picker, #homework-youtube-player-modal, #hw-media-fullview');
+                return !document.querySelector('#subject-overview-popup, #chapter-info-popup, #history-menu-popup, #student-events-modal, #student-history-modal, #summary-read-modal, #tracker-homework-notice, #name-prompt-modal, #hw-yt-variant-picker, #homework-youtube-player-modal, #hw-media-fullview');
             };
             document.addEventListener('touchstart', event => {
                 if (event.touches.length !== 1 || !canOpenCalendarDate()) { calendarTouchStart = null; return; }
@@ -10882,10 +10611,7 @@ function renderMonths(year) {
                         '<div class="mt-2">' + delaysPanel + '</div>' +
                         summaryHtml +
                         '</section>' +
-                        '<button id="chapter-info-back-top" type="button" aria-label="Back to top of chapter history" title="Back to top" class="absolute right-3 bottom-3 z-30 grid h-[54px] w-[54px] place-items-center rounded-full bg-[#0a0a0f]/95 opacity-0 pointer-events-none scale-95 transition-all duration-200" style="position:fixed;right:max(12px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));color:' + accent + '">' +
-                            '<svg class="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="22" fill="none" stroke="' + accent + '30" stroke-width="2.5"></circle><circle id="chapter-info-scroll-ring" cx="26" cy="26" r="22" fill="none" stroke="' + accent + '" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="138.23" stroke-dashoffset="138.23"></circle></svg>' +
-                            '<i class="fa-solid fa-arrow-up text-[16px] relative z-10"></i>' +
-                        '</button>' +
+                        '' +
                     '</div>';
                 document.body.insertAdjacentHTML('beforeend', modalHtml);
                 const chapterInfoPopup = document.getElementById('chapter-info-popup');
@@ -10896,8 +10622,6 @@ function renderMonths(year) {
                 }
                 window.SceneActivity?.refresh?.();
                 const chapterInfoCard = document.getElementById('chapter-info-card');
-                const chapterInfoTopButton = document.getElementById('chapter-info-back-top');
-                const chapterInfoRing = document.getElementById('chapter-info-scroll-ring');
                 let chapterInfoScrollRoomSet = false;
                 chapterInfoCard?.addEventListener('scroll', event => {
                     if (event.target !== chapterInfoCard || chapterInfoScrollRoomSet) return;
@@ -10911,37 +10635,23 @@ function renderMonths(year) {
                     const active = activeChapterInfoScroll;
                     return active?.isConnected && !active.closest('.hidden') ? active : chapterInfoCard;
                 };
-
-                let chapterInfoTopFrame = 0;
-                const updateChapterInfoTopButton = () => {
-                    if (!chapterInfoCard || !chapterInfoTopButton || !chapterInfoRing || chapterInfoTopFrame) return;
-                    chapterInfoTopFrame = requestAnimationFrame(() => {
-                        chapterInfoTopFrame = 0;
-                        if (!chapterInfoPopup.isConnected) return;
-                        const scrollTarget = getChapterInfoScrollTarget();
-                        const maxScroll = Math.max(0, scrollTarget.scrollHeight - scrollTarget.clientHeight);
-                        const progress = maxScroll > 0 ? Math.max(0, Math.min(1, scrollTarget.scrollTop / maxScroll)) : 0;
-                        chapterInfoRing.style.strokeDashoffset = String(138.23 * (1 - progress));
-                        const show = scrollTarget.scrollTop > 100;
-                        chapterInfoTopButton.classList.toggle('opacity-0', !show);
-                        chapterInfoTopButton.classList.toggle('opacity-100', show);
-                        chapterInfoTopButton.classList.toggle('pointer-events-none', !show);
-                        chapterInfoTopButton.classList.toggle('scale-95', !show);
-                        chapterInfoTopButton.classList.toggle('scale-100', show);
-                    });
-                };
-                if (chapterInfoPopup && chapterInfoCard && chapterInfoTopButton && chapterInfoRing) {
-                    chapterInfoPopup.addEventListener('chapter-info-delay-list-toggle', updateChapterInfoTopButton);
-                    chapterInfoCard.addEventListener('scroll', event => {
-                        const delayList = chapterInfoCard.querySelector('#chapter-info-delay-list');
-                        if (event.target === chapterInfoCard || event.target === delayList) activeChapterInfoScroll = event.target;
-                        updateChapterInfoTopButton();
-                    }, { capture:true, passive:true });
-                    chapterInfoTopButton.addEventListener('click', () => {
-                        const scrollTarget = getChapterInfoScrollTarget();
-                        scrollTarget.scrollTo({ top:0, behavior:'smooth' });
-                    });
-                }
+                const chapterInfoDelayList = chapterInfoCard?.querySelector('#chapter-info-delay-list');
+                const chapterInfoJumpTop = window.SharedJumpTop?.mount({
+                    scroller: chapterInfoCard,
+                    getScroller: getChapterInfoScrollTarget,
+                    sources: [chapterInfoCard, chapterInfoDelayList],
+                    host: chapterInfoPopup,
+                    color: accent,
+                    bottom: 'calc(12px + env(safe-area-inset-bottom))',
+                    threshold: 24,
+                    label: 'Back to top of chapter history'
+                });
+                chapterInfoPopup?.addEventListener('chapter-info-delay-list-toggle', () => chapterInfoJumpTop?.update());
+                chapterInfoCard?.addEventListener('scroll', event => {
+                    const delayList = chapterInfoDelayList || chapterInfoCard.querySelector('#chapter-info-delay-list');
+                    if (event.target === chapterInfoCard || event.target === delayList) activeChapterInfoScroll = event.target;
+                    chapterInfoJumpTop?.update();
+                }, { capture:true, passive:true });
             };
             window.showChapterHistoryDetail = function(subject, chapter, startDate, endDate, duration, page) {
                 return window.openChapterInfoPopup(subject, chapter, startDate, endDate, duration, page);
@@ -14148,6 +13858,33 @@ function renderMonths(year) {
         nav.dataset.navigationBound = 'true';
         window.setIndexAppScreen = setScreen;
         setScreen('home');
+    })();
+    </script>
+    <script>
+    (() => {
+        const mountPageJumpTop = () => {
+            const rootScroller = document.scrollingElement || document.documentElement;
+            const pageScrollers = [
+                rootScroller,
+                document.getElementById('left-pane'),
+                document.getElementById('right-pane'),
+                document.getElementById('summary-view'),
+                document.getElementById('calendar-view'),
+                document.getElementById('analytics-dashboard')
+            ].filter(Boolean);
+            window.SharedJumpTop?.mount({
+                scroller: rootScroller,
+                sources: pageScrollers,
+                host: document.body,
+                color: '#94a3b8',
+                bottom: 'calc(64px + env(safe-area-inset-bottom))',
+                left: 'auto',
+                right: 'max(12px, env(safe-area-inset-right))',
+                threshold: 24
+            });
+        };
+        if (window.SharedJumpTop) mountPageJumpTop();
+        else document.addEventListener('DOMContentLoaded', mountPageJumpTop, { once: true });
     })();
     </script>
 </body>

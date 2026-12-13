@@ -1,6 +1,6 @@
 // Rebuild with: pnpm dlx tailwindcss@3.4.17 -c tailwind.config.cjs -i tailwind.input.css -o index-tailwind.css --minify
 module.exports = {
-  content: ['./*.html'],
+  content: ['./*.html', './shared-jump-top.js'],
   theme: {
     extend: {
       fontFamily: { poppins: ['Poppins', 'sans-serif'] },
