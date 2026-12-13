@@ -670,7 +670,6 @@
         #chapter-info-popup .chapter-info-spinner { display:inline-block; width:11px; height:11px; flex:0 0 auto; box-sizing:border-box; border:2px solid currentColor; border-top-color:transparent; border-radius:50%; animation:chapter-info-spin 900ms linear infinite !important; }
         #chapter-info-popup { position:fixed; inset:0; z-index:10500; display:flex; align-items:center; justify-content:center; overflow-y:auto; padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom)); background:rgba(0,0,0,.82); overscroll-behavior:contain; }
         .chapter-info-card { width:min(100%,440px); max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y:auto; border:1px solid #65748a; border-top:3px solid var(--chapter-accent,#a78bfa); border-radius:16px; padding:14px 14px 16px; color:#f8fafc; background:linear-gradient(145deg,#151e2c 0%,#0d131d 52%,#090d14 100%); overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
-        .chapter-info-card.has-scroll-room { padding-bottom:76px; }
         #chapter-info-popup .chapter-info-card { font-family:Arial,Helvetica,sans-serif; }
         #chapter-info-popup .chapter-info-card, #chapter-info-popup .chapter-info-card * {  }
         #chapter-info-popup .chapter-info-card h2, #chapter-info-popup .chapter-info-card strong {  }
@@ -680,7 +679,8 @@
         #chapter-info-popup .chapter-info-card header > div > span { min-height:28px; font-size:11px !important; }
         .chapter-info-delay-toggle { width:100%; min-height:40px; display:flex; align-items:center; justify-content:space-between; gap:8px; border:1px solid #718096; border-radius:9px; padding:8px 10px; color:#f8fafc; background:#151c27; text-align:left; font-size:11px; font-weight:850; cursor:pointer; touch-action:manipulation; }
         .chapter-info-delay-toggle:focus-visible { outline:2px solid #f8fafc; outline-offset:2px; }
-        .chapter-info-delay-list { max-height:230px; overflow-y:auto; margin-top:6px; padding-bottom:68px; display:flex; flex-direction:column; gap:7px; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+        .chapter-info-delay-list { max-height:230px; overflow-y:auto; margin-top:6px; padding-bottom:0; display:flex; flex-direction:column; gap:7px; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+        .chapter-info-delay-list.hidden { display:none !important; }
         .chapter-info-summary { margin-top:8px; padding-top:8px; border-top:1px solid #364355; }
         .delay-history-card { width:100%; display:flex; flex-direction:column; gap:7px; border:1px solid #526174 !important; border-radius:12px !important; padding:10px !important; color:#f1f5f9; background:#0d1016 !important; }
         .delay-history-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; width:100%; }
@@ -822,7 +822,7 @@
         html.day-theme-active .parachute-loader[data-tone="pink"] { --loader-accent:#be185d; }
         html.day-theme-active .parachute-loader[data-tone="red"] { --loader-accent:#b91c1c; }
         html.day-theme-active .parachute-loader-wind { background:rgba(59,130,246,.4) !important; }
-        html.day-theme-active .parachute-loader-cloud { background:#bfd7f4 !important; opacity:.92 !important; }
+    html.day-theme-active .parachute-loader-cloud { background:#79a5db !important; opacity:.96 !important; }
 
         /* ================= NAYA: RESPONSIVE SPLIT-SCREEN LOGIC ================= */
         #module-shortcuts { pointer-events: none !important; }
@@ -1520,6 +1520,35 @@
     html.day-theme-active #hw-yt-variant-picker [data-close-picker] { color:var(--ui-text) !important; background:var(--ui-accent-soft) !important; }
     html.day-theme-active #homework-youtube-player-modal .deadbolt-frame { border-color:var(--ui-border); background:linear-gradient(180deg,var(--ui-surface-raised),var(--ui-surface-soft));  }
     html.day-theme-active #homework-youtube-player-modal .deadbolt-autoplay-label { color:var(--ui-muted); border-color:var(--ui-border); background:var(--ui-surface-soft) !important; }
+    html.day-theme-active #homework-youtube-player-modal .deadbolt-autoplay-label.is-autoplay-on { color:#166534 !important; border-color:#16a34a !important; background:#f0fdf4 !important; }
+    html.day-theme-active #homework-youtube-player-modal .deadbolt-autoplay-label.is-autoplay-off { color:#b91c1c !important; border-color:#dc2626 !important; background:#fef2f2 !important; }
+    html.day-theme-active #homework-youtube-player-modal .deadbolt-autoplay-label.is-video-paused { color:#92400e !important; border-color:#d97706 !important; background:#fffbeb !important; }
+    html.day-theme-active #homework-youtube-player-modal .deadbolt-autoplay-label.is-video-buffering { color:#a16207 !important; border-color:#ca8a04 !important; background:#fef9c3 !important; }
+    #hw-yt-variant-picker [data-pick-yt] { color:var(--ui-text) !important; border:1px solid var(--ui-border) !important; background:var(--ui-surface-soft) !important; text-align:left; }
+    #hw-yt-variant-picker [data-pick-yt][aria-pressed="true"] { border-color:var(--ui-accent) !important; background:var(--ui-accent-soft) !important; }
+    #hw-yt-variant-picker [data-pick-yt]:focus-visible { outline:2px solid var(--ui-accent); outline-offset:2px; }
+    #hw-yt-variant-picker [data-picker-title] { color:var(--ui-text) !important; }
+    #hw-yt-variant-picker [data-picker-play] { background:#dc2626; }
+    html.day-theme-active #hw-yt-variant-picker [data-picker-play] { background:#075985; }
+    #homework-youtube-player-modal .deadbolt-autoplay-label.is-video-buffering { color:#a16207 !important; border-color:#ca8a04 !important; background:#fef9c3 !important; }
+    html:not(.day-theme-active) #homework-youtube-player-modal .deadbolt-autoplay-label.is-video-buffering { color:#facc15 !important; border-color:#facc1588 !important; background:var(--ui-surface-soft) !important; }
+    #homework-youtube-player-modal .deadbolt-checkbox-box.is-video-switching .status-drum { background:#0284c7 !important; animation:deadbolt-led-blue .45s ease-in-out infinite !important; }
+    html.day-theme-active #homework-youtube-player-modal .deadbolt-autoplay-label.is-video-switching { color:#0369a1 !important; border-color:#0284c7 !important; background:#e0f2fe !important; animation:deadbolt-label-blue .45s ease-in-out infinite !important; }
+    html:not(.day-theme-active) #homework-youtube-player-modal .deadbolt-autoplay-label.is-video-switching { color:#7dd3fc !important; border-color:#0284c788 !important; background:var(--ui-surface-soft) !important; }
+    @keyframes deadbolt-led-blue { 0%,100%{opacity:.35;}50%{opacity:1;} }
+    @keyframes deadbolt-label-blue { 0%,100%{opacity:.78;}50%{opacity:1;} }
+    @media(prefers-reduced-motion:reduce) { #homework-youtube-player-modal .is-video-switching .status-drum, #homework-youtube-player-modal .deadbolt-autoplay-label.is-video-switching { animation:none !important; } }
+    #subject-overview-popup .og-logs-sticky-header { position:sticky; top:0; z-index:40; background:#101722 !important; border-bottom:1px solid #46566d !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
+    #subject-overview-popup .og-logs-sticky-header button[onclick*="getElementById"] { background:#26364b !important; opacity:1 !important; }
+    #subject-overview-popup .og-logs-filter-box { background:#111c2b !important; border:1px solid #52647c !important; }
+    #subject-overview-popup .og-logs-filter-box select { background:#0b1220 !important; color:#f1f5f9 !important; border-color:#52647c !important; }
+    html.day-theme-active #subject-overview-popup .og-logs-sticky-header { background:#ffffff !important; border-bottom:1px solid #7b92ae !important; }
+    html.day-theme-active #subject-overview-popup .og-logs-sticky-header button[onclick*="getElementById"] { background:#e3edf8 !important; opacity:1 !important; }
+    html.day-theme-active #subject-overview-popup .og-logs-sticky-header .text-white,
+    html.day-theme-active #subject-overview-popup .og-logs-sticky-header .text-gray-200 { color:#172033 !important; }
+    html.day-theme-active #subject-overview-popup .og-logs-sticky-header .text-gray-400 { color:#475569 !important; }
+    html.day-theme-active #subject-overview-popup .og-logs-filter-box { background:#e7eff8 !important; border-color:#7b92ae !important; }
+    html.day-theme-active #subject-overview-popup .og-logs-filter-box select { background:#ffffff !important; color:#0b1628 !important; border-color:#7b92ae !important; }
     /* Notices, account/history sheets, download and readers. Images and videos remain untouched. */
     html:not(.day-theme-active) #tracker-homework-notice, html.day-theme-active #tracker-homework-notice { background:var(--ui-overlay) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
     html:not(.day-theme-active) #tracker-homework-notice .notice-box, html.day-theme-active #tracker-homework-notice .notice-box {
@@ -1958,7 +1987,7 @@
         .theme-switch *::after { -webkit-transition-duration:.01ms !important; transition-duration:.01ms !important; }
     }
 </style>
-<script defer src="./shared-jump-top.js?v=20261213-scroll-v6"></script>
+<script defer src="./shared-jump-top.js?v=20261213-scroll-v7"></script>
 </head>
 <body class="antialiased min-h-screen pb-0 relative app-screen-home">
     
@@ -4802,9 +4831,9 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     const info = window.parseYouTubeVariantTitle(videoTitle);
                     if (info.group) {
                         if (dlYtGroups.has(info.group)) {
-                            dlYtGroups.get(info.group).variants.push({ videoId, label: info.variant });
+                            dlYtGroups.get(info.group).variants.push({ videoId, label: info.variant || info.title });
                         } else {
-                            const entry = { videoId, title: info.title, variants: [{ videoId, label: info.variant }] };
+                            const entry = { videoId, title: info.title, variants: [{ videoId, label: info.variant || info.title }] };
                             dlYtGroups.set(info.group, entry);
                             youtubeItems.push(entry);
                         }
@@ -6122,6 +6151,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 modal.saveResumePosition?.();
                 modal.dismissYouTubeHandoff?.();
                 modal.clearResumeTimers?.();
+                if (modal.bufferingStatusTimer) window.clearTimeout(modal.bufferingStatusTimer);
                 window.homeworkYouTubeModal = null;
                 modal.closed = true;
                 document.removeEventListener('keydown', modal.onKeyDown);
@@ -6164,7 +6194,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 overlay.id = 'hw-yt-variant-picker';
                 overlay.setAttribute('role', 'dialog');
                 overlay.setAttribute('aria-modal', 'true');
-                overlay.style.cssText = 'position:fixed;inset:0;z-index:2147482900;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--ui-overlay);backdrop-filter:blur(4px);';
+                overlay.style.cssText = 'position:fixed;inset:0;z-index:2147482900;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--ui-overlay);';
 
                 const closePicker = (resume = true) => {
                     overlay.remove();
@@ -6175,12 +6205,18 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     }
                 };
 
-                const buttonsHtml = variants.map((v, idx) => `
-                    <button type="button" data-pick-yt="${esc(v.videoId)}" aria-pressed="${v.videoId === selectedVideoId}" class="w-full flex items-center gap-3.5 p-2 rounded-xl ${v.videoId === selectedVideoId ? 'border border-cyan-400/70 bg-cyan-400/10' : 'border border-transparent bg-white/[0.04]'} text-left active:bg-white/10 active:scale-[0.98] transition-all">
-                        <img src="https://i.ytimg.com/vi/${esc(v.videoId)}/mqdefault.jpg" alt="" class="w-[108px] h-auto shrink-0 block rounded-md" style="border:0;outline:none;}</span>
-                        <span class="w-8 h-8 rounded-full bg-red-600/90 flex items-center justify-center shrink-0"><span class="inline-block h-0 w-0 ml-0.5 border-y-[5px] border-y-transparent border-l-[8px] border-l-white"></span></span>
-                    </button>
-                `).join('');
+                const buttonsHtml = variants.map((v, idx) => {
+                    const label = String(v.label || v.title || `Option ${idx + 1}`).trim();
+                    const selected = v.videoId === selectedVideoId;
+                    return `
+                    <button type="button" data-pick-yt="${esc(v.videoId)}" aria-label="Play ${esc(label)}" aria-pressed="${selected}" class="w-full flex items-center gap-2.5 p-2 rounded-xl border text-left active:bg-white/10" style="min-height:76px;">
+                        <img src="https://i.ytimg.com/vi/${esc(v.videoId)}/mqdefault.jpg" alt="" loading="lazy" decoding="async" class="shrink-0 block rounded-md" style="width:108px;height:60px;object-fit:cover;border:0;outline:none;background:#111827;">
+                        <span data-picker-title class="min-w-0 flex-1" style="display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;font:700 12px/1.25 Arial,sans-serif;">${esc(label)}</span>
+                        <span data-picker-play aria-hidden="true" class="shrink-0 rounded-full" style="width:30px;height:30px;display:grid;place-items:center;">
+                            <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path fill="#ffffff" d="M6 3.8v12.4L16 10z"></path></svg>
+                        </span>
+                    </button>`;
+                }).join('');
 
                 overlay.innerHTML = `
                     <div class="w-full max-w-[360px] max-h-[82dvh] flex flex-col rounded-2xl border border-white/10 bg-[#0d111a] p-4  ">
@@ -6239,7 +6275,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
 
                 const overlay = document.createElement('div');
                 overlay.id = 'homework-youtube-player-modal';
-                overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom));background:radial-gradient(ellipse at 50% 0%,var(--ui-accent-soft),transparent 55%),var(--ui-overlay);backdrop-filter:blur(4px);';
+                overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom));background:var(--ui-overlay);';
                 overlay.setAttribute('role', 'dialog');
                 overlay.setAttribute('aria-modal', 'true');
                 overlay.setAttribute('aria-label', 'YouTube video player');
@@ -6341,11 +6377,14 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     variants: variantChoices, rawTitle: rawTitle || videoTitle, playButton,
                     activeVideoId: videoId, playerReady: false, returnToPicker: hasVariantChoices, autoplayNext: true, isVideoPaused: false,
                     playbackQueue: variantChoices.slice(variantChoices.findIndex(item => item.videoId === videoId) + 1),
-                    deferredVideos: [], deferredVideoIds: new Set(), youtubeHandoffTimer: 0,
+                    deferredVideos: [], deferredVideoIds: new Set(), youtubeHandoffTimer: 0, bufferingStatusTimer: 0,
                     playerVideoId: videoId, resumeAppliedVideoId: '', resumePromptTimer: 0, resumeSaveTimer: 0, resumeSeekingUntil: 0,
                     setVideoPaused(paused) {
                         this.isVideoPaused = Boolean(paused);
                         this.isVideoBuffering = false;
+                        if (this.bufferingStatusTimer) window.clearTimeout(this.bufferingStatusTimer);
+                        this.bufferingStatusTimer = 0;
+                        if (this.isVideoPaused) this.setVideoSwitching(false);
                         this.autoplayIndicator?.classList.toggle('is-video-paused', this.isVideoPaused);
                         this.autoplayIndicator?.classList.remove('is-video-buffering');
                         this.autoplayLabel?.classList.toggle('is-video-paused', this.isVideoPaused);
@@ -6357,12 +6396,32 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     setVideoBuffering(buffering) {
                         this.isVideoBuffering = Boolean(buffering);
                         this.isVideoPaused = false;
+                        if (this.bufferingStatusTimer) window.clearTimeout(this.bufferingStatusTimer);
+                        this.bufferingStatusTimer = 0;
                         this.autoplayIndicator?.classList.remove('is-video-paused');
                         this.autoplayIndicator?.classList.toggle('is-video-buffering', this.isVideoBuffering);
                         this.autoplayLabel?.classList.remove('is-video-paused');
                         this.autoplayLabel?.classList.toggle('is-video-buffering', this.isVideoBuffering);
                         this.refreshAutoplayText?.();
                         window.syncWeatherVideoCutout?.();
+                        if (this.isVideoBuffering && this.playerReady && this.player) {
+                            this.bufferingStatusTimer = window.setTimeout(() => {
+                                this.bufferingStatusTimer = 0;
+                                if (this.closed || !this.isVideoBuffering) return;
+                                let state = -1;
+                                try { state = this.player?.getPlayerState?.(); } catch (_) {}
+                                if (state === window.YT?.PlayerState?.PLAYING) {
+                                    this.setVideoBuffering(false);
+                                    if (!this.isVideoSwitching) this.setPlayerStatus?.('ADVERTISEMENT PLAYING…');
+                                }
+                            }, 1200);
+                        }
+                    },
+                    setVideoSwitching(switching) {
+                        this.isVideoSwitching = Boolean(switching);
+                        this.autoplayIndicator?.classList.toggle('is-video-switching', this.isVideoSwitching);
+                        this.autoplayLabel?.classList.toggle('is-video-switching', this.isVideoSwitching);
+                        this.refreshAutoplayText?.();
                     },
                     previousBodyOverflow: document.body.style.overflow,
                     onKeyDown: event => { if (event.key === 'Escape') window.closeHomeworkYouTubePlayer(); }
@@ -6444,10 +6503,12 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 mediaControls.append(previousVideoButton, playPauseButton, nextVideoButton);
                 autoplayRow.append(autoplayGroup, mediaControls);
                 modal.refreshAutoplayText = () => {
-                    const text = modal.isVideoBuffering ? 'BUFFERING VIDEO…'
+                    const text = modal.isVideoSwitching ? 'PLAYING NEXT VIDEO…'
+                        : modal.isVideoBuffering ? 'VIDEO LOADING…'
                         : modal.isVideoPaused ? 'VIDEO PAUSED'
                         : (status.textContent || 'AUTO-PLAY NEXT VIDEO');
                     autoplayLabel.textContent = text;
+                    autoplayLabel.classList.toggle('is-video-switching', Boolean(modal.isVideoSwitching));
                     if (mediaControls.isConnected) modal.updatePlayPauseControl?.();
                 };
                 modal.setPlayerStatus = message => {
@@ -6598,7 +6659,6 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     modal.playbackQueue = variantChoices.slice(targetIndex + 1);
                     modal.setCurrentVideo(target);
                     modal.renderVariantChoices?.();
-                    modal.setPlayerStatus?.('SWITCHING VIDEO…');
                     modal.changePlayerVideo(target);
                     return true;
                 };
@@ -6718,7 +6778,8 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     modal.playerVideoId = item.videoId;
                     modal.resumeAppliedVideoId = '';
                     modal.setVideoPaused(false);
-                    modal.setPlayerStatus?.('SWITCHING VIDEO…');
+                    modal.setVideoSwitching(true);
+                    modal.setPlayerStatus?.('PLAYING NEXT VIDEO…');
                     modal.setVideoBuffering(true);
                     modal.player.loadVideoById(item.videoId);
                     return true;
@@ -6728,6 +6789,8 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     if (modal.resumePromptTimer) window.clearTimeout(modal.resumePromptTimer);
                     modal.resumeSaveTimer = 0;
                     modal.resumePromptTimer = 0;
+                    if (modal.bufferingStatusTimer) window.clearTimeout(modal.bufferingStatusTimer);
+                    modal.bufferingStatusTimer = 0;
                     startOverButton.style.display = 'none';
                     if (modal.resumePageHideHandler) window.removeEventListener?.('pagehide', modal.resumePageHideHandler);
                     if (modal.resumeVisibilityHandler) document.removeEventListener('visibilitychange', modal.resumeVisibilityHandler);
@@ -6753,6 +6816,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                         modal.deferredVideos.push(failedVideo);
                     }
                     modal.setVideoPaused(false);
+                    modal.setVideoSwitching(false);
                     modal.setPlayerStatus?.('');
                     if (canContinue && modal.autoplayNext && modal.playNextRelatedVideo?.()) return;
                     modal.startYouTubeHandoff(failedVideo);
@@ -6815,7 +6879,6 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                                 modal.playbackQueue = selectedIndex >= 0 ? variantChoices.slice(selectedIndex + 1) : [];
                                 modal.setCurrentVideo(item);
                                 modal.renderVariantChoices?.();
-                                modal.setPlayerStatus?.('SWITCHING VIDEO…');
                                 modal.changePlayerVideo(item);
                             });
                             variantStrip.appendChild(button);
@@ -6829,7 +6892,6 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                             modal.dismissYouTubeHandoff?.();
                             modal.setCurrentVideo(next);
                             modal.renderVariantChoices?.();
-                            modal.setPlayerStatus?.('PLAYING NEXT VIDEO…');
                             modal.changePlayerVideo(next);
                             return true;
                         }
@@ -6882,15 +6944,19 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                                     modal.clearResumePrompt?.();
                                     modal.clearSavedResumePosition?.(modal.playerVideoId);
                                     modal.setVideoPaused(false);
-                                    if (!modal.autoplayNext || !modal.playNextRelatedVideo?.()) modal.setPlayerStatus?.('VIDEO ENDED');
+                                    if (!modal.autoplayNext || !modal.playNextRelatedVideo?.()) {
+                                        modal.setVideoSwitching(false);
+                                        modal.setPlayerStatus?.('VIDEO ENDED');
+                                    }
                                 }
                                 else if (event.data === YT.PlayerState.PAUSED) { modal.setVideoPaused(true); modal.setPlayerStatus?.('VIDEO PAUSED'); }
                                 else if (event.data === YT.PlayerState.PLAYING) {
                                     modal.tryResumeCurrentVideo?.();
+                                    modal.setVideoSwitching(false);
                                     modal.setVideoPaused(false);
                                     modal.setPlayerStatus?.('');
                                 }
-                                else if (event.data === YT.PlayerState.BUFFERING) { modal.setVideoBuffering(true); modal.setPlayerStatus?.('BUFFERING VIDEO…'); }
+                                else if (event.data === YT.PlayerState.BUFFERING) { modal.setVideoBuffering(true); modal.setPlayerStatus?.('VIDEO LOADING…'); }
                             },
                             onError: () => {
                                 if (modal.closed) return;
@@ -7330,9 +7396,9 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                                     const info = window.parseYouTubeVariantTitle(title);
                                     if (info.group) {
                                         if (hwYtGroups.has(info.group)) {
-                                            hwYtGroups.get(info.group).variants.push({ videoId, label: info.variant });
+                                            hwYtGroups.get(info.group).variants.push({ videoId, label: info.variant || info.title });
                                         } else {
-                                            const entry = { url: parsedUrl.href, title: info.title, videoId, isGif: false, variants: [{ videoId, label: info.variant }] };
+                                            const entry = { url: parsedUrl.href, title: info.title, videoId, isGif: false, variants: [{ videoId, label: info.variant || info.title }] };
                                             hwYtGroups.set(info.group, entry);
                                             imgArr.push(entry);
                                         }
@@ -10538,8 +10604,7 @@ function renderMonths(year) {
                 const chevron = button.querySelector('[data-delay-chevron]');
                 if (chevron) chevron.className = 'fa-solid ' + (isHidden ? 'fa-chevron-down' : 'fa-chevron-up') + ' text-[9px]';
                 const infoCard = document.getElementById('chapter-info-card');
-                const needsScrollRoom = Boolean(infoCard && infoCard.scrollHeight > infoCard.clientHeight + 1);
-                infoCard?.classList.toggle('has-scroll-room', !isHidden && needsScrollRoom);
+                if (isHidden && infoCard) infoCard.scrollTop = 0;
                 document.getElementById('chapter-info-popup')?.dispatchEvent(new Event('chapter-info-delay-list-toggle'));
                 window.syncDelayAbsentFlipTicker?.();
             };
@@ -10617,19 +10682,13 @@ function renderMonths(year) {
                 const chapterInfoPopup = document.getElementById('chapter-info-popup');
                 const chapterThemeSwitch = window.createThemeSwitchMirror?.('night-mode-checkbox-chapter-info');
                 if (chapterThemeSwitch) {
-                    chapterThemeSwitch.style.cssText = '--toggle-size:12px;position:fixed;left:max(12px,env(safe-area-inset-left));bottom:calc(12px + env(safe-area-inset-bottom));z-index:30;display:flex;width:68px;height:40px;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;';
-                    chapterInfoPopup?.appendChild(chapterThemeSwitch);
+                    chapterThemeSwitch.style.cssText = '--toggle-size:12px;position:relative;z-index:1;display:flex;flex:0 0 68px;width:68px;height:40px;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;';
+                    const chapterInfoHeader = chapterInfoCard?.querySelector('header');
+                    const chapterInfoClose = chapterInfoHeader?.querySelector('button');
+                    if (chapterInfoHeader && chapterInfoClose) chapterInfoHeader.insertBefore(chapterThemeSwitch, chapterInfoClose);
                 }
                 window.SceneActivity?.refresh?.();
                 const chapterInfoCard = document.getElementById('chapter-info-card');
-                let chapterInfoScrollRoomSet = false;
-                chapterInfoCard?.addEventListener('scroll', event => {
-                    if (event.target !== chapterInfoCard || chapterInfoScrollRoomSet) return;
-                    if (chapterInfoCard.scrollHeight > chapterInfoCard.clientHeight + 1) {
-                        chapterInfoScrollRoomSet = true;
-                        chapterInfoCard.classList.add('has-scroll-room');
-                    }
-                }, { passive:true });
                 let activeChapterInfoScroll = chapterInfoCard;
                 const getChapterInfoScrollTarget = () => {
                     const active = activeChapterInfoScroll;
@@ -10644,6 +10703,19 @@ function renderMonths(year) {
                     color: accent,
                     bottom: 'calc(12px + env(safe-area-inset-bottom))',
                     threshold: 24,
+                    canShow: ({ button, scroller }) => {
+                        if (chapterInfoPopup?.isConnected && scroller !== chapterInfoCard && scroller !== chapterInfoDelayList) return false;
+                        if (!button?.isConnected) return true;
+                        const rect = button.getBoundingClientRect();
+                        const x = rect.left + rect.width / 2;
+                        const y = rect.top + rect.height / 2;
+                        const previousPointerEvents = button.style.pointerEvents;
+                        button.style.pointerEvents = 'none';
+                        let coveredContent = null;
+                        try { coveredContent = document.elementFromPoint(x, y); }
+                        finally { button.style.pointerEvents = previousPointerEvents; }
+                        return !coveredContent?.closest?.('#chapter-info-card .delay-history-card, #chapter-info-card .chapter-info-summary');
+                    },
                     label: 'Back to top of chapter history'
                 });
                 chapterInfoPopup?.addEventListener('chapter-info-delay-list-toggle', () => chapterInfoJumpTop?.update());

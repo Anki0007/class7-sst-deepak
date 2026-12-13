@@ -106,6 +106,16 @@
       frame = 0;
       if (!button.isConnected) return;
       let scroller = activeScroller;
+      if (typeof activeContext?.options?.getScroller === 'function') {
+        try {
+          const preferredScroller = activeContext.options.getScroller();
+          if (preferredScroller && isUsableScroller(preferredScroller)) {
+            scroller = preferredScroller;
+            activeScroller = preferredScroller;
+            activeContext = contextsByScroller.get(preferredScroller) || activeContext;
+          }
+        } catch {}
+      }
       if (!isUsableScroller(scroller)) {
         scroller = rootScroller;
         activeScroller = rootScroller;
@@ -148,7 +158,11 @@
       const threshold = Number(options.threshold) || 24;
       const blockedByModal = doc.body.classList.contains('ui-modal-open')
         && (scroller === rootScroller || scroller === doc.body || scroller === doc.documentElement || !!scroller.closest?.('.ui-bg-locked'));
-      const visible = !blockedByModal && max > 0 && top > threshold;
+      let allowedByContext = true;
+      if (!blockedByModal && max > 0 && top > threshold && typeof options.canShow === 'function') {
+        try { allowedByContext = options.canShow({ scroller, button, progress }) !== false; } catch { allowedByContext = true; }
+      }
+      const visible = !blockedByModal && allowedByContext && max > 0 && top > threshold;
       if (visible !== lastVisible) {
         button.classList.toggle('is-visible', visible);
         lastVisible = visible;
