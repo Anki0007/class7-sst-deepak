@@ -1037,11 +1037,18 @@
     .tsm-w-anim { width:44px; height:44px; flex:0 0 44px; border-radius:12px; border:1px solid rgba(56,189,248,0.32); background:linear-gradient(155deg,#13223b,#0a1222); display:grid; place-items:center; position:relative; overflow:hidden; }
     .tsm-w-glyph { font-size:21px; line-height:1; }
     .tsm-w-meta { min-width:0; flex:1; display:flex; flex-direction:column; align-items:flex-start; gap:3px; overflow:hidden; }
-    .tsm-w-temp { display:flex; align-items:center; gap:4px; width:100%; max-width:100%; min-width:0; overflow:hidden; white-space:nowrap; font-size:13px; font-weight:950; color:#f8fafc; line-height:1.2; }
+    .tsm-w-temp { display:flex; align-items:center; width:100%; max-width:100%; min-width:0; overflow:hidden; white-space:nowrap; font-size:12.5px; font-weight:950; color:#f8fafc; line-height:1.2; }
+    .tsm-temp-group { display:inline-flex; align-items:center; gap:4px; min-width:0; max-width:100%; padding:2.5px; border-radius:999px; border:1px solid rgba(56,189,248,0.44); background:#10192b; overflow:hidden; }
+    .tsm-temp-pill { flex:none; display:inline-flex; align-items:center; padding:2px 7.5px; border-radius:999px; border:1px solid rgba(251,191,36,0.65); background:linear-gradient(135deg,rgba(245,158,11,0.24),rgba(217,119,6,0.14)); color:#fef08a; font-size:12px; font-weight:950; line-height:1.15; letter-spacing:0.015em; }
+    .tsm-feels-pill { flex:0 1 auto; min-width:0; display:inline-flex; align-items:center; padding:2px 7px; border-radius:999px; border:1px solid rgba(56,189,248,0.48); background:rgba(14,116,144,0.22); color:#bae6fd; font-size:10.5px; font-weight:850; line-height:1.15; overflow:hidden; }
     .tsm-w-desc { font-size:10.5px; color:#cbd5e1; font-weight:750; line-height:1.3; }
     .tsm-w-chips { display:flex; flex-wrap:wrap; align-items:center; gap:5px; }
     .tsm-w-chip { display:inline-flex; align-items:center; gap:4px; padding:3px 7.5px; border-radius:999px; border:1px solid rgba(148,163,184,0.24); background:rgba(30,41,59,0.72); color:#e2e8f0; font-size:10px; font-weight:850; line-height:1.15; white-space:nowrap; font-variant-numeric:tabular-nums; }
-    .tsm-aqi-pill { align-self:flex-start; display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:999px; font-size:9.8px; font-weight:900; border:1px solid var(--aqi-bd,rgba(56,189,248,0.4)); background:var(--aqi-bg,rgba(14,116,144,0.22)); color:var(--aqi-fg,#bae6fd); }
+    .tsm-w-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; }
+    .tsm-w-item { display:flex; flex-direction:column; gap:2px; min-width:0; padding:6px 8px; border-radius:10px; border:1px solid rgba(148,163,184,0.2); background:rgba(2,6,23,0.44); }
+    .tsm-w-item-label { font-size:8.5px; font-weight:900; letter-spacing:0.06em; text-transform:uppercase; color:#94a3b8; line-height:1.1; }
+    .tsm-w-item-val { font-size:10.5px; font-weight:850; color:#f1f5f9; line-height:1.25; font-variant-numeric:tabular-nums; word-break:break-word; }
+    .tsm-aqi-pill { align-self:flex-start; display:inline-flex; align-items:center; gap:5px; padding:4px 9px; border-radius:999px; font-size:10px; font-weight:900; border:1px solid var(--aqi-bd,rgba(56,189,248,0.4)); border-left-width:3px; background:var(--aqi-bg,rgba(14,116,144,0.22)); color:var(--aqi-fg,#bae6fd); }
     .tsm-aqi-dot { width:6px; height:6px; border-radius:50%; background:currentColor; flex:none; }
     .tsm-w-refresh { width:32px; height:32px; flex:0 0 32px; border-radius:10px; border:1px solid rgba(148,163,184,0.28); background:rgba(30,41,59,0.78); color:#bae6fd; font-size:12px; display:grid; place-items:center; touch-action:manipulation; }
     html.day-theme-active #theme-switcher-menu { background:rgba(15,23,42,0.5); }
@@ -1088,9 +1095,15 @@
     html.day-theme-active #theme-switcher-menu .tsm-chip.is-active { background:#0284c7; border-color:#0369a1; color:#ffffff;  }
     html.day-theme-active #theme-switcher-menu .tsm-w-anim { background:linear-gradient(155deg,#e0f2fe,#bae6fd); border-color:#7dd3fc; }
     html.day-theme-active #theme-switcher-menu .tsm-w-temp { color:#0f172a; }
+    html.day-theme-active #theme-switcher-menu .tsm-temp-group { border-color:#0284c7; background:#f8fbff; }
+    html.day-theme-active #theme-switcher-menu .tsm-temp-pill { border-color:#d97706; background:linear-gradient(135deg,#fef3c7,#fde68a); color:#92400e; }
+    html.day-theme-active #theme-switcher-menu .tsm-feels-pill { border-color:#0284c7; background:#e0f2fe; color:#0369a1; }
     html.day-theme-active #theme-switcher-menu .tsm-w-desc { color:#334155; }
     html.day-theme-active #theme-switcher-menu .tsm-w-chip { background:#f1f5f9; border-color:#cbd5e1; color:#0f172a; }
-    html.day-theme-active #theme-switcher-menu .tsm-aqi-pill { border-color:var(--aqi-day-bd,#38bdf8); background:var(--aqi-day-bg,#e0f2fe); color:var(--aqi-day-fg,#0369a1); }
+    html.day-theme-active #theme-switcher-menu .tsm-w-item { background:#f8fafc; border-color:#cbd5e1; }
+    html.day-theme-active #theme-switcher-menu .tsm-w-item-label { color:#475569; }
+    html.day-theme-active #theme-switcher-menu .tsm-w-item-val { color:#0f172a; }
+    html.day-theme-active #theme-switcher-menu .tsm-aqi-pill { background:var(--aqi-day-bg,#e0f2fe) !important; border-color:var(--aqi-day-bd,#0284c7) !important; color:var(--aqi-day-fg,#0c4a6e) !important; }
     html.day-theme-active #theme-switcher-menu .tsm-w-refresh { background:#f8fafc; border-color:#cbd5e1; color:#0369a1; }
     @media (max-width:380px) { .summary-choice-grid { grid-template-columns:1fr; } #module-shortcuts > .container { width:100%; } #module-shortcuts .wrap { height:46px; } #module-shortcuts .app-nav-label { font-size:6.5px; letter-spacing:.015em; } }
     #summary-view { position:fixed; inset:0; z-index:80; overflow:auto; padding:24px 18px calc(76px + env(safe-area-inset-bottom)); align-items:center; justify-content:center; background:radial-gradient(ellipse at 50% 38%,rgba(34,52,76,.23),transparent 58%),linear-gradient(180deg,#080b12,#05070b); }
@@ -1135,43 +1148,58 @@
     .home-bottom-weather-bar { display:none; width:100%; box-sizing:border-box; margin:0 0 5px; padding:0; background:none; border:0; flex-direction:column; align-items:stretch; contain:layout style; pointer-events:auto !important; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent;  }
     body.app-screen-home .home-bottom-weather-bar { display:flex; }
     body:not(.app-screen-home) .home-bottom-weather-bar, html.ui-modal-open .home-bottom-weather-bar, body.ui-modal-open .home-bottom-weather-bar, body:has(#tracker-homework-notice) .home-bottom-weather-bar, body:has(#theme-switcher-menu) .home-bottom-weather-bar, body:has(#tracker-location-picker) .home-bottom-weather-bar { display:none !important; }
-    .hbw-acct-tab { align-self:flex-start; display:inline-flex; align-items:center; gap:5px; max-width:100%; min-width:0; padding:3.5px 9px 3px 8px; border-radius:10px 10px 0 0; border:1px solid rgba(103,232,249,.36); border-bottom:0; background:#0f182a; margin-bottom:-1px; position:relative; z-index:2; color:#e0f2fe; font-size:clamp(10px,2.8vw,11.5px); font-weight:900; line-height:1.15; }
+    .hbw-tabs-row { display:flex; align-items:flex-end; justify-content:space-between; gap:6px; width:100%; min-width:0; }
+    .hbw-acct-tab { flex:0 1 auto; display:inline-flex; align-items:center; gap:5px; max-width:100%; min-width:0; padding:3.5px 9px 3px 8px; border-radius:10px 10px 0 0; border:1px solid rgba(103,232,249,.36); border-bottom:0; background:#0f182a; margin-bottom:-1px; position:relative; z-index:2; color:#e0f2fe; font-size:clamp(10px,2.8vw,11.5px); font-weight:900; line-height:1.15; overflow:hidden; }
     .hbw-acct-tab.is-admin { color:#fef08a; }
     .hbw-acct-tab > i { flex:none; font-size:10.5px; color:#38bdf8; }
     .hbw-acct-tab.is-admin > i { color:#fbbf24; }
-    .hbw-acct-name { flex:0 1 auto; min-width:0; }
+    .hbw-acct-name { flex:0 1 auto; min-width:0; max-width:100%; overflow:hidden; white-space:nowrap; }
+    .hbw-clock-tab { flex:0 0 auto; margin-left:auto; display:inline-flex; align-items:baseline; justify-content:flex-end; gap:5px; padding:3.5px 9px 3px; border-radius:10px 10px 0 0; border:1px solid rgba(103,232,249,.36); border-bottom:0; background:#0f182a; margin-bottom:-1px; position:relative; z-index:2; white-space:nowrap; }
     .hbw-logout-btn { width:20px; height:20px; flex:0 0 20px; border-radius:50%; border:1px solid rgba(248,113,113,.55); background:rgba(153,27,27,.45); color:#fecaca; font-size:9px; display:inline-grid; place-items:center; padding:0; cursor:pointer; touch-action:manipulation; }
     .hbw-logout-btn:active { transform:scale(.92); }
-    .hbw-card { width:100%; box-sizing:border-box; padding:6px 9px; border-radius:0 12px 12px 12px; border:1px solid rgba(103,232,249,.36); background:linear-gradient(180deg,#0f182a 0%,#080d16 100%); color:#f8fafc;  display:flex; flex-direction:column; gap:5px; position:relative; z-index:1; }
-    .hbw-card.no-tab { border-radius:12px; }
-    .hbw-row-top { display:flex; align-items:center; justify-content:space-between; gap:6px; min-width:0; flex-wrap:nowrap; }
+    .hbw-card { width:100%; box-sizing:border-box; padding:5px 8px; border-radius:0 0 12px 12px; border:1px solid rgba(103,232,249,.36); background:linear-gradient(180deg,#0f182a 0%,#080d16 100%); color:#f8fafc; display:flex; flex-direction:column; gap:4px; position:relative; z-index:1; }
+    .hbw-card.no-left-tab { border-radius:12px 0 12px 12px; }
+    .hbw-row-top { display:flex; align-items:center; justify-content:space-between; gap:6px; min-width:0; width:100%; flex-wrap:nowrap; }
+    .hbw-thermal-top { flex:0 0 auto; display:inline-flex; align-items:center; gap:4px; padding:3px 3.5px; border:1px solid rgba(56,189,248,.44); border-radius:11px 11px 0 11px; background:#10192b; position:relative; z-index:1; box-sizing:border-box; }
+    .hbw-thermal-bottom { flex:0 1 auto; max-width:38%; min-width:0; display:inline-flex; align-items:center; justify-content:flex-end; align-self:flex-start; margin-top:-5px; padding:2px 3.5px 3px; border:1px solid rgba(56,189,248,.44); border-top:0; border-radius:0 0 11px 11px; background:#10192b; position:relative; z-index:2; box-sizing:border-box; }
     .hbw-city-btn { display:inline-flex; align-items:center; gap:0; max-width:100%; min-width:0; padding:2.5px 8px; border-radius:999px; border:1px solid rgba(103,232,249,.48); background:rgba(8,145,178,.24); color:#bae6fd; font-size:clamp(10px,2.85vw,11.5px); font-weight:900; line-height:1.15; white-space:nowrap; overflow:hidden; cursor:pointer; touch-action:manipulation; flex:0 1 auto; }
     .hbw-city-btn [data-loc-city] { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .hbw-city-btn [data-loc-state], .hbw-city-btn [data-loc-country], .hbw-city-btn [data-loc-caret] { flex:none; white-space:nowrap; }
-    .hbw-clock-wrap { display:inline-flex; align-items:baseline; justify-content:flex-end; gap:5px; min-width:0; flex:0 0 auto; white-space:nowrap; overflow:hidden; }
-    .hbw-time { font-size:clamp(11.4px,3.2vw,13.4px); font-weight:950; color:#ffffff; letter-spacing:.015em; font-variant-numeric:tabular-nums; line-height:1.15; }
-    .hbw-date { font-size:clamp(9.6px,2.7vw,11.2px); font-weight:850; color:#cbd5e1; line-height:1.15; white-space:nowrap; }
-    .hbw-row-weather { display:flex; align-items:center; justify-content:space-between; gap:6px; min-width:0; flex-wrap:nowrap; line-height:1.2; }
-    .hbw-temp-focus { flex:0 0 auto; display:inline-flex; align-items:center; gap:5px; padding:2.5px 8px; border-radius:999px; border:1px solid rgba(56,189,248,.5); background:linear-gradient(135deg,rgba(14,116,144,.34),rgba(30,58,138,.28));  }
-    .hbw-weather-icon { font-size:clamp(13px,3.6vw,15px); line-height:1; flex:none; }
-    .hbw-temp { font-size:clamp(12px,3.4vw,14px); font-weight:950; color:#ffffff; letter-spacing:.01em; flex:none; }
+    .hbw-time { font-size:clamp(10px,2.85vw,12.2px); font-weight:950; color:#ffffff; letter-spacing:.015em; font-variant-numeric:tabular-nums; line-height:1.15; }
+    .hbw-date { font-size:clamp(9px,2.45vw,10.6px); font-weight:850; color:#cbd5e1; line-height:1.15; white-space:nowrap; }
+    .hbw-temp-right { display:inline-flex; align-items:center; justify-content:flex-end; gap:4px; flex:none; max-width:100%; white-space:nowrap; }
+    .hbw-feels-chip { flex:0 0 auto; display:inline-flex; align-items:center; padding:2px 6.5px; border-radius:999px; border:1px solid rgba(56,189,248,.48); background:rgba(14,116,144,.22); color:#bae6fd; font-size:clamp(9.4px,2.6vw,10.8px); font-weight:850; line-height:1.15; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .hbw-row-weather { display:flex; align-items:center; justify-content:space-between; gap:5px; min-width:0; width:100%; flex-wrap:nowrap; line-height:1.2; }
+    .hbw-temp-focus { flex:0 0 auto; display:inline-flex; align-items:center; gap:4px; padding:2px 7.5px; border-radius:999px; border:1px solid rgba(251,191,36,.64); background:linear-gradient(135deg,rgba(245,158,11,.24),rgba(217,119,6,.14)); }
+    .hbw-weather-icon { font-size:clamp(12px,3.3vw,14px); line-height:1; flex:none; }
+    .hbw-temp { font-size:clamp(11.4px,3.2vw,13.4px); font-weight:950; color:#fef08a; letter-spacing:.015em; flex:none; }
     .hbw-flip-box { min-width:0; flex:1 1 auto; display:flex; align-items:center; justify-content:center; text-align:center; overflow:hidden; white-space:nowrap; padding:0 2px; }
-    .hbw-flip-text { display:inline-block; flex:0 1 auto; font-size:clamp(10.2px,2.9vw,11.8px); font-weight:900; color:#bae6fd; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; max-width:100%; }
+    .hbw-flip-text { display:inline-block; flex:0 1 auto; font-size:clamp(9.8px,2.7vw,11.4px); font-weight:900; color:#bae6fd; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; max-width:100%; }
     .hbw-flip-text.is-rtl-marquee { display:block; width:100%; flex:1 1 auto; text-align:left; }
-    .hbw-aqi-badge { flex:0 0 auto; display:inline-flex; align-items:center; gap:4px; padding:2.5px 7.5px; border-radius:999px; border:1px solid var(--aqi-bd,rgba(56,189,248,.48)); background:var(--aqi-bg,rgba(14,116,144,.28)); color:var(--aqi-fg,#e0f2fe); font-size:clamp(9.6px,2.65vw,11px); font-weight:900; line-height:1.15; white-space:nowrap; }
-    html.day-theme-active .hbw-acct-tab { border:1.5px solid #64748b !important; border-bottom:0 !important; background:#ffffff !important; color:#0b1628 !important; margin-bottom:-1.5px; }
+    .hbw-aqi-badge { flex:0 1 auto; max-width:44%; min-width:0; display:inline-flex; align-items:center; gap:3px; padding:2px 6.5px; border-radius:999px; border:1px solid var(--aqi-bd,rgba(56,189,248,.48)); border-left-width:3px; background:var(--aqi-bg,rgba(14,116,144,.28)); color:var(--aqi-fg,#e0f2fe); font-size:clamp(8.8px,2.4vw,10.2px); font-weight:900; line-height:1.15; overflow:hidden; white-space:nowrap; }
+    .hbw-aqi-prefix { flex:none; display:inline-flex; align-items:center; gap:3px; white-space:nowrap; }
+    .hbw-aqi-msg { display:block; flex:0 1 auto; min-width:0; max-width:100%; overflow:hidden; white-space:nowrap; }
+    .hbw-feel-badge { flex:0 1 auto; width:auto; max-width:100%; min-width:0; display:inline-flex; align-items:center; padding:2px 7px; border-radius:999px; border:1px solid rgba(125,211,252,.42); background:rgba(14,116,144,.24); color:#e0f2fe; font-size:clamp(9px,2.45vw,10.5px); font-weight:900; line-height:1.15; overflow:hidden; white-space:nowrap; }
+    .hbw-feel-badge-text { display:block; flex:0 1 auto; min-width:0; max-width:100%; overflow:hidden; white-space:nowrap; }
+    html.day-theme-active .hbw-acct-tab,
+    html.day-theme-active .hbw-clock-tab { border:1.5px solid #64748b !important; border-bottom:0 !important; background:#ffffff !important; color:#0b1628 !important; margin-bottom:-1.5px; }
     html.day-theme-active .hbw-acct-tab > i { color:#0284c7 !important; }
     html.day-theme-active .hbw-acct-tab.is-admin { color:#78350f !important; }
     html.day-theme-active .hbw-acct-tab.is-admin > i { color:#d97706 !important; }
     html.day-theme-active .hbw-logout-btn { border-color:#dc2626 !important; background:#fee2e2 !important; color:#991b1b !important; }
     html.day-theme-active .hbw-card { border:1.5px solid #64748b !important; background:linear-gradient(180deg,#ffffff 0%,#e7eff9 100%) !important; color:#0b1628 !important;  }
+    html.day-theme-active .hbw-thermal-top,
+    html.day-theme-active .hbw-thermal-bottom { border-color:#0284c7 !important; background:#f8fbff !important; }
     html.day-theme-active .hbw-city-btn { border-color:#0284c7 !important; background:#e0f2fe !important; color:#075985 !important; }
-    html.day-theme-active .hbw-time, html.day-theme-active .hbw-temp { color:#09111e !important; }
+    html.day-theme-active .hbw-time { color:#09111e !important; }
     html.day-theme-active .hbw-date { color:#334155 !important; }
-    html.day-theme-active .hbw-temp-focus { border-color:#0284c7 !important; background:linear-gradient(135deg,#e0f2fe,#dbeafe) !important;  }
+    html.day-theme-active .hbw-temp-focus { border-color:#d97706 !important; background:linear-gradient(135deg,#fef3c7,#fde68a) !important; }
+    html.day-theme-active .hbw-temp { color:#92400e !important; }
+    html.day-theme-active .hbw-feels-chip { border-color:#0284c7 !important; background:#e0f2fe !important; color:#0369a1 !important; }
     html.day-theme-active .hbw-flip-text { color:#075985 !important; }
     html.day-theme-active .hbw-aqi-badge { background:var(--aqi-day-bg,#e0f2fe) !important; border-color:var(--aqi-day-bd,#0284c7) !important; color:var(--aqi-day-fg,#0c4a6e) !important; }
-    @media (max-width:345px) { .hbw-acct-tab { padding:3px 7px; font-size:9.6px; } .hbw-card { padding:5px 7px; gap:4px; } .hbw-city-btn { padding:2px 6px; } .hbw-temp-focus { padding:2px 6px; } .hbw-aqi-badge { padding:2px 6px; } }
+    html.day-theme-active .hbw-feel-badge { border-color:#0284c7 !important; background:#e0f2fe !important; color:#075985 !important; }
+    @media (max-width:345px) { .hbw-acct-tab, .hbw-clock-tab { padding:3px 6px; font-size:9.2px; } .hbw-card { padding:4px 6px; } .hbw-thermal-top { padding:2.5px; gap:3px; } .hbw-thermal-bottom { padding:1.5px 2.5px 2.5px; } .hbw-city-btn { padding:2px 6px; } .hbw-temp-focus, .hbw-feels-chip { padding:1.5px 5px; } .hbw-aqi-badge, .hbw-feel-badge { padding:1.5px 5px; } }
     body.app-screen-home #right-pane { display:none !important; }
     body.app-screen-home #summary-view, body.app-screen-delays #summary-view, body.app-screen-calendar #summary-view { display:none !important; }
     body.app-screen-home #calendar-view, body.app-screen-delays #calendar-view, body.app-screen-summary #calendar-view { display:none !important; }
@@ -3029,6 +3057,15 @@
                 days: 1,
                 classHeld: 'off',
                 reason: '<mark>Same Reason As 10 December 2026, Thursday</mark>. Raipur में शादी (Wedding) Attend करने जाने के कारण Saturday को भी आप Class नहीं कर पाए (Absent)। यह <strong>CHAPTER 2: India and Her Neighbours</strong> में लगातार 3rd Delay हुआ, और कुल मिलाकर इस Chapter का यह 3rd Delay था।'
+		},
+		{
+                date: '16 December 2026',
+                day: 'Wednesday',
+                subject: 'Maths',
+                targetChapter: 'Ch 4: Another Peek Beyond the Point',
+                days: 1,
+                classHeld: 'sst',
+                reason: 'आज आप Class में Present थे (Absent नहीं थे), लेकिन आपने <mark>4.3 Decimal Division, Division with a Decimal Divisor, Does This Ever End?, A Magic Number: 142857, Dividend, Divisor, and Quotient</mark> Topics का H.W. नहीं बनाया, जिसके कारण Maths में 1 दिन का Delay हुआ (जबकि आज SST की पढ़ाई हुई थी)। इस प्रकार यह <strong>CHAPTER 4: Another Peek Beyond the Point</strong> का कुल मिलाकर 5th Delay हुआ।'
 		}
         ];
 // ================= NAYA: UNIVERSAL DELAY & 13-SUBJECT SMART ENGINE =================
@@ -12041,17 +12078,21 @@ function renderMonths(year) {
         #tracker-homework-notice .notice-weather-strip{display:flex;flex-direction:column;gap:5px;padding:7px 12px;border-bottom:1px solid rgba(148,163,184,.18);background:rgba(15,23,42,.76);color:#e2e8f0;font-size:11px;font-weight:850;line-height:1.25}
         #tracker-homework-notice .notice-w-row{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
         #tracker-homework-notice .notice-w-left{display:flex;align-items:center;gap:5px;min-width:0;flex:1 1 auto;overflow:hidden}
-        #tracker-homework-notice .notice-w-tempcond{display:inline-flex;flex:0 1 auto;align-items:center;gap:3px;min-width:0;max-width:100%;padding:2px 7.5px;border-radius:999px;border:1px solid rgba(56,189,248,.46);background:linear-gradient(135deg,rgba(14,116,144,.34),rgba(30,58,138,.28));color:#ffffff;font-size:10.8px;font-weight:900;line-height:1.15;white-space:nowrap;overflow:hidden}
+        #tracker-homework-notice .notice-w-tempcond{display:inline-flex;flex:0 1 auto;align-items:center;gap:3px;min-width:0;max-width:100%;padding:2px 3px;border-radius:999px;border:1px solid rgba(56,189,248,.46);background:#10192b;color:#ffffff;font-size:10.5px;font-weight:900;line-height:1.15;white-space:nowrap;overflow:hidden}
+        #tracker-homework-notice .notice-temp-pill{flex:none;display:inline-flex;align-items:center;padding:1.5px 6.5px;border-radius:999px;border:1px solid rgba(251,191,36,.65);background:linear-gradient(135deg,rgba(245,158,11,.24),rgba(217,119,6,.14));color:#fef08a;font-weight:950;letter-spacing:.015em}
+        #tracker-homework-notice .notice-feels-pill{flex:0 1 auto;min-width:0;display:inline-flex;align-items:center;padding:1.5px 6px;border-radius:999px;border:1px solid rgba(56,189,248,.48);background:rgba(14,116,144,.22);color:#bae6fd;font-size:10px;font-weight:850;overflow:hidden}
         #tracker-homework-notice .notice-w-hilo{flex:0 0 auto;padding:2px 7px;border-radius:999px;border:1px solid rgba(56,189,248,.34);background:rgba(15,23,42,.58);font-size:10.5px;font-weight:900;color:#bae6fd;font-variant-numeric:tabular-nums;white-space:nowrap}
         #tracker-homework-notice .notice-city-btn{display:inline-flex;align-items:center;gap:3px;max-width:110px;padding:2px 7px;border-radius:999px;border:1px solid rgba(56,189,248,.5);background:rgba(14,116,144,.28);color:#bae6fd;font-size:10px;font-weight:900;line-height:1.15;cursor:pointer;touch-action:manipulation;flex:none}
         #tracker-homework-notice .notice-city-btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         html.day-theme-active #tracker-homework-notice .notice-head-time{color:#0b1628!important}
         html.day-theme-active #tracker-homework-notice .notice-head-date{color:#334155!important}
-        html.day-theme-active #tracker-homework-notice .notice-w-tempcond{border-color:#0284c7!important;background:linear-gradient(135deg,#e0f2fe,#dbeafe)!important;color:#09111e!important}
+        html.day-theme-active #tracker-homework-notice .notice-w-tempcond{border-color:#0284c7!important;background:#f8fbff!important;color:#09111e!important}
+        html.day-theme-active #tracker-homework-notice .notice-temp-pill{border-color:#d97706!important;background:linear-gradient(135deg,#fef3c7,#fde68a)!important;color:#92400e!important}
+        html.day-theme-active #tracker-homework-notice .notice-feels-pill{border-color:#0284c7!important;background:#e0f2fe!important;color:#0369a1!important}
         html.day-theme-active #tracker-homework-notice .notice-w-hilo{border-color:#94a3b8!important;background:#e2e8f0!important;color:#075985!important}
         html.day-theme-active #tracker-homework-notice .notice-city-btn{border-color:#0284c7!important;background:#e0f2fe!important;color:#075985!important}
         #tracker-homework-notice .notice-w-icon{display:inline-block;font-size:14px;line-height:1}
-        #tracker-homework-notice .notice-aqi-badge{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;padding:2.5px 8px;border-radius:999px;border:1px solid var(--aqi-bd,rgba(56,189,248,.4));background:var(--aqi-bg,rgba(14,116,144,.24));color:var(--aqi-fg,#bae6fd);font-size:10px;font-weight:900;white-space:nowrap}
+        #tracker-homework-notice .notice-aqi-badge{flex:0 1 auto;max-width:58%;min-width:0;display:inline-flex;align-items:center;gap:3px;padding:2.5px 8px;border-radius:999px;border:1px solid var(--aqi-bd,rgba(56,189,248,.4));border-left-width:3px;background:var(--aqi-bg,rgba(14,116,144,.24));color:var(--aqi-fg,#bae6fd);font-size:10px;font-weight:900;overflow:hidden;white-space:nowrap}
         #tracker-homework-notice .notice-clock-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
         #tracker-homework-notice .notice-flip-box{min-width:0;flex:1 1 auto;display:flex;align-items:center;justify-content:flex-end;overflow:hidden;white-space:nowrap}
         #tracker-homework-notice .notice-flip-text{display:block;flex:1 1 auto;min-width:0;max-width:100%;text-align:right;font-size:11px;font-weight:900;color:#bae6fd;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
@@ -12182,7 +12223,7 @@ function renderMonths(year) {
             markPopupSeenThisTab();
             window.ensureLiveClockTicker?.();
             const noticeRoot=document.getElementById('tracker-homework-notice');
-            requestAnimationFrame(()=>{window.syncOverflowMarquee?.(noticeRoot);window.syncRtlMarquee?.(noticeRoot);});
+            requestAnimationFrame(()=>{window.syncOverflowMarquee?.(noticeRoot);window.syncRtlMarquee?.(noticeRoot);window.syncWeatherFlippers?.(noticeRoot,false);});
             const stopNoticeEvent=event=>event.stopPropagation();
             ['pointerdown','pointerup','touchstart','touchend'].forEach(type=>noticeRoot.addEventListener(type,stopNoticeEvent,type==='touchstart'?{passive:true}:false));
             noticeRoot.addEventListener('click',event=>{
@@ -12212,7 +12253,7 @@ function renderMonths(year) {
             noticeRoot._coverCycleTimer=setNoticeInterval(()=>noticeRoot.querySelectorAll('.notice-card.has-notice-bg').forEach(card=>card._coverNext?.()),2500);
             const refitAll=()=>document.querySelectorAll('#tracker-homework-notice .notice-image.is-preview-active').forEach(img=>{if(img.complete&&img.naturalWidth)fitImage(img);});
             document.querySelectorAll('#tracker-homework-notice .notice-image.is-preview-active').forEach(img=>{if(img.complete&&img.naturalWidth)requestAnimationFrame(()=>fitImage(img));else img.addEventListener('load',()=>requestAnimationFrame(()=>fitImage(img)),{once:true});});
-            noticeRoot._onResize=()=>requestAnimationFrame(refitAll);
+            noticeRoot._onResize=()=>requestAnimationFrame(()=>{refitAll();window.syncOverflowMarquee?.(noticeRoot);window.syncRtlMarquee?.(noticeRoot);window.syncWeatherFlippers?.(noticeRoot,true);});
             window.addEventListener('resize',noticeRoot._onResize);
             const rotating=[...document.querySelectorAll('#tracker-homework-notice .notice-subject-tag[data-tags]')];if(rotating.length)tagTimer=setNoticeInterval(()=>rotating.forEach(chip=>{let tags=[];try{tags=JSON.parse(chip.dataset.tags||'[]');}catch{}if(tags.length<2)return;const index=(Number(chip.dataset.index||0)+1)%tags.length;chip.classList.add('is-flipping');setTimeout(()=>{chip.textContent=tags[index];chip.dataset.index=String(index);chip.classList.remove('is-flipping');},110);}),2600);
             window.SceneActivity?.refresh?.();
@@ -12280,12 +12321,12 @@ function renderMonths(year) {
             name: 'Ranchi',
             state: 'Jharkhand',
             country: 'India',
-            lat: 23.3441,
-            lon: 85.3096
+            lat: 23.3775,
+            lon: 85.3055
         };
 
         const PRESET_LOCATIONS = [
-            { name: 'Ranchi', state: 'Jharkhand', country: 'India', lat: 23.3441, lon: 85.3096 },
+            { name: 'Ranchi', state: 'Jharkhand', country: 'India', lat: 23.3775, lon: 85.3055 },
             { name: 'Patna', state: 'Bihar', country: 'India', lat: 25.5941, lon: 85.1376 },
             { name: 'Delhi', state: 'Delhi', country: 'India', lat: 28.6139, lon: 77.2090 },
             { name: 'Mumbai', state: 'Maharashtra', country: 'India', lat: 19.0760, lon: 72.8777 },
@@ -12385,6 +12426,8 @@ function renderMonths(year) {
                 const rawBrightness = parsed.brightness !== undefined
                     ? parsed.brightness
                     : (parsed.dayBrightness !== undefined ? parsed.dayBrightness : parsed.nightBrightness);
+                const rawLoc = parsed.location;
+                const isOldDefaultRanchi = rawLoc && (rawLoc.name === 'Ratu Road, Ranchi' || (rawLoc.name === 'Ranchi' && Math.abs(Number(rawLoc.lat) - 23.3441) < 0.002 && Math.abs(Number(rawLoc.lon) - 85.3096) < 0.002));
                 return {
                     autoNightEnabled: typeof parsed.autoNightEnabled === 'boolean' ? parsed.autoNightEnabled : DEFAULT_PREFS.autoNightEnabled,
                     nightStart: parseMinutes(parsed.nightStart) !== null ? parsed.nightStart : DEFAULT_PREFS.nightStart,
@@ -12394,7 +12437,7 @@ function renderMonths(year) {
                     timeFormat: parsed.timeFormat === '24' ? '24' : '12',
                     manualWindow: parsed.manualWindow === 'day' || parsed.manualWindow === 'night' ? parsed.manualWindow : '',
                     manualMode: parsed.manualMode === 'day' || parsed.manualMode === 'night' ? parsed.manualMode : '',
-                    location: sanitizeLocationObj(parsed.location)
+                    location: isOldDefaultRanchi ? { ...DEFAULT_LOCATION } : sanitizeLocationObj(rawLoc)
                 };
             } catch (_) {
                 return { ...DEFAULT_PREFS };
@@ -13039,22 +13082,54 @@ function renderMonths(year) {
             let lastWeatherFetchAt = ranchiWeather?.fetchedAt || 0;
             let weatherFetchBusy = false;
 
+            const formatSunTime = (raw, hour12 = themePrefs.timeFormat !== '24') => {
+                const s = String(raw || '').trim();
+                if (!s) return '';
+                let h = 0, m = 0;
+                const iso = s.match(/T(\d{2}):(\d{2})/);
+                const hms = s.match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/i);
+                if (iso) {
+                    h = Number(iso[1]);
+                    m = Number(iso[2]);
+                } else if (hms) {
+                    h = Number(hms[1]);
+                    m = Number(hms[2]);
+                    const mer = (hms[3] || '').toUpperCase();
+                    if (mer === 'PM' && h < 12) h += 12;
+                    else if (mer === 'AM' && h === 12) h = 0;
+                } else {
+                    return s;
+                }
+                const mm = String(m).padStart(2, '0');
+                if (!hour12) return `${String(h).padStart(2, '0')}:${mm}`;
+                const suffix = h >= 12 ? 'PM' : 'AM';
+                const h12 = h % 12 || 12;
+                return `${String(h12).padStart(2, '0')}:${mm} ${suffix}`;
+            };
+            const formatVisibilityText = visKm => {
+                const v = Number(visKm);
+                if (!Number.isFinite(v) || v < 0) return '';
+                if (v < 1) return `${Math.round(v * 1000)} m`;
+                return `${v >= 10 || Math.abs(v - Math.round(v)) < 0.05 ? Math.round(v) : v.toFixed(1)} km`;
+            };
             const describeWmoCode = (code, isDayFlag) => {
                 const c = Number(code);
-                if (c === 0) return { label: isDayFlag ? 'Clear Sunny' : 'Clear Night', icon: isDayFlag ? '☀️' : '🌙' };
-                if (c === 1) return { label: 'Mainly Clear', icon: isDayFlag ? '🌤️' : '🌙' };
-                if (c === 2) return { label: 'Partly Cloudy', icon: isDayFlag ? '⛅' : '☁️' };
+                if (c === 0) return { label: isDayFlag ? 'Clear sky' : 'Clear night', icon: isDayFlag ? '☀️' : '🌙' };
+                if (c === 1) return { label: 'Mainly clear', icon: isDayFlag ? '🌤️' : '🌙' };
+                if (c === 2) return { label: 'Partly cloudy', icon: isDayFlag ? '⛅' : '☁️' };
                 if (c === 3) return { label: 'Overcast', icon: '☁️' };
-                if (c === 45 || c === 48) return { label: 'Misty Fog', icon: '🌫️' };
-                if ([51, 53, 55, 56, 57].includes(c)) return { label: 'Light Drizzle', icon: '🌦️' };
-                if ([61, 63, 65, 66, 67, 80, 81, 82].includes(c)) return { label: 'Rainy', icon: '🌧️' };
-                if ([71, 73, 75, 77, 85, 86].includes(c)) return { label: 'Snow / Frost', icon: '❄️' };
+                if (c === 45 || c === 48) return { label: 'Fog', icon: '🌫️' };
+                if ([51, 53, 55, 56, 57].includes(c)) return { label: 'Drizzle', icon: '🌦️' };
+                if ([61, 63, 65, 66, 67, 80, 81, 82].includes(c)) return { label: 'Rain', icon: '🌧️' };
+                if ([71, 73, 75, 77, 85, 86].includes(c)) return { label: 'Snow', icon: '❄️' };
                 if ([95, 96, 99].includes(c)) return { label: 'Thunderstorm', icon: '⛈️' };
-                return { label: 'Balanced Sky', icon: isDayFlag ? '⛅' : '🌙' };
+                return { label: 'Fair', icon: isDayFlag ? '⛅' : '🌙' };
             };
             const describeWeatherAndFeeling = w => {
                 const base = describeWmoCode(w?.code, w?.isDay !== false);
-                if (!w || typeof w.temp !== 'number') return { ...base, feelsText: '', feeling: '', feelingIcon: '🌡️', fullLabel: base.label };
+                const src = w?.sourceDesc && String(w.sourceDesc).trim();
+                const label = src || base.label;
+                if (!w || typeof w.temp !== 'number') return { ...base, label, feelsText: '', feeling: '', feelingIcon: '🌡️', fullLabel: label };
                 const feelsVal = typeof w.feels === 'number' && Number.isFinite(w.feels) ? w.feels : w.temp;
                 const feelsRounded = Math.round(feelsVal);
                 const humidity = typeof w.humidity === 'number' && Number.isFinite(w.humidity) ? w.humidity : null;
@@ -13070,25 +13145,68 @@ function renderMonths(year) {
                 else { feeling = 'Scorching'; feelingIcon = '🔥'; }
                 if (wind !== null && wind >= 24 && feelsRounded > 10 && !feeling.includes('Humid')) feeling += ' & Breezy';
                 const feelsText = `Feels ${feelsRounded}°C`;
-                return { ...base, feeling, feelingIcon, feelsRounded, feelsText, fullLabel: `${base.label} · ${feelsText} — ${feeling}` };
+                return { ...base, label, feeling, feelingIcon, feelsRounded, feelsText, fullLabel: `${label} · ${feelsText} — ${feeling}` };
             };
 
             const classifyRanchiAqi = aqi => {
                 const v = Number(aqi);
                 if (!Number.isFinite(v)) {
                     return {
-                        label: 'AQI Unavailable',
-                        short: 'AQI · --',
+                        num: '--',
+                        msg: 'Unavailable',
+                        label: 'AQI -- · Unavailable',
                         vars: '--aqi-bg:rgba(148,163,184,0.18);--aqi-bd:rgba(148,163,184,0.35);--aqi-fg:#cbd5e1;--aqi-day-bg:#e2e8f0;--aqi-day-bd:#94a3b8;--aqi-day-fg:#334155;'
                     };
                 }
                 const n = Math.round(v);
-                if (n <= 50) return { label: `AQI ${n} · Good Air`, short: `AQI ${n} · Good`, vars: '--aqi-bg:rgba(22,163,74,0.24);--aqi-bd:rgba(74,222,128,0.52);--aqi-fg:#86efac;--aqi-day-bg:#dcfce7;--aqi-day-bd:#22c55e;--aqi-day-fg:#15803d;' };
-                if (n <= 100) return { label: `AQI ${n} · Moderate Pollution`, short: `AQI ${n} · Moderate`, vars: '--aqi-bg:rgba(202,138,4,0.24);--aqi-bd:rgba(250,204,21,0.55);--aqi-fg:#fde047;--aqi-day-bg:#fef9c3;--aqi-day-bd:#eab308;--aqi-day-fg:#a16207;' };
-                if (n <= 150) return { label: `AQI ${n} · Sensitive Air`, short: `AQI ${n} · Sensitive`, vars: '--aqi-bg:rgba(234,88,12,0.24);--aqi-bd:rgba(251,146,60,0.58);--aqi-fg:#fdba74;--aqi-day-bg:#ffedd5;--aqi-day-bd:#f97316;--aqi-day-fg:#c2410c;' };
-                if (n <= 200) return { label: `AQI ${n} · Unhealthy Pollution`, short: `AQI ${n} · Unhealthy`, vars: '--aqi-bg:rgba(220,38,38,0.25);--aqi-bd:rgba(248,113,113,0.62);--aqi-fg:#fca5a5;--aqi-day-bg:#fee2e2;--aqi-day-bd:#ef4444;--aqi-day-fg:#b91c1c;' };
-                if (n <= 300) return { label: `AQI ${n} · Very Poor Air`, short: `AQI ${n} · Very Poor`, vars: '--aqi-bg:rgba(147,51,234,0.26);--aqi-bd:rgba(192,132,252,0.58);--aqi-fg:#e9d5ff;--aqi-day-bg:#f3e8ff;--aqi-day-bd:#a855f7;--aqi-day-fg:#7e22ce;' };
-                return { label: `AQI ${n} · Severe Pollution`, short: `AQI ${n} · Severe`, vars: '--aqi-bg:rgba(153,27,27,0.34);--aqi-bd:rgba(248,113,113,0.72);--aqi-fg:#fecaca;--aqi-day-bg:#fecaca;--aqi-day-bd:#b91c1c;--aqi-day-fg:#7f1d1d;' };
+                if (n <= 50) return { num: String(n), msg: 'Good Air 😊', label: `AQI ${n} · Good Air 😊`, vars: '--aqi-bg:rgba(22,163,74,0.24);--aqi-bd:rgba(74,222,128,0.52);--aqi-fg:#86efac;--aqi-day-bg:#dcfce7;--aqi-day-bd:#22c55e;--aqi-day-fg:#15803d;' };
+                if (n <= 100) return { num: String(n), msg: 'Moderate Air 😐', label: `AQI ${n} · Moderate Air 😐`, vars: '--aqi-bg:rgba(202,138,4,0.24);--aqi-bd:rgba(250,204,21,0.55);--aqi-fg:#fde047;--aqi-day-bg:#fef9c3;--aqi-day-bd:#eab308;--aqi-day-fg:#a16207;' };
+                if (n <= 150) return { num: String(n), msg: 'Sensitive Air ⚠️', label: `AQI ${n} · Sensitive Air ⚠️`, vars: '--aqi-bg:rgba(234,88,12,0.26);--aqi-bd:rgba(251,146,60,0.62);--aqi-fg:#fdba74;--aqi-day-bg:#ffedd5;--aqi-day-bd:#f97316;--aqi-day-fg:#c2410c;' };
+                if (n <= 200) return { num: String(n), msg: 'Unhealthy Air 😷', label: `AQI ${n} · Unhealthy Air 😷`, vars: '--aqi-bg:rgba(220,38,38,0.28);--aqi-bd:rgba(248,113,113,0.65);--aqi-fg:#fca5a5;--aqi-day-bg:#fee2e2;--aqi-day-bd:#ef4444;--aqi-day-fg:#b91c1c;' };
+                if (n <= 300) return { num: String(n), msg: 'Very Poor Air 🚨', label: `AQI ${n} · Very Poor Air 🚨`, vars: '--aqi-bg:rgba(147,51,234,0.28);--aqi-bd:rgba(192,132,252,0.62);--aqi-fg:#e9d5ff;--aqi-day-bg:#f3e8ff;--aqi-day-bd:#a855f7;--aqi-day-fg:#7e22ce;' };
+                return { num: String(n), msg: 'Hazardous Air 🚨', label: `AQI ${n} · Hazardous Air 🚨`, vars: '--aqi-bg:rgba(153,27,27,0.38);--aqi-bd:rgba(248,113,113,0.75);--aqi-fg:#fecaca;--aqi-day-bg:#fecaca;--aqi-day-bd:#b91c1c;--aqi-day-fg:#7f1d1d;' };
+            };
+            const renderAqiBadgeInner = aqiMeta => `<span class="hbw-aqi-prefix"><span>AQI</span><span>${escapeDockText(aqiMeta.num)}</span><span aria-hidden="true">·</span></span><span class="hbw-aqi-msg" data-rtl-marquee><span data-rtl-track><span data-rtl-item>${escapeDockText(aqiMeta.msg)}</span></span></span>`;
+            const buildWeatherDetailMetrics = (w, info) => {
+                if (!w) return [];
+                const hour12 = themePrefs.timeFormat !== '24';
+                const cloudVal = typeof w.cloudCover === 'number' && Number.isFinite(w.cloudCover) ? `${Math.round(w.cloudCover)}%` : '';
+                const rainVal = formatRainText(w);
+                const metrics = [
+                    { key: 'cond', label: 'Condition', flip: `${info.icon} ${info.label}`, card: `${info.icon} ${info.label}` },
+                    { key: 'rain', label: 'Rain / Clouds', flip: `🌧️ ${rainVal}${cloudVal ? ` · ☁️ ${cloudVal}` : ''}`, card: `🌧️ ${rainVal}${cloudVal ? ` · ☁️ ${cloudVal}` : ''}` }
+                ];
+                if (w.humidity !== null && Number.isFinite(Number(w.humidity))) {
+                    const h = `${Math.round(Number(w.humidity))}%`;
+                    metrics.push({ key: 'hum', label: 'Humidity', flip: `💧 Humidity ${h}`, card: `💧 ${h}` });
+                }
+                if (typeof w.max === 'number' && typeof w.min === 'number') {
+                    metrics.push({ key: 'hilo', label: 'High & Low Temp', flip: `🌡️ High ${Math.round(w.max)}° · Low ${Math.round(w.min)}°`, card: `↑${Math.round(w.max)}°C · ↓${Math.round(w.min)}°C` });
+                }
+                if (typeof w.wind === 'number' && Number.isFinite(w.wind)) {
+                    const wd = `${Math.round(w.wind)} km/h`;
+                    metrics.push({ key: 'wind', label: 'Wind', flip: `💨 Wind ${wd}`, card: `💨 ${wd}` });
+                }
+                if (typeof w.pressure === 'number' && Number.isFinite(w.pressure)) {
+                    const pr = `${Math.round(w.pressure)} hPa`;
+                    metrics.push({ key: 'press', label: 'Atmospheric Pressure', flip: `🧭 Pressure ${pr}`, card: `🧭 ${pr}` });
+                }
+                const vis = formatVisibilityText(w.visKm);
+                if (vis) {
+                    metrics.push({ key: 'vis', label: 'Visibility', flip: `👁️ Visibility ${vis}`, card: `👁️ ${vis}` });
+                }
+                metrics.push({ key: 'sky', label: 'Sky & Clouds', flip: `☁️ Sky: ${info.label}${cloudVal ? ` · ${cloudVal} clouds` : ''}`, card: `☁️ ${info.label}${cloudVal ? ` (${cloudVal})` : ''}` });
+                const sr = formatSunTime(w.sunrise, hour12);
+                const ss = formatSunTime(w.sunset, hour12);
+                if (sr || ss) {
+                    const sunStr = `🌅 ${sr || '--'} · 🌇 ${ss || '--'}`;
+                    metrics.push({ key: 'sun', label: 'Sunrise & Sunset', flip: sunStr, card: sunStr });
+                }
+                if (typeof w.dewPoint === 'number' && Number.isFinite(w.dewPoint)) {
+                    const dew = `${Math.round(w.dewPoint)}°C`;
+                    metrics.push({ key: 'dew', label: 'Morning Dew', flip: `🌿 Morning Dew ${dew}`, card: `🌿 ${dew}` });
+                }
+                return metrics;
             };
 
             const getFormattedClockParts = () => {
@@ -13166,49 +13284,93 @@ function renderMonths(year) {
             };
             window.syncRtlMarquee = syncRtlMarquee;
 
-            let weatherFlipIdx = 0;
-            let weatherFlipTimer = 0;
-            const flipStepMetrics = () => {
-                const notice = document.getElementById('tracker-homework-notice');
-                const homeVisible = isHomeDockVisible();
-                if (!notice && !homeVisible) {
-                    if (weatherFlipTimer) {
-                        clearInterval(weatherFlipTimer);
-                        weatherFlipTimer = 0;
-                    }
-                    return;
+            const clearWeatherFlipSlot = el => {
+                const st = el?._wFlip;
+                if (!st) return;
+                if (st.timer) {
+                    clearTimeout(st.timer);
+                    st.timer = 0;
                 }
-                weatherFlipIdx = (weatherFlipIdx + 1) % 60;
-                document.querySelectorAll('[data-weather-flip]').forEach(el => {
-                    let items = [];
-                    try { items = JSON.parse(el.dataset.flipItems || '[]'); } catch (_) {}
-                    if (items.length < 2) return;
-                    const nextTxt = String(items[weatherFlipIdx % items.length] || '');
-                    if (!nextTxt) return;
-                    const itemEl = el.querySelector('[data-rtl-item]');
-                    if (itemEl) {
-                        if (itemEl.textContent === nextTxt) return;
-                        itemEl.textContent = nextTxt;
-                        syncRtlMarquee(el.parentElement || el);
-                    } else {
-                        if (el.textContent === nextTxt) return;
-                        el.textContent = nextTxt;
-                    }
-                });
+                if (st.track && st.onIter) {
+                    st.track.removeEventListener('animationiteration', st.onIter);
+                }
+                st.track = null;
+                st.onIter = null;
+                st.passes = 0;
             };
-            const ensureWeatherFlipTicker = () => {
-                if (!document.getElementById('tracker-homework-notice') && !isHomeDockVisible()) {
-                    if (weatherFlipTimer) {
-                        clearInterval(weatherFlipTimer);
-                        weatherFlipTimer = 0;
-                    }
+            const armWeatherFlipSlot = (el, keepMode = false) => {
+                if (!el || !el.isConnected) return;
+                let items = [];
+                try { items = JSON.parse(el.dataset.flipItems || '[]'); } catch (_) {}
+                if (items.length < 2) {
+                    clearWeatherFlipSlot(el);
+                    syncRtlMarquee(el.parentElement || el);
                     return;
                 }
-                if (!weatherFlipTimer) {
-                    weatherFlipTimer = window.setInterval(() => {
-                        if (!document.hidden) flipStepMetrics();
-                    }, 2800);
+                const st = el._wFlip || (el._wFlip = { idx: 0, timer: 0, track: null, onIter: null, passes: 0, wasScrolling: false, waitingVisible: false });
+                if (keepMode) {
+                    const prevScrolling = st.wasScrolling;
+                    syncRtlMarquee(el.parentElement || el);
+                    const nowScrolling = el.classList.contains('is-rtl-marquee');
+                    if (prevScrolling === nowScrolling && (st.timer || st.onIter)) return;
+                } else {
+                    syncRtlMarquee(el.parentElement || el);
                 }
+                clearWeatherFlipSlot(el);
+                const scrolling = el.classList.contains('is-rtl-marquee');
+                st.wasScrolling = scrolling;
+                st.waitingVisible = false;
+                const step = () => {
+                    if (!el.isConnected) {
+                        clearWeatherFlipSlot(el);
+                        return;
+                    }
+                    if (document.hidden) {
+                        st.waitingVisible = true;
+                        clearWeatherFlipSlot(el);
+                        return;
+                    }
+                    st.idx = (st.idx + 1) % items.length;
+                    const nextTxt = String(items[st.idx] || '');
+                    const itemEl = el.querySelector('[data-rtl-item]');
+                    if (itemEl) itemEl.textContent = nextTxt;
+                    else el.textContent = nextTxt;
+                    armWeatherFlipSlot(el, false);
+                };
+                const reduced = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+                if (scrolling && !reduced) {
+                    const track = el.querySelector('[data-rtl-track]');
+                    if (track) {
+                        const durMs = Math.max(2000, Math.round((parseFloat(track.style.getPropertyValue('--rtl-mq-dur')) || 6) * 1000));
+                        st.passes = 0;
+                        st.track = track;
+                        st.onIter = () => {
+                            if (!el.isConnected) {
+                                clearWeatherFlipSlot(el);
+                                return;
+                            }
+                            st.passes += 1;
+                            if (st.passes >= 2) step();
+                        };
+                        track.addEventListener('animationiteration', st.onIter);
+                        st.timer = window.setTimeout(step, durMs * 2 + 2500);
+                        return;
+                    }
+                }
+                st.timer = window.setTimeout(step, 2800);
+            };
+            const syncWeatherFlippers = (root, keepMode = false) => {
+                (root || document).querySelectorAll('[data-weather-flip]').forEach(el => armWeatherFlipSlot(el, keepMode));
+            };
+            window.syncWeatherFlippers = syncWeatherFlippers;
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) return;
+                document.querySelectorAll('[data-weather-flip]').forEach(el => {
+                    if (el._wFlip?.waitingVisible) armWeatherFlipSlot(el, false);
+                });
+            });
+            const ensureWeatherFlipTicker = () => {
+                syncWeatherFlippers(document, true);
             };
 
             const formatRainText = w => {
@@ -13283,13 +13445,12 @@ function renderMonths(year) {
                 const hiLoStr = (typeof ranchiWeather.max === 'number' && typeof ranchiWeather.min === 'number')
                     ? `↑${Math.round(ranchiWeather.max)}° ↓${Math.round(ranchiWeather.min)}°`
                     : '';
-                const flipItems = [`${info.icon} ${info.label}`];
-                if (info.feeling) flipItems.push(`${info.feelingIcon || '🌡️'} ${info.feeling}`);
-                if (ranchiWeather.humidity !== null) flipItems.push(`💧 Humidity ${Math.round(ranchiWeather.humidity)}%`);
-                if (typeof ranchiWeather.wind === 'number') flipItems.push(`💨 Wind ${Math.round(ranchiWeather.wind)} km/h`);
-                flipItems.push(`🌧️ ${formatRainText(ranchiWeather)}`);
-                const firstFlip = flipItems[weatherFlipIdx % flipItems.length] || `${info.icon} ${info.label}`;
-                return `<div class="notice-w-row"><span class="notice-w-left"><span class="notice-w-icon" aria-hidden="true">${info.icon}</span>${cityBtn}<span class="notice-w-tempcond"><b style="flex:none">${tempTxt}</b>${info.feelsText ? `<span style="flex:none" aria-hidden="true">·</span><span data-rtl-marquee><span data-rtl-track><span data-rtl-item>${escapeDockText(info.feelsText)}</span></span></span>` : ''}</span></span>${hiLoStr ? `<span class="notice-w-hilo">${hiLoStr}</span>` : ''}</div><div class="notice-clock-row"><span class="notice-aqi-badge" style="${aqiMeta.vars}"><span class="tsm-aqi-dot"></span><span>${aqiMeta.label}</span></span><div class="notice-flip-box"><span class="notice-flip-text" data-rtl-marquee data-weather-flip data-flip-items="${escapeDockText(JSON.stringify(flipItems))}"><span data-rtl-track><span data-rtl-item>${escapeDockText(firstFlip)}</span></span></span></div></div>`;
+                const detailMetrics = buildWeatherDetailMetrics(ranchiWeather, info);
+                const flipItems = detailMetrics.map(m => m.flip);
+                if (info.feeling) flipItems.splice(1, 0, `${info.feelingIcon || '🌡️'} ${info.feeling}`);
+                const firstFlip = flipItems[0] || `${info.icon} ${info.label}`;
+                const tempGroupHtml = `<span class="notice-w-tempcond"><b class="notice-temp-pill">${tempTxt}</b>${info.feelsText ? `<span class="notice-feels-pill"><span data-rtl-marquee><span data-rtl-track><span data-rtl-item>${escapeDockText(info.feelsText)}</span></span></span></span>` : ''}</span>`;
+                return `<div class="notice-w-row"><span class="notice-w-left"><span class="notice-w-icon" aria-hidden="true">${info.icon}</span>${cityBtn}${tempGroupHtml}</span>${hiLoStr ? `<span class="notice-w-hilo">${hiLoStr}</span>` : ''}</div><div class="notice-clock-row"><span class="notice-aqi-badge" style="${aqiMeta.vars}">${renderAqiBadgeInner(aqiMeta)}</span><div class="notice-flip-box"><span class="notice-flip-text" data-rtl-marquee data-weather-flip data-flip-items="${escapeDockText(JSON.stringify(flipItems))}"><span data-rtl-track><span data-rtl-item>${escapeDockText(firstFlip)}</span></span></span></div></div>`;
             };
 
             const renderHomeWeatherDock = () => {
@@ -13314,42 +13475,44 @@ function renderMonths(year) {
                 const isAdminAcc = Boolean(window.isAdmin);
                 const acctName = isAdminAcc ? 'Admin' : (window.studentName || localStorage.getItem('tracker_student_name') || '');
                 const acctTabHtml = acctName
-                    ? `<div class="hbw-acct-tab${isAdminAcc ? ' is-admin' : ''}"><i class="fa-solid ${isAdminAcc ? 'fa-user-shield' : 'fa-user'}" aria-hidden="true"></i><span class="hbw-acct-name" data-marquee-wrap><span data-marquee-track>${escapeDockText(acctName)}</span></span><button type="button" class="hbw-logout-btn${isAdminAcc ? ' is-admin' : ''}" data-dock-logout aria-label="Logout ${escapeDockText(acctName)}" title="Logout (${escapeDockText(acctName)})"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i></button></div>`
+                    ? `<div class="hbw-acct-tab${isAdminAcc ? ' is-admin' : ''}"><i class="fa-solid ${isAdminAcc ? 'fa-user-shield' : 'fa-user'}" aria-hidden="true"></i><span class="hbw-acct-name" data-rtl-marquee><span data-rtl-track><span data-rtl-item>${escapeDockText(acctName)}</span></span></span><button type="button" class="hbw-logout-btn${isAdminAcc ? ' is-admin' : ''}" data-dock-logout aria-label="Logout ${escapeDockText(acctName)}" title="Logout (${escapeDockText(acctName)})"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i></button></div>`
                     : '';
+                const clockTabHtml = `<div class="hbw-clock-tab"><span class="hbw-time" data-home-clock-time>${timeText}</span><span class="hbw-date" data-home-clock-date>${dateText}</span></div>`;
+                const tabsRowHtml = `<div class="hbw-tabs-row">${acctTabHtml}${clockTabHtml}</div>`;
                 const hasState = Boolean(loc.state && loc.state.toLowerCase() !== loc.name.toLowerCase());
                 const hasCountry = Boolean(loc.country && loc.country.toLowerCase() !== loc.name.toLowerCase() && (!hasState || loc.country.toLowerCase() !== loc.state.toLowerCase()));
                 const cityChipHtml = `<button type="button" class="hbw-city-btn" data-open-location-picker aria-label="Change city (${escapeDockText(loc.name)})"><span data-loc-pin>📍&nbsp;</span><span data-loc-city>${escapeDockText(loc.name)}</span>${hasState ? `<span data-loc-state style="display:none">,&nbsp;${escapeDockText(loc.state)}</span>` : ''}${hasCountry ? `<span data-loc-country style="display:none">,&nbsp;${escapeDockText(loc.country)}</span>` : ''}<span data-loc-caret>&nbsp;▾</span></button>`;
 
-                let weatherRowHtml;
+                let tempRightHtml;
+                let aqiBadgeHtml;
+                let flipBoxHtml;
+                let feelBadgeHtml;
                 if (!ranchiWeather) {
-                    weatherRowHtml = `<span class="hbw-temp-focus"><span class="hbw-weather-icon" aria-hidden="true">🌦️</span><b class="hbw-temp">--°C</b></span><div class="hbw-flip-box"><span class="hbw-flip-text">${navigator.onLine ? 'Loading weather…' : 'Offline'}</span></div><span class="hbw-aqi-badge" style="--aqi-bg:rgba(148,163,184,0.18);--aqi-bd:rgba(148,163,184,0.35);--aqi-fg:#cbd5e1;--aqi-day-bg:#e2e8f0;--aqi-day-bd:#94a3b8;--aqi-day-fg:#334155;"><span class="tsm-aqi-dot"></span><span>AQI · --</span></span>`;
+                    tempRightHtml = `<div class="hbw-temp-right"><span class="hbw-temp-focus"><span class="hbw-weather-icon" aria-hidden="true">🌦️</span><b class="hbw-temp">--°C</b></span><span class="hbw-feels-chip">Feels --°C</span></div>`;
+                    aqiBadgeHtml = `<span class="hbw-aqi-badge" style="--aqi-bg:rgba(148,163,184,0.18);--aqi-bd:rgba(148,163,184,0.35);--aqi-fg:#cbd5e1;--aqi-day-bg:#e2e8f0;--aqi-day-bd:#94a3b8;--aqi-day-fg:#334155;"><span class="hbw-aqi-prefix"><span>AQI</span><span>--</span></span></span>`;
+                    flipBoxHtml = `<div class="hbw-flip-box"><span class="hbw-flip-text">${navigator.onLine ? 'Loading weather…' : 'Offline'}</span></div>`;
+                    feelBadgeHtml = `<span class="hbw-feel-badge"><span class="hbw-feel-badge-text">🌡️ --</span></span>`;
                 } else {
                     const info = describeWeatherAndFeeling(ranchiWeather);
                     const aqiMeta = classifyRanchiAqi(ranchiWeather.aqi);
-                    const flipItems = [`${info.icon} ${info.label}`];
-                    if (info.feelsText) flipItems.push(`🌡️ ${info.feelsText}`);
-                    if (info.feeling) flipItems.push(`${info.feelingIcon || '🌡️'} ${info.feeling}`);
-                    if (typeof ranchiWeather.max === 'number' && typeof ranchiWeather.min === 'number') {
-                        flipItems.push(`🌡️ High ${Math.round(ranchiWeather.max)}° · Low ${Math.round(ranchiWeather.min)}°`);
-                    }
-                    if (ranchiWeather.humidity !== null) {
-                        flipItems.push(`💧 Humidity ${Math.round(ranchiWeather.humidity)}%`);
-                    }
-                    flipItems.push(`🌧️ ${formatRainText(ranchiWeather)}`);
-                    if (typeof ranchiWeather.wind === 'number') {
-                        flipItems.push(`💨 Wind ${Math.round(ranchiWeather.wind)} km/h`);
-                    }
-                    const firstFlip = flipItems[weatherFlipIdx % flipItems.length] || `${info.icon} ${info.label}`;
-                    weatherRowHtml = `<span class="hbw-temp-focus"><span class="hbw-weather-icon" aria-hidden="true">${info.icon}</span><b class="hbw-temp">${Math.round(ranchiWeather.temp)}°C</b></span><div class="hbw-flip-box"><span class="hbw-flip-text" data-rtl-marquee data-weather-flip data-flip-items="${escapeDockText(JSON.stringify(flipItems))}"><span data-rtl-track><span data-rtl-item>${escapeDockText(firstFlip)}</span></span></span></div><span class="hbw-aqi-badge" style="${aqiMeta.vars}"><span class="tsm-aqi-dot"></span><span>${aqiMeta.short}</span></span>`;
+                    const detailMetrics = buildWeatherDetailMetrics(ranchiWeather, info);
+                    const flipItems = detailMetrics.map(m => m.flip);
+                    const firstFlip = flipItems[0] || `${info.icon} ${info.label}`;
+                    const feelBadgeTxt = info.feeling ? `${info.feelingIcon || '🌡️'} ${info.feeling}` : '🌡️ --';
+                    tempRightHtml = `<div class="hbw-temp-right"><span class="hbw-temp-focus"><span class="hbw-weather-icon" aria-hidden="true">${info.icon}</span><b class="hbw-temp">${Math.round(ranchiWeather.temp)}°C</b></span><span class="hbw-feels-chip">${escapeDockText(info.feelsText || 'Feels --°C')}</span></div>`;
+                    aqiBadgeHtml = `<span class="hbw-aqi-badge" style="${aqiMeta.vars}">${renderAqiBadgeInner(aqiMeta)}</span>`;
+                    flipBoxHtml = `<div class="hbw-flip-box"><span class="hbw-flip-text" data-rtl-marquee data-weather-flip data-flip-items="${escapeDockText(JSON.stringify(flipItems))}"><span data-rtl-track><span data-rtl-item>${escapeDockText(firstFlip)}</span></span></span></div>`;
+                    feelBadgeHtml = `<span class="hbw-feel-badge"><span class="hbw-feel-badge-text" data-rtl-marquee><span data-rtl-track><span data-rtl-item>${escapeDockText(feelBadgeTxt)}</span></span></span></span>`;
                 }
 
-                dock.innerHTML = `${acctTabHtml}<div class="hbw-card${acctTabHtml ? '' : ' no-tab'}"><div class="hbw-row-top">${cityChipHtml}<div class="hbw-clock-wrap"><span class="hbw-time" data-home-clock-time>${timeText}</span><span class="hbw-date" data-home-clock-date>${dateText}</span></div></div><div class="hbw-row-weather">${weatherRowHtml}</div></div>`;
+                dock.innerHTML = `${tabsRowHtml}<div class="hbw-card${acctTabHtml ? '' : ' no-left-tab'}"><div class="hbw-row-top">${cityChipHtml}<div class="hbw-thermal-top">${tempRightHtml}</div></div><div class="hbw-row-weather">${aqiBadgeHtml}${flipBoxHtml}<div class="hbw-thermal-bottom">${feelBadgeHtml}</div></div></div>`;
                 if (isHomeDockVisible()) {
                     ensureLiveClockTicker();
                     requestAnimationFrame(() => {
                         syncOverflowMarquee(dock);
                         syncRtlMarquee(dock);
                         syncAdaptiveDockLocation(dock);
+                        syncWeatherFlippers(dock, false);
                     });
                 }
                 if (!dock._locResizeObs && typeof ResizeObserver === 'function') {
@@ -13357,7 +13520,10 @@ function renderMonths(year) {
                         if (!dock._locRaf) {
                             dock._locRaf = requestAnimationFrame(() => {
                                 dock._locRaf = 0;
+                                syncOverflowMarquee(dock);
+                                syncRtlMarquee(dock);
                                 syncAdaptiveDockLocation(dock);
+                                syncWeatherFlippers(dock, true);
                             });
                         }
                     });
@@ -13369,13 +13535,16 @@ function renderMonths(year) {
                 if (!dock || !dock.offsetParent) return;
                 const row = dock.querySelector('.hbw-row-top');
                 const btn = dock.querySelector('.hbw-city-btn');
-                const clock = dock.querySelector('.hbw-clock-wrap');
+                const thermalTop = dock.querySelector('.hbw-thermal-top');
+                const thermalBottom = dock.querySelector('.hbw-thermal-bottom');
                 const stateEl = btn?.querySelector('[data-loc-state]');
                 const countryEl = btn?.querySelector('[data-loc-country]');
-                if (!row || !btn || !clock) return;
-                const rowW = Math.floor(row.clientWidth);
-                const clockW = Math.ceil(clock.getBoundingClientRect().width);
-                const availW = Math.floor(rowW - clockW - 8);
+                if (!row || !btn) return;
+                const topRightW = thermalTop ? Math.ceil(thermalTop.getBoundingClientRect().width) : 0;
+                if (thermalBottom && topRightW > 0) {
+                    thermalBottom.style.maxWidth = `${Math.max(58, topRightW)}px`;
+                }
+                const availW = Math.floor(row.clientWidth - topRightW - (topRightW > 0 ? 8 : 2));
                 if (availW <= 40) return;
 
                 btn.style.maxWidth = 'none';
@@ -13396,7 +13565,10 @@ function renderMonths(year) {
             const refreshWeatherDisplays = () => {
                 document.querySelectorAll('[data-ranchi-weather-strip]').forEach(strip => {
                     strip.innerHTML = window.getRanchiWeatherStripHtml();
-                    requestAnimationFrame(() => syncRtlMarquee(strip));
+                    requestAnimationFrame(() => {
+                        syncRtlMarquee(strip);
+                        syncWeatherFlippers(strip, false);
+                    });
                 });
                 const menu = document.getElementById('theme-switcher-menu');
                 if (menu) updateMenuWeatherCard(menu);
@@ -13407,7 +13579,7 @@ function renderMonths(year) {
                 if (weatherFetchBusy) return;
                 const loc = getActiveLoc();
                 const locKey = getLocationKey(loc);
-                if (!force && ranchiWeather && ranchiWeather.locationKey === locKey && 'rainChance' in ranchiWeather && typeof ranchiWeather.feels === 'number' && typeof ranchiWeather.aqi === 'number' && Date.now() - lastWeatherFetchAt < 5 * 60 * 1000) {
+                if (!force && ranchiWeather && ranchiWeather.version === 2 && ranchiWeather.locationKey === locKey && 'rainChance' in ranchiWeather && 'pressure' in ranchiWeather && typeof ranchiWeather.feels === 'number' && typeof ranchiWeather.aqi === 'number' && Date.now() - lastWeatherFetchAt < 4 * 60 * 1000) {
                     refreshWeatherDisplays();
                     return;
                 }
@@ -13417,13 +13589,17 @@ function renderMonths(year) {
                 }
                 weatherFetchBusy = true;
                 const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+                const wttrCtrl = typeof AbortController === 'function' ? new AbortController() : null;
                 const timer = ctrl ? window.setTimeout(() => ctrl.abort(), 6500) : 0;
+                const wttrTimer = wttrCtrl ? window.setTimeout(() => wttrCtrl.abort(), 3500) : 0;
                 try {
-                    const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,is_day&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto`;
+                    const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,surface_pressure,cloud_cover,visibility,dew_point_2m,is_day&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&timezone=auto`;
                     const aqiUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${loc.lat}&longitude=${loc.lon}&current=us_aqi,european_aqi,pm2_5&timezone=auto`;
-                    const [weatherRes, aqiRes] = await Promise.allSettled([
+                    const wttrUrl = `https://wttr.in/${loc.lat.toFixed(4)},${loc.lon.toFixed(4)}?format=j1`;
+                    const [weatherRes, aqiRes, wttrRes] = await Promise.allSettled([
                         fetch(weatherUrl, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined }),
-                        fetch(aqiUrl, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+                        fetch(aqiUrl, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined }),
+                        fetch(wttrUrl, { cache: 'no-store', signal: wttrCtrl ? wttrCtrl.signal : undefined })
                     ]);
                     if (weatherRes.status !== 'fulfilled' || !weatherRes.value.ok) throw new Error('Weather unavailable');
                     const data = await weatherRes.value.json();
@@ -13431,13 +13607,25 @@ function renderMonths(year) {
                     if (aqiRes.status === 'fulfilled' && aqiRes.value.ok) {
                         try { aqiData = await aqiRes.value.json(); } catch (_) {}
                     }
+                    let wttrData = null;
+                    if (wttrRes.status === 'fulfilled' && wttrRes.value.ok) {
+                        try { wttrData = await wttrRes.value.json(); } catch (_) {}
+                    }
                     const cur = data?.current || {};
                     const aqiCur = aqiData?.current || {};
+                    const wttrCur = wttrData?.current_condition?.[0] || null;
+                    const wttrAstro = wttrData?.weather?.[0]?.astronomy?.[0] || null;
+                    const sourceDesc = wttrCur?.weatherDesc?.[0]?.value ? String(wttrCur.weatherDesc[0].value).trim() : '';
                     const resolvedAqi = typeof aqiCur.us_aqi === 'number'
                         ? aqiCur.us_aqi
                         : (typeof aqiCur.european_aqi === 'number' ? aqiCur.european_aqi : (ranchiWeather?.locationKey === locKey ? (ranchiWeather?.aqi ?? null) : null));
+                    const wttrPress = Number(wttrCur?.pressure);
+                    const wttrCloud = Number(wttrCur?.cloudcover);
+                    const wttrVis = Number(wttrCur?.visibility);
+                    const wttrDew = Number(wttrData?.weather?.[0]?.hourly?.[0]?.DewPointC);
                     if (typeof cur.temperature_2m === 'number') {
                         ranchiWeather = {
+                            version: 2,
                             locationKey: locKey,
                             temp: cur.temperature_2m,
                             feels: typeof cur.apparent_temperature === 'number' ? cur.apparent_temperature : cur.temperature_2m,
@@ -13447,6 +13635,13 @@ function renderMonths(year) {
                             rainChance: Array.isArray(data?.daily?.precipitation_probability_max) ? data.daily.precipitation_probability_max[0] : null,
                             code: cur.weather_code ?? 0,
                             isDay: cur.is_day !== 0,
+                            sourceDesc,
+                            pressure: typeof cur.surface_pressure === 'number' ? cur.surface_pressure : (Number.isFinite(wttrPress) ? wttrPress : null),
+                            cloudCover: typeof cur.cloud_cover === 'number' ? cur.cloud_cover : (Number.isFinite(wttrCloud) ? wttrCloud : null),
+                            visKm: typeof cur.visibility === 'number' ? cur.visibility / 1000 : (Number.isFinite(wttrVis) ? wttrVis : null),
+                            dewPoint: typeof cur.dew_point_2m === 'number' ? cur.dew_point_2m : (Number.isFinite(wttrDew) ? wttrDew : null),
+                            sunrise: (Array.isArray(data?.daily?.sunrise) ? data.daily.sunrise[0] : '') || wttrAstro?.sunrise || '',
+                            sunset: (Array.isArray(data?.daily?.sunset) ? data.daily.sunset[0] : '') || wttrAstro?.sunset || '',
                             max: Array.isArray(data?.daily?.temperature_2m_max) ? data.daily.temperature_2m_max[0] : null,
                             min: Array.isArray(data?.daily?.temperature_2m_min) ? data.daily.temperature_2m_min[0] : null,
                             aqi: resolvedAqi,
@@ -13460,6 +13655,7 @@ function renderMonths(year) {
                     // Preserve cached weather cleanly on slow/offline networks
                 } finally {
                     if (timer) clearTimeout(timer);
+                    if (wttrTimer) clearTimeout(wttrTimer);
                     weatherFetchBusy = false;
                     refreshWeatherDisplays();
                 }
@@ -13504,15 +13700,16 @@ function renderMonths(year) {
                 }
                 const info = describeWeatherAndFeeling(ranchiWeather);
                 const aqiMeta = classifyRanchiAqi(ranchiWeather.aqi);
-                const chips = [`<span class="tsm-w-chip">${info.icon} ${escapeDockText(info.label)}</span>`];
-                if (info.feeling) chips.push(`<span class="tsm-w-chip">${info.feelingIcon || '🌡️'} ${escapeDockText(info.feeling)}</span>`);
-                if (ranchiWeather.humidity !== null) chips.push(`<span class="tsm-w-chip">💧 Humidity ${Math.round(ranchiWeather.humidity)}%</span>`);
-                if (typeof ranchiWeather.max === 'number' && typeof ranchiWeather.min === 'number') {
-                    chips.push(`<span class="tsm-w-chip">↕️ ↑${Math.round(ranchiWeather.max)}° ↓${Math.round(ranchiWeather.min)}°</span>`);
+                const details = buildWeatherDetailMetrics(ranchiWeather, info);
+                const cardsHtml = [];
+                if (info.feeling) {
+                    cardsHtml.push(`<div class="tsm-w-item"><span class="tsm-w-item-label">Feeling</span><span class="tsm-w-item-val">${info.feelingIcon || '🌡️'} ${escapeDockText(info.feeling)}</span></div>`);
                 }
-                chips.push(`<span class="tsm-w-chip">🌧️ ${escapeDockText(formatRainText(ranchiWeather))}</span>`);
-                if (typeof ranchiWeather.wind === 'number') chips.push(`<span class="tsm-w-chip">💨 Wind ${Math.round(ranchiWeather.wind)} km/h</span>`);
-                box.innerHTML = `<div class="tsm-w-top"><div class="tsm-w-anim"><span class="tsm-w-glyph">${info.icon}</span></div><div class="tsm-w-meta">${locBtnHtml}<div class="tsm-w-temp"><span style="flex:none">${Math.round(ranchiWeather.temp)}°C</span>${info.feelsText ? `<span style="flex:none" aria-hidden="true">·</span><span data-rtl-marquee><span data-rtl-track><span data-rtl-item>${escapeDockText(info.feelsText)}</span></span></span>` : ''}</div></div><button type="button" data-tsm-weather-refresh class="tsm-w-refresh" aria-label="Refresh weather"><i class="fa-solid fa-rotate-right"></i></button></div><div class="tsm-w-chips">${chips.join('')}</div><span class="tsm-aqi-pill" style="${aqiMeta.vars}"><span class="tsm-aqi-dot"></span><span>${aqiMeta.label}</span></span>`;
+                details.forEach(item => {
+                    cardsHtml.push(`<div class="tsm-w-item"><span class="tsm-w-item-label">${escapeDockText(item.label)}</span><span class="tsm-w-item-val">${escapeDockText(item.card)}</span></div>`);
+                });
+                const pm25Txt = typeof ranchiWeather.pm25 === 'number' && Number.isFinite(ranchiWeather.pm25) ? ` · PM2.5 ${ranchiWeather.pm25.toFixed(1)} µg/m³` : '';
+                box.innerHTML = `<div class="tsm-w-top"><div class="tsm-w-anim"><span class="tsm-w-glyph">${info.icon}</span></div><div class="tsm-w-meta">${locBtnHtml}<div class="tsm-w-temp"><span class="tsm-temp-group"><span class="tsm-temp-pill">${Math.round(ranchiWeather.temp)}°C</span>${info.feelsText ? `<span class="tsm-feels-pill"><span data-rtl-marquee><span data-rtl-track><span data-rtl-item>${escapeDockText(info.feelsText)}</span></span></span></span>` : ''}</span></div></div><button type="button" data-tsm-weather-refresh class="tsm-w-refresh" aria-label="Refresh weather"><i class="fa-solid fa-rotate-right"></i></button></div><div class="tsm-w-grid">${cardsHtml.join('')}</div><span class="tsm-aqi-pill" style="${aqiMeta.vars}"><span>${aqiMeta.label}${escapeDockText(pm25Txt)}</span></span>`;
                 requestAnimationFrame(() => syncRtlMarquee(box));
             };
 
@@ -13793,6 +13990,7 @@ function renderMonths(year) {
                             btn.classList.toggle('is-active', btn.dataset.tsmTimefmt === themePrefs.timeFormat);
                         });
                         updateAllLiveClocks();
+                        refreshWeatherDisplays();
                         return;
                     }
                     const autoBtn = event.target.closest('[data-tsm-auto-toggle]');
