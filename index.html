@@ -681,7 +681,9 @@
         .chapter-info-delay-toggle:focus-visible { outline:2px solid #f8fafc; outline-offset:2px; }
         .chapter-info-delay-list { max-height:230px; max-height:min(230px,34vh); max-height:min(230px,34dvh); overflow-y:auto; margin-top:6px; padding-bottom:0; display:flex; flex-direction:column; gap:7px; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
         .chapter-info-delay-list.hidden { display:none !important; }
+        .chapter-info-body { width:100%; }
         .chapter-info-summary { margin-top:8px; padding-top:8px; border-top:1px solid #364355; }
+        html.day-theme-active .chapter-info-summary { border-top-color:#cbd5e1 !important; }
         .delay-history-card { width:100%; display:flex; flex-direction:column; gap:7px; border:1px solid #526174 !important; border-radius:12px !important; padding:10px !important; color:#f1f5f9; background:#0d1016 !important; }
         .delay-history-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; width:100%; }
         .delay-history-lead { display:flex; align-items:center; gap:8px; min-width:0; flex:1 1 130px; padding-left:2px; }
@@ -1965,6 +1967,44 @@
         box-sizing:border-box !important;
         overflow-x:hidden !important;
     }
+    #chapter-info-popup.is-summary-docked {
+        padding-bottom:max(10px,env(safe-area-inset-bottom)) !important;
+    }
+    #chapter-info-popup.is-summary-docked > .chapter-info-card {
+        display:flex !important;
+        flex-direction:column !important;
+        overflow:hidden !important;
+        padding:14px 14px 0 !important;
+    }
+    #chapter-info-popup.is-summary-docked .chapter-info-body {
+        flex:1 1 auto !important;
+        min-height:0 !important;
+        overflow-y:auto !important;
+        overflow-x:hidden !important;
+        padding-bottom:10px !important;
+        overscroll-behavior:contain;
+        -webkit-overflow-scrolling:touch;
+    }
+    #chapter-info-popup.is-summary-docked .chapter-info-summary {
+        flex:0 0 auto !important;
+        margin-top:0 !important;
+        padding:7px 0 10px 70px !important;
+        border-top:1px solid #364355;
+        box-sizing:border-box !important;
+    }
+    #chapter-info-popup.is-summary-docked.has-jump-top .chapter-info-summary {
+        padding-right:48px !important;
+    }
+    #chapter-info-popup.is-summary-docked .chapter-info-summary > div:first-child {
+        margin-bottom:3px !important;
+        font-size:9px !important;
+        line-height:1.15 !important;
+    }
+    #chapter-info-popup.is-summary-docked .chapter-info-summary a {
+        min-width:0;
+        padding:0 6px;
+        white-space:nowrap;
+    }
     #chapter-info-popup .chapter-info-meta,
     #chapter-info-popup h2,
     #date-detail-popup #popup-content * { min-width:0; overflow-wrap:anywhere; word-break:break-word; }
@@ -1988,7 +2028,7 @@
     /* Background scroll/interaction isolation, opaque full-screen overlays, and zero theme-toggle repaint jitter */
     html.ui-modal-open, body.ui-modal-open { overflow:hidden !important; overscroll-behavior:none !important; }
     .ui-bg-locked { pointer-events:none !important; touch-action:none !important; -webkit-user-select:none !important; user-select:none !important; }#popup-overlay,#subject-overview-popup,#chapter-info-popup,#summary-read-modal,#history-menu-popup,#student-events-modal,#student-history-modal,#tracker-homework-notice,#download-modal,#homework-youtube-player-modal,#hw-media-fullview,#name-prompt-modal{ touch-action:none; overscroll-behavior:contain; }
-    #popup-content, .content-pane-scroll, #tracker-homework-notice .notice-list, #chapter-info-card, .chapter-info-delay-list, #student-history-modal > div > div:last-child, [data-events-content], #analytics-dashboard, .download-popup-card, #pdf-render-container { touch-action:pan-y; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+    #popup-content, .content-pane-scroll, #tracker-homework-notice .notice-list, #chapter-info-card, .chapter-info-body, .chapter-info-delay-list, #student-history-modal > div > div:last-child, [data-events-content], #analytics-dashboard, .download-popup-card, #pdf-render-container { touch-action:pan-y; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
     #promotion-lock-screen.pointer-events-none, #analytics-dashboard.pointer-events-none { visibility:hidden !important; }
     html:not(.day-theme-active) #promotion-lock-screen, html:not(.day-theme-active) #analytics-dashboard, html:not(.day-theme-active) #gdocs-modal, html:not(.day-theme-active) #pdf-native-modal, html:not(.day-theme-active) #name-prompt-modal, html:not(.day-theme-active) #hw-media-fullview { background-color:#070b12 !important; }
     #promotion-lock-screen, #analytics-dashboard, #gdocs-modal, #name-prompt-modal, #history-menu-popup, #hw-yt-variant-picker, #homework-youtube-player-modal, #welcome-toast, #subject-overview-popup * { -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
@@ -2000,7 +2040,7 @@
         .theme-switch *::after { -webkit-transition-duration:.01ms !important; transition-duration:.01ms !important; }
     }
 </style>
-<script defer src="./shared-jump-top.js?v=20261216-scroll-v10"></script>
+<script defer src="./shared-jump-top.js?v=20261216-scroll-v11"></script>
 </head>
 <body class="antialiased min-h-screen pb-0 relative app-screen-home">
     
@@ -10635,7 +10675,11 @@ function renderMonths(year) {
                 const chevron = button.querySelector('[data-delay-chevron]');
                 if (chevron) chevron.className = 'fa-solid ' + (isHidden ? 'fa-chevron-down' : 'fa-chevron-up') + ' text-[9px]';
                 const infoCard = document.getElementById('chapter-info-card');
-                if (isHidden && infoCard) infoCard.scrollTop = 0;
+                const infoBody = infoCard?.querySelector('.chapter-info-body');
+                if (isHidden) {
+                    if (infoCard) infoCard.scrollTop = 0;
+                    if (infoBody) infoBody.scrollTop = 0;
+                }
                 document.getElementById('chapter-info-popup')?.dispatchEvent(new Event('chapter-info-delay-list-toggle'));
                 window.syncDelayAbsentFlipTicker?.();
             };
@@ -10688,23 +10732,25 @@ function renderMonths(year) {
 
                 const modalHtml = '<div id="chapter-info-popup" role="dialog" aria-modal="true" aria-labelledby="chapter-info-title" onclick="if(event.target===this)window.closeChapterInfoPopup()">' +
                     '<section id="chapter-info-card" class="chapter-info-card" style="--chapter-accent:' + accent + '">' +
-                        '<header class="flex items-center justify-between gap-3">' +
-                            '<div class="flex min-w-0 flex-wrap items-center gap-1.5"><span class="inline-flex min-h-[26px] items-center rounded-md border px-2 text-[10px] font-black uppercase tracking-wide" style="border-color:' + accent + ';color:' + accent + '">' + escapeText(displaySubject) + '</span>' + topicTags + pageHtml + '</div>' +
-                            '<button type="button" onclick="window.closeChapterInfoPopup()" aria-label="Close chapter details" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-lg font-bold" style="border-color:' + accent + ';color:' + accent + '">×</button>' +
-                        '</header>' +
-                        '<div class="mt-3 border-b border-gray-700 pb-3">' +
-                            '<span class="text-[10px] font-black tracking-wider" style="color:' + accent + '">' + chapterNumber + '</span>' +
-                            '<h2 id="chapter-info-title" class="mt-1 text-[20px] font-black leading-tight tracking-tight text-white">' + chapterTitle + '</h2>' +
+                        '<div class="chapter-info-body">' +
+                            '<header class="flex items-center justify-between gap-3">' +
+                                '<div class="flex min-w-0 flex-wrap items-center gap-1.5"><span class="inline-flex min-h-[26px] items-center rounded-md border px-2 text-[10px] font-black uppercase tracking-wide" style="border-color:' + accent + ';color:' + accent + '">' + escapeText(displaySubject) + '</span>' + topicTags + pageHtml + '</div>' +
+                                '<button type="button" onclick="window.closeChapterInfoPopup()" aria-label="Close chapter details" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-lg font-bold" style="border-color:' + accent + ';color:' + accent + '">×</button>' +
+                            '</header>' +
+                            '<div class="mt-3 border-b border-gray-700 pb-3">' +
+                                '<span class="text-[10px] font-black tracking-wider" style="color:' + accent + '">' + chapterNumber + '</span>' +
+                                '<h2 id="chapter-info-title" class="mt-1 text-[20px] font-black leading-tight tracking-tight text-white">' + chapterTitle + '</h2>' +
+                            '</div>' +
+                            '<div class="mt-3 grid grid-cols-2 gap-2">' +
+                                '<div class="chapter-info-meta"><span class="chapter-info-label"><i class="fa-solid fa-play" style="color:' + accent + '" aria-hidden="true"></i><span>Started on</span></span><strong class="mt-1 block text-[13px] leading-snug" style="color:' + accent + '">' + formatDate(start) + '</strong></div>' +
+                                '<div class="chapter-info-meta" style="border-color:' + accent + '"><span class="chapter-info-label"><i class="fa-solid ' + (finish ? 'fa-flag-checkered' : 'fa-circle-notch') + '" style="color:' + accent + '" aria-hidden="true"></i><span>' + finishStatus + '</span></span><strong class="mt-1 block text-[13px] leading-snug" style="color:' + accent + '">' + finishValue + '</strong></div>' +
+                            '</div>' +
+                            '<div class="mt-2 grid grid-cols-2 gap-2">' +
+                                '<div class="chapter-info-meta"><span class="block text-[9px] font-black uppercase tracking-wide text-gray-400">Total delay</span><strong class="mt-1 block text-[13px] font-black text-white">' + totalDelayDays + ' ' + (totalDelayDays === 1 ? 'day' : 'days') + '</strong></div>' +
+                                '<div class="chapter-info-meta"><span class="block text-[9px] font-black uppercase tracking-wide text-gray-400">Chapter ran for</span><strong class="mt-1 block text-[13px] font-black text-white">' + durationDays + ' ' + (durationDays === 1 ? 'day' : 'days') + '</strong></div>' +
+                            '</div>' +
+                            '<div class="mt-2">' + delaysPanel + '</div>' +
                         '</div>' +
-                        '<div class="mt-3 grid grid-cols-2 gap-2">' +
-                            '<div class="chapter-info-meta"><span class="chapter-info-label"><i class="fa-solid fa-play" style="color:' + accent + '" aria-hidden="true"></i><span>Started on</span></span><strong class="mt-1 block text-[13px] leading-snug" style="color:' + accent + '">' + formatDate(start) + '</strong></div>' +
-                            '<div class="chapter-info-meta" style="border-color:' + accent + '"><span class="chapter-info-label"><i class="fa-solid ' + (finish ? 'fa-flag-checkered' : 'fa-circle-notch') + '" style="color:' + accent + '" aria-hidden="true"></i><span>' + finishStatus + '</span></span><strong class="mt-1 block text-[13px] leading-snug" style="color:' + accent + '">' + finishValue + '</strong></div>' +
-                        '</div>' +
-                        '<div class="mt-2 grid grid-cols-2 gap-2">' +
-                            '<div class="chapter-info-meta"><span class="block text-[9px] font-black uppercase tracking-wide text-gray-400">Total delay</span><strong class="mt-1 block text-[13px] font-black text-white">' + totalDelayDays + ' ' + (totalDelayDays === 1 ? 'day' : 'days') + '</strong></div>' +
-                            '<div class="chapter-info-meta"><span class="block text-[9px] font-black uppercase tracking-wide text-gray-400">Chapter ran for</span><strong class="mt-1 block text-[13px] font-black text-white">' + durationDays + ' ' + (durationDays === 1 ? 'day' : 'days') + '</strong></div>' +
-                        '</div>' +
-                        '<div class="mt-2">' + delaysPanel + '</div>' +
                         summaryHtml +
                         '</section>' +
                         '' +
@@ -10712,54 +10758,140 @@ function renderMonths(year) {
                 document.body.insertAdjacentHTML('beforeend', modalHtml);
                 const chapterInfoPopup = document.getElementById('chapter-info-popup');
                 const chapterInfoCard = document.getElementById('chapter-info-card');
+                const chapterInfoBody = chapterInfoCard?.querySelector('.chapter-info-body');
+                const chapterInfoSummary = chapterInfoCard?.querySelector('.chapter-info-summary');
+                const chapterInfoSummaryButtons = chapterInfoSummary?.children?.[1] || chapterInfoSummary;
                 const chapterThemeSwitch = window.mountPopupThemeSwitch?.(chapterInfoPopup, 'night-mode-checkbox-chapter-info');
                 window.SceneActivity?.refresh?.();
                 let activeChapterInfoScroll = chapterInfoCard;
                 const chapterInfoDelayList = chapterInfoCard?.querySelector('#chapter-info-delay-list');
                 const isChapterScrollerUsable = el => Boolean(el && el.isConnected && !el.closest('.hidden') && el.scrollHeight > el.clientHeight + 1);
+                const UNDOCKED_THEME_SWITCH_CSS = '--toggle-size:12px;position:fixed;left:max(12px,env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));z-index:2147483001;display:flex;width:68px;height:40px;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;';
+                const syncChapterThemeSwitchPosition = () => {
+                    if (!chapterThemeSwitch || !chapterInfoPopup?.isConnected) return;
+                    if (!chapterInfoPopup.classList.contains('is-summary-docked') || !chapterInfoSummary) {
+                        chapterThemeSwitch.style.cssText = UNDOCKED_THEME_SWITCH_CSS;
+                        return;
+                    }
+                    const cardRect = chapterInfoCard.getBoundingClientRect();
+                    const rowRect = (chapterInfoSummaryButtons || chapterInfoSummary).getBoundingClientRect();
+                    if (cardRect.width <= 0 || rowRect.height <= 0) return;
+                    const switchHeight = 38;
+                    const leftPx = Math.max(8, Math.round(cardRect.left + 12));
+                    const bottomPx = Math.max(8, Math.round(window.innerHeight - rowRect.top - rowRect.height / 2 - switchHeight / 2));
+                    chapterThemeSwitch.style.cssText = '--toggle-size:11px;position:fixed;left:' + leftPx + 'px;bottom:' + bottomPx + 'px;z-index:2147483001;display:flex;width:62px;height:' + switchHeight + 'px;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;';
+                };
+                const syncChapterInfoDock = () => {
+                    if (!chapterInfoPopup?.isConnected || !chapterInfoCard) return;
+                    if (!chapterInfoSummary) {
+                        chapterInfoPopup.classList.remove('is-summary-docked', 'has-jump-top');
+                        syncChapterThemeSwitchPosition();
+                        return;
+                    }
+                    const prevBodyScroll = chapterInfoBody ? chapterInfoBody.scrollTop : 0;
+                    const prevCardScroll = chapterInfoCard.scrollTop || 0;
+                    const prevListScroll = chapterInfoDelayList && !chapterInfoDelayList.classList.contains('hidden')
+                        ? chapterInfoDelayList.scrollTop
+                        : null;
+                    chapterInfoPopup.classList.remove('is-summary-docked');
+                    const cardRect = chapterInfoCard.getBoundingClientRect();
+                    const summaryRect = chapterInfoSummary.getBoundingClientRect();
+                    const cardClientBottom = cardRect.top + chapterInfoCard.clientTop + chapterInfoCard.clientHeight;
+                    const fitsUndocked = chapterInfoCard.scrollHeight <= chapterInfoCard.clientHeight + 2
+                        && summaryRect.bottom <= cardClientBottom - 1;
+                    const shouldDock = !fitsUndocked;
+                    chapterInfoPopup.classList.toggle('is-summary-docked', shouldDock);
+                    if (prevListScroll !== null && chapterInfoDelayList) {
+                        chapterInfoDelayList.scrollTop = prevListScroll;
+                    }
+                    if (shouldDock) {
+                        chapterInfoCard.scrollTop = 0;
+                        if (chapterInfoBody) chapterInfoBody.scrollTop = prevBodyScroll || prevCardScroll || 0;
+                    } else {
+                        if (chapterInfoBody) chapterInfoBody.scrollTop = 0;
+                        chapterInfoCard.scrollTop = prevCardScroll || prevBodyScroll || 0;
+                    }
+                    syncChapterThemeSwitchPosition();
+                };
                 const getChapterInfoScrollTarget = () => {
+                    const docked = Boolean(chapterInfoPopup?.classList.contains('is-summary-docked'));
+                    const primaryCardScroller = docked ? (chapterInfoBody || chapterInfoCard) : chapterInfoCard;
                     if (isChapterScrollerUsable(activeChapterInfoScroll)) {
-                        if (activeChapterInfoScroll === chapterInfoCard && isChapterScrollerUsable(chapterInfoDelayList) && chapterInfoDelayList.scrollTop > 24 && chapterInfoCard.scrollTop <= 24) {
+                        if ((activeChapterInfoScroll === chapterInfoCard || activeChapterInfoScroll === chapterInfoBody)
+                            && isChapterScrollerUsable(chapterInfoDelayList)
+                            && chapterInfoDelayList.scrollTop > 24
+                            && activeChapterInfoScroll.scrollTop <= 24) {
                             return chapterInfoDelayList;
                         }
                         return activeChapterInfoScroll;
                     }
                     if (isChapterScrollerUsable(chapterInfoDelayList)) return chapterInfoDelayList;
-                    return chapterInfoCard;
+                    return isChapterScrollerUsable(primaryCardScroller) ? primaryCardScroller : chapterInfoCard;
                 };
                 const chapterInfoJumpTop = window.SharedJumpTop?.mount({
                     scroller: chapterInfoCard,
                     getScroller: getChapterInfoScrollTarget,
-                    sources: [chapterInfoCard, chapterInfoDelayList],
+                    sources: [chapterInfoCard, chapterInfoBody, chapterInfoDelayList],
                     host: chapterInfoPopup,
                     color: accent,
                     bottom: 'calc(12px + env(safe-area-inset-bottom))',
+                    alignYWith: () => chapterInfoPopup?.classList.contains('is-summary-docked') ? (chapterInfoSummaryButtons || chapterInfoSummary) : null,
+                    right: () => {
+                        if (!chapterInfoPopup?.classList.contains('is-summary-docked') || !chapterInfoCard?.isConnected) return '';
+                        const rect = chapterInfoCard.getBoundingClientRect();
+                        return Math.max(12, Math.round(window.innerWidth - rect.right + 12));
+                    },
                     threshold: 24,
-                    canShow: ({ scroller }) => !chapterInfoPopup?.isConnected || scroller === chapterInfoCard || scroller === chapterInfoDelayList,
+                    canShow: ({ scroller }) => !chapterInfoPopup?.isConnected || scroller === chapterInfoCard || scroller === chapterInfoBody || scroller === chapterInfoDelayList,
+                    onVisibilityChange: ({ visible }) => {
+                        if (!chapterInfoPopup?.isConnected) return;
+                        chapterInfoPopup.classList.toggle('has-jump-top', Boolean(visible && chapterInfoPopup.classList.contains('is-summary-docked')));
+                    },
                     label: 'Back to top of chapter history'
                 });
-                const syncChapterInfoJump = () => {
+                const syncChapterInfoLayout = () => {
+                    if (!chapterInfoPopup?.isConnected) return;
                     const listVisible = Boolean(chapterInfoDelayList && !chapterInfoDelayList.classList.contains('hidden'));
                     if (listVisible && Number(chapterInfoDelayList.dataset.savedScrollTop) > 0 && chapterInfoDelayList.scrollTop === 0) {
                         chapterInfoDelayList.scrollTop = Number(chapterInfoDelayList.dataset.savedScrollTop);
                     }
+                    syncChapterInfoDock();
                     if (listVisible && (chapterInfoDelayList.scrollTop > 24 || isChapterScrollerUsable(chapterInfoDelayList))) {
                         activeChapterInfoScroll = chapterInfoDelayList;
+                    } else if (chapterInfoPopup.classList.contains('is-summary-docked') && isChapterScrollerUsable(chapterInfoBody)) {
+                        activeChapterInfoScroll = chapterInfoBody;
                     } else {
                         activeChapterInfoScroll = chapterInfoCard;
                     }
                     chapterInfoJumpTop?.update();
+                    const jumpVisible = Boolean(chapterInfoJumpTop?.button?.classList.contains('is-visible'));
+                    chapterInfoPopup.classList.toggle('has-jump-top', jumpVisible && chapterInfoPopup.classList.contains('is-summary-docked'));
                 };
+                let chapterInfoResizeFrame = 0;
+                const onChapterInfoResize = () => {
+                    if (!chapterInfoPopup?.isConnected) {
+                        window.removeEventListener('resize', onChapterInfoResize);
+                        return;
+                    }
+                    if (chapterInfoResizeFrame) return;
+                    chapterInfoResizeFrame = requestAnimationFrame(() => {
+                        chapterInfoResizeFrame = 0;
+                        syncChapterInfoLayout();
+                    });
+                };
+                window.addEventListener('resize', onChapterInfoResize, { passive: true });
                 chapterInfoPopup?.addEventListener('chapter-info-delay-list-toggle', () => {
                     // Reopening the list does not emit a scroll event. Restore scroll & active scroller synchronously and after layout.
-                    syncChapterInfoJump();
-                    requestAnimationFrame(syncChapterInfoJump);
+                    syncChapterInfoLayout();
+                    requestAnimationFrame(syncChapterInfoLayout);
                 });
                 chapterInfoCard?.addEventListener('scroll', event => {
                     const delayList = chapterInfoDelayList || chapterInfoCard.querySelector('#chapter-info-delay-list');
-                    if (event.target === chapterInfoCard || event.target === delayList) activeChapterInfoScroll = event.target;
+                    if (event.target === chapterInfoCard || event.target === chapterInfoBody || event.target === delayList) activeChapterInfoScroll = event.target;
                     chapterInfoJumpTop?.update();
                 }, { capture:true, passive:true });
+                syncChapterInfoLayout();
+                requestAnimationFrame(syncChapterInfoLayout);
             };
             window.showChapterHistoryDetail = function(subject, chapter, startDate, endDate, duration, page) {
                 return window.openChapterInfoPopup(subject, chapter, startDate, endDate, duration, page);

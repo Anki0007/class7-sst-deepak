@@ -153,7 +153,15 @@
         } catch {}
       }
       const left = options.left || 'auto';
-      const right = options.right || 'max(12px, env(safe-area-inset-right))';
+      let right = typeof options.right === 'function' ? '' : (options.right || '');
+      if (typeof options.right === 'function') {
+        try {
+          const customRight = options.right({ scroller, button });
+          if (typeof customRight === 'number' && Number.isFinite(customRight)) right = `${Math.max(8, Math.round(customRight))}px`;
+          else if (typeof customRight === 'string' && customRight) right = customRight;
+        } catch {}
+      }
+      if (!right) right = 'max(12px, env(safe-area-inset-right))';
       const surface = options.surface || 'var(--ui-surface, var(--card-bg, #111827))';
       const label = options.label || 'Back to top';
       const styleKey = `${accent}|${bottom}|${left}|${right}|${surface}|${label}`;
@@ -187,6 +195,9 @@
       if (visible !== lastVisible) {
         button.classList.toggle('is-visible', visible);
         lastVisible = visible;
+        if (typeof options.onVisibilityChange === 'function') {
+          try { options.onVisibilityChange({ visible, button, scroller }); } catch {}
+        }
       }
     };
     const schedule = () => {
