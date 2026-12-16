@@ -3029,15 +3029,6 @@
                 days: 1,
                 classHeld: 'off',
                 reason: '<mark>Same Reason As 10 December 2026, Thursday</mark>. Raipur में शादी (Wedding) Attend करने जाने के कारण Saturday को भी आप Class नहीं कर पाए (Absent)। यह <strong>CHAPTER 2: India and Her Neighbours</strong> में लगातार 3rd Delay हुआ, और कुल मिलाकर इस Chapter का यह 3rd Delay था।'
-		},
-		{
-                date: '16 December 2026',
-                day: 'Wednesday',
-                subject: 'Maths',
-                targetChapter: 'Ch 4: Another Peek Beyond the Point',
-                days: 1,
-                classHeld: 'sst',
-                reason: 'Updating Soon...⏳'
 		}
         ];
 // ================= NAYA: UNIVERSAL DELAY & 13-SUBJECT SMART ENGINE =================
@@ -12063,7 +12054,8 @@ function renderMonths(year) {
         #tracker-homework-notice .notice-aqi-badge{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;padding:2.5px 8px;border-radius:999px;border:1px solid var(--aqi-bd,rgba(56,189,248,.4));background:var(--aqi-bg,rgba(14,116,144,.24));color:var(--aqi-fg,#bae6fd);font-size:10px;font-weight:900;white-space:nowrap}
         #tracker-homework-notice .notice-clock-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
         #tracker-homework-notice .notice-flip-box{min-width:0;flex:1 1 auto;display:flex;align-items:center;justify-content:flex-end;overflow:hidden;white-space:nowrap}
-        #tracker-homework-notice .notice-flip-text{display:inline-block;font-size:11px;font-weight:900;color:#bae6fd;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        #tracker-homework-notice .notice-flip-text{display:block;flex:1 1 auto;min-width:0;max-width:100%;text-align:right;font-size:11px;font-weight:900;color:#bae6fd;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
+        #tracker-homework-notice .notice-flip-text.is-rtl-marquee{text-align:left}
         html.day-theme-active #tracker-homework-notice .notice-flip-text{color:#0369a1!important}
         html.day-theme-active #tracker-homework-notice .notice-box{background:#ffffff!important;border-color:#94a3b8!important;color:#0f172a!important}
         html.day-theme-active #tracker-homework-notice header{border-bottom-color:#cbd5e1!important}
@@ -13062,22 +13054,23 @@ function renderMonths(year) {
             };
             const describeWeatherAndFeeling = w => {
                 const base = describeWmoCode(w?.code, w?.isDay !== false);
-                if (!w || typeof w.temp !== 'number') return { ...base, fullLabel: base.label };
+                if (!w || typeof w.temp !== 'number') return { ...base, feelsText: '', feeling: '', feelingIcon: '🌡️', fullLabel: base.label };
                 const feelsVal = typeof w.feels === 'number' && Number.isFinite(w.feels) ? w.feels : w.temp;
                 const feelsRounded = Math.round(feelsVal);
                 const humidity = typeof w.humidity === 'number' && Number.isFinite(w.humidity) ? w.humidity : null;
                 const wind = typeof w.wind === 'number' && Number.isFinite(w.wind) ? w.wind : null;
-                let feeling = 'Pleasant';
-                if (feelsRounded <= 4) feeling = 'Freezing';
-                else if (feelsRounded <= 10) feeling = 'Very Cold';
-                else if (feelsRounded <= 16) feeling = 'Chilly';
-                else if (feelsRounded <= 21) feeling = 'Cool';
-                else if (feelsRounded <= 26) feeling = humidity !== null && humidity >= 78 ? 'Muggy' : 'Pleasant';
-                else if (feelsRounded <= 31) feeling = humidity !== null && humidity >= 68 ? 'Warm & Humid' : 'Warm';
-                else if (feelsRounded <= 37) feeling = humidity !== null && humidity >= 62 ? 'Hot & Humid' : 'Hot';
-                else feeling = 'Scorching';
+                let feeling = 'Pleasant', feelingIcon = '😌';
+                if (feelsRounded <= 4) { feeling = 'Freezing'; feelingIcon = '🥶'; }
+                else if (feelsRounded <= 10) { feeling = 'Very Cold'; feelingIcon = '🧣'; }
+                else if (feelsRounded <= 16) { feeling = 'Chilly'; feelingIcon = '❄️'; }
+                else if (feelsRounded <= 21) { feeling = 'Cool'; feelingIcon = '🍃'; }
+                else if (feelsRounded <= 26) { feeling = humidity !== null && humidity >= 78 ? 'Muggy' : 'Pleasant'; feelingIcon = humidity !== null && humidity >= 78 ? '😓' : '😌'; }
+                else if (feelsRounded <= 31) { feeling = humidity !== null && humidity >= 68 ? 'Warm & Humid' : 'Warm'; feelingIcon = humidity !== null && humidity >= 68 ? '😓' : '🌤️'; }
+                else if (feelsRounded <= 37) { feeling = humidity !== null && humidity >= 62 ? 'Hot & Humid' : 'Hot'; feelingIcon = '☀️'; }
+                else { feeling = 'Scorching'; feelingIcon = '🔥'; }
                 if (wind !== null && wind >= 24 && feelsRounded > 10 && !feeling.includes('Humid')) feeling += ' & Breezy';
-                return { ...base, feeling, feelsRounded, fullLabel: `${base.label} · Feels ${feelsRounded}°C — ${feeling}` };
+                const feelsText = `Feels ${feelsRounded}°C`;
+                return { ...base, feeling, feelingIcon, feelsRounded, feelsText, fullLabel: `${base.label} · ${feelsText} — ${feeling}` };
             };
 
             const classifyRanchiAqi = aqi => {
@@ -13290,12 +13283,13 @@ function renderMonths(year) {
                 const hiLoStr = (typeof ranchiWeather.max === 'number' && typeof ranchiWeather.min === 'number')
                     ? `↑${Math.round(ranchiWeather.max)}° ↓${Math.round(ranchiWeather.min)}°`
                     : '';
-                const flipItems = [];
+                const flipItems = [`${info.icon} ${info.label}`];
+                if (info.feeling) flipItems.push(`${info.feelingIcon || '🌡️'} ${info.feeling}`);
                 if (ranchiWeather.humidity !== null) flipItems.push(`💧 Humidity ${Math.round(ranchiWeather.humidity)}%`);
                 if (typeof ranchiWeather.wind === 'number') flipItems.push(`💨 Wind ${Math.round(ranchiWeather.wind)} km/h`);
                 flipItems.push(`🌧️ ${formatRainText(ranchiWeather)}`);
-                const firstFlip = flipItems[weatherFlipIdx % flipItems.length] || '🌤️ Synced';
-                return `<div class="notice-w-row"><span class="notice-w-left"><span class="notice-w-icon" aria-hidden="true">${info.icon}</span>${cityBtn}<span class="notice-w-tempcond"><b style="flex:none">${tempTxt}</b><span style="flex:none" aria-hidden="true">·</span><span data-rtl-marquee><span data-rtl-track><span data-rtl-item>${escapeDockText(info.fullLabel)}</span></span></span></span></span>${hiLoStr ? `<span class="notice-w-hilo">${hiLoStr}</span>` : ''}</div><div class="notice-clock-row"><span class="notice-aqi-badge" style="${aqiMeta.vars}"><span class="tsm-aqi-dot"></span><span>${aqiMeta.label}</span></span><div class="notice-flip-box"><span class="notice-flip-text" data-weather-flip data-flip-items="${escapeDockText(JSON.stringify(flipItems))}">${escapeDockText(firstFlip)}</span></div></div>`;
+                const firstFlip = flipItems[weatherFlipIdx % flipItems.length] || `${info.icon} ${info.label}`;
+                return `<div class="notice-w-row"><span class="notice-w-left"><span class="notice-w-icon" aria-hidden="true">${info.icon}</span>${cityBtn}<span class="notice-w-tempcond"><b style="flex:none">${tempTxt}</b>${info.feelsText ? `<span style="flex:none" aria-hidden="true">·</span><span data-rtl-marquee><span data-rtl-track><span data-rtl-item>${escapeDockText(info.feelsText)}</span></span></span>` : ''}</span></span>${hiLoStr ? `<span class="notice-w-hilo">${hiLoStr}</span>` : ''}</div><div class="notice-clock-row"><span class="notice-aqi-badge" style="${aqiMeta.vars}"><span class="tsm-aqi-dot"></span><span>${aqiMeta.label}</span></span><div class="notice-flip-box"><span class="notice-flip-text" data-rtl-marquee data-weather-flip data-flip-items="${escapeDockText(JSON.stringify(flipItems))}"><span data-rtl-track><span data-rtl-item>${escapeDockText(firstFlip)}</span></span></span></div></div>`;
             };
 
             const renderHomeWeatherDock = () => {
@@ -13332,7 +13326,9 @@ function renderMonths(year) {
                 } else {
                     const info = describeWeatherAndFeeling(ranchiWeather);
                     const aqiMeta = classifyRanchiAqi(ranchiWeather.aqi);
-                    const flipItems = [`${info.icon} ${info.fullLabel}`];
+                    const flipItems = [`${info.icon} ${info.label}`];
+                    if (info.feelsText) flipItems.push(`🌡️ ${info.feelsText}`);
+                    if (info.feeling) flipItems.push(`${info.feelingIcon || '🌡️'} ${info.feeling}`);
                     if (typeof ranchiWeather.max === 'number' && typeof ranchiWeather.min === 'number') {
                         flipItems.push(`🌡️ High ${Math.round(ranchiWeather.max)}° · Low ${Math.round(ranchiWeather.min)}°`);
                     }
@@ -13343,7 +13339,7 @@ function renderMonths(year) {
                     if (typeof ranchiWeather.wind === 'number') {
                         flipItems.push(`💨 Wind ${Math.round(ranchiWeather.wind)} km/h`);
                     }
-                    const firstFlip = flipItems[weatherFlipIdx % flipItems.length] || `${info.icon} ${info.fullLabel}`;
+                    const firstFlip = flipItems[weatherFlipIdx % flipItems.length] || `${info.icon} ${info.label}`;
                     weatherRowHtml = `<span class="hbw-temp-focus"><span class="hbw-weather-icon" aria-hidden="true">${info.icon}</span><b class="hbw-temp">${Math.round(ranchiWeather.temp)}°C</b></span><div class="hbw-flip-box"><span class="hbw-flip-text" data-rtl-marquee data-weather-flip data-flip-items="${escapeDockText(JSON.stringify(flipItems))}"><span data-rtl-track><span data-rtl-item>${escapeDockText(firstFlip)}</span></span></span></div><span class="hbw-aqi-badge" style="${aqiMeta.vars}"><span class="tsm-aqi-dot"></span><span>${aqiMeta.short}</span></span>`;
                 }
 
@@ -13508,14 +13504,15 @@ function renderMonths(year) {
                 }
                 const info = describeWeatherAndFeeling(ranchiWeather);
                 const aqiMeta = classifyRanchiAqi(ranchiWeather.aqi);
-                const chips = [];
+                const chips = [`<span class="tsm-w-chip">${info.icon} ${escapeDockText(info.label)}</span>`];
+                if (info.feeling) chips.push(`<span class="tsm-w-chip">${info.feelingIcon || '🌡️'} ${escapeDockText(info.feeling)}</span>`);
                 if (ranchiWeather.humidity !== null) chips.push(`<span class="tsm-w-chip">💧 Humidity ${Math.round(ranchiWeather.humidity)}%</span>`);
                 if (typeof ranchiWeather.max === 'number' && typeof ranchiWeather.min === 'number') {
                     chips.push(`<span class="tsm-w-chip">↕️ ↑${Math.round(ranchiWeather.max)}° ↓${Math.round(ranchiWeather.min)}°</span>`);
                 }
                 chips.push(`<span class="tsm-w-chip">🌧️ ${escapeDockText(formatRainText(ranchiWeather))}</span>`);
                 if (typeof ranchiWeather.wind === 'number') chips.push(`<span class="tsm-w-chip">💨 Wind ${Math.round(ranchiWeather.wind)} km/h</span>`);
-                box.innerHTML = `<div class="tsm-w-top"><div class="tsm-w-anim"><span class="tsm-w-glyph">${info.icon}</span></div><div class="tsm-w-meta">${locBtnHtml}<div class="tsm-w-temp"><span style="flex:none">${Math.round(ranchiWeather.temp)}°C ·</span><span data-rtl-marquee><span data-rtl-track><span data-rtl-item>${escapeDockText(info.fullLabel)}</span></span></span></div></div><button type="button" data-tsm-weather-refresh class="tsm-w-refresh" aria-label="Refresh weather"><i class="fa-solid fa-rotate-right"></i></button></div><div class="tsm-w-chips">${chips.join('')}</div><span class="tsm-aqi-pill" style="${aqiMeta.vars}"><span class="tsm-aqi-dot"></span><span>${aqiMeta.label}</span></span>`;
+                box.innerHTML = `<div class="tsm-w-top"><div class="tsm-w-anim"><span class="tsm-w-glyph">${info.icon}</span></div><div class="tsm-w-meta">${locBtnHtml}<div class="tsm-w-temp"><span style="flex:none">${Math.round(ranchiWeather.temp)}°C</span>${info.feelsText ? `<span style="flex:none" aria-hidden="true">·</span><span data-rtl-marquee><span data-rtl-track><span data-rtl-item>${escapeDockText(info.feelsText)}</span></span></span>` : ''}</div></div><button type="button" data-tsm-weather-refresh class="tsm-w-refresh" aria-label="Refresh weather"><i class="fa-solid fa-rotate-right"></i></button></div><div class="tsm-w-chips">${chips.join('')}</div><span class="tsm-aqi-pill" style="${aqiMeta.vars}"><span class="tsm-aqi-dot"></span><span>${aqiMeta.label}</span></span>`;
                 requestAnimationFrame(() => syncRtlMarquee(box));
             };
 
