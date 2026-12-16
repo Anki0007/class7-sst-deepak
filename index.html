@@ -8014,13 +8014,15 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                         if (hwBtnTitleEl) hwBtnTitleEl.textContent = customHwBtnText || 'HOMEWORK';
                         if (foundCount > 0) {
                             hwBento.hidden = false;
-                            if (!window.userManuallySwitchedBento && (hwBento.dataset.openOnLoad === 'true' || !window.activeTabId)) {
+                            const ongoingBento = document.getElementById('bento-ongoing-' + safeID);
+                            const hasOngoing = Boolean(ongoingBento && !ongoingBento.hidden);
+                            if (!window.userManuallySwitchedBento && (hwBento.dataset.openOnLoad === 'true' || !hasOngoing)) {
                                 window.switchBento('homework', true);
                             }
                         } else {
                             hwBento.hidden = true;
                             if (window.activeTabId === 'homework') {
-                                const fallback = ['ongoing', 'delays', 'finished'].find(tab => {
+                                const fallback = ['ongoing', 'finished', 'delays'].find(tab => {
                                     const widget = document.getElementById('bento-' + tab + '-' + safeID);
                                     return widget && !widget.hidden;
                                 });
@@ -8871,7 +8873,7 @@ window.recoverInterruptedNotesSession = function() {
                 const normalizedSubjectName = String(subjectName).normalize('NFKC').toLowerCase().replace(/[^a-z0-9]/g, '');
                 const routeMatchesSubject = routeSubject && (routeSubject === normalizedSubjectName || routeSubject.includes(normalizedSubjectName) || normalizedSubjectName.includes(routeSubject));
                 const routeWantsHomework = routeParams.get('tab') === 'homework' && Boolean(routeMatchesSubject);
-                const defaultActive = ongoingChaps.length ? 'ongoing' : (totalSubjDelay > 0 ? 'delays' : (finishedChaps.length ? 'finished' : null));
+                const defaultActive = ongoingChaps.length ? 'ongoing' : (finishedChaps.length ? 'finished' : (totalSubjDelay > 0 ? 'delays' : null));
 
                 // ================= PANE 1: DELAYS DATA (Delay History) =================
                 let delayHtml = '';
