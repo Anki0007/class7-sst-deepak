@@ -249,7 +249,28 @@
       const context = { options, sources };
       record = {
         button: ui.button,
-        update: ui.schedule,
+        update() {
+          let target = null;
+          if (typeof context.options.getScroller === 'function') {
+            try { target = context.options.getScroller(); } catch {}
+          }
+          const isRoot = el => el === doc.scrollingElement || el === doc.documentElement || el === doc.body;
+          const modalBlocked = doc.body.classList.contains('ui-modal-open');
+          if (target && isUsableScroller(target) && !(modalBlocked && isRoot(target))) {
+            ui.setActiveScroller(target, context);
+            return;
+          }
+          if (ui.activeScroller && context.sources.includes(ui.activeScroller) && isUsableScroller(ui.activeScroller) && !(modalBlocked && isRoot(ui.activeScroller))) {
+            ui.setActiveScroller(ui.activeScroller, context);
+            return;
+          }
+          const usable = context.sources.find(source => isUsableScroller(source) && !(modalBlocked && isRoot(source)));
+          if (usable) {
+            ui.setActiveScroller(usable, context);
+            return;
+          }
+          ui.schedule();
+        },
         context,
         cleanup() {
           context.sources.forEach(source => {

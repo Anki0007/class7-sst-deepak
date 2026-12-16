@@ -679,7 +679,7 @@
         #chapter-info-popup .chapter-info-card header > div > span { min-height:28px; font-size:11px !important; }
         .chapter-info-delay-toggle { width:100%; min-height:40px; display:flex; align-items:center; justify-content:space-between; gap:8px; border:1px solid #718096; border-radius:9px; padding:8px 10px; color:#f8fafc; background:#151c27; text-align:left; font-size:11px; font-weight:850; cursor:pointer; touch-action:manipulation; }
         .chapter-info-delay-toggle:focus-visible { outline:2px solid #f8fafc; outline-offset:2px; }
-        .chapter-info-delay-list { max-height:230px; overflow-y:auto; margin-top:6px; padding-bottom:0; display:flex; flex-direction:column; gap:7px; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+        .chapter-info-delay-list { max-height:230px; max-height:min(230px,34vh); max-height:min(230px,34dvh); overflow-y:auto; margin-top:6px; padding-bottom:0; display:flex; flex-direction:column; gap:7px; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
         .chapter-info-delay-list.hidden { display:none !important; }
         .chapter-info-summary { margin-top:8px; padding-top:8px; border-top:1px solid #364355; }
         .delay-history-card { width:100%; display:flex; flex-direction:column; gap:7px; border:1px solid #526174 !important; border-radius:12px !important; padding:10px !important; color:#f1f5f9; background:#0d1016 !important; }
@@ -1934,6 +1934,9 @@
     #tracker-homework-notice {
         padding-bottom:calc(78px + env(safe-area-inset-bottom)) !important;
     }
+    #chapter-info-popup, #student-events-modal {
+        padding-bottom:calc(68px + env(safe-area-inset-bottom)) !important;
+    }
     #date-detail-popup {
         top:calc(50dvh + (env(safe-area-inset-top) - 64px - env(safe-area-inset-bottom)) / 2) !important;
         left:50% !important;
@@ -1997,7 +2000,7 @@
         .theme-switch *::after { -webkit-transition-duration:.01ms !important; transition-duration:.01ms !important; }
     }
 </style>
-<script defer src="./shared-jump-top.js?v=20261213-scroll-v9"></script>
+<script defer src="./shared-jump-top.js?v=20261216-scroll-v10"></script>
 </head>
 <body class="antialiased min-h-screen pb-0 relative app-screen-home">
     
@@ -10608,6 +10611,9 @@ function renderMonths(year) {
             window.toggleChapterInfoDelays = function(button) {
                 const list = button?.nextElementSibling;
                 if (!list) return;
+                if (!list.classList.contains('hidden')) {
+                    list.dataset.savedScrollTop = String(list.scrollTop || 0);
+                }
                 const isHidden = list.classList.toggle('hidden');
                 if (!isHidden && list.dataset.rendered !== 'true') {
                     const records = Array.isArray(window.chapterInfoDelayRecords) ? window.chapterInfoDelayRecords : [];
@@ -10620,6 +10626,9 @@ function renderMonths(year) {
                         });
                     }).join('');
                     list.dataset.rendered = 'true';
+                }
+                if (!isHidden && Number(list.dataset.savedScrollTop) > 0 && list.scrollTop === 0) {
+                    list.scrollTop = Number(list.dataset.savedScrollTop);
                 }
                 button.setAttribute('aria-expanded', String(!isHidden));
                 button.setAttribute('aria-label', (isHidden ? 'Show' : 'Hide') + ' delay records');
@@ -10706,11 +10715,18 @@ function renderMonths(year) {
                 const chapterThemeSwitch = window.mountPopupThemeSwitch?.(chapterInfoPopup, 'night-mode-checkbox-chapter-info');
                 window.SceneActivity?.refresh?.();
                 let activeChapterInfoScroll = chapterInfoCard;
-                const getChapterInfoScrollTarget = () => {
-                    const active = activeChapterInfoScroll;
-                    return active?.isConnected && !active.closest('.hidden') ? active : chapterInfoCard;
-                };
                 const chapterInfoDelayList = chapterInfoCard?.querySelector('#chapter-info-delay-list');
+                const isChapterScrollerUsable = el => Boolean(el && el.isConnected && !el.closest('.hidden') && el.scrollHeight > el.clientHeight + 1);
+                const getChapterInfoScrollTarget = () => {
+                    if (isChapterScrollerUsable(activeChapterInfoScroll)) {
+                        if (activeChapterInfoScroll === chapterInfoCard && isChapterScrollerUsable(chapterInfoDelayList) && chapterInfoDelayList.scrollTop > 24 && chapterInfoCard.scrollTop <= 24) {
+                            return chapterInfoDelayList;
+                        }
+                        return activeChapterInfoScroll;
+                    }
+                    if (isChapterScrollerUsable(chapterInfoDelayList)) return chapterInfoDelayList;
+                    return chapterInfoCard;
+                };
                 const chapterInfoJumpTop = window.SharedJumpTop?.mount({
                     scroller: chapterInfoCard,
                     getScroller: getChapterInfoScrollTarget,
@@ -10719,29 +10735,25 @@ function renderMonths(year) {
                     color: accent,
                     bottom: 'calc(12px + env(safe-area-inset-bottom))',
                     threshold: 24,
-                    canShow: ({ button, scroller }) => {
-                        if (chapterInfoPopup?.isConnected && scroller !== chapterInfoCard && scroller !== chapterInfoDelayList) return false;
-                        if (!button?.isConnected) return true;
-                        const rect = button.getBoundingClientRect();
-                        const x = rect.left + rect.width / 2;
-                        const y = rect.top + rect.height / 2;
-                        const previousPointerEvents = button.style.pointerEvents;
-                        button.style.pointerEvents = 'none';
-                        let coveredContent = null;
-                        try { coveredContent = document.elementFromPoint(x, y); }
-                        finally { button.style.pointerEvents = previousPointerEvents; }
-                        return !coveredContent?.closest?.('#chapter-info-card .delay-history-card, #chapter-info-card .chapter-info-summary');
-                    },
+                    canShow: ({ scroller }) => !chapterInfoPopup?.isConnected || scroller === chapterInfoCard || scroller === chapterInfoDelayList,
                     label: 'Back to top of chapter history'
                 });
-                chapterInfoPopup?.addEventListener('chapter-info-delay-list-toggle', () => {
-                    // Reopening the list does not emit a scroll event. Select the
-                    // visible scroller first, then refresh after layout is committed.
-                    activeChapterInfoScroll = chapterInfoDelayList && !chapterInfoDelayList.classList.contains('hidden')
-                        ? chapterInfoDelayList
-                        : chapterInfoCard;
+                const syncChapterInfoJump = () => {
+                    const listVisible = Boolean(chapterInfoDelayList && !chapterInfoDelayList.classList.contains('hidden'));
+                    if (listVisible && Number(chapterInfoDelayList.dataset.savedScrollTop) > 0 && chapterInfoDelayList.scrollTop === 0) {
+                        chapterInfoDelayList.scrollTop = Number(chapterInfoDelayList.dataset.savedScrollTop);
+                    }
+                    if (listVisible && (chapterInfoDelayList.scrollTop > 24 || isChapterScrollerUsable(chapterInfoDelayList))) {
+                        activeChapterInfoScroll = chapterInfoDelayList;
+                    } else {
+                        activeChapterInfoScroll = chapterInfoCard;
+                    }
                     chapterInfoJumpTop?.update();
-                    requestAnimationFrame(() => chapterInfoJumpTop?.update());
+                };
+                chapterInfoPopup?.addEventListener('chapter-info-delay-list-toggle', () => {
+                    // Reopening the list does not emit a scroll event. Restore scroll & active scroller synchronously and after layout.
+                    syncChapterInfoJump();
+                    requestAnimationFrame(syncChapterInfoJump);
                 });
                 chapterInfoCard?.addEventListener('scroll', event => {
                     const delayList = chapterInfoDelayList || chapterInfoCard.querySelector('#chapter-info-delay-list');
