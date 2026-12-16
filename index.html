@@ -1161,7 +1161,7 @@
     .hbw-card.no-left-tab { border-radius:12px 0 12px 12px; }
     .hbw-row-top { display:flex; align-items:center; justify-content:space-between; gap:6px; min-width:0; width:100%; flex-wrap:nowrap; }
     .hbw-thermal-top { flex:0 0 auto; display:inline-flex; align-items:center; gap:4px; padding:3px 3.5px; border:1px solid rgba(56,189,248,.44); border-radius:11px 11px 0 11px; background:#10192b; position:relative; z-index:1; box-sizing:border-box; }
-    .hbw-thermal-bottom { flex:0 1 auto; max-width:38%; min-width:0; display:inline-flex; align-items:center; justify-content:flex-end; align-self:flex-start; margin-top:-5px; padding:2px 3.5px 3px; border:1px solid rgba(56,189,248,.44); border-top:0; border-radius:0 0 11px 11px; background:#10192b; position:relative; z-index:2; box-sizing:border-box; }
+    .hbw-thermal-bottom { flex:0 1 auto; max-width:36%; min-width:48px; display:inline-flex; align-items:center; justify-content:flex-end; align-self:flex-start; margin-top:-5px; padding:2px 3.5px 3px; border:1px solid rgba(56,189,248,.44); border-top:0; border-radius:0 0 11px 11px; background:#10192b; position:relative; z-index:2; box-sizing:border-box; }
     .hbw-city-btn { display:inline-flex; align-items:center; gap:0; max-width:100%; min-width:0; padding:2.5px 8px; border-radius:999px; border:1px solid rgba(103,232,249,.48); background:rgba(8,145,178,.24); color:#bae6fd; font-size:clamp(10px,2.85vw,11.5px); font-weight:900; line-height:1.15; white-space:nowrap; overflow:hidden; cursor:pointer; touch-action:manipulation; flex:0 1 auto; }
     .hbw-city-btn [data-loc-city] { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .hbw-city-btn [data-loc-state], .hbw-city-btn [data-loc-country], .hbw-city-btn [data-loc-caret] { flex:none; white-space:nowrap; }
@@ -1173,10 +1173,10 @@
     .hbw-temp-focus { flex:0 0 auto; display:inline-flex; align-items:center; gap:4px; padding:2px 7.5px; border-radius:999px; border:1px solid rgba(251,191,36,.64); background:linear-gradient(135deg,rgba(245,158,11,.24),rgba(217,119,6,.14)); }
     .hbw-weather-icon { font-size:clamp(12px,3.3vw,14px); line-height:1; flex:none; }
     .hbw-temp { font-size:clamp(11.4px,3.2vw,13.4px); font-weight:950; color:#fef08a; letter-spacing:.015em; flex:none; }
-    .hbw-flip-box { min-width:0; flex:1 1 auto; display:flex; align-items:center; justify-content:center; text-align:center; overflow:hidden; white-space:nowrap; padding:0 2px; }
+    .hbw-flip-box { flex:1 1 0%; min-width:clamp(72px,24%,112px); display:flex; align-items:center; justify-content:center; text-align:center; overflow:hidden; white-space:nowrap; padding:0 2px; }
     .hbw-flip-text { display:inline-block; flex:0 1 auto; font-size:clamp(9.8px,2.7vw,11.4px); font-weight:900; color:#bae6fd; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; max-width:100%; }
     .hbw-flip-text.is-rtl-marquee { display:block; width:100%; flex:1 1 auto; text-align:left; }
-    .hbw-aqi-badge { flex:0 1 auto; max-width:44%; min-width:0; display:inline-flex; align-items:center; gap:3px; padding:2px 6.5px; border-radius:999px; border:1px solid var(--aqi-bd,rgba(56,189,248,.48)); border-left-width:3px; background:var(--aqi-bg,rgba(14,116,144,.28)); color:var(--aqi-fg,#e0f2fe); font-size:clamp(8.8px,2.4vw,10.2px); font-weight:900; line-height:1.15; overflow:hidden; white-space:nowrap; }
+    .hbw-aqi-badge { flex:0 1 auto; max-width:46%; min-width:68px; display:inline-flex; align-items:center; gap:3px; padding:2px 6.5px; border-radius:999px; border:1px solid var(--aqi-bd,rgba(56,189,248,.48)); border-left-width:3px; background:var(--aqi-bg,rgba(14,116,144,.28)); color:var(--aqi-fg,#e0f2fe); font-size:clamp(8.8px,2.4vw,10.2px); font-weight:900; line-height:1.15; overflow:hidden; white-space:nowrap; }
     .hbw-aqi-prefix { flex:none; display:inline-flex; align-items:center; gap:3px; white-space:nowrap; }
     .hbw-aqi-msg { display:block; flex:0 1 auto; min-width:0; max-width:100%; overflow:hidden; white-space:nowrap; }
     .hbw-feel-badge { flex:0 1 auto; width:auto; max-width:100%; min-width:0; display:inline-flex; align-items:center; padding:2px 7px; border-radius:999px; border:1px solid rgba(125,211,252,.42); background:rgba(14,116,144,.24); color:#e0f2fe; font-size:clamp(9px,2.45vw,10.5px); font-weight:900; line-height:1.15; overflow:hidden; white-space:nowrap; }
@@ -12092,9 +12092,9 @@ function renderMonths(year) {
         html.day-theme-active #tracker-homework-notice .notice-w-hilo{border-color:#94a3b8!important;background:#e2e8f0!important;color:#075985!important}
         html.day-theme-active #tracker-homework-notice .notice-city-btn{border-color:#0284c7!important;background:#e0f2fe!important;color:#075985!important}
         #tracker-homework-notice .notice-w-icon{display:inline-block;font-size:14px;line-height:1}
-        #tracker-homework-notice .notice-aqi-badge{flex:0 1 auto;max-width:58%;min-width:0;display:inline-flex;align-items:center;gap:3px;padding:2.5px 8px;border-radius:999px;border:1px solid var(--aqi-bd,rgba(56,189,248,.4));border-left-width:3px;background:var(--aqi-bg,rgba(14,116,144,.24));color:var(--aqi-fg,#bae6fd);font-size:10px;font-weight:900;overflow:hidden;white-space:nowrap}
+        #tracker-homework-notice .notice-aqi-badge{flex:0 1 auto;max-width:58%;min-width:68px;display:inline-flex;align-items:center;gap:3px;padding:2.5px 8px;border-radius:999px;border:1px solid var(--aqi-bd,rgba(56,189,248,.4));border-left-width:3px;background:var(--aqi-bg,rgba(14,116,144,.24));color:var(--aqi-fg,#bae6fd);font-size:10px;font-weight:900;overflow:hidden;white-space:nowrap}
         #tracker-homework-notice .notice-clock-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
-        #tracker-homework-notice .notice-flip-box{min-width:0;flex:1 1 auto;display:flex;align-items:center;justify-content:flex-end;overflow:hidden;white-space:nowrap}
+        #tracker-homework-notice .notice-flip-box{flex:1 1 0%;min-width:clamp(84px,30%,140px);display:flex;align-items:center;justify-content:flex-end;overflow:hidden;white-space:nowrap}
         #tracker-homework-notice .notice-flip-text{display:block;flex:1 1 auto;min-width:0;max-width:100%;text-align:right;font-size:11px;font-weight:900;color:#bae6fd;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
         #tracker-homework-notice .notice-flip-text.is-rtl-marquee{text-align:left}
         html.day-theme-active #tracker-homework-notice .notice-flip-text{color:#0369a1!important}
@@ -13509,9 +13509,9 @@ function renderMonths(year) {
                 if (isHomeDockVisible()) {
                     ensureLiveClockTicker();
                     requestAnimationFrame(() => {
+                        syncAdaptiveDockLocation(dock);
                         syncOverflowMarquee(dock);
                         syncRtlMarquee(dock);
-                        syncAdaptiveDockLocation(dock);
                         syncWeatherFlippers(dock, false);
                     });
                 }
@@ -13520,9 +13520,9 @@ function renderMonths(year) {
                         if (!dock._locRaf) {
                             dock._locRaf = requestAnimationFrame(() => {
                                 dock._locRaf = 0;
+                                syncAdaptiveDockLocation(dock);
                                 syncOverflowMarquee(dock);
                                 syncRtlMarquee(dock);
-                                syncAdaptiveDockLocation(dock);
                                 syncWeatherFlippers(dock, true);
                             });
                         }
@@ -13534,6 +13534,7 @@ function renderMonths(year) {
                 const dock = root || document.getElementById('home-bottom-weather-bar');
                 if (!dock || !dock.offsetParent) return;
                 const row = dock.querySelector('.hbw-row-top');
+                const weatherRow = dock.querySelector('.hbw-row-weather');
                 const btn = dock.querySelector('.hbw-city-btn');
                 const thermalTop = dock.querySelector('.hbw-thermal-top');
                 const thermalBottom = dock.querySelector('.hbw-thermal-bottom');
@@ -13541,8 +13542,10 @@ function renderMonths(year) {
                 const countryEl = btn?.querySelector('[data-loc-country]');
                 if (!row || !btn) return;
                 const topRightW = thermalTop ? Math.ceil(thermalTop.getBoundingClientRect().width) : 0;
+                const weatherRowW = weatherRow ? weatherRow.clientWidth : row.clientWidth;
                 if (thermalBottom && topRightW > 0) {
-                    thermalBottom.style.maxWidth = `${Math.max(58, topRightW)}px`;
+                    const capW = Math.min(topRightW, Math.max(66, Math.floor((weatherRowW || 320) * 0.36)));
+                    thermalBottom.style.maxWidth = `${capW}px`;
                 }
                 const availW = Math.floor(row.clientWidth - topRightW - (topRightW > 0 ? 8 : 2));
                 if (availW <= 40) return;
