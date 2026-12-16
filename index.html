@@ -1576,6 +1576,9 @@
     #hw-yt-variant-picker [data-picker-title] { color:var(--ui-text) !important; }
     #hw-yt-variant-picker [data-picker-play] { background:#dc2626; }
     html.day-theme-active #hw-yt-variant-picker [data-picker-play] { background:#075985; }
+    #homework-youtube-player-modal .deadbolt-checkbox-box.is-video-ad .status-drum { background:#f59e0b !important; animation:deadbolt-led-yellow .45s ease-in-out infinite !important; }
+    html.day-theme-active #homework-youtube-player-modal .deadbolt-autoplay-label.is-video-ad { color:#92400e !important; border-color:#d97706 !important; background:#fffbeb !important; }
+    html:not(.day-theme-active) #homework-youtube-player-modal .deadbolt-autoplay-label.is-video-ad { color:#fde047 !important; border-color:#facc1588 !important; background:var(--ui-surface-soft) !important; }
     #homework-youtube-player-modal .deadbolt-autoplay-label.is-video-buffering { color:#a16207 !important; border-color:#ca8a04 !important; background:#fef9c3 !important; }
     html:not(.day-theme-active) #homework-youtube-player-modal .deadbolt-autoplay-label.is-video-buffering { color:#facc15 !important; border-color:#facc1588 !important; background:var(--ui-surface-soft) !important; }
     #homework-youtube-player-modal .deadbolt-checkbox-box.is-video-switching .status-drum { background:#0284c7 !important; animation:deadbolt-led-blue .45s ease-in-out infinite !important; }
@@ -1583,7 +1586,7 @@
     html:not(.day-theme-active) #homework-youtube-player-modal .deadbolt-autoplay-label.is-video-switching { color:#7dd3fc !important; border-color:#0284c788 !important; background:var(--ui-surface-soft) !important; }
     @keyframes deadbolt-led-blue { 0%,100%{opacity:.35;}50%{opacity:1;} }
     @keyframes deadbolt-label-blue { 0%,100%{opacity:.78;}50%{opacity:1;} }
-    @media(prefers-reduced-motion:reduce) { #homework-youtube-player-modal .is-video-switching .status-drum, #homework-youtube-player-modal .deadbolt-autoplay-label.is-video-switching { animation:none !important; } }
+    @media(prefers-reduced-motion:reduce) { #homework-youtube-player-modal .is-video-switching .status-drum, #homework-youtube-player-modal .is-video-ad .status-drum, #homework-youtube-player-modal .deadbolt-autoplay-label.is-video-switching { animation:none !important; } }
     #subject-overview-popup .og-logs-sticky-header { position:sticky; top:0; z-index:40; background:#101722 !important; border-bottom:1px solid #46566d !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
     #subject-overview-popup .og-logs-sticky-header button[onclick*="getElementById"] { background:#26364b !important; opacity:1 !important; }
     #subject-overview-popup .og-logs-filter-box { padding:6px 8px !important; border-radius:11px !important; margin:-4px 0 10px !important; background:#111c2b !important; border:1px solid #52647c !important; }
@@ -6487,11 +6490,68 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     variants: variantChoices, rawTitle: rawTitle || videoTitle, playButton,
                     activeVideoId: videoId, playerReady: false, returnToPicker: hasVariantChoices, autoplayNext: true, isVideoPaused: false,
                     playbackQueue: variantChoices.slice(variantChoices.findIndex(item => item.videoId === videoId) + 1),
-                    deferredVideos: [], deferredVideoIds: new Set(), youtubeHandoffTimer: 0, bufferingStatusTimer: 0,
+                    deferredVideos: [], deferredVideoIds: new Set(), youtubeHandoffTimer: 0, bufferingStatusTimer: 0, adCheckTimer: 0, isVideoAd: false,
                     playerVideoId: videoId, resumeAppliedVideoId: '', resumePromptTimer: 0, resumeSaveTimer: 0, resumeSeekingUntil: 0,
+                    isAdPlayingNow() {
+                        if (this.closed || !this.playerReady || !this.player || this.youtubeHandoffActive) return false;
+                        const expectedId = String(this.playerVideoId || this.activeVideoId || '');
+                        if (!expectedId) return false;
+                        let state = -1;
+                        try { state = this.player.getPlayerState?.(); } catch (_) {}
+                        let dataId = '';
+                        try { dataId = String(this.player.getVideoData?.()?.video_id || '').trim(); } catch (_) {}
+                        let urlId = '';
+                        try {
+                            const urlStr = String(this.player.getVideoUrl?.() || '');
+                            urlId = urlStr.match(/[?&]v=([\w-]{11})/)?.[1] || '';
+                        } catch (_) {}
+                        if ((urlId && urlId !== expectedId) || (dataId && dataId !== expectedId)) return true;
+                        if (state === window.YT?.PlayerState?.PLAYING && !dataId) return true;
+                        return false;
+                    },
+                    setVideoAd(isAd) {
+                        const nextAd = Boolean(isAd);
+                        if (this.adCheckTimer) {
+                            window.clearInterval(this.adCheckTimer);
+                            this.adCheckTimer = 0;
+                        }
+                        this.isVideoAd = nextAd;
+                        if (nextAd) {
+                            this.isVideoBuffering = false;
+                            this.isVideoPaused = false;
+                            if (this.bufferingStatusTimer) {
+                                window.clearTimeout(this.bufferingStatusTimer);
+                                this.bufferingStatusTimer = 0;
+                            }
+                            this.adCheckTimer = window.setInterval(() => {
+                                if (this.closed || !this.isVideoAd) {
+                                    window.clearInterval(this.adCheckTimer);
+                                    this.adCheckTimer = 0;
+                                    return;
+                                }
+                                let state = -1;
+                                try { state = this.player?.getPlayerState?.(); } catch (_) {}
+                                let dataId = '';
+                                try { dataId = String(this.player?.getVideoData?.()?.video_id || '').trim(); } catch (_) {}
+                                const expectedId = String(this.playerVideoId || this.activeVideoId || '');
+                                if (state === window.YT?.PlayerState?.PLAYING && dataId && dataId === expectedId) {
+                                    this.setVideoAd(false);
+                                    this.tryResumeCurrentVideo?.();
+                                    this.setPlayerStatus?.('');
+                                }
+                            }, 1500);
+                        }
+                        this.autoplayIndicator?.classList.remove('is-video-paused', 'is-video-buffering');
+                        this.autoplayIndicator?.classList.toggle('is-video-ad', nextAd);
+                        this.autoplayLabel?.classList.remove('is-video-paused', 'is-video-buffering');
+                        this.autoplayLabel?.classList.toggle('is-video-ad', nextAd);
+                        this.refreshAutoplayText?.();
+                        window.syncWeatherVideoCutout?.();
+                    },
                     setVideoPaused(paused) {
                         this.isVideoPaused = Boolean(paused);
                         this.isVideoBuffering = false;
+                        if (this.isVideoPaused) this.setVideoAd(false);
                         if (this.bufferingStatusTimer) window.clearTimeout(this.bufferingStatusTimer);
                         this.bufferingStatusTimer = 0;
                         if (this.isVideoPaused) this.setVideoSwitching(false);
@@ -6506,6 +6566,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     setVideoBuffering(buffering) {
                         this.isVideoBuffering = Boolean(buffering);
                         this.isVideoPaused = false;
+                        if (this.isVideoBuffering) this.setVideoAd(false);
                         if (this.bufferingStatusTimer) window.clearTimeout(this.bufferingStatusTimer);
                         this.bufferingStatusTimer = 0;
                         this.autoplayIndicator?.classList.remove('is-video-paused');
@@ -6522,7 +6583,13 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                                 try { state = this.player?.getPlayerState?.(); } catch (_) {}
                                 if (state === window.YT?.PlayerState?.PLAYING) {
                                     this.setVideoBuffering(false);
-                                    if (!this.isVideoSwitching) this.setPlayerStatus?.('ADVERTISEMENT PLAYING…');
+                                    if (!this.isVideoSwitching && this.isAdPlayingNow?.()) {
+                                        this.setVideoAd(true);
+                                    } else {
+                                        this.tryResumeCurrentVideo?.();
+                                        this.setVideoSwitching(false);
+                                        this.setPlayerStatus?.('');
+                                    }
                                 }
                             }, 1200);
                         }
@@ -6554,7 +6621,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 autoplayLabel.htmlFor = autoplayToggle.id;
                 autoplayLabel.className = 'deadbolt-autoplay-label';
                 autoplayLabel.textContent = 'AUTO-PLAY NEXT VIDEO';
-                autoplayLabel.style.cssText = 'flex:1 1 auto;min-width:0;max-width:none;padding:2px 1px;border:0;border-radius:0;background:transparent;overflow:visible;text-overflow:clip;font:800 8px/1.1 sans-serif;letter-spacing:.01em;white-space:nowrap;';
+                autoplayLabel.style.cssText = 'flex:1 1 auto;min-width:0;max-width:none;padding:2px 1px;border:0;border-radius:0;background:transparent;overflow:hidden;text-overflow:ellipsis;font:800 8px/1.1 sans-serif;letter-spacing:.01em;white-space:nowrap;';
                 const updateAutoplayLabel = () => {
                     modal.autoplayNext = autoplayToggle.checked;
                     autoplayLabel.classList.toggle('is-autoplay-on', modal.autoplayNext);
@@ -6614,6 +6681,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 autoplayRow.append(autoplayGroup, mediaControls);
                 modal.refreshAutoplayText = () => {
                     const text = modal.isVideoSwitching ? 'PLAYING NEXT VIDEO…'
+                        : modal.isVideoAd ? 'VIDEO WILL PLAY AFTER AD'
                         : modal.isVideoBuffering ? 'VIDEO LOADING…'
                         : modal.isVideoPaused ? 'VIDEO PAUSED'
                         : (status.textContent || 'AUTO-PLAY NEXT VIDEO');
@@ -6805,7 +6873,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     }, 10000);
                 };
                 modal.tryResumeCurrentVideo = () => {
-                    if (!modal.playerReady || !modal.player || modal.youtubeHandoffActive) return 'waiting';
+                    if (!modal.playerReady || !modal.player || modal.youtubeHandoffActive || modal.isVideoAd || modal.isAdPlayingNow?.()) return 'waiting';
                     const id = modal.playerVideoId;
                     if (!/^[\w-]{11}$/.test(String(id || '')) || modal.activeVideoId !== id) return 'waiting';
                     if (modal.resumeAppliedVideoId === id) return 'done';
@@ -6900,7 +6968,9 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     modal.resumeSaveTimer = 0;
                     modal.resumePromptTimer = 0;
                     if (modal.bufferingStatusTimer) window.clearTimeout(modal.bufferingStatusTimer);
+                    if (modal.adCheckTimer) window.clearInterval(modal.adCheckTimer);
                     modal.bufferingStatusTimer = 0;
+                    modal.adCheckTimer = 0;
                     startOverButton.style.display = 'none';
                     if (modal.resumePageHideHandler) window.removeEventListener?.('pagehide', modal.resumePageHideHandler);
                     if (modal.resumeVisibilityHandler) document.removeEventListener('visibilitychange', modal.resumeVisibilityHandler);
@@ -7061,12 +7131,25 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                                 }
                                 else if (event.data === YT.PlayerState.PAUSED) { modal.setVideoPaused(true); modal.setPlayerStatus?.('VIDEO PAUSED'); }
                                 else if (event.data === YT.PlayerState.PLAYING) {
-                                    modal.tryResumeCurrentVideo?.();
-                                    modal.setVideoSwitching(false);
-                                    modal.setVideoPaused(false);
-                                    modal.setPlayerStatus?.('');
+                                    if (modal.isAdPlayingNow?.()) {
+                                        modal.setVideoSwitching(false);
+                                        modal.setVideoPaused(false);
+                                        modal.setVideoAd(true);
+                                    } else {
+                                        modal.setVideoAd(false);
+                                        modal.tryResumeCurrentVideo?.();
+                                        modal.setVideoSwitching(false);
+                                        modal.setVideoPaused(false);
+                                        modal.setPlayerStatus?.('');
+                                    }
                                 }
-                                else if (event.data === YT.PlayerState.BUFFERING) { modal.setVideoBuffering(true); modal.setPlayerStatus?.('VIDEO LOADING…'); }
+                                else if (event.data === YT.PlayerState.BUFFERING) {
+                                    if (modal.isAdPlayingNow?.()) modal.setVideoAd(true);
+                                    else { modal.setVideoBuffering(true); modal.setPlayerStatus?.('VIDEO LOADING…'); }
+                                }
+                                else if (event.data === YT.PlayerState.UNSTARTED && modal.isAdPlayingNow?.()) {
+                                    modal.setVideoAd(true);
+                                }
                             },
                             onError: () => {
                                 if (modal.closed) return;
