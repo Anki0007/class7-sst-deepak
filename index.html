@@ -1560,7 +1560,7 @@
     html.day-theme-active #hw-yt-variant-picker > div { color:var(--ui-text) !important; border-color:var(--ui-border) !important; background:linear-gradient(145deg,var(--ui-surface-raised),var(--ui-surface)) !important;  }
     html.day-theme-active #hw-yt-variant-picker > div > div:first-child { border-color:var(--ui-border) !important; }
     html.day-theme-active #hw-yt-variant-picker h3 { color:var(--ui-text) !important; }
-    html.day-theme-active #hw-yt-variant-picker [data-pick-yt] { color:var(--ui-text) !important; border-color:var(--ui-border) !important; background:var(--ui-surface-soft) !important; }
+    html.day-theme-active #hw-yt-variant-picker [data-pick-yt]:not([aria-pressed="true"]) { color:var(--ui-text) !important; border-color:var(--ui-border) !important; background:var(--ui-surface-soft) !important; }
     html.day-theme-active #hw-yt-variant-picker [data-close-picker] { color:var(--ui-text) !important; background:var(--ui-accent-soft) !important; }
     html.day-theme-active #homework-youtube-player-modal .deadbolt-frame { border-color:var(--ui-border); background:linear-gradient(180deg,var(--ui-surface-raised),var(--ui-surface-soft));  }
     html.day-theme-active #homework-youtube-player-modal .deadbolt-autoplay-label { color:var(--ui-muted); border-color:var(--ui-border); background:var(--ui-surface-soft) !important; }
@@ -1570,6 +1570,8 @@
     html.day-theme-active #homework-youtube-player-modal .deadbolt-autoplay-label.is-video-buffering { color:#a16207 !important; border-color:#ca8a04 !important; background:#fef9c3 !important; }
     #hw-yt-variant-picker [data-pick-yt] { color:var(--ui-text) !important; border:1px solid var(--ui-border) !important; background:var(--ui-surface-soft) !important; text-align:left; }
     #hw-yt-variant-picker [data-pick-yt][aria-pressed="true"] { border-color:var(--ui-accent) !important; background:var(--ui-accent-soft) !important; }
+    html.day-theme-active #hw-yt-variant-picker [data-pick-yt][aria-pressed="true"] { border-color:#0284c7 !important; border-width:1.5px !important; background:#dbeafe !important; }
+    html.day-theme-active #hw-yt-variant-picker [data-pick-yt][aria-pressed="true"] [data-picker-title] { color:#0c4a6e !important; }
     #hw-yt-variant-picker [data-pick-yt]:focus-visible { outline:2px solid var(--ui-accent); outline-offset:2px; }
     #hw-yt-variant-picker [data-picker-title] { color:var(--ui-text) !important; }
     #hw-yt-variant-picker [data-picker-play] { background:#dc2626; }
@@ -1584,15 +1586,21 @@
     @media(prefers-reduced-motion:reduce) { #homework-youtube-player-modal .is-video-switching .status-drum, #homework-youtube-player-modal .deadbolt-autoplay-label.is-video-switching { animation:none !important; } }
     #subject-overview-popup .og-logs-sticky-header { position:sticky; top:0; z-index:40; background:#101722 !important; border-bottom:1px solid #46566d !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
     #subject-overview-popup .og-logs-sticky-header button[onclick*="getElementById"] { background:#26364b !important; opacity:1 !important; }
-    #subject-overview-popup .og-logs-filter-box { background:#111c2b !important; border:1px solid #52647c !important; }
-    #subject-overview-popup .og-logs-filter-box select { background:#0b1220 !important; color:#f1f5f9 !important; border-color:#52647c !important; }
+    #subject-overview-popup .og-logs-filter-box { padding:6px 8px !important; border-radius:11px !important; margin:-4px 0 10px !important; background:#111c2b !important; border:1px solid #52647c !important; }
+    #subject-overview-popup .og-filter-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px 6px; }
+    #subject-overview-popup .og-filter-field { display:flex; min-width:0; flex-direction:column; gap:1.5px; margin:0; }
+    #subject-overview-popup .og-filter-bottom { grid-column:1 / -1; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:6px; }
+    #subject-overview-popup .og-filter-label { padding-left:2px; font-size:8px; line-height:1.1; font-weight:850; letter-spacing:.06em; text-transform:uppercase; color:#cbd5e1; }
+    #subject-overview-popup .og-logs-filter-box select { width:100%; min-width:0; min-height:27px; padding:3px 7px; border-radius:7px; font-size:10px; line-height:1.2; font-weight:750; background:#0b1220 !important; color:#f1f5f9 !important; border:1px solid #52647c !important; color-scheme:dark; }
+    #subject-overview-popup .og-filter-reset { min-height:27px; padding:3px 10px; border-radius:7px; font-size:9.5px; line-height:1; }
     html.day-theme-active #subject-overview-popup .og-logs-sticky-header { background:#ffffff !important; border-bottom:1px solid #7b92ae !important; }
     html.day-theme-active #subject-overview-popup .og-logs-sticky-header button[onclick*="getElementById"] { background:#e3edf8 !important; opacity:1 !important; }
     html.day-theme-active #subject-overview-popup .og-logs-sticky-header .text-white,
     html.day-theme-active #subject-overview-popup .og-logs-sticky-header .text-gray-200 { color:#172033 !important; }
     html.day-theme-active #subject-overview-popup .og-logs-sticky-header .text-gray-400 { color:#475569 !important; }
     html.day-theme-active #subject-overview-popup .og-logs-filter-box { background:#e7eff8 !important; border-color:#7b92ae !important; }
-    html.day-theme-active #subject-overview-popup .og-logs-filter-box select { background:#ffffff !important; color:#0b1628 !important; border-color:#7b92ae !important; }
+    html.day-theme-active #subject-overview-popup .og-filter-label { color:#334155 !important; }
+    html.day-theme-active #subject-overview-popup .og-logs-filter-box select { background:#ffffff !important; color:#0b1628 !important; border-color:#7b92ae !important; color-scheme:light; }
     /* Notices, account/history sheets, download and readers. Images and videos remain untouched. */
     html:not(.day-theme-active) #tracker-homework-notice, html.day-theme-active #tracker-homework-notice { background:var(--ui-overlay) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
     html:not(.day-theme-active) #tracker-homework-notice .notice-box, html.day-theme-active #tracker-homework-notice .notice-box {
@@ -2450,11 +2458,11 @@
         </div>
     </div>
     <!-- ============================================================================== -->
-<!-- Notes viewer modal (full screen and download) -->
+<!-- Notes viewer modal (full screen) -->
     <div id="gdocs-modal" class="fixed inset-0 z-[25000] bg-black/98 opacity-0 pointer-events-none transition-opacity duration-150 flex flex-col hidden">
-        <div class="flex justify-between items-stretch p-0 bg-[#0a0a0f] border-b border-purple-500/30   z-10 relative">
-            <div data-reader-header-info class="flex flex-col flex-1 min-w-0 justify-center gap-[5px] py-2 pl-2.5 pr-2">
-                <div class="flex items-center gap-1.5 w-full min-w-0 overflow-hidden">
+        <div class="native-reader-header-shell bg-[#0a0a0f] border-b border-purple-500/30 z-10 relative">
+            <div class="native-reader-header-row">
+                <div data-reader-header-title class="flex items-center gap-1.5 flex-1 min-w-0 overflow-hidden">
                     <span class="native-chapter-number shrink-0">NOTES</span>
                     <div id="note-chapter-title-viewport" class="flex-1 min-w-0 overflow-hidden whitespace-nowrap">
                         <div id="note-chapter-title-track" class="pdf-title-track inline-flex w-max items-center gap-8 whitespace-nowrap">
@@ -2463,15 +2471,14 @@
                         </div>
                     </div>
                 </div>
-                <div class="native-reader-meta-row"></div>
-            </div>
-            <div class="flex shrink-0 items-stretch self-stretch">
-                <div class="native-reader-actions-grid native-reader-actions-grid--notes">
-                    <div id="gdocs-download-slot" class="notes-header-download-slot">
-                        <button id="btn-gdocs-pdf" type="button" aria-label="Download PDF" class="notes-download-action hidden"><i class="fa-solid fa-download" aria-hidden="true"></i></button>
-                    </div>
+                <div class="native-reader-actions-pair native-reader-actions-row--top">
                     <button id="btn-note-plus" type="button" aria-label="Increase text size" class="native-reader-action">A+</button>
                     <button id="btn-note-minus" type="button" aria-label="Decrease text size" class="native-reader-action">A−</button>
+                </div>
+            </div>
+            <div class="native-reader-header-row">
+                <div data-reader-header-meta class="native-reader-meta-row flex-1 min-w-0"></div>
+                <div class="native-reader-actions-pair native-reader-actions-row--bottom">
                     <div id="notes-header-theme-slot" class="pdf-header-theme-slot"></div>
                     <button id="btn-note-reset" type="button" aria-label="Reset text size" class="native-reader-action native-reader-action--icon"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></button>
                     <button type="button" aria-label="Close notes" onclick="closeGDocsModal()" class="native-reader-action native-reader-action--icon"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
@@ -2595,21 +2602,18 @@
         #pdf-native-modal .pdf-header-theme-slot, #pdf-native-modal .pdf-header-theme-slot *,
         #gdocs-modal .pdf-header-theme-slot, #gdocs-modal .pdf-header-theme-slot * { touch-action:manipulation !important; }
         #pdf-native-modal:has(#pdf-password-dialog:not(.hidden)) .pdf-header-theme-slot { visibility:hidden; pointer-events:none; }
-        #pdf-native-modal .native-reader-actions-grid--pdf { box-sizing:border-box; grid-template-columns:46px 24px 24px; grid-template-rows:24px 24px; grid-template-areas:"spacer zoom-in zoom-out" "theme reset close"; place-items:center; align-content:center; justify-content:center; gap:4.8px 8.4px; width:131px; height:61px; min-height:61px; padding:0 10px; }
-        #pdf-native-modal #btn-pdf-zoom-in { grid-area:zoom-in; }
-        #pdf-native-modal #btn-pdf-zoom-out { grid-area:zoom-out; }
-        #pdf-native-modal .pdf-header-theme-spacer { grid-area:spacer; }
-        #pdf-native-modal #btn-pdf-zoom-reset { grid-area:reset; }
-        #pdf-native-modal .native-reader-actions-grid--pdf > .native-reader-action:last-child { grid-area:close; width:24px; height:24px; border-radius:9999px; }
-        #gdocs-modal .native-reader-actions-grid--notes { box-sizing:border-box; grid-template-columns:46px 24px 24px; grid-template-rows:24px 24px; grid-template-areas:"download zoom-in zoom-out" "theme reset close"; place-items:center; align-content:center; justify-content:center; gap:4.8px 8.4px; width:131px; height:61px; min-height:61px; padding:0 10px; }
-        #gdocs-modal .notes-header-download-slot { grid-area:download; display:flex; width:46px; height:24px; align-items:center; justify-content:center; }
-        #gdocs-modal .notes-download-action { position:relative; display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; padding:0; border:1px solid rgba(192,132,252,.45); border-radius:9999px; color:#e9d5ff; background:radial-gradient(circle at 32% 24%,#4c3575 0%,#24183b 62%,#120d1d 100%);  font-size:10.5px; line-height:1; touch-action:manipulation; transition:transform .08s ease; }
-        #gdocs-modal .notes-download-action:active { transform:translateY(2px);  }
-        html.day-theme-active #gdocs-modal .notes-download-action { color:#6d28d9 !important; border-color:#c4b5fd !important; background:linear-gradient(180deg,#ffffff 0%,#ede9fe 100%) !important;  }
-        #gdocs-modal #btn-note-plus { grid-area:zoom-in; }
-        #gdocs-modal #btn-note-minus { grid-area:zoom-out; }
-        #gdocs-modal #btn-note-reset { grid-area:reset; }
-        #gdocs-modal .native-reader-actions-grid--notes > .native-reader-action:last-child { grid-area:close; width:24px; height:24px; border-radius:9999px; }
+        #pdf-native-modal .native-reader-header-shell,
+        #gdocs-modal .native-reader-header-shell { display:flex; flex-direction:column; justify-content:center; gap:4.8px; padding:6.5px 10px; }
+        #pdf-native-modal .native-reader-header-row,
+        #gdocs-modal .native-reader-header-row { display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; width:100%; }
+        #pdf-native-modal .native-reader-actions-pair,
+        #gdocs-modal .native-reader-actions-pair { display:inline-flex; align-items:center; gap:8.4px; flex:none; -webkit-user-select:none !important; user-select:none !important; -webkit-touch-callout:none !important; -webkit-tap-highlight-color:transparent; touch-action:none !important; }
+        #pdf-native-modal .native-reader-actions-row--top > .native-reader-action:last-child,
+        #gdocs-modal .native-reader-actions-row--top > .native-reader-action:last-child { width:24px; height:24px; border-radius:9999px; border-color:rgba(255,255,255,.22); color:#f1f5f9; background:radial-gradient(circle at 32% 24%,#3b475c 0%,#1c2331 58%,#0d1119 100%); font-size:10.5px; }
+        html.day-theme-active #pdf-native-modal .native-reader-actions-row--top > .native-reader-action:last-child,
+        html.day-theme-active #gdocs-modal .native-reader-actions-row--top > .native-reader-action:last-child { color:#1e293b !important; border-color:#cbd5e1 !important; background:linear-gradient(180deg,#ffffff 0%,#e2e8f0 100%) !important; }
+        #pdf-native-modal .native-reader-actions-row--bottom > .native-reader-action:last-child,
+        #gdocs-modal .native-reader-actions-row--bottom > .native-reader-action:last-child { width:24px; height:24px; border-radius:9999px; }
         /* Reader content theme adaptation: crisp PDF pages and intelligent G-Docs/G-Sheet notes without inverting photos, GIFs, or videos */
         html.day-theme-active #pdf-chapter-title, html.day-theme-active #pdf-chapter-title-copy,
         html.day-theme-active #note-chapter-title, html.day-theme-active #note-chapter-title-copy { color:#0f172a !important; }
@@ -2655,9 +2659,9 @@
     </style>
     <!-- NAYA: PRO NATIVE PDF.JS VIEWER MODAL -->
     <div id="pdf-native-modal" class="fixed inset-0 z-[2147483200] bg-black/98 opacity-0 pointer-events-none transition-opacity duration-150 flex flex-col hidden" style="z-index:2147483200;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;">
-        <div class="flex justify-between items-stretch p-0 bg-[#0a0a0f] border-b border-cyan-500/30   z-20 relative">
-            <div data-reader-header-info class="flex flex-col flex-1 min-w-0 justify-center gap-[5px] py-2 pl-2.5 pr-2">
-                <div class="flex items-center gap-1.5 w-full min-w-0 overflow-hidden">
+        <div class="native-reader-header-shell bg-[#0a0a0f] border-b border-cyan-500/30 z-20 relative">
+            <div class="native-reader-header-row">
+                <div data-reader-header-title class="flex items-center gap-1.5 flex-1 min-w-0 overflow-hidden">
                     <span class="native-chapter-number shrink-0">PDF</span>
                     <div id="pdf-chapter-title-viewport" class="flex-1 min-w-0 overflow-hidden whitespace-nowrap">
                         <div id="pdf-chapter-title-track" class="pdf-title-track inline-flex w-max items-center gap-8 whitespace-nowrap">
@@ -2666,19 +2670,19 @@
                         </div>
                     </div>
                 </div>
-                <div class="native-reader-meta-row"></div>
-            </div>
-            <div class="flex shrink-0 items-stretch self-stretch">
-                <div class="native-reader-actions-grid native-reader-actions-grid--pdf">
-                    <span class="pdf-header-theme-spacer" aria-hidden="true"></span>
+                <div class="native-reader-actions-pair native-reader-actions-row--top">
                     <button id="btn-pdf-zoom-in" type="button" aria-label="Zoom in" class="native-reader-action">A+</button>
                     <button id="btn-pdf-zoom-out" type="button" aria-label="Zoom out" class="native-reader-action">A−</button>
+                </div>
+            </div>
+            <div class="native-reader-header-row">
+                <div data-reader-header-meta class="native-reader-meta-row flex-1 min-w-0"></div>
+                <div class="native-reader-actions-pair native-reader-actions-row--bottom">
                     <div id="pdf-header-theme-slot" class="pdf-header-theme-slot"></div>
                     <button id="btn-pdf-zoom-reset" type="button" aria-label="Reset zoom" class="native-reader-action native-reader-action--icon"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></button>
                     <button type="button" aria-label="Close PDF" onclick="window.closePdfNativeModal()" class="native-reader-action native-reader-action--icon"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
                 </div>
             </div>
-            <!-- NAYA FIX: CSS transition hata diya taaki JS directly real-time sync kar sake bina kisi rubber-band jump ke -->
         </div>
         <div id="pdf-render-container" class="flex-1 min-h-0 w-full relative overflow-y-auto overflow-x-hidden bg-[#0a0a0f] flex flex-col items-center p-2 sm:p-4" style="-webkit-overflow-scrolling: touch;">
             <div id="pdf-loader" class="absolute inset-0 flex flex-col items-center justify-center z-10 bg-[#0a0a0f]">
@@ -3069,7 +3073,7 @@
                 targetChapter: 'Ch 4: Another Peek Beyond the Point',
                 days: 1,
                 classHeld: 'sst',
-                reason: 'आज आप Class में Present थे (Absent नहीं थे), लेकिन आपने <mark>4.3 Decimal Division, Division with a Decimal Divisor, Does This Ever End?, A Magic Number: 142857, Dividend, Divisor, and Quotient</mark> Topics का H.W. नहीं बनाया, जिसके कारण Maths में 1 दिन का Delay हुआ (जबकि आज SST की पढ़ाई हुई थी)। इस प्रकार यह <strong>CHAPTER 4: Another Peek Beyond the Point</strong> का कुल मिलाकर 5th Delay हुआ।'
+                reason: 'आपने <mark>4.3 Decimal Division, Division with a Decimal Divisor, Does This Ever End?, A Magic Number: 142857, Dividend, Divisor, and Quotient</mark> Topics का H.W. नहीं बनाया, जिसके कारण <strong>CHAPTER 4: Another Peek Beyond the Point</strong> का कुल मिलाकर 5th Delay हुआ।'
 		}
         ];
 // ================= NAYA: UNIVERSAL DELAY & 13-SUBJECT SMART ENGINE =================
@@ -4217,8 +4221,10 @@ window.updateNativeChapterTitleMarquee = function(modal, prefix) {
 };
 
 window.updateNativeReaderHeader = function(modal, prefix, title, subjectName, emptyDelayNeedsChapter = true) {
+    const titleHost = modal?.querySelector('[data-reader-header-title]');
+    const metaHost = modal?.querySelector('[data-reader-header-meta]');
     const infoHost = modal?.querySelector('[data-reader-header-info]');
-    if (!infoHost) return;
+    if (!titleHost && !infoHost) return;
     const cleanSubj = String(subjectName || '').split(' ')[0];
     modal.style?.setProperty('--reader-accent', getSubjectColor(cleanSubj).solid);
     const safeTitleStr = String(title || '');
@@ -4288,7 +4294,13 @@ window.updateNativeReaderHeader = function(modal, prefix, title, subjectName, em
 
     const escTitle = s => String(s || '').replace(/[&<>]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;' }[c]));
     const safeNum = escTitle(chNumStr), safeName = escTitle(chNameStr);
-    infoHost.innerHTML = '<div class="flex items-center gap-1.5 w-full min-w-0 overflow-hidden"><span class="native-chapter-number shrink-0">' + safeNum + '</span><div id="' + prefix + '-chapter-title-viewport" class="flex-1 min-w-0 overflow-hidden whitespace-nowrap"><div id="' + prefix + '-chapter-title-track" class="pdf-title-track inline-flex w-max items-center gap-8 whitespace-nowrap"><span id="' + prefix + '-chapter-title" class="text-white font-extrabold text-[11px] uppercase tracking-wider leading-tight whitespace-nowrap shrink-0">' + safeName + '</span><span id="' + prefix + '-chapter-title-copy" aria-hidden="true" class="hidden text-white font-extrabold text-[11px] uppercase tracking-wider leading-tight whitespace-nowrap shrink-0">' + safeName + '</span></div></div></div><div class="native-reader-meta-row">' + tickerHtml + '</div>';
+    const titleRowInner = '<span class="native-chapter-number shrink-0">' + safeNum + '</span><div id="' + prefix + '-chapter-title-viewport" class="flex-1 min-w-0 overflow-hidden whitespace-nowrap"><div id="' + prefix + '-chapter-title-track" class="pdf-title-track inline-flex w-max items-center gap-8 whitespace-nowrap"><span id="' + prefix + '-chapter-title" class="text-white font-extrabold text-[11px] uppercase tracking-wider leading-tight whitespace-nowrap shrink-0">' + safeName + '</span><span id="' + prefix + '-chapter-title-copy" aria-hidden="true" class="hidden text-white font-extrabold text-[11px] uppercase tracking-wider leading-tight whitespace-nowrap shrink-0">' + safeName + '</span></div></div>';
+    if (titleHost && metaHost) {
+        titleHost.innerHTML = titleRowInner;
+        metaHost.innerHTML = tickerHtml;
+    } else if (infoHost) {
+        infoHost.innerHTML = '<div class="flex items-center gap-1.5 w-full min-w-0 overflow-hidden">' + titleRowInner + '</div><div class="native-reader-meta-row">' + tickerHtml + '</div>';
+    }
     window.startNativeTrackerInfoFlip?.(modal);
     requestAnimationFrame(() => window.updateNativeChapterTitleMarquee?.(modal, prefix));
 };
@@ -4408,20 +4420,11 @@ window.adaptNativeNotesThemeContent = function(contentDiv) {
 };
 
 // ================= NAYA: PRO NATIVE NOTES READER (NO IFRAME, NO HANG, ZOOM FIXED) =================
-window.openGDocsModal = async function(title, size, srcUrl, drivePdfUrl, subjectName) {
+window.openGDocsModal = async function(title, size, srcUrl, _unusedDownloadUrl, subjectName) {
                 const openRequestId = (window._gdocsOpenRequestId || 0) + 1;
                 window._gdocsOpenRequestId = openRequestId;
                 const studyRequestToken = window.activityId();
                 const requestModal = document.getElementById('gdocs-modal');
-                const hasDriveLink = Boolean(drivePdfUrl && drivePdfUrl !== 'null' && drivePdfUrl.trim() !== '');
-                const pdfBtn = document.getElementById('btn-gdocs-pdf');
-                if (pdfBtn) {
-                    pdfBtn.classList.toggle('hidden', !hasDriveLink);
-                    pdfBtn.onclick = hasDriveLink ? function() {
-                        window.closeGDocsModal();
-                        setTimeout(() => window.openDownloadModal(title, size, 'PDF', drivePdfUrl), 350);
-                    } : null;
-                }
                 if (requestModal) {
                     requestModal.style.zIndex = "25000";
                     window.updateNativeReaderHeader?.(requestModal, 'note', title, subjectName, true);
@@ -4552,10 +4555,11 @@ window.openGDocsModal = async function(title, size, srcUrl, drivePdfUrl, subject
                 let gdocsPinchDist = null;
                 let gdocsStartZoom = 1.0;
                 let gdocsContainerEl = document.getElementById('native-notes-content');
+                const gdocsAccentColor = window.getSubjectColor?.(String(subjectName || '').split(' ')[0])?.solid || 'var(--reader-accent, #94a3b8)';
                 window.SharedJumpTop?.mount({
                     scroller: gdocsContainerEl,
                     host: document.getElementById('gdocs-modal'),
-                    color: 'var(--reader-accent, #94a3b8)',
+                    color: gdocsAccentColor,
                     bottom: 'calc(16px + env(safe-area-inset-bottom))',
                     threshold: 24
                 });
@@ -8999,29 +9003,28 @@ window.recoverInterruptedNotesSession = function() {
                                         ${flipHtml}
                                     </div>
                                 </div>
-                                <button onclick="document.getElementById('${filterId}').classList.toggle('hidden')" class="w-9 h-9 rounded-lg   active:scale-100 shrink-0 ml-2" style="background-color: ${themeSolid}26; border: 3px solid ${themeSolid}66; color: ${themeSolid};">
+                                <button onclick="const f=document.getElementById('${filterId}'); if(!f)return; const wasHidden=f.classList.contains('hidden'); f.classList.toggle('hidden'); if(wasHidden){ const sc=this.closest('.content-pane-scroll'); const hdr=this.closest('.og-logs-sticky-header'); if(sc){ const minTop=(hdr?hdr.getBoundingClientRect().bottom+6:sc.getBoundingClientRect().top+8); const fTop=f.getBoundingClientRect().top; if(fTop<minTop) sc.scrollTop=Math.max(0,sc.scrollTop+(fTop-minTop)); } }" class="w-9 h-9 rounded-lg   active:scale-100 shrink-0 ml-2" style="background-color: ${themeSolid}26; border: 3px solid ${themeSolid}66; color: ${themeSolid};">
                                     <i class="fa-solid fa-sliders text-[18px]"></i>
                                 </button>
                             </div>
-                            
-                            <div id="${filterId}" class="og-logs-filter-box hidden flex flex-col gap-2.5 p-3.5 rounded-xl mt-3  " style="background-color: #08090d; border: 1px solid ${themeSolid}4D;">
-                                <div class="flex justify-between items-center border-b pb-2.5 mb-0.5" style="border-bottom-color: ${themeSolid}4D;">
-                                    <span class="text-[10px] font-black uppercase tracking-widest flex items-center gap-2" style="color: ${themeSolid};  : 0 0 5px ${themeSolid}80;"><i class="fa-solid fa-filter"></i> Refine Delay History</span>
-                                    <button onclick="window.ogFilterState['${targetId}']={sort:'newest',month:'all',absence:'all'}; document.querySelectorAll('#${filterId} select').forEach(s=>s.selectedIndex=0); window.renderOgLogsList('${subj}', '${chap.replace(/'/g, "\\'")}', '${targetId}')" class="text-[8.5px] text-red-400 border border-red-500/30 px-2.5 py-1 rounded-md bg-red-500/10 font-bold active:scale-90 flex items-center gap-1.5"><i class="fa-solid fa-rotate-left"></i> RESET</button>
-                                </div>
-                                <div class="grid grid-cols-2 gap-2.5">
-                                    <div class="flex flex-col gap-1">
-                                        <span class="text-[8px] text-gray-400 font-black uppercase tracking-[0.15em] pl-1">Sort by</span>
-                                        <select onchange="window.ogFilterState['${targetId}'].sort=this.value; window.renderOgLogsList('${subj}', '${chap.replace(/'/g, "\\'")}', '${targetId}')" class="bg-[#12121a] border border-gray-700 text-white text-[10px] font-bold rounded-lg px-2 py-1.5 outline-none appearance-none text-center  "><option value="newest" ${state.sort==='newest'?'selected':''}>Newest first</option><option value="oldest" ${state.sort==='oldest'?'selected':''}>Oldest first</option></select>
-                                    </div>
-                                    <div class="flex flex-col gap-1">
-                                        <span class="text-[8px] text-gray-400 font-black uppercase tracking-[0.15em] pl-1">Month</span>
-                                        <select onchange="window.ogFilterState['${targetId}'].month=this.value; window.renderOgLogsList('${subj}', '${chap.replace(/'/g, "\\'")}', '${targetId}')" class="bg-[#12121a] border border-gray-700 text-white text-[10px] font-bold rounded-lg px-2 py-1.5 outline-none appearance-none text-center  ">${mOpts.replace('value="'+state.month+'"', 'value="'+state.month+'" selected')}</select>
-                                    </div>
-                                    <div class="flex flex-col gap-1 col-span-2">
-                                        <span class="text-[8px] text-gray-400 font-black uppercase tracking-[0.15em] pl-1">Attendance</span>
-                                        <select onchange="window.ogFilterState['${targetId}'].absence=this.value; window.renderOgLogsList('${subj}', '${chap.replace(/'/g, "\\'")}', '${targetId}')" class="bg-[#12121a] border border-gray-700 text-white text-[10px] font-bold rounded-lg px-2 py-1.5 outline-none appearance-none text-center  "><option value="all" ${state.absence==='all'?'selected':''}>All delays</option><option value="with" ${state.absence==='with'?'selected':''}>With absence</option><option value="without" ${state.absence==='without'?'selected':''}>Without absence</option></select>
-                                    </div>
+                        </div>
+
+                        <div id="${filterId}" class="og-logs-filter-box hidden" style="background-color: #08090d; border: 1px solid ${themeSolid}4D;">
+                            <div class="og-filter-grid">
+                                <label class="og-filter-field">
+                                    <span class="og-filter-label">Sort by</span>
+                                    <select onchange="window.ogFilterState['${targetId}'].sort=this.value; window.renderOgLogsList('${subj}', '${chap.replace(/'/g, "\\'")}', '${targetId}')" class="og-filter-select outline-none"><option value="newest" ${state.sort==='newest'?'selected':''}>Newest first</option><option value="oldest" ${state.sort==='oldest'?'selected':''}>Oldest first</option></select>
+                                </label>
+                                <label class="og-filter-field">
+                                    <span class="og-filter-label">Month</span>
+                                    <select onchange="window.ogFilterState['${targetId}'].month=this.value; window.renderOgLogsList('${subj}', '${chap.replace(/'/g, "\\'")}', '${targetId}')" class="og-filter-select outline-none">${mOpts.replace('value="'+state.month+'"', 'value="'+state.month+'" selected')}</select>
+                                </label>
+                                <div class="og-filter-bottom">
+                                    <label class="og-filter-field">
+                                        <span class="og-filter-label">Attendance</span>
+                                        <select onchange="window.ogFilterState['${targetId}'].absence=this.value; window.renderOgLogsList('${subj}', '${chap.replace(/'/g, "\\'")}', '${targetId}')" class="og-filter-select outline-none"><option value="all" ${state.absence==='all'?'selected':''}>All delays</option><option value="with" ${state.absence==='with'?'selected':''}>With absence</option><option value="without" ${state.absence==='without'?'selected':''}>Without absence</option></select>
+                                    </label>
+                                    <button type="button" onclick="window.ogFilterState['${targetId}']={sort:'newest',month:'all',absence:'all'}; document.querySelectorAll('#${filterId} select').forEach(s=>s.selectedIndex=0); window.renderOgLogsList('${subj}', '${chap.replace(/'/g, "\\'")}', '${targetId}')" class="og-filter-reset delay-filter-reset active:scale-95"><i class="fa-solid fa-rotate-left"></i> Reset</button>
                                 </div>
                             </div>
                         </div>

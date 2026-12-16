@@ -14,7 +14,7 @@
       const declared = node.getAttribute('data-jump-accent');
       if (declared) return declared;
       const style = view.getComputedStyle(node);
-      for (const property of ['--chapter-accent', '--subject-accent', '--jump-accent', '--subtitle-color']) {
+      for (const property of ['--reader-accent', '--chapter-accent', '--subject-accent', '--jump-accent', '--subtitle-color']) {
         const value = style.getPropertyValue(property).trim();
         if (value && value !== 'initial' && value !== 'inherit') return value;
       }
@@ -125,6 +125,14 @@
 
       const options = activeContext?.options || {};
       let accent = options.color;
+      if (typeof accent === 'string' && accent.trim().startsWith('var(')) {
+        const match = accent.match(/^var\(\s*(--[^,\s)]+)\s*(?:,\s*([^)]+))?\)/);
+        if (match) {
+          const scopeEl = (options.host && options.host.isConnected) ? options.host : scroller;
+          const resolved = scopeEl ? view.getComputedStyle(scopeEl).getPropertyValue(match[1]).trim() : '';
+          accent = resolved || (match[2] ? match[2].trim() : neutralAccent);
+        }
+      }
       if (!accent) {
         if (scroller !== cachedAccentScroller || activeContext !== cachedAccentContext) {
           cachedInferredAccent = inferAccent(scroller);
