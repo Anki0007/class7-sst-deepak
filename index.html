@@ -990,6 +990,10 @@
     .tsm-label { font-size:11.5px; font-weight:850; color:#f1f5f9; display:flex; align-items:center; gap:6px; line-height:1.2; }
     .tsm-label i { color:#38bdf8; font-size:11px; width:13px; text-align:center; }
     .tsm-sub { font-size:9.5px; color:#94a3b8; font-weight:750; line-height:1.2; }
+    .tsm-b-controls { display:inline-flex; flex-direction:row; align-items:center; gap:6px; flex-shrink:0; white-space:nowrap; }
+    .tsm-b-reset { display:inline-flex; align-items:center; gap:3.5px; padding:2px 7px; border-radius:999px; border:1px solid rgba(251,191,36,0.48); background:rgba(245,158,11,0.16); color:#fde68a; font-size:9.5px; font-weight:900; line-height:1.2; letter-spacing:0.03em; text-transform:uppercase; cursor:pointer; touch-action:manipulation; flex-shrink:0; }
+    .tsm-b-reset:active { transform:scale(0.95); }
+    .tsm-b-reset.is-default { opacity:0.5; }
     .tsm-bval-badge { padding:2px 7px; border-radius:999px; background:rgba(56,189,248,0.14); border:1px solid rgba(56,189,248,0.32); color:#7dd3fc; font-size:10px; font-weight:900; font-variant-numeric:tabular-nums; }
     .tsm-pill-toggle { min-width:46px; padding:5px 11px; border-radius:999px; border:1px solid rgba(148,163,184,0.32); background:rgba(30,41,59,0.92); color:#cbd5e1; font-size:10px; font-weight:900; letter-spacing:0.04em; text-align:center; flex-shrink:0; touch-action:manipulation; }
     .tsm-pill-toggle.is-on { border-color:#22d3ee; background:linear-gradient(135deg,#0891b2,#0284c7); color:#ffffff; }
@@ -1069,6 +1073,7 @@
     html.day-theme-active #theme-switcher-menu .tsm-label { color:#0f172a; }
     html.day-theme-active #theme-switcher-menu .tsm-label i { color:#0284c7; }
     html.day-theme-active #theme-switcher-menu .tsm-sub { color:#475569; }
+    html.day-theme-active #theme-switcher-menu .tsm-b-reset { background:#fef3c7; border-color:#f59e0b; color:#92400e; }
     html.day-theme-active #theme-switcher-menu .tsm-bval-badge { background:#e0f2fe; border-color:#7dd3fc; color:#0369a1; }
     html.day-theme-active #theme-switcher-menu .tsm-pill-toggle { background:#e2e8f0; border-color:#94a3b8; color:#334155; }
     html.day-theme-active #theme-switcher-menu .tsm-pill-toggle.is-on { background:linear-gradient(135deg,#0891b2,#0284c7); border-color:#0369a1; color:#ffffff; }
@@ -1105,26 +1110,25 @@
     html.day-theme-active #theme-switcher-menu .tsm-w-item-val { color:#0f172a; }
     html.day-theme-active #theme-switcher-menu .tsm-aqi-pill { background:var(--aqi-day-bg,#e0f2fe) !important; border-color:var(--aqi-day-bd,#0284c7) !important; color:var(--aqi-day-fg,#0c4a6e) !important; }
     html.day-theme-active #theme-switcher-menu .tsm-w-refresh { background:#f8fafc; border-color:#cbd5e1; color:#0369a1; }
-    @media (max-width:380px) { .summary-choice-grid { grid-template-columns:1fr; } #module-shortcuts > .container { width:100%; } #module-shortcuts .wrap { height:46px; } #module-shortcuts .app-nav-label { font-size:6.5px; letter-spacing:.015em; } }
-    #summary-view { position:fixed; inset:0; z-index:80; overflow:auto; padding:24px 18px calc(76px + env(safe-area-inset-bottom)); align-items:center; justify-content:center; background:radial-gradient(ellipse at 50% 38%,rgba(34,52,76,.23),transparent 58%),linear-gradient(180deg,#080b12,#05070b); }
+    @media (max-width:380px) { #module-shortcuts > .container { width:100%; } #module-shortcuts .wrap { height:46px; } #module-shortcuts .app-nav-label { font-size:6.5px; letter-spacing:.015em; } }
+    #summary-view { position:fixed; inset:0; z-index:80; overflow:auto; padding:24px clamp(12px,4vw,18px) calc(76px + env(safe-area-inset-bottom)); align-items:center; justify-content:center; background:radial-gradient(ellipse at 50% 38%,rgba(34,52,76,.23),transparent 58%),linear-gradient(180deg,#080b12,#05070b); }
     body.app-screen-summary #summary-view { display:flex; }
     .summary-choice-wrap { width:min(100%,520px); margin:auto; }
     .summary-choice-heading { margin:0 auto 22px; text-align:center; }
     .summary-choice-kicker { color:#94a3b8; font-size:9px; font-weight:900; letter-spacing:.24em; }
     .summary-choice-heading h1 { margin:7px 0 4px; color:#f1f5f9; font-size:clamp(21px,6vw,28px); font-weight:900; letter-spacing:.025em; }
     .summary-choice-heading p { margin:0; color:#94a3b8; font-size:12px; }
-    .summary-choice-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
-    .summary-choice-card { position:relative; display:flex; min-width:0; min-height:114px; align-items:center; gap:10px; padding:14px 12px; border:1px solid rgba(148,163,184,.24); border-radius:17px; color:#f8fafc; background:linear-gradient(155deg,rgba(25,31,43,.96),rgba(10,13,20,.98)); text-decoration:none;  -webkit-tap-highlight-color:transparent; }
+    .summary-choice-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(8px,2.5vw,12px); }
+    .summary-choice-card { position:relative; display:flex; min-width:0; min-height:clamp(100px,26vw,114px); align-items:center; gap:clamp(8px,2.2vw,10px); padding:clamp(12px,3.2vw,14px) clamp(10px,2.8vw,12px); border:1px solid rgba(148,163,184,.24); border-radius:17px; color:#f8fafc; background:linear-gradient(155deg,rgba(25,31,43,.96),rgba(10,13,20,.98)); text-decoration:none;  -webkit-tap-highlight-color:transparent; }
     .summary-choice-card:active { transform:scale(.985); }
     .summary-choice-card--sst { border-color:rgba(217,70,239,.36); }
     .summary-choice-card--science { border-color:rgba(74,222,128,.34); }
-    .summary-choice-icon { display:grid; width:43px; height:43px; flex:0 0 43px; place-items:center; border:1px solid currentColor; border-radius:13px; font-size:19px; }
+    .summary-choice-icon { display:grid; width:clamp(36px,10vw,43px); height:clamp(36px,10vw,43px); flex:0 0 clamp(36px,10vw,43px); place-items:center; border:1px solid currentColor; border-radius:13px; font-size:clamp(16px,4.8vw,19px); }
     .summary-choice-card--sst .summary-choice-icon { color:#e879f9; background:rgba(192,38,211,.1);  }
     .summary-choice-card--science .summary-choice-icon { color:#4ade80; background:rgba(22,163,74,.1);  }
     .summary-choice-copy { display:flex; min-width:0; flex:1; flex-direction:column; gap:4px; }
     .summary-choice-copy strong { overflow:hidden; font-size:clamp(12px,3.4vw,15px); font-weight:950; letter-spacing:.055em; text-overflow:ellipsis; white-space:nowrap; }
-    .summary-choice-copy small { color:#94a3b8; font-size:10px; line-height:1.25; }
-    .summary-choice-arrow { flex:0 0 auto; color:#94a3b8; font-size:10px; }
+    .summary-choice-copy small { color:#94a3b8; font-size:clamp(9.2px,2.5vw,10.5px); line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     body.app-screen-home { overflow-x:hidden; }
     @media (orientation:landscape) { html.app-screen-home, body.app-screen-home { height:auto !important; min-height:100dvh !important; overflow-x:hidden !important; overflow-y:auto !important; } }
     body.app-screen-home #app-layout { display:block !important; width:100%; height:auto !important; min-height:0; overflow:visible !important; }
@@ -1252,7 +1256,7 @@
     body.app-screen-delays #timeline-container > .timeline-line .timeline-date-segment::after { content:""; position:absolute; top:5px; bottom:5px; left:2px; width:1px; border-radius:2px; background:rgba(255,255,255,.74); opacity:.78; }
     body.app-screen-delays #timeline-container > .timeline-line .timeline-date-segment.is-ending { -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 34px),transparent 100%); mask-image:linear-gradient(to bottom,#000 calc(100% - 34px),transparent 100%); }
     body:not(.app-screen-home) #homepage-account-logout { display:none !important; }
-    @media (max-width:380px) { .summary-choice-grid { grid-template-columns:1fr; } #module-shortcuts.app-bottom-nav { gap:3px !important; width:calc(100% - 6px) !important; } #module-shortcuts .module-shortcut-label { font-size:7px; letter-spacing:.015em; } }
+    @media (max-width:380px) { #module-shortcuts.app-bottom-nav { gap:3px !important; width:calc(100% - 6px) !important; } #module-shortcuts .module-shortcut-label { font-size:7px; letter-spacing:.015em; } }
     @media (orientation:landscape) { body.app-screen-home #app-layout { display:block !important; } body.app-screen-home #left-pane { width:100% !important; height:auto !important; overflow:visible !important; } }
 
     html.day-theme-active #calendar-view, html.day-theme-active #calendar-grid-container, html.day-theme-active #calendar-tabs-container { color:#172033; }
@@ -1399,8 +1403,8 @@
         
     }
     html:not(.day-theme-active) .summary-choice-heading h1, html.day-theme-active .summary-choice-heading h1 { color:var(--ui-text) !important; }
-    html:not(.day-theme-active) .summary-choice-kicker, html:not(.day-theme-active) .summary-choice-heading p, html:not(.day-theme-active) .summary-choice-copy small, html:not(.day-theme-active) .summary-choice-arrow,
-    html.day-theme-active .summary-choice-kicker, html.day-theme-active .summary-choice-heading p, html.day-theme-active .summary-choice-copy small, html.day-theme-active .summary-choice-arrow { color:var(--ui-muted) !important; }
+    html:not(.day-theme-active) .summary-choice-kicker, html:not(.day-theme-active) .summary-choice-heading p, html:not(.day-theme-active) .summary-choice-copy small,
+    html.day-theme-active .summary-choice-kicker, html.day-theme-active .summary-choice-heading p, html.day-theme-active .summary-choice-copy small { color:var(--ui-muted) !important; }
     html:not(.day-theme-active) .summary-choice-card--sst .summary-choice-icon, html.day-theme-active .summary-choice-card--sst .summary-choice-icon { color:#a43cb8 !important; background:rgba(192,75,207,.1) !important;  }
     html:not(.day-theme-active) .summary-choice-card--science .summary-choice-icon, html.day-theme-active .summary-choice-card--science .summary-choice-icon { color:#21834f !important; background:rgba(52,168,111,.1) !important;  }
 
@@ -2179,8 +2183,8 @@
     <div class="summary-choice-wrap">
         <div class="summary-choice-heading"><span class="summary-choice-kicker">STUDY LIBRARY</span><h1>Choose a subject</h1><p>Open your chapter summaries</p></div>
         <div class="summary-choice-grid">
-            <a class="summary-choice-card summary-choice-card--sst" href="sst.html" aria-label="Open SST summaries"><span class="summary-choice-icon"><i class="fa-solid fa-earth-asia" aria-hidden="true"></i></span><span class="summary-choice-copy"><strong>SST</strong><small>Social Studies</small></span><i class="fa-solid fa-arrow-up-right-from-square summary-choice-arrow" aria-hidden="true"></i></a>
-            <a class="summary-choice-card summary-choice-card--science" href="science.html" aria-label="Open Science summaries"><span class="summary-choice-icon"><i class="fa-solid fa-flask" aria-hidden="true"></i></span><span class="summary-choice-copy"><strong>SCIENCE</strong><small>Science chapters</small></span><i class="fa-solid fa-arrow-up-right-from-square summary-choice-arrow" aria-hidden="true"></i></a>
+            <a class="summary-choice-card summary-choice-card--sst" href="sst.html" aria-label="Open SST summaries"><span class="summary-choice-icon"><i class="fa-solid fa-earth-asia" aria-hidden="true"></i></span><span class="summary-choice-copy"><strong>SST</strong><small>Social Studies</small></span></a>
+            <a class="summary-choice-card summary-choice-card--science" href="science.html" aria-label="Open Science summaries"><span class="summary-choice-icon"><i class="fa-solid fa-flask" aria-hidden="true"></i></span><span class="summary-choice-copy"><strong>SCIENCE</strong><small>Science chapters</small></span></a>
         </div>
     </div>
 </section>
@@ -2280,7 +2284,7 @@
                                 <div class="absolute top-0 left-0 w-full h-[4px] bg-black/80 border-b border-gray-600/50"></div>
                                 <span class="text-[5.5px] text-white font-black leading-none opacity-80 mini-date-text"></span>
                             </div>
-                            <span id="leg-1" class="transition-opacity duration-500 mt-[1px]">Today</span>
+                            <span id="leg-1" class="transition-opacity duration-500 mt-[1px]">Today's Date</span>
                         </div>
 
                         <!-- Past Delay: Red Mini Box -->
@@ -8570,7 +8574,7 @@ window.recoverInterruptedNotesSession = function() {
                 if (!number) return '';
                 const readColor = themeAccent || (isScience ? '#4ade80' : '#c084fc');
                 const visitColor = themeAccent || (isScience ? '#86efac' : '#67e8f9');
-                return `<div class="chapter-info-summary w-full" data-summary-subject="${kind}"><div class="mb-1.5 text-[10px] font-black uppercase tracking-[0.12em]" style="color:${readColor}">${label} Summary</div><div class="grid grid-cols-2 gap-2"><a href="#" role="button" data-summary-action="read" onclick="event.preventDefault();event.stopPropagation();window.openSummaryReadPopup(${number},'${page}','${label}','${readColor}')" class="min-h-[38px] rounded-lg text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1" style="text-decoration:none;border:1px solid ${readColor};color:${readColor};background:${readColor}18"><i class="fa-solid fa-book-open"></i> Read</a><a href="${page}?ch=${number}" data-summary-action="visit" onclick="event.stopPropagation()" class="min-h-[38px] rounded-lg text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1" style="text-decoration:none;border:1px solid ${visitColor};color:${visitColor};background:${visitColor}18"><i class="fa-solid fa-arrow-up-right-from-square"></i> Visit</a></div></div>`;
+                return `<div class="chapter-info-summary w-full" data-summary-subject="${kind}"><div class="mb-1.5 text-[10px] font-black uppercase tracking-[0.12em]" style="color:${readColor}">${label} Summary</div><div class="grid grid-cols-2 gap-2"><a href="#" role="button" data-summary-action="read" onclick="event.preventDefault();event.stopPropagation();window.openSummaryReadPopup(${number},'${page}','${label}','${readColor}')" class="min-h-[38px] rounded-lg text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1" style="text-decoration:none;border:1px solid ${readColor};color:${readColor};background:${readColor}18"><i class="fa-solid fa-book-open"></i> Read</a><a href="${page}?ch=${number}" data-summary-action="visit" onclick="event.stopPropagation()" class="min-h-[38px] rounded-lg text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1" style="text-decoration:none;border:1px solid ${visitColor};color:${visitColor};background:${visitColor}18">Visit</a></div></div>`;
             };
             window.handleSubjectClick = function(subj) {
                 if (!window.requireTrackerLogin(subj)) return;
@@ -13934,8 +13938,11 @@ function renderMonths(year) {
                             <div class="tsm-section">
                                 <div class="tsm-slider-row">
                                     <div class="tsm-row-head">
-                                        <span class="tsm-label"><i class="fa-solid fa-sun"></i> Screen Brightness</span>
-                                        <span class="tsm-bval-badge" data-tsm-bval>${curB.toFixed(2)}%</span>
+                                        <span class="tsm-label"><i class="fa-solid fa-sun"></i> Brightness</span>
+                                        <span class="tsm-b-controls">
+                                            <button type="button" data-tsm-brightness-reset class="tsm-b-reset${Math.abs(curB - 100) < 0.005 ? ' is-default' : ''}" title="Reset brightness to 100%" aria-label="Reset brightness to 100%"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span>Reset</span></button>
+                                            <span class="tsm-bval-badge" data-tsm-bval>${curB.toFixed(2)}%</span>
+                                        </span>
                                     </div>
                                     <input type="range" min="30" max="125" step="0.01" value="${curB.toFixed(2)}" data-tsm-brightness class="tsm-slider" aria-label="Screen brightness">
                                 </div>
@@ -13968,13 +13975,20 @@ function renderMonths(year) {
                     themePrefs.brightness = normalized;
                     const label = menu.querySelector('[data-tsm-bval]');
                     const range = menu.querySelector('[data-tsm-brightness]');
+                    const bResetBtn = menu.querySelector('[data-tsm-brightness-reset]');
                     if (label) label.textContent = `${normalized.toFixed(2)}%`;
                     if (range && Number(range.value) !== normalized) range.value = normalized.toFixed(2);
+                    if (bResetBtn) bResetBtn.classList.toggle('is-default', Math.abs(normalized - 100) < 0.005);
                     syncBrightnessOverlayOnly(normalized, skipCutout);
                 };
 
                 menu.addEventListener('click', event => {
                     if (event.target.closest('[data-open-location-picker]')) return;
+                    if (event.target.closest('[data-tsm-brightness-reset]')) {
+                        applyBrightnessFromUi(100, false);
+                        saveThemePrefs();
+                        return;
+                    }
                     if (event.target === menu || event.target.closest('[data-tsm-close]')) {
                         closeThemeSwitcherMenu();
                         return;
@@ -14049,6 +14063,8 @@ function renderMonths(year) {
                         if (endIn) endIn.value = themePrefs.nightEnd;
                         if (bRange) bRange.value = '100.00';
                         if (bVal) bVal.textContent = '100.00%';
+                        const bResetBtn = menu.querySelector('[data-tsm-brightness-reset]');
+                        if (bResetBtn) bResetBtn.classList.add('is-default');
                         const grp = menu.querySelector('[data-tsm-filter-group]');
                         if (grp) grp.innerHTML = renderFilterChips('none');
                         updateAllLiveClocks();
