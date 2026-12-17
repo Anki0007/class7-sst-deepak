@@ -411,6 +411,36 @@
             font-size: 0.75em; font-weight: 900; text-transform: uppercase; letter-spacing: 0.05em;
             margin-bottom: 4px;
         }
+        /* Interactive Science Virtual Labs (Lightweight, Low-End Device Ready) */
+        .sci-lab { margin:12px 0; padding:12px; border:1px solid rgba(56,189,248,.28); border-radius:12px; background:rgba(15,23,42,.55); }
+        body.day-theme .sci-lab { border-color:rgba(2,132,199,.25); background:#f0f9ff; }
+        .sci-lab-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; margin-bottom:8px; }
+        .sci-lab-badge { display:inline-flex; align-items:center; gap:5px; padding:2px 8px; border-radius:99px; background:rgba(56,189,248,.18); color:#7dd3fc; font-size:.72em; font-weight:900; text-transform:uppercase; letter-spacing:.06em; }
+        body.day-theme .sci-lab-badge { background:#bae6fd; color:#0369a1; }
+        .sci-lab-chips { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+        .sci-lab-chip, .sci-lab-btn { padding:5px 10px; border-radius:8px; border:1px solid rgba(148,163,184,.32); background:rgba(30,41,59,.8); color:#e2e8f0; font-size:.82em; font-weight:800; cursor:pointer; touch-action:manipulation; }
+        .sci-lab-chip.is-active { border-color:#38bdf8; background:#0284c7; color:#fff; }
+        .sci-lab-btn { border-color:rgba(16,185,129,.45); background:rgba(16,185,129,.22); color:#6ee7b7; }
+        .sci-lab-btn.is-secondary { border-color:rgba(148,163,184,.35); background:rgba(51,65,85,.6); color:#cbd5e1; }
+        body.day-theme .sci-lab-chip { border-color:#cbd5e1; background:#ffffff; color:#1e293b; }
+        body.day-theme .sci-lab-chip.is-active { border-color:#0369a1; background:#0284c7; color:#ffffff; }
+        body.day-theme .sci-lab-btn { border-color:#059669; background:#10b981; color:#ffffff; }
+        body.day-theme .sci-lab-btn.is-secondary { border-color:#94a3b8; background:#e2e8f0; color:#334155; }
+        .sci-lab-stage { padding:10px 12px; border-radius:10px; border:1px solid rgba(148,163,184,.2); background:rgba(2,6,23,.5); font-size:.88em; }
+        body.day-theme .sci-lab-stage { border-color:#cbd5e1; background:#ffffff; color:#1e293b; }
+        .sci-lab-sample { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 10px; border-radius:8px; background:rgba(148,163,184,.08); margin-bottom:8px; }
+        body.day-theme .sci-lab-sample { background:#f8fafc; }
+        .sci-hammer-bar { display:inline-block; min-width:54px; height:18px; border-radius:5px; transition:transform .2s ease, width .2s ease, border-radius .2s ease; }
+        .sci-hammer-bar.is-flat { width:92px; height:7px; border-radius:3px; }
+        .sci-hammer-bar.is-broken { width:64px; height:16px; background:none !important; letter-spacing:2px; font-weight:900; }
+        .sci-bulb { width:34px; height:34px; border-radius:999px; border:2px solid #64748b; background:#1e293b; display:inline-flex; align-items:center; justify-content:center; font-size:15px; transition:background .2s ease, border-color .2s ease; }
+        .sci-bulb.is-on { border-color:#facc15; background:#fef08a; color:#854d0e; }
+        .sci-rust-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(135px,1fr)); gap:8px; margin-top:8px; }
+        .sci-bottle { padding:8px; border-radius:9px; border:1px solid rgba(148,163,184,.28); background:rgba(15,23,42,.45); text-align:center; font-size:.82em; }
+        body.day-theme .sci-bottle { background:#f8fafc; border-color:#cbd5e1; }
+        .sci-nail-bar { height:10px; border-radius:99px; margin:6px auto; width:75%; background:#cbd5e1; border:1px solid #64748b; transition:background .2s ease; }
+        .sci-litmus-row { display:flex; align-items:center; justify-content:center; gap:10px; margin:8px 0; flex-wrap:wrap; }
+        .sci-strip { padding:3px 10px; border-radius:5px; font-size:.78em; font-weight:900; color:#fff; transition:background .2s ease; }
 
         /* Smart Responsive Video Container */
         .smart-video-box { position: relative; width: 100%; aspect-ratio: var(--vid-ratio, 16 / 9); background: #000; overflow: hidden; }
@@ -884,7 +914,271 @@
         const SUMMARY_PAGE_FILE = 'science.html';
         const SUMMARY_SUBJECT_FAMILY = 'science';
         const chaptersData = [
-            { id: 1, chapterNumber: 4, subjects: ['Chemistry'], theme: 'CHEMISTRY', title: 'The World of Metals and Non-metals', page: 41, videoHtml: '', summary: '<p>Summary pending...</p>' },
+            { id: 1, chapterNumber: 4, subjects: ['Chemistry'], theme: 'CHEMISTRY', title: 'The World of Metals and Non-metals', page: 41, videoHtml: 'https://youtu.be/30oR5oMNdjw', summary: `
+                    <!-- OPENING STORY CARD -->
+                    <div style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(56, 189, 248, 0.08)); border: 1px solid rgba(16, 185, 129, 0.35); border-left: 4px solid #10b981; border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; text-align: justify;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+                            <span style="font-size: 0.75em; font-weight: 900; text-transform: uppercase; letter-spacing: 0.1em; color: #34d399;">⚒️ Opening Story • At the Ironsmith’s Workshop</span>
+                        </div>
+                        <p style="color: var(--title-color); margin-bottom: 8px; font-size: 0.94em;">
+                            <strong>Yashwant and Anandi</strong> visit a Rajasthan ironsmith, <strong>Sudarshan uncle</strong>, for their school project. They watch him heat an iron block in coal until red-hot, then beat it with a hammer to shape daily tools like <strong>tawas</strong> (flat pans), <strong>baltis</strong> (buckets), <strong>chimtas</strong> (tongs), <strong>phawras</strong> (spades), <strong>kulhadis</strong> (axes), <strong>khurpis</strong> (trowels), and <strong>jelees</strong> (rakes) — with wooden handles!
+                        </p>
+                        <div style="background: rgba(0,0,0,0.18); border-radius: 8px; padding: 7px 10px; font-size: 0.88em;">
+                            💡 <strong>Big Question:</strong> Why could Sudarshan uncle beat red-hot <strong>iron</strong> flat into tools without breaking it, while <strong>coal</strong> or <strong>wood</strong> cannot be hammered into sheets? Let’s test everything right here in the Virtual Lab!
+                        </div>
+                    </div>
+
+                    <!-- 1. LUSTRE, HARDNESS & MALLEABILITY -->
+                    <h2>🔨 1. Shine (Lustre), Hardness & Malleability</h2>
+                    <div class="sum-card" style="text-align: justify;">
+                        <ul>
+                            <li><strong>Metallic Lustre:</strong> Metals like copper, aluminium, iron, gold, and silver have a shiny surface (<strong>metallic lustre</strong>) and are generally hard. Non-metals like coal and sulfur look dull and soft.</li>
+                            <li><strong>Exceptions to Remember!</strong>
+                                <ul>
+                                    <li><strong>Soft Metals:</strong> <strong>Sodium</strong> and <strong>Potassium</strong> are so soft you can cut them with a knife!</li>
+                                    <li><strong>Liquid Metal:</strong> <strong>Mercury</strong> is the only metal that is <strong>liquid</strong> at room temperature (seen in thermometers!).</li>
+                                </ul>
+                            </li>
+                            <li><strong>Malleability:</strong> The property of materials that lets them be beaten into thin sheets without breaking. <strong>Gold and Silver</strong> are the most malleable! Examples: <strong>silver foil</strong> on sweets and <strong>aluminium foil</strong> for packing food.</li>
+                            <li><strong>Brittle vs Neither:</strong> Coal and sulfur shatter into powder/pieces when hammered — they are <strong>brittle</strong>. Wood neither flattens nor breaks into powder — it is <strong>neither malleable nor brittle</strong>!</li>
+                        </ul>
+
+                        <!-- VIRTUAL LAB 1: HAMMER TEST (ACTIVITY 4.1) -->
+                        <div class="sci-lab" data-sci-lab="hammer">
+                            <div class="sci-lab-head">
+                                <span class="sci-lab-badge">🧪 Interactive Lab • Activity 4.1</span>
+                                <strong style="font-size:.86em;">Hammer &amp; Lustre Tester (Table 4.1)</strong>
+                            </div>
+                            <div class="sci-lab-chips">
+                                <button type="button" class="sci-lab-chip is-active" data-lab-item="copper">Copper</button>
+                                <button type="button" class="sci-lab-chip" data-lab-item="aluminium">Aluminium</button>
+                                <button type="button" class="sci-lab-chip" data-lab-item="iron">Iron Nail</button>
+                                <button type="button" class="sci-lab-chip" data-lab-item="coal">Coal</button>
+                                <button type="button" class="sci-lab-chip" data-lab-item="sulfur">Sulfur</button>
+                                <button type="button" class="sci-lab-chip" data-lab-item="wood">Wood</button>
+                            </div>
+                            <div class="sci-lab-stage">
+                                <div class="sci-lab-sample">
+                                    <div>
+                                        <div style="font-weight:900;" data-hammer-name>Copper Piece (Metal)</div>
+                                        <div style="font-size:.82em;opacity:.85;" data-hammer-props>Appearance: Lustrous (Shiny) • Hard</div>
+                                    </div>
+                                    <span class="sci-hammer-bar" data-hammer-bar style="background:linear-gradient(90deg,#ea580c,#fdba74);"></span>
+                                </div>
+                                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                                    <div style="display:flex;gap:6px;">
+                                        <button type="button" class="sci-lab-btn" data-lab-action="strike">🔨 Strike with Hammer</button>
+                                        <button type="button" class="sci-lab-btn is-secondary" data-lab-action="reset">↺ Reset</button>
+                                    </div>
+                                    <span style="font-size:.85em;font-weight:800;" data-hammer-result>Tap “Strike with Hammer” to test!</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 2. DUCTILITY & SONORITY -->
+                    <h2>🧵 2. Stretching into Wires (Ductility) &amp; Ringing Sound (Sonority)</h2>
+                    <div class="sum-card" style="text-align: justify;">
+                        <ul>
+                            <li><strong>Ductility:</strong> The property of metals by which they can be drawn/stretched into thin wires. Uses: copper/aluminium electrical wires, jewellery, tea strainers, and strings of musical instruments (veena, sitar, guitar, violin).</li>
+                            <li><strong>Amazing Fact:</strong> <strong>1 gram of Gold</strong> can be pulled into a <strong>2 km long wire</strong>! And ropes made of <strong>steel</strong> (an alloy mixture of iron + carbon) carry huge weights in <strong>suspension bridges</strong> and cranes. Coal &amp; sulfur are NOT ductile.</li>
+                            <li><strong>Sonority:</strong> Metals produce a clear ringing sound when struck or dropped — called <strong>sonority</strong> (e.g., school bells, ghungroos, metal coins, blind person’s stick hitting metal vs wood). Non-metals give a dull thud.</li>
+                        </ul>
+
+                        <!-- VIRTUAL LAB 2: SOUND / SONORITY TEST (ACTIVITY 4.2) -->
+                        <div class="sci-lab" data-sci-lab="sound">
+                            <div class="sci-lab-head">
+                                <span class="sci-lab-badge">🔊 Interactive Lab • Activity 4.2</span>
+                                <strong style="font-size:.86em;">Drop Sound (Sonority) Tester</strong>
+                            </div>
+                            <div class="sci-lab-chips">
+                                <button type="button" class="sci-lab-chip is-active" data-lab-item="spoon">Metal Spoon</button>
+                                <button type="button" class="sci-lab-chip" data-lab-item="coin">Metal Coin</button>
+                                <button type="button" class="sci-lab-chip" data-lab-item="coal">Piece of Coal</button>
+                                <button type="button" class="sci-lab-chip" data-lab-item="wood">Wood Block</button>
+                            </div>
+                            <div class="sci-lab-stage" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                                <button type="button" class="sci-lab-btn" data-lab-action="drop">🔔 Drop &amp; Listen</button>
+                                <span style="font-size:.86em;font-weight:800;flex:1;min-width:170px;" data-sound-result>Selected: Metal Spoon — Tap to hear its sound!</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 3. HEAT & ELECTRICITY CONDUCTION -->
+                    <h2>⚡ 3. Flow of Heat &amp; Electricity (Conduction)</h2>
+                    <div class="sum-card" style="text-align: justify;">
+                        <ul>
+                            <li><strong>Conduction of Heat:</strong> Heat moves from one point of a material to another. Metals are <strong>good conductors of heat</strong> (used to make cooking pots/pans), while wood and plastic are <strong>poor conductors</strong> (used to make safe pan handles!).</li>
+                            <li><strong>Conduction of Electricity:</strong> Metals allow electricity to flow easily (<strong>good conductors</strong>: copper, aluminium, iron). Sulfur, coal, dry wood, rubber, stone, and nylon do NOT let electricity pass (<strong>poor conductors</strong>). That’s why electricians wear <strong>rubber gloves/shoes</strong> and tools have <strong>plastic handles</strong>!</li>
+                        </ul>
+
+                        <!-- VIRTUAL LAB 3: HEAT CONDUCTION (ACTIVITY 4.3) -->
+                        <div class="sci-lab" data-sci-lab="heat">
+                            <div class="sci-lab-head">
+                                <span class="sci-lab-badge">🔥 Interactive Lab • Activity 4.3</span>
+                                <strong style="font-size:.86em;">Hot Water Spoon Race</strong>
+                            </div>
+                            <div class="sci-lab-stage">
+                                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                                    <label style="font-weight:800;font-size:.85em;">Time in Hot Water: <span style="color:#fbbf24;" data-heat-min>0 min</span></label>
+                                    <input type="range" min="0" max="5" value="0" data-heat-slider aria-label="Minutes in hot water" style="flex:1;min-width:130px;accent-color:#f59e0b;">
+                                </div>
+                                <div class="sum-grid-2" style="margin:0;">
+                                    <div style="padding:7px 9px;border-radius:8px;border:1px solid rgba(148,163,184,.25);">
+                                        <div style="font-weight:900;font-size:.85em;">🥄 Metal Spoon Top: <span style="color:#fb923c;" data-heat-metal-temp>28°C (Cool)</span></div>
+                                        <div style="height:7px;border-radius:99px;background:rgba(148,163,184,.2);margin-top:5px;overflow:hidden;"><div data-heat-metal-bar style="height:100%;width:12%;background:#ef4444;transition:width .2s ease;"></div></div>
+                                    </div>
+                                    <div style="padding:7px 9px;border-radius:8px;border:1px solid rgba(148,163,184,.25);">
+                                        <div style="font-weight:900;font-size:.85em;">🪵 Wooden Spoon Top: <span style="color:#6ee7b7;" data-heat-wood-temp>28°C (Cool)</span></div>
+                                        <div style="height:7px;border-radius:99px;background:rgba(148,163,184,.2);margin-top:5px;overflow:hidden;"><div data-heat-wood-bar style="height:100%;width:12%;background:#38bdf8;transition:width .2s ease;"></div></div>
+                                    </div>
+                                </div>
+                                <p style="margin-top:6px;font-size:.82em;font-weight:700;" data-heat-note>Move the slider from 0 to 5 minutes to watch heat travel up both spoons!</p>
+                            </div>
+                        </div>
+
+                        <!-- VIRTUAL LAB 4: CIRCUIT TESTER (ACTIVITY 4.4) -->
+                        <div class="sci-lab" data-sci-lab="circuit">
+                            <div class="sci-lab-head">
+                                <span class="sci-lab-badge">💡 Interactive Lab • Activity 4.4</span>
+                                <strong style="font-size:.86em;">Electric Circuit Tester (Table 4.2)</strong>
+                            </div>
+                            <div class="sci-lab-chips">
+                                <button type="button" class="sci-lab-chip is-active" data-lab-item="al_foil">Aluminium Foil</button>
+                                <button type="button" class="sci-lab-chip" data-lab-item="iron_nail">Iron Nail</button>
+                                <button type="button" class="sci-lab-chip" data-lab-item="copper_wire">Copper Wire</button>
+                                <button type="button" class="sci-lab-chip" data-lab-item="sulfur">Sulfur</button>
+                                <button type="button" class="sci-lab-chip" data-lab-item="coal">Coal</button>
+                                <button type="button" class="sci-lab-chip" data-lab-item="dry_wood">Dry Wood</button>
+                                <button type="button" class="sci-lab-chip" data-lab-item="eraser">Rubber Eraser</button>
+                                <button type="button" class="sci-lab-chip" data-lab-item="nylon">Nylon Rope</button>
+                            </div>
+                            <div class="sci-lab-stage" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                                <div style="display:flex;align-items:center;gap:10px;">
+                                    <span class="sci-bulb" data-circuit-bulb>💡</span>
+                                    <button type="button" class="sci-lab-btn" data-lab-action="toggle-switch" data-circuit-switch>⚡ Turn Switch ON</button>
+                                </div>
+                                <span style="font-size:.85em;font-weight:800;flex:1;min-width:160px;" data-circuit-result>Item: Aluminium Foil — Turn switch ON to test!</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 4. RUSTING & CORROSION -->
+                    <h2>🧪 4. Effect of Air &amp; Water on Iron (Rusting &amp; Corrosion)</h2>
+                    <div class="sum-card" style="text-align: justify;">
+                        <ul>
+                            <li><strong>What is Rusting?</strong> Brown deposits (<strong>rust</strong>) form on iron <strong>ONLY when BOTH air AND water (moist air) are present</strong>! Dry air alone OR air-free water alone will NOT rust iron.</li>
+                            <li><strong>Corrosion on Other Metals:</strong> Gradual damage to any metal by air/water is called <strong>corrosion</strong> — e.g., <strong>green</strong> coating on copper and <strong>black</strong> coating on silver.</li>
+                            <li><strong>How to Prevent Rusting:</strong> Painting, oiling, greasing, or coating iron with a thin layer of <strong>zinc metal (Galvanisation)</strong>.</li>
+                            <li><strong>Ancient Indian Pride — Delhi Iron Pillar:</strong> Built over <strong>1,600 years ago</strong> (Chandragupta II’s time), ~8 metres tall and >6,000 kg, standing in rain and sun with <strong>barely any rust!</strong></li>
+                        </ul>
+
+                        <!-- VIRTUAL LAB 5: 10-DAY RUSTING EXPERIMENT (ACTIVITY 4.5) -->
+                        <div class="sci-lab" data-sci-lab="rust">
+                            <div class="sci-lab-head">
+                                <span class="sci-lab-badge">🧴 Interactive Lab • Activity 4.5</span>
+                                <strong style="font-size:.86em;">3-Bottle Rusting Lab (Day 0 to Day 10)</strong>
+                            </div>
+                            <div class="sci-lab-stage">
+                                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                                    <label style="font-weight:800;font-size:.85em;">Time Passed: <span style="color:#fbbf24;" data-rust-day>Day 0</span></label>
+                                    <input type="range" min="0" max="10" value="0" data-rust-slider aria-label="Days passed in rusting experiment" style="flex:1;min-width:140px;accent-color:#fb923c;">
+                                </div>
+                                <div class="sci-rust-grid">
+                                    <div class="sci-bottle">
+                                        <strong>Bottle A (Closed)</strong>
+                                        <div style="font-size:.85em;opacity:.85;">Silica Gel (Dry Air ONLY)<br>Water: No | Air: Yes</div>
+                                        <div class="sci-nail-bar" data-rust-nail-a></div>
+                                        <div style="font-weight:800;color:#86efac;" data-rust-status-a>Clean &amp; Shiny</div>
+                                    </div>
+                                    <div class="sci-bottle">
+                                        <strong>Bottle B (Closed)</strong>
+                                        <div style="font-size:.85em;opacity:.85;">Boiled Water + Oil Layer<br>Water: Yes | Air: No</div>
+                                        <div class="sci-nail-bar" data-rust-nail-b></div>
+                                        <div style="font-weight:800;color:#86efac;" data-rust-status-b>Clean &amp; Shiny</div>
+                                    </div>
+                                    <div class="sci-bottle">
+                                        <strong>Bottle C (Open)</strong>
+                                        <div style="font-size:.85em;opacity:.85;">Half Water + Open Air<br>Water: Yes | Air: Yes</div>
+                                        <div class="sci-nail-bar" data-rust-nail-c></div>
+                                        <div style="font-weight:800;color:#cbd5e1;" data-rust-status-c>Clean (Day 0)</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 5. REACTION WITH OXYGEN & WATER (ACIDIC VS BASIC OXIDES) -->
+                    <h2>🔥 5. Burning Metals vs Non-metals (Litmus Test!)</h2>
+                    <div class="sum-card" style="text-align: justify;">
+                        <ul>
+                            <li><strong>Metals + Oxygen → BASIC Oxides:</strong> Burning a clean <strong>magnesium</strong> ribbon gives a dazzling white flame and forms white <strong>magnesium oxide</strong> ash. Dissolved in warm water, it turns <strong>Red litmus → BLUE</strong> (<strong>Basic</strong>!).</li>
+                            <li><strong>Caution — Sodium:</strong> Sodium reacts so violently with oxygen &amp; water (catching fire!) that it is stored safely in <strong>kerosene</strong>.</li>
+                            <li><strong>Non-metals + Oxygen → ACIDIC Oxides:</strong> Burning <strong>sulfur</strong> in a deflagrating spoon makes <strong>sulfur dioxide</strong> gas. Dissolved in water, it makes <strong>sulfurous acid</strong>, which turns <strong>Blue litmus → RED</strong> (<strong>Acidic</strong>!).</li>
+                            <li><strong>Non-metals in Plain Water:</strong> Usually <strong>NO reaction</strong> (e.g., sulfur powder dropped in water does nothing — which is why <strong>phosphorus</strong>, which catches fire in air, is stored safely inside <strong>water</strong>!).</li>
+                        </ul>
+
+                        <!-- VIRTUAL LAB 6: BURNING & LITMUS LAB (ACTIVITIES 4.6, 4.7, 4.8) -->
+                        <div class="sci-lab" data-sci-lab="burn">
+                            <div class="sci-lab-head">
+                                <span class="sci-lab-badge">⚗️ Interactive Lab • Activities 4.6 &amp; 4.7</span>
+                                <strong style="font-size:.86em;">Metal vs Non-metal Oxide &amp; Litmus Lab</strong>
+                            </div>
+                            <div class="sci-lab-chips">
+                                <button type="button" class="sci-lab-chip is-active" data-lab-item="magnesium">Magnesium Ribbon (Metal)</button>
+                                <button type="button" class="sci-lab-chip" data-lab-item="sulfur">Sulfur Powder (Non-metal)</button>
+                            </div>
+                            <div class="sci-lab-stage">
+                                <div class="sci-lab-chips" style="margin-top:0;">
+                                    <button type="button" class="sci-lab-btn" data-lab-action="burn">🔥 1. Burn in Air</button>
+                                    <button type="button" class="sci-lab-btn" data-lab-action="water">💧 2. Dissolve in Water</button>
+                                    <button type="button" class="sci-lab-btn" data-lab-action="litmus">🧪 3. Test Litmus</button>
+                                    <button type="button" class="sci-lab-btn is-secondary" data-lab-action="reset">↺ Reset</button>
+                                </div>
+                                <div class="sci-litmus-row">
+                                    <span class="sci-strip" data-litmus-red style="background:#dc2626;">Red Litmus</span>
+                                    <span class="sci-strip" data-litmus-blue style="background:#2563eb;">Blue Litmus</span>
+                                </div>
+                                <p style="font-size:.85em;font-weight:800;text-align:center;" data-burn-result>Selected: Magnesium Ribbon (Metal) — Follow Steps 1 → 2 → 3!</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 6. ELEMENTS, NON-METALS IN DAILY LIFE & ALLOYS -->
+                    <h2>🌍 6. Elements (118) &amp; Everyday Importance</h2>
+                    <div class="sum-card" style="text-align: justify;">
+                        <ul>
+                            <li><strong>What are Elements?</strong> An <strong>element</strong> is a pure substance that cannot be broken into simpler substances. There are <strong>118 known elements</strong>, split mainly into Metals and Non-metals. Plastic, glass, wood, paper, and rubber are <strong>NOT elements</strong> (so don’t label them as metals or non-metals!).</li>
+                            <li><strong>Why Non-metals Keep Us Alive:</strong>
+                                <div class="sum-grid-2" style="margin:6px 0;">
+                                    <div class="sum-mini-box" style="border-color:#38bdf8;"><strong>🫁 Oxygen:</strong> Essential for breathing (respiration).</div>
+                                    <div class="sum-mini-box" style="border-color:#a855f7;"><strong>🧬 Carbon:</strong> Building block of all life (proteins, fats, carbs).</div>
+                                    <div class="sum-mini-box" style="border-color:#10b981;"><strong>🌱 Nitrogen:</strong> Used in fertilisers for healthy plant growth.</div>
+                                    <div class="sum-mini-box" style="border-color:#fbbf24;"><strong>💧 Chlorine &amp; 🩹 Iodine:</strong> Chlorine cleans water; Iodine works as wound antiseptic!</div>
+                                </div>
+                            </li>
+                            <li><strong>Modern Technology &amp; Recycling:</strong> <strong>Alloys</strong> (mixtures of metals or metal + non-metal) run modern tools. Special metals like <strong>Zirconium</strong> (atomic energy) and <strong>Titanium</strong> (aerospace) power high tech, while recycling iron &amp; aluminium protects the Earth!</li>
+                        </ul>
+                    </div>
+
+                    <!-- EXAM POWER CAPSULE -->
+                    <div style="background: linear-gradient(145deg, rgba(16, 185, 129, 0.14), rgba(6, 78, 59, 0.25)); border: 1.5px solid rgba(16, 185, 129, 0.45); border-radius: 14px; padding: 14px; margin-top: 18px;">
+                        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px;">
+                            <span style="background: #10b981; color: #052e16; font-weight: 900; font-size: 0.75em; padding: 3px 8px; border-radius: 6px; text-transform: uppercase; letter-spacing: 0.08em;">🎯 Exam Power Capsule</span>
+                            <span style="font-weight: 800; font-size: 0.95em; color: var(--title-color);">Quick Revision Facts</span>
+                        </div>
+                        <div class="sum-grid-2" style="gap: 8px; margin: 0; text-align: left;">
+                            <div style="background: rgba(0,0,0,0.2); padding: 8px 10px; border-radius: 8px; font-size: 0.88em;">📌 <strong>Key Definitions:</strong> <strong>Malleable</strong> = sheets (Aluminium foil); <strong>Ductile</strong> = wires (Gold/Copper); <strong>Sonorous</strong> = ringing sound.</div>
+                            <div style="background: rgba(0,0,0,0.2); padding: 8px 10px; border-radius: 8px; font-size: 0.88em;">📌 <strong>Special Metals:</strong> <strong>Mercury</strong> = liquid metal; <strong>Sodium &amp; Potassium</strong> = soft (cut with knife, stored in kerosene).</div>
+                            <div style="background: rgba(0,0,0,0.2); padding: 8px 10px; border-radius: 8px; font-size: 0.88em;">📌 <strong>Litmus Rule (Flowchart Q7!):</strong> <strong>Magnesium</strong> + Air + Heat → Ash (MgO) + Water → turns <strong>Red litmus Blue</strong> (Basic!). <strong>Sulfur</strong> + Air + Heat → SO₂ + Water → turns <strong>Blue litmus Red</strong> (Acidic!).</div>
+                            <div style="background: rgba(0,0,0,0.2); padding: 8px 10px; border-radius: 8px; font-size: 0.88em;">📌 <strong>Rusting Rule (Q9 &amp; Q11!):</strong> Needs <strong>both Air &amp; Water</strong>. Oil nail will NOT rust (blocks air/water). Sulfur cannot replace Zinc in galvanisation because sulfur is brittle &amp; not a protective metal coat!</div>
+                            <div style="background: rgba(0,0,0,0.2); padding: 8px 10px; border-radius: 8px; font-size: 0.88em;">📌 <strong>Why Heat Iron? (Q12):</strong> Red-hot iron becomes softer and much easier to beat into shapes (tawas, axes) without cracking!</div>
+                            <div style="background: rgba(0,0,0,0.2); padding: 8px 10px; border-radius: 8px; font-size: 0.88em;">📌 <strong>Jumbled Non-Metals &amp; Metals (Q5):</strong> ENXYGO → <strong>OXYGEN</strong>; NECOHIRL → <strong>CHLORINE</strong>; PEPORC → <strong>COPPER</strong>; TENGOINR → <strong>NITROGEN</strong>; OGDL → <strong>GOLD</strong>!</div>
+                            <div style="background: rgba(0,0,0,0.2); padding: 8px 10px; border-radius: 8px; font-size: 0.88em;">📌 <strong>Storage Tricks:</strong> <strong>Sodium</strong> stored in <strong>Kerosene</strong> (reacts wildly with air/water); <strong>Phosphorus</strong> stored in <strong>Water</strong> (catches fire in air).</div>
+                            <div style="background: rgba(0,0,0,0.2); padding: 8px 10px; border-radius: 8px; font-size: 0.88em;">📌 <strong>Ancient Pride:</strong> <strong>Iron Pillar of Delhi</strong> (Chandragupta II, 1,600+ yrs old, >6,000 kg) still rust-resistant!</div>
+                        </div>
+                    </div>
+                ` },
             { id: 2, chapterNumber: 8, subjects: ['Physics'], theme: 'PHYSICS', title: 'Measurement of Time & Motion', page: 105, videoHtml: '', summary: '<p>Summary pending...</p>' },
             { id: 3, chapterNumber: 9, subjects: ['Biology'], theme: 'BIOLOGY', title: 'Life Processes in Animals', page: 121, videoHtml: '', summary: '<p>Summary pending...</p>' }
         ];
@@ -2364,6 +2658,151 @@
         ui.nextBtn.addEventListener('click', () => {
             if (ui.nextBtn.dataset.go) loadChapter(Number(ui.nextBtn.dataset.go));
         });
+
+        // Interactive Science Virtual Labs (Lightweight Delegated Controller)
+        (() => {
+            const hammerData = {
+                copper: { name: 'Copper Piece (Metal)', props: 'Appearance: Lustrous (Shiny) • Hard', bg: 'linear-gradient(90deg,#ea580c,#fdba74)', effect: 'flat', result: '✅ Flattens into a thin sheet! Copper is Malleable.' },
+                aluminium: { name: 'Aluminium Piece (Metal)', props: 'Appearance: Lustrous (Silver) • Hard', bg: 'linear-gradient(90deg,#94a3b8,#e2e8f0)', effect: 'flat', result: '✅ Flattens into foil! Aluminium is Malleable.' },
+                iron: { name: 'Iron Nail (Metal)', props: 'Appearance: Lustrous (Grey) • Hard', bg: 'linear-gradient(90deg,#475569,#cbd5e1)', effect: 'flat', result: '✅ Flattens when beaten! Iron is Malleable.' },
+                coal: { name: 'Piece of Coal (Non-metal)', props: 'Appearance: Non-lustrous (Dull) • Not Hard', bg: '#1e293b', effect: 'broken', bits: '▪ • ▫', result: '💥 Breaks into pieces! Coal is Brittle.' },
+                sulfur: { name: 'Sulfur Lump (Non-metal)', props: 'Appearance: Non-lustrous (Yellow) • Soft', bg: '#eab308', effect: 'broken', bits: '🟡 🔸', result: '💥 Shatters into powder! Sulfur is Brittle.' },
+                wood: { name: 'Block of Wood (Not an Element)', props: 'Appearance: Non-lustrous (Dull) • Moderately Hard', bg: '#92400e', effect: 'same', result: '🪵 Neither flattens nor shatters! Neither malleable nor brittle.' }
+            };
+            const soundData = {
+                spoon: { freq: 1180, ring: true, msg: '🔔 Clear RINGING sound! Metal spoons are Sonorous.' },
+                coin: { freq: 1560, ring: true, msg: '🔔 Sharp RINGING sound! Coins (metal) are Sonorous.' },
+                coal: { freq: 150, ring: false, msg: '🌑 Dull THUD! Coal (non-metal) is NOT sonorous.' },
+                wood: { freq: 190, ring: false, msg: '🪵 Dull THUD! Wood does not produce a ringing sound.' }
+            };
+            const circuitData = {
+                al_foil: { good: true, label: 'Aluminium Foil', msg: '💡 BULB GLOWS! Aluminium (Metal) is a Good Conductor.' },
+                iron_nail: { good: true, label: 'Iron Nail', msg: '💡 BULB GLOWS! Iron (Metal) is a Good Conductor.' },
+                copper_wire: { good: true, label: 'Copper Wire', msg: '💡 BULB GLOWS! Copper (Metal) is a Good Conductor.' },
+                sulfur: { good: false, label: 'Sulfur', msg: '❌ Bulb stays OFF! Sulfur (Non-metal) is a Poor Conductor.' },
+                coal: { good: false, label: 'Coal', msg: '❌ Bulb stays OFF! Coal is a Poor Conductor.' },
+                dry_wood: { good: false, label: 'Dry Wood', msg: '❌ Bulb stays OFF! Wood protects from electric shock.' },
+                eraser: { good: false, label: 'Rubber Eraser', msg: '❌ Bulb stays OFF! Rubber is a Poor Conductor (Insulator).' },
+                nylon: { good: false, label: 'Nylon Rope', msg: '❌ Bulb stays OFF! Nylon is a Poor Conductor.' }
+            };
+            const playTone = (freq, ring) => {
+                try {
+                    const Ctx = window.AudioContext || window.webkitAudioContext;
+                    if (!Ctx) return;
+                    const ctx = window._sciAudioCtx || (window._sciAudioCtx = new Ctx());
+                    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+                    const osc = ctx.createOscillator(), gain = ctx.createGain(), now = ctx.currentTime;
+                    osc.type = ring ? 'sine' : 'triangle';
+                    osc.frequency.setValueAtTime(freq, now);
+                    gain.gain.setValueAtTime(ring ? 0.16 : 0.18, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + (ring ? 0.65 : 0.1));
+                    osc.connect(gain); gain.connect(ctx.destination);
+                    osc.start(now); osc.stop(now + (ring ? 0.68 : 0.12));
+                } catch {}
+            };
+            ui.main.addEventListener('click', e => {
+                const lab = e.target.closest('[data-sci-lab]');
+                if (!lab) return;
+                const kind = lab.dataset.sciLab;
+                const chip = e.target.closest('[data-lab-item]');
+                const act = e.target.closest('[data-lab-action]')?.dataset.labAction;
+                if (chip) {
+                    lab.querySelectorAll('[data-lab-item]').forEach(b => b.classList.toggle('is-active', b === chip));
+                }
+                if (kind === 'hammer') {
+                    const key = lab.querySelector('[data-lab-item].is-active')?.dataset.labItem || 'copper';
+                    const d = hammerData[key]; if (!d) return;
+                    const nameEl = lab.querySelector('[data-hammer-name]'), propsEl = lab.querySelector('[data-hammer-props]'), barEl = lab.querySelector('[data-hammer-bar]'), resEl = lab.querySelector('[data-hammer-result]');
+                    if (chip || act === 'reset') {
+                        nameEl.textContent = d.name; propsEl.textContent = d.props;
+                        barEl.className = 'sci-hammer-bar'; barEl.textContent = ''; barEl.style.background = d.bg;
+                        resEl.textContent = 'Tap “Strike with Hammer” to test!';
+                    } else if (act === 'strike') {
+                        barEl.className = 'sci-hammer-bar';
+                        if (d.effect === 'flat') barEl.classList.add('is-flat');
+                        else if (d.effect === 'broken') { barEl.classList.add('is-broken'); barEl.textContent = d.bits; }
+                        resEl.textContent = d.result;
+                        playTone(d.effect === 'flat' ? 920 : 180, d.effect === 'flat');
+                    }
+                } else if (kind === 'sound') {
+                    const key = lab.querySelector('[data-lab-item].is-active')?.dataset.labItem || 'spoon';
+                    const d = soundData[key]; if (!d) return;
+                    const resEl = lab.querySelector('[data-sound-result]');
+                    if (chip) resEl.textContent = `Selected: ${chip.textContent} — Tap to hear its sound!`;
+                    else if (act === 'drop') { resEl.textContent = d.msg; playTone(d.freq, d.ring); }
+                } else if (kind === 'circuit') {
+                    const key = lab.querySelector('[data-lab-item].is-active')?.dataset.labItem || 'al_foil';
+                    const d = circuitData[key]; if (!d) return;
+                    const bulb = lab.querySelector('[data-circuit-bulb]'), sw = lab.querySelector('[data-circuit-switch]'), resEl = lab.querySelector('[data-circuit-result]');
+                    if (act === 'toggle-switch') lab.dataset.switchOn = lab.dataset.switchOn === '1' ? '0' : '1';
+                    const isOn = lab.dataset.switchOn === '1';
+                    sw.textContent = isOn ? '🔌 Turn Switch OFF' : '⚡ Turn Switch ON';
+                    bulb.classList.toggle('is-on', isOn && d.good);
+                    resEl.textContent = isOn ? d.msg : `Item: ${d.label} — Turn switch ON to test!`;
+                } else if (kind === 'burn') {
+                    const isMg = (lab.querySelector('[data-lab-item].is-active')?.dataset.labItem || 'magnesium') === 'magnesium';
+                    const step = Number(lab.dataset.burnStep || 0);
+                    const rStrip = lab.querySelector('[data-litmus-red]'), bStrip = lab.querySelector('[data-litmus-blue]'), resEl = lab.querySelector('[data-burn-result]');
+                    const resetStrips = () => { rStrip.style.background = '#dc2626'; rStrip.textContent = 'Red Litmus'; bStrip.style.background = '#2563eb'; bStrip.textContent = 'Blue Litmus'; };
+                    if (chip || act === 'reset') {
+                        lab.dataset.burnStep = '0'; resetStrips();
+                        resEl.textContent = `Selected: ${isMg ? 'Magnesium Ribbon (Metal)' : 'Sulfur Powder (Non-metal)'} — Follow Steps 1 → 2 → 3!`;
+                    } else if (act === 'burn') {
+                        lab.dataset.burnStep = '1'; resetStrips();
+                        resEl.textContent = isMg
+                            ? '✨ Burns with a dazzling white flame! Forms white Magnesium Oxide powder.'
+                            : '🔥 Burns in deflagrating spoon! Forms Sulfur Dioxide (SO₂) gas inside jar.';
+                    } else if (act === 'water') {
+                        if (step < 1) { resEl.textContent = isMg ? '⚠️ Burn the Magnesium ribbon first (Step 1) — Ash needs air first!' : '⚠️ Sulfur does NOT react with cold water alone (Activity 4.8)! Burn it in Step 1 first.'; return; }
+                        lab.dataset.burnStep = '2'; resetStrips();
+                        resEl.textContent = isMg
+                            ? '💧 White MgO powder dissolved in warm water! Ready for Litmus test (Step 3).'
+                            : '💧 SO₂ gas dissolved in water to form Sulfurous Acid! Ready for Litmus test (Step 3).';
+                    } else if (act === 'litmus') {
+                        if (step < 2) { resEl.textContent = '⚠️ Complete Step 1 (Burn) and Step 2 (Dissolve in Water) first!'; return; }
+                        if (isMg) {
+                            rStrip.style.background = '#2563eb'; rStrip.textContent = 'Red → BLUE!';
+                            bStrip.style.background = '#2563eb'; bStrip.textContent = 'Blue stays Blue';
+                            resEl.textContent = '🔵 Metal Oxide is BASIC! Red litmus turned Blue.';
+                        } else {
+                            rStrip.style.background = '#dc2626'; rStrip.textContent = 'Red stays Red';
+                            bStrip.style.background = '#dc2626'; bStrip.textContent = 'Blue → RED!';
+                            resEl.textContent = '🔴 Non-metal Oxide is ACIDIC! Blue litmus turned Red.';
+                        }
+                    }
+                }
+            });
+            ui.main.addEventListener('input', e => {
+                const lab = e.target.closest('[data-sci-lab]');
+                if (!lab) return;
+                if (e.target.hasAttribute('data-heat-slider')) {
+                    const mins = Number(e.target.value);
+                    const mTemp = Math.round(28 + mins * 11), wTemp = Math.round(28 + mins * 0.6);
+                    lab.querySelector('[data-heat-min]').textContent = `${mins} min`;
+                    lab.querySelector('[data-heat-metal-temp]').textContent = `${mTemp}°C (${mins >= 3 ? 'HOT!' : mins >= 1 ? 'Warming' : 'Cool'})`;
+                    lab.querySelector('[data-heat-wood-temp]').textContent = `${wTemp}°C (Cool)`;
+                    lab.querySelector('[data-heat-metal-bar]').style.width = `${12 + mins * 17.5}%`;
+                    lab.querySelector('[data-heat-wood-bar]').style.width = `${12 + mins * 1.5}%`;
+                    lab.querySelector('[data-heat-note]').textContent = mins >= 3
+                        ? '🔥 Metal spoon got hot (Good Conductor of Heat), Wooden spoon stayed cool (Poor Conductor)!'
+                        : 'Move slider to 5 min to see how fast heat travels in metal vs wood!';
+                } else if (e.target.hasAttribute('data-rust-slider')) {
+                    const day = Number(e.target.value);
+                    lab.querySelector('[data-rust-day]').textContent = `Day ${day}`;
+                    const cNail = lab.querySelector('[data-rust-nail-c]'), cStat = lab.querySelector('[data-rust-status-c]');
+                    if (day >= 8) {
+                        cNail.style.background = 'linear-gradient(90deg,#7c2d12,#b45309,#9a3412)';
+                        cStat.style.color = '#fb923c'; cStat.textContent = 'Heavy Brown RUST!';
+                    } else if (day >= 3) {
+                        cNail.style.background = 'linear-gradient(90deg,#cbd5e1,#b45309,#cbd5e1)';
+                        cStat.style.color = '#fbbf24'; cStat.textContent = 'Rust Starting...';
+                    } else {
+                        cNail.style.background = '#cbd5e1';
+                        cStat.style.color = '#94a3b8'; cStat.textContent = `Clean (Day ${day})`;
+                    }
+                }
+            });
+        })();
 
         // Chapter Sidebar Search Input (Smart chapter title/numbering detection)
         ui.search.addEventListener('input', e => renderNavigation(e.target.value));
