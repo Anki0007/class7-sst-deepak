@@ -930,7 +930,7 @@
 
         const stateKey = 'science-study-studio';
         const savedState = (() => { try { return JSON.parse(localStorage.getItem(stateKey)) || {}; } catch { return {}; } })();
-        const state = { current: Number(savedState.current) || 1, subject: 'ALL', readingSize: Number(savedState.readingSize) || 16.5, toastTimer: null };
+        const state = { current: 1, subject: 'ALL', readingSize: Number(savedState.readingSize) || 16.5, toastTimer: null };
 
         let searchMatches = [];
         let currentMatchIdx = -1;
@@ -1487,7 +1487,7 @@
             return !plain || plain === 'summary pending...' || plain === 'summary pending';
         };
 
-        const persist = () => { try { const previous = readPopupMode ? JSON.parse(localStorage.getItem(stateKey) || '{}') : {}; localStorage.setItem(stateKey, JSON.stringify({ current: readPopupMode ? (Number(previous.current) || state.current) : state.current, readingSize: state.readingSize, theme: document.body.classList.contains('day-theme') ? 'day' : 'night' })); } catch {} };
+        const persist = () => { try { localStorage.setItem(stateKey, JSON.stringify({ readingSize: state.readingSize, theme: document.body.classList.contains('day-theme') ? 'day' : 'night' })); } catch {} };
         const toast = msg => { clearTimeout(state.toastTimer); ui.toast.textContent = msg; ui.toast.classList.add('show'); state.toastTimer = setTimeout(() => ui.toast.classList.remove('show'), 2200); };
         
         // Fix: Sidebar & Overlay always on top of PiP       // Fix: Sidebar & Overlay always on top of PiP (z-index 999999 bypass)
@@ -1899,20 +1899,26 @@
                 </section>
             </article>`;
             
+            const prevLabel = ui.prevBtn.querySelector('.letter');
             if (previous) {
                 ui.prevBtn.classList.remove('is-disabled');
                 ui.prevBtn.dataset.go = previous.id;
+                if (prevLabel) prevLabel.textContent = `← Previous · Ch ${previous.chapterNumber || previous.id}`;
             } else {
                 ui.prevBtn.classList.add('is-disabled');
                 delete ui.prevBtn.dataset.go;
+                if (prevLabel) prevLabel.textContent = '← Previous Chapter';
             }
 
+            const nextLabel = ui.nextBtn.querySelector('.letter');
             if (next) {
                 ui.nextBtn.classList.remove('is-disabled');
                 ui.nextBtn.dataset.go = next.id;
+                if (nextLabel) nextLabel.textContent = `Next · Ch ${next.chapterNumber || next.id} →`;
             } else {
                 ui.nextBtn.classList.add('is-disabled');
                 delete ui.nextBtn.dataset.go;
+                if (nextLabel) nextLabel.textContent = 'Next Chapter →';
             }
 
             ui.scroller.scrollTo({ top: 0, behavior: 'auto' }); 

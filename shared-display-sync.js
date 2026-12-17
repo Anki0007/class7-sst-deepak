@@ -202,9 +202,83 @@
 .tsm-logout-btn{width:29px;height:29px;flex:0 0 29px;border-radius:50%;border:1px solid rgba(56,189,248,0.45);background:rgba(15,23,42,0.9);color:#bae6fd;display:grid;place-items:center;cursor:pointer;touch-action:manipulation}
 .tsm-logout-btn.is-admin{border-color:rgba(251,191,36,0.55);color:#fde68a}
 .tsm-actions{display:flex;align-items:center;gap:5px;flex-shrink:0}
-.tsm-theme-seg{display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:999px;border:1px solid rgba(56,189,248,0.34);background:rgba(2,6,23,0.62)}
-.tsm-theme-opt{display:inline-flex;align-items:center;gap:3px;padding:4px 7px;border-radius:999px;border:0;background:transparent;color:#94a3b8;font-size:9.5px;font-weight:900;cursor:pointer;touch-action:manipulation}
-.tsm-theme-opt.is-active{background:linear-gradient(135deg,#0891b2,#0284c7);color:#ffffff}
+.tsm-switch-slot{display:flex;align-items:center;justify-content:center}
+.ts-keycap-switch{position:relative;display:inline-flex;align-items:center;justify-content:center;width:60px;height:34px;padding:0;border-radius:10px;background:linear-gradient(180deg,var(--key-base-1,#1e293b),var(--key-base-2,#020617));overflow:hidden;user-select:none;cursor:pointer;touch-action:manipulation;border:0;transition:transform 0.1s ease-in-out}
+.ts-keycap-switch::before{display:none!important}
+.ts-keycap-switch:active,.ts-keycap-switch.is-pressed{transform:translateY(3px)}
+.ts-keycap-switch .letter{position:static;display:block;width:100%;height:100%;padding:0;pointer-events:none}
+.ts-keycap-switch--menu{width:56px;height:32px}
+@media(max-width:360px){#theme-btn.ts-keycap-switch{width:52px}#theme-btn.ts-keycap-switch .theme-switch{--toggle-size:8.2px}}
+.theme-switch{--toggle-size:9.6px;--slide-x:2.62em;--container-radius:8px;--container-light-bg:#3d7eae;--container-night-bg:#1d1f2c;--circle-container-diameter:2.4em;--sun-moon-diameter:1.72em;--sun-bg:#ecca2f;--moon-bg:#c4c9d1;--spot-color:#959db1;--stars-color:#fff;--clouds-color:#f3fdff;--back-clouds-color:#aacadf;--transition:0.95s cubic-bezier(0.22,0.72,0.36,1);--circle-transition:0.55s cubic-bezier(0.22,0.72,0.36,1);position:absolute;top:2px;left:3px;bottom:5px;right:4px;border-radius:var(--container-radius);overflow:hidden;display:block;pointer-events:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;transition:top 0.1s ease-in-out,left 0.1s ease-in-out,bottom 0.1s ease-in-out,right 0.1s ease-in-out}
+.ts-keycap-switch:active .theme-switch,.ts-keycap-switch.is-pressed .theme-switch{top:3px;left:4px;bottom:3px;right:5px}
+.ts-keycap-switch--menu .theme-switch{--toggle-size:9px;bottom:4px}
+.ts-keycap-switch--menu:active .theme-switch,.ts-keycap-switch--menu.is-pressed .theme-switch{bottom:2.5px}
+.theme-switch,.theme-switch *,.theme-switch *::before,.theme-switch *::after{box-sizing:border-box;margin:0;padding:0;font-size:var(--toggle-size)}
+.theme-switch__checkbox{display:none!important}
+.theme-switch__container{display:block;width:100%;height:100%;position:relative;overflow:hidden;border-radius:var(--container-radius);background-color:var(--container-light-bg);background-image:linear-gradient(to bottom,var(--container-light-bg) 0%,#5490c0 100%);contain:strict;isolation:isolate;transform:translateZ(0);backface-visibility:hidden}
+.theme-switch__night-bg{position:absolute;z-index:0;inset:0;border-radius:var(--container-radius);background-color:var(--container-night-bg);background-image:linear-gradient(to bottom,var(--container-night-bg) 0%,#2d3142 100%);opacity:0;transition:opacity var(--transition);will-change:opacity}
+.theme-switch__container::before{content:"";position:absolute;z-index:4;inset:0;border-radius:var(--container-radius);border-left:1px solid rgba(255,255,255,0.16);border-top:1px solid rgba(255,255,255,0.28);pointer-events:none}
+.theme-switch__circle-container{display:flex;width:var(--circle-container-diameter);height:var(--circle-container-diameter);position:absolute;top:50%;margin-top:calc(var(--circle-container-diameter) * -0.5);left:0.25em;z-index:2;border-radius:999px;transform:translate3d(0,0,0);will-change:transform;transition:transform var(--circle-transition);backface-visibility:hidden}
+.theme-switch__sun-moon-container{position:relative;z-index:2;width:var(--sun-moon-diameter);height:var(--sun-moon-diameter);margin:auto;border-radius:999px;background-color:var(--sun-bg);overflow:hidden;isolation:isolate;transform:scale(1) translateZ(0);backface-visibility:hidden;transition:background-color 0.05s linear}
+.theme-switch__moon{position:absolute;inset:-2px;width:calc(100% + 4px);height:calc(100% + 4px);transform:translate3d(100%,0,0);border-radius:inherit;background-color:var(--moon-bg);transition:transform var(--transition);will-change:transform;backface-visibility:hidden}
+.theme-switch__spot{position:absolute;top:0.58em;left:0.25em;width:0.58em;height:0.58em;border-radius:999px;background-color:var(--spot-color)}
+.theme-switch__spot:nth-of-type(2){top:0.76em;left:1.08em;width:0.30em;height:0.30em}
+.theme-switch__spot:nth-last-of-type(3){top:0.24em;left:0.65em;width:0.20em;height:0.20em}
+.theme-switch__clouds{position:absolute;z-index:1;inset:0;width:100%;height:100%;border-radius:var(--container-radius);transform:translate3d(0,0,0);transition:transform var(--transition);will-change:transform;backface-visibility:hidden;pointer-events:none}
+.theme-switch__clouds svg{position:absolute;top:-22%;left:0;display:block;width:100%;height:152%;overflow:visible}
+.theme-switch__stars-container{position:absolute;z-index:1;color:var(--stars-color);top:50%;left:0.28em;width:2.75em;height:auto;transform:translate3d(0,calc(-50% - 3.35em),0);transition:transform var(--transition);will-change:transform;backface-visibility:hidden;pointer-events:none}
+.theme-switch__stars-container svg{display:block;width:100%;height:auto}
+.theme-switch__shooting-star,.theme-switch__shooting-star-2,.theme-switch__meteor,.theme-switch__comets,.theme-switch__stars-cluster{position:absolute;z-index:1;pointer-events:none;opacity:0;transition:opacity 0.35s ease}
+.theme-switch__shooting-star{width:0.08em;height:0.08em;border-radius:50%;background:#fff;top:20%;left:-10%}
+.theme-switch__shooting-star-2{width:0.05em;height:0.05em;border-radius:50%;background:#fff;top:35%;left:-10%}
+.theme-switch__meteor{width:0.14em;height:0.14em;background:radial-gradient(circle,#ffd700 35%,rgba(255,215,0,0) 100%);border-radius:50%;top:-10%;left:50%}
+.theme-switch__stars-cluster{inset:0}
+.theme-switch__stars-cluster .theme-switch__star{position:absolute;width:0.075em;height:0.075em;background:#fff;border-radius:50%}
+.theme-switch__stars-cluster .theme-switch__star:nth-child(1){top:20%;left:20%}
+.theme-switch__stars-cluster .theme-switch__star:nth-child(2){top:30%;left:55%}
+.theme-switch__stars-cluster .theme-switch__star:nth-child(3){top:40%;left:80%}
+.theme-switch__stars-cluster .theme-switch__star:nth-child(4){top:60%;left:30%}
+.theme-switch__stars-cluster .theme-switch__star:nth-child(5){top:70%;left:65%}
+.theme-switch__comets{inset:0;overflow:hidden}
+.theme-switch__comets .theme-switch__comet{position:absolute;width:0.09em;height:0.09em;background:linear-gradient(90deg,#fff 0%,transparent 90%);border-radius:50%}
+.theme-switch__comets .theme-switch__comet:nth-child(1){top:30%;left:-10%}
+.theme-switch__comets .theme-switch__comet:nth-child(2){top:50%;left:-10%}
+.theme-switch__birds{position:absolute;inset:0;overflow:hidden;opacity:1;pointer-events:none;contain:strict;transition:opacity 0.45s ease}
+.theme-switch__birds--back{z-index:1}
+.theme-switch__birds--front{z-index:3}
+.theme-switch__bird-track{position:absolute;left:0;top:0;color:#091d32;will-change:transform,opacity;pointer-events:none}
+.theme-switch__bird-wing{display:block;width:100%;height:100%;transform-origin:50% 62%;animation:hkBirdFlap var(--flap-dur,0.34s) ease-in-out infinite alternate}
+.theme-switch[data-waapi="true"] .theme-switch__night-bg,.theme-switch[data-waapi="true"] .theme-switch__circle-container,.theme-switch[data-waapi="true"] .theme-switch__moon,.theme-switch[data-waapi="true"] .theme-switch__clouds,.theme-switch[data-waapi="true"] .theme-switch__stars-container{transition:none!important}
+.theme-switch__checkbox:checked + .theme-switch__container .theme-switch__birds{opacity:0}
+.theme-switch__checkbox:checked + .theme-switch__container .theme-switch__birds *{animation:none!important}
+.theme-switch__checkbox:checked + .theme-switch__container .theme-switch__night-bg{opacity:1}
+.theme-switch__checkbox:checked + .theme-switch__container .theme-switch__circle-container{transform:translate3d(var(--slide-x,2.62em),0,0)}
+.theme-switch__checkbox:checked + .theme-switch__container .theme-switch__sun-moon-container{background-color:var(--moon-bg);transition:background-color 0.2s ease 0.6s}
+.theme-switch__checkbox:checked + .theme-switch__container .theme-switch__moon{transform:translate3d(0,0,0)}
+.theme-switch__checkbox:checked + .theme-switch__container .theme-switch__clouds{transform:translate3d(0,3.437em,0)}
+.theme-switch__checkbox:checked + .theme-switch__container .theme-switch__stars-container{transform:translate3d(0,-50%,0)}
+.theme-switch__checkbox:checked + .theme-switch__container .theme-switch__shooting-star{opacity:1;animation:hkShootingStar 2.2s linear infinite;will-change:transform,opacity}
+.theme-switch__checkbox:checked + .theme-switch__container .theme-switch__shooting-star-2{opacity:1;animation:hkShootingStar 3.1s linear infinite 1s;will-change:transform,opacity}
+.theme-switch__checkbox:checked + .theme-switch__container .theme-switch__meteor{opacity:1;animation:hkMeteor 4.2s linear infinite 1.8s;will-change:transform,opacity}
+.theme-switch__checkbox:checked + .theme-switch__container .theme-switch__stars-cluster{opacity:1}
+.theme-switch__checkbox:checked + .theme-switch__container .theme-switch__stars-cluster .theme-switch__star:nth-child(1){animation:hkTwinkle 1.4s infinite ease-in-out}
+.theme-switch__checkbox:checked + .theme-switch__container .theme-switch__stars-cluster .theme-switch__star:nth-child(2){animation:hkTwinkle 1.4s infinite ease-in-out 0.3s}
+.theme-switch__checkbox:checked + .theme-switch__container .theme-switch__stars-cluster .theme-switch__star:nth-child(3){animation:hkTwinkle 1.4s infinite ease-in-out 0.6s}
+.theme-switch__checkbox:checked + .theme-switch__container .theme-switch__stars-cluster .theme-switch__star:nth-child(4){animation:hkTwinkle 1.4s infinite ease-in-out 0.9s}
+.theme-switch__checkbox:checked + .theme-switch__container .theme-switch__stars-cluster .theme-switch__star:nth-child(5){animation:hkTwinkle 1.4s infinite ease-in-out 1.2s}
+.theme-switch__checkbox:checked + .theme-switch__container .theme-switch__comets{opacity:1}
+.theme-switch__checkbox:checked + .theme-switch__container .theme-switch__comets .theme-switch__comet:nth-child(1){animation:hkCometMove 4.2s linear infinite}
+.theme-switch__checkbox:checked + .theme-switch__container .theme-switch__comets .theme-switch__comet:nth-child(2){animation:hkCometMove 6s linear infinite 2s}
+@keyframes hkShootingStar{0%{transform:translate3d(0,0,0) rotate(45deg);opacity:1}100%{transform:translate3d(6.8em,3.8em,0) rotate(45deg);opacity:0}}
+@keyframes hkMeteor{0%{transform:translate3d(0,0,0) scale(1);opacity:1}100%{transform:translate3d(0,4.2em,0) scale(0.35);opacity:0}}
+@keyframes hkTwinkle{0%,100%{opacity:0.32;transform:scale(1)}50%{opacity:1;transform:scale(1.2)}}
+@keyframes hkCometMove{0%{transform:translate3d(0,0,0) rotate(-45deg) scale(1);opacity:0}12%{opacity:1}88%{opacity:1}100%{transform:translate3d(7em,-3em,0) rotate(-45deg) scale(0.25);opacity:0}}
+@keyframes hkBirdFlap{0%{transform:translate3d(0,-0.04em,0) scaleY(1)}100%{transform:translate3d(0,0.06em,0) scaleY(0.18)}}
+body.tracker-tab-hidden .theme-switch *,body:has(#theme-switcher-menu) #theme-btn .theme-switch *{animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){.theme-switch *{animation:none!important;transition-duration:0.01s!important}}
+#summary-homework-popup{top:52px;left:0;right:0;bottom:var(--summary-dock-h,88px);z-index:45;padding:8px 10px;background:rgba(0,0,0,0.74)}
+#summary-homework-popup .summary-sync-modal-box{display:flex;flex-direction:column;max-height:100%}
+#summary-homework-popup .summary-homework-items{flex:1 1 auto;min-height:0;max-height:none}
 .tsm-btn-reset{padding:5px 9px;border:1px solid rgba(251,191,36,0.45);border-radius:9px;background:rgba(245,158,11,0.16);color:#fde68a;font-size:9.5px;font-weight:900;letter-spacing:0.04em;text-transform:uppercase;cursor:pointer;touch-action:manipulation}
 .tsm-btn-close{width:29px;height:29px;border:1px solid rgba(248,113,113,0.48);border-radius:50%;background:rgba(239,68,68,0.18);color:#fca5a5;font-size:17px;line-height:1;display:grid;place-items:center;cursor:pointer;touch-action:manipulation}
 .tsm-section{border:1px solid rgba(148,163,184,0.18);border-radius:15px;background:rgba(15,23,42,0.82);padding:10px 11px;display:flex;flex-direction:column;gap:8px}
@@ -255,7 +329,7 @@
 .tsm-w-item{display:flex;flex-direction:column;gap:2px;min-width:0;padding:6px 8px;border-radius:10px;border:1px solid rgba(148,163,184,0.2);background:rgba(2,6,23,0.44)}
 .tsm-w-item-label{font-size:8.5px;font-weight:900;letter-spacing:0.06em;text-transform:uppercase;color:#94a3b8;line-height:1.1}
 .tsm-w-item-val{font-size:10.5px;font-weight:850;color:#f1f5f9;line-height:1.25;font-variant-numeric:tabular-nums;word-break:break-word}
-.tsm-aqi-pill{align-self:flex-start;display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;font-size:10px;font-weight:900;border:1px solid var(--aqi-bd,rgba(56,189,248,0.4));border-left-width:3px;background:var(--aqi-bg,rgba(14,116,144,0.22));color:var(--aqi-fg,#bae6fd)}
+.tsm-aqi-pill{align-self:flex-start;max-width:100%;display:inline-flex;align-items:center;gap:5px;padding:2.5px 9px 2.5px 3px;border-radius:999px;font-size:10px;font-weight:900;border:1px solid var(--aqi-bd,rgba(56,189,248,0.4));background:var(--aqi-bg,rgba(14,116,144,0.22));color:var(--aqi-fg,#bae6fd);overflow:hidden;white-space:nowrap}
 .tsm-w-refresh{width:32px;height:32px;flex:0 0 32px;border-radius:10px;border:1px solid rgba(148,163,184,0.28);background:rgba(30,41,59,0.78);color:#bae6fd;display:grid;place-items:center;cursor:pointer;touch-action:manipulation}
 .tsm-w-refresh.is-spinning svg{animation:tsmSpin 0.8s linear infinite}
 @keyframes tsmSpin{to{transform:rotate(360deg)}}
@@ -284,9 +358,7 @@ body.day-theme #theme-switcher-menu .tsm-user-pill{border-color:#0891b2;backgrou
 body.day-theme #theme-switcher-menu .tsm-user-pill.is-admin{border-color:#d97706;background:#fef3c7;color:#92400e}
 body.day-theme #theme-switcher-menu .tsm-logout-btn{border-color:#0891b2;background:#ffffff;color:#0369a1}
 body.day-theme #theme-switcher-menu .tsm-logout-btn.is-admin{border-color:#d97706;background:#fffbeb;color:#b45309}
-body.day-theme #theme-switcher-menu .tsm-theme-seg{background:#e2e8f0;border-color:#94a3b8}
-body.day-theme #theme-switcher-menu .tsm-theme-opt{color:#475569}
-body.day-theme #theme-switcher-menu .tsm-theme-opt.is-active{background:#0284c7;color:#ffffff}
+body.day-theme #theme-switcher-menu .ts-keycap-switch::before{border-color:rgba(15,23,42,0.08)}
 body.day-theme #theme-switcher-menu .tsm-clock-time{color:#0b1628}
 body.day-theme #theme-switcher-menu .tsm-clock-date{color:#475569}
 body.day-theme #theme-switcher-menu .tsm-fmt-switch{background:#e2e8f0;border-color:#cbd5e1}
@@ -347,9 +419,10 @@ body.day-theme #theme-switcher-menu .tsm-w-refresh{background:#f8fafc;border-col
 #summary-homework-popup .summary-live-feels-pill{padding:1.5px 6px;font-size:10px;line-height:1.15}
 #summary-homework-popup .summary-live-highlow{padding:2px 7px;font-size:10.5px;font-weight:900;font-variant-numeric:tabular-nums}
 #summary-homework-popup .summary-live-metrics{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
-#summary-homework-popup .summary-live-aqi{flex:0 1 auto;max-width:58%;min-width:68px;display:inline-flex;align-items:center;gap:3px;padding:2.5px 8px;border-radius:999px;border:1px solid var(--aqi-bd,rgba(56,189,248,0.4));border-left-width:3px;background:var(--aqi-bg,rgba(14,116,144,0.24));color:var(--aqi-fg,#bae6fd);font-size:10px;font-weight:900;overflow:hidden;white-space:nowrap}
+#summary-homework-popup .summary-live-aqi{flex:0 1 auto;max-width:60%;min-width:68px;display:inline-flex;align-items:center;gap:4px;padding:2px 8px 2px 2.5px;border-radius:999px;border:1px solid var(--aqi-bd,rgba(56,189,248,0.4));background:var(--aqi-bg,rgba(14,116,144,0.24));color:var(--aqi-fg,#bae6fd);font-size:10px;font-weight:900;overflow:hidden;white-space:nowrap}
 body.day-theme #summary-homework-popup .summary-live-aqi{background:var(--aqi-day-bg,#e0f2fe)!important;border-color:var(--aqi-day-bd,#38bdf8)!important;color:var(--aqi-day-fg,#0369a1)!important}
-.hbw-aqi-prefix{flex:none;display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+.hbw-aqi-num-pill{flex:none;display:inline-flex;align-items:center;gap:2.5px;padding:1.5px 6px;border-radius:999px;border:1px solid var(--aqi-pill-bd,rgba(56,189,248,0.68));background:var(--aqi-pill-bg,rgba(14,116,144,0.52));color:var(--aqi-pill-fg,#ffffff);font-weight:950;line-height:1.1;white-space:nowrap}
+body.day-theme .hbw-aqi-num-pill{background:var(--aqi-day-pill-bg,#bae6fd)!important;border-color:var(--aqi-day-pill-bd,#0284c7)!important;color:var(--aqi-day-pill-fg,#0c4a6e)!important}
 .hbw-aqi-msg{flex:0 1 auto;min-width:0;max-width:100%}
 #summary-homework-popup .summary-live-flip-box{flex:1 1 0%;min-width:clamp(84px,30%,140px);display:flex;align-items:center;justify-content:flex-end;overflow:hidden;white-space:nowrap}
 #summary-homework-popup .summary-live-flip-text{display:block;flex:1 1 auto;min-width:0;max-width:100%;text-align:right;font-size:11px;font-weight:900;color:#bae6fd;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
@@ -386,9 +459,9 @@ body.day-theme .bdw-temp-group{border-color:#0284c7;background:#f8fbff}
 body.day-theme .bdw-temp-pill{border-color:#d97706;background:linear-gradient(135deg,#fef3c7,#fde68a);color:#92400e}
 body.day-theme .bdw-feels-pill{border-color:#0284c7;background:#e0f2fe;color:#0369a1}
 .bdw-msg-wrap{flex:0 1 auto;min-width:0;max-width:100%;font-size:10px;font-weight:900}
-.bdw-aqi-pill{display:inline-flex;align-items:center;gap:3px;padding:1.5px 6.5px;border-radius:999px;flex:none;border:1px solid var(--aqi-bd,rgba(56,189,248,0.4));border-left-width:2.5px;background:var(--aqi-bg,rgba(14,116,144,0.24));color:var(--aqi-fg,#bae6fd);font-size:9.5px;font-weight:950;white-space:nowrap}
-body.day-theme .bdw-aqi-pill{background:var(--aqi-day-bg,#e0f2fe);border-color:var(--aqi-day-bd,#38bdf8);color:var(--aqi-day-fg,#0369a1)}
-@media(max-width:360px){.homework-tracker-link{padding:0 7px}.homework-tracker-link .letter{font-size:8.8px;letter-spacing:.02em}#bottom-nav-dock .summary-switch-key{min-width:46px;padding:0 7px 3px}#bottom-nav-dock .summary-switch-label{font-size:8.5px}.bdw-inner{font-size:9.5px}.bdw-temp-pill,.bdw-feels-pill,.bdw-aqi-pill{font-size:8.8px}}
+.bdw-aqi-group{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%;padding:2px 7px 2px 2.5px;border-radius:999px;border:1px solid var(--aqi-bd,rgba(56,189,248,0.4));background:var(--aqi-bg,rgba(14,116,144,0.24));color:var(--aqi-fg,#bae6fd);font-size:9.8px;font-weight:950;overflow:hidden;white-space:nowrap}
+body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:var(--aqi-day-bd,#38bdf8);color:var(--aqi-day-fg,#0369a1)}
+@media(max-width:360px){.homework-tracker-link{padding:0 7px}.homework-tracker-link .letter{font-size:8.8px;letter-spacing:.02em}#bottom-nav-dock .summary-switch-key{min-width:46px;padding:0 7px 3px}#bottom-nav-dock .summary-switch-label{font-size:8.5px}.bdw-inner{font-size:9.5px}.bdw-temp-pill,.bdw-feels-pill,.bdw-aqi-group,.hbw-aqi-num-pill{font-size:8.8px}}
 `;
         const style = document.createElement('style');
         style.id = 'summary-display-sync-styles';
@@ -551,23 +624,47 @@ body.day-theme .bdw-aqi-pill{background:var(--aqi-day-bg,#e0f2fe);border-color:v
         return { ...base, label, feeling, feelingIcon, feelsRounded, feelsText: `Feels ${feelsRounded}°C` };
     };
 
-    const classifyAqi = aqi => {
+    const AQI_EMOJI_MAP = {
+        good: '😊',
+        moderate: '😐',
+        sensitive: '⚠️',
+        unhealthy: '😷',
+        veryPoor: '🚨',
+        hazardous: '🚨',
+        unknown: ''
+    };
+
+    const classifyAqi = (aqi, sourceAqiMsg = '') => {
         const v = Number(aqi);
+        const ext = String(sourceAqiMsg || '').trim();
         if (!Number.isFinite(v)) {
+            const msg = ext || 'Unavailable';
             return {
                 num: '--',
-                msg: 'Unavailable',
-                label: 'AQI -- · Unavailable',
-                vars: '--aqi-bg:rgba(148,163,184,0.18);--aqi-bd:rgba(148,163,184,0.35);--aqi-fg:#cbd5e1;--aqi-day-bg:#e2e8f0;--aqi-day-bd:#94a3b8;--aqi-day-fg:#334155;'
+                msg,
+                label: `AQI -- · ${msg}`,
+                vars: '--aqi-bg:rgba(148,163,184,0.16);--aqi-bd:rgba(148,163,184,0.34);--aqi-fg:#cbd5e1;--aqi-pill-bg:rgba(100,116,139,0.40);--aqi-pill-bd:rgba(148,163,184,0.52);--aqi-pill-fg:#f1f5f9;--aqi-day-bg:#e2e8f0;--aqi-day-bd:#94a3b8;--aqi-day-fg:#334155;--aqi-day-pill-bg:#cbd5e1;--aqi-day-pill-bd:#64748b;--aqi-day-pill-fg:#0f172a;'
             };
         }
         const n = Math.round(v);
-        if (n <= 50) return { num: String(n), msg: 'Good Air 😊', label: `AQI ${n} · Good Air 😊`, vars: '--aqi-bg:rgba(22,163,74,0.24);--aqi-bd:rgba(74,222,128,0.52);--aqi-fg:#86efac;--aqi-day-bg:#dcfce7;--aqi-day-bd:#22c55e;--aqi-day-fg:#15803d;' };
-        if (n <= 100) return { num: String(n), msg: 'Moderate Air 😐', label: `AQI ${n} · Moderate Air 😐`, vars: '--aqi-bg:rgba(202,138,4,0.24);--aqi-bd:rgba(250,204,21,0.55);--aqi-fg:#fde047;--aqi-day-bg:#fef9c3;--aqi-day-bd:#eab308;--aqi-day-fg:#a16207;' };
-        if (n <= 150) return { num: String(n), msg: 'Sensitive Air ⚠️', label: `AQI ${n} · Sensitive Air ⚠️`, vars: '--aqi-bg:rgba(234,88,12,0.26);--aqi-bd:rgba(251,146,60,0.62);--aqi-fg:#fdba74;--aqi-day-bg:#ffedd5;--aqi-day-bd:#f97316;--aqi-day-fg:#c2410c;' };
-        if (n <= 200) return { num: String(n), msg: 'Unhealthy Air 😷', label: `AQI ${n} · Unhealthy Air 😷`, vars: '--aqi-bg:rgba(220,38,38,0.28);--aqi-bd:rgba(248,113,113,0.65);--aqi-fg:#fca5a5;--aqi-day-bg:#fee2e2;--aqi-day-bd:#ef4444;--aqi-day-fg:#b91c1c;' };
-        if (n <= 300) return { num: String(n), msg: 'Very Poor Air 🚨', label: `AQI ${n} · Very Poor Air 🚨`, vars: '--aqi-bg:rgba(147,51,234,0.28);--aqi-bd:rgba(192,132,252,0.62);--aqi-fg:#e9d5ff;--aqi-day-bg:#f3e8ff;--aqi-day-bd:#a855f7;--aqi-day-fg:#7e22ce;' };
-        return { num: String(n), msg: 'Hazardous Air 🚨', label: `AQI ${n} · Hazardous Air 🚨`, vars: '--aqi-bg:rgba(153,27,27,0.38);--aqi-bd:rgba(248,113,113,0.75);--aqi-fg:#fecaca;--aqi-day-bg:#fecaca;--aqi-day-bd:#b91c1c;--aqi-day-fg:#7f1d1d;' };
+        const tier = n <= 50 ? 'good' : n <= 100 ? 'moderate' : n <= 150 ? 'sensitive' : n <= 200 ? 'unhealthy' : n <= 300 ? 'veryPoor' : 'hazardous';
+        const emoji = AQI_EMOJI_MAP[tier] || '';
+        const baseText = ext || (tier === 'good' ? 'Good Air' : tier === 'moderate' ? 'Moderate Air' : tier === 'sensitive' ? 'Sensitive Air' : tier === 'unhealthy' ? 'Unhealthy Air' : tier === 'veryPoor' ? 'Very Poor Air' : 'Hazardous Air');
+        const msg = emoji ? `${baseText} ${emoji}` : baseText;
+        const varsByTier = {
+            good: '--aqi-bg:rgba(22,163,74,0.20);--aqi-bd:rgba(74,222,128,0.50);--aqi-fg:#bbf7d0;--aqi-pill-bg:rgba(21,128,61,0.58);--aqi-pill-bd:rgba(74,222,128,0.78);--aqi-pill-fg:#f0fdf4;--aqi-day-bg:#dcfce7;--aqi-day-bd:#22c55e;--aqi-day-fg:#166534;--aqi-day-pill-bg:#bbf7d0;--aqi-day-pill-bd:#16a34a;--aqi-day-pill-fg:#14532d;',
+            moderate: '--aqi-bg:rgba(202,138,4,0.20);--aqi-bd:rgba(250,204,21,0.52);--aqi-fg:#fef08a;--aqi-pill-bg:rgba(161,98,7,0.58);--aqi-pill-bd:rgba(250,204,21,0.82);--aqi-pill-fg:#fefce8;--aqi-day-bg:#fef9c3;--aqi-day-bd:#eab308;--aqi-day-fg:#854d0e;--aqi-day-pill-bg:#fde047;--aqi-day-pill-bd:#ca8a04;--aqi-day-pill-fg:#713f12;',
+            sensitive: '--aqi-bg:rgba(234,88,12,0.22);--aqi-bd:rgba(251,146,60,0.58);--aqi-fg:#fed7aa;--aqi-pill-bg:rgba(194,65,12,0.62);--aqi-pill-bd:rgba(251,146,60,0.88);--aqi-pill-fg:#fff7ed;--aqi-day-bg:#ffedd5;--aqi-day-bd:#f97316;--aqi-day-fg:#9a3412;--aqi-day-pill-bg:#fed7aa;--aqi-day-pill-bd:#ea580c;--aqi-day-pill-fg:#7c2d12;',
+            unhealthy: '--aqi-bg:rgba(220,38,38,0.22);--aqi-bd:rgba(248,113,113,0.60);--aqi-fg:#fecaca;--aqi-pill-bg:rgba(185,28,28,0.64);--aqi-pill-bd:rgba(248,113,113,0.90);--aqi-pill-fg:#fef2f2;--aqi-day-bg:#fee2e2;--aqi-day-bd:#ef4444;--aqi-day-fg:#991b1b;--aqi-day-pill-bg:#fecaca;--aqi-day-pill-bd:#dc2626;--aqi-day-pill-fg:#7f1d1d;',
+            veryPoor: '--aqi-bg:rgba(147,51,234,0.22);--aqi-bd:rgba(192,132,252,0.58);--aqi-fg:#f3e8ff;--aqi-pill-bg:rgba(126,34,206,0.64);--aqi-pill-bd:rgba(192,132,252,0.88);--aqi-pill-fg:#faf5ff;--aqi-day-bg:#f3e8ff;--aqi-day-bd:#a855f7;--aqi-day-fg:#6b21a8;--aqi-day-pill-bg:#e9d5ff;--aqi-day-pill-bd:#9333ea;--aqi-day-pill-fg:#581c87;',
+            hazardous: '--aqi-bg:rgba(153,27,27,0.34);--aqi-bd:rgba(248,113,113,0.72);--aqi-fg:#fee2e2;--aqi-pill-bg:rgba(127,29,29,0.80);--aqi-pill-bd:rgba(252,165,165,0.92);--aqi-pill-fg:#ffffff;--aqi-day-bg:#fecaca;--aqi-day-bd:#b91c1c;--aqi-day-fg:#7f1d1d;--aqi-day-pill-bg:#fca5a5;--aqi-day-pill-bd:#991b1b;--aqi-day-pill-fg:#450a0a;'
+        };
+        return { num: String(n), msg, label: `AQI ${n} · ${msg}`, vars: varsByTier[tier] };
+    };
+
+    const renderAqiBadgeInner = (aqiMeta, extraText = '') => {
+        const fullMsg = extraText ? `${aqiMeta.msg} · ${extraText}` : aqiMeta.msg;
+        return `<span class="hbw-aqi-num-pill"><span>AQI</span><span>${esc(aqiMeta.num)}</span></span><span class="hbw-aqi-msg rtl-mq-wrap" data-rtl-marquee><span class="rtl-mq-track" data-rtl-track><span class="rtl-mq-item" data-rtl-item>${esc(fullMsg)}</span></span></span>`;
     };
 
     const buildWeatherDetailMetrics = (w, info) => {
@@ -671,10 +768,241 @@ body.day-theme .bdw-aqi-pill{background:var(--aqi-day-bg,#e0f2fe);border-color:v
     };
 
     // =========================================================================
+    // Animated Keycap Theme Switch (Clouds, Birds, Stars, Shooting Stars, Meteor)
+    // =========================================================================
+    const buildThemeSwitchMarkup = checkedIsNight =>
+        `<span class="theme-switch">` +
+            `<input type="checkbox" class="theme-switch__checkbox" tabindex="-1" aria-hidden="true"${checkedIsNight ? ' checked' : ''}>` +
+            `<span class="theme-switch__container">` +
+                `<span class="theme-switch__night-bg" aria-hidden="true"></span>` +
+                `<span class="theme-switch__birds theme-switch__birds--back" aria-hidden="true"></span>` +
+                `<span class="theme-switch__clouds" aria-hidden="true"><svg viewBox="0 -12 90 70" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"><circle cx="80.992" cy="6" r="16.992" fill="var(--back-clouds-color)"/><circle cx="78.992" cy="30" r="10" fill="var(--back-clouds-color)"/><circle cx="88.992" cy="12" r="16.992" fill="var(--clouds-color)"/><circle cx="68.992" cy="33.008" r="10" fill="var(--back-clouds-color)"/><circle cx="86.992" cy="35.008" r="10" fill="var(--clouds-color)"/><circle cx="56.992" cy="40" r="10" fill="var(--back-clouds-color)"/><circle cx="72.992" cy="39.008" r="10" fill="var(--clouds-color)"/><circle cx="46.992" cy="35.008" r="10" fill="var(--back-clouds-color)"/><circle cx="61.984" cy="44.992" r="10" fill="var(--clouds-color)"/><circle cx="34.992" cy="39.008" r="10" fill="var(--back-clouds-color)"/><circle cx="49.984" cy="40" r="10" fill="var(--clouds-color)"/><circle cx="22.992" cy="38" r="10" fill="var(--back-clouds-color)"/><circle cx="37.984" cy="46" r="10" fill="var(--clouds-color)"/><circle cx="10" cy="35.008" r="10" fill="var(--back-clouds-color)"/><circle cx="29.984" cy="44.992" r="10" fill="var(--clouds-color)"/><circle cx="14.992" cy="40" r="10" fill="var(--clouds-color)"/></svg></span>` +
+                `<span class="theme-switch__stars-container" aria-hidden="true"><svg fill="none" viewBox="0 0 144 55" xmlns="http://www.w3.org/2000/svg"><path fill="currentColor" clip-rule="evenodd" fill-rule="evenodd" d="M135.831 3.00688C135.055 3.85027 134.111 4.29946 133 4.35447C134.111 4.40947 135.055 4.85867 135.831 5.71123C136.607 6.55462 136.996 7.56303 136.996 8.72727C136.996 7.95722 137.172 7.25134 137.525 6.59129C137.886 5.93124 138.372 5.39954 138.98 5.00535C139.598 4.60199 140.268 4.39114 141 4.35447C139.88 4.2903 138.936 3.85027 138.16 3.00688C137.384 2.16348 136.996 1.16425 136.996 0C136.996 1.16425 136.607 2.16348 135.831 3.00688ZM31 23.3545C32.1114 23.2995 33.0551 22.8503 33.8313 22.0069C34.6075 21.1635 34.9956 20.1642 34.9956 19C34.9956 20.1642 35.3837 21.1635 36.1599 22.0069C36.9361 22.8503 37.8798 23.2903 39 23.3545C38.2679 23.3911 37.5976 23.602 36.9802 24.0053C36.3716 24.3995 35.8864 24.9312 35.5248 25.5913C35.172 26.2513 34.9956 26.9572 34.9956 27.7273C34.9956 26.563 34.6075 25.5546 33.8313 24.7112C33.0551 23.8587 32.1114 23.4095 31 23.3545ZM0 36.3545C1.11136 36.2995 2.05513 35.8503 2.83131 35.0069C3.6075 34.1635 3.99559 33.1642 3.99559 32C3.99559 33.1642 4.38368 34.1635 5.15987 35.0069C5.93605 35.8503 6.87982 36.2903 8 36.3545C7.26792 36.3911 6.59757 36.602 5.98015 37.0053C5.37155 37.3995 4.88644 37.9312 4.52481 38.5913C4.172 39.2513 3.99559 39.9572 3.99559 40.7273C3.99559 39.563 3.6075 38.5546 2.83131 37.7112C2.05513 36.8587 1.11136 36.4095 0 36.3545ZM56.8313 24.0069C56.0551 24.8503 55.1114 25.2995 54 25.3545C55.1114 25.4095 56.0551 25.8587 56.8313 26.7112C57.6075 27.5546 57.9956 28.563 57.9956 29.7273C57.9956 28.9572 58.172 28.2513 58.5248 27.5913C58.8864 26.9312 59.3716 26.3995 59.9802 26.0053C60.5976 25.602 61.2679 25.3911 62 25.3545C60.8798 25.2903 59.9361 24.8503 59.1599 24.0069C58.3837 23.1635 57.9956 22.1642 57.9956 21C57.9956 22.1642 57.6075 23.1635 56.8313 24.0069ZM81 25.3545C82.1114 25.2995 83.0551 24.8503 83.8313 24.0069C84.6075 23.1635 84.9956 22.1642 84.9956 21C84.9956 22.1642 85.3837 23.1635 86.1599 24.0069C86.9361 24.8503 87.8798 25.2903 89 25.3545C88.2679 25.3911 87.5976 25.602 86.9802 26.0053C86.3716 26.3995 85.8864 26.9312 85.5248 27.5913C85.172 28.2513 84.9956 28.9572 84.9956 29.7273C84.9956 28.563 84.6075 27.5546 83.8313 26.7112C83.0551 25.8587 82.1114 25.4095 81 25.3545ZM136 36.3545C137.111 36.2995 138.055 35.8503 138.831 35.0069C139.607 34.1635 139.996 33.1642 139.996 32C139.996 33.1642 140.384 34.1635 141.16 35.0069C141.936 35.8503 142.88 36.2903 144 36.3545C143.268 36.3911 142.598 36.602 141.98 37.0053C141.372 37.3995 140.886 37.9312 140.525 38.5913C140.172 39.2513 139.996 39.9572 139.996 40.7273C139.996 39.563 139.607 38.5546 138.831 37.7112C138.055 36.8587 137.111 36.4095 136 36.3545ZM101.831 49.0069C101.055 49.8503 100.111 50.2995 99 50.3545C100.111 50.4095 101.055 50.8587 101.831 51.7112C102.607 52.5546 102.996 53.563 102.996 54.7273C102.996 53.9572 103.172 53.2513 103.525 52.5913C103.886 51.9312 104.372 51.3995 104.98 51.0053C105.598 50.602 106.268 50.3911 107 50.3545C105.88 50.2903 104.936 49.8503 104.16 49.0069C103.384 48.1635 102.996 47.1642 102.996 46C102.996 47.1642 102.607 48.1635 101.831 49.0069Z"></path></svg></span>` +
+                `<span class="theme-switch__circle-container"><span class="theme-switch__sun-moon-container"><span class="theme-switch__moon"><span class="theme-switch__spot"></span><span class="theme-switch__spot"></span><span class="theme-switch__spot"></span></span></span></span>` +
+                `<span class="theme-switch__birds theme-switch__birds--front" aria-hidden="true"></span>` +
+                `<span class="theme-switch__shooting-star" aria-hidden="true"></span>` +
+                `<span class="theme-switch__shooting-star-2" aria-hidden="true"></span>` +
+                `<span class="theme-switch__meteor" aria-hidden="true"></span>` +
+                `<span class="theme-switch__stars-cluster" aria-hidden="true"><span class="theme-switch__star"></span><span class="theme-switch__star"></span><span class="theme-switch__star"></span><span class="theme-switch__star"></span><span class="theme-switch__star"></span></span>` +
+                `<span class="theme-switch__comets" aria-hidden="true"><span class="theme-switch__comet"></span><span class="theme-switch__comet"></span></span>` +
+            `</span>` +
+        `</span>`;
+
+    const switchAnimStates = new WeakMap();
+    const animateThemeSwitchVisual = (switchEl, isNight) => {
+        if (!switchEl || typeof Element.prototype.animate !== 'function') return;
+        if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
+        const circle = switchEl.querySelector('.theme-switch__circle-container');
+        const moon = switchEl.querySelector('.theme-switch__moon');
+        const clouds = switchEl.querySelector('.theme-switch__clouds');
+        const stars = switchEl.querySelector('.theme-switch__stars-container');
+        const nightBg = switchEl.querySelector('.theme-switch__night-bg');
+        if (!circle || !moon) return;
+        switchEl.dataset.waapi = 'true';
+        const target = isNight ? 1 : 0;
+        const now = performance.now();
+        let st = switchAnimStates.get(switchEl);
+        if (!st) {
+            const initial = isNight ? 0 : 1;
+            st = { gen: 0, remaining: 0, anims: [], circle: { from: initial, to: initial, start: 0, dur: 0 }, morph: { from: initial, to: initial, start: 0, dur: 0 } };
+            switchAnimStates.set(switchEl, st);
+        }
+        const sample = (axis, fallback) => {
+            const seg = st[axis];
+            if (!seg || seg.dur <= 0) return fallback;
+            const raw = Math.min(1, Math.max(0, (now - seg.start) / seg.dur));
+            const eased = raw < 0.5 ? 2 * raw * raw : 1 - Math.pow(-2 * raw + 2, 2) / 2;
+            return seg.from + (seg.to - seg.from) * eased;
+        };
+        const curCircle = sample('circle', isNight ? 0 : 1);
+        const curMorph = sample('morph', isNight ? 0 : 1);
+        st.gen += 1;
+        const myGen = st.gen;
+        st.anims.forEach(a => { try { a.cancel(); } catch {} });
+        st.anims = [];
+        st.remaining = 0;
+        const circleDur = Math.max(60, Math.round(Math.abs(target - curCircle) * 550));
+        const morphDur = Math.max(80, Math.round(Math.abs(target - curMorph) * 950));
+        st.circle = { from: curCircle, to: target, start: now, dur: circleDur };
+        st.morph = { from: curMorph, to: target, start: now, dur: morphDur };
+        const pushAnim = (el, keyframes, dur, easing) => {
+            if (!el) return;
+            st.remaining += 1;
+            const anim = el.animate(keyframes, { duration: dur, easing, fill: 'forwards' });
+            anim.onfinish = () => {
+                if (st.gen !== myGen) return;
+                try { anim.cancel(); } catch {}
+                st.remaining = Math.max(0, st.remaining - 1);
+                if (st.remaining === 0) delete switchEl.dataset.waapi;
+            };
+            st.anims.push(anim);
+        };
+        const ease = 'cubic-bezier(0.22, 0.72, 0.36, 1)';
+        pushAnim(circle, [{ transform: `translate3d(${(curCircle * 2.62).toFixed(4)}em, 0, 0)` }, { transform: `translate3d(${(target * 2.62).toFixed(4)}em, 0, 0)` }], circleDur, ease);
+        pushAnim(moon, [{ transform: `translate3d(${((1 - curMorph) * 100).toFixed(2)}%, 0, 0)` }, { transform: `translate3d(${((1 - target) * 100).toFixed(2)}%, 0, 0)` }], morphDur, ease);
+        pushAnim(clouds, [{ transform: `translate3d(0, ${(curMorph * 3.437).toFixed(3)}em, 0)` }, { transform: `translate3d(0, ${(target * 3.437).toFixed(3)}em, 0)` }], morphDur, ease);
+        pushAnim(stars, [{ transform: `translate3d(0, calc(-50% + ${((1 - curMorph) * -3.35).toFixed(3)}em), 0)` }, { transform: `translate3d(0, calc(-50% + ${((1 - target) * -3.35).toFixed(3)}em), 0)` }], morphDur, ease);
+        pushAnim(nightBg, [{ opacity: curMorph }, { opacity: target }], morphDur, 'ease');
+    };
+
+    const syncDaySwitchBirds = (() => {
+        const rand = (min, max) => min + Math.random() * (max - min);
+        const minBirds = 3;
+        const maxBirds = 5;
+        let waveTimer = 0;
+        let currentOwner = null;
+        const subTimers = new Set();
+        const activeBirds = new Set();
+        const birdTpl = document.createElement('span');
+        birdTpl.className = 'theme-switch__bird-track';
+        birdTpl.innerHTML = '<svg class="theme-switch__bird-wing" viewBox="0 0 16 9" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M0.6 6.4C2.6 1.2 5.9 1.1 8 5.1C10.1 1.1 13.4 1.2 15.4 6.4C13 3.4 10.2 3.7 8 7.4C5.8 3.7 3 3.4 0.6 6.4Z" fill="currentColor"></path></svg>';
+        const cloudCircles = [[5.062,0.375,1.04],[5.562,0.750,1.04],[4.937,1.875,0.60],[5.437,2.188,0.60],[4.312,2.063,0.60],[3.875,2.188,0.60],[2.937,2.188,0.60],[2.187,2.438,0.58],[1.437,2.375,0.58],[0.625,2.188,0.58],[3.562,2.500,0.60],[4.562,2.438,0.60]];
+        const inCloud = (x, y) => cloudCircles.some(c => { const dx = x - c[0], dy = y - c[1]; return dx * dx + dy * dy <= c[2] * c[2]; });
+        const clearBirds = () => {
+            if (waveTimer) { clearTimeout(waveTimer); waveTimer = 0; }
+            subTimers.forEach(t => clearTimeout(t));
+            subTimers.clear();
+            activeBirds.forEach(entry => { try { entry.anim.cancel(); } catch {} entry.el.remove(); });
+            activeBirds.clear();
+        };
+        const findForegroundSwitch = () => {
+            const menu = document.getElementById('theme-switcher-menu');
+            const menuSw = menu?.querySelector('.theme-switch');
+            if (menuSw && menuSw.isConnected) return menuSw;
+            if (menu) return null;
+            const headSw = document.querySelector('#theme-btn .theme-switch');
+            return headSw && headSw.isConnected ? headSw : null;
+        };
+        const samplePt = (pts, u) => {
+            const scaled = Math.max(0, Math.min(1, u)) * 3;
+            const seg = Math.min(2, Math.floor(scaled));
+            const t = scaled - seg;
+            return [pts[seg][0] + (pts[seg + 1][0] - pts[seg][0]) * t, pts[seg][1] + (pts[seg + 1][1] - pts[seg][1]) * t];
+        };
+        const spawnBird = (front, back) => {
+            if (!front?.isConnected || activeBirds.size >= maxBirds) return;
+            if (document.hidden || !document.body.classList.contains('day-theme') || typeof Element.prototype.animate !== 'function') return;
+            const roll = Math.random();
+            const mode = (!back || roll < 0.45) ? 'front' : (roll < 0.72 ? 'mist' : 'back');
+            const layer = mode === 'back' ? back : front;
+            const ltr = Math.random() >= 0.48;
+            let p0, p1, p2, p3;
+            if (mode === 'back') {
+                p0 = ltr ? [rand(2.54, 3.45), rand(1.95, 2.42)] : [6.15, rand(0.30, 1.85)];
+                p3 = ltr ? [6.15, rand(0.32, 1.85)] : [rand(2.54, 3.55), rand(1.95, 2.42)];
+                p1 = [rand(2.85, 4.45), rand(0.30, 1.35)];
+                p2 = [rand(3.25, 5.20), rand(0.35, 1.55)];
+            } else {
+                const y0 = rand(0.18, 1.62);
+                const y3 = rand(0.18, 1.62);
+                p0 = ltr ? [-0.52, y0] : [6.15, y0];
+                p3 = ltr ? [6.15, y3] : [-0.52, y3];
+                p1 = [ltr ? rand(1.3, 2.4) : rand(3.2, 4.4), rand(0.16, 1.7)];
+                p2 = [ltr ? rand(3.2, 4.4) : rand(1.3, 2.4), rand(0.16, 1.7)];
+            }
+            const el = birdTpl.cloneNode(true);
+            const sizeEm = rand(0.30, 0.56);
+            el.style.width = `${sizeEm.toFixed(3)}em`;
+            el.style.height = `${(sizeEm * 0.56).toFixed(3)}em`;
+            el.style.setProperty('--flap-dur', `${rand(0.24, 0.42).toFixed(2)}s`);
+            layer.appendChild(el);
+            const pts = [p0, p1, p2, p3];
+            const frames = [];
+            for (let s = 0; s <= 12; s++) {
+                const u = s / 12;
+                const [x, y] = samplePt(pts, u);
+                let op = 1;
+                if (u < 0.08) op = u / 0.08;
+                else if (u > 0.92) op = (1 - u) / 0.08;
+                if (mode === 'mist' && inCloud(x, y)) op *= 0.25;
+                frames.push({ transform: `translate3d(${x.toFixed(3)}em,${y.toFixed(3)}em,0)`, opacity: op.toFixed(3), offset: u });
+            }
+            const anim = el.animate(frames, { duration: Math.round(rand(2900, 4800)), easing: 'linear', fill: 'forwards' });
+            const entry = { el, anim };
+            activeBirds.add(entry);
+            const done = () => {
+                if (!activeBirds.delete(entry)) return;
+                el.remove();
+                if (!document.hidden && document.body.classList.contains('day-theme') && (activeBirds.size + subTimers.size) < minBirds) {
+                    const tid = setTimeout(() => {
+                        subTimers.delete(tid);
+                        const sw = currentOwner;
+                        if (sw?.isConnected) spawnBird(sw.querySelector('.theme-switch__birds--front'), sw.querySelector('.theme-switch__birds--back'));
+                    }, Math.round(rand(60, 260)));
+                    subTimers.add(tid);
+                }
+            };
+            anim.onfinish = done;
+            anim.oncancel = done;
+        };
+        const scheduleWave = immediate => {
+            if (waveTimer) { clearTimeout(waveTimer); waveTimer = 0; }
+            if (document.hidden || !document.body.classList.contains('day-theme') || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+            waveTimer = setTimeout(() => {
+                waveTimer = 0;
+                if (document.hidden || !document.body.classList.contains('day-theme')) return;
+                const f = currentOwner?.querySelector('.theme-switch__birds--front');
+                const b = currentOwner?.querySelector('.theme-switch__birds--back');
+                if (f) {
+                    const deficit = Math.max(0, minBirds - (activeBirds.size + subTimers.size));
+                    const count = Math.min(maxBirds - (activeBirds.size + subTimers.size), Math.max(deficit, 1));
+                    for (let i = 0; i < count; i++) {
+                        const tid = setTimeout(() => { subTimers.delete(tid); spawnBird(f, b); }, i * 160);
+                        subTimers.add(tid);
+                    }
+                }
+                scheduleWave(false);
+            }, immediate ? 80 : Math.round(rand(350, 1200)));
+        };
+        return isDay => {
+            const owner = isDay && !document.hidden && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+                ? findForegroundSwitch()
+                : null;
+            if (!owner) {
+                currentOwner = null;
+                clearBirds();
+                return;
+            }
+            if (owner !== currentOwner) {
+                clearBirds();
+                currentOwner = owner;
+                owner.querySelectorAll('.theme-switch__birds').forEach(l => l.replaceChildren());
+                scheduleWave(true);
+                return;
+            }
+            if ((activeBirds.size + subTimers.size) < minBirds && !waveTimer) scheduleWave(true);
+        };
+    })();
+
+    const upgradeHeaderThemeButton = isDay => {
+        const btn = document.getElementById('theme-btn');
+        if (!btn) return;
+        btn.classList.remove('key-icon');
+        btn.classList.add('ts-keycap-switch');
+        btn.setAttribute('aria-label', 'Day / Night mode (hold for Display Settings)');
+        const letter = btn.querySelector('.letter') || btn;
+        if (!btn.querySelector('.theme-switch')) {
+            letter.innerHTML = buildThemeSwitchMarkup(!isDay);
+        }
+        const cb = btn.querySelector('.theme-switch__checkbox');
+        if (cb) cb.checked = !isDay;
+    };
+
+    // =========================================================================
     // Theme Switching & Auto-Night Schedule + Cross-Tab Sync
     // =========================================================================
     const applyThemeState = (isDay, opts = {}) => {
         const nextDay = Boolean(isDay);
+        const firstCb = document.querySelector('.theme-switch__checkbox');
+        const wasCheckedNight = firstCb ? Boolean(firstCb.checked) : !document.body.classList.contains('day-theme');
+        if (opts.animate && wasCheckedNight !== (!nextDay)) {
+            document.querySelectorAll('.theme-switch').forEach(sw => {
+                if (sw.isConnected) animateThemeSwitchVisual(sw, !nextDay);
+            });
+        }
+        document.querySelectorAll('.theme-switch__checkbox').forEach(cb => {
+            cb.checked = !nextDay;
+        });
         document.body.classList.toggle('day-theme', nextDay);
         document.documentElement.classList.toggle('day-theme-active', nextDay);
         document.documentElement.dataset.colorMode = nextDay ? 'day' : 'night';
@@ -685,6 +1013,7 @@ body.day-theme .bdw-aqi-pill{background:var(--aqi-day-bg,#e0f2fe);border-color:v
         }
         syncPageStateTheme(nextDay);
         syncThemeVisualAdjustments(nextDay);
+        syncDaySwitchBirds(nextDay);
         updateThemeControlsInMenu();
         updateBottomDockFlip(false);
         const noticePopup = document.getElementById('summary-homework-popup');
@@ -826,7 +1155,7 @@ body.day-theme .bdw-aqi-pill{background:var(--aqi-day-bg,#e0f2fe);border-color:v
         const key = getLocationKey(loc);
         const ok = Boolean(w && Number.isFinite(Number(w.temp)) && (!w.locationKey || w.locationKey === key));
         const info = ok ? describeWeatherAndFeeling(w) : { icon: '🌦️', label: 'Weather Live', feeling: '', feelsText: '' };
-        const aqiMeta = classifyAqi(ok ? w.aqi : null);
+        const aqiMeta = classifyAqi(ok ? w.aqi : null, ok ? w.aqiMsg : '');
         const tempTxt = ok ? `${Math.round(Number(w.temp))}°C` : '--°C';
         const hiLoTxt = ok && Number.isFinite(Number(w.max)) && Number.isFinite(Number(w.min))
             ? `↑${Math.round(Number(w.max))}° ↓${Math.round(Number(w.min))}°`
@@ -856,10 +1185,7 @@ body.day-theme .bdw-aqi-pill{background:var(--aqi-day-bg,#e0f2fe);border-color:v
                 `<span class="summary-live-highlow">${hiLoTxt}</span>` +
             `</div>` +
             `<div class="summary-live-metrics">` +
-                `<span class="summary-live-aqi" style="${aqiMeta.vars}">` +
-                    `<span class="hbw-aqi-prefix"><span>AQI</span><span>${esc(aqiMeta.num)}</span><span aria-hidden="true">·</span></span>` +
-                    `<span class="hbw-aqi-msg rtl-mq-wrap" data-rtl-marquee><span class="rtl-mq-track" data-rtl-track><span class="rtl-mq-item" data-rtl-item>${esc(aqiMeta.msg)}</span></span></span>` +
-                `</span>` +
+                `<span class="summary-live-aqi" style="${aqiMeta.vars}">${renderAqiBadgeInner(aqiMeta)}</span>` +
                 `<div class="summary-live-flip-box">` +
                     `<span class="summary-live-flip-text rtl-mq-wrap" data-rtl-marquee data-summary-flip><span class="rtl-mq-track" data-rtl-track><span class="rtl-mq-item" data-rtl-item>${esc(firstFlip)}</span></span></span>` +
                 `</div>` +
@@ -954,11 +1280,11 @@ body.day-theme .bdw-aqi-pill{background:var(--aqi-day-bg,#e0f2fe);border-color:v
 
         if (idx === 0) {
             const c = getFormattedClockParts();
-            bottomFlipState.lastMinuteKey = c.timeNoSec + '|' + c.numDateDay;
+            bottomFlipState.lastMinuteKey = c.timeText + '|' + c.numDateDay;
             btn.innerHTML =
                 `<div class="bdw-inner">` +
                     `<span class="rtl-mq-wrap" data-rtl-marquee><span class="rtl-mq-track" data-rtl-track><span class="rtl-mq-item" data-rtl-item>` +
-                        `<span class="bdw-clock-time">${esc(c.timeNoSec)}</span>` +
+                        `<span class="bdw-clock-time">${esc(c.timeText)}</span>` +
                         `<span class="bdw-clock-sep"> · </span>` +
                         `<span class="bdw-clock-date">${esc(c.numDateDay)}</span>` +
                     `</span></span></span>` +
@@ -985,12 +1311,8 @@ body.day-theme .bdw-aqi-pill{background:var(--aqi-day-bg,#e0f2fe);border-color:v
             return;
         }
 
-        const aqiMeta = classifyAqi(ok ? w.aqi : null);
-        btn.innerHTML =
-            `<div class="bdw-inner">` +
-                `<span class="bdw-aqi-pill" style="${aqiMeta.vars}"><span>AQI</span><span>${esc(aqiMeta.num)}</span></span>` +
-                `<span class="bdw-msg-wrap rtl-mq-wrap" data-rtl-marquee><span class="rtl-mq-track" data-rtl-track><span class="rtl-mq-item" data-rtl-item>${esc(aqiMeta.msg)}</span></span></span>` +
-            `</div>`;
+        const aqiMeta = classifyAqi(ok ? w.aqi : null, ok ? w.aqiMsg : '');
+        btn.innerHTML = `<div class="bdw-inner"><span class="bdw-aqi-group" style="${aqiMeta.vars}">${renderAqiBadgeInner(aqiMeta)}</span></div>`;
     }
 
     function updateBottomDockFlip(advance = false) {
@@ -1032,7 +1354,7 @@ body.day-theme .bdw-aqi-pill{background:var(--aqi-day-bg,#e0f2fe);border-color:v
                     return;
                 }
             }
-            bottomFlipState.timer = setTimeout(() => updateBottomDockFlip(true), 2900);
+            bottomFlipState.timer = setTimeout(() => updateBottomDockFlip(true), 4500);
         });
     }
 
@@ -1049,17 +1371,15 @@ body.day-theme .bdw-aqi-pill{background:var(--aqi-day-bg,#e0f2fe);border-color:v
                 if (tEl && tEl.textContent !== timeText) tEl.textContent = timeText;
                 if (dEl && dEl.textContent !== dateText) dEl.textContent = dateText;
             }
-            // Update bottom-dock clock only if currently on slot 0 and minute/date changed
+            // Update bottom-dock clock with seconds when currently on slot 0
             if ((bottomFlipState.idx % 3) === 0) {
                 const btn = document.getElementById('bottom-dock-weather-flip');
                 if (btn) {
                     const c = getFormattedClockParts();
-                    const key = c.timeNoSec + '|' + c.numDateDay;
+                    const key = c.timeText + '|' + c.numDateDay;
                     if (key !== bottomFlipState.lastMinuteKey) {
-                        const tNode = btn.querySelector('.bdw-clock-time');
-                        const dNode = btn.querySelector('.bdw-clock-date');
-                        if (tNode) tNode.textContent = c.timeNoSec;
-                        if (dNode) dNode.textContent = c.numDateDay;
+                        btn.querySelectorAll('.bdw-clock-time').forEach(node => { node.textContent = c.timeText; });
+                        btn.querySelectorAll('.bdw-clock-date').forEach(node => { node.textContent = c.numDateDay; });
                         bottomFlipState.lastMinuteKey = key;
                     }
                 }
@@ -1225,7 +1545,7 @@ body.day-theme .bdw-aqi-pill{background:var(--aqi-day-bg,#e0f2fe);border-color:v
             return;
         }
         const info = describeWeatherAndFeeling(w);
-        const aqiMeta = classifyAqi(w.aqi);
+        const aqiMeta = classifyAqi(w.aqi, w.aqiMsg);
         const details = buildWeatherDetailMetrics(w, info);
         const cardsHtml = [];
         if (info.feeling) {
@@ -1234,11 +1554,11 @@ body.day-theme .bdw-aqi-pill{background:var(--aqi-day-bg,#e0f2fe);border-color:v
         details.forEach(item => {
             cardsHtml.push(`<div class="tsm-w-item"><span class="tsm-w-item-label">${esc(item.label)}</span><span class="tsm-w-item-val">${esc(item.card)}</span></div>`);
         });
-        const pm25Txt = typeof w.pm25 === 'number' && Number.isFinite(w.pm25) ? ` · PM2.5 ${w.pm25.toFixed(1)} µg/m³` : '';
+        const pm25Txt = typeof w.pm25 === 'number' && Number.isFinite(w.pm25) ? `PM2.5 ${w.pm25.toFixed(1)} µg/m³` : '';
         box.innerHTML =
             `<div class="tsm-w-top"><div class="tsm-w-anim"><span class="tsm-w-glyph">${info.icon}</span></div><div class="tsm-w-meta">${locBtnHtml}<div class="tsm-w-temp"><span class="tsm-temp-group"><span class="tsm-temp-pill">${Math.round(Number(w.temp))}°C</span>${info.feelsText ? `<span class="tsm-feels-pill"><span class="rtl-mq-wrap" data-rtl-marquee><span class="rtl-mq-track" data-rtl-track><span class="rtl-mq-item" data-rtl-item>${esc(info.feelsText)}</span></span></span></span>` : ''}</span></div></div><button type="button" data-tsm-weather-refresh class="tsm-w-refresh" aria-label="Refresh weather">${SVG.refresh}</button></div>` +
             `<div class="tsm-w-grid">${cardsHtml.join('')}</div>` +
-            `<span class="tsm-aqi-pill" style="${aqiMeta.vars}"><span>${esc(aqiMeta.label)}${esc(pm25Txt)}</span></span>`;
+            `<span class="tsm-aqi-pill" style="${aqiMeta.vars}">${renderAqiBadgeInner(aqiMeta, pm25Txt)}</span>`;
         requestAnimationFrame(() => syncRtlMarquee(box));
     };
 
@@ -1254,8 +1574,8 @@ body.day-theme .bdw-aqi-pill{background:var(--aqi-day-bg,#e0f2fe);border-color:v
         const menu = document.getElementById('theme-switcher-menu');
         if (!menu) return;
         const isDay = document.body.classList.contains('day-theme');
-        menu.querySelectorAll('[data-tsm-theme-mode]').forEach(btn => {
-            btn.classList.toggle('is-active', (btn.dataset.tsmThemeMode === 'day') === isDay);
+        menu.querySelectorAll('.theme-switch__checkbox').forEach(cb => {
+            cb.checked = !isDay;
         });
         const curB = normalizeBrightnessVal(themePrefs.brightness);
         const autoPill = menu.querySelector('[data-tsm-auto-toggle]');
@@ -1283,6 +1603,7 @@ body.day-theme .bdw-aqi-pill{background:var(--aqi-day-bg,#e0f2fe);border-color:v
 
     const closeThemeSwitcherMenu = () => {
         document.getElementById('theme-switcher-menu')?.remove();
+        syncDaySwitchBirds(document.body.classList.contains('day-theme'));
     };
 
     const openThemeSwitcherMenu = () => {
@@ -1310,9 +1631,10 @@ body.day-theme .bdw-aqi-pill{background:var(--aqi-day-bg,#e0f2fe);border-color:v
                             ${canLogout ? `<button type="button" data-tsm-logout class="tsm-logout-btn${isAdmin ? ' is-admin' : ''}" title="${esc(acctName)} · Logout" aria-label="Logout">${SVG.logout}</button>` : ''}
                         </div>
                         <div class="tsm-actions">
-                            <div class="tsm-theme-seg" role="group" aria-label="Day or Night mode">
-                                <button type="button" class="tsm-theme-opt${isDay ? ' is-active' : ''}" data-tsm-theme-mode="day">${SVG.sun}<span>Day</span></button>
-                                <button type="button" class="tsm-theme-opt${!isDay ? ' is-active' : ''}" data-tsm-theme-mode="night">${SVG.moon}<span>Night</span></button>
+                            <div class="tsm-switch-slot">
+                                <button type="button" data-tsm-theme-toggle class="keycap ts-keycap-switch ts-keycap-switch--menu" aria-label="Toggle Day or Night mode">
+                                    <span class="letter">${buildThemeSwitchMarkup(!isDay)}</span>
+                                </button>
                             </div>
                             <button type="button" data-tsm-reset class="tsm-btn-reset">Reset</button>
                             <button type="button" data-tsm-close class="tsm-btn-close" aria-label="Close">×</button>
@@ -1369,6 +1691,7 @@ body.day-theme .bdw-aqi-pill{background:var(--aqi-day-bg,#e0f2fe);border-color:v
         const menu = document.getElementById('theme-switcher-menu');
         updateMenuWeatherCard(menu);
         fetchWeather(false);
+        syncDaySwitchBirds(isDay);
 
         const applyBrightnessUi = nextVal => {
             const normalized = normalizeBrightnessVal(nextVal);
@@ -1423,10 +1746,10 @@ body.day-theme .bdw-aqi-pill{background:var(--aqi-day-bg,#e0f2fe);border-color:v
                 location.href = 'index.html';
                 return;
             }
-            const modeBtn = event.target.closest('[data-tsm-theme-mode]');
+            const modeBtn = event.target.closest('[data-tsm-theme-toggle]');
             if (modeBtn) {
-                const wantDay = modeBtn.dataset.tsmThemeMode === 'day';
-                applyThemeState(wantDay, { recordManual: true, showToast: true });
+                const wantDay = !document.body.classList.contains('day-theme');
+                applyThemeState(wantDay, { recordManual: true, showToast: true, animate: true });
                 return;
             }
             if (event.target.closest('[data-tsm-brightness-reset]')) {
@@ -1550,7 +1873,9 @@ body.day-theme .bdw-aqi-pill{background:var(--aqi-day-bg,#e0f2fe);border-color:v
             document.documentElement.classList.toggle('day-theme-active', desiredDay);
             document.documentElement.dataset.colorMode = desiredDay ? 'day' : 'night';
         }
+        upgradeHeaderThemeButton(desiredDay);
         syncThemeVisualAdjustments(desiredDay);
+        syncDaySwitchBirds(desiredDay);
         updateThemeControlsInMenu();
         refreshAllWeatherViews();
         if (themePrefs.autoNightEnabled) evaluateAutoNightSchedule(false);
@@ -1626,14 +1951,24 @@ body.day-theme .bdw-aqi-pill{background:var(--aqi-day-bg,#e0f2fe);border-color:v
         }, { capture: true });
     };
 
+    const syncDockHeightVar = () => {
+        const dock = document.getElementById('bottom-nav-dock');
+        if (dock && dock.offsetHeight > 0) {
+            document.documentElement.style.setProperty('--summary-dock-h', `${dock.offsetHeight}px`);
+        }
+    };
+
     const boot = () => {
         injectStyles();
+        syncDockHeightVar();
         const initialDay = getSavedDayMode();
         document.body.classList.toggle('day-theme', initialDay);
         document.documentElement.classList.toggle('day-theme-active', initialDay);
         document.documentElement.dataset.colorMode = initialDay ? 'day' : 'night';
+        upgradeHeaderThemeButton(initialDay);
         syncPageStateTheme(initialDay);
         syncThemeVisualAdjustments(initialDay);
+        syncDaySwitchBirds(initialDay);
         evaluateAutoNightSchedule(false);
         bindThemeButtonHold();
 
@@ -1657,6 +1992,7 @@ body.day-theme .bdw-aqi-pill{background:var(--aqi-day-bg,#e0f2fe);border-color:v
 
         window.addEventListener('online', () => fetchWeather(true), { passive: true });
         window.addEventListener('resize', () => {
+            syncDockHeightVar();
             syncRtlMarquee(document);
             updateBottomDockFlip(false);
         }, { passive: true });
@@ -1666,6 +2002,8 @@ body.day-theme .bdw-aqi-pill{background:var(--aqi-day-bg,#e0f2fe);border-color:v
             }
         });
         document.addEventListener('visibilitychange', () => {
+            document.body.classList.toggle('tracker-tab-hidden', Boolean(document.hidden));
+            syncDaySwitchBirds(!document.hidden && document.body.classList.contains('day-theme'));
             if (!document.hidden) {
                 syncFromSharedStorage();
                 fetchWeather(false);
@@ -1698,7 +2036,7 @@ body.day-theme .bdw-aqi-pill{background:var(--aqi-day-bg,#e0f2fe);border-color:v
         fetchWeather,
         syncRtlMarquee,
         onManualThemeToggle(isDay) {
-            applyThemeState(isDay, { recordManual: true, showToast: false });
+            applyThemeState(isDay, { recordManual: true, showToast: false, animate: true });
         },
         syncInitialTheme() {
             syncFromSharedStorage();
