@@ -741,13 +741,13 @@ export class AdminSessionLock {
         if (body.all !== true && !owner) return json({ error: "Choose a student or all records" }, 400);
         const kinds = Array.isArray(body.kinds) ? body.kinds.map(String) : (body.kind ? [String(body.kind)] : []);
         const subject = String(body.subject || "").normalize("NFKC").trim();
-        const subjectKey = subject.toLowerCase().replace(/\s+/g, "");
+        const subjectKey = subject.toLowerCase().replace(/[\s_-]+/g, "");
         const buttonSource = String(body.buttonSource || "");
         const keys = [...current].filter(([, value]) => {
           if (body.all !== true && nameKey(value.student) !== owner) return false;
           if (kinds.length && !kinds.includes(value.kind)) return false;
           if (buttonSource && value.kind === "homework_tap" && value.buttonSource !== buttonSource) return false;
-          if (subjectKey && (!value.subject || String(value.subject).toLowerCase().replace(/\s+/g, "") !== subjectKey)) return false;
+          if (subjectKey && (!value.subject || String(value.subject).normalize("NFKC").toLowerCase().replace(/[\s_-]+/g, "") !== subjectKey)) return false;
           return true;
         }).map(([key]) => key);
         const ids = keys.map(key => key.slice("activity:".length));

@@ -964,7 +964,8 @@
         }
         const HOMEWORK_SHEET_CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTqsWVwkzMK3Q3rgy9o-VKdgiM2kLS4M2Mci5eqkJhDc7zS7P7bYxTXN5Khra9axNMD59WkPvzjz1jC/pub?output=csv';
         const TRACKER_PAGE_URL = new URL('index.html', location.href).href;
-        const TRACKER_DATA_URL = new URL('delays-and-chapters.js', location.href).href;
+        const DELAYS_DATA_URL = new URL('delays-data.js', location.href).href;
+        const CHAPTERS_DATA_URL = new URL('chapters-data.js', location.href).href;
         const escHTML = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
         function parseCSVData(text) {
             const rows=[]; let row=[], cell='', quoted=false;
@@ -1058,23 +1059,30 @@
             const now=Date.now();
             if(trackerDataLoading&&trackerDataPromise)return trackerDataPromise;
             if(trackerDataSnapshot&&now-trackerDataFetchedAt<(trackerDataEntityTag?45000:150000))return Promise.resolve(trackerDataSnapshot);
-            const requestUrl=new URL(TRACKER_DATA_URL,location.href);
-            requestUrl.searchParams.set('_sync',now.toString(36));
+            const dlUrl=new URL(DELAYS_DATA_URL,location.href);
+            const chUrl=new URL(CHAPTERS_DATA_URL,location.href);
+            dlUrl.searchParams.set('_sync',now.toString(36));
+            chUrl.searchParams.set('_sync',now.toString(36));
             trackerDataLoading=true;
+            const statusRank=s=>(/^(started|ongoing)$/i.test(String(s||'').trim())?0:/^finished$/i.test(String(s||'').trim())?2:1);
             const pending=(async()=>{
                 if(trackerDataSnapshot){
                     try{
-                        const head=await fetch(requestUrl.href,{method:'HEAD',cache:'no-store'});
-                        const version=head.headers.get('etag')||head.headers.get('last-modified')||'';
-                        if(head.ok&&version&&trackerDataEntityTag&&version===trackerDataEntityTag){trackerDataFetchedAt=Date.now();return trackerDataSnapshot;}
+                        const [h1,h2]=await Promise.all([fetch(dlUrl.href,{method:'HEAD',cache:'no-store'}),fetch(chUrl.href,{method:'HEAD',cache:'no-store'})]);
+                        const v1=h1.headers.get('etag')||h1.headers.get('last-modified')||'';
+                        const v2=h2.headers.get('etag')||h2.headers.get('last-modified')||'';
+                        const version=(v1||v2)?`${v1}|${v2}`:'';
+                        if(h1.ok&&h2.ok&&version&&trackerDataEntityTag&&version===trackerDataEntityTag){trackerDataFetchedAt=Date.now();return trackerDataSnapshot;}
                     }catch{}
                 }
-                const response=await fetch(requestUrl.href,{cache:'no-store'});
-                if(!response.ok)throw Error('Tracker data unavailable');
-                const version=response.headers.get('etag')||response.headers.get('last-modified')||'';
-                const source=await response.text();
-                const syllabus=trackerLiteral(source,'syllabusData'),delays=trackerLiteral(source,'delayData'),tags=trackerLiteral(source,'chapterTagData'),map=new Map();
-                syllabus.slice().sort((a,b)=>(parseTrackerDate(a.date)?.getTime()||0)-(parseTrackerDate(b.date)?.getTime()||0)).forEach(x=>{const k=normKey(x.subject)+'|'+normKey(x.chapter);if(!map.has(k))map.set(k,{subject:x.subject,chapter:x.chapter,start:null,end:null});const item=map.get(k);if(/^(started|ongoing)$/i.test(x.status||'')){item.start=x;item.end=null;}else if(/^finished$/i.test(x.status||''))item.end=x;});
+                const [r1,r2]=await Promise.all([fetch(dlUrl.href,{cache:'no-store'}),fetch(chUrl.href,{cache:'no-store'})]);
+                if(!r1.ok||!r2.ok)throw Error('Tracker data unavailable');
+                const v1=r1.headers.get('etag')||r1.headers.get('last-modified')||'';
+                const v2=r2.headers.get('etag')||r2.headers.get('last-modified')||'';
+                const version=(v1||v2)?`${v1}|${v2}`:'';
+                const [dlSource,chSource]=await Promise.all([r1.text(),r2.text()]);
+                const syllabus=trackerLiteral(chSource,'syllabusData'),delays=trackerLiteral(dlSource,'delayData'),tags=[],map=new Map();
+                syllabus.slice().sort((a,b)=>{const da=parseTrackerDate(a.date)?.getTime()||0,db=parseTrackerDate(b.date)?.getTime()||0;return da!==db?da-db:statusRank(a.status)-statusRank(b.status);}).forEach(x=>{const k=normKey(x.subject)+'|'+normKey(x.chapter);if(!map.has(k))map.set(k,{subject:x.subject,chapter:x.chapter,start:null,end:null});const item=map.get(k);if(/^(started|ongoing)$/i.test(x.status||'')){item.start=x;item.end=null;}else if(/^finished$/i.test(x.status||''))item.end=x;});
                 const chapters=[...map.values()].map(x=>{const logs=delays.filter(d=>subjectMatch(d.subject,x.subject)&&chapterMatch(d.targetChapter,x.chapter));return{...x,status:x.end&&x.start?'Finished':x.start?'Ongoing':'Not started',logs,absents:logs.filter(d=>String(d.classHeld??'').trim()===''||String(d.classHeld).trim().toLowerCase()==='off').length,delayDays:logs.reduce((a,d)=>a+(Number(d.days)||0),0)};});
                 const result={chapters,delays,tags};
                 trackerDataSnapshot=result;trackerDataEntityTag=version;trackerDataFetchedAt=Date.now();

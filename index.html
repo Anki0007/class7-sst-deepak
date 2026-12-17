@@ -2850,11 +2850,12 @@
     </script>
 
     <!-- PDF.js is loaded only when a document is opened. -->
-    <!-- Delay records and chapter entries live in delays-and-chapters.js -->
-    <script src="./delays-and-chapters.js"></script>
+    <!-- Delay records live in delays-data.js; chapter entries live in chapters-data.js -->
+    <script src="./delays-data.js"></script>
+    <script src="./chapters-data.js"></script>
 
     <script>
-        // delayData and syllabusData are loaded from ./delays-and-chapters.js
+        // delayData (delays-data.js) and syllabusData (chapters-data.js) loaded above
 // ================= NAYA: UNIVERSAL DELAY & 13-SUBJECT SMART ENGINE =================
         // Kaam 0: 13+ Subjects ka Auto-Translator (Small/Capital/Short-form sab samjhega)
         window.resolveSubject = function(rawInput) {
@@ -3198,7 +3199,7 @@
             groupedByDate[entry.date].entries.push(entry);
         });
 // ================= SYLLABUS TRACKING DATA =================
-        // syllabusData is loaded from ./delays-and-chapters.js
+        // syllabusData is loaded from ./chapters-data.js (any entry order supported)
 
         // Advanced Data Processing for Tags & Info Cards
         const chapterMaster = {}; 
@@ -3209,12 +3210,20 @@
         const monthList = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
         
         function parseSyllabusDate(dateStr) {
-            const parts = dateStr.split(' ');
-            return new Date(parseInt(parts[2]), monthList.indexOf(parts[1]), parseInt(parts[0]));
+            const parts = String(dateStr || '').trim().split(/\s+/);
+            return new Date(parseInt(parts[2], 10), monthList.indexOf(parts[1]), parseInt(parts[0], 10));
         }
 
+        // Sort chronologically (Oldest -> Newest) so entries added anywhere (top/middle/bottom) pair Started -> Finished accurately
+        const syllabusStatusRank = s => (/^(started|ongoing)$/i.test(String(s || '').trim()) ? 0 : /^finished$/i.test(String(s || '').trim()) ? 2 : 1);
+        const sortedSyllabusData = (typeof syllabusData !== 'undefined' && Array.isArray(syllabusData) ? [...syllabusData] : []).sort((a, b) => {
+            const ta = parseSyllabusDate(a.date).getTime() || 0;
+            const tb = parseSyllabusDate(b.date).getTime() || 0;
+            return ta !== tb ? ta - tb : syllabusStatusRank(a.status) - syllabusStatusRank(b.status);
+        });
+
         // Step 1: Check which chapter is Finished and which is Ongoing
-        syllabusData.forEach(item => {
+        sortedSyllabusData.forEach(item => {
             let key = item.shortSub + '|' + item.chapter;
             if(!chapterMaster[key]) {
                 chapterMaster[key] = { shortSub: item.shortSub, subject: item.subject, chapter: item.chapter, tags: [], startInfo: null, endInfo: null, isOngoing: true };
@@ -3235,6 +3244,7 @@
 
         // Step 2: Generate exact Tags and Data for Info Cards
         Object.values(chapterMaster).forEach(ch => {
+            if (!ch.startInfo) return;
             let sDate = parseSyllabusDate(ch.startInfo.date);
             // BUG FIX: Format key exactly like the calendar does (removes leading zero safely)
             let sDateKey = `${sDate.getDate()} ${monthList[sDate.getMonth()]} ${sDate.getFullYear()}`;
@@ -3869,8 +3879,12 @@ window.startSpyTracker = async function(subj, chap, requestToken) {
     if (!window.studentName || window.studentName === 'Admin' || window.isAdmin) { window.studySession = { active: false }; return true; }
     const now = Date.now();
     const notesMeta = window.lookupHomeworkChapterMeta ? window.lookupHomeworkChapterMeta(subj, chap) : {};
-    const pendingButton = window._pendingHomeworkButton && now - window._pendingHomeworkButton.timestamp < 30000 && window.historyNameKey(window._pendingHomeworkButton.subject) === window.historyNameKey(subj) ? window._pendingHomeworkButton : null;
-    const record = { id: window.activityId(), kind: 'notes_session', student: window.studentName, subject: window.cleanTrackerMetadata(subj), chapterNumber: notesMeta.chapterNumber || pendingButton?.chapterNumber || '', chapterName: notesMeta.chapterName || window.cleanTrackerMetadata(chap, 'chapterName') || pendingButton?.chapterName || '', pageNumber: pendingButton?.pageNumber || '', topic: notesMeta.topic || pendingButton?.topic || '', buttonName: pendingButton?.buttonName || 'Notes', buttonSource: pendingButton?.buttonSource || 'GDocs_Link', fileSize: pendingButton?.fileSize || '', timestamp: now, updatedAt: now, startedAt: now, lastSeenAt: now, endedAt: null, duration: 0 };
+    const pendingSubjectMatch = window._pendingHomeworkButton && (window.historyNameKey(window._pendingHomeworkButton.subject) === window.historyNameKey(subj) || Boolean(window.hwSubjectMatches?.(window._pendingHomeworkButton.subject, subj)));
+    const pendingButton = pendingSubjectMatch && now - window._pendingHomeworkButton.timestamp < 30000 ? window._pendingHomeworkButton : null;
+    const resolvedChapterNumber = pendingButton?.chapterNumber || notesMeta.chapterNumber || '';
+    const resolvedChapterName = pendingButton?.chapterName || window.cleanTrackerMetadata(chap, 'chapterName') || notesMeta.chapterName || '';
+    const resolvedTopic = pendingButton ? window.cleanDistinctTrackerTopic(pendingButton.topic, resolvedChapterName) : (notesMeta.topic || '');
+    const record = { id: window.activityId(), kind: 'notes_session', student: window.studentName, subject: window.cleanTrackerMetadata(subj), chapterNumber: resolvedChapterNumber, chapterName: resolvedChapterName, pageNumber: pendingButton?.pageNumber || '', topic: resolvedTopic, buttonName: pendingButton?.buttonName || 'Notes', buttonSource: pendingButton?.buttonSource || 'GDocs_Link', fileSize: pendingButton?.fileSize || '', timestamp: now, updatedAt: now, startedAt: now, lastSeenAt: now, endedAt: null, duration: 0 };
     window._pendingHomeworkButton = null;
     const saved = await window.recordActivity?.(record, { requireCloud: true });
     if (!saved) {
