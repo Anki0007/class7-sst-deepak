@@ -704,9 +704,22 @@
             .summary-chapter-table td:nth-child(2) { grid-column:1/-1; }
         }
         @media (prefers-reduced-motion:reduce) { .summary-sync-modal *, .summary-sync-mini * { animation:none !important; transition:none !important; } }
+        #summary-homework-popup{top:0;right:0;bottom:0;left:0;inset:0;z-index:1000002;padding:max(60px,calc(52px + env(safe-area-inset-top))) 10px max(18px,env(safe-area-inset-bottom));background:rgba(0,0,0,0.82)}
+        #summary-homework-popup .summary-sync-modal-box{display:flex;flex-direction:column;max-height:100%}
+        #summary-homework-popup .summary-homework-items{flex:1 1 auto;min-height:0;max-height:none}
+        body.summary-notice-open > header{z-index:1000003!important;background:transparent!important;background-color:transparent!important;border-bottom-color:transparent!important;pointer-events:none!important;transition:none!important}
+        body.summary-notice-open > header #menu-btn,
+        body.summary-notice-open > header > div > div:not(.ml-auto),
+        body.summary-notice-open > header #summary-search-toggle{opacity:0.18!important;pointer-events:none!important}
+        body.summary-notice-open > header #theme-btn{opacity:1!important;pointer-events:auto!important;position:relative!important;z-index:2!important}
+        body.summary-notice-open #summary-workspace,
+        body.summary-notice-open #bottom-nav-dock{pointer-events:none!important}
+        body.summary-notice-open #bottom-nav-dock{opacity:0.3!important}
+        body.summary-notice-open #circle-thumb{opacity:0.18!important;pointer-events:none!important}
+        body.summary-notice-open .shared-jump-top{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
     </style>
-<script defer src="./shared-jump-top.js?v=20261216-scroll-v11"></script>
-<script defer src="./shared-display-sync.js?v=20261217-1"></script>
+<script defer src="./shared-jump-top.js?v=20261217-2"></script>
+<script defer src="./shared-display-sync.js?v=20261217-2"></script>
 </head>
 <body class="flex flex-col h-[100dvh] science-theme" style="background-color: var(--header-bg); color: var(--title-color); transition: background-color 0.3s ease;">
     
@@ -1335,6 +1348,15 @@
             container.addEventListener('touchcancel',()=>{if(gesture?.moved)suppressClickUntil=Date.now()+800;gesture=null;},{capture:true,passive:true});
             container.addEventListener('click',event=>{const img=event.target.closest?.('.summary-content img');if(!img||!container.contains(img))return;if(Date.now()<suppressClickUntil){event.preventDefault();event.stopPropagation();return;}event.preventDefault();event.stopPropagation();const overlay=document.createElement('div');overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Image full view');overlay.style.cssText='position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));background:rgba(0,0,0,.96);touch-action:none;overscroll-behavior:contain;';const close=document.createElement('button');close.type='button';close.setAttribute('aria-label','Close image');close.textContent='×';close.style.cssText='position:absolute;right:14px;top:max(14px,env(safe-area-inset-top));z-index:2;width:42px;height:42px;border:1px solid rgba(248,113,113,.5);border-radius:50%;background:rgba(127,29,29,.45);color:#fecaca;font-size:28px;';const full=document.createElement('img');full.src=img.currentSrc||img.src;full.alt=img.alt||'Full view';full.style.cssText='max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;touch-action:none;transform-origin:center;';overlay.append(close,full);let state={scale:1,x:0,y:0},active=null,closeViewer=()=>{document.removeEventListener('keydown',onKey);overlay.remove();},onKey=event=>{if(event.key==='Escape')closeViewer();};const render=()=>{if(state.scale<=1.01){state.scale=1;state.x=0;state.y=0;}full.style.transform='translate3d('+state.x+'px,'+state.y+'px,0) scale('+state.scale+')';};close.addEventListener('click',closeViewer);overlay.addEventListener('click',event=>{if(event.target===overlay)closeViewer();});document.addEventListener('keydown',onKey);const dist=(a,b)=>Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),mid=(a,b)=>({x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2});overlay.addEventListener('touchstart',event=>{if(event.touches.length>=2){const m=mid(event.touches[0],event.touches[1]);active={type:'pinch',d:Math.max(1,dist(event.touches[0],event.touches[1])),scale:state.scale,x:state.x,y:state.y,mx:m.x,my:m.y};event.preventDefault();}else if(event.touches.length===1&&state.scale>1)active={type:'pan',x:event.touches[0].clientX,y:event.touches[0].clientY,sx:state.x,sy:state.y};},{passive:false});overlay.addEventListener('touchmove',event=>{if(!active)return;if(active.type==='pinch'&&event.touches.length>=2){const m=mid(event.touches[0],event.touches[1]);state.scale=Math.max(1,Math.min(6,active.scale*dist(event.touches[0],event.touches[1])/active.d));state.x=active.x+m.x-active.mx;state.y=active.y+m.y-active.my;render();event.preventDefault();}else if(active.type==='pan'&&event.touches.length===1){state.x=active.sx+event.touches[0].clientX-active.x;state.y=active.sy+event.touches[0].clientY-active.y;render();event.preventDefault();}},{passive:false});overlay.addEventListener('touchend',event=>{if(!event.touches.length)active=null;},{passive:true});overlay.addEventListener('touchcancel',()=>active=null,{passive:true});document.body.appendChild(overlay);});
         }
+        function syncSummaryNoticeState(active){
+            if(window.SummaryDisplaySync?.syncLocks){window.SummaryDisplaySync.syncLocks();return;}
+            const open=Boolean(active&&document.getElementById('summary-homework-popup'));
+            document.body.classList.toggle('summary-notice-open',open);
+            const ws=document.getElementById('summary-workspace');
+            if(ws){ws.classList.toggle('ui-bg-locked',open);if('inert'in ws)ws.inert=open;}
+            ['menu-btn','summary-search-toggle'].forEach(id=>{const b=document.getElementById(id);if(!b)return;if('inert'in b)b.inert=open;b.disabled=open;});
+            window.SharedJumpTop?.schedule?.();
+        }
         function closeHomeworkSyncPopup(){
             if(homeworkTagCycleTimer){clearInterval(homeworkTagCycleTimer);homeworkTagCycleTimer=null;}
             const root=document.getElementById('summary-homework-popup');
@@ -1348,6 +1370,7 @@
             if(root?._onResize)window.removeEventListener('resize',root._onResize);
             document.getElementById('summary-live-city-dialog')?.remove();
             root?.remove();
+            syncSummaryNoticeState(false);
         }
         const summaryLivePrefsKey='index-theme-preferences-v1',summaryLiveCacheKey='ranchi_weather_cache_v1';
         const summaryLiveDefault={name:'Ranchi',state:'Jharkhand',country:'India',lat:23.3775,lon:85.3055};
@@ -1426,6 +1449,7 @@
             const popupHeading=options.newUpdates?'New updates from':'Updates from';
             document.body.insertAdjacentHTML('beforeend',`<div id="summary-homework-popup" class="summary-sync-modal" role="dialog" aria-modal="true" aria-label="${popupHeading} ANKIT's Cloud" onclick="if(event.target===this)window.closeSummaryHomeworkPopup()"><section class="summary-sync-modal-box" style="width:min(100%,390px)"><header class="summary-live-head"><div class="summary-live-clock"><span class="summary-live-time" data-summary-live-time></span><span class="summary-live-date" data-summary-live-date></span></div><div class="summary-live-actions"><span class="summary-live-user" data-summary-live-user><svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true" style="flex:none"><path d="M12 12a4.5 4.5 0 1 0-4.5-4.5A4.5 4.5 0 0 0 12 12zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5z"/></svg><span data-summary-live-user-name></span></span><button type="button" class="summary-live-action" data-summary-live-logout aria-label="Logout" title="Logout"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button><button type="button" class="summary-live-action is-close" onclick="window.closeSummaryHomeworkPopup()" aria-label="Close">×</button></div></header><div class="summary-live-weather" data-summary-live-weather></div><div class="summary-live-title"><b>Homework updates · <strong class="summary-brand-title">𝗔𝗡𝗞𝗜𝗧'𝘀 𝗖𝗹𝗼𝘂𝗱</strong></b></div><div class="summary-homework-items">${cards}</div></section></div>`);
             markPopupSeenThisTab();
+            syncSummaryNoticeState(true);
             const popupRoot=document.getElementById('summary-homework-popup');initSummaryNotificationInfo(popupRoot);
             const previewStacks=[...popupRoot.querySelectorAll('.summary-homework-image-stack')];previewStacks.forEach(startSummaryHomeworkImageCycle);if(previewStacks.some(stack=>{try{return JSON.parse(stack.dataset.previewItems||'[]').length>1;}catch{return false;}}))popupRoot._previewCycleTimer=setInterval(()=>previewStacks.forEach(stack=>stack._nextPreview?.()),2500);
             popupRoot.addEventListener('click',event=>{const card=event.target.closest('.summary-homework-card[data-summary-open]');if(card)window.location.assign(card.dataset.summaryOpen);});

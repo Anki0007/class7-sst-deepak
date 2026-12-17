@@ -196,8 +196,10 @@
       const threshold = Number(options.threshold) || 24;
       const topOverlayModal = doc.querySelector('#name-prompt-modal:not(.hidden)')
         || doc.querySelector('#tracker-location-picker')
-        || doc.querySelector('#theme-switcher-menu');
-      const blockedByModal = (doc.body.classList.contains('ui-modal-open')
+        || doc.querySelector('#theme-switcher-menu')
+        || doc.querySelector('#summary-homework-popup')
+        || doc.querySelector('#tracker-homework-notice');
+      const blockedByModal = ((doc.body.classList.contains('ui-modal-open') || doc.body.classList.contains('summary-notice-open'))
         && (scroller === rootScroller || scroller === doc.body || scroller === doc.documentElement || !!scroller.closest?.('.ui-bg-locked')))
         || Boolean(topOverlayModal && !topOverlayModal.contains(scroller));
       let allowedByContext = true;

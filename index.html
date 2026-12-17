@@ -862,7 +862,8 @@
 
 <style id="app-screen-navigation-styles">
     #module-shortcuts.app-bottom-nav { position:fixed; left:50% !important; right:auto !important; top:auto !important; z-index:100; display:flex !important; width:min(620px,calc(100% - 6px)) !important; max-width:none !important; height:auto; align-items:center; justify-content:center; margin:0 !important; padding:0; transform:translateX(-50%) !important; background:transparent; pointer-events:auto !important; transition:opacity .2s ease; }
-    body:has(#tracker-homework-notice):not(:has(#theme-switcher-menu, #tracker-location-picker, #chapter-info-popup, #summary-read-modal, #history-menu-popup, #student-events-modal, #student-history-modal, #name-prompt-modal, #download-modal:not(.hidden), #pdf-native-modal:not(.hidden), #gdocs-modal:not(.hidden))) #module-shortcuts.app-bottom-nav { z-index:10001 !important; pointer-events:auto !important; }
+    body.tracker-notice-nav-only #module-shortcuts.app-bottom-nav,
+    body:has(#tracker-homework-notice):not(:has(#theme-switcher-menu, #tracker-location-picker, #chapter-info-popup, #summary-read-modal, #history-menu-popup, #student-events-modal, #student-history-modal, #name-prompt-modal, #download-modal:not(.hidden), #pdf-native-modal:not(.hidden), #gdocs-modal:not(.hidden))) #module-shortcuts.app-bottom-nav { z-index:10001 !important; pointer-events:none !important; }
     #module-shortcuts.app-bottom-nav.pointer-events-none { pointer-events:none !important; }/* Keep only one visible theme toggle when a popup has its own mirror. */
     body:has(#subject-overview-popup:not(.hidden) .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,body:has(#chapter-info-popup .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,body:has(#summary-read-modal .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,body:has(#history-menu-popup .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,body:has(#student-events-modal .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,body:has(#download-modal:not(.hidden) .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,body:has(#pdf-native-modal:not(.hidden) .pdf-header-theme-slot .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,body:has(#pdf-password-dialog:not(.hidden) .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,body:has(#hw-yt-variant-picker .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,body:has(#homework-youtube-player-modal .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,body:has(#theme-switcher-menu .theme-switch__checkbox[data-theme-mirror="true"]) #module-shortcuts .theme-switch,body:has(#gdocs-modal:not(.hidden)) #module-shortcuts .theme-switch{ visibility:hidden !important; pointer-events:none !important; }body:has(#hw-yt-variant-picker) #subject-overview-popup .theme-switch,body:has(#hw-yt-variant-picker) #chapter-info-popup .theme-switch,body:has(#hw-yt-variant-picker) #download-modal .theme-switch,body:has(#homework-youtube-player-modal) #subject-overview-popup .theme-switch,body:has(#homework-youtube-player-modal) #chapter-info-popup .theme-switch,body:has(#homework-youtube-player-modal) #download-modal .theme-switch,body:has(#homework-youtube-player-modal) #hw-yt-variant-picker .theme-switch,body:has(#theme-switcher-menu) #subject-overview-popup .theme-switch,body:has(#theme-switcher-menu) #chapter-info-popup .theme-switch,body:has(#theme-switcher-menu) #hw-yt-variant-picker .theme-switch,body:has(#theme-switcher-menu) #homework-youtube-player-modal .theme-switch,body:has(#theme-switcher-menu) #summary-read-modal .theme-switch,body:has(#theme-switcher-menu) #download-modal .theme-switch,body:has(#theme-switcher-menu) #pdf-native-modal .theme-switch,body:has(#theme-switcher-menu) #gdocs-modal .theme-switch,body:has(#theme-switcher-menu) #history-menu-popup .theme-switch,body:has(#theme-switcher-menu) #student-events-modal .theme-switch,body:has(#chapter-info-popup) #subject-overview-popup .theme-switch,body:has(#summary-read-modal) #subject-overview-popup .theme-switch,body:has(#summary-read-modal) #chapter-info-popup .theme-switch,body:has(#history-menu-popup) #subject-overview-popup .theme-switch,body:has(#student-events-modal) #subject-overview-popup .theme-switch,body:has(#student-events-modal) #chapter-info-popup .theme-switch,body:has(#download-modal:not(.hidden)) #subject-overview-popup .theme-switch,body:has(#download-modal:not(.hidden)) #chapter-info-popup .theme-switch{ visibility:hidden !important; pointer-events:none !important; }
     #module-shortcuts > .container { position:relative; display:flex; width:100%; height:auto; align-items:center; justify-content:center; flex-direction:column; margin:0 auto; background:transparent; pointer-events:auto !important; }
@@ -1153,7 +1154,7 @@
     body.app-screen-home #left-pane { display:block; width:100% !important; height:auto !important; overflow:visible !important; padding-bottom:136px; }
     .home-bottom-weather-bar { display:none; width:100%; box-sizing:border-box; margin:0 0 5px; padding:0; background:none; border:0; flex-direction:column; align-items:stretch; contain:layout style; pointer-events:auto !important; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent;  }
     body.app-screen-home .home-bottom-weather-bar { display:flex; }
-    body:not(.app-screen-home) .home-bottom-weather-bar, html.ui-modal-open .home-bottom-weather-bar, body.ui-modal-open .home-bottom-weather-bar, body:has(#tracker-homework-notice) .home-bottom-weather-bar, body:has(#theme-switcher-menu) .home-bottom-weather-bar, body:has(#tracker-location-picker) .home-bottom-weather-bar { display:none !important; }
+    body:not(.app-screen-home) .home-bottom-weather-bar, html.ui-modal-open .home-bottom-weather-bar, body.ui-modal-open .home-bottom-weather-bar, body.tracker-notice-nav-only .home-bottom-weather-bar, body:has(#tracker-homework-notice) .home-bottom-weather-bar, body:has(#theme-switcher-menu) .home-bottom-weather-bar, body:has(#tracker-location-picker) .home-bottom-weather-bar { display:none !important; }
     .hbw-tabs-row { display:flex; align-items:flex-end; justify-content:space-between; gap:6px; width:100%; min-width:0; }
     .hbw-acct-tab { flex:0 1 auto; display:inline-flex; align-items:center; gap:5px; max-width:100%; min-width:0; padding:3.5px 9px 3px 8px; border-radius:10px 10px 0 0; border:1px solid rgba(103,232,249,.36); border-bottom:0; background:#0f182a; margin-bottom:-1px; position:relative; z-index:2; color:#e0f2fe; font-size:clamp(10px,2.8vw,11.5px); font-weight:900; line-height:1.15; overflow:hidden; }
     .hbw-acct-tab.is-admin { color:#fef08a; }
@@ -1982,6 +1983,41 @@
     #tracker-homework-notice {
         padding-bottom:calc(78px + env(safe-area-inset-bottom)) !important;
     }
+    html body.tracker-notice-nav-only #module-shortcuts.app-bottom-nav {
+        z-index:10001 !important;
+        pointer-events:none !important;
+    }
+    html body.tracker-notice-nav-only #module-shortcuts.app-bottom-nav .wrap {
+        background:transparent !important;
+        border-color:transparent !important;
+        box-shadow:none !important;
+        pointer-events:none !important;
+    }
+    html body.tracker-notice-nav-only #module-shortcuts.app-bottom-nav .wrap .label,
+    html body.tracker-notice-nav-only #module-shortcuts.app-bottom-nav .wrap input[type="radio"]:checked + label,
+    html body.tracker-notice-nav-only #module-shortcuts.app-bottom-nav .wrap input[type="radio"] {
+        opacity:0.2 !important;
+        filter:grayscale(0.55) !important;
+        pointer-events:none !important;
+    }
+    html body.tracker-notice-nav-only #module-shortcuts.app-bottom-nav .wrap .bar,
+    html body.tracker-notice-nav-only #module-shortcuts.app-bottom-nav .wrap .slidebar {
+        opacity:0.14 !important;
+        pointer-events:none !important;
+    }
+    html body.tracker-notice-nav-only #module-shortcuts.app-bottom-nav .wrap .theme-switch {
+        opacity:1 !important;
+        visibility:visible !important;
+        filter:none !important;
+        pointer-events:auto !important;
+        position:relative;
+        z-index:5;
+    }
+    html body.tracker-notice-nav-only .shared-jump-top {
+        opacity:0 !important;
+        visibility:hidden !important;
+        pointer-events:none !important;
+    }
     #chapter-info-popup, #student-events-modal {
         padding-bottom:calc(68px + env(safe-area-inset-bottom)) !important;
     }
@@ -2086,7 +2122,7 @@
         .theme-switch *::after { -webkit-transition-duration:.01ms !important; transition-duration:.01ms !important; }
     }
 </style>
-<script defer src="./shared-jump-top.js?v=20261216-scroll-v11"></script>
+<script defer src="./shared-jump-top.js?v=20261217-2"></script>
 </head>
 <body class="antialiased min-h-screen pb-0 relative app-screen-home">
     
@@ -3685,9 +3721,26 @@
                     if ('inert' in el && el.inert !== locked) el.inert = locked;
                     el.classList.toggle('ui-bg-locked', locked);
                 };
+                const syncNoticeBottomBarLock = (navOnly) => {
+                    document.body.classList.toggle('tracker-notice-nav-only', Boolean(navOnly));
+                    const navEl = document.getElementById('module-shortcuts');
+                    if (!navEl) return;
+                    navEl.querySelectorAll('input[name="app-screen-nav"]').forEach(inp => {
+                        inp.disabled = Boolean(navOnly);
+                        if ('inert' in inp) inp.inert = Boolean(navOnly);
+                    });
+                    navEl.querySelectorAll('label.label[data-app-screen]').forEach(lbl => {
+                        if ('inert' in lbl) lbl.inert = Boolean(navOnly);
+                        if (navOnly) lbl.setAttribute('aria-disabled', 'true');
+                        else lbl.removeAttribute('aria-disabled');
+                    });
+                };
+                window.syncNoticeBottomBarLock = syncNoticeBottomBarLock;
                 const syncModalOverlayLocks = (overlays) => {
                     const top = overlays.length ? overlays[0] : null;
                     const hasModal = Boolean(top);
+                    const noticeNavOnly = Boolean(top && top.element.id === 'tracker-homework-notice');
+                    syncNoticeBottomBarLock(noticeNavOnly);
                     document.documentElement.classList.toggle('ui-modal-open', hasModal);
                     document.body.classList.toggle('ui-modal-open', hasModal);
                     if (!hasModal) window.ensureLiveClockTicker?.();
@@ -3698,9 +3751,10 @@
                         const allowNav = !hasModal || navBarSafeModals.has(top.element.id);
                         setElementLocked(navEl, !allowNav);
                         // Safe calendar/notice sheets keep the bottom navigation above
-                        // their backdrop so its controls remain tappable on mobile.
+                        // their backdrop; during notices only the Day/Night toggle stays active.
                         navEl.style.zIndex = hasModal && allowNav ? '10001' : '';
                     }
+                    window.SharedJumpTop?.schedule?.();
                     const topEl = top ? top.element : null;
                     document.querySelectorAll(overlaySelector).forEach(el => {
                         if (!el.isConnected) return;
@@ -12413,6 +12467,7 @@ function renderMonths(year) {
             const noticeWeatherHtml=typeof window.getRanchiWeatherStripHtml==='function'?window.getRanchiWeatherStripHtml():'<div class="notice-w-row"><span class="notice-w-left"><span class="notice-w-icon" aria-hidden="true">🌦️</span><span>Loading weather…</span></span></div><div class="notice-clock-row"><span class="notice-aqi-badge">AQI · Syncing</span><div class="notice-flip-box"><span class="notice-flip-text">Syncing…</span></div></div>';
             document.body.insertAdjacentHTML('beforeend',`<div id="tracker-homework-notice" role="dialog" aria-modal="true" aria-label="Homework Updates"><section class="notice-box"><header style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-bottom:1px solid rgba(255,255,255,.08)"><div class="notice-head-clock"><span class="notice-head-time" data-notice-clock-time>${esc(clockParts.timeText)}</span><span class="notice-head-date" data-notice-clock-date>${esc(clockParts.dateText)}</span></div><div class="notice-head-actions"><span class="notice-user-pill${noticeAdminFlag?' is-admin':''}" title="${esc(noticeAcctName)}"><i class="fa-solid ${noticeAdminFlag?'fa-shield-halved':'fa-user'}" aria-hidden="true"></i><span data-marquee-wrap><span data-marquee-track>${esc(noticeAcctName)}</span></span></span><button type="button" data-notice-logout class="notice-logout-btn${noticeAdminFlag?' is-admin':''}" title="${esc(noticeAcctName)} · Logout" aria-label="Logout"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i></button><button type="button" data-notice-close aria-label="Close" style="width:28px;height:28px;border:1px solid rgba(248,113,113,.4);border-radius:50%;background:#3b1118;color:#fca5a5;font-size:17px;flex:0 0 28px;display:grid;place-items:center">×</button></div></header><div class="notice-weather-strip" data-ranchi-weather-strip>${noticeWeatherHtml}</div><div class="notice-list">${cards}</div></section></div>`);
             markPopupSeenThisTab();
+            window.syncNoticeBottomBarLock?.(true);
             window.ensureLiveClockTicker?.();
             const noticeRoot=document.getElementById('tracker-homework-notice');
             requestAnimationFrame(()=>{window.syncOverflowMarquee?.(noticeRoot);window.syncRtlMarquee?.(noticeRoot);window.syncWeatherFlippers?.(noticeRoot,false);});
@@ -12450,7 +12505,7 @@ function renderMonths(year) {
             const rotating=[...document.querySelectorAll('#tracker-homework-notice .notice-subject-tag[data-tags]')];if(rotating.length)tagTimer=setNoticeInterval(()=>rotating.forEach(chip=>{let tags=[];try{tags=JSON.parse(chip.dataset.tags||'[]');}catch{}if(tags.length<2)return;const index=(Number(chip.dataset.index||0)+1)%tags.length;chip.classList.add('is-flipping');setTimeout(()=>{chip.textContent=tags[index];chip.dataset.index=String(index);chip.classList.remove('is-flipping');},110);}),2600);
             window.SceneActivity?.refresh?.();
         }
-        function closeNotice(root=document.getElementById('tracker-homework-notice')){if(root?._onResize)window.removeEventListener('resize',root._onResize);const clearFn=root?._clearNoticeInterval||(t=>clearInterval(t));if(root?._coverCycleTimer)clearFn(root._coverCycleTimer);if(root?._previewCycleTimer)clearFn(root._previewCycleTimer);if(tagTimer){clearFn(tagTimer);tagTimer=0;}root?.remove();window.SceneActivity?.refresh?.();}
+        function closeNotice(root=document.getElementById('tracker-homework-notice')){if(root?._onResize)window.removeEventListener('resize',root._onResize);const clearFn=root?._clearNoticeInterval||(t=>clearInterval(t));if(root?._coverCycleTimer)clearFn(root._coverCycleTimer);if(root?._previewCycleTimer)clearFn(root._previewCycleTimer);if(tagTimer){clearFn(tagTimer);tagTimer=0;}root?.remove();window.syncNoticeBottomBarLock?.(false);window.SceneActivity?.refresh?.();}
         window.closeHomeworkNotice = closeNotice;
         async function checkIndexNotifications(initial=false){
             if(!hasTrackerAccess()||!navigator.onLine||notificationPollBusy)return;
@@ -14710,10 +14765,12 @@ function renderMonths(year) {
         };
 
         inputs.forEach(input => input.addEventListener('change', () => {
+            if (document.body.classList.contains('tracker-notice-nav-only')) return;
             if (input.checked) setScreen(input.dataset.appScreen);
         }));
         labels.forEach(label => label.addEventListener('click', event => {
             event.preventDefault();
+            if (document.body.classList.contains('tracker-notice-nav-only')) return;
             const screen = label.dataset.appScreen;
             inputs.forEach(input => { input.checked = input.dataset.appScreen === screen; });
             setScreen(screen);

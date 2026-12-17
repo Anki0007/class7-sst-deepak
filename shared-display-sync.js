@@ -297,11 +297,16 @@ body.tracker-tab-hidden .theme-switch *,body:has(#theme-switcher-menu) #theme-bt
 #summary-homework-popup{top:0;right:0;bottom:0;left:0;inset:0;z-index:1000002;padding:max(60px,calc(52px + env(safe-area-inset-top))) 10px max(18px,env(safe-area-inset-bottom));background:rgba(0,0,0,0.82)}
 #summary-homework-popup .summary-sync-modal-box{display:flex;flex-direction:column;max-height:100%}
 #summary-homework-popup .summary-homework-items{flex:1 1 auto;min-height:0;max-height:none}
-body.summary-notice-open > header{z-index:1000003!important;background:transparent!important;border-bottom-color:transparent!important;pointer-events:none!important}
+body.summary-notice-open > header{z-index:1000003!important;background:transparent!important;background-color:transparent!important;border-bottom-color:transparent!important;pointer-events:none!important;transition:none!important}
 body.summary-notice-open > header #menu-btn,
 body.summary-notice-open > header > div > div:not(.ml-auto),
 body.summary-notice-open > header #summary-search-toggle{opacity:0.18!important;pointer-events:none!important}
-body.summary-notice-open > header #theme-btn{opacity:1!important;pointer-events:auto!important}
+body.summary-notice-open > header #theme-btn{opacity:1!important;pointer-events:auto!important;position:relative!important;z-index:2!important}
+body.summary-notice-open #summary-workspace,
+body.summary-notice-open #bottom-nav-dock{pointer-events:none!important}
+body.summary-notice-open #bottom-nav-dock{opacity:0.3!important}
+body.summary-notice-open #circle-thumb{opacity:0.18!important;pointer-events:none!important}
+body.summary-notice-open .shared-jump-top{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
 body.summary-notice-open #app-toast{z-index:1000005!important}
 .tsm-btn-reset{padding:5px 9px;border:1px solid rgba(251,191,36,0.45);border-radius:9px;background:rgba(245,158,11,0.16);color:#fde68a;font-size:9.5px;font-weight:900;letter-spacing:0.04em;text-transform:uppercase;cursor:pointer;touch-action:manipulation}
 .tsm-btn-close{width:29px;height:29px;border:1px solid rgba(248,113,113,0.48);border-radius:50%;background:rgba(239,68,68,0.18);color:#fca5a5;font-size:17px;line-height:1;display:grid;place-items:center;cursor:pointer;touch-action:manipulation}
@@ -1161,10 +1166,12 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
     function renderNoticeWeather(root, data) {
         if (root && root.id === 'summary-homework-popup' && root.isConnected) {
             document.body.classList.add('summary-notice-open');
+            syncSummaryOverlayLocks();
             if (!root._noticeCloseObs && typeof MutationObserver === 'function') {
                 root._noticeCloseObs = new MutationObserver(() => {
                     if (!root.isConnected || !document.getElementById('summary-homework-popup')) {
                         document.body.classList.remove('summary-notice-open');
+                        syncSummaryOverlayLocks();
                         root._noticeCloseObs?.disconnect?.();
                     }
                 });
@@ -1431,9 +1438,21 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
     // =========================================================================
     const syncSummaryOverlayLocks = () => {
         const hasDialog = Boolean(document.getElementById('theme-switcher-menu') || document.getElementById('tracker-location-picker'));
+        const hasNotice = Boolean(document.getElementById('summary-homework-popup'));
+        document.body.classList.toggle('summary-notice-open', hasNotice);
         document.body.classList.toggle('ui-modal-open', hasDialog);
         const ws = document.getElementById('summary-workspace');
-        if (ws) ws.classList.toggle('ui-bg-locked', hasDialog);
+        const lockBg = hasDialog || hasNotice;
+        if (ws) {
+            ws.classList.toggle('ui-bg-locked', lockBg);
+            if ('inert' in ws) ws.inert = lockBg;
+        }
+        ['menu-btn', 'summary-search-toggle'].forEach(id => {
+            const btn = document.getElementById(id);
+            if (!btn) return;
+            if ('inert' in btn) btn.inert = lockBg;
+            btn.disabled = lockBg;
+        });
         window.SharedJumpTop?.schedule?.();
     };
 
@@ -2132,6 +2151,7 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
     window.SummaryDisplaySync = {
         openSettings: openThemeSwitcherMenu,
         closeSettings: closeThemeSwitcherMenu,
+        syncLocks: syncSummaryOverlayLocks,
         openLocationPicker,
         renderNoticeWeather,
         fetchWeather,
@@ -2158,8 +2178,9 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
     if (typeof window.closeSummaryHomeworkPopup === 'function') {
         const origCloseSummaryPopup = window.closeSummaryHomeworkPopup;
         window.closeSummaryHomeworkPopup = function() {
-            document.body.classList.remove('summary-notice-open');
-            return origCloseSummaryPopup.apply(this, arguments);
+            const res = origCloseSummaryPopup.apply(this, arguments);
+            syncSummaryOverlayLocks();
+            return res;
         };
     }
 
