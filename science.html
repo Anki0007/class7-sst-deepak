@@ -132,14 +132,18 @@
         body.day-theme .keycap.is-disabled { opacity:.56; filter:grayscale(35%); }
         .chapter-nav-status { margin-left:auto; flex-shrink:0; gap:4px; padding:2px 6px; font-size:7px; letter-spacing:.04em; }
         .status-glyph { display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; font-size:8.5px; font-weight:950; line-height:1; }
-        .status-glyph.is-dot { width:6px; height:6px; border-radius:999px; background:currentColor; }
+        .status-glyph.is-spinner { width:8px; height:8px; border-radius:999px; border:1.5px solid rgba(252,211,77,.28); border-top-color:currentColor; border-right-color:currentColor; animation:tracker-status-spin 1.1s linear infinite; }
+        body.day-theme .status-glyph.is-spinner { border-color:rgba(133,77,14,.24); border-top-color:currentColor; border-right-color:currentColor; }
         .status-glyph.is-ring { width:6px; height:6px; border-radius:999px; border:1.5px solid currentColor; }
+        @keyframes tracker-status-spin { to { transform:rotate(360deg); } }
+        @media (prefers-reduced-motion:reduce) { .status-glyph.is-spinner { animation:none; } }
         .nav-btn-status-badge { flex-shrink:0; display:inline-flex; align-items:center; justify-content:center; width:15px; height:15px; border-radius:999px; border:1px solid currentColor; line-height:1; }
         .nav-btn-status-badge.finished { color:#86efac; background:rgba(74,222,128,.16); }
-        .nav-btn-status-badge.ongoing { color:#fcd34d; background:rgba(250,204,21,.16); }
+        .nav-btn-status-badge.ongoing { border-color:transparent; color:#fcd34d; background:rgba(250,204,21,.16); }
+        .nav-btn-status-badge.ongoing .status-glyph.is-spinner { width:11px; height:11px; border-width:2px; }
         .nav-btn-status-badge.not-started { color:#94a3b8; background:rgba(148,163,184,.12); }
         body.day-theme .nav-btn-status-badge.finished { color:#047857; background:#dcfce7; }
-        body.day-theme .nav-btn-status-badge.ongoing { color:#854d0e; background:#fef3c7; }
+        body.day-theme .nav-btn-status-badge.ongoing { border-color:transparent; color:#854d0e; background:#fef3c7; }
         body.day-theme .nav-btn-status-badge.not-started { color:#475569; background:#f1f5f9; }
         #fixed-prev-btn .letter, #fixed-next-btn .letter { display:inline-flex; align-items:center; justify-content:center; gap:5px; max-width:100%; min-width:0; padding:0 8px 2px; line-height:1.1; white-space:nowrap; }
         .nav-btn-text { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -1137,8 +1141,22 @@
         function renderStatusGlyph(status){
             if(!status)return '';
             if(status.key==='finished')return '<span class="status-glyph" aria-hidden="true">✓</span>';
-            if(status.key==='ongoing')return '<span class="status-glyph is-dot" aria-hidden="true"></span>';
+            if(status.key==='ongoing')return '<span class="status-glyph is-spinner" aria-hidden="true"></span>';
             return '<span class="status-glyph is-ring" aria-hidden="true"></span>';
+        }
+        function getNavChapterNeighbors(currentId){
+            const rank=ch=>{
+                const st=getChapterProgressStatus(ch);
+                if(st)return st.key==='finished'?0:st.key==='ongoing'?1:2;
+                return isPendingSummary(ch)?1:0;
+            };
+            const ordered=[...chaptersData].sort((a,b)=>{
+                const diff=rank(a)-rank(b);
+                if(diff!==0)return diff;
+                return Number(a.chapterNumber||a.id)-Number(b.chapterNumber||b.id);
+            });
+            const index=ordered.findIndex(item=>item.id===currentId);
+            return{previous:index>0?ordered[index-1]:null,next:index>=0&&index+1<ordered.length?ordered[index+1]:null};
         }
         function renderChapterStatusPill(status,extraClass=''){
             if(!status)return '';
@@ -1189,7 +1207,10 @@
         }
         function syncChapterStatusUi(){
             if(readPopupMode)return;
-            if(state.navTargets)renderPrevNextNavButtons(state.navTargets.previous,state.navTargets.next);
+            if(state.current){
+                const {previous,next}=getNavChapterNeighbors(state.current);
+                renderPrevNextNavButtons(previous,next);
+            }
             if(trackerDataFetchedAt&&lastRenderedNavTrackerAt!==trackerDataFetchedAt){
                 lastRenderedNavTrackerAt=trackerDataFetchedAt;
                 renderNavigation(ui.search.value);
@@ -1992,17 +2013,8 @@
                 return;
             }
             
-            // Smart Order: First updated chapters (numerically), then pending chapters (numerically)
-            const sortedChapters = [...chaptersData].sort((a, b) => {
-                const aPending = isPendingSummary(a);
-                const bPending = isPendingSummary(b);
-                if (aPending !== bPending) return aPending ? 1 : -1;
-                return a.id - b.id;
-            });
-            
-            const index = sortedChapters.findIndex(item => item.id === id);
-            const previous = sortedChapters[index - 1];
-            const next = sortedChapters[index + 1];
+            // Priority Order: Finished (numerical), Ongoing (numerical), Not Started (numerical)
+            const { previous, next } = getNavChapterNeighbors(id);
             const tagsHtml = chapter.subjects.map(sub => `<span class="sub-tag">${sub}</span>`).join(' ');
             
             ui.main.innerHTML = `
