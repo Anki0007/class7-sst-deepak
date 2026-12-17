@@ -235,14 +235,13 @@
 .tsm-switch-slot{display:flex;align-items:center;justify-content:center}
 .ts-keycap-switch{position:relative;display:inline-flex;align-items:center;justify-content:center;width:60px;height:34px;padding:0;border-radius:10px;background:linear-gradient(180deg,var(--key-base-1,#1e293b),var(--key-base-2,#020617));overflow:hidden;user-select:none;cursor:pointer;touch-action:manipulation;border:0;transition:transform 0.1s ease-in-out}
 .ts-keycap-switch::before{display:none!important}
-.ts-keycap-switch:active,.ts-keycap-switch.is-pressed{transform:translateY(3px)}
+.ts-keycap-switch:active,.ts-keycap-switch.is-pressed{transform:translateY(2px)}
 .ts-keycap-switch .letter{position:static;display:block;width:100%;height:100%;padding:0;pointer-events:none}
 .ts-keycap-switch--menu{width:56px;height:32px}
-@media(max-width:360px){#theme-btn.ts-keycap-switch{width:52px}#theme-btn.ts-keycap-switch .theme-switch{--toggle-size:8.2px}}
-.theme-switch{--toggle-size:9.6px;--slide-x:2.62em;--container-radius:8px;--container-light-bg:#3d7eae;--container-night-bg:#1d1f2c;--circle-container-diameter:2.4em;--sun-moon-diameter:1.72em;--sun-bg:#ecca2f;--moon-bg:#c4c9d1;--spot-color:#959db1;--stars-color:#fff;--clouds-color:#f3fdff;--back-clouds-color:#aacadf;--transition:0.95s cubic-bezier(0.22,0.72,0.36,1);--circle-transition:0.55s cubic-bezier(0.22,0.72,0.36,1);position:absolute;top:2px;left:3px;bottom:5px;right:4px;border-radius:var(--container-radius);overflow:hidden;display:block;pointer-events:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;transition:top 0.1s ease-in-out,left 0.1s ease-in-out,bottom 0.1s ease-in-out,right 0.1s ease-in-out}
-.ts-keycap-switch:active .theme-switch,.ts-keycap-switch.is-pressed .theme-switch{top:3px;left:4px;bottom:3px;right:5px}
+.ts-keycap-switch--menu .theme-switch{--slide-x:2.54em}
+@media(max-width:360px){#theme-btn.ts-keycap-switch{width:52px}#theme-btn.ts-keycap-switch .theme-switch{--toggle-size:8.2px;--slide-x:2.59em}}
+.theme-switch{--toggle-size:9.6px;--slide-x:2.62em;--container-radius:8px;--container-light-bg:#3d7eae;--container-night-bg:#1d1f2c;--circle-container-diameter:2.4em;--sun-moon-diameter:1.72em;--sun-bg:#ecca2f;--moon-bg:#c4c9d1;--spot-color:#959db1;--stars-color:#fff;--clouds-color:#f3fdff;--back-clouds-color:#aacadf;--transition:1s cubic-bezier(0.22,0.72,0.36,1);--circle-transition:0.6s cubic-bezier(0.22,0.72,0.36,1);position:absolute;top:2px;left:3px;bottom:5px;right:4px;border-radius:var(--container-radius);overflow:hidden;display:block;pointer-events:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}
 .ts-keycap-switch--menu .theme-switch{--toggle-size:9px;bottom:4px}
-.ts-keycap-switch--menu:active .theme-switch,.ts-keycap-switch--menu.is-pressed .theme-switch{bottom:2.5px}
 .theme-switch,.theme-switch *,.theme-switch *::before,.theme-switch *::after{box-sizing:border-box;margin:0;padding:0;font-size:var(--toggle-size)}
 .theme-switch__checkbox{display:none!important}
 .theme-switch__container{display:block;width:100%;height:100%;position:relative;overflow:hidden;border-radius:var(--container-radius);background-color:var(--container-light-bg);background-image:linear-gradient(to bottom,var(--container-light-bg) 0%,#5490c0 100%);contain:strict;isolation:isolate;transform:translateZ(0);backface-visibility:hidden}
@@ -254,9 +253,9 @@
 .theme-switch__spot{position:absolute;top:0.58em;left:0.25em;width:0.58em;height:0.58em;border-radius:999px;background-color:var(--spot-color)}
 .theme-switch__spot:nth-of-type(2){top:0.76em;left:1.08em;width:0.30em;height:0.30em}
 .theme-switch__spot:nth-last-of-type(3){top:0.24em;left:0.65em;width:0.20em;height:0.20em}
-.theme-switch__clouds{position:absolute;z-index:1;inset:0;width:100%;height:100%;border-radius:var(--container-radius);transform:translate3d(0,0,0);transition:transform var(--transition);will-change:transform;backface-visibility:hidden;pointer-events:none}
+.theme-switch__clouds{position:absolute;z-index:1;inset:0;width:100%;height:100%;border-radius:var(--container-radius);opacity:1;transform:translate3d(0,0,0);transition:transform var(--transition),opacity 0.45s ease;will-change:transform,opacity;backface-visibility:hidden;pointer-events:none}
 .theme-switch__clouds svg{position:absolute;top:-22%;left:0;display:block;width:100%;height:152%;overflow:visible}
-.theme-switch__stars-container{position:absolute;z-index:1;color:var(--stars-color);top:50%;left:0.28em;width:2.75em;height:auto;transform:translate3d(0,calc(-50% - 3.35em),0);transition:transform var(--transition);will-change:transform;backface-visibility:hidden;pointer-events:none}
+.theme-switch__stars-container{position:absolute;z-index:1;color:var(--stars-color);top:50%;left:0.28em;width:2.75em;height:auto;opacity:0;transform:translate3d(0,calc(-50% - 140%),0);transition:transform var(--transition),opacity 0.45s ease;will-change:transform,opacity;backface-visibility:hidden;pointer-events:none}
 .theme-switch__stars-container svg{display:block;width:100%;height:auto}
 .theme-switch__shooting-star,.theme-switch__shooting-star-2,.theme-switch__meteor,.theme-switch__comets,.theme-switch__stars-cluster{position:absolute;z-index:1;pointer-events:none;opacity:0;transition:opacity 0.35s ease}
 .theme-switch__shooting-star{width:0.08em;height:0.08em;border-radius:50%;background:#fff;top:20%;left:-10%}
@@ -283,10 +282,10 @@
 .theme-switch__checkbox:checked + .theme-switch__container .theme-switch__birds *{animation:none!important}
 .theme-switch__checkbox:checked + .theme-switch__container .theme-switch__night-bg{opacity:1}
 .theme-switch__checkbox:checked + .theme-switch__container .theme-switch__circle-container{transform:translate3d(var(--slide-x,2.62em),0,0)}
-.theme-switch__checkbox:checked + .theme-switch__container .theme-switch__sun-moon-container{background-color:var(--moon-bg);transition:background-color 0.2s ease 0.6s}
+.theme-switch__checkbox:checked + .theme-switch__container .theme-switch__sun-moon-container{background-color:var(--moon-bg);transition:background-color 0.2s ease 0.65s}
 .theme-switch__checkbox:checked + .theme-switch__container .theme-switch__moon{transform:translate3d(0,0,0)}
-.theme-switch__checkbox:checked + .theme-switch__container .theme-switch__clouds{transform:translate3d(0,3.437em,0)}
-.theme-switch__checkbox:checked + .theme-switch__container .theme-switch__stars-container{transform:translate3d(0,-50%,0)}
+.theme-switch__checkbox:checked + .theme-switch__container .theme-switch__clouds{transform:translate3d(0,150%,0);opacity:0}
+.theme-switch__checkbox:checked + .theme-switch__container .theme-switch__stars-container{transform:translate3d(0,-50%,0);opacity:1}
 .theme-switch__checkbox:checked + .theme-switch__container .theme-switch__shooting-star{opacity:1;animation:hkShootingStar 2.2s linear infinite;will-change:transform,opacity}
 .theme-switch__checkbox:checked + .theme-switch__container .theme-switch__shooting-star-2{opacity:1;animation:hkShootingStar 3.1s linear infinite 1s;will-change:transform,opacity}
 .theme-switch__checkbox:checked + .theme-switch__container .theme-switch__meteor{opacity:1;animation:hkMeteor 4.2s linear infinite 1.8s;will-change:transform,opacity}
@@ -839,14 +838,15 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
 
     const switchAnimStates = new WeakMap();
     const animateThemeSwitchVisual = (switchEl, isNight) => {
-        if (!switchEl || typeof Element.prototype.animate !== 'function') return;
-        if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
+        if (!switchEl || typeof Element.prototype.animate !== 'function') return null;
+        if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return null;
+        const container = switchEl.querySelector('.theme-switch__container');
         const circle = switchEl.querySelector('.theme-switch__circle-container');
         const moon = switchEl.querySelector('.theme-switch__moon');
         const clouds = switchEl.querySelector('.theme-switch__clouds');
         const stars = switchEl.querySelector('.theme-switch__stars-container');
         const nightBg = switchEl.querySelector('.theme-switch__night-bg');
-        if (!circle || !moon) return;
+        if (!circle || !moon) return null;
         switchEl.dataset.waapi = 'true';
         const target = isNight ? 1 : 0;
         const now = performance.now();
@@ -870,8 +870,8 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
         st.anims.forEach(a => { try { a.cancel(); } catch {} });
         st.anims = [];
         st.remaining = 0;
-        const circleDur = Math.max(60, Math.round(Math.abs(target - curCircle) * 550));
-        const morphDur = Math.max(80, Math.round(Math.abs(target - curMorph) * 950));
+        const circleDur = Math.max(60, Math.round(Math.abs(target - curCircle) * 600));
+        const morphDur = Math.max(80, Math.round(Math.abs(target - curMorph) * 1000));
         st.circle = { from: curCircle, to: target, start: now, dur: circleDur };
         st.morph = { from: curMorph, to: target, start: now, dur: morphDur };
         const pushAnim = (el, keyframes, dur, easing) => {
@@ -886,12 +886,17 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
             };
             st.anims.push(anim);
         };
+        const fontPx = parseFloat(getComputedStyle(circle).fontSize) || 9.6;
+        const slideEm = (container?.clientWidth && circle.offsetWidth)
+            ? Math.max(2.0, (container.clientWidth - circle.offsetWidth - circle.offsetLeft * 2) / fontPx)
+            : 2.62;
         const ease = 'cubic-bezier(0.22, 0.72, 0.36, 1)';
-        pushAnim(circle, [{ transform: `translate3d(${(curCircle * 2.62).toFixed(4)}em, 0, 0)` }, { transform: `translate3d(${(target * 2.62).toFixed(4)}em, 0, 0)` }], circleDur, ease);
+        pushAnim(circle, [{ transform: `translate3d(${(curCircle * slideEm).toFixed(4)}em, 0, 0)` }, { transform: `translate3d(${(target * slideEm).toFixed(4)}em, 0, 0)` }], circleDur, ease);
         pushAnim(moon, [{ transform: `translate3d(${((1 - curMorph) * 100).toFixed(2)}%, 0, 0)` }, { transform: `translate3d(${((1 - target) * 100).toFixed(2)}%, 0, 0)` }], morphDur, ease);
-        pushAnim(clouds, [{ transform: `translate3d(0, ${(curMorph * 3.437).toFixed(3)}em, 0)` }, { transform: `translate3d(0, ${(target * 3.437).toFixed(3)}em, 0)` }], morphDur, ease);
-        pushAnim(stars, [{ transform: `translate3d(0, calc(-50% + ${((1 - curMorph) * -3.35).toFixed(3)}em), 0)` }, { transform: `translate3d(0, calc(-50% + ${((1 - target) * -3.35).toFixed(3)}em), 0)` }], morphDur, ease);
+        pushAnim(clouds, [{ transform: `translate3d(0, ${(curMorph * 150).toFixed(1)}%, 0)`, opacity: (1 - curMorph).toFixed(3) }, { transform: `translate3d(0, ${(target * 150).toFixed(1)}%, 0)`, opacity: (1 - target).toFixed(3) }], morphDur, ease);
+        pushAnim(stars, [{ transform: `translate3d(0, calc(-50% + ${((1 - curMorph) * -140).toFixed(1)}%), 0)`, opacity: curMorph.toFixed(3) }, { transform: `translate3d(0, calc(-50% + ${((1 - target) * -140).toFixed(1)}%), 0)`, opacity: target.toFixed(3) }], morphDur, ease);
         pushAnim(nightBg, [{ opacity: curMorph }, { opacity: target }], morphDur, 'ease');
+        return { commitDelayMs: Math.round(Math.max(circleDur * 0.78, morphDur * 0.48)), morphDur };
     };
 
     const syncDaySwitchBirds = (() => {
@@ -1040,35 +1045,73 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
     // =========================================================================
     // Theme Switching & Auto-Night Schedule + Cross-Tab Sync
     // =========================================================================
+    let themeCommitTimer = 0;
+    let themePostTimer = 0;
+    let pendingTargetDay = null;
+    const getCurrentTargetDay = () => (pendingTargetDay !== null ? pendingTargetDay : document.body.classList.contains('day-theme'));
     const applyThemeState = (isDay, opts = {}) => {
         const nextDay = Boolean(isDay);
+        pendingTargetDay = nextDay;
         const firstCb = document.querySelector('.theme-switch__checkbox');
         const wasCheckedNight = firstCb ? Boolean(firstCb.checked) : !document.body.classList.contains('day-theme');
+        if (themeCommitTimer) {
+            clearTimeout(themeCommitTimer);
+            themeCommitTimer = 0;
+        }
+        if (themePostTimer) {
+            clearTimeout(themePostTimer);
+            themePostTimer = 0;
+        }
+        if (!nextDay) syncDaySwitchBirds(false);
+        let animMeta = null;
         if (opts.animate && wasCheckedNight !== (!nextDay)) {
             document.querySelectorAll('.theme-switch').forEach(sw => {
-                if (sw.isConnected) animateThemeSwitchVisual(sw, !nextDay);
+                if (sw.isConnected && !sw.closest('.ui-bg-locked, [inert], .hidden')) {
+                    const meta = animateThemeSwitchVisual(sw, !nextDay);
+                    if (meta && !animMeta) animMeta = meta;
+                }
             });
         }
         document.querySelectorAll('.theme-switch__checkbox').forEach(cb => {
             cb.checked = !nextDay;
         });
-        document.body.classList.toggle('day-theme', nextDay);
-        document.documentElement.classList.toggle('day-theme-active', nextDay);
-        document.documentElement.dataset.colorMode = nextDay ? 'day' : 'night';
         if (opts.recordManual && themePrefs.autoNightEnabled) {
             themePrefs.manualWindow = isNightBySchedule(themePrefs) ? 'night' : 'day';
             themePrefs.manualMode = nextDay ? 'day' : 'night';
             savePrefs();
         }
-        syncPageStateTheme(nextDay);
-        syncThemeVisualAdjustments(nextDay);
-        syncDaySwitchBirds(nextDay);
-        updateThemeControlsInMenu();
-        updateBottomDockFlip(false);
-        const noticePopup = document.getElementById('summary-homework-popup');
-        if (noticePopup) renderNoticeWeather(noticePopup, cachedWeather);
+        const commitTheme = (immediate = false) => {
+            pendingTargetDay = null;
+            document.body.classList.toggle('day-theme', nextDay);
+            document.documentElement.classList.toggle('day-theme-active', nextDay);
+            document.documentElement.dataset.colorMode = nextDay ? 'day' : 'night';
+            syncPageStateTheme(nextDay);
+            syncThemeVisualAdjustments(nextDay);
+            updateThemeControlsInMenu();
+            updateBottomDockFlip(false);
+            const noticePopup = document.getElementById('summary-homework-popup');
+            if (noticePopup) renderNoticeWeather(noticePopup, cachedWeather);
+            if (immediate) {
+                syncDaySwitchBirds(nextDay);
+            } else {
+                const tailDelay = animMeta ? Math.max(80, animMeta.morphDur - animMeta.commitDelayMs + 40) : 80;
+                themePostTimer = setTimeout(() => {
+                    themePostTimer = 0;
+                    syncDaySwitchBirds(nextDay);
+                }, tailDelay);
+            }
+        };
         if (opts.showToast && typeof window.toast === 'function') {
             window.toast(nextDay ? 'Day theme enabled' : 'Night theme enabled');
+        }
+        if (!animMeta || animMeta.commitDelayMs <= 0) {
+            commitTheme(true);
+        } else {
+            // Defer heavy full-page Day/Night DOM repaint until ~480ms into the Moon<->Sun glide
+            themeCommitTimer = setTimeout(() => {
+                themeCommitTimer = 0;
+                requestAnimationFrame(() => commitTheme(false));
+            }, animMeta.commitDelayMs);
         }
     };
 
@@ -1927,7 +1970,7 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
             }
             const modeBtn = event.target.closest('[data-tsm-theme-toggle]');
             if (modeBtn) {
-                const wantDay = !document.body.classList.contains('day-theme');
+                const wantDay = !getCurrentTargetDay();
                 applyThemeState(wantDay, { recordManual: true, showToast: true, animate: true });
                 return;
             }
@@ -2215,6 +2258,7 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
         renderNoticeWeather,
         fetchWeather,
         syncRtlMarquee,
+        isDayMode: getCurrentTargetDay,
         onManualThemeToggle(isDay) {
             applyThemeState(isDay, { recordManual: true, showToast: false, animate: true });
         },
