@@ -91,7 +91,11 @@
         .keycap:not(.is-faded):active::before, .keycap:not(.is-faded).is-pressed::before { top: 3px; left: 4px; bottom: 4px; right: 6px; }
         .keycap:not(.is-faded):active .letter, .keycap:not(.is-faded).is-pressed .letter { transform: translateY(1px); }
 
-        .keycap.is-faded { opacity: 0.38; filter: grayscale(40%); }
+        .keycap.is-faded { opacity: 0.94; filter: none; }
+        .keycap.is-faded .chapter-nav-num,
+        .keycap.is-faded .sub-tag,
+        .keycap.is-faded .chapter-nav-title,
+        .keycap.is-faded .chapter-nav-meta { opacity: 0.46; }
         .keycap.is-disabled { opacity: 0.32; pointer-events: none; cursor: not-allowed; }
 
         /* Selected Chapter Card Highlight */
@@ -106,8 +110,23 @@
         }
         body.day-theme .keycap.is-active .letter > div:first-child { color:#fff !important; }
         body.day-theme .keycap.is-active .chapter-nav-title { color:#075985 !important; }
-        body.day-theme .keycap.is-faded { opacity:.72; filter:grayscale(18%); }
+        body.day-theme .keycap.is-faded { opacity:1; filter:none; }
+        body.day-theme .keycap.is-faded .chapter-nav-num,
+        body.day-theme .keycap.is-faded .sub-tag,
+        body.day-theme .keycap.is-faded .chapter-nav-title,
+        body.day-theme .keycap.is-faded .chapter-nav-meta { opacity:.72; }
         body.day-theme .keycap.is-disabled { opacity:.56; filter:grayscale(35%); }
+        .chapter-nav-status { margin-left:auto; flex-shrink:0; gap:3px; padding:2px 6px; font-size:7px; letter-spacing:.04em; }
+        #fixed-prev-btn .letter, #fixed-next-btn .letter { display:inline-flex; align-items:center; justify-content:center; gap:5px; max-width:100%; min-width:0; padding:0 8px 2px; line-height:1.1; white-space:nowrap; }
+        .nav-btn-text { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .nav-word-short { display:none; }
+        .nav-btn-status { flex-shrink:0; gap:3px; padding:2px 5px; font-size:6.8px; letter-spacing:.035em; line-height:1; }
+        @media (max-width:440px) {
+            #fixed-prev-btn .letter, #fixed-next-btn .letter { gap:4px; padding:0 6px 2px; font-size:8px; letter-spacing:.025em; }
+            .nav-word-full { display:none; }
+            .nav-word-short { display:inline; }
+            .nav-btn-status { padding:2px 4px; font-size:6.3px; }
+        }
         .active-pill {
             display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 4px;
             font-size: 8.5px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.08em;
@@ -1447,7 +1466,7 @@
 
         const stateKey = 'sst-part2-studio';
         const savedState = (() => { try { return JSON.parse(localStorage.getItem(stateKey)) || {}; } catch { return {}; } })();
-        const state = { current: 1, subject: 'ALL', readingSize: Number(savedState.readingSize) || 16.5, toastTimer: null };
+        const state = { current: 1, subject: 'ALL', readingSize: Number(savedState.readingSize) || 16.5, toastTimer: null, navTargets: null };
 
         let searchMatches = [];
         let currentMatchIdx = -1;
@@ -1528,7 +1547,7 @@
             return{main:popupOnly[0]?.url||covers[0]?.url||'',popupOnly,covers:covers.map(item=>item.url),bg:covers[0]?.url||''};
         }
         function sheetExpiryIsActive(v){const m=String(v??'').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);if(!m)return true;const d=new Date(+m[3],+m[2]-1,+m[1],+(m[4]||23),+(m[5]||59),+(m[6]||59));return Number.isNaN(d.getTime())||d.getTime()>=Date.now();}
-        let homeworkRowsPromise=null, homeworkRowsFetchedAt=0, trackerDataPromise=null, trackerDataFetchedAt=0, trackerDataSnapshot=null, trackerDataEntityTag='', trackerDataLoading=false, homeworkSheetFingerprint='';
+        let homeworkRowsPromise=null, homeworkRowsFetchedAt=0, trackerDataPromise=null, trackerDataFetchedAt=0, trackerDataSnapshot=null, trackerDataEntityTag='', trackerDataLoading=false, homeworkSheetFingerprint='', lastRenderedNavTrackerAt=0;
         let homeworkNotificationRows=[], homeworkTagRows=[], homeworkAutoShown=false, homeworkTagCycleTimer=null, homeworkPopupChapter=null, homeworkPollingTimer=null, homeworkPollBusy=false, homeworkLastPollAt=0;
         let homeworkRowsLoaded=false, homeworkRowsLoadFailed=false;
         const popupSessionKey='tracker_homework_notice_shown_v2';
@@ -1589,6 +1608,7 @@
                 const chapters=[...map.values()].map(x=>{const logs=delays.filter(d=>subjectMatch(d.subject,x.subject)&&chapterMatch(d.targetChapter,x.chapter));return{...x,status:x.end&&x.start?'Finished':x.start?'Ongoing':'Not started',logs,absents:logs.filter(d=>String(d.classHeld??'').trim()===''||String(d.classHeld).trim().toLowerCase()==='off').length,delayDays:logs.reduce((a,d)=>a+(Number(d.days)||0),0)};});
                 const result={chapters,delays,tags};
                 trackerDataSnapshot=result;trackerDataEntityTag=version;trackerDataFetchedAt=Date.now();
+                syncChapterStatusUi();
                 return result;
             })().catch(error=>{
                 if(trackerDataSnapshot){trackerDataFetchedAt=Date.now();return trackerDataSnapshot;}
@@ -1599,6 +1619,60 @@
             return pending;
         }
         function trackerRowsForSummaryChapter(data,ch){return data.chapters.filter(x=>/sst/i.test(x.subject)&&chapterMatch(x.chapter,`${ch.id}: ${ch.title}`));}
+        function getChapterProgressStatus(ch,data=trackerDataSnapshot){
+            if(!ch||!data||!Array.isArray(data.chapters))return null;
+            const rows=trackerRowsForSummaryChapter(data,ch);
+            if(rows.some(x=>x.start&&x.end))return{key:'finished',label:'Finished',symbol:'✓'};
+            if(rows.some(x=>x.start))return{key:'ongoing',label:'Ongoing',symbol:'●'};
+            return{key:'not-started',label:'Not Started',symbol:'○'};
+        }
+        function renderChapterStatusPill(status,extraClass=''){
+            if(!status)return '';
+            return `<span class="tracker-status-pill ${status.key}${extraClass?` ${extraClass}`:''}" title="Chapter status: ${status.label}"><span aria-hidden="true">${status.symbol}</span><span>${status.label}</span></span>`;
+        }
+        function renderPrevNextNavButtons(previous,next){
+            state.navTargets={previous:previous||null,next:next||null};
+            const prevLabel=ui.prevBtn?.querySelector('.letter');
+            if(ui.prevBtn&&prevLabel){
+                if(previous){
+                    const prevNum=previous.chapterNumber||previous.id;
+                    const prevStatus=getChapterProgressStatus(previous);
+                    ui.prevBtn.classList.remove('is-disabled');
+                    ui.prevBtn.dataset.go=previous.id;
+                    ui.prevBtn.setAttribute('aria-label',prevStatus?`Previous Chapter ${prevNum} (${prevStatus.label})`:`Previous Chapter ${prevNum}`);
+                    prevLabel.innerHTML=`<span class="nav-btn-text"><span aria-hidden="true">←</span> <span class="nav-word-full">Previous</span><span class="nav-word-short">Prev</span> · Ch ${prevNum}</span>${renderChapterStatusPill(prevStatus,'nav-btn-status')}`;
+                }else{
+                    ui.prevBtn.classList.add('is-disabled');
+                    delete ui.prevBtn.dataset.go;
+                    ui.prevBtn.setAttribute('aria-label','Previous Chapter');
+                    prevLabel.textContent='← Previous Chapter';
+                }
+            }
+            const nextLabel=ui.nextBtn?.querySelector('.letter');
+            if(ui.nextBtn&&nextLabel){
+                if(next){
+                    const nextNum=next.chapterNumber||next.id;
+                    const nextStatus=getChapterProgressStatus(next);
+                    ui.nextBtn.classList.remove('is-disabled');
+                    ui.nextBtn.dataset.go=next.id;
+                    ui.nextBtn.setAttribute('aria-label',nextStatus?`Next Chapter ${nextNum} (${nextStatus.label})`:`Next Chapter ${nextNum}`);
+                    nextLabel.innerHTML=`<span class="nav-btn-text">Next · Ch ${nextNum} <span aria-hidden="true">→</span></span>${renderChapterStatusPill(nextStatus,'nav-btn-status')}`;
+                }else{
+                    ui.nextBtn.classList.add('is-disabled');
+                    delete ui.nextBtn.dataset.go;
+                    ui.nextBtn.setAttribute('aria-label','Next Chapter');
+                    nextLabel.textContent='Next Chapter →';
+                }
+            }
+        }
+        function syncChapterStatusUi(){
+            if(readPopupMode)return;
+            if(state.navTargets)renderPrevNextNavButtons(state.navTargets.previous,state.navTargets.next);
+            if(trackerDataFetchedAt&&lastRenderedNavTrackerAt!==trackerDataFetchedAt){
+                lastRenderedNavTrackerAt=trackerDataFetchedAt;
+                renderNavigation(ui.search.value);
+            }
+        }
         function updateHomeworkNotificationButton(){
             const button=document.querySelector('[data-summary-notifications]');
             if(!button)return;
@@ -2218,19 +2292,24 @@
                 button.className = `keycap ${isActive ? 'is-active' : ''} ${pending && !isActive ? 'is-faded' : ''} w-full mb-2.5 min-h-[76px] !justify-start px-2`;
                 
                 const tagsHtml = chapter.subjects.map(sub => `<span class="sub-tag">${sub}</span>`).join(' ');
-                const activeBadge = isActive ? '' : (pending ? `<span class="ml-auto text-[8px] font-extrabold uppercase tracking-wider opacity-60" style="color: var(--key-text);">Pending</span>` : '');
+                const statusPillHtml = renderChapterStatusPill(getChapterProgressStatus(chapter), 'chapter-nav-status');
+                const pendingBadge = isActive ? '' : (pending ? `<span class="text-[8px] font-extrabold uppercase tracking-wider shrink-0" style="color: var(--key-text);">Pending</span>` : '');
+                if (trackerDataFetchedAt) lastRenderedNavTrackerAt = trackerDataFetchedAt;
                 
                 button.innerHTML = `
                     <div class="letter flex items-center gap-3 w-full text-left p-1 pointer-events-none">
-                        <div class="flex-shrink-0 flex items-center justify-center w-[38px] h-[38px] rounded-[8px] font-black text-[15px]" style="background: ${isActive ? 'var(--subtitle-color)' : 'rgba(128,128,128,0.1)'}; border: 1px solid ${isActive ? 'var(--subtitle-color)' : 'rgba(128,128,128,0.2)'}; color: ${isActive ? 'var(--active-badge-text)' : 'var(--title-color)'};">
+                        <div class="chapter-nav-num flex-shrink-0 flex items-center justify-center w-[38px] h-[38px] rounded-[8px] font-black text-[15px]" style="background: ${isActive ? 'var(--subtitle-color)' : 'rgba(128,128,128,0.1)'}; border: 1px solid ${isActive ? 'var(--subtitle-color)' : 'rgba(128,128,128,0.2)'}; color: ${isActive ? 'var(--active-badge-text)' : 'var(--title-color)'};">
                             ${chapter.id}
                         </div>
                         <div class="flex flex-col overflow-hidden flex-1 py-0.5 pr-1 whitespace-normal leading-tight">
-                            <div class="mb-1 flex items-center flex-wrap gap-1">${tagsHtml}${activeBadge}</div>
+                            <div class="mb-1 flex items-center flex-wrap gap-1">${tagsHtml}${statusPillHtml}</div>
                             <span class="chapter-nav-title font-black text-[13px]" style="color: ${isActive ? 'var(--subtitle-color)' : 'var(--title-color)'};">${chapter.title}</span>
-                            <span class="text-[9px] font-black uppercase tracking-widest mt-1" style="color: var(--subtitle-color); opacity: 0.85;">
-                                PAGE NO. ${chapter.page}
-                            </span>
+                            <div class="chapter-nav-meta flex items-center justify-between gap-2 mt-1">
+                                <span class="text-[9px] font-black uppercase tracking-widest" style="color: var(--subtitle-color); opacity: 0.85;">
+                                    PAGE NO. ${chapter.page}
+                                </span>
+                                ${pendingBadge}
+                            </div>
                         </div>
                     </div>
                 `;
@@ -2404,27 +2483,7 @@
                 </section>
             </article>`;
             
-            const prevLabel = ui.prevBtn.querySelector('.letter');
-            if (previous) {
-                ui.prevBtn.classList.remove('is-disabled');
-                ui.prevBtn.dataset.go = previous.id;
-                if (prevLabel) prevLabel.textContent = `← Previous · Ch ${previous.chapterNumber || previous.id}`;
-            } else {
-                ui.prevBtn.classList.add('is-disabled');
-                delete ui.prevBtn.dataset.go;
-                if (prevLabel) prevLabel.textContent = '← Previous Chapter';
-            }
-
-            const nextLabel = ui.nextBtn.querySelector('.letter');
-            if (next) {
-                ui.nextBtn.classList.remove('is-disabled');
-                ui.nextBtn.dataset.go = next.id;
-                if (nextLabel) nextLabel.textContent = `Next · Ch ${next.chapterNumber || next.id} →`;
-            } else {
-                ui.nextBtn.classList.add('is-disabled');
-                delete ui.nextBtn.dataset.go;
-                if (nextLabel) nextLabel.textContent = 'Next Chapter →';
-            }
+            renderPrevNextNavButtons(previous, next);
 
             ui.scroller.scrollTo({ top: 0, behavior: 'auto' }); 
             renderNavigation(ui.search.value);
