@@ -86,6 +86,7 @@
     button.title = 'Back to top';
     button.dataset.sharedJumpTop = '';
     button.style.position = 'fixed';
+    button.style.zIndex = '2147483640';
     button.style.setProperty('--jump-accent', neutralAccent);
     button.style.setProperty('--jump-surface', 'var(--ui-surface, var(--card-bg, #111827))');
     button.innerHTML = '<svg class="shared-jump-ring" viewBox="0 0 40 40" aria-hidden="true"><circle class="jump-ring-track" cx="20" cy="20" r="16"></circle><circle class="jump-ring-progress" data-jump-ring cx="20" cy="20" r="16" stroke-dasharray="100.53" stroke-dashoffset="100.53"></circle></svg><svg class="shared-jump-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6M12 8v10"></path></svg>';
@@ -193,8 +194,12 @@
       }
 
       const threshold = Number(options.threshold) || 24;
-      const blockedByModal = doc.body.classList.contains('ui-modal-open')
-        && (scroller === rootScroller || scroller === doc.body || scroller === doc.documentElement || !!scroller.closest?.('.ui-bg-locked'));
+      const topOverlayModal = doc.querySelector('#name-prompt-modal:not(.hidden)')
+        || doc.querySelector('#tracker-location-picker')
+        || doc.querySelector('#theme-switcher-menu');
+      const blockedByModal = (doc.body.classList.contains('ui-modal-open')
+        && (scroller === rootScroller || scroller === doc.body || scroller === doc.documentElement || !!scroller.closest?.('.ui-bg-locked')))
+        || Boolean(topOverlayModal && !topOverlayModal.contains(scroller));
       let allowedByContext = true;
       if (!blockedByModal && max > 0 && top > threshold && typeof options.canShow === 'function') {
         try { allowedByContext = options.canShow({ scroller, button, progress }) !== false; } catch { allowedByContext = true; }
@@ -311,6 +316,9 @@
     return record;
   }
 
-  window.SharedJumpTop = { mount };
+  window.SharedJumpTop = {
+    mount,
+    schedule: () => manager?.schedule?.()
+  };
   ensureManager();
 })();

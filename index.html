@@ -4427,6 +4427,7 @@ window.adaptNativeNotesThemeContent = function(contentDiv) {
 
 // ================= NAYA: PRO NATIVE NOTES READER (NO IFRAME, NO HANG, ZOOM FIXED) =================
 window.openGDocsModal = async function(title, size, srcUrl, _unusedDownloadUrl, subjectName) {
+                if (window._gdocsCloseTimer) { clearTimeout(window._gdocsCloseTimer); window._gdocsCloseTimer = null; }
                 const openRequestId = (window._gdocsOpenRequestId || 0) + 1;
                 window._gdocsOpenRequestId = openRequestId;
                 const studyRequestToken = window.activityId();
@@ -4614,12 +4615,83 @@ window.openGDocsModal = async function(title, size, srcUrl, _unusedDownloadUrl, 
                         // Purane notes ke styles hatao taaki alag-alag chapters mix/overlap na hon
                         document.querySelectorAll('.gdocs-style').forEach(el => el.remove());
                         
-                        // G-Docs ke asli fonts aur styles nikal kar main website me properly inject karna
+                        // Scope Google Docs styles strictly to #native-notes-content so main UI (e.g. subject headers) never shifts
+                        const scopeGdocsCssText = cssText => {
+                            const scopeSelectors = sel => sel.split(',').map(part => {
+                                const trimmed = part.trim();
+                                if (!trimmed) return '';
+                                if (/^(?:html|body)(?=[\s.:#\[]|$)/i.test(trimmed)) {
+                                    return trimmed.replace(/^(?:html|body)+/gi, '#native-notes-content');
+                                }
+                                if (trimmed.startsWith('#native-notes-content')) return trimmed;
+                                return `#native-notes-content ${trimmed}`;
+                            }).filter(Boolean).join(', ');
+                            let out = '', i = 0, n = cssText.length;
+                            const readBlock = start => {
+                                let depth = 0, j = start, inStr = '';
+                                while (j < n) {
+                                    const ch = cssText[j];
+                                    if (inStr) {
+                                        if (ch === '\\') { j += 2; continue; }
+                                        if (ch === inStr) inStr = '';
+                                    } else {
+                                        if (ch === '"' || ch === "'") inStr = ch;
+                                        else if (ch === '{') depth++;
+                                        else if (ch === '}') { depth--; if (depth === 0) return j + 1; }
+                                    }
+                                    j++;
+                                }
+                                return n;
+                            };
+                            while (i < n) {
+                                while (i < n && /\s/.test(cssText[i])) out += cssText[i++];
+                                if (i >= n) break;
+                                if (cssText[i] === '/' && cssText[i + 1] === '*') {
+                                    const endC = cssText.indexOf('*/', i + 2);
+                                    const stop = endC === -1 ? n : endC + 2;
+                                    out += cssText.slice(i, stop);
+                                    i = stop;
+                                    continue;
+                                }
+                                if (cssText[i] === '@') {
+                                    const brace = cssText.indexOf('{', i), semi = cssText.indexOf(';', i);
+                                    if (semi !== -1 && (brace === -1 || semi < brace)) {
+                                        out += cssText.slice(i, semi + 1);
+                                        i = semi + 1;
+                                        continue;
+                                    }
+                                    if (brace === -1) { out += cssText.slice(i); break; }
+                                    const atHead = cssText.slice(i, brace);
+                                    const blockEnd = readBlock(brace);
+                                    if (/^@(?:media|supports|document|layer)\b/i.test(atHead.trim())) {
+                                        out += atHead + '{' + scopeGdocsCssText(cssText.slice(brace + 1, blockEnd - 1)) + '}';
+                                    } else {
+                                        out += cssText.slice(i, blockEnd);
+                                    }
+                                    i = blockEnd;
+                                    continue;
+                                }
+                                const brace = cssText.indexOf('{', i);
+                                if (brace === -1) { out += cssText.slice(i); break; }
+                                const sel = cssText.slice(i, brace);
+                                const blockEnd = readBlock(brace);
+                                out += scopeSelectors(sel) + cssText.slice(brace, blockEnd);
+                                i = blockEnd;
+                            }
+                            return out;
+                        };
                         let styles = doc.querySelectorAll('style, link[rel="stylesheet"]');
                         styles.forEach(st => {
-                            let clone = st.cloneNode(true);
-                            clone.classList.add('gdocs-style');
-                            document.head.appendChild(clone);
+                            if (st.tagName === 'STYLE') {
+                                const scopedEl = document.createElement('style');
+                                scopedEl.className = 'gdocs-style';
+                                scopedEl.textContent = scopeGdocsCssText(st.textContent || '');
+                                document.head.appendChild(scopedEl);
+                            } else {
+                                let clone = st.cloneNode(true);
+                                clone.classList.add('gdocs-style');
+                                document.head.appendChild(clone);
+                            }
                         });
                         
                         // Ab sirf body ka content inject hoga (HTML rule ke hisaab se ekdum sahi)
@@ -4891,15 +4963,14 @@ window.openGDocsModal = async function(title, size, srcUrl, _unusedDownloadUrl, 
                 modal.classList.add('opacity-0', 'pointer-events-none');
                 window.syncWeatherVideoCutout?.();
                 window.SceneActivity?.refresh?.();
-                setTimeout(() => {
+                if (window._gdocsCloseTimer) clearTimeout(window._gdocsCloseTimer);
+                window._gdocsCloseTimer = setTimeout(() => {
+                    window._gdocsCloseTimer = null;
                     modal.classList.add('hidden');
                     document.getElementById('gdocs-iframe-container').innerHTML = ''; 
-                    
-                    // CRITICAL FREEZE BUG FIX: Notes close hone par G-Docs ke aggressive CSS ko <head> se delete karna zaroori hai!
-                    // Warna wo tracker ke main layout ko hamesha ke liye paralyze/freeze kar dete hain.
                     document.querySelectorAll('.gdocs-style').forEach(el => el.remove());
                     window.SceneActivity?.refresh?.();
-                }, 400);
+                }, 160);
             };
 
             // ================= PRO DOWNLOAD MANAGER (ANKIT'S CLOUD) =================
@@ -6003,7 +6074,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     document.getElementById('pdf-pages-wrapper').innerHTML = ''; 
                     pdfCloseTimer = null;
                     window.SceneActivity?.refresh?.();
-                }, 400);
+                }, 160);
             };
 
             // ================= NAYA: SMARTPHONE TOUCH-PAN & PINCH-ZOOM ENGINE =================
@@ -8834,6 +8905,7 @@ window.recoverInterruptedNotesSession = function() {
 
                         /* Full Chapter Name Reveal - Marquee Hata Diya */
                         .chapter-name-wrap { white-space: normal; word-break: break-word; line-height: 1.3; }
+                        #subject-overview-popup .subject-popup-pill h3 { margin: 0 !important; padding: 0 !important; font-size: 17px !important; line-height: 1 !important; }
 
                     </style>`);
                 }
@@ -9376,14 +9448,14 @@ window.recoverInterruptedNotesSession = function() {
                     <div class="w-full max-w-[400px] mx-auto px-4 pt-5 pb-2 relative z-20 shrink-0 bg-transparent">
                         
                         <!-- 1. Ultra-Compact Floating Header -->
-                        <div class="flex justify-between items-center mb-3 bg-[#12121a]/90 backdrop-blur-sm border border-gray-700/50 p-1.5 pl-3.5 rounded-full  ">
+                        <div class="subject-popup-pill flex justify-between items-center mb-3 bg-[#12121a]/90 border border-gray-700/50 p-1.5 pl-3.5 rounded-full">
                             <div class="flex items-center gap-2.5 cursor-pointer select-none" onclick="window.handleAdminTap('${subjectName}')">
                                 <div class="relative flex h-2 w-2">
                                   <span class="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75" style="background-color: ${theme.solid};"></span>
-                                  <span class="relative inline-flex rounded-full h-2 w-2" style="background-color: ${theme.solid}; };"></span>
+                                  <span class="relative inline-flex rounded-full h-2 w-2" style="background-color: ${theme.solid};"></span>
                                 </div>
-                                <div class="flex items-baseline gap-1.5 mt-[2px]">
-                                    <h3 class="text-[17px] font-black tracking-widest uppercase text-white leading-none  " style="};">${subjectName}</h3>
+                                <div class="flex items-center gap-1.5">
+                                    <h3 class="m-0 p-0 text-[17px] font-black tracking-widest uppercase text-white leading-none">${subjectName}</h3>
                                 </div>
                             </div>
                             <div class="flex items-center gap-1.5 shrink-0">
@@ -12420,27 +12492,35 @@ function renderMonths(year) {
             lon: 85.3055
         };
 
-        const PRESET_LOCATIONS = [
-            { name: 'Ranchi', state: 'Jharkhand', country: 'India', lat: 23.3775, lon: 85.3055 },
-            { name: 'Patna', state: 'Bihar', country: 'India', lat: 25.5941, lon: 85.1376 },
-            { name: 'Delhi', state: 'Delhi', country: 'India', lat: 28.6139, lon: 77.2090 },
-            { name: 'Mumbai', state: 'Maharashtra', country: 'India', lat: 19.0760, lon: 72.8777 },
-            { name: 'Bengaluru', state: 'Karnataka', country: 'India', lat: 12.9716, lon: 77.5946 },
-            { name: 'Kolkata', state: 'West Bengal', country: 'India', lat: 22.5726, lon: 88.3639 },
-            { name: 'Hyderabad', state: 'Telangana', country: 'India', lat: 17.3850, lon: 78.4867 },
-            { name: 'Chennai', state: 'Tamil Nadu', country: 'India', lat: 13.0827, lon: 80.2707 },
-            { name: 'Pune', state: 'Maharashtra', country: 'India', lat: 18.5204, lon: 73.8567 },
-            { name: 'Jaipur', state: 'Rajasthan', country: 'India', lat: 26.9124, lon: 75.7873 },
-            { name: 'Lucknow', state: 'Uttar Pradesh', country: 'India', lat: 26.8467, lon: 80.9462 },
-            { name: 'Ahmedabad', state: 'Gujarat', country: 'India', lat: 23.0225, lon: 72.5714 },
-            { name: 'Bhopal', state: 'Madhya Pradesh', country: 'India', lat: 23.2599, lon: 77.4126 },
-            { name: 'Bhubaneswar', state: 'Odisha', country: 'India', lat: 20.2961, lon: 85.8245 },
-            { name: 'Guwahati', state: 'Assam', country: 'India', lat: 26.1445, lon: 91.7362 },
-            { name: 'London', state: 'England', country: 'United Kingdom', lat: 51.5072, lon: -0.1276 },
-            { name: 'New York', state: 'New York', country: 'United States', lat: 40.7128, lon: -74.0060 },
-            { name: 'Dubai', state: 'Dubai', country: 'United Arab Emirates', lat: 25.2048, lon: 55.2708 },
-            { name: 'Tokyo', state: 'Tokyo', country: 'Japan', lat: 35.6762, lon: 139.6503 }
-        ];
+        const RECENT_LOCATIONS_KEY = 'tracker_recent_locations_v1';
+        const readRecentLocations = () => {
+            const cur = typeof getActiveLoc === 'function' ? getActiveLoc() : DEFAULT_LOCATION;
+            const list = [cur];
+            try {
+                const raw = JSON.parse(localStorage.getItem(RECENT_LOCATIONS_KEY) || '[]');
+                if (Array.isArray(raw)) {
+                    raw.forEach(item => {
+                        const clean = sanitizeLocationObj(item);
+                        if (!list.some(x => getLocationKey(x) === getLocationKey(clean))) list.push(clean);
+                    });
+                }
+            } catch (_) {}
+            return list;
+        };
+        const rememberRecentLocation = loc => {
+            const clean = sanitizeLocationObj(loc);
+            const list = [clean];
+            try {
+                const raw = JSON.parse(localStorage.getItem(RECENT_LOCATIONS_KEY) || '[]');
+                if (Array.isArray(raw)) {
+                    raw.forEach(item => {
+                        const c = sanitizeLocationObj(item);
+                        if (getLocationKey(c) !== getLocationKey(clean)) list.push(c);
+                    });
+                }
+                localStorage.setItem(RECENT_LOCATIONS_KEY, JSON.stringify(list.slice(0, 8)));
+            } catch (_) {}
+        };
 
         const normalizeBrightnessVal = val => {
             const num = Number(val);
@@ -13827,13 +13907,16 @@ function renderMonths(year) {
             const closeLocationPicker = () => {
                 const picker = document.getElementById('tracker-location-picker');
                 if (!picker) return;
+                picker._jumpTopRecord?.cleanup?.();
                 picker.remove();
                 updateAllLiveClocks();
                 window.SceneActivity?.refresh?.();
+                window.SharedJumpTop?.schedule?.();
             };
 
             const applySelectedLocation = loc => {
                 const next = sanitizeLocationObj(loc);
+                rememberRecentLocation(next);
                 const prevKey = getLocationKey(themePrefs.location);
                 const nextKey = getLocationKey(next);
                 themePrefs.location = next;
@@ -13852,17 +13935,17 @@ function renderMonths(year) {
                 if (document.getElementById('tracker-location-picker')) return;
                 try { window.getSelection?.()?.removeAllRanges?.(); } catch (_) {}
                 document.body.insertAdjacentHTML('beforeend', `
-                    <div id="tracker-location-picker" role="dialog" aria-modal="true" aria-label="Select City, State or Country">
+                    <div id="tracker-location-picker" role="dialog" aria-modal="true" data-ui-overlay="true" aria-label="Select Locality, City, State or Country">
                         <section class="tlp-card">
                             <header class="tlp-head">
-                                <div class="tlp-title"><i class="fa-solid fa-location-dot" aria-hidden="true"></i><span>Select City / State / Country</span></div>
+                                <div class="tlp-title"><i class="fa-solid fa-location-dot" aria-hidden="true"></i><span>Select Locality / City / Country</span></div>
                                 <button type="button" data-tlp-close class="tsm-btn-close" aria-label="Close">×</button>
                             </header>
                             <div class="tlp-search-wrap">
                                 <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                                <input id="tlp-search-input" class="tlp-search" type="search" placeholder="Type city, state or country…" autocomplete="off" autocorrect="off" spellcheck="false">
+                                <input id="tlp-search-input" class="tlp-search" type="search" placeholder="Type any locality, city, state or country…" autocomplete="off" autocorrect="off" spellcheck="false">
                             </div>
-                            <div class="tlp-subhead" data-tlp-subhead>Popular & Quick Cities</div>
+                            <div class="tlp-subhead" data-tlp-subhead>Current &amp; Recent Locations</div>
                             <div class="tlp-list" data-tlp-list></div>
                         </section>
                     </div>
@@ -13871,6 +13954,16 @@ function renderMonths(year) {
                 const input = picker.querySelector('#tlp-search-input');
                 const listEl = picker.querySelector('[data-tlp-list]');
                 const subEl = picker.querySelector('[data-tlp-subhead]');
+                picker._jumpTopRecord = window.SharedJumpTop?.mount?.({
+                    scroller: listEl,
+                    host: picker,
+                    threshold: 24,
+                    bottom: 'calc(18px + env(safe-area-inset-bottom))',
+                    color: '#38bdf8',
+                    label: 'Back to top of locations'
+                }) || null;
+                window.SceneActivity?.refresh?.();
+                window.SharedJumpTop?.schedule?.();
                 let currentItems = [];
                 let searchTimer = 0;
                 let activeCtrl = null;
@@ -13879,7 +13972,8 @@ function renderMonths(year) {
                     currentItems = items;
                     const activeKey = getLocationKey(getActiveLoc());
                     if (!items.length) {
-                        listEl.innerHTML = `<div class="tlp-empty">${navigator.onLine ? 'No matching city, state or country found.' : 'Offline · Pick a preset city or clear search.'}</div>`;
+                        listEl.innerHTML = `<div class="tlp-empty">${navigator.onLine ? 'No matching locality, city, state or country found.' : 'Offline · Reconnect to search worldwide locations.'}</div>`;
+                        window.SharedJumpTop?.schedule?.();
                         return;
                     }
                     listEl.innerHTML = items.map((item, idx) => {
@@ -13887,24 +13981,26 @@ function renderMonths(year) {
                         const region = [item.state, item.country].filter(Boolean).join(', ');
                         return `<button type="button" class="tlp-item${isCur ? ' is-active' : ''}" data-tlp-idx="${idx}"><div class="tlp-item-main"><span class="tlp-item-city">${escapeDockText(item.name)}</span>${region ? `<span class="tlp-item-region">${escapeDockText(region)}</span>` : ''}</div>${isCur ? '<i class="fa-solid fa-circle-check tlp-item-check" aria-hidden="true"></i>' : ''}</button>`;
                     }).join('');
+                    window.SharedJumpTop?.schedule?.();
                 };
 
-                renderLocRows(PRESET_LOCATIONS);
+                renderLocRows(readRecentLocations());
 
                 const runLocationSearch = query => {
                     const q = String(query || '').trim();
                     const ql = q.toLowerCase();
+                    const recentList = readRecentLocations();
                     const localMatches = q
-                        ? PRESET_LOCATIONS.filter(item => `${item.name} ${item.state} ${item.country}`.toLowerCase().includes(ql))
-                        : PRESET_LOCATIONS;
+                        ? recentList.filter(item => `${item.name} ${item.state} ${item.country}`.toLowerCase().includes(ql))
+                        : recentList;
 
                     if (q.length < 2) {
-                        if (subEl) subEl.textContent = q ? 'Matching Quick Cities' : 'Popular & Quick Cities';
+                        if (subEl) subEl.textContent = q ? 'Matching Recent Locations' : 'Current & Recent Locations · Type to Search Anywhere';
                         renderLocRows(localMatches);
                         return;
                     }
                     if (!navigator.onLine) {
-                        if (subEl) subEl.textContent = 'Offline Preset Matches';
+                        if (subEl) subEl.textContent = 'Offline · Saved Locations Only';
                         renderLocRows(localMatches);
                         return;
                     }
@@ -13913,36 +14009,58 @@ function renderMonths(year) {
                     if (activeCtrl) activeCtrl.abort();
                     activeCtrl = typeof AbortController === 'function' ? new AbortController() : null;
                     const timeoutId = activeCtrl ? window.setTimeout(() => activeCtrl.abort(), 5500) : 0;
-                    fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=12&language=en&format=json`, {
-                        cache: 'no-store',
-                        signal: activeCtrl ? activeCtrl.signal : undefined
-                    })
-                        .then(res => res.ok ? res.json() : Promise.reject())
-                        .then(data => {
+                    const omUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=10&language=en&format=json`;
+                    const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=12&lang=en`;
+                    Promise.allSettled([
+                        fetch(omUrl, { cache: 'no-store', signal: activeCtrl ? activeCtrl.signal : undefined }).then(r => r.ok ? r.json() : null),
+                        fetch(photonUrl, { cache: 'no-store', signal: activeCtrl ? activeCtrl.signal : undefined }).then(r => r.ok ? r.json() : null)
+                    ])
+                        .then(([omRes, phRes]) => {
                             if (!picker.isConnected || input.value.trim() !== q) return;
                             const seen = new Set();
                             const merged = [];
                             const pushLoc = raw => {
-                                const clean = sanitizeLocationObj({
-                                    name: raw.name,
-                                    state: raw.admin1 || raw.state || '',
-                                    country: raw.country || '',
-                                    lat: raw.latitude ?? raw.lat,
-                                    lon: raw.longitude ?? raw.lon
-                                });
-                                const k = getLocationKey(clean);
+                                const clean = sanitizeLocationObj(raw);
+                                const k = `${clean.name.toLowerCase()}|${getLocationKey(clean)}`;
                                 if (seen.has(k)) return;
                                 seen.add(k);
                                 merged.push(clean);
                             };
-                            (Array.isArray(data?.results) ? data.results : []).forEach(pushLoc);
+                            const omData = omRes.status === 'fulfilled' ? omRes.value : null;
+                            const phData = phRes.status === 'fulfilled' ? phRes.value : null;
+                            const phFeatures = Array.isArray(phData?.features) ? phData.features : [];
+                            const placeFirst = phFeatures.filter(f => ['place', 'boundary', 'highway', 'landuse'].includes(f?.properties?.osm_key));
+                            const phOrdered = placeFirst.length ? [...placeFirst, ...phFeatures.filter(f => !placeFirst.includes(f))] : phFeatures;
+                            phOrdered.forEach(feat => {
+                                const p = feat?.properties || {};
+                                const coords = feat?.geometry?.coordinates;
+                                if (!Array.isArray(coords) || coords.length < 2) return;
+                                const rawName = p.name || p.locality || p.district || p.city || p.state || p.country || '';
+                                if (!rawName) return;
+                                const parentCity = p.city && p.city !== rawName ? p.city : (p.county && p.county !== rawName ? p.county : '');
+                                const stateJoin = [parentCity, p.state].filter(Boolean).join(', ');
+                                pushLoc({
+                                    name: rawName,
+                                    state: stateJoin,
+                                    country: p.country || '',
+                                    lat: Number(coords[1]),
+                                    lon: Number(coords[0])
+                                });
+                            });
+                            (Array.isArray(omData?.results) ? omData.results : []).forEach(raw => pushLoc({
+                                name: raw.name,
+                                state: raw.admin1 || raw.state || '',
+                                country: raw.country || '',
+                                lat: raw.latitude ?? raw.lat,
+                                lon: raw.longitude ?? raw.lon
+                            }));
                             localMatches.forEach(pushLoc);
-                            if (subEl) subEl.textContent = merged.length ? `Results for "${q}"` : 'No Locations Found';
+                            if (subEl) subEl.textContent = merged.length ? `Live Results for "${q}"` : 'No Locations Found';
                             renderLocRows(merged);
                         })
                         .catch(() => {
                             if (!picker.isConnected || input.value.trim() !== q) return;
-                            if (subEl) subEl.textContent = localMatches.length ? 'Quick City Matches' : 'Search Unavailable Offline';
+                            if (subEl) subEl.textContent = localMatches.length ? 'Recent Locations' : 'Search Unavailable Offline';
                             renderLocRows(localMatches);
                         })
                         .finally(() => {
@@ -13973,9 +14091,11 @@ function renderMonths(year) {
             const closeThemeSwitcherMenu = () => {
                 const menu = document.getElementById('theme-switcher-menu');
                 if (!menu) return;
+                menu._jumpTopRecord?.cleanup?.();
                 menu.remove();
                 updateAllLiveClocks();
                 window.SceneActivity?.refresh?.();
+                window.SharedJumpTop?.schedule?.();
             };
 
             const renderFilterChips = selectedId => COLOR_FILTERS.map(f =>
@@ -14064,6 +14184,17 @@ function renderMonths(year) {
                     </div>
                 `);
                 const menu = document.getElementById('theme-switcher-menu');
+                const menuCard = menu?.querySelector('.tsm-card');
+                if (menuCard) {
+                    menu._jumpTopRecord = window.SharedJumpTop?.mount?.({
+                        scroller: menuCard,
+                        host: menu,
+                        threshold: 24,
+                        bottom: 'calc(18px + env(safe-area-inset-bottom))',
+                        color: '#38bdf8',
+                        label: 'Back to top of settings'
+                    }) || null;
+                }
                 const switchSlot = menu.querySelector('[data-tsm-switch-slot]');
                 const menuSwitchMirror = window.createThemeSwitchMirror?.('night-mode-checkbox-settings-menu');
                 if (switchSlot && menuSwitchMirror) {

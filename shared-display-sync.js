@@ -18,16 +18,34 @@
         lon: 85.3055
     };
 
-    const PRESET_LOCATIONS = [
-        DEFAULT_LOCATION,
-        { name: 'New Delhi', state: 'Delhi', country: 'India', lat: 28.6139, lon: 77.2090 },
-        { name: 'Mumbai', state: 'Maharashtra', country: 'India', lat: 19.0760, lon: 72.8777 },
-        { name: 'Bengaluru', state: 'Karnataka', country: 'India', lat: 12.9716, lon: 77.5946 },
-        { name: 'Kolkata', state: 'West Bengal', country: 'India', lat: 22.5726, lon: 88.3639 },
-        { name: 'Patna', state: 'Bihar', country: 'India', lat: 25.5941, lon: 85.1376 },
-        { name: 'London', state: 'England', country: 'United Kingdom', lat: 51.5072, lon: -0.1276 },
-        { name: 'New York', state: 'New York', country: 'United States', lat: 40.7128, lon: -74.0060 }
-    ];
+    const RECENT_LOCATIONS_KEY = 'tracker_recent_locations_v1';
+    const readRecentLocations = curLoc => {
+        const list = [sanitizeLocationObj(curLoc)];
+        try {
+            const raw = JSON.parse(localStorage.getItem(RECENT_LOCATIONS_KEY) || '[]');
+            if (Array.isArray(raw)) {
+                raw.forEach(item => {
+                    const clean = sanitizeLocationObj(item);
+                    if (!list.some(x => getLocationKey(x) === getLocationKey(clean))) list.push(clean);
+                });
+            }
+        } catch {}
+        return list;
+    };
+    const rememberRecentLocation = loc => {
+        const clean = sanitizeLocationObj(loc);
+        const list = [clean];
+        try {
+            const raw = JSON.parse(localStorage.getItem(RECENT_LOCATIONS_KEY) || '[]');
+            if (Array.isArray(raw)) {
+                raw.forEach(item => {
+                    const c = sanitizeLocationObj(item);
+                    if (getLocationKey(c) !== getLocationKey(clean)) list.push(c);
+                });
+            }
+            localStorage.setItem(RECENT_LOCATIONS_KEY, JSON.stringify(list.slice(0, 8)));
+        } catch {}
+    };
 
     const COLOR_FILTERS = [
         { id: 'none', label: 'Normal', dot: '#38bdf8' },
@@ -276,9 +294,15 @@
 @keyframes hkBirdFlap{0%{transform:translate3d(0,-0.04em,0) scaleY(1)}100%{transform:translate3d(0,0.06em,0) scaleY(0.18)}}
 body.tracker-tab-hidden .theme-switch *,body:has(#theme-switcher-menu) #theme-btn .theme-switch *{animation-play-state:paused!important}
 @media(prefers-reduced-motion:reduce){.theme-switch *{animation:none!important;transition-duration:0.01s!important}}
-#summary-homework-popup{top:52px;left:0;right:0;bottom:var(--summary-dock-h,88px);z-index:45;padding:8px 10px;background:rgba(0,0,0,0.74)}
+#summary-homework-popup{top:0;right:0;bottom:0;left:0;inset:0;z-index:1000002;padding:max(60px,calc(52px + env(safe-area-inset-top))) 10px max(18px,env(safe-area-inset-bottom));background:rgba(0,0,0,0.82)}
 #summary-homework-popup .summary-sync-modal-box{display:flex;flex-direction:column;max-height:100%}
 #summary-homework-popup .summary-homework-items{flex:1 1 auto;min-height:0;max-height:none}
+body.summary-notice-open > header{z-index:1000003!important;background:transparent!important;border-bottom-color:transparent!important;pointer-events:none!important}
+body.summary-notice-open > header #menu-btn,
+body.summary-notice-open > header > div > div:not(.ml-auto),
+body.summary-notice-open > header #summary-search-toggle{opacity:0.18!important;pointer-events:none!important}
+body.summary-notice-open > header #theme-btn{opacity:1!important;pointer-events:auto!important}
+body.summary-notice-open #app-toast{z-index:1000005!important}
 .tsm-btn-reset{padding:5px 9px;border:1px solid rgba(251,191,36,0.45);border-radius:9px;background:rgba(245,158,11,0.16);color:#fde68a;font-size:9.5px;font-weight:900;letter-spacing:0.04em;text-transform:uppercase;cursor:pointer;touch-action:manipulation}
 .tsm-btn-close{width:29px;height:29px;border:1px solid rgba(248,113,113,0.48);border-radius:50%;background:rgba(239,68,68,0.18);color:#fca5a5;font-size:17px;line-height:1;display:grid;place-items:center;cursor:pointer;touch-action:manipulation}
 .tsm-section{border:1px solid rgba(148,163,184,0.18);border-radius:15px;background:rgba(15,23,42,0.82);padding:10px 11px;display:flex;flex-direction:column;gap:8px}
@@ -1135,6 +1159,18 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
     // Notification Panel Weather (Index.html Exact Parity, NO High/Low Flip)
     // =========================================================================
     function renderNoticeWeather(root, data) {
+        if (root && root.id === 'summary-homework-popup' && root.isConnected) {
+            document.body.classList.add('summary-notice-open');
+            if (!root._noticeCloseObs && typeof MutationObserver === 'function') {
+                root._noticeCloseObs = new MutationObserver(() => {
+                    if (!root.isConnected || !document.getElementById('summary-homework-popup')) {
+                        document.body.classList.remove('summary-notice-open');
+                        root._noticeCloseObs?.disconnect?.();
+                    }
+                });
+                root._noticeCloseObs.observe(document.body, { childList: true });
+            }
+        }
         const box = root?.querySelector?.('[data-summary-live-weather]');
         if (!box) return;
         const w = data && typeof data === 'object' ? data : cachedWeather;
@@ -1249,9 +1285,13 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
     // =========================================================================
     // Bottom Dock Right-Side 3-Item Flipper (Clock, Temp+Feels+Msg, AQI+Num+Msg)
     // =========================================================================
+    const BOTTOM_FLIP_INTERVAL_MS = 4000;
     const bottomFlipState = {
         idx: 0,
         timer: 0,
+        raf: 0,
+        gen: 0,
+        startedAt: 0,
         clockTickTimer: 0,
         track: null,
         onIter: null,
@@ -1259,6 +1299,11 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
     };
 
     const clearBottomFlipTimers = () => {
+        bottomFlipState.gen += 1;
+        if (bottomFlipState.raf) {
+            cancelAnimationFrame(bottomFlipState.raf);
+            bottomFlipState.raf = 0;
+        }
         if (bottomFlipState.timer) {
             clearTimeout(bottomFlipState.timer);
             bottomFlipState.timer = 0;
@@ -1321,40 +1366,34 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
             clearBottomFlipTimers();
             return;
         }
+        const hadPendingCycle = Boolean(bottomFlipState.timer || bottomFlipState.raf);
+        const prevStartedAt = bottomFlipState.startedAt;
         clearBottomFlipTimers();
-        if (advance) bottomFlipState.idx = (bottomFlipState.idx + 1) % 3;
+        if (advance) {
+            bottomFlipState.idx = (bottomFlipState.idx + 1) % 3;
+            bottomFlipState.startedAt = performance.now();
+        } else if (!hadPendingCycle || !prevStartedAt) {
+            bottomFlipState.startedAt = performance.now();
+        }
+        const delayMs = advance || !hadPendingCycle || !prevStartedAt
+            ? BOTTOM_FLIP_INTERVAL_MS
+            : Math.max(800, BOTTOM_FLIP_INTERVAL_MS - Math.round(performance.now() - prevStartedAt));
+        const myGen = bottomFlipState.gen;
         renderBottomDockSlotContent(btn);
 
-        requestAnimationFrame(() => {
-            if (!btn.isConnected) return;
+        bottomFlipState.raf = requestAnimationFrame(() => {
+            bottomFlipState.raf = 0;
+            if (myGen !== bottomFlipState.gen || !btn.isConnected) return;
             syncRtlMarquee(btn);
-            if (document.hidden) return;
-            const mqEl = btn.querySelector('[data-rtl-marquee]');
-            const scrolling = Boolean(mqEl && mqEl.classList.contains('is-rtl-marquee'));
-            const reduced = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
-            if (scrolling && !reduced) {
-                const track = mqEl.querySelector('[data-rtl-track]');
-                if (track) {
-                    const durMs = Math.max(2000, Math.round((parseFloat(track.style.getPropertyValue('--rtl-mq-dur')) || 6) * 1000));
-                    let passes = 0;
-                    const onIter = () => {
-                        if (!btn.isConnected) return;
-                        passes += 1;
-                        if (passes >= 2) {
-                            track.removeEventListener('animationiteration', onIter);
-                            bottomFlipState.track = null;
-                            bottomFlipState.onIter = null;
-                            updateBottomDockFlip(true);
-                        }
-                    };
-                    bottomFlipState.track = track;
-                    bottomFlipState.onIter = onIter;
-                    track.addEventListener('animationiteration', onIter);
-                    bottomFlipState.timer = setTimeout(() => updateBottomDockFlip(true), durMs * 2 + 1200);
-                    return;
-                }
+            const mqEl = btn.querySelector('[data-rtl-marquee].is-rtl-marquee [data-rtl-track]');
+            if (mqEl) {
+                mqEl.style.setProperty('--rtl-mq-dur', '3.90s');
             }
-            bottomFlipState.timer = setTimeout(() => updateBottomDockFlip(true), 4500);
+            if (document.hidden) return;
+            bottomFlipState.timer = setTimeout(() => {
+                if (myGen !== bottomFlipState.gen || !btn.isConnected || document.hidden) return;
+                updateBottomDockFlip(true);
+            }, delayMs);
         });
     }
 
@@ -1390,12 +1429,25 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
     // =========================================================================
     // Settings Menu (#theme-switcher-menu) & Location Picker (#tracker-location-picker)
     // =========================================================================
+    const syncSummaryOverlayLocks = () => {
+        const hasDialog = Boolean(document.getElementById('theme-switcher-menu') || document.getElementById('tracker-location-picker'));
+        document.body.classList.toggle('ui-modal-open', hasDialog);
+        const ws = document.getElementById('summary-workspace');
+        if (ws) ws.classList.toggle('ui-bg-locked', hasDialog);
+        window.SharedJumpTop?.schedule?.();
+    };
+
     const closeLocationPicker = () => {
-        document.getElementById('tracker-location-picker')?.remove();
+        const picker = document.getElementById('tracker-location-picker');
+        if (!picker) return;
+        picker._jumpTopRecord?.cleanup?.();
+        picker.remove();
+        syncSummaryOverlayLocks();
     };
 
     const applySelectedLocation = loc => {
         const next = sanitizeLocationObj(loc);
+        rememberRecentLocation(next);
         const prevKey = getLocationKey(themePrefs.location);
         const nextKey = getLocationKey(next);
         themePrefs.location = next;
@@ -1414,17 +1466,17 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
         if (document.getElementById('tracker-location-picker')) return;
         try { window.getSelection?.()?.removeAllRanges?.(); } catch {}
         document.body.insertAdjacentHTML('beforeend', `
-            <div id="tracker-location-picker" role="dialog" aria-modal="true" aria-label="Select City, State or Country">
+            <div id="tracker-location-picker" role="dialog" aria-modal="true" data-ui-overlay="true" aria-label="Select Locality, City, State or Country">
                 <section class="tlp-card">
                     <header class="tlp-head">
-                        <div class="tlp-title">${SVG.pin}<span>Select City / State / Country</span></div>
+                        <div class="tlp-title">${SVG.pin}<span>Select Locality / City / Country</span></div>
                         <button type="button" data-tlp-close class="tsm-btn-close" aria-label="Close">×</button>
                     </header>
                     <div class="tlp-search-wrap">
                         ${SVG.search}
-                        <input id="tlp-search-input" class="tlp-search" type="search" placeholder="Type city, state or country…" autocomplete="off" autocorrect="off" spellcheck="false">
+                        <input id="tlp-search-input" class="tlp-search" type="search" placeholder="Type any locality, city, state or country…" autocomplete="off" autocorrect="off" spellcheck="false">
                     </div>
-                    <div class="tlp-subhead" data-tlp-subhead>Popular & Quick Cities</div>
+                    <div class="tlp-subhead" data-tlp-subhead>Current &amp; Recent Locations</div>
                     <div class="tlp-list" data-tlp-list></div>
                 </section>
             </div>
@@ -1433,6 +1485,15 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
         const input = picker.querySelector('#tlp-search-input');
         const listEl = picker.querySelector('[data-tlp-list]');
         const subEl = picker.querySelector('[data-tlp-subhead]');
+        picker._jumpTopRecord = window.SharedJumpTop?.mount?.({
+            scroller: listEl,
+            host: picker,
+            threshold: 24,
+            bottom: 'calc(18px + env(safe-area-inset-bottom))',
+            color: '#38bdf8',
+            label: 'Back to top of locations'
+        }) || null;
+        syncSummaryOverlayLocks();
         let currentItems = [];
         let searchTimer = 0;
         let activeCtrl = null;
@@ -1441,7 +1502,8 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
             currentItems = items;
             const activeKey = getLocationKey(themePrefs.location);
             if (!items.length) {
-                listEl.innerHTML = `<div class="tlp-empty">${navigator.onLine ? 'No matching city, state or country found.' : 'Offline · Pick a preset city or clear search.'}</div>`;
+                listEl.innerHTML = `<div class="tlp-empty">${navigator.onLine ? 'No matching locality, city, state or country found.' : 'Offline · Reconnect to search worldwide locations.'}</div>`;
+                window.SharedJumpTop?.schedule?.();
                 return;
             }
             listEl.innerHTML = items.map((item, idx) => {
@@ -1449,23 +1511,25 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
                 const region = [item.state, item.country].filter(Boolean).join(', ');
                 return `<button type="button" class="tlp-item${isCur ? ' is-active' : ''}" data-tlp-idx="${idx}"><div class="tlp-item-main"><span class="tlp-item-city">${esc(item.name)}</span>${region ? `<span class="tlp-item-region">${esc(region)}</span>` : ''}</div>${isCur ? `<span class="tlp-item-check" aria-hidden="true">${SVG.check}</span>` : ''}</button>`;
             }).join('');
+            window.SharedJumpTop?.schedule?.();
         };
 
-        renderRows(PRESET_LOCATIONS);
+        renderRows(readRecentLocations(themePrefs.location));
 
         const runSearch = query => {
             const q = String(query || '').trim();
             const ql = q.toLowerCase();
+            const recentList = readRecentLocations(themePrefs.location);
             const localMatches = q
-                ? PRESET_LOCATIONS.filter(it => `${it.name} ${it.state} ${it.country}`.toLowerCase().includes(ql))
-                : PRESET_LOCATIONS;
+                ? recentList.filter(it => `${it.name} ${it.state} ${it.country}`.toLowerCase().includes(ql))
+                : recentList;
             if (q.length < 2) {
-                if (subEl) subEl.textContent = q ? 'Matching Quick Cities' : 'Popular & Quick Cities';
+                if (subEl) subEl.textContent = q ? 'Matching Recent Locations' : 'Current & Recent Locations · Type to Search Anywhere';
                 renderRows(localMatches);
                 return;
             }
             if (!navigator.onLine) {
-                if (subEl) subEl.textContent = 'Offline Preset Matches';
+                if (subEl) subEl.textContent = 'Offline · Saved Locations Only';
                 renderRows(localMatches);
                 return;
             }
@@ -1474,36 +1538,58 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
             if (activeCtrl) activeCtrl.abort();
             activeCtrl = typeof AbortController === 'function' ? new AbortController() : null;
             const timeoutId = activeCtrl ? setTimeout(() => activeCtrl.abort(), 5500) : 0;
-            fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=12&language=en&format=json`, {
-                cache: 'no-store',
-                signal: activeCtrl?.signal
-            })
-                .then(res => res.ok ? res.json() : Promise.reject())
-                .then(data => {
+            const omUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=10&language=en&format=json`;
+            const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=12&lang=en`;
+            Promise.allSettled([
+                fetch(omUrl, { cache: 'no-store', signal: activeCtrl?.signal }).then(r => r.ok ? r.json() : null),
+                fetch(photonUrl, { cache: 'no-store', signal: activeCtrl?.signal }).then(r => r.ok ? r.json() : null)
+            ])
+                .then(([omRes, phRes]) => {
                     if (!picker.isConnected || input.value.trim() !== q) return;
                     const seen = new Set();
                     const merged = [];
                     const pushLoc = raw => {
-                        const clean = sanitizeLocationObj({
-                            name: raw.name,
-                            state: raw.admin1 || raw.state || '',
-                            country: raw.country || '',
-                            lat: raw.latitude ?? raw.lat,
-                            lon: raw.longitude ?? raw.lon
-                        });
-                        const k = getLocationKey(clean);
+                        const clean = sanitizeLocationObj(raw);
+                        const k = `${clean.name.toLowerCase()}|${getLocationKey(clean)}`;
                         if (seen.has(k)) return;
                         seen.add(k);
                         merged.push(clean);
                     };
-                    (Array.isArray(data?.results) ? data.results : []).forEach(pushLoc);
+                    const omData = omRes.status === 'fulfilled' ? omRes.value : null;
+                    const phData = phRes.status === 'fulfilled' ? phRes.value : null;
+                    const phFeatures = Array.isArray(phData?.features) ? phData.features : [];
+                    const placeFirst = phFeatures.filter(f => ['place', 'boundary', 'highway', 'landuse'].includes(f?.properties?.osm_key));
+                    const phOrdered = placeFirst.length ? [...placeFirst, ...phFeatures.filter(f => !placeFirst.includes(f))] : phFeatures;
+                    phOrdered.forEach(feat => {
+                        const p = feat?.properties || {};
+                        const coords = feat?.geometry?.coordinates;
+                        if (!Array.isArray(coords) || coords.length < 2) return;
+                        const rawName = p.name || p.locality || p.district || p.city || p.state || p.country || '';
+                        if (!rawName) return;
+                        const parentCity = p.city && p.city !== rawName ? p.city : (p.county && p.county !== rawName ? p.county : '');
+                        const stateJoin = [parentCity, p.state].filter(Boolean).join(', ');
+                        pushLoc({
+                            name: rawName,
+                            state: stateJoin,
+                            country: p.country || '',
+                            lat: Number(coords[1]),
+                            lon: Number(coords[0])
+                        });
+                    });
+                    (Array.isArray(omData?.results) ? omData.results : []).forEach(raw => pushLoc({
+                        name: raw.name,
+                        state: raw.admin1 || raw.state || '',
+                        country: raw.country || '',
+                        lat: raw.latitude ?? raw.lat,
+                        lon: raw.longitude ?? raw.lon
+                    }));
                     localMatches.forEach(pushLoc);
-                    if (subEl) subEl.textContent = merged.length ? `Results for "${q}"` : 'No Locations Found';
+                    if (subEl) subEl.textContent = merged.length ? `Live Results for "${q}"` : 'No Locations Found';
                     renderRows(merged);
                 })
                 .catch(() => {
                     if (!picker.isConnected || input.value.trim() !== q) return;
-                    if (subEl) subEl.textContent = localMatches.length ? 'Quick City Matches' : 'Search Unavailable Offline';
+                    if (subEl) subEl.textContent = localMatches.length ? 'Recent Locations' : 'Search Unavailable Offline';
                     renderRows(localMatches);
                 })
                 .finally(() => { if (timeoutId) clearTimeout(timeoutId); });
@@ -1602,7 +1688,10 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
     }
 
     const closeThemeSwitcherMenu = () => {
-        document.getElementById('theme-switcher-menu')?.remove();
+        const menu = document.getElementById('theme-switcher-menu');
+        menu?._jumpTopRecord?.cleanup?.();
+        menu?.remove();
+        syncSummaryOverlayLocks();
         syncDaySwitchBirds(document.body.classList.contains('day-theme'));
     };
 
@@ -1689,6 +1778,18 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
         `);
 
         const menu = document.getElementById('theme-switcher-menu');
+        const menuCard = menu?.querySelector('.tsm-card');
+        if (menuCard) {
+            menu._jumpTopRecord = window.SharedJumpTop?.mount?.({
+                scroller: menuCard,
+                host: menu,
+                threshold: 24,
+                bottom: 'calc(18px + env(safe-area-inset-bottom))',
+                color: '#38bdf8',
+                label: 'Back to top of settings'
+            }) || null;
+        }
+        syncSummaryOverlayLocks();
         updateMenuWeatherCard(menu);
         fetchWeather(false);
         syncDaySwitchBirds(isDay);
@@ -2053,6 +2154,13 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
     }
     if (typeof window.summaryLivePickCity === 'function') {
         window.summaryLivePickCity = () => openLocationPicker();
+    }
+    if (typeof window.closeSummaryHomeworkPopup === 'function') {
+        const origCloseSummaryPopup = window.closeSummaryHomeworkPopup;
+        window.closeSummaryHomeworkPopup = function() {
+            document.body.classList.remove('summary-notice-open');
+            return origCloseSummaryPopup.apply(this, arguments);
+        };
     }
 
     if (document.readyState === 'loading') {
