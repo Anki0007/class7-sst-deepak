@@ -86,7 +86,7 @@
     button.title = 'Back to top';
     button.dataset.sharedJumpTop = '';
     button.style.position = 'fixed';
-    button.style.zIndex = '2147483640';
+    button.style.setProperty('z-index', '2147483640', 'important');
     button.style.setProperty('--jump-accent', neutralAccent);
     button.style.setProperty('--jump-surface', 'var(--ui-surface, var(--card-bg, #111827))');
     button.innerHTML = '<svg class="shared-jump-ring" viewBox="0 0 40 40" aria-hidden="true"><circle class="jump-ring-track" cx="20" cy="20" r="16"></circle><circle class="jump-ring-progress" data-jump-ring cx="20" cy="20" r="16" stroke-dasharray="100.53" stroke-dashoffset="100.53"></circle></svg><svg class="shared-jump-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6M12 8v10"></path></svg>';
@@ -235,7 +235,15 @@
     doc.addEventListener('keydown', onClickOrKey, { capture: true });
     button.addEventListener('click', event => {
       event.preventDefault();
-      const target = isUsableScroller(activeScroller) ? activeScroller : rootScroller;
+      event.stopPropagation();
+      let target = null;
+      if (typeof activeContext?.options?.getScroller === 'function') {
+        try {
+          const pref = activeContext.options.getScroller();
+          if (isUsableScroller(pref)) target = pref;
+        } catch {}
+      }
+      if (!target) target = isUsableScroller(activeScroller) ? activeScroller : rootScroller;
       try {
         if (typeof target.scrollTo === 'function' && 'scrollBehavior' in doc.documentElement.style) {
           target.scrollTo({ top: 0, behavior: 'smooth' });

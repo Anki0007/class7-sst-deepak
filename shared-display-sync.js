@@ -46,6 +46,18 @@
             localStorage.setItem(RECENT_LOCATIONS_KEY, JSON.stringify(list.slice(0, 8)));
         } catch {}
     };
+    const hasClearableRecents = curLoc => {
+        const activeKey = getLocationKey(curLoc);
+        try {
+            const raw = JSON.parse(localStorage.getItem(RECENT_LOCATIONS_KEY) || '[]');
+            return Array.isArray(raw) && raw.some(it => getLocationKey(sanitizeLocationObj(it)) !== activeKey);
+        } catch {
+            return false;
+        }
+    };
+    const clearRecentLocations = () => {
+        try { localStorage.removeItem(RECENT_LOCATIONS_KEY); } catch {}
+    };
 
     const COLOR_FILTERS = [
         { id: 'none', label: 'Normal', dot: '#38bdf8' },
@@ -307,6 +319,8 @@ body.summary-notice-open #bottom-nav-dock{pointer-events:none!important}
 body.summary-notice-open #bottom-nav-dock{opacity:0.3!important}
 body.summary-notice-open #circle-thumb{opacity:0.18!important;pointer-events:none!important}
 body.summary-notice-open .shared-jump-top{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+.shared-jump-top{z-index:2147483640!important}
+.shared-jump-top.is-visible{pointer-events:auto!important;z-index:2147483640!important}
 body.summary-notice-open #app-toast{z-index:1000005!important}
 .tsm-btn-reset{padding:5px 9px;border:1px solid rgba(251,191,36,0.45);border-radius:9px;background:rgba(245,158,11,0.16);color:#fde68a;font-size:9.5px;font-weight:900;letter-spacing:0.04em;text-transform:uppercase;cursor:pointer;touch-action:manipulation}
 .tsm-btn-close{width:29px;height:29px;border:1px solid rgba(248,113,113,0.48);border-radius:50%;background:rgba(239,68,68,0.18);color:#fca5a5;font-size:17px;line-height:1;display:grid;place-items:center;cursor:pointer;touch-action:manipulation}
@@ -365,8 +379,13 @@ body.summary-notice-open #app-toast{z-index:1000005!important}
 #tracker-location-picker{position:fixed;inset:0;z-index:2147483620;display:flex;align-items:center;justify-content:center;padding:max(12px,env(safe-area-inset-top)) 10px max(14px,env(safe-area-inset-bottom));background:rgba(2,6,23,0.82);touch-action:none;overscroll-behavior:contain}
 .tlp-card{width:min(100%,386px);max-height:min(86dvh,590px);display:flex;flex-direction:column;gap:10px;padding:13px;border-radius:20px;border:1px solid rgba(56,189,248,0.32);background:linear-gradient(165deg,#0d1526 0%,#060a13 100%);color:#f1f5f9}
 .tlp-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.tlp-title{display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:950;color:#f8fafc;min-width:0}
+.tlp-title{display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:950;color:#f8fafc;min-width:0;flex:1}
+.tlp-title span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tlp-title svg{color:#38bdf8;flex:none}
+.tlp-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.tlp-subhead-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.tlp-clear-btn{flex:none;padding:2.5px 8px;border-radius:999px;border:1px solid rgba(248,113,113,0.45);background:rgba(239,68,68,0.14);color:#fca5a5;font-size:9.5px;font-weight:900;letter-spacing:0.04em;text-transform:uppercase;cursor:pointer;touch-action:manipulation}
+.tlp-clear-btn[hidden]{display:none!important}
 .tlp-search-wrap{position:relative;display:flex;align-items:center}
 .tlp-search-wrap svg{position:absolute;left:11px;color:#94a3b8;pointer-events:none}
 .tlp-search{width:100%;padding:9px 12px 9px 32px;border-radius:12px;border:1px solid rgba(56,189,248,0.38);background:rgba(15,23,42,0.92);color:#f8fafc;font-size:13px;font-weight:750;outline:none;-webkit-user-select:text !important;user-select:text !important}
@@ -393,8 +412,9 @@ body.day-theme #theme-switcher-menu .tsm-clock-date{color:#475569}
 body.day-theme #theme-switcher-menu .tsm-fmt-switch{background:#e2e8f0;border-color:#cbd5e1}
 body.day-theme #theme-switcher-menu .tsm-fmt-btn{color:#475569}
 body.day-theme #theme-switcher-menu .tsm-fmt-btn.is-active{background:#0284c7;color:#ffffff}
-body.day-theme #theme-switcher-menu .tsm-btn-reset,body.day-theme #theme-switcher-menu .tsm-b-reset{background:#fef3c7;border-color:#f59e0b;color:#92400e}
-body.day-theme #theme-switcher-menu .tsm-btn-close{background:#fee2e2;border-color:#ef4444;color:#b91c1c}
+body.day-theme #theme-switcher-menu .tsm-btn-reset,body.day-theme #theme-switcher-menu .tsm-b-reset,body.day-theme #tracker-location-picker .tsm-btn-reset{background:#fef3c7;border-color:#f59e0b;color:#92400e}
+body.day-theme #theme-switcher-menu .tsm-btn-close,body.day-theme #tracker-location-picker .tsm-btn-close{background:#fee2e2;border-color:#ef4444;color:#b91c1c}
+body.day-theme #tracker-location-picker .tlp-clear-btn{background:#fee2e2;border-color:#ef4444;color:#b91c1c}
 body.day-theme #theme-switcher-menu .tsm-section{background:#ffffff;border-color:#cbd5e1}
 body.day-theme #theme-switcher-menu .tsm-label{color:#0f172a}
 body.day-theme #theme-switcher-menu .tsm-label svg{color:#0284c7}
@@ -1464,9 +1484,9 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
         syncSummaryOverlayLocks();
     };
 
-    const applySelectedLocation = loc => {
+    const applySelectedLocation = (loc, opts = {}) => {
         const next = sanitizeLocationObj(loc);
-        rememberRecentLocation(next);
+        if (!opts.skipRemember) rememberRecentLocation(next);
         const prevKey = getLocationKey(themePrefs.location);
         const nextKey = getLocationKey(next);
         themePrefs.location = next;
@@ -1476,7 +1496,7 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
             lastWeatherFetchAt = 0;
             try { localStorage.removeItem(WEATHER_CACHE_KEY); } catch {}
         }
-        closeLocationPicker();
+        if (!opts.keepOpen) closeLocationPicker();
         refreshAllWeatherViews();
         fetchWeather(true);
     };
@@ -1489,13 +1509,19 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
                 <section class="tlp-card">
                     <header class="tlp-head">
                         <div class="tlp-title">${SVG.pin}<span>Select Locality / City / Country</span></div>
-                        <button type="button" data-tlp-close class="tsm-btn-close" aria-label="Close">×</button>
+                        <div class="tlp-actions">
+                            <button type="button" data-tlp-reset class="tsm-btn-reset" title="Reset to default location" aria-label="Reset to default location">Reset</button>
+                            <button type="button" data-tlp-close class="tsm-btn-close" aria-label="Close">×</button>
+                        </div>
                     </header>
                     <div class="tlp-search-wrap">
                         ${SVG.search}
                         <input id="tlp-search-input" class="tlp-search" type="search" placeholder="Type any locality, city, state or country…" autocomplete="off" autocorrect="off" spellcheck="false">
                     </div>
-                    <div class="tlp-subhead" data-tlp-subhead>Current &amp; Recent Locations</div>
+                    <div class="tlp-subhead-row">
+                        <div class="tlp-subhead" data-tlp-subhead>Current &amp; Recent Locations</div>
+                        <button type="button" data-tlp-clear-recent class="tlp-clear-btn" aria-label="Clear saved recent locations" hidden>Clear</button>
+                    </div>
                     <div class="tlp-list" data-tlp-list></div>
                 </section>
             </div>
@@ -1504,14 +1530,24 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
         const input = picker.querySelector('#tlp-search-input');
         const listEl = picker.querySelector('[data-tlp-list]');
         const subEl = picker.querySelector('[data-tlp-subhead]');
+        const clearRecentBtn = picker.querySelector('[data-tlp-clear-recent]');
+        const syncClearBtn = () => {
+            if (!clearRecentBtn) return;
+            const qLen = (input?.value || '').trim().length;
+            clearRecentBtn.hidden = qLen >= 2 || !hasClearableRecents(themePrefs.location);
+        };
         picker._jumpTopRecord = window.SharedJumpTop?.mount?.({
             scroller: listEl,
+            getScroller: () => listEl,
             host: picker,
             threshold: 24,
             bottom: 'calc(18px + env(safe-area-inset-bottom))',
             color: '#38bdf8',
             label: 'Back to top of locations'
         }) || null;
+        if (picker._jumpTopRecord?.button) {
+            picker._jumpTopRecord.button.style.setProperty('z-index', '2147483640', 'important');
+        }
         syncSummaryOverlayLocks();
         let currentItems = [];
         let searchTimer = 0;
@@ -1520,8 +1556,10 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
         const renderRows = items => {
             currentItems = items;
             const activeKey = getLocationKey(themePrefs.location);
+            syncClearBtn();
             if (!items.length) {
                 listEl.innerHTML = `<div class="tlp-empty">${navigator.onLine ? 'No matching locality, city, state or country found.' : 'Offline · Reconnect to search worldwide locations.'}</div>`;
+                picker._jumpTopRecord?.update?.();
                 window.SharedJumpTop?.schedule?.();
                 return;
             }
@@ -1530,6 +1568,7 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
                 const region = [item.state, item.country].filter(Boolean).join(', ');
                 return `<button type="button" class="tlp-item${isCur ? ' is-active' : ''}" data-tlp-idx="${idx}"><div class="tlp-item-main"><span class="tlp-item-city">${esc(item.name)}</span>${region ? `<span class="tlp-item-region">${esc(region)}</span>` : ''}</div>${isCur ? `<span class="tlp-item-check" aria-hidden="true">${SVG.check}</span>` : ''}</button>`;
             }).join('');
+            picker._jumpTopRecord?.update?.();
             window.SharedJumpTop?.schedule?.();
         };
 
@@ -1623,6 +1662,26 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
         picker.addEventListener('click', event => {
             if (event.target === picker || event.target.closest('[data-tlp-close]')) {
                 closeLocationPicker();
+                return;
+            }
+            if (event.target.closest('[data-tlp-reset]')) {
+                if (activeCtrl) activeCtrl.abort();
+                if (searchTimer) clearTimeout(searchTimer);
+                if (input) input.value = '';
+                listEl.scrollTop = 0;
+                applySelectedLocation({ ...DEFAULT_LOCATION }, { skipRemember: true, keepOpen: true });
+                if (subEl) subEl.textContent = 'Default Location Active · Type to Search Anywhere';
+                renderRows(readRecentLocations(themePrefs.location));
+                return;
+            }
+            if (event.target.closest('[data-tlp-clear-recent]')) {
+                clearRecentLocations();
+                if (activeCtrl) activeCtrl.abort();
+                if (searchTimer) clearTimeout(searchTimer);
+                if (input) input.value = '';
+                listEl.scrollTop = 0;
+                if (subEl) subEl.textContent = 'Current & Recent Locations · Type to Search Anywhere';
+                renderRows(readRecentLocations(themePrefs.location));
                 return;
             }
             const itemBtn = event.target.closest('[data-tlp-idx]');

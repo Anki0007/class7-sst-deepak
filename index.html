@@ -1008,11 +1008,18 @@
     .tsm-slider::-moz-range-thumb { width:24px; height:24px; border-radius:50%; background:#38bdf8; border:2.5px solid #ffffff; }
     .tsm-loc-btn { display:inline-flex; align-items:center; gap:4px; max-width:100%; margin-bottom:2px; padding:3px 8px; border-radius:999px; border:1px solid rgba(56,189,248,0.42); background:rgba(14,116,144,0.24); color:#7dd3fc; font-size:10.5px; font-weight:900; line-height:1.2; cursor:pointer; touch-action:manipulation; }
     .tsm-loc-btn span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .shared-jump-top { z-index:2147483640 !important; }
+    .shared-jump-top.is-visible { pointer-events:auto !important; z-index:2147483640 !important; }
     #tracker-location-picker { position:fixed; inset:0; z-index:2147483620; display:flex; align-items:center; justify-content:center; padding:max(12px,env(safe-area-inset-top)) 10px max(14px,env(safe-area-inset-bottom)); background:rgba(2,6,23,0.82); touch-action:none; overscroll-behavior:contain; }
     .tlp-card { width:min(100%,386px); max-height:min(86dvh,590px); display:flex; flex-direction:column; gap:10px; padding:13px; border-radius:20px; border:1px solid rgba(56,189,248,0.32); background:linear-gradient(165deg,#0d1526 0%,#060a13 100%); color:#f1f5f9;   }
     .tlp-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-    .tlp-title { display:flex; align-items:center; gap:7px; font-size:13.5px; font-weight:950; color:#f8fafc; min-width:0; }
-    .tlp-title i { color:#38bdf8; }
+    .tlp-title { display:flex; align-items:center; gap:7px; font-size:13.5px; font-weight:950; color:#f8fafc; min-width:0; flex:1; }
+    .tlp-title span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .tlp-title i { color:#38bdf8; flex:none; }
+    .tlp-actions { display:flex; align-items:center; gap:6px; flex-shrink:0; }
+    .tlp-subhead-row { display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; }
+    .tlp-clear-btn { flex:none; padding:2.5px 8px; border-radius:999px; border:1px solid rgba(248,113,113,0.45); background:rgba(239,68,68,0.14); color:#fca5a5; font-size:9.5px; font-weight:900; letter-spacing:0.04em; text-transform:uppercase; cursor:pointer; touch-action:manipulation; }
+    .tlp-clear-btn[hidden] { display:none !important; }
     .tlp-search-wrap { position:relative; display:flex; align-items:center; }
     .tlp-search-wrap i { position:absolute; left:11px; color:#94a3b8; font-size:12px; pointer-events:none; }
     .tlp-search { width:100%; padding:9px 12px 9px 32px; border-radius:12px; border:1px solid rgba(56,189,248,0.38); background:rgba(15,23,42,0.92); color:#f8fafc; font-size:13px; font-weight:750; outline:none; -webkit-user-select:text !important; user-select:text !important; }
@@ -1090,6 +1097,9 @@
     html.day-theme-active #tracker-location-picker .tlp-card { background:linear-gradient(165deg,#f8fbff 0%,#ebf1f8 100%); border-color:#94a3b8; color:#0f172a;  }
     html.day-theme-active #tracker-location-picker .tlp-title { color:#0b1628; }
     html.day-theme-active #tracker-location-picker .tlp-title i { color:#0284c7; }
+    html.day-theme-active #tracker-location-picker .tsm-btn-reset { background:#fef3c7; border-color:#f59e0b; color:#92400e; }
+    html.day-theme-active #tracker-location-picker .tsm-btn-close { background:#fee2e2; border-color:#ef4444; color:#b91c1c; }
+    html.day-theme-active #tracker-location-picker .tlp-clear-btn { background:#fee2e2; border-color:#ef4444; color:#b91c1c; }
     html.day-theme-active #tracker-location-picker .tlp-search { background:#ffffff; border-color:#94a3b8; color:#0f172a; }
     html.day-theme-active #tracker-location-picker .tlp-search::placeholder { color:#64748b; }
     html.day-theme-active #tracker-location-picker .tlp-subhead, html.day-theme-active #tracker-location-picker .tlp-empty { color:#475569; }
@@ -2122,7 +2132,7 @@
         .theme-switch *::after { -webkit-transition-duration:.01ms !important; transition-duration:.01ms !important; }
     }
 </style>
-<script defer src="./shared-jump-top.js?v=20261217-2"></script>
+<script defer src="./shared-jump-top.js?v=20261217-3"></script>
 </head>
 <body class="antialiased min-h-screen pb-0 relative app-screen-home">
     
@@ -12601,6 +12611,18 @@ function renderMonths(year) {
                 localStorage.setItem(RECENT_LOCATIONS_KEY, JSON.stringify(list.slice(0, 8)));
             } catch (_) {}
         };
+        const hasClearableRecents = curLoc => {
+            const activeKey = getLocationKey(curLoc);
+            try {
+                const raw = JSON.parse(localStorage.getItem(RECENT_LOCATIONS_KEY) || '[]');
+                return Array.isArray(raw) && raw.some(it => getLocationKey(sanitizeLocationObj(it)) !== activeKey);
+            } catch (_) {
+                return false;
+            }
+        };
+        const clearRecentLocations = () => {
+            try { localStorage.removeItem(RECENT_LOCATIONS_KEY); } catch (_) {}
+        };
 
         const normalizeBrightnessVal = val => {
             const num = Number(val);
@@ -13994,9 +14016,9 @@ function renderMonths(year) {
                 window.SharedJumpTop?.schedule?.();
             };
 
-            const applySelectedLocation = loc => {
+            const applySelectedLocation = (loc, opts = {}) => {
                 const next = sanitizeLocationObj(loc);
-                rememberRecentLocation(next);
+                if (!opts.skipRemember) rememberRecentLocation(next);
                 const prevKey = getLocationKey(themePrefs.location);
                 const nextKey = getLocationKey(next);
                 themePrefs.location = next;
@@ -14006,7 +14028,7 @@ function renderMonths(year) {
                     lastWeatherFetchAt = 0;
                     try { localStorage.removeItem(weatherCacheKey); } catch (_) {}
                 }
-                closeLocationPicker();
+                if (!opts.keepOpen) closeLocationPicker();
                 refreshWeatherDisplays();
                 fetchRanchiWeather(true);
             };
@@ -14019,13 +14041,19 @@ function renderMonths(year) {
                         <section class="tlp-card">
                             <header class="tlp-head">
                                 <div class="tlp-title"><i class="fa-solid fa-location-dot" aria-hidden="true"></i><span>Select Locality / City / Country</span></div>
-                                <button type="button" data-tlp-close class="tsm-btn-close" aria-label="Close">×</button>
+                                <div class="tlp-actions">
+                                    <button type="button" data-tlp-reset class="tsm-btn-reset" title="Reset to default location" aria-label="Reset to default location">Reset</button>
+                                    <button type="button" data-tlp-close class="tsm-btn-close" aria-label="Close">×</button>
+                                </div>
                             </header>
                             <div class="tlp-search-wrap">
                                 <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
                                 <input id="tlp-search-input" class="tlp-search" type="search" placeholder="Type any locality, city, state or country…" autocomplete="off" autocorrect="off" spellcheck="false">
                             </div>
-                            <div class="tlp-subhead" data-tlp-subhead>Current &amp; Recent Locations</div>
+                            <div class="tlp-subhead-row">
+                                <div class="tlp-subhead" data-tlp-subhead>Current &amp; Recent Locations</div>
+                                <button type="button" data-tlp-clear-recent class="tlp-clear-btn" aria-label="Clear saved recent locations" hidden>Clear</button>
+                            </div>
                             <div class="tlp-list" data-tlp-list></div>
                         </section>
                     </div>
@@ -14034,14 +14062,24 @@ function renderMonths(year) {
                 const input = picker.querySelector('#tlp-search-input');
                 const listEl = picker.querySelector('[data-tlp-list]');
                 const subEl = picker.querySelector('[data-tlp-subhead]');
+                const clearRecentBtn = picker.querySelector('[data-tlp-clear-recent]');
+                const syncClearBtn = () => {
+                    if (!clearRecentBtn) return;
+                    const qLen = (input?.value || '').trim().length;
+                    clearRecentBtn.hidden = qLen >= 2 || !hasClearableRecents(getActiveLoc());
+                };
                 picker._jumpTopRecord = window.SharedJumpTop?.mount?.({
                     scroller: listEl,
+                    getScroller: () => listEl,
                     host: picker,
                     threshold: 24,
                     bottom: 'calc(18px + env(safe-area-inset-bottom))',
                     color: '#38bdf8',
                     label: 'Back to top of locations'
                 }) || null;
+                if (picker._jumpTopRecord?.button) {
+                    picker._jumpTopRecord.button.style.setProperty('z-index', '2147483640', 'important');
+                }
                 window.SceneActivity?.refresh?.();
                 window.SharedJumpTop?.schedule?.();
                 let currentItems = [];
@@ -14051,8 +14089,10 @@ function renderMonths(year) {
                 const renderLocRows = items => {
                     currentItems = items;
                     const activeKey = getLocationKey(getActiveLoc());
+                    syncClearBtn();
                     if (!items.length) {
                         listEl.innerHTML = `<div class="tlp-empty">${navigator.onLine ? 'No matching locality, city, state or country found.' : 'Offline · Reconnect to search worldwide locations.'}</div>`;
+                        picker._jumpTopRecord?.update?.();
                         window.SharedJumpTop?.schedule?.();
                         return;
                     }
@@ -14061,6 +14101,7 @@ function renderMonths(year) {
                         const region = [item.state, item.country].filter(Boolean).join(', ');
                         return `<button type="button" class="tlp-item${isCur ? ' is-active' : ''}" data-tlp-idx="${idx}"><div class="tlp-item-main"><span class="tlp-item-city">${escapeDockText(item.name)}</span>${region ? `<span class="tlp-item-region">${escapeDockText(region)}</span>` : ''}</div>${isCur ? '<i class="fa-solid fa-circle-check tlp-item-check" aria-hidden="true"></i>' : ''}</button>`;
                     }).join('');
+                    picker._jumpTopRecord?.update?.();
                     window.SharedJumpTop?.schedule?.();
                 };
 
@@ -14157,6 +14198,26 @@ function renderMonths(year) {
                 picker.addEventListener('click', event => {
                     if (event.target === picker || event.target.closest('[data-tlp-close]')) {
                         closeLocationPicker();
+                        return;
+                    }
+                    if (event.target.closest('[data-tlp-reset]')) {
+                        if (activeCtrl) activeCtrl.abort();
+                        if (searchTimer) clearTimeout(searchTimer);
+                        if (input) input.value = '';
+                        listEl.scrollTop = 0;
+                        applySelectedLocation({ ...DEFAULT_LOCATION }, { skipRemember: true, keepOpen: true });
+                        if (subEl) subEl.textContent = 'Default Location Active · Type to Search Anywhere';
+                        renderLocRows(readRecentLocations());
+                        return;
+                    }
+                    if (event.target.closest('[data-tlp-clear-recent]')) {
+                        clearRecentLocations();
+                        if (activeCtrl) activeCtrl.abort();
+                        if (searchTimer) clearTimeout(searchTimer);
+                        if (input) input.value = '';
+                        listEl.scrollTop = 0;
+                        if (subEl) subEl.textContent = 'Current & Recent Locations · Type to Search Anywhere';
+                        renderLocRows(readRecentLocations());
                         return;
                     }
                     const itemBtn = event.target.closest('[data-tlp-idx]');
