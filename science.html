@@ -106,8 +106,9 @@
         .keycap.is-faded { opacity: 0.94; filter: none; }
         .keycap.is-faded .chapter-nav-num,
         .keycap.is-faded .sub-tag,
+        .keycap.is-faded .chapter-nav-pending,
         .keycap.is-faded .chapter-nav-title,
-        .keycap.is-faded .chapter-nav-meta { opacity: 0.46; }
+        .keycap.is-faded .chapter-nav-page { opacity: 0.46; }
         .keycap.is-disabled { opacity: 0.32; pointer-events: none; cursor: not-allowed; }
 
         /* Selected Chapter Card Highlight */
@@ -125,19 +126,29 @@
         body.day-theme .keycap.is-faded { opacity:1; filter:none; }
         body.day-theme .keycap.is-faded .chapter-nav-num,
         body.day-theme .keycap.is-faded .sub-tag,
+        body.day-theme .keycap.is-faded .chapter-nav-pending,
         body.day-theme .keycap.is-faded .chapter-nav-title,
-        body.day-theme .keycap.is-faded .chapter-nav-meta { opacity:.72; }
+        body.day-theme .keycap.is-faded .chapter-nav-page { opacity:.72; }
         body.day-theme .keycap.is-disabled { opacity:.56; filter:grayscale(35%); }
-        .chapter-nav-status { margin-left:auto; flex-shrink:0; gap:3px; padding:2px 6px; font-size:7px; letter-spacing:.04em; }
+        .chapter-nav-status { margin-left:auto; flex-shrink:0; gap:4px; padding:2px 6px; font-size:7px; letter-spacing:.04em; }
+        .status-glyph { display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; font-size:8.5px; font-weight:950; line-height:1; }
+        .status-glyph.is-dot { width:6px; height:6px; border-radius:999px; background:currentColor; }
+        .status-glyph.is-ring { width:6px; height:6px; border-radius:999px; border:1.5px solid currentColor; }
+        .nav-btn-status-badge { flex-shrink:0; display:inline-flex; align-items:center; justify-content:center; width:15px; height:15px; border-radius:999px; border:1px solid currentColor; line-height:1; }
+        .nav-btn-status-badge.finished { color:#86efac; background:rgba(74,222,128,.16); }
+        .nav-btn-status-badge.ongoing { color:#fcd34d; background:rgba(250,204,21,.16); }
+        .nav-btn-status-badge.not-started { color:#94a3b8; background:rgba(148,163,184,.12); }
+        body.day-theme .nav-btn-status-badge.finished { color:#047857; background:#dcfce7; }
+        body.day-theme .nav-btn-status-badge.ongoing { color:#854d0e; background:#fef3c7; }
+        body.day-theme .nav-btn-status-badge.not-started { color:#475569; background:#f1f5f9; }
         #fixed-prev-btn .letter, #fixed-next-btn .letter { display:inline-flex; align-items:center; justify-content:center; gap:5px; max-width:100%; min-width:0; padding:0 8px 2px; line-height:1.1; white-space:nowrap; }
         .nav-btn-text { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
         .nav-word-short { display:none; }
-        .nav-btn-status { flex-shrink:0; gap:3px; padding:2px 5px; font-size:6.8px; letter-spacing:.035em; line-height:1; }
-        @media (max-width:440px) {
-            #fixed-prev-btn .letter, #fixed-next-btn .letter { gap:4px; padding:0 6px 2px; font-size:8px; letter-spacing:.025em; }
+        @media (max-width:360px) {
+            #fixed-prev-btn .letter, #fixed-next-btn .letter { gap:4px; padding:0 6px 2px; font-size:8.2px; letter-spacing:.025em; }
             .nav-word-full { display:none; }
             .nav-word-short { display:inline; }
-            .nav-btn-status { padding:2px 4px; font-size:6.3px; }
+            .sub-tag { padding:2px 5px; font-size:7.8px; }
         }
         .active-pill {
             display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 4px;
@@ -1119,13 +1130,23 @@
         function getChapterProgressStatus(ch,data=trackerDataSnapshot){
             if(!ch||!data||!Array.isArray(data.chapters))return null;
             const rows=trackerRowsForSummaryChapter(data,ch);
-            if(rows.some(x=>x.start&&x.end))return{key:'finished',label:'Finished',symbol:'✓'};
-            if(rows.some(x=>x.start))return{key:'ongoing',label:'Ongoing',symbol:'●'};
-            return{key:'not-started',label:'Not Started',symbol:'○'};
+            if(rows.some(x=>x.start&&x.end))return{key:'finished',label:'Finished'};
+            if(rows.some(x=>x.start))return{key:'ongoing',label:'Ongoing'};
+            return{key:'not-started',label:'Not Started'};
+        }
+        function renderStatusGlyph(status){
+            if(!status)return '';
+            if(status.key==='finished')return '<span class="status-glyph" aria-hidden="true">✓</span>';
+            if(status.key==='ongoing')return '<span class="status-glyph is-dot" aria-hidden="true"></span>';
+            return '<span class="status-glyph is-ring" aria-hidden="true"></span>';
         }
         function renderChapterStatusPill(status,extraClass=''){
             if(!status)return '';
-            return `<span class="tracker-status-pill ${status.key}${extraClass?` ${extraClass}`:''}" title="Chapter status: ${status.label}"><span aria-hidden="true">${status.symbol}</span><span>${status.label}</span></span>`;
+            return `<span class="tracker-status-pill ${status.key}${extraClass?` ${extraClass}`:''}" title="Chapter status: ${status.label}">${renderStatusGlyph(status)}<span>${status.label}</span></span>`;
+        }
+        function renderNavButtonStatusBadge(status){
+            if(!status)return '';
+            return `<span class="nav-btn-status-badge ${status.key}" title="Chapter status: ${status.label}">${renderStatusGlyph(status)}</span>`;
         }
         function renderPrevNextNavButtons(previous,next){
             state.navTargets={previous:previous||null,next:next||null};
@@ -1137,11 +1158,13 @@
                     ui.prevBtn.classList.remove('is-disabled');
                     ui.prevBtn.dataset.go=previous.id;
                     ui.prevBtn.setAttribute('aria-label',prevStatus?`Previous Chapter ${prevNum} (${prevStatus.label})`:`Previous Chapter ${prevNum}`);
-                    prevLabel.innerHTML=`<span class="nav-btn-text"><span aria-hidden="true">←</span> <span class="nav-word-full">Previous</span><span class="nav-word-short">Prev</span> · Ch ${prevNum}</span>${renderChapterStatusPill(prevStatus,'nav-btn-status')}`;
+                    ui.prevBtn.title=prevStatus?`Previous · Ch ${prevNum} (${prevStatus.label})`:`Previous · Ch ${prevNum}`;
+                    prevLabel.innerHTML=`<span class="nav-btn-text"><span aria-hidden="true">←</span> <span class="nav-word-full">Previous</span><span class="nav-word-short">Prev</span> · Ch ${prevNum}</span>${renderNavButtonStatusBadge(prevStatus)}`;
                 }else{
                     ui.prevBtn.classList.add('is-disabled');
                     delete ui.prevBtn.dataset.go;
                     ui.prevBtn.setAttribute('aria-label','Previous Chapter');
+                    ui.prevBtn.removeAttribute('title');
                     prevLabel.textContent='← Previous Chapter';
                 }
             }
@@ -1153,11 +1176,13 @@
                     ui.nextBtn.classList.remove('is-disabled');
                     ui.nextBtn.dataset.go=next.id;
                     ui.nextBtn.setAttribute('aria-label',nextStatus?`Next Chapter ${nextNum} (${nextStatus.label})`:`Next Chapter ${nextNum}`);
-                    nextLabel.innerHTML=`<span class="nav-btn-text">Next · Ch ${nextNum} <span aria-hidden="true">→</span></span>${renderChapterStatusPill(nextStatus,'nav-btn-status')}`;
+                    ui.nextBtn.title=nextStatus?`Next · Ch ${nextNum} (${nextStatus.label})`:`Next · Ch ${nextNum}`;
+                    nextLabel.innerHTML=`<span class="nav-btn-text">Next · Ch ${nextNum} <span aria-hidden="true">→</span></span>${renderNavButtonStatusBadge(nextStatus)}`;
                 }else{
                     ui.nextBtn.classList.add('is-disabled');
                     delete ui.nextBtn.dataset.go;
                     ui.nextBtn.setAttribute('aria-label','Next Chapter');
+                    ui.nextBtn.removeAttribute('title');
                     nextLabel.textContent='Next Chapter →';
                 }
             }
@@ -1825,7 +1850,7 @@
                 
                 const tagsHtml = chapter.subjects.map(sub => `<span class="sub-tag">${sub}</span>`).join(' ');
                 const statusPillHtml = renderChapterStatusPill(getChapterProgressStatus(chapter), 'chapter-nav-status');
-                const pendingBadge = isActive ? '' : (pending ? `<span class="text-[8px] font-extrabold uppercase tracking-wider shrink-0" style="color: var(--key-text);">Pending</span>` : '');
+                const pendingBadge = isActive ? '' : (pending ? `<span class="chapter-nav-pending ml-auto text-[8px] font-extrabold uppercase tracking-wider shrink-0" style="color: var(--key-text);">Pending</span>` : '');
                 if (trackerDataFetchedAt) lastRenderedNavTrackerAt = trackerDataFetchedAt;
                 
                 button.innerHTML = `
@@ -1834,13 +1859,13 @@
                             ${chapter.chapterNumber || chapter.id}
                         </div>
                         <div class="flex flex-col overflow-hidden flex-1 py-0.5 pr-1 whitespace-normal leading-tight">
-                            <div class="mb-1 flex items-center flex-wrap gap-1">${tagsHtml}${statusPillHtml}</div>
+                            <div class="mb-1 flex items-center flex-wrap gap-1">${tagsHtml}${pendingBadge}</div>
                             <span class="chapter-nav-title font-black text-[13px]" style="color: ${isActive ? 'var(--subtitle-color)' : 'var(--title-color)'};">${chapter.title}</span>
                             <div class="chapter-nav-meta flex items-center justify-between gap-2 mt-1">
-                                <span class="text-[9px] font-black uppercase tracking-widest" style="color: var(--subtitle-color); opacity: 0.85;">
+                                <span class="chapter-nav-page text-[9px] font-black uppercase tracking-widest shrink-0" style="color: var(--subtitle-color); opacity: 0.85;">
                                     PAGE NO. ${chapter.page}
                                 </span>
-                                ${pendingBadge}
+                                ${statusPillHtml}
                             </div>
                         </div>
                     </div>
