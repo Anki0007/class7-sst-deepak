@@ -2034,11 +2034,6 @@
         position:relative;
         z-index:5;
     }
-    html body.tracker-notice-nav-only .shared-jump-top {
-        opacity:0 !important;
-        visibility:hidden !important;
-        pointer-events:none !important;
-    }
     #chapter-info-popup, #student-events-modal {
         padding-bottom:calc(68px + env(safe-area-inset-bottom)) !important;
     }
@@ -8938,6 +8933,7 @@ window.recoverInterruptedNotesSession = function() {
                 }
                 document.getElementById('summary-read-modal')?.remove();
                 document.body.classList.remove('overflow-hidden');
+                window.SharedJumpTop?.schedule?.();
                 window.SceneActivity?.refresh?.();
             };
             window.syncSummaryReadTheme = function() {
@@ -8958,6 +8954,8 @@ window.recoverInterruptedNotesSession = function() {
                     doc.documentElement.classList.toggle('day-theme-active', isDay);
                     doc.documentElement.classList.toggle('light-mode', isDay);
                     doc.body?.classList.toggle('day-theme-active', isDay);
+                    doc.body?.classList.toggle('day-theme', isDay);
+                    doc.defaultView?.SharedJumpTop?.schedule?.();
                     doc.documentElement.dataset.colorMode = isDay ? 'day' : 'night';
                     doc.documentElement.style.colorScheme = isDay ? 'light' : 'dark';
                     let dayStyle = doc.getElementById('tracker-summary-day-style');
@@ -9070,7 +9068,7 @@ window.recoverInterruptedNotesSession = function() {
                 const headerAccent = isDay ? (kind === 'science' ? '#15803d' : '#7e22ce') : safeAccent;
                 window.closeSummaryReadPopup();
                 document.body.classList.add('overflow-hidden');
-                document.body.insertAdjacentHTML('beforeend', `<div id="summary-read-modal" data-color-mode="${isDay ? 'day' : 'night'}" class="fixed inset-0 z-[100000] flex items-center justify-center bg-black/85 p-2 sm:p-4" role="dialog" aria-modal="true" aria-label="${label} chapter summary" onclick="if(event.target===this)window.closeSummaryReadPopup()"><section class="flex w-full max-w-[760px] min-h-0 flex-col overflow-hidden rounded-2xl bg-[#090b12]  " style="border:1px solid ${headerAccent}66"><header class="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3 py-2.5"><div class="min-w-0 flex-1"><b data-summary-accent-kind="${kind}" class="block text-[11px] font-black uppercase tracking-widest truncate" style="color:${headerAccent}">Chapter ${number} · ${label} Summary</b><span class="block text-[9px] text-gray-500">Read on this tracker page</span></div><div data-summary-header-actions class="flex shrink-0 items-center gap-2"><button type="button" data-summary-close onclick="window.closeSummaryReadPopup()" aria-label="Close summary" class="h-9 w-9 shrink-0 rounded-full border border-red-400/40 bg-red-500/10 text-lg text-red-300">×</button></div></header><iframe title="${label} chapter ${number} summary" src="${page}?read=1&ch=${number}&theme=${isDay ? 'day' : 'night'}" class="min-h-0 w-full flex-1 border-0 ${isDay ? 'bg-white' : 'bg-[#0a0c12]'}" style="color-scheme:${isDay ? 'light' : 'dark'};background:${isDay ? '#ffffff' : '#0a0c12'}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></section></div>`);
+                document.body.insertAdjacentHTML('beforeend', `<div id="summary-read-modal" data-color-mode="${isDay ? 'day' : 'night'}" class="fixed inset-0 z-[100000] flex items-center justify-center bg-black/85 p-2 sm:p-4" role="dialog" aria-modal="true" aria-label="${label} chapter summary" onclick="if(event.target===this)window.closeSummaryReadPopup()"><section class="flex w-full max-w-[760px] min-h-0 flex-col overflow-hidden rounded-2xl bg-[#090b12]  " style="border:1px solid ${headerAccent}66"><header class="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3 py-2.5"><div class="min-w-0 flex-1"><b data-summary-accent-kind="${kind}" class="block text-[11px] font-black uppercase tracking-widest truncate" style="color:${headerAccent}">Chapter ${number} · ${label} Summary</b><span class="block text-[9px] text-gray-500">Read on this tracker page</span></div><div data-summary-header-actions class="flex shrink-0 items-center gap-2"><button type="button" data-summary-close onclick="window.closeSummaryReadPopup()" aria-label="Close summary" class="h-9 w-9 shrink-0 rounded-full border border-red-400/40 bg-red-500/10 text-lg text-red-300">×</button></div></header><iframe title="${label} chapter ${number} summary" src="${page}?read=1&ch=${number}&theme=${isDay ? 'day' : 'night'}&accent=${encodeURIComponent(headerAccent)}" class="min-h-0 w-full flex-1 border-0 ${isDay ? 'bg-white' : 'bg-[#0a0c12]'}" style="color-scheme:${isDay ? 'light' : 'dark'};background:${isDay ? '#ffffff' : '#0a0c12'}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></section></div>`);
                 const summaryPopup = document.getElementById('summary-read-modal');
                 const summaryThemeSwitch = window.createThemeSwitchMirror?.('night-mode-checkbox-summary-read');
                 if (summaryPopup && summaryThemeSwitch) {
@@ -11286,17 +11284,32 @@ function renderMonths(year) {
             
             // Initial UI Setup
             window.updateFontUI();
+            const popupJumpTop = window.SharedJumpTop?.mount({
+                scroller: popupContent,
+                host: popupBox,
+                color: '#00f3ff',
+                bottom: () => {
+                    if (!popupBox || popupBox.classList.contains('hidden')) return '';
+                    return Math.max(76, Math.round(window.innerHeight - popupBox.getBoundingClientRect().bottom + 12));
+                },
+                right: () => {
+                    if (!popupBox || popupBox.classList.contains('hidden')) return '';
+                    return Math.max(12, Math.round(window.innerWidth - popupBox.getBoundingClientRect().right + 12));
+                },
+                threshold: 24,
+                label: 'Back to top of date details'
+            });
 
             const changePopupZoom = direction => {
                 const next = Math.max(minZoom, Math.min(maxZoom, Math.round((currentZoom + direction * 0.1) * 100) / 100));
                 if (Math.abs(next - currentZoom) < 0.001) { window.updateFontUI(direction < 0 ? 'minus' : 'plus'); return false; }
-                currentZoom = next; window.updateFontUI(); return true;
+                currentZoom = next; window.updateFontUI(); window.SharedJumpTop?.schedule?.(); return true;
             };
             window.bindPressHoldControl(btnTextPlus, () => changePopupZoom(1));
             window.bindPressHoldControl(btnTextMinus, () => changePopupZoom(-1));
             btnTextReset.addEventListener('click', () => {
                 if (Math.abs(currentZoom - 1.0) < 0.001) return;
-                currentZoom = 1.0; window.updateFontUI();
+                currentZoom = 1.0; window.updateFontUI(); window.SharedJumpTop?.schedule?.();
             });
             window.closeChapterInfoPopup = function() {
                 window.chapterInfoDelayRecords = null;
@@ -11805,6 +11818,7 @@ function renderMonths(year) {
                     // BUG FIX: Browser display:none me scroll reset ignore karta hai, 
                     // isliye 'hidden' hatane ke turant baad scroll 0 karna zaroori hai!
                     popupContent.scrollTop = 0; 
+                    popupJumpTop?.update?.();
                 };
 
             popupBox.addEventListener('click', event => {
@@ -11821,6 +11835,7 @@ function renderMonths(year) {
                 document.getElementById('mini-tracker')?.classList.remove('blur-sm', 'opacity-40', 'pointer-events-none');
                 document.getElementById('calendar-tabs-container')?.classList.remove('blur-sm', 'opacity-40', 'pointer-events-none');
                 document.getElementById('calendar-grid-container')?.classList.remove('blur-sm', 'opacity-40', 'pointer-events-none');
+                window.SharedJumpTop?.schedule?.();
                 window.SceneActivity?.refresh?.();
             };
             closePopupBtn.addEventListener('click', closePopupBackdrop);
@@ -12848,6 +12863,19 @@ function renderMonths(year) {
             window.syncNoticeBottomBarLock?.(true);
             window.ensureLiveClockTicker?.();
             const noticeRoot=document.getElementById('tracker-homework-notice');
+            const noticeList=noticeRoot?.querySelector('.notice-list');
+            if(noticeRoot&&noticeList){
+                const noticeBox=noticeRoot.querySelector('.notice-box');
+                noticeRoot._jumpTopRecord=window.SharedJumpTop?.mount?.({
+                    scroller:noticeList,
+                    host:noticeRoot,
+                    color:'#38bdf8',
+                    bottom:()=>noticeBox?.isConnected?Math.max(76,Math.round(window.innerHeight-noticeBox.getBoundingClientRect().bottom+12)):'',
+                    right:()=>noticeBox?.isConnected?Math.max(12,Math.round(window.innerWidth-noticeBox.getBoundingClientRect().right+12)):'',
+                    threshold:24,
+                    label:'Back to top of updates'
+                });
+            }
             requestAnimationFrame(()=>{window.syncOverflowMarquee?.(noticeRoot);window.syncRtlMarquee?.(noticeRoot);window.syncWeatherFlippers?.(noticeRoot,false);});
             const stopNoticeEvent=event=>event.stopPropagation();
             ['pointerdown','pointerup','touchstart','touchend'].forEach(type=>noticeRoot.addEventListener(type,stopNoticeEvent,type==='touchstart'?{passive:true}:false));
@@ -12883,7 +12911,7 @@ function renderMonths(year) {
             const rotating=[...document.querySelectorAll('#tracker-homework-notice .notice-subject-tag[data-tags]')];if(rotating.length)tagTimer=setNoticeInterval(()=>rotating.forEach(chip=>{let tags=[];try{tags=JSON.parse(chip.dataset.tags||'[]');}catch{}if(tags.length<2)return;const index=(Number(chip.dataset.index||0)+1)%tags.length;chip.classList.add('is-flipping');setTimeout(()=>{chip.textContent=tags[index];chip.dataset.index=String(index);chip.classList.remove('is-flipping');},110);}),2600);
             window.SceneActivity?.refresh?.();
         }
-        function closeNotice(root=document.getElementById('tracker-homework-notice')){if(root?._onResize)window.removeEventListener('resize',root._onResize);const clearFn=root?._clearNoticeInterval||(t=>clearInterval(t));if(root?._coverCycleTimer)clearFn(root._coverCycleTimer);if(root?._previewCycleTimer)clearFn(root._previewCycleTimer);if(tagTimer){clearFn(tagTimer);tagTimer=0;}root?.remove();window.syncNoticeBottomBarLock?.(false);window.SceneActivity?.refresh?.();}
+        function closeNotice(root=document.getElementById('tracker-homework-notice')){if(root?._onResize)window.removeEventListener('resize',root._onResize);const clearFn=root?._clearNoticeInterval||(t=>clearInterval(t));if(root?._coverCycleTimer)clearFn(root._coverCycleTimer);if(root?._previewCycleTimer)clearFn(root._previewCycleTimer);if(tagTimer){clearFn(tagTimer);tagTimer=0;}root?._jumpTopRecord?.cleanup?.();root?.remove();window.syncNoticeBottomBarLock?.(false);window.SharedJumpTop?.schedule?.();window.SceneActivity?.refresh?.();}
         window.closeHomeworkNotice = closeNotice;
         async function checkIndexNotifications(initial=false){
             if(!hasTrackerAccess()||!navigator.onLine||notificationPollBusy)return;

@@ -541,7 +541,7 @@
         }
 
         body.summary-read-mode { display:block !important; height:auto !important; min-height:100dvh; overflow:auto !important; background:var(--header-bg) !important; }
-        body.summary-read-mode > header, body.summary-read-mode #app-toast, body.summary-read-mode #sidebar-overlay, body.summary-read-mode #sidebar, body.summary-read-mode #header-search-drawer, body.summary-read-mode .shared-jump-top, body.summary-read-mode #bottom-nav-dock { display:none !important; }
+        body.summary-read-mode > header, body.summary-read-mode #app-toast, body.summary-read-mode #sidebar-overlay, body.summary-read-mode #sidebar, body.summary-read-mode #header-search-drawer, body.summary-read-mode #bottom-nav-dock { display:none !important; }
         body.summary-read-mode #summary-workspace { display:block !important; min-height:100dvh; height:auto !important; overflow:visible !important; padding:0 !important; }
         body.summary-read-mode #content-scroller { height:auto !important; max-height:none !important; overflow:visible !important; padding:0 !important; }
         body.summary-read-mode #main-content { max-width:none !important; padding:0 !important; }
@@ -1595,8 +1595,19 @@
             nextBtn: document.getElementById('fixed-next-btn')
         };
 
+        const readAccentParam = new URLSearchParams(location.search).get('accent');
         const mountStudyJumpTop = () => {
-            window.studyJumpTop = window.SharedJumpTop?.mount({
+            const rootEl = document.scrollingElement || document.documentElement;
+            const isRead = new URLSearchParams(location.search).get('read') === '1';
+            window.studyJumpTop = window.SharedJumpTop?.mount(isRead ? {
+                scroller: rootEl,
+                host: document.body,
+                color: (readAccentParam && /^#[0-9a-f]{6}$/i.test(readAccentParam)) ? readAccentParam : 'var(--subtitle-color, #94a3b8)',
+                bottom: 'calc(14px + env(safe-area-inset-bottom))',
+                left: 'auto',
+                right: 'max(12px, env(safe-area-inset-right))',
+                threshold: 24
+            } : {
                 scroller: ui.scroller,
                 sources: [ui.scroller, ui.nav],
                 activeSource: true,
@@ -2688,12 +2699,13 @@
                     if(direction<0&&state.readingSize<=MIN_FONT+0.001)return false;
                     if(direction>0&&state.readingSize>=MAX_FONT-0.001)return false;
                     state.readingSize=direction<0?Math.max(MIN_FONT,state.readingSize-1):Math.min(MAX_FONT,state.readingSize+1);
-                    reader.style.setProperty('--reading-size',`${state.readingSize}px`);persist();updateReadFontButtons();return true;
+                    reader.style.setProperty('--reading-size',`${state.readingSize}px`);persist();updateReadFontButtons();window.SharedJumpTop?.schedule?.();return true;
                 };
                 bindSummaryPressHoldControl(readDown,()=>changeReadFont(-1));
                 bindSummaryPressHoldControl(readUp,()=>changeReadFont(1));
-                readReset.addEventListener('click',()=>{if(Math.abs(state.readingSize-DEFAULT_FONT)<0.05)return;state.readingSize=DEFAULT_FONT;reader.style.setProperty('--reading-size',`${state.readingSize}px`);persist();updateReadFontButtons();});
+                readReset.addEventListener('click',()=>{if(Math.abs(state.readingSize-DEFAULT_FONT)<0.05)return;state.readingSize=DEFAULT_FONT;reader.style.setProperty('--reading-size',`${state.readingSize}px`);persist();updateReadFontButtons();window.SharedJumpTop?.schedule?.();});
                 updateReadFontButtons();
+                window.SharedJumpTop?.schedule?.();
                 return;
             }
             

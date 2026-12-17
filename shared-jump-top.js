@@ -142,10 +142,17 @@
         }
         accent = cachedInferredAccent;
       }
-      const fallbackBottom = options.bottom || (doc.getElementById('bottom-nav-dock')
+      const fallbackBottom = (typeof options.bottom === 'string' && options.bottom) || (doc.getElementById('bottom-nav-dock')
         ? 'var(--scroll-top-bottom, 128px)'
         : 'calc(76px + env(safe-area-inset-bottom))');
       let bottom = fallbackBottom;
+      if (typeof options.bottom === 'function') {
+        try {
+          const customBottom = options.bottom({ scroller, button });
+          if (typeof customBottom === 'number' && Number.isFinite(customBottom)) bottom = `${Math.max(8, Math.round(customBottom))}px`;
+          else if (typeof customBottom === 'string' && customBottom) bottom = customBottom;
+        } catch {}
+      }
       if (options.alignYWith) {
         try {
           const target = typeof options.alignYWith === 'function'
