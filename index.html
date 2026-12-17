@@ -2127,6 +2127,13 @@
     html.day-theme-active #history-menu-popup header span.text-white { color:#0f172a !important; }
     html.day-theme-active #history-menu-popup header small.text-cyan-200 { color:#0369a1 !important; }
     html.day-theme-active #history-menu-popup button[data-history-close] { background:#fee2e2 !important; border-color:#ef4444 !important; color:#b91c1c !important; }
+    .history-rel-tag { display:inline-flex; align-items:center; padding:1.5px 6px; border-radius:999px; font-size:9px; font-weight:800; line-height:1.25; letter-spacing:0.03em; border:1px solid transparent; }
+    html:not(.day-theme-active) .history-rel-tag--today { background:rgba(34,197,94,0.16); border-color:rgba(74,222,128,0.45); color:#86efac; }
+    html:not(.day-theme-active) .history-rel-tag--yesterday { background:rgba(245,158,11,0.16); border-color:rgba(251,191,36,0.45); color:#fcd34d; }
+    html:not(.day-theme-active) .history-rel-tag--old { background:rgba(148,163,184,0.15); border-color:rgba(148,163,184,0.35); color:#cbd5e1; }
+    html.day-theme-active #student-events-modal .history-rel-tag--today { background:#dcfce7 !important; border-color:#4ade80 !important; color:#15803d !important; }
+    html.day-theme-active #student-events-modal .history-rel-tag--yesterday { background:#fef3c7 !important; border-color:#f59e0b !important; color:#b45309 !important; }
+    html.day-theme-active #student-events-modal .history-rel-tag--old { background:#f1f5f9 !important; border-color:#cbd5e1 !important; color:#475569 !important; }
 
     /* Background scroll/interaction isolation, opaque full-screen overlays, and zero theme-toggle repaint jitter */
     html.ui-modal-open, body.ui-modal-open { overflow:hidden !important; overscroll-behavior:none !important; }
@@ -8937,6 +8944,44 @@ window.formatTrackerDateTime = function(value) {
     if (Number.isNaN(date.getTime())) return '—';
     return new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }).format(date);
 };
+window.formatTrackerSessionBadge = function(value, refNow) {
+    const date = new Date(Number(value));
+    if (Number.isNaN(date.getTime())) return { tag: '', tone: 'old', dateText: '—' };
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const fmt = window._trackerIstDayFmt || (window._trackerIstDayFmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', year: 'numeric', month: 'numeric', day: 'numeric', weekday: 'long' }));
+    const getIst = dt => {
+        const map = {};
+        for (const p of fmt.formatToParts(dt)) map[p.type] = p.value;
+        return { year: Number(map.year), month: Number(map.month), day: Number(map.day), weekday: map.weekday || '' };
+    };
+    const t = getIst(date);
+    const n = getIst(refNow ? new Date(Number(refNow)) : new Date());
+    const dateText = `${String(t.day).padStart(2, '0')} ${monthNames[t.month - 1] || ''} ${t.year}, ${t.weekday}`;
+    const diffDays = Math.round((Date.UTC(n.year, n.month - 1, n.day) - Date.UTC(t.year, t.month - 1, t.day)) / 86400000);
+    let tag = '';
+    let tone = 'old';
+    if (diffDays <= 0) {
+        tag = 'Today';
+        tone = 'today';
+    } else if (diffDays === 1) {
+        tag = 'Yesterday';
+        tone = 'yesterday';
+    } else {
+        const calMonths = (n.year - t.year) * 12 + (n.month - t.month) - (n.day < t.day ? 1 : 0);
+        if (calMonths >= 12) {
+            const yrs = Math.floor(calMonths / 12);
+            tag = `${yrs} ${yrs === 1 ? 'Year' : 'Years'} Ago`;
+        } else if (calMonths >= 1) {
+            tag = `${calMonths} ${calMonths === 1 ? 'Month' : 'Months'} Ago`;
+        } else if (diffDays >= 7) {
+            const wks = Math.floor(diffDays / 7);
+            tag = `${wks} ${wks === 1 ? 'Week' : 'Weeks'} Ago`;
+        } else {
+            tag = `${diffDays} Days Ago`;
+        }
+    }
+    return { tag, tone, dateText };
+};
 window.currentStudentLoginAt = function() {
     let loginAt = Number(localStorage.getItem('tracker_login_at') || 0);
     if (!loginAt && window.studentName && window.studentName !== 'Admin' && !window.isAdmin) {
@@ -12719,6 +12764,7 @@ function renderMonths(year) {
                             if (!byName.has(key)) { const group = { student, rows: [] }; groups.push(group); byName.set(key, group); }
                         }
                     }
+                    const sessionNowRef = Date.now();
                     const cards=groups.map(group=>{
                         const eventCards=group.rows.map(item=>{
                             let detail='';
@@ -12738,11 +12784,16 @@ function renderMonths(year) {
                                 const chapterContext=subject||chapter?`<div class="mt-1 flex flex-wrap items-center gap-x-1 text-[10px] text-gray-300">${subject?`<span>${esc(subject)}</span>${topicTags}`:''}${subject&&chapter?'<span>·</span>':''}${chapter?`<span>${esc(chapter)}</span>${subject?'':topicTags}`:''}</div>`:'';
                                 detail=`<div class="text-[10px] text-cyan-200">Opened: ${esc(fmtDate(started))}</div><div class="text-[10px] text-cyan-200">${item.endedAt?'Closed':'Last saved'}: ${esc(fmtDate(item.endedAt||item.lastSeenAt||item.timestamp))}</div><div class="mt-1 text-xs font-bold text-white">${item.endedAt?'Duration':'Time open'}: ${esc(fmtDuration(item.endedAt?item.duration:end-started))}${item.endedAt?'':' · In progress'}</div>${meta.map(([v,l])=>`<div class="mt-1 text-[10px] text-gray-300"><b>${l}:</b> ${esc(v)}</div>`).join('')}${chapterContext}`;
                             }
-                            const label=item.kind==='login'?'Login · name entered':item.kind==='notes_session'?'Notes / PDF session':'Download started';
+                            const label=item.kind==='login'?'Login · name entered':item.kind==='notes_session'?'Session':'Download started';
+                            let subHtml=`<div class="mt-1 text-[10px] text-gray-400">${esc(fmtDate(item.timestamp))}</div>`;
+                            if(item.kind==='notes_session'){
+                                const sb=window.formatTrackerSessionBadge?window.formatTrackerSessionBadge(item.timestamp||item.startedAt,sessionNowRef):null;
+                                subHtml=sb?`<div class="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] text-gray-400">${sb.tag?`<span class="history-rel-tag history-rel-tag--${sb.tone}">${esc(sb.tag)}</span>`:''}<span>${esc(sb.dateText)}</span></div>`:subHtml;
+                            }
                             const relatedIds=[item.id];
                             const encodedIds=encodeURIComponent(JSON.stringify(relatedIds));
                             const remove=window.isAdmin?`<button type="button" data-delete-ids="${encodedIds}" data-delete-student="${esc(item.student)}" class="h-8 w-8 rounded-lg border border-red-500/30 text-red-300" aria-label="Delete record">×</button>`:`<button type="button" data-hide-ids="${encodedIds}" class="h-8 w-8 rounded-lg border border-white/15 text-gray-300" aria-label="Delete from my history">×</button>`;
-                            return `<article class="mb-2 rounded-xl border border-white/10 bg-[#0a0a0f] p-3"><div class="flex items-start justify-between gap-2"><div><div class="text-xs font-bold text-cyan-200">${label}</div><div class="mt-1 text-[10px] text-gray-400">${esc(fmtDate(item.timestamp))}</div></div>${remove}</div>${detail?`<div class="mt-2 grid gap-1 rounded-lg border border-purple-500/20 bg-purple-500/5 p-2">${detail}</div>`:''}</article>`;
+                            return `<article class="mb-2 rounded-xl border border-white/10 bg-[#0a0a0f] p-3"><div class="flex items-start justify-between gap-2"><div><div class="text-xs font-bold text-cyan-200">${label}</div>${subHtml}</div>${remove}</div>${detail?`<div class="mt-2 grid gap-1 rounded-lg border border-purple-500/20 bg-purple-500/5 p-2">${detail}</div>`:''}</article>`;
                         }).join('');
                         if(!window.isAdmin)return eventCards;
                         const deleteStudent=group.student?`<div class="flex flex-wrap justify-end gap-1">${category==='activity'?`${group.rows.length===0?`<button type="button" data-hide-student-name="${esc(group.student)}" class="rounded-lg border border-white/20 px-2 py-1 text-[9px] font-bold text-gray-300">Hide name</button>`:''}<button type="button" data-force-logout-student="${esc(group.student)}" class="rounded-lg border border-orange-500/30 px-2 py-1 text-[9px] font-bold text-orange-200">Force logout</button>`:''}<button type="button" data-delete-student-scope="${esc(group.student)}" class="rounded-lg border border-red-500/30 px-2 py-1 text-[9px] font-bold text-red-300">Delete section</button><button type="button" data-delete-student-all="${esc(group.student)}" class="rounded-lg border border-red-500/30 px-2 py-1 text-[9px] font-bold text-red-300">Delete all</button></div>`:'';
