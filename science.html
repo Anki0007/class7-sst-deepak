@@ -441,6 +441,28 @@
         .sci-nail-bar { height:10px; border-radius:99px; margin:6px auto; width:75%; background:#cbd5e1; border:1px solid #64748b; transition:background .2s ease; }
         .sci-litmus-row { display:flex; align-items:center; justify-content:center; gap:10px; margin:8px 0; flex-wrap:wrap; }
         .sci-strip { padding:3px 10px; border-radius:5px; font-size:.78em; font-weight:900; color:#fff; transition:background .2s ease; }
+        .sci-pendulum-stage { position:relative; height:128px; display:flex; align-items:flex-start; justify-content:center; overflow:hidden; margin:6px 0; }
+        .sci-pendulum-pivot { width:72px; height:4px; border-radius:99px; background:#64748b; position:relative; top:4px; }
+        .sci-pendulum-arm { position:absolute; top:6px; left:50%; width:2px; height:76px; margin-left:-1px; background:#94a3b8; transform-origin:top center; transition:height .2s ease; }
+        .sci-pendulum-bob { position:absolute; bottom:-12px; left:50%; width:20px; height:20px; margin-left:-10px; border-radius:999px; background:radial-gradient(circle at 35% 35%,#fde047,#ca8a04); border:1.5px solid #fef08a; transition:transform .2s ease; }
+        @keyframes sci-pendulum-swing { 0%,100%{transform:rotate(0deg)} 25%{transform:rotate(22deg)} 75%{transform:rotate(-22deg)} }
+        .sci-pendulum-arm.is-swinging { animation:sci-pendulum-swing var(--swing-dur,2s) ease-in-out infinite; }
+        @media (prefers-reduced-motion:reduce) { .sci-pendulum-arm.is-swinging { animation:none; } }
+        .sci-track-lane { position:relative; height:26px; border-radius:8px; background:rgba(148,163,184,.14); border:1px solid rgba(148,163,184,.25); margin-top:4px; overflow:hidden; }
+        .sci-track-fill { height:100%; width:0%; background:linear-gradient(90deg,rgba(56,189,248,.22),rgba(56,189,248,.45)); transition:width .25s ease; }
+        .sci-track-train { position:absolute; top:50%; left:2%; transform:translate(-50%,-50%); font-size:15px; transition:left .25s ease; }
+        .sci-sundial-dial { position:relative; height:64px; border-radius:10px; background:rgba(245,158,11,.08); border:1px solid rgba(245,158,11,.25); overflow:hidden; margin-bottom:8px; }
+        .sci-sundial-shadow { position:absolute; bottom:10px; left:50%; height:4px; border-radius:99px; background:#475569; transform-origin:left center; transition:transform .2s ease, width .2s ease; }
+        .sci-sundial-stick { position:absolute; bottom:10px; left:50%; width:3px; height:26px; margin-left:-1.5px; background:#fbbf24; border-radius:2px; }
+        .sci-tubes-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(125px,1fr)); gap:8px; margin:8px 0; }
+        .sci-tube-card { padding:8px; border-radius:9px; border:1px solid rgba(148,163,184,.28); background:rgba(15,23,42,.45); text-align:center; font-size:.82em; }
+        body.day-theme .sci-tube-card { background:#f8fafc; border-color:#cbd5e1; }
+        .sci-liquid { width:34px; height:42px; margin:6px auto; border-radius:4px 4px 14px 14px; border:2px solid #94a3b8; background:rgba(241,245,249,.25); transition:background .25s ease; }
+        .sci-lung-box { display:flex; align-items:center; justify-content:center; gap:14px; padding:10px; border-radius:10px; border:2px dashed rgba(148,163,184,.4); margin:6px 0; flex-direction:column; }
+        .sci-balloons { display:flex; gap:14px; align-items:center; justify-content:center; }
+        .sci-balloon { width:30px; height:36px; border-radius:50% 50% 45% 45%; background:rgba(244,114,182,.55); border:1.5px solid #f472b6; transition:transform .25s ease, background .25s ease; }
+        .sci-balloon.is-full { transform:scale(1.32); background:rgba(244,114,182,.85); }
+        .sci-diaphragm { width:110px; height:8px; border-radius:99px; background:#38bdf8; transition:transform .25s ease; }
 
         /* Smart Responsive Video Container */
         .smart-video-box { position: relative; width: 100%; aspect-ratio: var(--vid-ratio, 16 / 9); background: #000; overflow: hidden; }
@@ -1179,8 +1201,376 @@
                         </div>
                     </div>
                 ` },
-            { id: 2, chapterNumber: 8, subjects: ['Physics'], theme: 'PHYSICS', title: 'Measurement of Time & Motion', page: 105, videoHtml: '', summary: '<p>Summary pending...</p>' },
-            { id: 3, chapterNumber: 9, subjects: ['Biology'], theme: 'BIOLOGY', title: 'Life Processes in Animals', page: 121, videoHtml: '', summary: '<p>Summary pending...</p>' }
+            { id: 2, chapterNumber: 8, subjects: ['Physics'], theme: 'PHYSICS', title: 'Measurement of Time & Motion', page: 105, videoHtml: 'https://youtu.be/TtNuMgl_0eA', summary: `
+                    <!-- OPENING STORY CARD -->
+                    <div style="background: linear-gradient(135deg, rgba(56, 189, 248, 0.14), rgba(168, 85, 247, 0.08)); border: 1px solid rgba(56, 189, 248, 0.35); border-left: 4px solid #38bdf8; border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; text-align: justify;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+                            <span style="font-size: 0.75em; font-weight: 900; text-transform: uppercase; letter-spacing: 0.1em; color: #7dd3fc;">🏃 Opening Story • Prerna’s Race &amp; Time Wonder</span>
+                        </div>
+                        <p style="color: var(--title-color); margin-bottom: 8px; font-size: 0.94em;">
+                            <strong>Prerna</strong> is the fastest 100 m girl runner in her district and dreams of running for India! Watching Olympic sprints on TV, she notices timers can catch winners even when two runners cross the finish line almost together — while at school her teacher uses a <strong>stopwatch</strong>, her mother checks a <strong>wristwatch</strong>, her sister uses a <strong>mobile phone</strong>, and her uncle uses a <strong>Braille watch</strong> and a <strong>talking watch</strong>.
+                        </p>
+                        <div style="background: rgba(0,0,0,0.18); border-radius: 8px; padding: 7px 10px; font-size: 0.88em;">
+                            💡 <strong>Big Question:</strong> How did people measure time <em>before</em> modern clocks and mobile phones existed, and how do we calculate who is faster? Let’s experiment!
+                        </div>
+                    </div>
+
+                    <!-- 1. ANCIENT CLOCKS -->
+                    <h2>⏳ 1. Ancient Ways to Measure Time (8.1)</h2>
+                    <div class="sum-card" style="text-align: justify;">
+                        <p style="margin-bottom: 8px;">Long ago, humans noticed nature repeats itself regularly: <strong>sunrise to sunset</strong> gave the <strong>Day</strong>, Moon phases gave months, and seasons helped build calendars. To measure smaller parts of a day, they built four clever clocks:</p>
+                        <ul>
+                            <li><strong>Sundial:</strong> Tells time by watching how the <strong>Sun’s shadow</strong> moves and changes length during the day. <em>Pride of India:</em> <strong>Samrat Yantra</strong> at Jaipur’s <strong>Jantar Mantar</strong> (~300 yrs old, 27 m tall, UNESCO site) is the world’s largest stone sundial — its shadow moves ~1 mm/sec to measure even <strong>2 seconds</strong>! (Measures solar/local time.)</li>
+                            <li><strong>Water Clocks (2 Types):</strong>
+                                <ul>
+                                    <li><em>Water flowing OUT:</em> Water drips out from a marked pot (mentioned in <strong>Arthaśhāstra</strong> by Kauṭilya &amp; by Varāhamihira c. 530 CE — gets slightly slower as water level drops!).</li>
+                                    <li><em>Floating Sinking Bowl (<strong>Ghatika-yantra</strong>):</em> First mentioned by <strong>Āryabhaṭa</strong> — a bowl with a tiny hole floats in water and sinks every <strong>24 minutes (1 ghati)</strong>, announced by drums, conch, or gong! (60 ghatis = 24 hours.)</li>
+                                </ul>
+                            </li>
+                            <li><strong>Hourglass:</strong> Uses sand flowing steadily from top bulb to bottom bulb.</li>
+                            <li><strong>Candle Clock:</strong> Marked wax candle showing passed hours as it melts down.</li>
+                        </ul>
+
+                        <!-- VIRTUAL LAB 1: SUNDIAL & WATER CLOCK (ACTIVITY 8.1) -->
+                        <div class="sci-lab" data-sci-lab="ancientclock">
+                            <div class="sci-lab-head">
+                                <span class="sci-lab-badge">☀️ Interactive Lab • Activity 8.1</span>
+                                <strong style="font-size:.86em;">Sundial Shadow &amp; Bottle Water Clock</strong>
+                            </div>
+                            <div class="sci-lab-stage">
+                                <div style="font-weight:900;font-size:.86em;margin-bottom:4px;">1) Sundial Time: <span style="color:#fbbf24;" data-sun-label>12:00 PM (Noon)</span></div>
+                                <div class="sci-sundial-dial">
+                                    <div style="position:absolute;top:6px;left:48%;font-size:15px;transition:left .2s ease;" data-sun-orb>☀️</div>
+                                    <div class="sci-sundial-stick"></div>
+                                    <div class="sci-sundial-shadow" data-sun-shadow style="width:8px;"></div>
+                                    <span style="position:absolute;bottom:2px;left:8px;font-size:.7em;font-weight:800;opacity:.75;">WEST</span>
+                                    <span style="position:absolute;bottom:2px;right:8px;font-size:.7em;font-weight:800;opacity:.75;">EAST</span>
+                                </div>
+                                <input type="range" min="6" max="18" value="12" data-sun-slider aria-label="Sun hour from 6 AM to 6 PM" style="width:100%;accent-color:#fbbf24;margin-bottom:8px;">
+                                <div style="border-top:1px solid rgba(148,163,184,.22);padding-top:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                                    <span style="font-weight:800;font-size:.85em;">💧 Water Clock Level: <span style="color:#38bdf8;" data-water-mins>0 min</span></span>
+                                    <div style="display:flex;gap:6px;">
+                                        <button type="button" class="sci-lab-btn" data-lab-action="drip">+1 Min Drip</button>
+                                        <button type="button" class="sci-lab-btn is-secondary" data-lab-action="reset">↺ Refill Top</button>
+                                    </div>
+                                </div>
+                                <div style="height:8px;border-radius:99px;background:rgba(148,163,184,.2);margin-top:6px;overflow:hidden;"><div data-water-bar style="height:100%;width:0%;background:#38bdf8;transition:width .2s ease;"></div></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 2. SIMPLE PENDULUM & TIME UNITS -->
+                    <h2>🕰️ 2. Simple Pendulum &amp; Units of Time (8.1.1 &amp; 8.1.2)</h2>
+                    <div class="sum-card" style="text-align: justify;">
+                        <ul>
+                            <li><strong>Galileo &amp; Huygens:</strong> In a church, <strong>Galileo Galilei</strong> timed a swinging lamp using his <strong>pulse beat</strong> and proved every swing of a given length takes the same time! Inspired by Galileo, <strong>Christiaan Huygens</strong> invented the first <strong>pendulum clock (1656)</strong>.</li>
+                            <li><strong>Pendulum Parts &amp; Terms:</strong> A metal ball (<strong>bob</strong>) hangs from a rigid support. At rest, it sits at the <strong>mean position (O)</strong>. When pulled aside and released, it swings between <strong>extreme positions A and B</strong> (<strong>periodic/oscillatory motion</strong>).
+                                <ul>
+                                    <li><strong>One Oscillation:</strong> <code>O → A → B → O</code> (or <code>A → B → A</code>).</li>
+                                    <li><strong>Time Period:</strong> Time taken to complete <strong>1 oscillation</strong> (<code>Time for 10 swings ÷ 10</code>).</li>
+                                    <li><strong>Golden Rule:</strong> Time period depends <strong>ONLY on the string’s length</strong>, <strong>NOT on the bob’s mass (weight)</strong>!</li>
+                                </ul>
+                            </li>
+                            <li><strong>Modern Clocks:</strong> <strong>Quartz clocks</strong> use fast vibrations of tiny quartz crystals; <strong>Atomic clocks</strong> vibrate specific atoms and lose just 1 second in millions of years! Today we even measure <strong>milliseconds</strong> (1/1000 s in sports &amp; ECG) and <strong>microseconds</strong> (1/1,000,000 s in mobiles/computers).</li>
+                            <li><strong>SI Unit of Time (Very Important Rules!):</strong> The SI unit is <strong>second (s)</strong>. <code>60 s = 1 min</code>, <code>60 min = 1 h</code>. Always write symbols in <strong>lowercase</strong>, singular, with a <strong>space</strong> before the unit, and <strong>NO full stop</strong> (e.g., <code>10 s</code>, <em>never</em> <code>10 sec</code> or <code>10 hrs.</code>). Smallest interval on a normal wall clock (Activity 8.3) = <strong>1 s</strong>.</li>
+                        </ul>
+
+                        <!-- VIRTUAL LAB 2: SIMPLE PENDULUM (ACTIVITY 8.2) -->
+                        <div class="sci-lab" data-sci-lab="pendulum">
+                            <div class="sci-lab-head">
+                                <span class="sci-lab-badge">🕰️ Interactive Lab • Activity 8.2</span>
+                                <strong style="font-size:.86em;">Pendulum Length vs Mass Lab (Table 8.1)</strong>
+                            </div>
+                            <div class="sci-lab-stage">
+                                <div class="sci-lab-chips" style="margin-top:0;">
+                                    <span style="font-size:.8em;font-weight:800;align-self:center;">Length:</span>
+                                    <button type="button" class="sci-lab-chip" data-lab-item="len-50" data-len="50">50 cm</button>
+                                    <button type="button" class="sci-lab-chip is-active" data-lab-item="len-100" data-len="100">100 cm</button>
+                                    <button type="button" class="sci-lab-chip" data-lab-item="len-150" data-len="150">150 cm</button>
+                                </div>
+                                <div class="sci-lab-chips">
+                                    <span style="font-size:.8em;font-weight:800;align-self:center;">Bob Mass:</span>
+                                    <button type="button" class="sci-lab-chip is-active" data-mass-btn data-mass="20">Light (20g)</button>
+                                    <button type="button" class="sci-lab-chip" data-mass-btn data-mass="50">Medium (50g)</button>
+                                    <button type="button" class="sci-lab-chip" data-mass-btn data-mass="100">Heavy (100g)</button>
+                                </div>
+                                <div class="sci-pendulum-stage">
+                                    <div class="sci-pendulum-pivot"></div>
+                                    <div class="sci-pendulum-arm" data-pendulum-arm style="height:76px;--swing-dur:2.0s;"><div class="sci-pendulum-bob" data-pendulum-bob></div></div>
+                                </div>
+                                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                                    <div style="display:flex;gap:6px;">
+                                        <button type="button" class="sci-lab-btn" data-lab-action="swing">▶ Toggle Swing</button>
+                                        <button type="button" class="sci-lab-btn is-secondary" data-lab-action="measure10">⏱️ 10 Swings</button>
+                                    </div>
+                                    <span style="font-size:.84em;font-weight:800;" data-pendulum-result>100 cm, 20g → Time Period = 2.0 s (10 swings = 20.0 s)</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 3. SPEED & FORMULAS -->
+                    <h2>⚡ 3. Slow or Fast &amp; Speed Calculator (8.2, 8.3)</h2>
+                    <div class="sum-card" style="text-align: justify;">
+                        <ul>
+                            <li><strong>What is Speed?</strong> The distance covered by an object in a unit time (1 second or 1 hour). Since real vehicles speed up and slow down, <code>Total Distance ÷ Total Time</code> actually gives <strong>Average Speed</strong>.</li>
+                            <li><strong>3 Golden Formulas:</strong>
+                                <div class="sum-grid-3" style="margin:6px 0;">
+                                    <div class="sum-mini-box" style="border-color:#38bdf8;"><strong>Speed</strong><br><code>Distance ÷ Time</code></div>
+                                    <div class="sum-mini-box" style="border-color:#10b981;"><strong>Distance</strong><br><code>Speed × Time</code></div>
+                                    <div class="sum-mini-box" style="border-color:#fbbf24;"><strong>Time</strong><br><code>Distance ÷ Speed</code></div>
+                                </div>
+                            </li>
+                            <li><strong>SI Unit of Speed:</strong> <strong>metre/second (<code>m/s</code>)</strong>; road vehicles use <strong>kilometre/hour (<code>km/h</code>)</strong>.
+                                <br><em>Easy Conversion Trick:</em> <code>km/h ÷ 3.6 = m/s</code> (or <code>× 5/18</code>) &nbsp;|&nbsp; <code>m/s × 3.6 = km/h</code> (or <code>× 18/5</code>)!</li>
+                            <li><strong>Dashboard Instruments:</strong> <strong>Speedometer</strong> shows live speed in <code>km/h</code>; <strong>Odometer</strong> measures total distance travelled in <code>km</code>!</li>
+                        </ul>
+
+                        <!-- VIRTUAL LAB 3: BOOK EXAMPLES & SPEED CALCULATOR -->
+                        <div class="sci-lab" data-sci-lab="speedcalc">
+                            <div class="sci-lab-head">
+                                <span class="sci-lab-badge">🧮 Interactive Lab • Section 8.3</span>
+                                <strong style="font-size:.86em;">Speed &amp; Unit Converter Simulator</strong>
+                            </div>
+                            <div class="sci-lab-chips">
+                                <button type="button" class="sci-lab-chip is-active" data-lab-item="ex1">Ex 8.1: Swati’s Cycle</button>
+                                <button type="button" class="sci-lab-chip" data-lab-item="ex2">Q1: Car 150m/10s</button>
+                                <button type="button" class="sci-lab-chip" data-lab-item="q4">Q4: Train 180km/3h</button>
+                                <button type="button" class="sci-lab-chip" data-lab-item="q5">Q5: Horse 18 m/s</button>
+                            </div>
+                            <div class="sci-lab-stage">
+                                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:8px;">
+                                    <label style="font-size:.82em;font-weight:800;">Distance (m): <span style="color:#7dd3fc;" data-spd-dlabel>3600 m</span><input type="range" min="100" max="180000" step="50" value="3600" data-spd-dist style="width:100%;accent-color:#38bdf8;"></label>
+                                    <label style="font-size:.82em;font-weight:800;">Time (s): <span style="color:#fbbf24;" data-spd-tlabel>900 s</span><input type="range" min="5" max="10800" step="5" value="900" data-spd-time style="width:100%;accent-color:#fbbf24;"></label>
+                                </div>
+                                <div style="font-weight:900;font-size:.88em;" data-spd-result>Speed = 4.00 m/s &nbsp;|&nbsp; 14.4 km/h (Ex 8.1: 3.6 km in 15 min)</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 4. UNIFORM VS NON-UNIFORM LINEAR MOTION -->
+                    <h2>🚆 4. Uniform vs Non-uniform Linear Motion (8.4)</h2>
+                    <div class="sum-card" style="text-align: justify;">
+                        <ul>
+                            <li><strong>Linear Motion:</strong> Motion along a straight line (like a train on a straight track or car on a straight road).</li>
+                            <li><strong>Uniform Linear Motion:</strong> Moving along a straight line at a <strong>constant (unchanging) speed</strong> — covers <strong>equal distances in equal time intervals</strong> (e.g., car on empty straight highway).</li>
+                            <li><strong>Non-uniform Linear Motion:</strong> Speed keeps changing along a straight line — covers <strong>unequal distances in equal time intervals</strong> (e.g., car in city traffic, train starting/stopping at stations). Most motion in daily life is non-uniform!</li>
+                        </ul>
+
+                        <!-- VIRTUAL LAB 4: TRAIN X VS TRAIN Y (TABLE 8.3) -->
+                        <div class="sci-lab" data-sci-lab="motion">
+                            <div class="sci-lab-head">
+                                <span class="sci-lab-badge">🚆 Interactive Lab • Table 8.3</span>
+                                <strong style="font-size:.86em;">Train X (Uniform) vs Train Y (Non-uniform)</strong>
+                            </div>
+                            <div class="sci-lab-stage">
+                                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                                    <span style="font-weight:900;font-size:.86em;">Clock: <span style="color:#fbbf24;" data-tr-clock>10:00 AM</span></span>
+                                    <div style="display:flex;gap:6px;">
+                                        <button type="button" class="sci-lab-btn" data-lab-action="step">▶ +10 Min</button>
+                                        <button type="button" class="sci-lab-btn is-secondary" data-lab-action="reset">↺ 10:00 AM</button>
+                                    </div>
+                                </div>
+                                <div style="font-size:.82em;font-weight:800;">🚆 Train X (Uniform: always +20 km): <span style="color:#86efac;" data-tr-x-info>0 km (Step +0 km)</span></div>
+                                <div class="sci-track-lane"><div class="sci-track-fill" data-tr-x-fill></div><span class="sci-track-train" data-tr-x-icon>🚆</span></div>
+                                <div style="font-size:.82em;font-weight:800;margin-top:8px;">🚊 Train Y (Non-uniform: speed changes): <span style="color:#fdba74;" data-tr-y-info>0 km (Step +0 km)</span></div>
+                                <div class="sci-track-lane"><div class="sci-track-fill" data-tr-y-fill style="background:linear-gradient(90deg,rgba(251,146,60,.22),rgba(251,146,60,.45));"></div><span class="sci-track-train" data-tr-y-icon>🚊</span></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- EXAM POWER CAPSULE -->
+                    <div style="background: linear-gradient(145deg, rgba(16, 185, 129, 0.14), rgba(6, 78, 59, 0.25)); border: 1.5px solid rgba(16, 185, 129, 0.45); border-radius: 14px; padding: 14px; margin-top: 18px;">
+                        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px;">
+                            <span style="background: #10b981; color: #052e16; font-weight: 900; font-size: 0.75em; padding: 3px 8px; border-radius: 6px; text-transform: uppercase; letter-spacing: 0.08em;">🎯 Exam Power Capsule</span>
+                            <span style="font-weight: 800; font-size: 0.95em; color: var(--title-color);">Quick Revision &amp; NCERT Answers</span>
+                        </div>
+                        <div class="sum-grid-2" style="gap: 8px; margin: 0; text-align: left;">
+                            <div style="background: rgba(0,0,0,0.2); padding: 8px 10px; border-radius: 8px; font-size: 0.88em;">📌 <strong>SI Units:</strong> Time = <strong>s</strong> (space before unit, no dot); Speed = <strong>m/s</strong> (also <code>km/h</code>). <code>18 m/s = 64.8 km/h</code> &lt; <code>72 km/h (= 20 m/s)</code> (Q5!).</div>
+                            <div style="background: rgba(0,0,0,0.2); padding: 8px 10px; border-radius: 8px; font-size: 0.88em;">📌 <strong>Pendulum Law:</strong> Time period depends <strong>ONLY on Length</strong>, NOT bob mass. Invented by <strong>Huygens (1656)</strong>, inspired by <strong>Galileo</strong>.</div>
+                            <div style="background: rgba(0,0,0,0.2); padding: 8px 10px; border-radius: 8px; font-size: 0.88em;">📌 <strong>Indian Timekeeping:</strong> <strong>Samrat Yantra</strong> (Jaipur, 27m, 2s accuracy); <strong>Ghatika-yantra</strong> (Āryabhaṭa, 24 min = 1 ghati); <strong>Arthaśhāstra &amp; Varāhamihira</strong>.</div>
+                            <div style="background: rgba(0,0,0,0.2); padding: 8px 10px; border-radius: 8px; font-size: 0.88em;">📌 <strong>Vehicle Meters:</strong> <strong>Speedometer</strong> = speed (<code>km/h</code>); <strong>Odometer</strong> = distance (<code>km</code>).</div>
+                            <div style="background: rgba(0,0,0,0.2); padding: 8px 10px; border-radius: 8px; font-size: 0.88em;">📌 <strong>Q1–Q4 Answers:</strong> Q1: 150m/10s = <strong>15 m/s = 54 km/h</strong>; Q2: 400/45 (<strong>8.89 m/s</strong>) beats 400/50 (<strong>8 m/s</strong>) by <strong>0.89 m/s</strong>; Q3: 360 km @ 25 m/s = <strong>4 h</strong>; Q4: 180 km/3h = <strong>60 km/h = 16.67 m/s</strong>, 4h = <strong>240 km</strong>.</div>
+                            <div style="background: rgba(0,0,0,0.2); padding: 8px 10px; border-radius: 8px; font-size: 0.88em;">📌 <strong>Q7–Q11 Answers:</strong> Q7 Uniform table: 20s → <strong>16m</strong>, 32m → <strong>40s</strong>, 48m → <strong>60s</strong>; Q8: Non-uniform, avg = <strong>60 km/h</strong>; Q10: Non-uniform, avg = <strong>0.6 m/s</strong>; Q11: Last 1000m in 50s → <strong>20 m/s</strong> (Total avg = <strong>10 m/s</strong>).</div>
+                        </div>
+                    </div>
+                ` },
+            { id: 3, chapterNumber: 9, subjects: ['Biology'], theme: 'BIOLOGY', title: 'Life Processes in Animals', page: 121, videoHtml: 'https://youtu.be/OOeNRucFBRE', summary: `
+                    <!-- OPENING WISDOM CARD -->
+                    <div style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(236, 72, 153, 0.08)); border: 1px solid rgba(16, 185, 129, 0.35); border-left: 4px solid #10b981; border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; text-align: justify;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+                            <span style="font-size: 0.75em; font-weight: 900; text-transform: uppercase; letter-spacing: 0.1em; color: #34d399;">🌿 Ancient Wisdom • Thirukkural 942</span>
+                        </div>
+                        <p style="font-style: italic; font-weight: 700; color: var(--title-color); margin-bottom: 8px; font-size: 0.96em;">
+                            "If your food is fully digested before you eat again, you won’t need medicine for pain."
+                        </p>
+                        <div style="background: rgba(0,0,0,0.18); border-radius: 8px; padding: 7px 10px; font-size: 0.88em;">
+                            💡 <strong>What are Life Processes?</strong> Living beings stay alive because of essential processes: <strong>Nutrition, Respiration, Circulation, Excretion, and Reproduction</strong>. Different animals eat differently (bees suck nectar, babies drink milk, pythons swallow prey whole, water animals filter tiny food), yet all turn food into energy!
+                        </div>
+                    </div>
+
+                    <!-- 1. HUMAN DIGESTIVE SYSTEM -->
+                    <h2>🍽️ 1. Journey of Food Inside Us (9.1.1)</h2>
+                    <div class="sum-card" style="text-align: justify;">
+                        <p style="margin-bottom: 8px;">Complex food (carbohydrates, proteins, fats) cannot be used directly — it must be broken down into simpler forms inside a long tube from <strong>Mouth to Anus</strong> called the <strong>Alimentary Canal</strong>:</p>
+                        <ul>
+                            <li><strong>1. Mouth Cavity:</strong> Teeth crush and chew food (<strong>mechanical digestion</strong>). <strong>Saliva</strong> moistens food AND contains a digestive juice that breaks <strong>starch into sugar</strong> — that’s why chewing chapati or rice for 30–60 s makes it taste sweet! <em>(Oral care: brush twice a day &amp; rinse after meals!)</em></li>
+                            <li><strong>2. Oesophagus (Food Pipe):</strong> Tongue pushes softened food into this flexible tube. Its walls gently contract and relax in a wave-like motion to push food down into the stomach.</li>
+                            <li><strong>3. Stomach:</strong> Walls churn food and mix 3 things: <strong>Digestive juice</strong> (breaks down proteins), <strong>Acid</strong> (helps digest proteins &amp; kills harmful germs!), and <strong>Mucus</strong> (protects the stomach lining from acid!). <em>Amazing True Story:</em> In 1822, a gunshot wound left a tiny permanent hole in <strong>Alexis St. Martin’s</strong> stomach, allowing <strong>Dr. William Beaumont</strong> to watch digestion live!</li>
+                            <li><strong>4. Small Intestine (~6 metres — LONGEST part!):</strong> Receives juices from 3 places:
+                                <ul>
+                                    <li><strong>Liver → Bile</strong> (mildly basic; neutralises stomach acid &amp; breaks fats into tiny droplets).</li>
+                                    <li><strong>Pancreas → Pancreatic juice</strong> (basic; breaks down carbs, proteins &amp; fats).</li>
+                                    <li><strong>Small Intestine wall → Intestinal juice</strong> (completes breaking nutrients into simplest forms!).</li>
+                                    <li><strong>Absorption:</strong> Inner wall has thousands of tiny <strong>finger-like folds</strong> (increasing surface area!) that pass nutrients into the blood! <em>(Note: <strong>Celiac disease</strong> is an allergy to <strong>gluten</strong> in wheat/barley/rye — gluten-free millets like jowar, bajra &amp; ragi help!)</em></li>
+                                </ul>
+                            </li>
+                            <li><strong>5. Large Intestine (~1.5 m — Shorter but WIDER!) → Rectum → Anus:</strong> Absorbs water and salts from waste to form semi-solid <strong>stool</strong>, stores it in the <strong>rectum</strong>, and pushes it out through the <strong>anus (egestion)</strong>. Fibre-rich foods, helpful gut bacteria, <strong>fermented foods</strong> (curd, buttermilk, kanji), and Ayurvedic spices (<em>Charaka Samhita</em>: ginger, black pepper, cumin) keep digestion happy!</li>
+                        </ul>
+
+                        <!-- VIRTUAL LAB 1: IODINE STARCH & SALIVA LAB (ACTIVITY 9.1 & Q2/Q9) -->
+                        <div class="sci-lab" data-sci-lab="iodine">
+                            <div class="sci-lab-head">
+                                <span class="sci-lab-badge">🧪 Interactive Lab • Activity 9.1 &amp; Q2</span>
+                                <strong style="font-size:.86em;">Action of Saliva on Starch (Iodine Test)</strong>
+                            </div>
+                            <div class="sci-lab-stage">
+                                <div class="sci-tubes-row">
+                                    <div class="sci-tube-card">
+                                        <strong>Tube A</strong><br><span style="font-size:.85em;opacity:.85;">Boiled Rice / Chapati</span>
+                                        <div class="sci-liquid" data-io-a></div>
+                                        <div style="font-weight:800;" data-io-lbl-a>Before Iodine: White/Pale</div>
+                                    </div>
+                                    <div class="sci-tube-card">
+                                        <strong>Tube B</strong><br><span style="font-size:.85em;opacity:.85;">Chewed Rice (with Saliva)</span>
+                                        <div class="sci-liquid" data-io-b></div>
+                                        <div style="font-weight:800;" data-io-lbl-b>Before Iodine: White/Pale</div>
+                                    </div>
+                                    <div class="sci-tube-card">
+                                        <strong>Tube C (Q2)</strong><br><span style="font-size:.85em;opacity:.85;">Boiled Mashed Potato</span>
+                                        <div class="sci-liquid" data-io-c></div>
+                                        <div style="font-weight:800;" data-io-lbl-c>Before Iodine: Pale</div>
+                                    </div>
+                                </div>
+                                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                                    <div style="display:flex;gap:6px;">
+                                        <button type="button" class="sci-lab-btn" data-lab-action="drop-iodine">💧 Add Iodine Drops</button>
+                                        <button type="button" class="sci-lab-btn is-secondary" data-lab-action="reset">↺ Reset</button>
+                                    </div>
+                                    <span style="font-size:.84em;font-weight:800;" data-io-note>Tap “Add Iodine Drops” to check where starch is still present!</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 2. DIGESTION IN COWS & BIRDS -->
+                    <h2>🐄 2. Digestion in Grass-Eaters &amp; Birds (9.1.2)</h2>
+                    <div class="sum-grid-2">
+                        <div class="sum-mini-box" style="border-color: #fbbf24;">
+                            <strong style="color: #fde047;">🐄 Ruminants (Cows, Buffaloes, Goats)</strong>
+                            <p style="font-size: 0.88em; margin-top: 4px; text-align: left;">They half-chew grass and swallow it into a chamber called the <strong>Rumen</strong>. Later, they bring the partly digested food back to the mouth to chew slowly — called <strong>rumination</strong>! A cow spends ~<strong>8 hours/day</strong> chewing!</p>
+                        </div>
+                        <div class="sum-mini-box" style="border-color: #38bdf8;">
+                            <strong style="color: #7dd3fc;">🐦 Birds (No Teeth — Use a Gizzard!)</strong>
+                            <p style="font-size: 0.88em; margin-top: 4px; text-align: left;">Birds have NO teeth! Their muscular stomach chamber called the <strong>gizzard</strong> squeezes and grinds food with the help of tiny stones (<strong>grit</strong>) that birds swallow!</p>
+                        </div>
+                    </div>
+
+                    <!-- 3. BREATHING & RESPIRATION IN HUMANS -->
+                    <h2>🫁 3. Breathing vs Respiration (9.2 &amp; 9.2.1)</h2>
+                    <div class="sum-card" style="text-align: justify;">
+                        <ul>
+                            <li><strong>Pathway of Air:</strong> <strong>Nostrils</strong> (tiny hair + mucus trap dust &amp; germs — always breathe via nose!) → <strong>Nasal passages</strong> → <strong>Windpipe</strong> → branches into <strong>Left &amp; Right Lungs</strong> (protected by <strong>Rib cage</strong>) → tiny balloon-like sacs called <strong>Alveoli</strong>!</li>
+                            <li><strong>How Gas Exchange Works:</strong> Alveoli have thin walls surrounded by blood capillaries. <strong>Oxygen</strong> enters blood (carried to the whole body by the <strong>Circulatory System</strong>: heart, blood &amp; blood vessels), and <strong>Carbon dioxide</strong> passes from blood into alveoli to be breathed out.</li>
+                            <li><strong>Breathing vs Respiration (Crucial Difference!):</strong>
+                                <ul>
+                                    <li><strong>Breathing (Physical process):</strong> Simply pulling air IN (<code>~21% O₂, 0.04% CO₂</code>) and pushing air OUT (<code>~16–17% O₂, 4–5% CO₂</code>).</li>
+                                    <li><strong>Respiration (Chemical process inside cells):</strong> Using oxygen to break down sugar (glucose) and release energy: <strong><code>Glucose + Oxygen → Carbon dioxide + Water + Energy</code></strong>!</li>
+                                </ul>
+                            </li>
+                            <li><strong>Healthy Lungs:</strong> Practising <strong>Pranayama</strong>, Ladakh’s <strong>Tummo</strong> breathing, or <strong>Box-breathing</strong> strengthens lungs; avoid <strong>smoking</strong> &amp; passive smoke (and viruses like <em>SARS-CoV-2</em> attack lungs!).</li>
+                        </ul>
+
+                        <!-- VIRTUAL LAB 2: BOTTLE LUNG & DIAPHRAGM MODEL (ACTIVITY 9.2) -->
+                        <div class="sci-lab" data-sci-lab="breathing">
+                            <div class="sci-lab-head">
+                                <span class="sci-lab-badge">🫁 Interactive Lab • Activity 9.2</span>
+                                <strong style="font-size:.86em;">Inhalation &amp; Exhalation Bottle Model</strong>
+                            </div>
+                            <div class="sci-lab-stage">
+                                <div class="sci-lung-box">
+                                    <div class="sci-balloons">
+                                        <div class="sci-balloon" data-balloon></div>
+                                        <div class="sci-balloon" data-balloon></div>
+                                    </div>
+                                    <div class="sci-diaphragm" data-diaphragm></div>
+                                </div>
+                                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                                    <div style="display:flex;gap:6px;">
+                                        <button type="button" class="sci-lab-btn" data-lab-action="inhale">⬇️ Pull Sheet Down (Inhale)</button>
+                                        <button type="button" class="sci-lab-btn is-secondary" data-lab-action="exhale">⬆️ Push Up (Exhale)</button>
+                                    </div>
+                                    <span style="font-size:.84em;font-weight:800;" data-breath-note>Balloons = Lungs | Rubber Sheet = Diaphragm</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- VIRTUAL LAB 3: LIME WATER CO2 LAB (ACTIVITY 9.3 & Q10) -->
+                        <div class="sci-lab" data-sci-lab="limewater">
+                            <div class="sci-lab-head">
+                                <span class="sci-lab-badge">💨 Interactive Lab • Activity 9.3 &amp; Q10</span>
+                                <strong style="font-size:.86em;">Inhaled vs Exhaled Air (Lime Water Test)</strong>
+                            </div>
+                            <div class="sci-lab-stage">
+                                <div class="sci-tubes-row">
+                                    <div class="sci-tube-card">
+                                        <strong>Tube A (Pichkari / Syringe)</strong><br><span style="font-size:.85em;opacity:.85;">Normal Air (~0.04% CO₂)</span>
+                                        <div class="sci-liquid" data-lw-a></div>
+                                        <div style="font-weight:800;" data-lw-lbl-a>Fresh Lime Water (Clear)</div>
+                                    </div>
+                                    <div class="sci-tube-card">
+                                        <strong>Tube B (Straw Breath)</strong><br><span style="font-size:.85em;opacity:.85;">Exhaled Air (~4–5% CO₂)</span>
+                                        <div class="sci-liquid" data-lw-b></div>
+                                        <div style="font-weight:800;" data-lw-lbl-b>Fresh Lime Water (Clear)</div>
+                                    </div>
+                                </div>
+                                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                                    <div style="display:flex;gap:6px;">
+                                        <button type="button" class="sci-lab-btn" data-lab-action="pump-air">💨 Pass Room Air (A)</button>
+                                        <button type="button" class="sci-lab-btn" data-lab-action="blow-air">😮‍💨 Blow Breath (B)</button>
+                                        <button type="button" class="sci-lab-btn is-secondary" data-lab-action="reset">↺ Reset</button>
+                                    </div>
+                                    <span style="font-size:.84em;font-weight:800;" data-lw-note>Test Tube A vs Tube B to compare CO₂!</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 4. BREATHING IN OTHER ANIMALS -->
+                    <h2>🐟 4. How Other Animals Breathe (9.2.2)</h2>
+                    <div class="sum-grid-2">
+                        <div class="sum-mini-box" style="border-color: #38bdf8;"><strong>🐘 Birds, Lions, Snakes, Cows:</strong> Breathe via <strong>Lungs</strong> (structures vary by habitat).</div>
+                        <div class="sum-mini-box" style="border-color: #22d3ee;"><strong>🐟 Fish &amp; Aquatic Animals:</strong> Use <strong>Gills</strong> (blood vessels absorb oxygen dissolved in water).</div>
+                        <div class="sum-mini-box" style="border-color: #4ade80;"><strong>🐸 Frogs (Amphibians):</strong> <strong>Tadpoles</strong> use <strong>Gills</strong>; adult frogs use <strong>Lungs</strong> on land &amp; <strong>Skin</strong> in water!</div>
+                        <div class="sum-mini-box" style="border-color: #fb923c;"><strong>🪱 Earthworms:</strong> Breathe directly through their <strong>moist skin</strong>!</div>
+                    </div>
+
+                    <!-- EXAM POWER CAPSULE -->
+                    <div style="background: linear-gradient(145deg, rgba(16, 185, 129, 0.14), rgba(6, 78, 59, 0.25)); border: 1.5px solid rgba(16, 185, 129, 0.45); border-radius: 14px; padding: 14px; margin-top: 18px;">
+                        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px;">
+                            <span style="background: #10b981; color: #052e16; font-weight: 900; font-size: 0.75em; padding: 3px 8px; border-radius: 6px; text-transform: uppercase; letter-spacing: 0.08em;">🎯 Exam Power Capsule</span>
+                            <span style="font-weight: 800; font-size: 0.95em; color: var(--title-color);">Quick Revision &amp; NCERT Answers</span>
+                        </div>
+                        <div class="sum-grid-2" style="gap: 8px; margin: 0; text-align: left;">
+                            <div style="background: rgba(0,0,0,0.2); padding: 8px 10px; border-radius: 8px; font-size: 0.88em;">📌 <strong>Alimentary Canal Order (Q1):</strong> Food → <strong>Mouth → Oesophagus (Food pipe) → Stomach → Small Intestine (~6m) → Large Intestine (~1.5m) → Rectum → Anus</strong>.</div>
+                            <div style="background: rgba(0,0,0,0.2); padding: 8px 10px; border-radius: 8px; font-size: 0.88em;">📌 <strong>Saliva &amp; Iodine (Q2 &amp; Q9):</strong> Unchewed chapati (A) &amp; boiled potato (C) turn <strong>Blue-Black</strong> (starch present). Chewed chapati (B) stays brown because saliva turned starch → sugar!</div>
+                            <div style="background: rgba(0,0,0,0.2); padding: 8px 10px; border-radius: 8px; font-size: 0.88em;">📌 <strong>Digestive Juices:</strong> <strong>Stomach</strong> = Acid + Mucus + Juice (proteins); <strong>Liver</strong> = Bile (fats + neutralises acid); <strong>Pancreas</strong> = Carbs, proteins &amp; fats.</div>
+                            <div style="background: rgba(0,0,0,0.2); padding: 8px 10px; border-radius: 8px; font-size: 0.88em;">📌 <strong>Match Breathing Parts (Q4):</strong> Nostrils → air enters; Nasal passages → hair/mucus trap dust; Windpipe → leads to lungs; Alveoli → gas exchange; Ribcage → protects lungs! Diaphragm helps inhale &amp; exhale (Q3).</div>
+                            <div style="background: rgba(0,0,0,0.2); padding: 8px 10px; border-radius: 8px; font-size: 0.88em;">📌 <strong>Breathing vs Respiration (Q5 &amp; Q6):</strong> Breathing is physical gas movement (we inhale <strong>air</strong> rich in ~21% O₂ — Tanu is right!); Respiration breaks glucose with O₂ inside cells to release energy.</div>
+                            <div style="background: rgba(0,0,0,0.2); padding: 8px 10px; border-radius: 8px; font-size: 0.88em;">📌 <strong>Sneezing, Running &amp; Lime Water (Q7–Q10):</strong> Sneezing clears dust; running needs more energy/O₂ so breathing speeds up; exhaled air turns lime water <strong>milky</strong> due to ~4–5% CO₂!</div>
+                        </div>
+                    </div>
+                ` }
         ];
         const ui = {
             nav: document.getElementById('nav-container'),
@@ -2706,7 +3096,9 @@
                 const kind = lab.dataset.sciLab;
                 const chip = e.target.closest('[data-lab-item]');
                 const act = e.target.closest('[data-lab-action]')?.dataset.labAction;
-                if (chip) {
+                if (chip && chip.closest('[data-sci-lab="pendulum"]') && chip.hasAttribute('data-mass-btn')) {
+                    chip.closest('.sci-lab-chips')?.querySelectorAll('[data-mass-btn]').forEach(b => b.classList.toggle('is-active', b === chip));
+                } else if (chip) {
                     lab.querySelectorAll('[data-lab-item]').forEach(b => b.classList.toggle('is-active', b === chip));
                 }
                 if (kind === 'hammer') {
@@ -2739,6 +3131,112 @@
                     sw.textContent = isOn ? '🔌 Turn Switch OFF' : '⚡ Turn Switch ON';
                     bulb.classList.toggle('is-on', isOn && d.good);
                     resEl.textContent = isOn ? d.msg : `Item: ${d.label} — Turn switch ON to test!`;
+                } else if (kind === 'ancientclock') {
+                    const mins = Number(lab.dataset.waterMins || 0);
+                    const next = act === 'reset' ? 0 : act === 'drip' ? Math.min(10, mins + 1) : mins;
+                    lab.dataset.waterMins = String(next);
+                    lab.querySelector('[data-water-mins]').textContent = next === 10 ? '10 min (Bottom Full!)' : `${next} min`;
+                    lab.querySelector('[data-water-bar]').style.width = `${next * 10}%`;
+                } else if (kind === 'pendulum') {
+                    const arm = lab.querySelector('[data-pendulum-arm]'), bob = lab.querySelector('[data-pendulum-bob]'), resEl = lab.querySelector('[data-pendulum-result]');
+                    if (chip) {
+                        const isMassChip = chip.hasAttribute('data-mass-btn');
+                        if (isMassChip) {
+                            lab.querySelectorAll('[data-mass-btn]').forEach(b => b.classList.toggle('is-active', b === chip));
+                            lab.dataset.bobMass = chip.dataset.mass;
+                        } else {
+                            lab.querySelectorAll('[data-lab-item]').forEach(b => b.classList.toggle('is-active', b === chip));
+                            lab.dataset.pendLen = chip.dataset.len;
+                        }
+                    }
+                    const len = Number(lab.dataset.pendLen || 100), mass = Number(lab.dataset.bobMass || 20);
+                    const period = len === 50 ? 1.4 : len === 150 ? 2.4 : 2.0;
+                    arm.style.height = (len === 50 ? 48 : len === 150 ? 96 : 74) + 'px';
+                    arm.style.setProperty('--swing-dur', `${period}s`);
+                    const scale = mass === 100 ? 'scale(1.22)' : mass === 50 ? 'scale(1.05)' : 'scale(0.86)';
+                    bob.style.transform = scale;
+                    if (act === 'swing') {
+                        arm.classList.toggle('is-swinging');
+                        resEl.textContent = arm.classList.contains('is-swinging')
+                            ? `⏱️ Swinging (${len} cm, ${mass}g): 1 oscillation = ${period.toFixed(1)} s — notice Mass doesn’t change Time Period!`
+                            : `⏹ Stopped (${len} cm, ${mass}g → Time Period = ${period.toFixed(1)} s)`;
+                    } else if (act === 'measure10') {
+                        arm.classList.add('is-swinging');
+                        resEl.textContent = `📊 ${len} cm, ${mass}g: 10 oscillations = ${(period * 10).toFixed(1)} s → Time Period = ${period.toFixed(1)} s!`;
+                    } else {
+                        resEl.textContent = `${len} cm, ${mass}g → Time Period = ${period.toFixed(1)} s (10 swings = ${(period * 10).toFixed(1)} s)`;
+                    }
+                } else if (kind === 'speedcalc') {
+                    const presets = {
+                        ex1: { d: 3600, t: 900, note: 'Ex 8.1: 3.6 km in 15 min' },
+                        ex2: { d: 150, t: 10, note: 'Q1: Car 150 m in 10 s' },
+                        q4: { d: 180000, t: 10800, note: 'Q4: Train 180 km in 3 h' },
+                        q5: { d: 180, t: 10, note: 'Q5: Fastest Horse 18 m/s' }
+                    };
+                    const p = presets[chip?.dataset.labItem];
+                    if (p) {
+                        const dEl = lab.querySelector('[data-spd-dist]'), tEl = lab.querySelector('[data-spd-time]');
+                        dEl.value = String(p.d); tEl.value = String(p.t);
+                        lab.querySelector('[data-spd-dlabel]').textContent = `${p.d} m`;
+                        lab.querySelector('[data-spd-tlabel]').textContent = `${p.t} s`;
+                        const ms = p.d / p.t, kmh = ms * 3.6;
+                        lab.querySelector('[data-spd-result]').textContent = `Speed = ${ms.toFixed(2)} m/s  |  ${kmh.toFixed(1)} km/h (${p.note})`;
+                    }
+                } else if (kind === 'motion') {
+                    const times = ['10:00 AM','10:10 AM','10:20 AM','10:30 AM','10:40 AM','10:50 AM','11:00 AM'];
+                    const xPos = [0,20,40,60,80,100,120], yPos = [0,20,35,50,75,95,120];
+                    const idx = Number(lab.dataset.trIdx || 0);
+                    const next = act === 'reset' ? 0 : act === 'step' ? (idx + 1) % times.length : idx;
+                    lab.dataset.trIdx = String(next);
+                    const xp = xPos[next], yp = yPos[next];
+                    const xStep = next === 0 ? 0 : xp - xPos[next - 1], yStep = next === 0 ? 0 : yp - yPos[next - 1];
+                    const xPct = Math.round((xp / 120) * 92) + 4, yPct = Math.round((yp / 120) * 92) + 4;
+                    lab.querySelector('[data-tr-clock]').textContent = times[next];
+                    lab.querySelector('[data-tr-x-info]').textContent = `${xp} km (Last 10m: +${xStep} km)`;
+                    lab.querySelector('[data-tr-y-info]').textContent = `${yp} km (Last 10m: +${yStep} km)`;
+                    lab.querySelector('[data-tr-x-fill]').style.width = `${Math.round((xp / 120) * 100)}%`;
+                    lab.querySelector('[data-tr-y-fill]').style.width = `${Math.round((yp / 120) * 100)}%`;
+                    lab.querySelector('[data-tr-x-icon]').style.left = `${xPct}%`;
+                    lab.querySelector('[data-tr-y-icon]').style.left = `${yPct}%`;
+                } else if (kind === 'iodine') {
+                    const aEl = lab.querySelector('[data-io-a]'), bEl = lab.querySelector('[data-io-b]'), cEl = lab.querySelector('[data-io-c]');
+                    const la = lab.querySelector('[data-io-lbl-a]'), lb = lab.querySelector('[data-io-lbl-b]'), lc = lab.querySelector('[data-io-lbl-c]'), note = lab.querySelector('[data-io-note]');
+                    if (act === 'reset') {
+                        [aEl, bEl, cEl].forEach(el => { el.style.background = 'rgba(241,245,249,.25)'; });
+                        la.textContent = 'Before Iodine: White/Pale'; lb.textContent = 'Before Iodine: White/Pale'; lc.textContent = 'Before Iodine: Pale';
+                        note.textContent = 'Tap “Add Iodine Drops” to check where starch is still present!';
+                    } else if (act === 'drop-iodine') {
+                        aEl.style.background = '#1e1b4b'; bEl.style.background = '#b45309'; cEl.style.background = '#1e1b4b';
+                        la.textContent = 'Blue-Black! (Starch Present)'; lb.textContent = 'Light Brown (Sugar! Starch gone)'; lc.textContent = 'Blue-Black! (Starch Present)';
+                        note.textContent = '✅ Saliva broke starch into sugar in Tube B, while Tubes A & C kept starch (Blue-Black)!';
+                    }
+                } else if (kind === 'breathing') {
+                    const balloons = lab.querySelectorAll('[data-balloon]'), diag = lab.querySelector('[data-diaphragm]'), note = lab.querySelector('[data-breath-note]');
+                    if (act === 'inhale') {
+                        balloons.forEach(b => b.classList.add('is-full'));
+                        diag.style.transform = 'translateY(8px)';
+                        note.textContent = '⬆️ INHALE: Diaphragm moves DOWN, chest space increases → Lungs fill with air!';
+                    } else if (act === 'exhale') {
+                        balloons.forEach(b => b.classList.remove('is-full'));
+                        diag.style.transform = 'translateY(-4px)';
+                        note.textContent = '⬇️ EXHALE: Diaphragm moves UP, space shrinks → Air forced OUT of lungs!';
+                    }
+                } else if (kind === 'limewater') {
+                    const aEl = lab.querySelector('[data-lw-a]'), bEl = lab.querySelector('[data-lw-b]');
+                    const la = lab.querySelector('[data-lw-lbl-a]'), lb = lab.querySelector('[data-lw-lbl-b]'), note = lab.querySelector('[data-lw-note]');
+                    if (act === 'reset') {
+                        aEl.style.background = 'rgba(241,245,249,.25)'; bEl.style.background = 'rgba(241,245,249,.25)';
+                        la.textContent = 'Fresh Lime Water (Clear)'; lb.textContent = 'Fresh Lime Water (Clear)';
+                        note.textContent = 'Test Tube A vs Tube B to compare CO₂!';
+                    } else if (act === 'pump-air') {
+                        aEl.style.background = 'rgba(224,242,254,.35)';
+                        la.textContent = 'Still Clear! (Low CO₂: ~0.04%)';
+                        note.textContent = '💨 Room air passed via pichkari has very little CO₂, so Tube A stays clear!';
+                    } else if (act === 'blow-air') {
+                        bEl.style.background = 'linear-gradient(180deg,#f8fafc,#cbd5e1)';
+                        lb.textContent = 'MILKY / Cloudy! (More CO₂)';
+                        note.textContent = '😮‍💨 Exhaled breath has 4–5% CO₂, turning Lime Water milky in Tube B!';
+                    }
                 } else if (kind === 'burn') {
                     const isMg = (lab.querySelector('[data-lab-item].is-active')?.dataset.labItem || 'magnesium') === 'magnesium';
                     const step = Number(lab.dataset.burnStep || 0);
@@ -2786,6 +3284,21 @@
                     lab.querySelector('[data-heat-note]').textContent = mins >= 3
                         ? '🔥 Metal spoon got hot (Good Conductor of Heat), Wooden spoon stayed cool (Poor Conductor)!'
                         : 'Move slider to 5 min to see how fast heat travels in metal vs wood!';
+                } else if (e.target.hasAttribute('data-sun-slider')) {
+                    const hr = Number(e.target.value);
+                    const label = hr === 12 ? '12:00 PM (Noon)' : hr < 12 ? `${hr}:00 AM` : `${hr - 12}:00 PM`;
+                    lab.querySelector('[data-sun-label]').textContent = label;
+                    const orb = lab.querySelector('[data-sun-orb]'), sh = lab.querySelector('[data-sun-shadow]');
+                    orb.style.left = `${Math.round(((18 - hr) / 12) * 84 + 6)}%`;
+                    const offset = hr - 12;
+                    sh.style.width = `${Math.max(8, Math.abs(offset) * 11)}px`;
+                    sh.style.transform = offset < 0 ? 'scaleX(-1)' : 'scaleX(1)';
+                } else if (e.target.hasAttribute('data-spd-dist') || e.target.hasAttribute('data-spd-time')) {
+                    const d = Number(lab.querySelector('[data-spd-dist]').value), t = Math.max(1, Number(lab.querySelector('[data-spd-time]').value));
+                    lab.querySelector('[data-spd-dlabel]').textContent = `${d} m`;
+                    lab.querySelector('[data-spd-tlabel]').textContent = `${t} s`;
+                    const ms = d / t, kmh = ms * 3.6;
+                    lab.querySelector('[data-spd-result]').textContent = `Speed = ${ms.toFixed(2)} m/s  |  ${kmh.toFixed(1)} km/h`;
                 } else if (e.target.hasAttribute('data-rust-slider')) {
                     const day = Number(e.target.value);
                     lab.querySelector('[data-rust-day]').textContent = `Day ${day}`;
