@@ -13539,7 +13539,7 @@ function renderMonths(year) {
                     ? `↑${Math.round(ranchiWeather.max)}° ↓${Math.round(ranchiWeather.min)}°`
                     : '';
                 const detailMetrics = buildWeatherDetailMetrics(ranchiWeather, info);
-                const flipItems = detailMetrics.map(m => m.flip);
+                const flipItems = detailMetrics.filter(m => m.key !== 'hilo').map(m => m.flip);
                 if (info.feeling) flipItems.splice(1, 0, `${info.feelingIcon || '🌡️'} ${info.feeling}`);
                 const firstFlip = flipItems[0] || `${info.icon} ${info.label}`;
                 const tempGroupHtml = `<span class="notice-w-tempcond"><b class="notice-temp-pill">${tempTxt}</b>${info.feelsText ? `<span class="notice-feels-pill"><span data-rtl-marquee><span data-rtl-track><span data-rtl-item>${escapeDockText(info.feelsText)}</span></span></span></span>` : ''}</span>`;
@@ -14301,17 +14301,85 @@ function renderMonths(year) {
                 syncAdaptiveDockLocation();
             }, { passive: true });
 
+            const syncFromSharedStorage = () => {
+                const prevLocKey = getLocationKey(themePrefs?.location);
+                themePrefs = loadThemePrefs();
+                const nextLocKey = getLocationKey(themePrefs.location);
+                try {
+                    const cached = JSON.parse(localStorage.getItem(weatherCacheKey) || 'null');
+                    if (cached && cached.locationKey === nextLocKey && (!ranchiWeather || ranchiWeather.locationKey !== nextLocKey || (cached.fetchedAt || 0) > (ranchiWeather.fetchedAt || 0))) {
+                        ranchiWeather = cached;
+                        lastWeatherFetchAt = cached.fetchedAt || 0;
+                    } else if (prevLocKey !== nextLocKey) {
+                        ranchiWeather = null;
+                        lastWeatherFetchAt = 0;
+                    }
+                } catch (_) {}
+                let targetIsNight = Boolean(nightToggle.checked);
+                try {
+                    const savedMode = localStorage.getItem(colorModeKey);
+                    if (savedMode === 'day') targetIsNight = false;
+                    else if (savedMode === 'night') targetIsNight = true;
+                } catch (_) {}
+                if (themePrefs.autoNightEnabled) {
+                    const schedWin = isNightBySchedule(themePrefs) ? 'night' : 'day';
+                    if (themePrefs.manualWindow && themePrefs.manualWindow === schedWin && (themePrefs.manualMode === 'day' || themePrefs.manualMode === 'night')) {
+                        targetIsNight = themePrefs.manualMode === 'night';
+                    } else {
+                        targetIsNight = schedWin === 'night';
+                    }
+                }
+                if (Boolean(nightToggle.checked) !== targetIsNight) {
+                    nightToggle.checked = targetIsNight;
+                    applyPageTheme(false, nightToggle, false);
+                }
+                syncThemeVisualAdjustments(!nightToggle.checked);
+                updateAllLiveClocks();
+                refreshWeatherDisplays();
+                const openMenu = document.getElementById('theme-switcher-menu');
+                if (openMenu) {
+                    const curB = normalizeBrightnessVal(themePrefs.brightness);
+                    const autoBtn = openMenu.querySelector('[data-tsm-auto-toggle]');
+                    if (autoBtn) {
+                        autoBtn.classList.toggle('is-on', themePrefs.autoNightEnabled);
+                        autoBtn.textContent = themePrefs.autoNightEnabled ? 'ON' : 'OFF';
+                    }
+                    const sIn = openMenu.querySelector('[data-tsm-night-start]');
+                    const eIn = openMenu.querySelector('[data-tsm-night-end]');
+                    if (sIn && sIn.value !== themePrefs.nightStart) sIn.value = themePrefs.nightStart;
+                    if (eIn && eIn.value !== themePrefs.nightEnd) eIn.value = themePrefs.nightEnd;
+                    const bRange = openMenu.querySelector('[data-tsm-brightness]');
+                    const bVal = openMenu.querySelector('[data-tsm-bval]');
+                    const bReset = openMenu.querySelector('[data-tsm-brightness-reset]');
+                    if (bRange) bRange.value = curB.toFixed(2);
+                    if (bVal) bVal.textContent = `${curB.toFixed(2)}%`;
+                    if (bReset) bReset.classList.toggle('is-default', Math.abs(curB - 100) < 0.005);
+                    openMenu.querySelectorAll('[data-tsm-timefmt]').forEach(btn => btn.classList.toggle('is-active', btn.dataset.tsmTimefmt === themePrefs.timeFormat));
+                    const grp = openMenu.querySelector('[data-tsm-filter-group]');
+                    if (grp) grp.innerHTML = renderFilterChips(themePrefs.colorFilter);
+                    updateMenuWeatherCard(openMenu);
+                }
+                if (prevLocKey !== nextLocKey) fetchRanchiWeather(true);
+            };
+            window.addEventListener('storage', event => {
+                if (!event || !event.key || event.key === prefsStorageKey || event.key === colorModeKey || event.key === weatherCacheKey) {
+                    syncFromSharedStorage();
+                }
+            });
+
             document.addEventListener('visibilitychange', () => {
                 const isHidden = Boolean(document.hidden);
                 themeRoot.classList.toggle('tracker-tab-hidden', isHidden);
                 window.syncDaySwitchBirds?.(!isHidden && themeRoot.classList.contains('day-theme-active'));
                 if (!isHidden) {
+                    syncFromSharedStorage();
                     evaluateAutoNightSchedule(false);
                     fetchRanchiWeather(false);
                     ensureLiveClockTicker();
                 }
             }, { passive: true });
             window.addEventListener('pageshow', () => {
+                syncFromSharedStorage();
                 evaluateAutoNightSchedule(false);
                 fetchRanchiWeather(false);
             }, { passive: true });
