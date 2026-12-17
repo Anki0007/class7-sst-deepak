@@ -122,6 +122,7 @@
             name: name.slice(0, 60),
             state: String(raw.state || '').trim().slice(0, 60),
             country: String(raw.country || '').trim().slice(0, 60),
+            postcode: String(raw.postcode || '').trim().slice(0, 20),
             lat: Math.round(lat * 10000) / 10000,
             lon: Math.round(lon * 10000) / 10000
         };
@@ -383,19 +384,26 @@ body.summary-notice-open #app-toast{z-index:1000005!important}
 .tlp-title svg{color:#38bdf8;flex:none}
 .tlp-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
 .tlp-subhead-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.tlp-subhead-actions{display:flex;align-items:center;gap:5px;flex:none}
+.tlp-gps-btn{flex:none;padding:2.5px 8px;border-radius:999px;border:1px solid rgba(56,189,248,0.45);background:rgba(14,165,233,0.14);color:#7dd3fc;font-size:9.5px;font-weight:900;letter-spacing:0.03em;cursor:pointer;touch-action:manipulation}
+.tlp-gps-btn.is-busy{opacity:0.65}
 .tlp-clear-btn{flex:none;padding:2.5px 8px;border-radius:999px;border:1px solid rgba(248,113,113,0.45);background:rgba(239,68,68,0.14);color:#fca5a5;font-size:9.5px;font-weight:900;letter-spacing:0.04em;text-transform:uppercase;cursor:pointer;touch-action:manipulation}
 .tlp-clear-btn[hidden]{display:none!important}
 .tlp-search-wrap{position:relative;display:flex;align-items:center}
 .tlp-search-wrap svg{position:absolute;left:11px;color:#94a3b8;pointer-events:none}
 .tlp-search{width:100%;padding:9px 12px 9px 32px;border-radius:12px;border:1px solid rgba(56,189,248,0.38);background:rgba(15,23,42,0.92);color:#f8fafc;font-size:13px;font-weight:750;outline:none;-webkit-user-select:text !important;user-select:text !important}
 .tlp-search::placeholder{color:#94a3b8;font-weight:650}
-.tlp-subhead{font-size:10px;font-weight:900;letter-spacing:0.06em;text-transform:uppercase;color:#94a3b8}
+.tlp-subhead{font-size:10px;font-weight:900;letter-spacing:0.06em;text-transform:uppercase;color:#94a3b8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tlp-sec-tag{font-size:9.5px;font-weight:900;letter-spacing:0.05em;text-transform:uppercase;color:#7dd3fc;padding:4px 2px 1px}
 .tlp-list{flex:1 1 auto;min-height:140px;max-height:360px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:6px;touch-action:pan-y}
 .tlp-item{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;border-radius:12px;border:1px solid rgba(148,163,184,0.2);background:rgba(15,23,42,0.78);color:#f1f5f9;text-align:left;cursor:pointer;touch-action:manipulation}
 .tlp-item.is-active{border-color:#38bdf8;background:rgba(8,145,178,0.26)}
-.tlp-item-main{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
-.tlp-item-city{font-size:13px;font-weight:900;color:#f8fafc;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tlp-item-region{font-size:10.5px;font-weight:750;color:#94a3b8;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tlp-item-main{min-width:0;flex:1;display:flex;flex-direction:column;gap:2.5px}
+.tlp-item-headrow{display:flex;align-items:center;gap:5px;min-width:0;flex-wrap:wrap}
+.tlp-item-city{font-size:13px;font-weight:900;color:#f8fafc;line-height:1.22}
+.tlp-pill-gps{font-size:9px;font-weight:900;letter-spacing:0.04em;text-transform:uppercase;padding:1.5px 6px;border-radius:999px;background:rgba(34,197,94,0.2);border:1px solid rgba(74,222,128,0.5);color:#86efac}
+.tlp-pill-meta{font-size:9px;font-weight:800;padding:1.5px 6px;border-radius:999px;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.34);color:#bae6fd}
+.tlp-item-region{font-size:10.5px;font-weight:750;color:#94a3b8;line-height:1.28;white-space:normal;word-break:break-word}
 .tlp-item-check{flex:none;color:#38bdf8}
 .tlp-empty{padding:16px 8px;text-align:center;font-size:12px;font-weight:750;color:#94a3b8}
 body.day-theme #theme-switcher-menu,body.day-theme #tracker-location-picker{background:rgba(15,23,42,0.5)}
@@ -413,7 +421,11 @@ body.day-theme #theme-switcher-menu .tsm-fmt-btn{color:#475569}
 body.day-theme #theme-switcher-menu .tsm-fmt-btn.is-active{background:#0284c7;color:#ffffff}
 body.day-theme #theme-switcher-menu .tsm-btn-reset,body.day-theme #theme-switcher-menu .tsm-b-reset,body.day-theme #tracker-location-picker .tsm-btn-reset{background:#fef3c7;border-color:#f59e0b;color:#92400e}
 body.day-theme #theme-switcher-menu .tsm-btn-close,body.day-theme #tracker-location-picker .tsm-btn-close{background:#fee2e2;border-color:#ef4444;color:#b91c1c}
+body.day-theme #tracker-location-picker .tlp-gps-btn{background:#e0f2fe;border-color:#0284c7;color:#0369a1}
 body.day-theme #tracker-location-picker .tlp-clear-btn{background:#fee2e2;border-color:#ef4444;color:#b91c1c}
+body.day-theme #tracker-location-picker .tlp-sec-tag{color:#0369a1}
+body.day-theme #tracker-location-picker .tlp-pill-gps{background:#dcfce7;border-color:#22c55e;color:#15803d}
+body.day-theme #tracker-location-picker .tlp-pill-meta{background:#e0f2fe;border-color:#7dd3fc;color:#0369a1}
 body.day-theme #theme-switcher-menu .tsm-section{background:#ffffff;border-color:#cbd5e1}
 body.day-theme #theme-switcher-menu .tsm-label{color:#0f172a}
 body.day-theme #theme-switcher-menu .tsm-label svg{color:#0284c7}
@@ -1548,10 +1560,10 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
         if (document.getElementById('tracker-location-picker')) return;
         try { window.getSelection?.()?.removeAllRanges?.(); } catch {}
         document.body.insertAdjacentHTML('beforeend', `
-            <div id="tracker-location-picker" role="dialog" aria-modal="true" data-ui-overlay="true" aria-label="Select Locality, City, State or Country">
+            <div id="tracker-location-picker" role="dialog" aria-modal="true" data-ui-overlay="true" aria-label="Search Your Location">
                 <section class="tlp-card">
                     <header class="tlp-head">
-                        <div class="tlp-title">${SVG.pin}<span>Select Locality / City / Country</span></div>
+                        <div class="tlp-title">${SVG.pin}<span>Search Your Location</span></div>
                         <div class="tlp-actions">
                             <button type="button" data-tlp-reset class="tsm-btn-reset" title="Reset to default location" aria-label="Reset to default location">Reset</button>
                             <button type="button" data-tlp-close class="tsm-btn-close" aria-label="Close">×</button>
@@ -1559,11 +1571,14 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
                     </header>
                     <div class="tlp-search-wrap">
                         ${SVG.search}
-                        <input id="tlp-search-input" class="tlp-search" type="search" placeholder="Type any locality, city, state or country…" autocomplete="off" autocorrect="off" spellcheck="false">
+                        <input id="tlp-search-input" class="tlp-search" type="search" placeholder="Type any Locality / City / State / country" autocomplete="off" autocorrect="off" spellcheck="false">
                     </div>
                     <div class="tlp-subhead-row">
                         <div class="tlp-subhead" data-tlp-subhead>Current &amp; Recent Locations</div>
-                        <button type="button" data-tlp-clear-recent class="tlp-clear-btn" aria-label="Clear saved recent locations" hidden>Clear</button>
+                        <div class="tlp-subhead-actions">
+                            <button type="button" data-tlp-gps class="tlp-gps-btn" title="Suggest nearby localities from GPS" aria-label="Suggest nearby localities from GPS">↻ GPS</button>
+                            <button type="button" data-tlp-clear-recent class="tlp-clear-btn" aria-label="Clear saved recent locations" hidden>Clear</button>
+                        </div>
                     </div>
                     <div class="tlp-list" data-tlp-list></div>
                 </section>
@@ -1573,7 +1588,11 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
         const input = picker.querySelector('#tlp-search-input');
         const listEl = picker.querySelector('[data-tlp-list]');
         const subEl = picker.querySelector('[data-tlp-subhead]');
+        const gpsBtn = picker.querySelector('[data-tlp-gps]');
         const clearRecentBtn = picker.querySelector('[data-tlp-clear-recent]');
+        const geo = window.SharedLocationGeo;
+        let nearbyItems = geo?.readCachedNearby?.()?.items || [];
+
         const syncClearBtn = () => {
             if (!clearRecentBtn) return;
             const qLen = (input?.value || '').trim().length;
@@ -1596,9 +1615,28 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
         let searchTimer = 0;
         let activeCtrl = null;
 
-        const renderRows = items => {
+        const formatLocRegion = item => geo?.formatItemRegion
+            ? geo.formatItemRegion(item)
+            : [item.state, item.country].filter(Boolean).join(', ');
+
+        const getMergedDefaultRows = () => {
+            const recents = readRecentLocations(themePrefs.location);
+            if (!nearbyItems.length) return { items: recents, nearbyCount: 0 };
+            const rows = [...nearbyItems];
+            recents.forEach(r => {
+                const rKey = getLocationKey(r);
+                const rName = String(r.name || '').toLowerCase();
+                if (!rows.some(n => getLocationKey(n) === rKey && String(n.name || '').toLowerCase() === rName)) {
+                    rows.push(r);
+                }
+            });
+            return { items: rows, nearbyCount: nearbyItems.length };
+        };
+
+        const renderRows = (items, nearbyCount = 0) => {
             currentItems = items;
             const activeKey = getLocationKey(themePrefs.location);
+            const activeName = String(themePrefs.location?.name || '').toLowerCase();
             syncClearBtn();
             if (!items.length) {
                 listEl.innerHTML = `<div class="tlp-empty">${navigator.onLine ? 'No matching locality, city, state or country found.' : 'Offline · Reconnect to search worldwide locations.'}</div>`;
@@ -1606,36 +1644,76 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
                 window.SharedJumpTop?.schedule?.();
                 return;
             }
-            listEl.innerHTML = items.map((item, idx) => {
-                const isCur = getLocationKey(item) === activeKey;
-                const region = [item.state, item.country].filter(Boolean).join(', ');
-                return `<button type="button" class="tlp-item${isCur ? ' is-active' : ''}" data-tlp-idx="${idx}"><div class="tlp-item-main"><span class="tlp-item-city">${esc(item.name)}</span>${region ? `<span class="tlp-item-region">${esc(region)}</span>` : ''}</div>${isCur ? `<span class="tlp-item-check" aria-hidden="true">${SVG.check}</span>` : ''}</button>`;
-            }).join('');
+            const html = [];
+            items.forEach((item, idx) => {
+                if (nearbyCount > 0 && idx === 0) html.push('<div class="tlp-sec-tag">Nearby Your Location</div>');
+                if (nearbyCount > 0 && idx === nearbyCount) html.push('<div class="tlp-sec-tag">Saved &amp; Recent Locations</div>');
+                const isCur = getLocationKey(item) === activeKey && String(item.name || '').toLowerCase() === activeName;
+                const region = formatLocRegion(item);
+                const badges = [];
+                if (item.isCurrentGps) badges.push('<span class="tlp-pill-gps">You</span>');
+                if (typeof item.distKm === 'number' && Number.isFinite(item.distKm)) {
+                    badges.push(`<span class="tlp-pill-meta">${item.distKm < 0.2 ? 'Here' : `${item.distKm.toFixed(1)} km`}</span>`);
+                }
+                html.push(`<button type="button" class="tlp-item${isCur ? ' is-active' : ''}" data-tlp-idx="${idx}"><div class="tlp-item-main"><div class="tlp-item-headrow"><span class="tlp-item-city">${esc(item.name)}</span>${badges.join('')}</div>${region ? `<span class="tlp-item-region">${esc(region)}</span>` : ''}</div>${isCur ? `<span class="tlp-item-check" aria-hidden="true">${SVG.check}</span>` : ''}</button>`);
+            });
+            listEl.innerHTML = html.join('');
             picker._jumpTopRecord?.update?.();
             window.SharedJumpTop?.schedule?.();
         };
 
-        renderRows(readRecentLocations(themePrefs.location));
+        const renderDefaultView = () => {
+            const merged = getMergedDefaultRows();
+            renderRows(merged.items, merged.nearbyCount);
+        };
+
+        const triggerNearbyDetect = (force = false) => {
+            if (!geo?.detectNearby) return;
+            if (gpsBtn) gpsBtn.classList.add('is-busy');
+            if (subEl && (force || !nearbyItems.length) && !(input?.value || '').trim()) {
+                subEl.textContent = 'Detecting nearby localities…';
+            }
+            geo.detectNearby({ force, allowPrompt: true }).then(res => {
+                if (gpsBtn) gpsBtn.classList.remove('is-busy');
+                if (!picker.isConnected) return;
+                if (res && res.status === 'ok' && Array.isArray(res.items) && res.items.length) {
+                    nearbyItems = res.items;
+                    if ((input?.value || '').trim().length < 2) {
+                        if (subEl) subEl.textContent = 'Nearby & Recent Locations · Select One';
+                        renderDefaultView();
+                    }
+                } else if ((input?.value || '').trim().length < 2 && subEl) {
+                    subEl.textContent = res?.status === 'denied'
+                        ? 'Location Blocked · Type to Search Anywhere'
+                        : 'Current & Recent Locations · Type to Search Anywhere';
+                }
+            });
+        };
+
+        renderDefaultView();
+        if (subEl) subEl.textContent = nearbyItems.length ? 'Nearby & Recent Locations · Select One' : 'Current & Recent Locations · Type to Search Anywhere';
+        triggerNearbyDetect(false);
 
         const runSearch = query => {
             const q = String(query || '').trim();
             const ql = q.toLowerCase();
-            const recentList = readRecentLocations(themePrefs.location);
+            const pool = getMergedDefaultRows().items;
             const localMatches = q
-                ? recentList.filter(it => `${it.name} ${it.state} ${it.country}`.toLowerCase().includes(ql))
-                : recentList;
+                ? pool.filter(it => `${it.name} ${it.state} ${it.country} ${it.postcode || ''}`.toLowerCase().includes(ql))
+                : pool;
             if (q.length < 2) {
-                if (subEl) subEl.textContent = q ? 'Matching Recent Locations' : 'Current & Recent Locations · Type to Search Anywhere';
-                renderRows(localMatches);
+                if (subEl) subEl.textContent = q ? 'Matching Local & Recent' : (nearbyItems.length ? 'Nearby & Recent Locations · Select One' : 'Current & Recent Locations · Type to Search Anywhere');
+                if (q) renderRows(localMatches, 0);
+                else renderDefaultView();
                 return;
             }
             if (!navigator.onLine) {
                 if (subEl) subEl.textContent = 'Offline · Saved Locations Only';
-                renderRows(localMatches);
+                renderRows(localMatches, 0);
                 return;
             }
             if (subEl) subEl.textContent = `Searching "${q}"…`;
-            if (localMatches.length) renderRows(localMatches);
+            if (localMatches.length) renderRows(localMatches, 0);
             if (activeCtrl) activeCtrl.abort();
             activeCtrl = typeof AbortController === 'function' ? new AbortController() : null;
             const timeoutId = activeCtrl ? setTimeout(() => activeCtrl.abort(), 5500) : 0;
@@ -1673,6 +1751,7 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
                             name: rawName,
                             state: stateJoin,
                             country: p.country || '',
+                            postcode: p.postcode || '',
                             lat: Number(coords[1]),
                             lon: Number(coords[0])
                         });
@@ -1681,17 +1760,18 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
                         name: raw.name,
                         state: raw.admin1 || raw.state || '',
                         country: raw.country || '',
+                        postcode: Array.isArray(raw.postcodes) && raw.postcodes[0] ? String(raw.postcodes[0]) : '',
                         lat: raw.latitude ?? raw.lat,
                         lon: raw.longitude ?? raw.lon
                     }));
                     localMatches.forEach(pushLoc);
                     if (subEl) subEl.textContent = merged.length ? `Live Results for "${q}"` : 'No Locations Found';
-                    renderRows(merged);
+                    renderRows(merged, 0);
                 })
                 .catch(() => {
                     if (!picker.isConnected || input.value.trim() !== q) return;
                     if (subEl) subEl.textContent = localMatches.length ? 'Recent Locations' : 'Search Unavailable Offline';
-                    renderRows(localMatches);
+                    renderRows(localMatches, 0);
                 })
                 .finally(() => { if (timeoutId) clearTimeout(timeoutId); });
         };
@@ -1707,14 +1787,23 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
                 closeLocationPicker();
                 return;
             }
+            if (event.target.closest('[data-tlp-gps]')) {
+                if (activeCtrl) activeCtrl.abort();
+                if (searchTimer) clearTimeout(searchTimer);
+                if (input) input.value = '';
+                listEl.scrollTop = 0;
+                triggerNearbyDetect(true);
+                return;
+            }
             if (event.target.closest('[data-tlp-reset]')) {
                 if (activeCtrl) activeCtrl.abort();
                 if (searchTimer) clearTimeout(searchTimer);
                 if (input) input.value = '';
                 listEl.scrollTop = 0;
+                geo?.setLocMode?.('reset');
                 applySelectedLocation({ ...DEFAULT_LOCATION }, { skipRemember: true, keepOpen: true });
                 if (subEl) subEl.textContent = 'Default Location Active · Type to Search Anywhere';
-                renderRows(readRecentLocations(themePrefs.location));
+                renderDefaultView();
                 return;
             }
             if (event.target.closest('[data-tlp-clear-recent]')) {
@@ -1723,14 +1812,17 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
                 if (searchTimer) clearTimeout(searchTimer);
                 if (input) input.value = '';
                 listEl.scrollTop = 0;
-                if (subEl) subEl.textContent = 'Current & Recent Locations · Type to Search Anywhere';
-                renderRows(readRecentLocations(themePrefs.location));
+                if (subEl) subEl.textContent = nearbyItems.length ? 'Nearby & Recent Locations · Select One' : 'Current & Recent Locations · Type to Search Anywhere';
+                renderDefaultView();
                 return;
             }
             const itemBtn = event.target.closest('[data-tlp-idx]');
             if (itemBtn) {
                 const item = currentItems[Number(itemBtn.dataset.tlpIdx)];
-                if (item) applySelectedLocation(item);
+                if (item) {
+                    geo?.setLocMode?.(item.isGps ? 'gps' : 'manual');
+                    applySelectedLocation(item);
+                }
             }
         });
     };
@@ -2018,6 +2110,7 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
             }
             if (event.target.closest('[data-tsm-reset]')) {
                 const prevLocKey = getLocationKey(themePrefs.location);
+                window.SharedLocationGeo?.setLocMode?.('reset');
                 themePrefs = { ...DEFAULT_PREFS, location: { ...DEFAULT_LOCATION } };
                 savePrefs();
                 if (prevLocKey !== getLocationKey(DEFAULT_LOCATION)) {
@@ -2199,10 +2292,21 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
 
         updateBottomDockFlip(false);
         ensureClockTimers();
+        const runBootGeo = () => {
+            window.SharedLocationGeo?.checkGrantedOnBoot?.(themePrefs.location, DEFAULT_LOCATION, gpsLoc => {
+                applySelectedLocation(gpsLoc, { skipRemember: false, keepOpen: true });
+            });
+        };
         if (typeof window.requestIdleCallback === 'function') {
-            window.requestIdleCallback(() => fetchWeather(false), { timeout: 220 });
+            window.requestIdleCallback(() => {
+                fetchWeather(false);
+                runBootGeo();
+            }, { timeout: 220 });
         } else {
-            setTimeout(() => fetchWeather(false), 60);
+            setTimeout(() => {
+                fetchWeather(false);
+                runBootGeo();
+            }, 60);
         }
 
         setInterval(() => {
