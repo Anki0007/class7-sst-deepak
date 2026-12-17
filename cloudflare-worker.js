@@ -466,6 +466,71 @@ export default {
         return out;
       }
 
+      const proxyActionUrl = new URL(request.url);
+      if (proxyActionUrl.searchParams.get("action") === "proxy_img") {
+        if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, cors);
+        const rawTarget = (proxyActionUrl.searchParams.get("url") || "").trim();
+        if (!rawTarget || rawTarget.length > 2048) return json({ error: "Invalid image URL" }, 400, cors);
+
+        const isAllowedPublicHost = (host) => {
+          const h = String(host || "").toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+          if (!h || h.includes(":") || h === "localhost") return false;
+          if (h.endsWith(".local") || h.endsWith(".internal") || h.endsWith(".localhost") || h.endsWith(".arpa")) return false;
+          // Require a standard public domain TLD (blocks raw/hex/octal/integer IPs)
+          return /(\.[a-z]{2,}|\.xn--[a-z0-9]+)$/i.test(h);
+        };
+
+        let curUrl;
+        try {
+          curUrl = new URL(rawTarget);
+        } catch {
+          return json({ error: "Malformed image URL" }, 400, cors);
+        }
+        if (curUrl.protocol !== "https:" || curUrl.username || curUrl.password || !isAllowedPublicHost(curUrl.hostname)) {
+          return json({ error: "Blocked image origin" }, 403, cors);
+        }
+
+        let upstream = null;
+        for (let hop = 0; hop <= 3; hop++) {
+          upstream = await fetch(curUrl.toString(), {
+            method: "GET",
+            redirect: "manual",
+            headers: { "User-Agent": "Mozilla/5.0" }
+          });
+          if (upstream.status >= 300 && upstream.status < 400) {
+            const loc = upstream.headers.get("location");
+            if (!loc || hop === 3) return json({ error: "Too many redirects" }, 502, cors);
+            try {
+              curUrl = new URL(loc, curUrl);
+            } catch {
+              return json({ error: "Invalid redirect URL" }, 400, cors);
+            }
+            if (curUrl.protocol !== "https:" || curUrl.username || curUrl.password || !isAllowedPublicHost(curUrl.hostname)) {
+              return json({ error: "Blocked redirect target" }, 403, cors);
+            }
+            continue;
+          }
+          break;
+        }
+        if (!upstream || !upstream.ok) return json({ error: "Upstream image error" }, upstream ? upstream.status : 502, cors);
+
+        const ct = (upstream.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+        if (!/^image\/(?!svg\+xml$)[a-z0-9.+-]+$/i.test(ct)) {
+          return json({ error: "Unsupported content type" }, 415, cors);
+        }
+        const cl = parseInt(upstream.headers.get("content-length") || "0", 10);
+        if (cl > 8 * 1024 * 1024) {
+          return json({ error: "Image too large" }, 413, cors);
+        }
+
+        const headers = new Headers(cors);
+        headers.set("Content-Type", ct);
+        headers.set("Cache-Control", "public, max-age=86400");
+        headers.set("X-Content-Type-Options", "nosniff");
+        if (cl > 0) headers.set("Content-Length", String(cl));
+        return new Response(upstream.body, { status: 200, headers });
+      }
+
       return json({ error: "Unknown action" }, 404, cors);
     } catch (error) {
       if (action === "download" || (!action && url.searchParams.has("id"))) return downloadFailurePage({ code: "DOWNLOAD_FAILED" }, 500, cors, env.ALLOWED_ORIGIN, url.searchParams.get("attempt") || "");

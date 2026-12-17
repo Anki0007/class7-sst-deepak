@@ -7758,7 +7758,9 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                                 <div class="slide-wrapper absolute inset-0 overflow-hidden transition-opacity duration-300 ease-in-out ${activeClass}" data-duration="${duration}" ${ytAttrs}>
                                     <div class="slide-blur" ${blurStyle}></div>
                                     <div class="hw-slide-loader absolute inset-0 z-20 flex items-center justify-center bg-[#050508]/75 pointer-events-none"><span class="w-7 h-7 rounded-full border-2 border-cyan-400/25 border-t-cyan-300 animate-spin"></span></div>
-                                    <img ${imageSourceAttr} data-gif="${item.isGif ? 'true' : 'false'}" alt="${safeTitle || (item.videoId ? 'YouTube video thumbnail' : 'Homework image')}" loading="${idx === 0 ? 'eager' : 'lazy'}" decoding="async" onload="this.classList.remove('opacity-0');const ld=this.previousElementSibling;if(ld)ld.style.display='none';const bl=this.parentElement?.querySelector('.slide-blur');if(bl&&this.src)bl.style.backgroundImage='url('+JSON.stringify(this.src)+')'" onerror="const ld=this.previousElementSibling;if(ld)ld.style.display='none'" class="slide-fg-img opacity-0 transition-opacity duration-200">
+                                    <div class="slide-fg-crop">
+                                        <img ${imageSourceAttr} data-gif="${item.isGif ? 'true' : 'false'}" alt="${safeTitle || (item.videoId ? 'YouTube video thumbnail' : 'Homework image')}" loading="${idx === 0 ? 'eager' : 'lazy'}" decoding="async" onload="if(window.onHwSlideImgLoad){window.onHwSlideImgLoad(this);}else{this.classList.remove('opacity-0');const wr=this.closest('.slide-wrapper');const ld=wr&&wr.querySelector('.hw-slide-loader');if(ld)ld.style.display='none';const bl=wr&&wr.querySelector('.slide-blur');if(bl&&this.src)bl.style.backgroundImage='url('+JSON.stringify(this.src)+')';}" onerror="if(window.onHwSlideImgError){window.onHwSlideImgError(this);}else{const wr=this.closest('.slide-wrapper');const ld=wr&&wr.querySelector('.hw-slide-loader');if(ld)ld.style.display='none';}" class="slide-fg-img opacity-0 transition-opacity duration-200">
+                                    </div>
                                     ${titleHtml}${playHtml}
                                 </div>`;
                             });
@@ -7784,8 +7786,12 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                                             img.src = img.dataset.slideSrc;
                                         }
                                         if (img.complete && img.naturalWidth > 0) {
-                                            img.classList.remove('opacity-0');
-                                            if (ld) ld.style.display = 'none';
+                                            if (window.onHwSlideImgLoad) {
+                                                window.onHwSlideImgLoad(img);
+                                            } else {
+                                                img.classList.remove('opacity-0');
+                                                if (ld) ld.style.display = 'none';
+                                            }
                                         } else if (ld) {
                                             ld.style.display = 'flex';
                                         }
@@ -8046,13 +8052,19 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                                 if (countEl) countEl.textContent = `${cur + 1}/${items.length}`;
                                 if (titleEl) titleEl.textContent = item.title || '';
                                 imgEl.classList.add('opacity-0');
+                                imgEl.style.clipPath = '';
+                                imgEl.style.webkitClipPath = '';
                                 loaderEl.style.display = 'flex';
-                                imgEl.onload = () => { imgEl.classList.remove('opacity-0'); loaderEl.style.display = 'none'; };
+                                const applyFvCrop = () => {
+                                    imgEl.classList.remove('opacity-0');
+                                    loaderEl.style.display = 'none';
+                                    if (window.hwLetterboxCrop) window.hwLetterboxCrop.applyFullview(imgEl);
+                                };
+                                imgEl.onload = applyFvCrop;
                                 imgEl.onerror = () => { loaderEl.style.display = 'none'; };
                                 imgEl.src = item.src;
                                 if (imgEl.complete && imgEl.naturalWidth > 0) {
-                                    imgEl.classList.remove('opacity-0');
-                                    loaderEl.style.display = 'none';
+                                    applyFvCrop();
                                 }
                             };
 
@@ -8289,6 +8301,486 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
             // PHASE 3: GLOBAL CLOUD SYNC ENGINE (KV DB)
             // ==========================================
             window.WORKER_URL = "https://ankits-cloud.minaserver8457.workers.dev/";
+            window.hwLetterboxCrop = (() => {
+                const CACHE_KEY = 'hw_letterbox_crop_cache_v1';
+                const MAX_CACHE = 100;
+                const SAMPLE_W = 48;
+                let memCache = null;
+                let sharedCanvas = null;
+                let sharedCtx = null;
+                const pending = new Map();
+                let proxyBroken = false;
+                let resizeBound = false;
+
+                function normUrl(src) {
+                    if (!src) return '';
+                    const s = String(src).trim();
+                    const hash = s.indexOf('#');
+                    return hash >= 0 ? s.slice(0, hash) : s;
+                }
+
+                function loadStore() {
+                    if (memCache) return memCache;
+                    memCache = {};
+                    try {
+                        const raw = localStorage.getItem(CACHE_KEY);
+                        if (raw) {
+                            const parsed = JSON.parse(raw);
+                            if (parsed && typeof parsed === 'object') memCache = parsed;
+                        }
+                    } catch (_) {}
+                    return memCache;
+                }
+
+                function saveStore(key, t, b) {
+                    const store = loadStore();
+                    const keys = Object.keys(store);
+                    if (keys.length >= MAX_CACHE && !Object.prototype.hasOwnProperty.call(store, key)) {
+                        for (let i = 0; i <= keys.length - MAX_CACHE; i++) {
+                            delete store[keys[i]];
+                        }
+                    }
+                    store[key] = [Math.round(t * 10000) / 10000, Math.round(b * 10000) / 10000];
+                    try {
+                        localStorage.setItem(CACHE_KEY, JSON.stringify(store));
+                    } catch (_) {}
+                }
+
+                function getCached(src) {
+                    const key = normUrl(src);
+                    if (!key) return null;
+                    const entry = loadStore()[key];
+                    if (!Array.isArray(entry) || entry.length < 2) return null;
+                    return { t: Number(entry[0]) || 0, b: Number(entry[1]) || 0 };
+                }
+
+                function shouldSkipImg(img) {
+                    if (!img) return true;
+                    const src = normUrl(img.currentSrc || img.src);
+                    if (!src) return true;
+                    if (img.dataset && img.dataset.gif === 'true') return true;
+                    if (/\.gif($|\?)/i.test(src) || /\.svg($|\?)/i.test(src) || /^data:image\/svg/i.test(src)) return true;
+                    if (img.naturalWidth < 80 || img.naturalHeight < 60) return true;
+                    return false;
+                }
+
+                function getCtx(nw, nh) {
+                    const h = Math.max(96, Math.min(160, Math.round((112 * nh) / Math.max(1, nw))));
+                    if (!sharedCanvas) {
+                        sharedCanvas = document.createElement('canvas');
+                        sharedCtx = sharedCanvas.getContext('2d', { willReadFrequently: true }) || sharedCanvas.getContext('2d');
+                    }
+                    if (!sharedCtx) return null;
+                    if (sharedCanvas.width !== SAMPLE_W || sharedCanvas.height !== h) {
+                        sharedCanvas.width = SAMPLE_W;
+                        sharedCanvas.height = h;
+                    }
+                    return { ctx: sharedCtx, w: SAMPLE_W, h: h };
+                }
+
+                function analyzePixels(img) {
+                    const nw = img.naturalWidth || img.width || 0;
+                    const nh = img.naturalHeight || img.height || 0;
+                    if (nw < 80 || nh < 60) return { t: 0, b: 0 };
+                    const target = getCtx(nw, nh);
+                    if (!target) return { t: 0, b: 0 };
+                    const ctx = target.ctx;
+                    const w = target.w;
+                    const h = target.h;
+                    ctx.clearRect(0, 0, w, h);
+                    ctx.drawImage(img, 0, 0, w, h);
+                    const data = ctx.getImageData(0, 0, w, h).data;
+
+                    const x0 = 2;
+                    const x1 = w - 2;
+                    const cols = x1 - x0;
+                    const mR = new Float32Array(h);
+                    const mG = new Float32Array(h);
+                    const mB = new Float32Array(h);
+                    const avgDev = new Float32Array(h);
+                    const inlier = new Float32Array(h);
+                    const alphaOk = new Uint8Array(h);
+
+                    for (let y = 0; y < h; y++) {
+                        let sR = 0, sG = 0, sB = 0, opq = 0;
+                        const rowOff = y * w * 4;
+                        for (let x = x0; x < x1; x++) {
+                            const idx = rowOff + x * 4;
+                            sR += data[idx];
+                            sG += data[idx + 1];
+                            sB += data[idx + 2];
+                            if (data[idx + 3] >= 235) opq++;
+                        }
+                        alphaOk[y] = opq >= cols * 0.85 ? 1 : 0;
+                        const rMean = sR / cols;
+                        const gMean = sG / cols;
+                        const bMean = sB / cols;
+                        mR[y] = rMean;
+                        mG[y] = gMean;
+                        mB[y] = bMean;
+
+                        let devSum = 0;
+                        let inCnt = 0;
+                        for (let x = x0; x < x1; x++) {
+                            const idx = rowOff + x * 4;
+                            const dR = Math.abs(data[idx] - rMean);
+                            const dG = Math.abs(data[idx + 1] - gMean);
+                            const dB = Math.abs(data[idx + 2] - bMean);
+                            devSum += (dR + dG + dB) / 3;
+                            if (Math.max(dR, dG, dB) <= 16) inCnt++;
+                        }
+                        avgDev[y] = devSum / cols;
+                        inlier[y] = inCnt / cols;
+                    }
+
+                    function scanSide(fromTop) {
+                        const anchorY = fromTop ? 1 : h - 2;
+                        const edgeY = fromTop ? 0 : h - 1;
+                        if (!alphaOk[anchorY] || !alphaOk[edgeY]) return 0;
+                        const aR = mR[anchorY], aG = mG[anchorY], aB = mB[anchorY];
+                        const edgeDiff = Math.max(Math.abs(mR[edgeY] - aR), Math.abs(mG[edgeY] - aG), Math.abs(mB[edgeY] - aB));
+                        if (avgDev[anchorY] > 6.5 || inlier[anchorY] < 0.86 || edgeDiff > 16) return 0;
+
+                        const maxRows = Math.floor(h * 0.34);
+                        let run = 0;
+                        for (let i = 0; i < maxRows; i++) {
+                            const y = fromTop ? i : h - 1 - i;
+                            if (!alphaOk[y] || avgDev[y] > 6.5 || inlier[y] < 0.86) break;
+                            const dAnchor = Math.max(Math.abs(mR[y] - aR), Math.abs(mG[y] - aG), Math.abs(mB[y] - aB));
+                            if (dAnchor > 11) break;
+                            run++;
+                        }
+                        const frac = run / h;
+                        if (frac < 0.035 || frac > 0.34) return 0;
+                        return run;
+                    }
+
+                    let topRows = scanSide(true);
+                    let botRows = scanSide(false);
+                    if (topRows === 0 && botRows === 0) return { t: 0, b: 0 };
+
+                    function verifySeam(rows, fromTop) {
+                        if (rows <= 0) return false;
+                        const anchorY = fromTop ? 1 : h - 2;
+                        const aR = mR[anchorY], aG = mG[anchorY], aB = mB[anchorY];
+                        const isNearWhite = Math.min(aR, aG, aB) >= 215;
+
+                        let bestJump = 0;
+                        for (let step = 0; step < 2; step++) {
+                            const y = fromTop ? rows + step : h - 1 - rows - step;
+                            if (y < 0 || y >= h) continue;
+                            const rowOff = y * w * 4;
+                            let jumped = 0;
+                            for (let x = x0; x < x1; x++) {
+                                const idx = rowOff + x * 4;
+                                const d = Math.max(Math.abs(data[idx] - aR), Math.abs(data[idx + 1] - aG), Math.abs(data[idx + 2] - aB));
+                                if (d >= 15) jumped++;
+                            }
+                            const frac = jumped / cols;
+                            if (frac > bestJump) bestJump = frac;
+                        }
+
+                        const loEnd = Math.min(x1, x0 + 3);
+                        const hiStart = Math.max(x0, x1 - 3);
+                        const intStart = Math.max(rows, 1);
+                        const intEnd = Math.min(h - 1, h - 1 - (botRows || 0));
+                        let outerSameRows = 0;
+                        let intCount = 0;
+                        for (let y = intStart; y <= intEnd; y++) {
+                            intCount++;
+                            const rowOff = y * w * 4;
+                            let match = 0;
+                            let cnt = 0;
+                            for (let x = x0; x < loEnd; x++) {
+                                const idx = rowOff + x * 4;
+                                if (Math.max(Math.abs(data[idx] - aR), Math.abs(data[idx + 1] - aG), Math.abs(data[idx + 2] - aB)) <= 14) match++;
+                                cnt++;
+                            }
+                            for (let x = hiStart; x < x1; x++) {
+                                const idx = rowOff + x * 4;
+                                if (Math.max(Math.abs(data[idx] - aR), Math.abs(data[idx + 1] - aG), Math.abs(data[idx + 2] - aB)) <= 14) match++;
+                                cnt++;
+                            }
+                            if (cnt > 0 && match / cnt >= 0.75) outerSameRows++;
+                        }
+                        const outerSameFrac = intCount > 0 ? outerSameRows / intCount : 1;
+
+                        const minJump = isNearWhite ? 0.72 : 0.56;
+                        const maxOuter = isNearWhite ? 0.42 : 0.50;
+                        return bestJump >= minJump && outerSameFrac < maxOuter;
+                    }
+
+                    if (topRows > 0 && !verifySeam(topRows, true)) topRows = 0;
+                    if (botRows > 0 && !verifySeam(botRows, false)) botRows = 0;
+                    if (topRows === 0 && botRows === 0) return { t: 0, b: 0 };
+
+                    const kStart = topRows;
+                    const kEnd = h - 1 - botRows;
+                    const kTotal = kEnd - kStart + 1;
+                    if (kTotal <= 0 || kTotal / h < 0.36) return { t: 0, b: 0 };
+
+                    const topA = topRows > 0 ? [mR[1], mG[1], mB[1]] : null;
+                    const botA = botRows > 0 ? [mR[h - 2], mG[h - 2], mB[h - 2]] : null;
+                    let activeRows = 0;
+                    for (let y = kStart; y <= kEnd; y++) {
+                        let differs = avgDev[y] >= 8;
+                        if (!differs && topA) {
+                            if (Math.max(Math.abs(mR[y] - topA[0]), Math.abs(mG[y] - topA[1]), Math.abs(mB[y] - topA[2])) >= 18) differs = true;
+                        }
+                        if (!differs && botA) {
+                            if (Math.max(Math.abs(mR[y] - botA[0]), Math.abs(mG[y] - botA[1]), Math.abs(mB[y] - botA[2])) >= 18) differs = true;
+                        }
+                        if (differs) activeRows++;
+                    }
+                    if (activeRows < Math.max(4, Math.round(kTotal * 0.25))) return { t: 0, b: 0 };
+
+                    const t = topRows > 0 ? Math.min(0.35, topRows / h + 0.003) : 0;
+                    const b = botRows > 0 ? Math.min(0.35, botRows / h + 0.003) : 0;
+                    if (1 - t - b < 0.36) return { t: 0, b: 0 };
+                    return { t: t, b: b };
+                }
+
+                function tryProxyFetch(src) {
+                    const worker = (window.WORKER_URL || '').replace(/\/+$/, '');
+                    if (!worker || proxyBroken || !/^https:\/\//i.test(src)) return Promise.resolve(null);
+                    return fetch(worker + '/?action=proxy_img&url=' + encodeURIComponent(src), { mode: 'cors' })
+                        .then((res) => {
+                            if (res.status === 404) { proxyBroken = true; return null; }
+                            if (!res.ok) return null;
+                            return res.blob();
+                        })
+                        .then((blob) => {
+                            if (!blob) return null;
+                            return new Promise((resolve) => {
+                                const objUrl = URL.createObjectURL(blob);
+                                const tmp = new Image();
+                                tmp.onload = () => {
+                                    let resCrop = { t: 0, b: 0 };
+                                    try { resCrop = analyzePixels(tmp); } catch (_) {}
+                                    URL.revokeObjectURL(objUrl);
+                                    resolve(resCrop);
+                                };
+                                tmp.onerror = () => {
+                                    URL.revokeObjectURL(objUrl);
+                                    resolve(null);
+                                };
+                                tmp.src = objUrl;
+                            });
+                        })
+                        .catch(() => null);
+                }
+
+                function probeUrl(src) {
+                    const key = normUrl(src);
+                    if (!key) return Promise.resolve({ t: 0, b: 0 });
+                    const cached = getCached(key);
+                    if (cached) return Promise.resolve(cached);
+                    if (pending.has(key)) return pending.get(key);
+
+                    const p = new Promise((resolve) => {
+                        const finish = (crop, persist) => {
+                            const out = crop || { t: 0, b: 0 };
+                            if (persist) saveStore(key, out.t, out.b);
+                            pending.delete(key);
+                            resolve(out);
+                        };
+                        const probeImg = new Image();
+                        probeImg.crossOrigin = 'anonymous';
+                        probeImg.onload = () => {
+                            try {
+                                finish(analyzePixels(probeImg), true);
+                            } catch (_) {
+                                tryProxyFetch(key).then((c) => finish(c, !!c));
+                            }
+                        };
+                        probeImg.onerror = () => {
+                            tryProxyFetch(key).then((c) => finish(c, !!c));
+                        };
+                        probeImg.src = key;
+                    });
+                    pending.set(key, p);
+                    return p;
+                }
+
+                function ensureResizeListener() {
+                    if (resizeBound) return;
+                    resizeBound = true;
+                    let tmr = null;
+                    window.addEventListener('resize', () => {
+                        if (tmr) clearTimeout(tmr);
+                        tmr = setTimeout(() => {
+                            const nodes = document.querySelectorAll('.slideshow-box:not(#dl-youtube-carousel) .slide-wrapper[data-hw-cropped="1"]');
+                            for (let i = 0; i < nodes.length; i++) {
+                                if (nodes[i]._hwCrop) applySlide(nodes[i], nodes[i]._hwCrop);
+                            }
+                        }, 120);
+                    }, { passive: true });
+                }
+
+                function resetSlide(wr) {
+                    if (!wr) return;
+                    const cropBox = wr.querySelector('.slide-fg-crop');
+                    const img = wr.querySelector('.slide-fg-img');
+                    const bl = wr.querySelector('.slide-blur');
+                    if (cropBox) {
+                        cropBox.classList.remove('has-hw-crop');
+                        cropBox.style.width = '';
+                        cropBox.style.height = '';
+                    }
+                    if (img) {
+                        img.style.height = '';
+                        img.style.top = '';
+                    }
+                    if (bl) bl.style.transform = '';
+                    delete wr.dataset.hwCropped;
+                }
+
+                function applySlide(wr, crop) {
+                    if (!wr) return;
+                    const t = crop ? crop.t : 0;
+                    const b = crop ? crop.b : 0;
+                    if (t <= 0 && b <= 0) {
+                        wr._hwCrop = null;
+                        resetSlide(wr);
+                        return;
+                    }
+                    const keep = 1 - t - b;
+                    if (keep < 0.36) return;
+                    const img = wr.querySelector('.slide-fg-img');
+                    const cropBox = wr.querySelector('.slide-fg-crop');
+                    const bl = wr.querySelector('.slide-blur');
+                    if (!img || !cropBox || !img.naturalWidth || !img.naturalHeight) return;
+
+                    wr._hwCrop = { t: t, b: b };
+                    wr.dataset.hwCropped = '1';
+                    ensureResizeListener();
+
+                    const boxW = wr.clientWidth;
+                    const boxH = wr.clientHeight;
+                    if (boxW <= 0 || boxH <= 0) {
+                        if (!wr._hwRetry) {
+                            wr._hwRetry = 1;
+                            requestAnimationFrame(() => {
+                                wr._hwRetry = 0;
+                                if (wr._hwCrop && wr.isConnected) applySlide(wr, wr._hwCrop);
+                            });
+                        }
+                        return;
+                    }
+
+                    const visW = img.naturalWidth;
+                    const visH = img.naturalHeight * keep;
+                    const scale = Math.min(boxW / visW, boxH / visH);
+                    const dispW = Math.round(visW * scale);
+                    const dispH = Math.round(visH * scale);
+
+                    cropBox.style.width = dispW + 'px';
+                    cropBox.style.height = dispH + 'px';
+                    cropBox.classList.add('has-hw-crop');
+                    img.style.height = (100 / keep).toFixed(4) + '%';
+                    img.style.top = ((-100 * t) / keep).toFixed(4) + '%';
+
+                    if (bl) {
+                        const blScale = Math.min(2.4, 1 / keep);
+                        const blShiftY = (b - t) * 50;
+                        bl.style.transform = 'translateY(' + blShiftY.toFixed(2) + '%) scale(' + blScale.toFixed(4) + ')';
+                    }
+                }
+
+                function applyFullview(imgEl, crop) {
+                    if (!imgEl) return;
+                    if (shouldSkipImg(imgEl)) {
+                        imgEl.style.clipPath = '';
+                        imgEl.style.webkitClipPath = '';
+                        return;
+                    }
+                    const src = normUrl(imgEl.currentSrc || imgEl.src);
+                    const c = crop || getCached(src);
+                    if (c) {
+                        if (c.t > 0 || c.b > 0) {
+                            const ins = (c.t * 100).toFixed(2) + '% 0 ' + (c.b * 100).toFixed(2) + '% 0';
+                            imgEl.style.clipPath = 'inset(' + ins + ')';
+                            imgEl.style.webkitClipPath = 'inset(' + ins + ')';
+                        } else {
+                            imgEl.style.clipPath = '';
+                            imgEl.style.webkitClipPath = '';
+                        }
+                        return;
+                    }
+                    const runProbe = () => {
+                        probeUrl(src).then((res) => {
+                            if (normUrl(imgEl.currentSrc || imgEl.src) === src) {
+                                applyFullview(imgEl, res);
+                            }
+                        });
+                    };
+                    if (window.requestIdleCallback) window.requestIdleCallback(runProbe, { timeout: 1000 });
+                    else setTimeout(runProbe, 24);
+                }
+
+                function scheduleSlide(wr, img) {
+                    if (!wr || !img || shouldSkipImg(img)) return;
+                    const src = normUrl(img.currentSrc || img.src);
+                    if (!src) return;
+                    const cached = getCached(src);
+                    if (cached) {
+                        if (cached.t > 0 || cached.b > 0) applySlide(wr, cached);
+                        return;
+                    }
+                    const run = () => {
+                        if (!wr.isConnected || wr.classList.contains('invisible')) return;
+                        if (normUrl(img.currentSrc || img.src) !== src || shouldSkipImg(img)) return;
+                        const cNow = getCached(src);
+                        if (cNow) {
+                            if (cNow.t > 0 || cNow.b > 0) applySlide(wr, cNow);
+                            return;
+                        }
+                        probeUrl(src).then((res) => {
+                            if (wr.isConnected && normUrl(img.currentSrc || img.src) === src) {
+                                applySlide(wr, res);
+                            }
+                        });
+                    };
+                    requestAnimationFrame(() => {
+                        if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 1200 });
+                        else setTimeout(run, 32);
+                    });
+                }
+
+                return {
+                    getCached: getCached,
+                    applySlide: applySlide,
+                    resetSlide: resetSlide,
+                    applyFullview: applyFullview,
+                    scheduleSlide: scheduleSlide
+                };
+            })();
+
+            window.onHwSlideImgLoad = function(img) {
+                if (!img) return;
+                img.classList.remove('opacity-0');
+                const wr = img.closest('.slide-wrapper');
+                if (!wr) return;
+                const ld = wr.querySelector('.hw-slide-loader');
+                if (ld) ld.style.display = 'none';
+                const bl = wr.querySelector('.slide-blur');
+                if (bl && img.src) bl.style.backgroundImage = 'url(' + JSON.stringify(img.src) + ')';
+                if (!window.hwLetterboxCrop) return;
+                const crop = window.hwLetterboxCrop.getCached(img.currentSrc || img.src);
+                if (crop) {
+                    window.hwLetterboxCrop.applySlide(wr, crop);
+                } else {
+                    window.hwLetterboxCrop.resetSlide(wr);
+                    window.hwLetterboxCrop.scheduleSlide(wr, img);
+                }
+            };
+
+            window.onHwSlideImgError = function(img) {
+                if (!img) return;
+                const wr = img.closest('.slide-wrapper');
+                const ld = wr && wr.querySelector('.hw-slide-loader');
+                if (ld) ld.style.display = 'none';
+            };
             window.historyNameKey = value => String(value || '').normalize('NFKC').replace(/\s+/g, '').toLowerCase();
             const previousLoginAt = localStorage.getItem('tracker_presence_login_at');
             if (!localStorage.getItem('tracker_login_at') && previousLoginAt) localStorage.setItem('tracker_login_at', previousLoginAt);
@@ -8984,6 +9476,27 @@ window.recoverInterruptedNotesSession = function() {
                             pointer-events: none;
                         }
                         .slideshow-box:not(#dl-youtube-carousel) .slide-wrapper.invisible .slide-blur { display: none; }
+                        .slideshow-box:not(#dl-youtube-carousel) .slide-fg-crop {
+                            position: absolute;
+                            inset: 0;
+                            margin: auto;
+                        }
+                        .slideshow-box:not(#dl-youtube-carousel) .slide-fg-crop.has-hw-crop {
+                            overflow: hidden;
+                            -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%);
+                            mask-image: linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%);
+                        }
+                        .slideshow-box:not(#dl-youtube-carousel) .slide-fg-crop.has-hw-crop .slide-fg-img {
+                            position: relative;
+                            inset: auto;
+                            margin: 0;
+                            display: block;
+                            max-width: none;
+                            max-height: none;
+                            width: 100%;
+                            -webkit-mask-image: none;
+                            mask-image: none;
+                        }
                         .slideshow-box:not(#dl-youtube-carousel) .slide-fg-img {
                             position: absolute;
                             inset: 0;
