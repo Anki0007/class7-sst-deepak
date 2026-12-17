@@ -2850,303 +2850,11 @@
     </script>
 
     <!-- PDF.js is loaded only when a document is opened. -->
+    <!-- Delay records and chapter entries live in delays-and-chapters.js -->
+    <script src="./delays-and-chapters.js"></script>
 
     <script>
-        /**
-         * DATA STRUCTURE
-         * Add, modify, or remove delay entries here.
-         * The UI will automatically adapt, calculate totals, draw wings, and group by dates.
-         */
-        const delayData = [
-            {
-                date: '26 September 2026',
-                day: 'Saturday',
-                subject: 'English',
-                targetChapter: 'Ch 11: Lazy Mama',
-                days: 1,
-                classHeld: 'off',
-                reason: 'आप Saturday को Hospital गए थे, इसलिए Class Attend नहीं कर पाए। इस कारण English का New Chapter <strong>(Chapter 11: Lazy Mama)</strong> Saturday के बजाय Monday को शुरू हुआ, जिससे Chapter 11 की शुरुआत एक दिन के Delay के साथ हुई।'
-            },
-            {
-                date: '26 September 2026',
-                day: 'Saturday',
-                subject: 'Science',
-                targetChapter: 'Ch 8: Measurement of Time & Motion',
-                days: 1,
-                classHeld: 'off',
-                reason: 'इसी कारण English के साथ-साथ Science का <strong>CHAPTER 8: Measurement of Time & Motion</strong> भी Miss हो गया, जिससे Chapter शुरू होने में 1 दिन का Delay हुआ।'
-            },
-            {
-                date: '3 October 2026',
-                day: 'Saturday',
-                subject: 'Maths',
-                targetChapter: 'Ch 1: GEOMETRIC TWINS',
-                days: 1,
-                classHeld: 'math',
-                reason: 'आपने सिर दर्द के कारण <strong>CHAPTER 1: GEOMETRIC TWINS</strong> का H.W. नहीं किया, जिससे MATH में एक दिन का Delay हुआ।'
-            },
-            {
-                date: '3 October 2026',
-                day: 'Saturday',
-                subject: 'SST',
-                targetChapter: 'Ch 1: The Story of Indian Farming',
-                days: 1,
-                classHeld: 'math',
-                reason: 'Class का लगभग आधा समय SST के लिए निर्धारित था, लेकिन बार-बार Warn करने के बावजूद आपने Maths के उन Topics पर Focus किया, जिन्हें घर पर खुद Try करना था, यह कहते हुए कि <mark>MATH का syllabus बहुत है</mark>। इस कारण SST का पूरा समय बर्बाद हुआ और <strong>CHAPTER 1: The Story of Indian Farming</strong> में 1 दिन का Delay हुआ।'
-            },
-            {
-                date: '6 October 2026',
-                day: 'Tuesday',
-                subject: 'Maths',
-                targetChapter: 'Ch 1: GEOMETRIC TWINS',
-                days: 1,
-                classHeld: 'math',
-                reason: '5 Oct को आप School नहीं गए और उससे पहले Sunday था। आपको केवल Rough Copy में H.W. Try करना था, लेकिन आपने वह भी नहीं किया। इससे <strong>CHAPTER 1: GEOMETRIC TWINS</strong> में 1 दिन का अतिरिक्त Delay हुआ। साथ ही, अब H.W. Check करने में Class का Extra Time भी लगेगा।'
-            },
-            {
-                date: '10 October 2026',
-                day: 'Saturday',
-                subject: 'SST',
-                targetChapter: 'Ch 1: The Story of Indian Farming',
-                days: 1,
-                classHeld: 'off',
-                reason: 'आप अपनी Mother के साथ Market गए थे, इसलिए Class Attend नहीं कर पाए। इस कारण SST के <strong>CHAPTER 1: The Story of Indian Farming</strong> में एक दिन का अतिरिक्त Delay हुआ।'
-            },
-            {
-                date: '10 October 2026',
-                day: 'Saturday',
-                subject: 'Maths',
-                targetChapter: 'Ch 1: GEOMETRIC TWINS',
-                days: 1,
-                classHeld: 'off',
-                reason: 'आप अपनी Mother के साथ Market गए थे, इसलिए Class Attend नहीं की। उस दिन आपको MATH का <strong>CHAPTER 1: GEOMETRIC TWINS</strong> पूरा करके दिखाना था, ताकि 2 दिन के Gap के बाद <mark>ᴄʜᴀᴘᴛᴇʀ 2: ᴏᴘᴇʀᴀᴛɪᴏɴꜱ ᴡɪᴛʜ ɪɴᴛᴇɢᴇʀꜱ</mark> शुरू किया जा सके। लेकिन आपने पढ़ाई के बजाय किसी और चीज़ को प्राथमिकता दी, जिससे <strong>CHAPTER 1: GEOMETRIC TWINS</strong> तय समय पर पूरा नहीं हुआ और MATH में एक दिन का अतिरिक्त Delay हुआ।'
-            },
-            {
-                date: '14 October 2026',
-                day: 'Wednesday',
-                subject: 'Maths',
-                targetChapter: 'Ch 2: OPERATIONS WITH INTEGERS',
-                days: 2,
-                classHeld: 'math, sst',
-                reason: 'Previous Delay और Market जाने के कारण <mark>CHAPTER 1: GEOMETRIC TWINS</mark> Monday को Complete हुआ। Rule के अनुसार, Chapter Finish होने के बाद Revision और Other Subjects पर Focus करने के लिए 2 Days का Gap रखा जाता है। इस कारण <strong>CHAPTER 2: OPERATIONS WITH INTEGERS</strong> शुरू होने में 2 Days का Delay हुआ।'
-            },
-            {
-                date: '15 October 2026',
-                day: 'Thursday',
-                subject: 'Maths',
-                targetChapter: 'Ch 2: OPERATIONS WITH INTEGERS',
-                days: 1,
-                classHeld: 'sst',
-                reason: 'आपके पास पिछली रात H.W. करने का समय था, लेकिन आपने नहीं किया। अगले दिन Health खराब होने के कारण भी H.W. नहीं किया, जिससे MATH के <strong>CHAPTER 2: OPERATIONS WITH INTEGERS</strong> में एक और Delay हुआ। इस Chapter में लगातार दूसरे दिन Delay हुआ है।'
-            },
-            {
-                date: '16 October 2026',
-                day: 'Friday',
-                subject: 'Maths',
-                targetChapter: 'Ch 2: OPERATIONS WITH INTEGERS',
-                days: 1,
-                classHeld: 'sst',
-                reason: 'Health खराब होने के कारण आपने H.W. नहीं किया, जिससे <strong>CHAPTER 2: OPERATIONS WITH INTEGERS</strong> में लगातार तीसरे दिन Delay हुआ। इसमें वह पहला दिन भी शामिल है, जब Chapter पहले से ही 2 Days के Delay के साथ शुरू हुआ था।'
-            },
-            {
-                date: '21 October 2026',
-                day: 'Wednesday',
-                subject: 'Maths',
-                targetChapter: 'Ch 2: OPERATIONS WITH INTEGERS',
-                days: 1,
-                classHeld: 'off',
-                reason: 'मुझे नहीं पता आपने Absent क्यों किया, शायद Durga Visarjan के लिए। आपने WhatsApp पर Message किया: <mark>Today I am busy, so I won’t be able to attend class today.</mark> वजह जो भी रहा हो, इसके कारण MATH के <strong>CHAPTER 2: OPERATIONS WITH INTEGERS</strong> की Class लगातार चौथे दिन Delay हुआ है। इसमें वह शुरुआती 2 Days का Delay भी शामिल है, जिसके साथ Chapter शुरू हुआ था। इस तरह, अब तक Chapter 2 में कुल 5 Days का Delay हो चुका है।'
-            },
-            {
-                date: '21 October 2026',
-                day: 'Wednesday',
-                subject: 'sst',
-                targetChapter: 'Ch 3: Empires and Kingdoms: 6th to 10th Centuries',
-                days: 1,
-                classHeld: 'off',
-                reason: 'Durga Visarjan या WhatsApp पर भेजे गए आपके Message <mark>Today I am busy, so I won’t be able to attend class today.</mark> के कारण, वजह जो भी रही हो, SST के <strong>CHAPTER 3: EMPIRES AND KINGDOMS: 6TH TO 10TH CENTURIES</strong> में पहला Delay दर्ज हुआ।'
-            },
-	    {
-                date: '07 November 2026',
-                day: 'Saturday',
-                subject: 'Maths',
-                targetChapter: 'Ch 3: Finding Common Ground',
-                days: 1,
-                classHeld: 'sst',
-                reason: 'आपने कहा दिवाली के कारण घर और दुकान में काम होने के कारन H.W. नहीं बना पाए। जिस करन <strong>CHAPTER 3: Finding Common Ground</strong> में पहला Delay दर्ज हुआ।'
-            },
-	    {
-                date: '13 November 2026',
-                day: 'Friday',
-                subject: 'Maths',
-                targetChapter: 'Ch 3: Finding Common Ground',
-                days: 1,
-                classHeld: 'sst, sci',
-                reason: 'छठ के काम में व्यस्त होने के कारण आपने  H.W. नहीं बनाया। जिस करन <strong>CHAPTER 3: Finding Common Ground</strong> में एक और Delay हुआ।'
-            },
-            {
-                date: '17 November 2026',
-                day: 'Tuesday',
-                subject: 'Maths',
-                targetChapter: 'Ch 3: Finding Common Ground',
-                days: 1,
-                classHeld: 'sci',
-                reason: 'छठ के कारण ओर फिर छठ के बाद Health ठीक ना होने कारण, आपने 4 दिन के गैप में कोई भी H.W. नहीं किया। जिस कारण <strong>CHAPTER 3: Finding Common Ground</strong> में लगातार दूसरा Delay हुआ, और कुल मिलाकर इस Chapter का तीसरा Delay दर्ज़ हुआ।'
-	    	},
-            {
-                date: '18 November 2026',
-                day: 'Wednesday',
-                subject: 'Maths',
-                targetChapter: 'Ch 3: Finding Common Ground',
-                days: 1,
-                classHeld: 'sci',
-                reason: 'आपने <mark>Fingure it Out</mark> को खुदसे बनाने का Try किये बगैर, मेरे द्वारा भेजे गए Notes को Copy-Paste कर लिया, जिसे Accept नहीं किया। और <strong>CHAPTER 3: Finding Common Ground</strong> में लगातार तीसरा Delay हुआ, और कुल मिलाकर इस Chapter का चौथा Delay दर्ज़ हुआ।'
-		},
-		{
-                date: '19 November 2026',
-                day: 'Thursday',
-                subject: 'Maths',
-                targetChapter: 'Ch 3: Finding Common Ground',
-                days: 1,
-                classHeld: 'sci',
-                reason: '<mark>Same reason as 18 November 2026, Wednesday</mark>. <strong>CHAPTER 3: Finding Common Ground</strong> में लगातार 4th Delay हुआ, और कुल मिलाकर इस Chapter का चौ 5th Delay।'
-		},
-		{
-                date: '20 November 2026',
-                day: 'Friday',
-                subject: 'Maths',
-                targetChapter: 'Ch 3: Finding Common Ground',
-                days: 1,
-                classHeld: 'sci',
-                reason: 'आपने बताया कि आप School से आते वक्त भीगने And स्वास्थ्य खराब होने के कारण आपने H.W. नहीं बनाया, यह <strong>CHAPTER 3: Finding Common Ground</strong> में लगातार 5th Delay है, और कुल मिलाकर इस Chapter का यह चौ 6th Delay है।'
-		},
-		{
-                date: '21 November 2026',
-                day: 'Saturday',
-                subject: 'Maths',
-                targetChapter: 'Ch 3: Finding Common Ground',
-                days: 1,
-                classHeld: 'sci',
-                reason: '<mark>Same reason as 18 November 2026, Wednesday</mark>. स्वास्थ्य खराब होने के कारण आपने H.W. नहीं बनाया, यह <strong>CHAPTER 3: Finding Common Ground</strong> में लगातार 6th Delay है, और कुल मिलाकर इस Chapter का यह 7th Delay है।'
-		},
-		{
-                date: '26 November 2026',
-                day: 'Thursday',
-                subject: 'Maths',
-                targetChapter: 'Ch 3: Finding Common Ground',
-                days: 1,
-                classHeld: 'sci',
-                reason: 'आपने बताया आपको दिन भर बहुत सारा काम था जिस कारण आपने H.W. नहीं बनाया। कुल मिलाकर यह <strong>CHAPTER 3: Finding Common Ground</strong> का 8th Delay है।'
-		},
-		{
-                date: '28 November 2026',
-                day: 'Saturday',
-                subject: 'Maths',
-                targetChapter: 'Ch 3: Finding Common Ground',
-                days: 1,
-                classHeld: 'sci,sst',
-                reason: 'स्वस्थ्य ख़राब होने के कारण आपने H.W.नहीं बनाया। और इस Date तक अब यह <strong>CHAPTER 3: Finding Common Ground</strong> का 9th Delay हो गया है।'
-		},
-		{
-                date: '1 December 2026',
-                day: 'Tuesday',
-                subject: 'Maths',
-                targetChapter: 'Ch 3: Finding Common Ground',
-                days: 1,
-                classHeld: 'off',
-                reason: 'आपकी Mother ने Call करके बताया कि अपने उनसे कहा है कि आपका गर्दन दर्द दे रहा है और आप Class नहीं कर पाओगे। इस प्रकार यह <strong>CHAPTER 3: Finding Common Ground</strong> लगातार दूसरा ओर कुल मिलकर 10th Delay है।'
-		},
-		{
-                date: '1 December 2026',
-                day: 'Tuesday',
-                subject: 'sst',
-                targetChapter: 'Ch 4: Turning Tides: 11th and 12th Centuries',
-                days: 1,
-                classHeld: 'off',
-                reason: 'आपकी Mother ने Call करके बताया कि अपने उनसे कहा है कि आपका गर्दन दर्द दे रहा है और आप Class नहीं कर पाओगे। इस प्रकार यह <strong>CHAPTER 4: Turning Tides: 11th and 12th Centuries</strong> का 1st Delay है।'
-		},
-		{
-                date: '2 December 2026',
-                day: 'Wednesday',
-                subject: 'Maths',
-                targetChapter: 'Ch 3: Finding Common Ground',
-                days: 1,
-                classHeld: 'sst',
-                reason: 'आपको गेट से चोट लग गया, Bleeding हुआ, और Chest Pain भी, जिसके कारण आपने H.W. नहीं बनाया, यह <strong>CHAPTER 3: Finding Common Ground</strong> लगातार 3rd ओर कुल मिलकर 11th Delay है।'
-		},
-		{
-                date: '8 December 2026',
-                day: 'Tuesday',
-                subject: 'Maths',
-                targetChapter: 'Ch 4: Another Peek Beyond the Point',
-                days: 1,
-                classHeld: 'sst',
-                reason: 'आपने बताया <mark>Time नहीं था कल, रात को तो पूरा स्कूल का H.W. बनाए हैं, और अभी स्कूल से आए तो सर मैं दर्द हो रहा था, ऊपर से दुकान में भी बैठना था क्योंकि, भईया को Coaching जाना था, तो Time नहीं मिला।</mark>, यह <strong>CHAPTER 4: Another Peek Beyond the Point</strong> का 1st Delay है।'
-		},
-		{
-                date: '10 December 2026',
-                day: 'Thursday',
-                subject: 'Maths',
-                targetChapter: 'Ch 4: Another Peek Beyond the Point',
-                days: 1,
-                classHeld: 'off',
-                reason: 'आपको <mark>Raipur</mark> में शादी (Wedding) Attend करने जाना पड़ा, जिस कारण आप Class नहीं कर पाए (Absent)। इस प्रकार यह <strong>CHAPTER 4: Another Peek Beyond the Point</strong> का कुल मिलाकर 2nd Delay हुआ।'
-		},
-		{
-                date: '10 December 2026',
-                day: 'Thursday',
-                subject: 'sst',
-                targetChapter: 'Ch 2: India and Her Neighbours',
-                days: 1,
-                classHeld: 'off',
-                reason: 'आपको <mark>Raipur</mark> में शादी (Wedding) Attend करने जाना पड़ा, जिस कारण आप Class नहीं कर पाए (Absent)। इस प्रकार यह <strong>CHAPTER 2: India and Her Neighbours</strong> का 1st Delay हुआ।'
-		},
-		{
-                date: '11 December 2026',
-                day: 'Friday',
-                subject: 'Maths',
-                targetChapter: 'Ch 4: Another Peek Beyond the Point',
-                days: 1,
-                classHeld: 'off',
-                reason: '<mark>Same Reason As 10 December 2026, Thursday</mark>. Raipur में शादी (Wedding) Attend करने जाने के कारण आज भी आप Class नहीं कर पाए (Absent)। यह <strong>CHAPTER 4: Another Peek Beyond the Point</strong> में लगातार 2nd Delay हुआ, और कुल मिलाकर इस Chapter का यह 3rd Delay था।'
-		},
-		{
-                date: '11 December 2026',
-                day: 'Friday',
-                subject: 'sst',
-                targetChapter: 'Ch 2: India and Her Neighbours',
-                days: 1,
-                classHeld: 'off',
-                reason: '<mark>Same Reason As 10 December 2026, Thursday</mark>. Raipur में शादी (Wedding) Attend करने जाने के कारण आज भी आप Class नहीं कर पाए (Absent)। यह <strong>CHAPTER 2: India and Her Neighbours</strong> में लगातार 2nd Delay हुआ, और कुल मिलाकर इस Chapter का यह 2nd Delay था।'
-		},
-		{
-                date: '12 December 2026',
-                day: 'Saturday',
-                subject: 'Maths',
-                targetChapter: 'Ch 4: Another Peek Beyond the Point',
-                days: 1,
-                classHeld: 'off',
-                reason: '<mark>Same Reason As 10 December 2026, Thursday</mark>. Raipur में शादी (Wedding) Attend करने जाने के कारण Saturday को भी आप Class नहीं कर पाए (Absent)। यह <strong>CHAPTER 4: Another Peek Beyond the Point</strong> में लगातार 3rd Delay हुआ, और कुल मिलाकर इस Chapter का यह 4th Delay था।'
-		},
-		{
-                date: '12 December 2026',
-                day: 'Saturday',
-                subject: 'sst',
-                targetChapter: 'Ch 2: India and Her Neighbours',
-                days: 1,
-                classHeld: 'off',
-                reason: '<mark>Same Reason As 10 December 2026, Thursday</mark>. Raipur में शादी (Wedding) Attend करने जाने के कारण Saturday को भी आप Class नहीं कर पाए (Absent)। यह <strong>CHAPTER 2: India and Her Neighbours</strong> में लगातार 3rd Delay हुआ, और कुल मिलाकर इस Chapter का यह 3rd Delay था।'
-		},
-		{
-                date: '16 December 2026',
-                day: 'Wednesday',
-                subject: 'Maths',
-                targetChapter: 'Ch 4: Another Peek Beyond the Point',
-                days: 1,
-                classHeld: 'sst',
-                reason: 'आपने <mark>4.3 Decimal Division, Division with a Decimal Divisor, Does This Ever End?, A Magic Number: 142857, Dividend, Divisor, and Quotient</mark> Topics का H.W. नहीं बनाया, जिसके कारण <strong>CHAPTER 4: Another Peek Beyond the Point</strong> का कुल मिलाकर 5th Delay हुआ।'
-		}
-        ];
+        // delayData and syllabusData are loaded from ./delays-and-chapters.js
 // ================= NAYA: UNIVERSAL DELAY & 13-SUBJECT SMART ENGINE =================
         // Kaam 0: 13+ Subjects ka Auto-Translator (Small/Capital/Short-form sab samjhega)
         window.resolveSubject = function(rawInput) {
@@ -3490,39 +3198,7 @@
             groupedByDate[entry.date].entries.push(entry);
         });
 // ================= SYLLABUS TRACKING DATA =================
-        // Optional per chapter: add tags: ['Chemistry'] to one record; Started/Finished rows are merged. Omit tags or use [] for no tag.
-        const syllabusData = [
-            { date: '21 September 2026', shortSub: 'Eng', subject: 'English', chapter: 'Ch 9: The Living Palette', page: '80', status: 'Started' },
-            { date: '21 September 2026', shortSub: 'Sci', subject: 'Science', chapter: 'Ch 8: Measurement of Time & Motion', tags: ['Physics'], page: '105', status: 'Started' },
-            { date: '22 September 2026', shortSub: 'Eng', subject: 'English', chapter: 'Ch 9: The Living Palette', page: '80', status: 'Finished' },
-            { date: '23 September 2026', shortSub: 'Eng', subject: 'English', chapter: 'Ch 10: Treehuggers', page: '90', status: 'Started' },
-            { date: '25 September 2026', shortSub: 'Eng', subject: 'English', chapter: 'Ch 10: Treehuggers', page: '90', status: 'Finished' },
-            { date: '28 September 2026', shortSub: 'Eng', subject: 'English', chapter: 'Ch 11: Lazy Mama', page: '99', status: 'Started' },
-            { date: '29 September 2026', shortSub: 'Sci', subject: 'Science', chapter: 'Ch 8: Measurement of Time & Motion', page: '105', status: 'Finished' },
-            { date: '29 September 2026', shortSub: 'Eng', subject: 'English', chapter: 'Ch 11: Lazy Mama', page: '99', status: 'Finished' },
-            { date: '30 September 2026', shortSub: 'Math', subject: 'Maths Part ⓶', chapter: 'Ch 1: Geometric Twins', page: '1', status: 'Started' },
-            { date: '30 September 2026', shortSub: 'SST', subject: 'SST Part ⓶', chapter: 'Ch 1: The Story of Indian Farming', tags: ['Geography'], page: '1', status: 'Started' },
-            { date: '12 October 2026', shortSub: 'Math', subject: 'Maths Part ⓶', chapter: 'Ch 1: Geometric Twins', page: '1', status: 'Finished' },
-            { date: '12 October 2026', shortSub: 'SST', subject: 'SST Part ⓶', chapter: 'Ch 1: The Story of Indian Farming', page: '1', status: 'Finished' },
-            { date: '12 October 2026', shortSub: 'SST', subject: 'SST Part ⓶', chapter: 'Ch 3: Empires and Kingdoms: 6th to 10th Centuries', tags: ['History'], page: '61', status: 'Started' },
-            { date: '14 October 2026', shortSub: 'Math', subject: 'Maths Part ⓶', chapter: 'Ch 2: Operations with Integers', page: '24', status: 'Started' },
-			{ date: '30 October 2026', shortSub: 'SST', subject: 'SST Part ⓶', chapter: 'Ch 3: Empires and Kingdoms: 6th to 10th Centuries', page: '61', status: 'Finished' },
-			{ date: '02 November 2026', shortSub: 'Eng', subject: 'English', chapter: 'Ch 12: My Computer Needs a Break', page: '112', status: 'Started' },
-			{ date: '02 November 2026', shortSub: 'Eng', subject: 'English', chapter: 'Ch 12: My Computer Needs a Break', page: '112', status: 'Finished' },
-            { date: '02 November 2026', shortSub: 'SST', subject: 'SST Part ⓶', chapter: 'Ch 6: The State, the Government, and You', tags: ['Civics'], page: '143', status: 'Started' },
-            { date: '03 November 2026', shortSub: 'Math', subject: 'Maths Part ⓶', chapter: 'Ch 2: Operations with Integers', page: '24', status: 'Finished' },
-            { date: '05 November 2026', shortSub: 'Math', subject: 'Maths Part ⓶', chapter: 'Ch 3: Finding Common Ground', page: '47', status: 'Started' },
-			{ date: '13 November 2026', shortSub: 'SST', subject: 'SST Part ⓶', chapter: 'Ch 6: The State, the Government, and You', page: '143', status: 'Finished' },
-            { date: '13 November 2026', shortSub: 'Sci', subject: 'Science', chapter: 'Ch 9: Life Processes in Animals', tags: ['Biology'], page: '121', status: 'Started' },
-			{ date: '21 November 2026', shortSub: 'Sci', subject: 'Science', chapter: 'Ch 9: Life Processes in Animals', page: '121', status: 'Finished' },
-            { date: '21 November 2026', shortSub: 'Sci', subject: 'Science', chapter: 'Ch 4: The World of Metals and Non-metals', tags: ['Chemistry'], page: '41', status: 'Started' },
-            { date: '28 November 2026', shortSub: 'Sci', subject: 'Science', chapter: 'Ch 4: The World of Metals and Non-metals', page: '41', status: 'Finished' },
-            { date: '28 November 2026', shortSub: 'SST', subject: 'SST Part ⓶', chapter: 'Ch 4: Turning Tides: 11th and 12th Centuries', tags: ['History'], page: '97', status: 'Started' },
-            { date: '03 December 2026', shortSub: 'Math', subject: 'Maths Part ⓶', chapter: 'Ch 3: Finding Common Ground', page: '47', status: 'Finished' },
-            { date: '07 December 2026', shortSub: 'Math', subject: 'Maths Part ⓶', chapter: 'Ch 4: Another Peek Beyond the Point', page: '67', status: 'Started' },
-            { date: '09 December 2026', shortSub: 'SST', subject: 'SST Part ⓶', chapter: 'Ch 4: Turning Tides: 11th and 12th Centuries', tags: ['History'], page: '97', status: 'Finished' },
-            { date: '09 December 2026', shortSub: 'SST', subject: 'SST Part ⓶', chapter: 'Ch 2: India and Her Neighbours', tags: ['Geography'], page: '29', status: 'Started' }
-        ];
+        // syllabusData is loaded from ./delays-and-chapters.js
 
         // Advanced Data Processing for Tags & Info Cards
         const chapterMaster = {}; 
@@ -7385,6 +7061,74 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
             };
 
             // ================= DATA SYNC FIX, LOGIC ROUTING & FINAL UI =================
+            window.hwSubjectMatches = function(a, b) {
+                const sA = String(a || '').trim().toLowerCase();
+                const sB = String(b || '').trim().toLowerCase();
+                if (!sA || !sB) return false;
+                if (sA === sB || sA.includes(sB) || sB.includes(sA)) return true;
+                if (typeof window.resolveSubject === 'function') {
+                    const rA = window.resolveSubject(a);
+                    const rB = window.resolveSubject(b);
+                    if (rA?.key && rA.key !== 'unknown' && rA.key === rB?.key) return true;
+                }
+                return false;
+            };
+            window.queuePendingHomeworkRedirect = function(subjectName, rowIndex, titleHint) {
+                if (!subjectName) return;
+                window._pendingHomeworkTarget = {
+                    subject: String(subjectName || ''),
+                    rowIndex: Number(rowIndex) || 0,
+                    titleHint: String(titleHint || '').trim(),
+                    expiresAt: Date.now() + 25000
+                };
+            };
+            window.isPendingHomeworkForSubject = function(subjectName) {
+                const t = window._pendingHomeworkTarget;
+                return Boolean(t && t.expiresAt > Date.now() && window.hwSubjectMatches(t.subject, subjectName));
+            };
+            window.focusTargetHomeworkCard = function(subjectName, safeID, hwContainer) {
+                const target = window._pendingHomeworkTarget;
+                if (!target || target.expiresAt <= Date.now() || !window.hwSubjectMatches(target.subject, subjectName)) return false;
+                const root = hwContainer || document.getElementById(`hw-list-${safeID}`);
+                if (!root) return false;
+                let card = target.rowIndex > 0 ? document.getElementById(`hw-card-${safeID}-${target.rowIndex}`) : null;
+                if (!card && target.titleHint) {
+                    const needle = target.titleHint.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
+                    const cards = root.querySelectorAll('[id^="hw-card-"]');
+                    for (let k = 0; k < cards.length; k++) {
+                        const titleEl = cards[k].querySelector('.hw-card-title');
+                        const hay = String((titleEl ? titleEl.textContent : cards[k].textContent) || '').normalize('NFKC').toLowerCase().replace(/\s+/g, ' ');
+                        if (needle && hay.includes(needle)) { card = cards[k]; break; }
+                    }
+                }
+                if (!card) card = root.querySelector('[id^="hw-card-"]');
+                window._pendingHomeworkTarget = null;
+                const hwBento = document.getElementById(`bento-homework-${safeID}`);
+                if (hwBento) hwBento.dataset.openOnLoad = 'false';
+                if (!card) return false;
+
+                const detailsEl = card.querySelector('[id^="hw-details-"]');
+                if (detailsEl && detailsEl.classList.contains('hidden')) {
+                    detailsEl.classList.remove('hidden');
+                    card.querySelector('[id^="hw-arrow-"]')?.classList.add('rotate-180');
+                    const txtEl = card.querySelector('[id^="hw-txt-"]');
+                    if (txtEl) txtEl.innerText = 'TAP TO CLOSE';
+                }
+
+                window.setTimeout(() => {
+                    if (!card.isConnected) return;
+                    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    card.classList.remove('hw-card-notice-blink');
+                    void card.offsetWidth;
+                    card.classList.add('hw-card-notice-blink');
+                    clearTimeout(card._hwBlinkTimer);
+                    card._hwBlinkTimer = window.setTimeout(() => {
+                        if (card.isConnected) card.classList.remove('hw-card-notice-blink');
+                    }, 1950);
+                    window.SharedJumpTop?.schedule?.();
+                }, 90);
+                return true;
+            };
             window.fetchAndRenderHomework = function(subjectName, safeID) {
                 const sheetCSV = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTqsWVwkzMK3Q3rgy9o-VKdgiM2kLS4M2Mci5eqkJhDc7zS7P7bYxTXN5Khra9axNMD59WkPvzjz1jC/pub?output=csv";
                 const hwCacheKey = 'tracker_hw_csv_cache_v1';
@@ -7431,7 +7175,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                         let rSubj = subjectCell.custom ? subjectCell.label : subjectCell.value;
                         if(!rSubj) continue; // On/Off Switch: Blank hone par pura row ignore hoga
                         
-                        if(String(rSubj).toLowerCase().includes(String(subjectName).toLowerCase()) || String(subjectName).toLowerCase().includes(String(rSubj).toLowerCase())) {
+                        if(window.hwSubjectMatches ? window.hwSubjectMatches(rSubj, subjectName) : (String(rSubj).toLowerCase().includes(String(subjectName).toLowerCase()) || String(subjectName).toLowerCase().includes(String(rSubj).toLowerCase()))) {
                             
                             
                             let expRaw = row[11] ? row[11].trim() : ""; 
@@ -8185,8 +7929,13 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                             hwBento.hidden = false;
                             const ongoingBento = document.getElementById('bento-ongoing-' + safeID);
                             const hasOngoing = Boolean(ongoingBento && !ongoingBento.hidden);
-                            if (!window.userManuallySwitchedBento && (hwBento.dataset.openOnLoad === 'true' || !hasOngoing)) {
+                            const pendingHw = Boolean(window.isPendingHomeworkForSubject?.(subjectName));
+                            const wantsHw = hwBento.dataset.openOnLoad === 'true' || pendingHw;
+                            if (wantsHw || (!window.userManuallySwitchedBento && !hasOngoing)) {
                                 window.switchBento('homework', true);
+                            }
+                            if (pendingHw) {
+                                window.focusTargetHomeworkCard?.(subjectName, safeID, hwContainer);
                             }
                         } else {
                             hwBento.hidden = true;
@@ -9414,7 +9163,16 @@ window.recoverInterruptedNotesSession = function() {
 
             const initialIndexParams = new URLSearchParams(location.search);
             const initialRouteSubject = String(initialIndexParams.get('subject') || '').trim();
-            if (initialRouteSubject) window.pendingSubject = initialRouteSubject;
+            const initialRouteTab = String(initialIndexParams.get('tab') || '').trim().toLowerCase();
+            const initialRouteRow = Number(initialIndexParams.get('row') || 0);
+            const initialRouteTitle = String(initialIndexParams.get('hwtitle') || '').trim();
+            if (initialRouteSubject) {
+                window.pendingSubject = initialRouteSubject;
+                if (initialRouteTab === 'homework') {
+                    window.pendingHomeworkTab = true;
+                    window.queuePendingHomeworkRedirect?.(initialRouteSubject, initialRouteRow, initialRouteTitle);
+                }
+            }
             window.requireTrackerLogin = function(subjectName) {
                 if (window.studentName || window.isAdmin) return true;
                 if (subjectName) window.pendingSubject = subjectName;
@@ -9509,7 +9267,10 @@ window.recoverInterruptedNotesSession = function() {
  .bento-widget:focus-visible { outline:2px solid var(--bento-accent);outline-offset:2px; }
  @keyframes bento-pane-enter { from { opacity:.72;transform:translateY(3px); } to { opacity:1;transform:translateY(0); } }
  .pane-enter { animation:bento-pane-enter 140ms ease-out both; }
- @media (prefers-reduced-motion:reduce) { .pane-enter { animation:none !important; } .bento-widget { transition:none !important; } }
+ @keyframes hwNoticeCardBlink { 0%, 100% { opacity:0; } 35%, 65% { opacity:1; } }
+ #subject-overview-popup [id^="hw-card-"].hw-card-notice-blink::after { content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:60; border:2.5px solid #38bdf8; background:rgba(56,189,248,0.18); animation:hwNoticeCardBlink 0.6s ease-in-out 3; will-change:opacity; }
+ html.day-theme-active #subject-overview-popup [id^="hw-card-"].hw-card-notice-blink::after { border-color:#0284c7; background:rgba(14,165,233,0.17); }
+ @media (prefers-reduced-motion:reduce) { .pane-enter { animation:none !important; } .bento-widget { transition:none !important; } #subject-overview-popup [id^="hw-card-"].hw-card-notice-blink::after { animation:none !important; opacity:1; } }
 /* Keep one content pane visible at a time, without a page-turn effect. */
                         .content-pane-container { position: relative; width: 100%; min-height: 250px; }
                         .pane-wrapper { position: relative; width: 100%; min-height: 250px; }
@@ -9605,8 +9366,8 @@ window.recoverInterruptedNotesSession = function() {
                 const routeParams = new URLSearchParams(location.search);
                 const routeSubject = String(routeParams.get('subject') || '').normalize('NFKC').toLowerCase().replace(/[^a-z0-9]/g, '');
                 const normalizedSubjectName = String(subjectName).normalize('NFKC').toLowerCase().replace(/[^a-z0-9]/g, '');
-                const routeMatchesSubject = routeSubject && (routeSubject === normalizedSubjectName || routeSubject.includes(normalizedSubjectName) || normalizedSubjectName.includes(routeSubject));
-                const routeWantsHomework = routeParams.get('tab') === 'homework' && Boolean(routeMatchesSubject);
+                const routeMatchesSubject = routeSubject && (routeSubject === normalizedSubjectName || routeSubject.includes(normalizedSubjectName) || normalizedSubjectName.includes(routeSubject) || window.hwSubjectMatches?.(routeParams.get('subject'), subjectName));
+                const routeWantsHomework = (routeParams.get('tab') === 'homework' && Boolean(routeMatchesSubject)) || Boolean(window.isPendingHomeworkForSubject?.(subjectName));
                 const defaultActive = ongoingChaps.length ? 'ongoing' : (finishedChaps.length ? 'finished' : (totalSubjDelay > 0 ? 'delays' : null));
 
                 // ================= PANE 1: DELAYS DATA (Delay History) =================
@@ -10087,7 +9848,7 @@ window.recoverInterruptedNotesSession = function() {
                 };
 
                 window.closePopup = function() {
-
+                    window._pendingHomeworkTarget = null;
                     let p = document.getElementById('subject-overview-popup');
                     if (!p) return;
                     p.classList.remove('opacity-100');
@@ -10209,11 +9970,28 @@ window.recoverInterruptedNotesSession = function() {
                 const params = new URLSearchParams(location.search);
                 const wantedSubject = String(params.get('subject') || '').trim();
                 if (!wantedSubject) return;
+                const wantedTab = String(params.get('tab') || '').trim().toLowerCase();
+                const wantedRow = Number(params.get('row') || 0);
+                const wantedTitle = String(params.get('hwtitle') || '').trim();
                 const names = Object.keys(subjectTotals);
                 const norm = value => String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
                 const target = norm(wantedSubject);
-                const selected = names.find(name => norm(name) === target) || names.find(name => target.includes(norm(name)) || norm(name).includes(target));
-                window.showSubjectOverview(selected || wantedSubject);
+                const selected = names.find(name => norm(name) === target)
+                    || names.find(name => target.includes(norm(name)) || norm(name).includes(target))
+                    || names.find(name => window.hwSubjectMatches?.(name, wantedSubject));
+                const finalSubject = selected || wantedSubject;
+                if (wantedTab === 'homework') {
+                    window.queuePendingHomeworkRedirect?.(finalSubject, wantedRow, wantedTitle);
+                    window.pendingHomeworkTab = true;
+                }
+                if (window.studentName || window.isAdmin) {
+                    window.showSubjectOverview(finalSubject);
+                } else {
+                    window.requireTrackerLogin(finalSubject);
+                }
+                try {
+                    if (window.history?.replaceState) window.history.replaceState(null, '', location.pathname + location.hash);
+                } catch (_) {}
             });
             /// 2. Render Subject Orbs (Automated Descending Order with CLICK functionality)
             
@@ -13045,7 +12823,7 @@ function renderMonths(year) {
                 const imageHtml=previewItems.length?`<div class="notice-image-stack" data-preview-items="${esc(JSON.stringify(previewItems))}"><img class="notice-image is-preview-active" src="${esc(previewItems[0].url)}" alt="Study material" loading="lazy" decoding="async"><img class="notice-image is-preview-idle" alt="" aria-hidden="true" decoding="async"></div>`:'';
                 const tone=date.relative==='Uploaded Today'?'today':date.relative==='Uploaded Yesterday'?'yesterday':'old';
                 const upload=`<div class="notice-upload is-${tone}"><span class="notice-upload-rel">${esc(date.relative)}</span>${date.full?`<span class="notice-upload-date">${esc(date.full)}</span><span class="notice-upload-day">${esc(date.weekday)}</span>`:''}</div>`;
-                return `<article class="notice-card${bgImage?' has-notice-bg':''}" data-notice-open="${item.index}" data-notice-subject="${esc(sub)}" role="button" tabindex="0" aria-label="Open ${esc(subject)} homework update">${bgHtml}<div class="notice-copy">${subjectRow}${chapterRow}${titleHtml}${firstTopicHtml}${pageHtml}${upload}</div>${imageHtml}</article>`;
+                return `<article class="notice-card${bgImage?' has-notice-bg':''}" data-notice-open="${item.index}" data-notice-subject="${esc(sub)}" data-notice-title="${esc(firstTitle||firstChNum||'')}" role="button" tabindex="0" aria-label="Open ${esc(subject)} homework update">${bgHtml}<div class="notice-copy">${subjectRow}${chapterRow}${titleHtml}${firstTopicHtml}${pageHtml}${upload}</div>${imageHtml}</article>`;
             }).join('');
             const clockParts=typeof window.getFormattedClockParts==='function'?window.getFormattedClockParts():{timeText:new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}).toUpperCase(),dateText:new Date().toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short',year:'numeric'})};
             const noticeAcctName=window.isAdmin?'Admin':(window.studentName||localStorage.getItem('tracker_student_name')||'User');
@@ -13072,8 +12850,8 @@ function renderMonths(year) {
                 const card=event.target.closest('.notice-card[data-notice-open]');
                 if(!card)return;
                 card.classList.add('is-pressed');
-                const subject=card.dataset.noticeSubject,rowIndex=Number(card.dataset.noticeOpen);
-                setTimeout(()=>{if(noticeRoot.isConnected)openHomeworkInPlace(subject,rowIndex);},100);
+                const subject=card.dataset.noticeSubject,rowIndex=Number(card.dataset.noticeOpen),titleHint=card.dataset.noticeTitle||'';
+                setTimeout(()=>{if(noticeRoot.isConnected)openHomeworkInPlace(subject,rowIndex,titleHint);},100);
             });
             noticeRoot.addEventListener('keydown',event=>{if((event.key==='Enter'||event.key===' ')&&event.target.matches('.notice-card[data-notice-open]')){event.preventDefault();event.target.click();}});
             const rotateCover=card=>{let urls=[];try{urls=JSON.parse(card.querySelector('.notice-bg.is-cover-active[data-covers]')?.dataset.covers||'[]');}catch{}let active=card.querySelector('.notice-bg.is-cover-active'),idle=card.querySelector('.notice-bg.is-cover-idle');const disable=()=>{card.classList.remove('has-notice-bg');card.querySelectorAll('.notice-bg').forEach(img=>img.remove());};if(!active||!idle||!urls.length){disable();return;}let current=Math.max(0,urls.indexOf(active.getAttribute('src'))),swapping=false,activeErrorHandler=null;const failed=new Set();const attachActiveError=()=>{activeErrorHandler=()=>{failed.add(current);if(failed.size>=urls.length)disable();else next();};active.addEventListener('error',activeErrorHandler,{once:true});};const next=()=>{if(!card.isConnected||swapping)return;for(let step=1;step<=urls.length;step++){const idx=(current+step)%urls.length;if(idx===current||failed.has(idx))continue;swapping=true;let settled=false;const loaded=()=>{if(settled)return;settled=true;idle.removeEventListener('error',errored);if(!card.isConnected){swapping=false;return;}requestAnimationFrame(()=>{if(!card.isConnected){swapping=false;return;}active.removeEventListener('error',activeErrorHandler);activeErrorHandler=null;active.classList.remove('is-cover-active');active.classList.add('is-cover-idle');idle.classList.remove('is-cover-idle');idle.classList.add('is-cover-active');const previous=active;active=idle;idle=previous;current=idx;attachActiveError();swapping=false;});};const errored=()=>{if(settled)return;settled=true;idle.removeEventListener('load',loaded);failed.add(idx);swapping=false;if(failed.size>=urls.length)disable();else next();};idle.addEventListener('load',loaded,{once:true});idle.addEventListener('error',errored,{once:true});if(idle.getAttribute('src')===urls[idx]&&idle.complete&&idle.naturalWidth){loaded();return;}idle.src=urls[idx];return;}if(failed.size>=urls.length)disable();};card._coverNext=next;attachActiveError();};
@@ -13119,21 +12897,13 @@ function renderMonths(year) {
             startNotificationPolling();
             if(!noticeShown){noticeShown=true;checkIndexNotifications(true);}
         }
-        function openHomeworkInPlace(subject,index){
-            if(!window.requireTrackerLogin(subject)){window.pendingHomeworkTab=true;closeNotice();return;}
+        function openHomeworkInPlace(subject,index,titleHint=''){
+            const target=norm(subject),names=typeof subjectTotals!=='undefined'?Object.keys(subjectTotals):[],actual=names.find(n=>norm(n)===target)||names.find(n=>norm(n).includes(target)||target.includes(norm(n)))||names.find(n=>family(n)===family(subject)||window.hwSubjectMatches?.(n,subject))||subject;
+            window.queuePendingHomeworkRedirect?.(actual,index,titleHint);
+            if(!window.requireTrackerLogin(actual)){window.pendingHomeworkTab=true;closeNotice();return;}
             closeNotice();
-            const target=norm(subject),names=typeof subjectTotals!=='undefined'?Object.keys(subjectTotals):[],actual=names.find(n=>norm(n)===target)||names.find(n=>norm(n).includes(target)||target.includes(norm(n)))||names.find(n=>family(n)===family(subject))||subject,safeID=String(actual).replace(/\s+/g,'');
             if(typeof window.showSubjectOverview!=='function')return;
             window.showSubjectOverview(actual);
-            setTimeout(()=>{
-                if(typeof window.switchBento==='function')window.switchBento('homework', true);
-                const list=document.getElementById(`hw-list-${safeID}`),cardId=`hw-card-${safeID}-${index}`;
-                const jump=()=>{const card=document.getElementById(cardId);if(!card)return false;card.scrollIntoView({behavior:'smooth',block:'center'});return true;};
-                if(jump()||!list)return;
-                const observer=new MutationObserver(()=>{if(jump()){observer.disconnect();clearTimeout(timeout);}});
-                observer.observe(list,{childList:true,subtree:true});
-                const timeout=setTimeout(()=>observer.disconnect(),20000);
-            },80);
         }
         window.addEventListener('keydown',event=>{if(event.key==='Escape')closeNotice();});
         window.addEventListener('online',()=>{if(!hasTrackerAccess())return;if(!noticeShown)syncNotificationsWhenReady();else checkIndexNotifications(false);});

@@ -964,6 +964,7 @@
         }
         const HOMEWORK_SHEET_CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTqsWVwkzMK3Q3rgy9o-VKdgiM2kLS4M2Mci5eqkJhDc7zS7P7bYxTXN5Khra9axNMD59WkPvzjz1jC/pub?output=csv';
         const TRACKER_PAGE_URL = new URL('index.html', location.href).href;
+        const TRACKER_DATA_URL = new URL('delays-and-chapters.js', location.href).href;
         const escHTML = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
         function parseCSVData(text) {
             const rows=[]; let row=[], cell='', quoted=false;
@@ -1036,7 +1037,7 @@
         function fingerprintHomeworkRows(rows){const source=JSON.stringify(rows.map(row=>row.map(value=>String(value??''))));let hash=2166136261;for(let i=0;i<source.length;i++){hash^=source.charCodeAt(i);hash=Math.imul(hash,16777619);}return`${rows.length}:${source.length}:${(hash>>>0).toString(36)}`;}
         function readHomeworkFingerprint(){try{return sessionStorage.getItem(popupFingerprintKey)||'';}catch{return'';}}
         function saveHomeworkFingerprint(value){try{sessionStorage.setItem(popupFingerprintKey,value);}catch{}}
-        function loadHomeworkRows(force=false){if(force||!homeworkRowsPromise||Date.now()-homeworkRowsFetchedAt>60000){if(force)homeworkRowsPromise=null;homeworkRowsFetchedAt=Date.now();homeworkRowsPromise=fetch((()=>{const u=new URL(HOMEWORK_SHEET_CSV,location.href);u.searchParams.set('_sync',Date.now().toString(36));return u.href;})(),{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Updates feed unavailable');return r.text();}).then(parseCSVData).then(parsed=>{const allRows=parsed.slice(1).filter(row=>row.some(value=>String(value??'').trim()));homeworkSheetFingerprint=fingerprintHomeworkRows(allRows);return allRows.filter(r=>r[0]?.trim()&&r.slice(1).some(v=>String(v??'').trim())&&sheetExpiryIsActive(r[11]));});}return homeworkRowsPromise;}
+        function loadHomeworkRows(force=false){if(force||!homeworkRowsPromise||Date.now()-homeworkRowsFetchedAt>60000){if(force)homeworkRowsPromise=null;homeworkRowsFetchedAt=Date.now();homeworkRowsPromise=fetch((()=>{const u=new URL(HOMEWORK_SHEET_CSV,location.href);u.searchParams.set('_sync',Date.now().toString(36));return u.href;})(),{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Updates feed unavailable');return r.text();}).then(parseCSVData).then(parsed=>{const allRows=parsed.slice(1).map((row,idx)=>{row._sheetRowIndex=idx+1;return row;}).filter(row=>row.some(value=>String(value??'').trim()));homeworkSheetFingerprint=fingerprintHomeworkRows(allRows);return allRows.filter(r=>r[0]?.trim()&&r.slice(1).some(v=>String(v??'').trim())&&sheetExpiryIsActive(r[11]));});}return homeworkRowsPromise;}
         const sstSubSubjects=new Set(['geography','history','civics','economics','cultureandheritage']);
         const subjectFamily=value=>{const k=normKey(value);if(k.includes('sst')||k.includes('socialstudies')||k.includes('socialscience'))return'sst';if(sstSubSubjects.has(k))return'sst';if(k.includes('science'))return'science';if(k.includes('math'))return'math';if(k.includes('english'))return'english';return k;};
         function formatUploadDate(value){const raw=String(value??'').trim();if(!raw)return{relative:'Upload date unavailable',full:'',weekday:'',color:'#9ca3af'};let date=null;const dm=raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);if(dm)date=new Date(+dm[3],+dm[2]-1,+dm[1],+(dm[4]||0),+(dm[5]||0),+(dm[6]||0));else{const parsed=new Date(raw);if(!Number.isNaN(parsed.getTime()))date=parsed;}if(!date||Number.isNaN(date.getTime()))return{relative:'Upload date unavailable',full:'',weekday:'',color:'#9ca3af'};const day=new Date(date.getFullYear(),date.getMonth(),date.getDate()),today=new Date();today.setHours(0,0,0,0);const diff=Math.round((today-day)/86400000),full=date.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}),weekday=date.toLocaleDateString('en-GB',{weekday:'long'});if(diff===0)return{relative:'Uploaded Today',full,weekday,color:'#4ade80'};if(diff===1)return{relative:'Uploaded Yesterday',full,weekday,color:'#fbbf24'};if(diff>1)return{relative:`Uploaded ${diff} days ago`,full,weekday,color:'#9ca3af'};return{relative:`Uploaded in ${Math.abs(diff)} days`,full,weekday,color:'#9ca3af'};}
@@ -1057,7 +1058,7 @@
             const now=Date.now();
             if(trackerDataLoading&&trackerDataPromise)return trackerDataPromise;
             if(trackerDataSnapshot&&now-trackerDataFetchedAt<(trackerDataEntityTag?45000:150000))return Promise.resolve(trackerDataSnapshot);
-            const requestUrl=new URL(TRACKER_PAGE_URL,location.href);
+            const requestUrl=new URL(TRACKER_DATA_URL,location.href);
             requestUrl.searchParams.set('_sync',now.toString(36));
             trackerDataLoading=true;
             const pending=(async()=>{
@@ -1419,16 +1420,19 @@
                 const subjectKey=family;
                 const subjectLabel=family==='sst'?'SST':family==='math'?'Maths':family==='science'?'Science':family==='english'?'English':sub;
                 const routeSubject=family==='sst'?'SST Part ⓶':family==='math'?'Maths Part ⓶':family==='science'?'Science':family==='english'?'English':sub;
-                const target=`${TRACKER_PAGE_URL}?subject=${encodeURIComponent(routeSubject)}&tab=homework`;
                 const chapterSections=parseSheetSections(r[1],'Chapter','chapter');
                 const titleSections=parseSheetSections(r[2],'','chapterName');
+                const chapterNumber=chapterSections[0]?.lines[0]||'';
+                const firstTitle=titleSections[0]?.lines[0]||'';
+                const rowParam=r._sheetRowIndex?`&row=${encodeURIComponent(r._sheetRowIndex)}`:'';
+                const hwHint=(firstTitle||chapterNumber||'').trim();
+                const titleParam=hwHint?`&hwtitle=${encodeURIComponent(hwHint.slice(0,60))}`:'';
+                const target=`${TRACKER_PAGE_URL}?subject=${encodeURIComponent(routeSubject)}&tab=homework${rowParam}${titleParam}`;
                 const pageSections=parseSheetSections(r[3],'Page No.','page');
                 const topicSections=parseSheetSections(r[4],'Topic','topic');
                 const tag=String(r[8]||'').trim();
                 const dateInfo=formatUploadDate(r[12]);
                 const images=rowHomeworkImages(r[13]),previewItems=images.popupOnly.length?images.popupOnly:(images.covers[0]?[{url:images.covers[0],fallback:''}]:[]),bgImage=images.bg||'';
-                const chapterNumber=chapterSections[0]?.lines[0]||'';
-                const firstTitle=titleSections[0]?.lines[0]||'';
                 const seenTopicTags=new Set();
                 const subSubjects=tagRows
                     .filter(item=>subjectFamily(item.subject)===family&&(chapterNumber&&chapterMatch(item.chapter,chapterNumber)||chapterMatch(item.chapter,firstTitle)))
