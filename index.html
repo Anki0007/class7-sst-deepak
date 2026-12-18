@@ -7785,7 +7785,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                         }
 
                         html += `
-                            <div id="${cardId}"${hasHwFlash ? ` data-flash-tone="${hwFlashTone}"` : ''} class="hw3-card${hasHwFlash ? ' has-flash' : ''}${hasHwFlash && !isMulti ? ' is-hw-expanded' : ''}${isMulti ? ' is-collapsible' : ''} relative overflow-hidden group mb-3" ${toggleScript}>
+                            <div id="${cardId}"${hasHwFlash ? ` data-flash-tone="${hwFlashTone}"` : ''} class="hw3-card${hasHwFlash ? ' has-flash' : ''}${hasHwFlash && !isMulti ? ' is-hw-expanded' : ''}${isMulti ? ' is-collapsible' : ''}${imageBannerHtml ? ' has-hw-media' : ''} relative overflow-hidden group mb-3" ${toggleScript}>
                                 <div class="hw3-topbar ${headerCursor}">
                                     <div class="hw3-topbar-left">
                                         ${(tagType || chapterFirstHtml) ? `<div class="hw3-seg">${tagType ? `<span class="hw3-seg-type hw-tag-badge">${tagType}</span>` : ''}${chapterFirstHtml}</div>` : ''}
@@ -8675,12 +8675,21 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     });
                 }
 
+                function refitContainer(root) {
+                    const scope = root || document;
+                    const nodes = scope.querySelectorAll('.slideshow-box .slide-wrapper[data-hw-cropped="1"]');
+                    for (let i = 0; i < nodes.length; i++) {
+                        if (nodes[i]._hwCrop) applySlide(nodes[i], nodes[i]._hwCrop);
+                    }
+                }
+
                 return {
                     getCached: getCached,
                     applySlide: applySlide,
                     resetSlide: resetSlide,
                     applyFullview: applyFullview,
-                    scheduleSlide: scheduleSlide
+                    scheduleSlide: scheduleSlide,
+                    refitContainer: refitContainer
                 };
             })();
 
@@ -9464,6 +9473,13 @@ window.recoverInterruptedNotesSession = function() {
  #subject-overview-popup .hw3-card.is-collapsible:not(.is-hw-expanded) .hw3-topbar { padding:6px 10px; }
  #subject-overview-popup .hw3-card.is-collapsible:not(.is-hw-expanded) .hw3-stage { padding:6px 10px 0; }
  #subject-overview-popup .hw3-card.is-collapsible:not(.is-hw-expanded) .hw3-title { font-size:13.5px; line-height:1.18; }
+ #subject-overview-popup .hw3-card.is-collapsible.has-hw-media:not(.is-hw-expanded) { display:grid; grid-template-columns:minmax(0,1fr) 104px; align-items:center; }
+ #subject-overview-popup .hw3-card.is-collapsible.has-hw-media:not(.is-hw-expanded) .hw3-topbar { grid-column:1 / -1; grid-row:1; }
+ #subject-overview-popup .hw3-card.is-collapsible.has-hw-media:not(.is-hw-expanded) .hw3-stage { grid-column:1; grid-row:2; padding:6px 8px 4px 10px; min-width:0; }
+ #subject-overview-popup .hw3-card.is-collapsible.has-hw-media:not(.is-hw-expanded) .hw3-media-wrap { grid-column:2; grid-row:2; padding:6px 10px 4px 0; }
+ #subject-overview-popup .hw3-card.is-collapsible.has-hw-media:not(.is-hw-expanded) .hw3-media-wrap .slideshow-box { height:64px !important; border-radius:9px !important; }
+ #subject-overview-popup .hw3-card.is-collapsible.has-hw-media:not(.is-hw-expanded) .hw3-media-wrap [data-hw-slide-count] { top:3px; right:3px; padding:1px 5px; font-size:7px; }
+ #subject-overview-popup .hw3-card.is-collapsible.has-hw-media:not(.is-hw-expanded) .hw3-media-wrap .yt-play-button { right:3px; bottom:3px; padding:2px 6px; font-size:7.5px; }
  #subject-overview-popup .hw3-peek { display:flex; flex-direction:column; width:100%; padding:4px 0 4px; }
  #subject-overview-popup .hw3-card.is-hw-expanded .hw3-peek { display:none !important; }
  #subject-overview-popup .hw3-peek-chips { display:flex; flex-wrap:wrap; align-items:center; width:100%; gap:4px; }
@@ -13302,6 +13318,7 @@ function renderMonths(year) {
             card.classList.toggle('is-hw-expanded',willOpen);
             if(willOpen)window.updateHwExpiryTimers?.(card);
             window.syncHwFlashBars?.(card,true);
+            requestAnimationFrame(()=>window.hwLetterboxCrop?.refitContainer?.(card));
         };
         if(!window._hwFlashGlobalBound){
             window._hwFlashGlobalBound=true;
