@@ -7607,18 +7607,6 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                             } else if (looseCnt > 0) {
                                 peekChips.push(`<span class="hw3-peek-chip is-topic"><i class="fa-solid fa-list-check text-[8px]" aria-hidden="true"></i><span>${looseCnt} ${looseCnt === 1 ? 'Topic' : 'Topics'}</span></span>`);
                             }
-                            topicParsed.customSections.forEach(sec => {
-                                const firstLine = sec.lines[0] || '';
-                                const shortTxt = firstLine.length > 20 ? firstLine.slice(0, 19).trim() + '…' : firstLine;
-                                if (sec.label) {
-                                    const extra = sec.lines.length > 1
-                                        ? `<span class="hw3-peek-sub">(${sec.lines.length})</span>`
-                                        : (shortTxt ? `<span class="hw3-peek-sub">: ${escHw(shortTxt)}</span>` : '');
-                                    peekChips.push(`<span class="hw3-peek-chip is-topic"><i class="fa-solid fa-tag text-[8px]" aria-hidden="true"></i><span>${escHw(sec.label)}</span>${extra}</span>`);
-                                } else if (shortTxt) {
-                                    peekChips.push(`<span class="hw3-peek-chip is-topic"><span>${escHw(shortTxt)}</span>${sec.lines.length > 1 ? `<span class="hw3-peek-sub">(+${sec.lines.length - 1})</span>` : ''}</span>`);
-                                }
-                            });
                             if (exCnt > 0) peekChips.push(`<span class="hw3-peek-chip is-ex"><i class="fa-solid fa-circle-question text-[8px]" aria-hidden="true"></i><span>Figure it Out${exCnt > 1 ? ' ×' + exCnt : ''}</span></span>`);
                             peekFiles.forEach(pf => {
                                 peekChips.push(`<span class="hw3-peek-chip is-file"><i class="${pf.iconClass} text-[8.5px]" aria-hidden="true"></i><span>${escHw(pf.sizeText)}</span></span>`);
