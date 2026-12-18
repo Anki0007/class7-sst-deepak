@@ -3705,6 +3705,34 @@
                 if (field === 'chapterName') cleaned = window.cleanTrackerMetadata(raw, 'chapterName');
                 return { label: defaultLabel, value: cleaned, custom: false };
             };
+            window.parseHomeworkFileTypeCell = function(rawLine, { isGDocsSource = false, isDrivePdf = false } = {}) {
+                const raw = String(rawLine ?? '').normalize('NFKC').trim();
+                const m = raw.match(/^(.*?)\s*[:：]\s*,(.*)$/);
+                const defaultName = isDrivePdf ? 'PDF' : (isGDocsSource ? 'Notes' : 'FILE');
+                const resolveKind = (hintRaw, allowDefaultWhenBlank) => {
+                    const h = String(hintRaw || '').trim().toLowerCase().replace(/[\s_-]+/g, ' ');
+                    if (!h) {
+                        if (allowDefaultWhenBlank && isGDocsSource && !isDrivePdf) return { kind: 'gdocs', iconClass: 'fa-solid fa-file-lines', badgeClass: 'is-notes' };
+                        return { kind: 'file', iconClass: 'fa-solid fa-file', badgeClass: 'is-file' };
+                    }
+                    if (/pdf/i.test(h)) return { kind: 'pdf', iconClass: 'fa-solid fa-file-pdf', badgeClass: 'is-pdf' };
+                    if (/g\s*docs?|google\s*doc|\bdocs?\b|\bnotes?\b|text|txt|read/i.test(h)) return { kind: 'gdocs', iconClass: 'fa-solid fa-file-lines', badgeClass: 'is-notes' };
+                    if (/video|mp4|mkv|mov|webm|avi|m4v|movie|film|\b\d{3,4}p\b/i.test(h)) return { kind: 'video', iconClass: 'fa-solid fa-file-video', badgeClass: 'is-video' };
+                    if (/audio|mp3|wav|m4a|aac|ogg|flac|voice|podcast|song/i.test(h)) return { kind: 'audio', iconClass: 'fa-solid fa-file-audio', badgeClass: 'is-audio' };
+                    if (/image|img|photo|pic|jpg|jpeg|png|webp|gif|svg|bmp/i.test(h)) return { kind: 'image', iconClass: 'fa-solid fa-file-image', badgeClass: 'is-img' };
+                    if (/ppt|pptx|slide|presentation/i.test(h)) return { kind: 'ppt', iconClass: 'fa-solid fa-file-powerpoint', badgeClass: 'is-ppt' };
+                    if (/excel|xls|xlsx|sheet|csv/i.test(h)) return { kind: 'sheet', iconClass: 'fa-solid fa-file-excel', badgeClass: 'is-sheet' };
+                    if (/zip|rar|7z|tar|gz|archive/i.test(h)) return { kind: 'zip', iconClass: 'fa-solid fa-file-zipper', badgeClass: 'is-zip' };
+                    if (/code|html|js|css|json|py|cpp|java/i.test(h)) return { kind: 'code', iconClass: 'fa-solid fa-file-code', badgeClass: 'is-code' };
+                    return { kind: 'file', iconClass: 'fa-solid fa-file', badgeClass: 'is-file' };
+                };
+                if (m) {
+                    const btnText = m[1].trim() || defaultName;
+                    const media = resolveKind(m[2], true);
+                    return { label: btnText, ...media, hasCustomType: true };
+                }
+                return { label: raw || defaultName, kind: 'file', iconClass: 'fa-solid fa-file', badgeClass: 'is-file', hasCustomType: false };
+            };
             window.parseHomeworkSections = function(value, defaultLabel, field = '') {
                 const raw = String(value ?? '')
                     .normalize('NFKC')
@@ -7395,7 +7423,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                             return `<button type="button" onclick="${action}" class="hw3-btn is-grid${isDownload ? ' is-dl' : ''} active:scale-[0.98]"><div class="hw3-btn-top"><span class="hw3-btn-ico ${badgeClass}"><i class="${iconClass}"></i></span><div class="hw3-btn-copy"><span class="hw3-btn-lbl hw-file-btn-label">${escHw(label)}</span><span class="hw3-btn-sub">${escHw(subLabel)}</span></div></div><div class="hw3-btn-foot${isDownload ? ' is-dl' : ''}"><span>${escHw(sizeText)}</span><span class="hw3-btn-foot-act">${verb} <i class="fa-solid ${isDownload ? 'fa-download' : 'fa-arrow-right'}" aria-hidden="true"></i></span></div></button>`;
                         };
 
-                        let firstActionMetaText = '';
+                        const peekFiles = [];
                         docsArr.forEach((link, idx) => {
                             let docSrcUrl = link;
                             if (link.includes('src=')) { let match = link.match(/src="([^"]+)"/); docSrcUrl = match ? match[1] : link; }
@@ -7404,26 +7432,27 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                             let pdfDirectDL = isDocActuallyDrive ? `https://ankits-cloud.minaserver8457.workers.dev/?id=${docDriveID}&subj=${encodeURIComponent(sheetSubjectName || 'Subject')}` : '';
                             
                             let dSizeStr = docsSizeArr[idx] ? String(docsSizeArr[idx]).toUpperCase() : 'AUTO';
-                            let docsType = normalizeFileType(fTypeArr[idx]) || (isDocActuallyDrive ? 'PDF' : 'Notes');
-                            if (!firstActionMetaText) firstActionMetaText = `${docsType} · ${dSizeStr}`;
+                            const ftInfo = window.parseHomeworkFileTypeCell(fTypeArr[idx] || '', { isGDocsSource: true, isDrivePdf: isDocActuallyDrive });
+                            let docsType = normalizeFileType(ftInfo.label) || (isDocActuallyDrive ? 'PDF' : 'Notes');
+                            peekFiles.push({ iconClass: ftInfo.iconClass, sizeText: dSizeStr });
                             let docsAction = isDocActuallyDrive ? `window.openPdfNativeModal('${safeTitle}', '${docsSizeArr[idx] || 'PDF'}', '${pdfDirectDL}', '${safeSubj}')` : `window.openGDocsModal('${safeTitle}', '${docsSizeArr[idx] || ''}', '${docSrcUrl}', '', '${safeSubj}')`;
                             let docsTap = encodeURIComponent(JSON.stringify({ subject: subjectName, chapterNumber: chNum, chapterName: chName, pageNumber: page, topic, buttonName: docsType, fileSize: docsSizeArr[idx] || '', buttonSource: 'GDocs_Link' })).replace(/'/g, '%27');
                             docsAction = `window.prepareNotesTrackerMetadata('${docsTap}');` + docsAction;
-                            let docsIconClass = isDocActuallyDrive ? 'fa-solid fa-file-pdf' : 'fa-solid fa-file-lines';
-                            let docsBadgeClass = isDocActuallyDrive ? 'is-pdf' : 'is-notes';
-                            btnHtml += buildHwTile({ action: docsAction, iconClass: docsIconClass, badgeClass: docsBadgeClass, label: docsType, subLabel: isDocActuallyDrive ? 'Tap to Open' : 'Read Live Notes', sizeText: dSizeStr, isDownload: false });
+                            btnHtml += buildHwTile({ action: docsAction, iconClass: ftInfo.iconClass, badgeClass: ftInfo.badgeClass, label: docsType, subLabel: isDocActuallyDrive ? 'Tap to Open' : 'Read Live Notes', sizeText: dSizeStr, isDownload: false });
                         });
 
                         driveArr.forEach((link, idx) => {
                             let driveID = window.extractDriveId(link);
                             let directDL = driveID ? `https://ankits-cloud.minaserver8457.workers.dev/?id=${driveID}&subj=${encodeURIComponent(sheetSubjectName || 'Subject')}` : link;
                             let drvSizeStr = driveSizeArr[idx] ? String(driveSizeArr[idx]).toUpperCase() : 'AUTO';
-                            let fTypeStr = normalizeFileType(fTypeArr[idx]) ? normalizeFileType(fTypeArr[idx]).toUpperCase() : 'FILE';
-                            if (!firstActionMetaText) firstActionMetaText = `${fTypeStr} · ${drvSizeStr}`;
-                            let dlSheetMeta = JSON.stringify({ chapterRaw: row[1] || '', chapterNameRaw: row[2] || '', tagType: tagType || '', trackerMeta: { subject: subjectName || 'Unknown', chapterNumber: chNum, chapterName: chName, pageNumber: page, topic, buttonName: normalizeFileType(fTypeArr[idx]) || 'FILE', fileSize: driveSizeArr[idx] || '', buttonSource: 'GDrive_Link' } });
+                            const rawDriveType = (fTypeArr[docsArr.length + idx] !== undefined && fTypeArr[docsArr.length + idx] !== '') ? fTypeArr[docsArr.length + idx] : (fTypeArr[idx] || '');
+                            const ftInfo = window.parseHomeworkFileTypeCell(rawDriveType, { isGDocsSource: false, isDrivePdf: false });
+                            let fTypeStr = normalizeFileType(ftInfo.label) ? normalizeFileType(ftInfo.label).toUpperCase() : 'FILE';
+                            peekFiles.push({ iconClass: ftInfo.iconClass, sizeText: drvSizeStr });
+                            let dlSheetMeta = JSON.stringify({ chapterRaw: row[1] || '', chapterNameRaw: row[2] || '', tagType: tagType || '', trackerMeta: { subject: subjectName || 'Unknown', chapterNumber: chNum, chapterName: chName, pageNumber: page, topic, buttonName: normalizeFileType(ftInfo.label) || 'FILE', fileSize: driveSizeArr[idx] || '', buttonSource: 'GDrive_Link' } });
                             let downloadArgs = [fullTitle, driveSizeArr[idx] || '', fTypeStr, directDL, subjectName || 'Unknown', imgLink || '', dlSheetMeta].map(value => `decodeURIComponent('${encodeURIComponent(String(value)).replace(/'/g, '%27')}')`);
                             let driveAction = `window.openDownloadModal(${downloadArgs.join(',')})`;
-                            btnHtml += buildHwTile({ action: driveAction, iconClass: 'fa-solid fa-cloud-arrow-down', badgeClass: 'is-dl', label: fTypeStr, subLabel: 'Save to Device', sizeText: drvSizeStr, isDownload: true });
+                            btnHtml += buildHwTile({ action: driveAction, iconClass: ftInfo.iconClass, badgeClass: ftInfo.badgeClass || 'is-dl', label: fTypeStr, subLabel: 'Save to Device', sizeText: drvSizeStr, isDownload: true });
                         });
 
                         btnHtml += '</div>';
@@ -7519,16 +7548,14 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                             }
                         }
 
-                        // Collapsed Overview Strip (shown only when collapsed on multi-card lists)
+                        // Collapsed Overview Strip (ultra-compact: no preview text, icon+size only for files)
                         let peekHtml = '';
                         if (isMulti) {
                             const mainTopicCnt = topicParsed.topics.length;
                             const subCnt = topicParsed.topics.reduce((n, t) => n + t.subtopics.length, 0);
                             const exCnt = topicParsed.exercises.length;
                             const looseCnt = topicParsed.looseItems.length + topicParsed.customSections.reduce((n, s) => n + s.lines.length, 0);
-                            const firstTopicLine = topicParsed.topics[0]?.title || topicParsed.looseItems[0] || topicParsed.customSections[0]?.lines?.[0] || topicParsed.exercises[0]?.detail || '';
                             const pageSummaryText = pageSections[0]?.lines?.[0] || '';
-                            const fileSummaryText = totalBtns > 1 ? `${totalBtns} Files` : firstActionMetaText;
                             const peekChips = [];
                             if (pageSummaryText) peekChips.push(`<span class="hw3-peek-chip"><i class="fa-solid fa-book-open text-[8px]" aria-hidden="true"></i><span>Pg. ${escHw(pageSummaryText)}</span></span>`);
                             if (mainTopicCnt > 0) {
@@ -7538,10 +7565,12 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                                 peekChips.push(`<span class="hw3-peek-chip is-topic"><i class="fa-solid fa-list-check text-[8px]" aria-hidden="true"></i><span>${looseCnt} ${looseCnt === 1 ? 'Topic' : 'Topics'}</span></span>`);
                             }
                             if (exCnt > 0) peekChips.push(`<span class="hw3-peek-chip is-ex"><i class="fa-solid fa-circle-question text-[8px]" aria-hidden="true"></i><span>Figure it Out${exCnt > 1 ? ' ×' + exCnt : ''}</span></span>`);
-                            if (fileSummaryText) peekChips.push(`<span class="hw3-peek-chip is-file"><i class="fa-solid fa-paperclip text-[8px]" aria-hidden="true"></i><span>${escHw(fileSummaryText)}</span></span>`);
+                            peekFiles.forEach(pf => {
+                                peekChips.push(`<span class="hw3-peek-chip is-file"><i class="${pf.iconClass} text-[8.5px]" aria-hidden="true"></i><span>${escHw(pf.sizeText)}</span></span>`);
+                            });
                             if (!isNaN(targetTime)) peekChips.push(`<span class="hw3-peek-chip is-due"><i class="fa-regular fa-clock text-[8px]" aria-hidden="true"></i><span data-hw-mini-timer="${targetTime}" class="tabular-nums">--:--:--</span></span>`);
-                            if (peekChips.length || firstTopicLine) {
-                                peekHtml = `<div class="hw3-peek">${peekChips.length ? `<div class="hw3-peek-chips">${peekChips.join('')}</div>` : ''}${firstTopicLine ? `<p class="hw3-peek-preview">${escHw(firstTopicLine)}</p>` : ''}</div>`;
+                            if (peekChips.length) {
+                                peekHtml = `<div class="hw3-peek"><div class="hw3-peek-chips">${peekChips.join('')}</div></div>`;
                             }
                         }
 
@@ -9418,10 +9447,14 @@ window.recoverInterruptedNotesSession = function() {
  #subject-overview-popup .hw3-media-wrap .slideshow-box { margin-bottom:0 !important; border-radius:12px !important; }
  #subject-overview-popup .hw3-details { position:relative; z-index:10; padding:0 12px; display:flex; flex-direction:column; gap:9px; }
  #subject-overview-popup .hw3-details.hidden { display:none !important; }
- #subject-overview-popup .hw3-peek { display:flex; flex-direction:column; gap:4px; padding-bottom:6px; }
+ #subject-overview-popup .hw3-card.is-collapsible:not(.is-hw-expanded) .shared-double-rule { display:none !important; }
+ #subject-overview-popup .hw3-card.is-collapsible:not(.is-hw-expanded) .hw3-topbar { padding:6px 10px; }
+ #subject-overview-popup .hw3-card.is-collapsible:not(.is-hw-expanded) .hw3-stage { padding:6px 10px 0; }
+ #subject-overview-popup .hw3-card.is-collapsible:not(.is-hw-expanded) .hw3-title { font-size:13.5px; line-height:1.18; }
+ #subject-overview-popup .hw3-peek { display:flex; flex-direction:column; width:100%; padding:4px 0 4px; }
  #subject-overview-popup .hw3-card.is-hw-expanded .hw3-peek { display:none !important; }
- #subject-overview-popup .hw3-peek-chips { display:flex; flex-wrap:wrap; align-items:center; gap:5px; }
- #subject-overview-popup .hw3-peek-chip { display:inline-flex; align-items:center; gap:4px; padding:2.5px 7px; border-radius:6px; border:1px solid rgba(56,189,248,.3); background:rgba(15,23,42,.82); color:#cbd5e1; font-size:8px; font-weight:850; }
+ #subject-overview-popup .hw3-peek-chips { display:flex; flex-wrap:wrap; align-items:center; width:100%; gap:4px; }
+ #subject-overview-popup .hw3-peek-chip { display:inline-flex; align-items:center; gap:3.5px; padding:2px 6.5px; border-radius:6px; border:1px solid rgba(56,189,248,.3); background:rgba(15,23,42,.82); color:#cbd5e1; font-size:8px; font-weight:850; line-height:1.15; }
  #subject-overview-popup .hw3-peek-chip.is-topic { border-color:rgba(139,92,246,.35); color:#ddd6fe; }
  #subject-overview-popup .hw3-peek-chip.is-ex { border-color:rgba(245,158,11,.45); background:rgba(120,53,15,.35); color:#fde68a; }
  #subject-overview-popup .hw3-peek-chip.is-file { border-color:rgba(56,189,248,.38); color:#7dd3fc; }
@@ -9474,8 +9507,16 @@ window.recoverInterruptedNotesSession = function() {
  #subject-overview-popup .hw3-btn-foot.is-dl { border-top-color:rgba(217,70,239,.28); background:rgba(74,4,78,.45); color:#f5d0fe; }
  #subject-overview-popup .hw3-btn-foot-act { display:inline-flex; align-items:center; gap:4px; }
  #subject-overview-popup .hw3-btn-ico { width:34px; height:34px; border-radius:9px; display:inline-grid; place-items:center; font-size:14px; flex:none; }
- #subject-overview-popup .hw3-btn-ico.is-pdf { background:rgba(6,182,212,.22); border:1px solid rgba(34,211,238,.4); color:#22d3ee; }
- #subject-overview-popup .hw3-btn-ico.is-notes { background:rgba(139,92,246,.24); border:1px solid rgba(167,139,250,.4); color:#c4b5fd; }
+ #subject-overview-popup .hw3-btn-ico.is-pdf { background:rgba(244,63,94,.2); border:1px solid rgba(251,113,133,.4); color:#fb7185; }
+ #subject-overview-popup .hw3-btn-ico.is-notes { background:rgba(56,189,248,.22); border:1px solid rgba(56,189,248,.4); color:#38bdf8; }
+ #subject-overview-popup .hw3-btn-ico.is-video { background:rgba(139,92,246,.24); border:1px solid rgba(167,139,250,.4); color:#c4b5fd; }
+ #subject-overview-popup .hw3-btn-ico.is-audio { background:rgba(245,158,11,.22); border:1px solid rgba(251,191,36,.42); color:#fbbf24; }
+ #subject-overview-popup .hw3-btn-ico.is-img { background:rgba(16,185,129,.22); border:1px solid rgba(52,211,153,.4); color:#34d399; }
+ #subject-overview-popup .hw3-btn-ico.is-ppt { background:rgba(249,115,22,.22); border:1px solid rgba(251,146,60,.4); color:#fb923c; }
+ #subject-overview-popup .hw3-btn-ico.is-sheet { background:rgba(34,197,94,.22); border:1px solid rgba(74,222,128,.4); color:#4ade80; }
+ #subject-overview-popup .hw3-btn-ico.is-zip { background:rgba(234,179,8,.22); border:1px solid rgba(250,204,21,.4); color:#facc15; }
+ #subject-overview-popup .hw3-btn-ico.is-code { background:rgba(99,102,241,.22); border:1px solid rgba(129,140,248,.4); color:#818cf8; }
+ #subject-overview-popup .hw3-btn-ico.is-file { background:rgba(148,163,184,.2); border:1px solid rgba(148,163,184,.38); color:#cbd5e1; }
  #subject-overview-popup .hw3-btn-ico.is-dl { background:rgba(217,70,239,.24); border:1px solid rgba(232,121,249,.4); color:#f0abfc; }
  #subject-overview-popup .hw3-btn-copy { display:flex; flex-direction:column; gap:1px; min-width:0; flex:1 1 auto; }
  #subject-overview-popup .hw3-btn-lbl { font-size:10px; font-weight:950; letter-spacing:.06em; text-transform:uppercase; color:#f8fafc; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -9556,8 +9597,16 @@ window.recoverInterruptedNotesSession = function() {
  html.day-theme-active #subject-overview-popup .hw3-btn.is-dl { border-color:#e879f9; background:linear-gradient(135deg,#fdf4ff 0%,#fae8ff 100%); }
  html.day-theme-active #subject-overview-popup .hw3-btn-lbl { color:#0f172a; }
  html.day-theme-active #subject-overview-popup .hw3-btn-sub { color:#475569; }
- html.day-theme-active #subject-overview-popup .hw3-btn-ico.is-pdf { background:#bae6fd; border-color:#38bdf8; color:#0369a1; }
- html.day-theme-active #subject-overview-popup .hw3-btn-ico.is-notes { background:#ddd6fe; border-color:#a78bfa; color:#5b21b6; }
+ html.day-theme-active #subject-overview-popup .hw3-btn-ico.is-pdf { background:#ffe4e6; border-color:#fda4af; color:#be123c; }
+ html.day-theme-active #subject-overview-popup .hw3-btn-ico.is-notes { background:#bae6fd; border-color:#38bdf8; color:#0369a1; }
+ html.day-theme-active #subject-overview-popup .hw3-btn-ico.is-video { background:#ddd6fe; border-color:#a78bfa; color:#5b21b6; }
+ html.day-theme-active #subject-overview-popup .hw3-btn-ico.is-audio { background:#fef3c7; border-color:#fbbf24; color:#b45309; }
+ html.day-theme-active #subject-overview-popup .hw3-btn-ico.is-img { background:#d1fae5; border-color:#34d399; color:#047857; }
+ html.day-theme-active #subject-overview-popup .hw3-btn-ico.is-ppt { background:#ffedd5; border-color:#fdba74; color:#c2410c; }
+ html.day-theme-active #subject-overview-popup .hw3-btn-ico.is-sheet { background:#dcfce7; border-color:#4ade80; color:#15803d; }
+ html.day-theme-active #subject-overview-popup .hw3-btn-ico.is-zip { background:#fef9c3; border-color:#fde047; color:#a16207; }
+ html.day-theme-active #subject-overview-popup .hw3-btn-ico.is-code { background:#e0e7ff; border-color:#818cf8; color:#4338ca; }
+ html.day-theme-active #subject-overview-popup .hw3-btn-ico.is-file { background:#e2e8f0; border-color:#94a3b8; color:#334155; }
  html.day-theme-active #subject-overview-popup .hw3-btn-ico.is-dl { background:#f5d0fe; border-color:#e879f9; color:#86198f; }
  html.day-theme-active #subject-overview-popup .hw3-btn-foot { border-top-color:#7dd3fc; background:#bae6fd; color:#0c4a6e; }
  html.day-theme-active #subject-overview-popup .hw3-btn-foot.is-dl { border-top-color:#e879f9; background:#f5d0fe; color:#701a75; }
