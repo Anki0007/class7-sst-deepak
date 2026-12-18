@@ -5311,42 +5311,47 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 document.getElementById('pro-stream-player-modal')?.remove();
                 if (!document.getElementById('pro-stream-player-css')) {
                     document.head.insertAdjacentHTML('beforeend', `<style id="pro-stream-player-css">
-#pro-stream-player-modal{position:fixed;inset:0;z-index:2147483200;background:#020617;color:#f8fafc;display:flex;flex-direction:column;font-family:system-ui,-apple-system,sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation;overscroll-behavior:contain}
-.psp-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:max(8px,env(safe-area-inset-top)) 10px 8px;background:rgba(9,13,22,.94);border-bottom:1px solid rgba(56,189,248,.18);flex:none;transition:opacity .2s ease}
+#pro-stream-player-modal{position:fixed;inset:0;z-index:2147483646;background:#020617;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation;overscroll-behavior:contain}
+.psp-shell{position:relative;width:100%;height:100%;color:#f8fafc;display:flex;flex-direction:column;font-family:system-ui,-apple-system,sans-serif;overflow:hidden}
+#pro-stream-player-modal.is-css-rotated .psp-shell{position:absolute;top:50%;left:50%;width:var(--psp-vh,100vh);height:var(--psp-vw,100vw);transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center}
+#pro-stream-player-modal.is-css-rotated .psp-drawer{max-height:calc(var(--psp-vw,100vw) - 96px);width:min(310px,calc(var(--psp-vh,100vh) - 24px))}
+#pro-stream-player-modal [hidden]{display:none!important}
+.psp-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:max(6px,env(safe-area-inset-top)) 10px 6px;background:rgba(9,13,22,.92);border-bottom:1px solid rgba(56,189,248,.16);flex:none;transition:opacity .2s ease}
 .psp-head-meta{min-width:0;flex:1}
-.psp-title{margin:0;font-size:13px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#f8fafc}
-.psp-sub{display:flex;align-items:center;gap:6px;margin-top:2px;font-size:9.5px;font-weight:800;color:#7dd3fc}
-.psp-badge{padding:1px 6px;border-radius:999px;background:rgba(14,165,233,.18);border:1px solid rgba(56,189,248,.38);color:#38bdf8;font-size:8.5px;font-weight:900;text-transform:uppercase}
+.psp-title{margin:0;font-size:12.5px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#f8fafc}
+.psp-sub{display:flex;align-items:center;gap:6px;margin-top:1px;font-size:9px;font-weight:800;color:#7dd3fc}
+.psp-badge{padding:1px 6px;border-radius:999px;background:rgba(14,165,233,.18);border:1px solid rgba(56,189,248,.38);color:#38bdf8;font-size:8px;font-weight:900;text-transform:uppercase}
 .psp-actions{display:flex;align-items:center;gap:5px;flex:none}
-.psp-ibtn{height:32px;min-width:32px;padding:0 9px;border-radius:9px;border:1px solid rgba(148,163,184,.28);background:#111827;color:#e2e8f0;font-size:10.5px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;touch-action:manipulation}
+.psp-ibtn{height:30px;min-width:30px;padding:0 7px;border-radius:8px;border:1px solid rgba(148,163,184,.28);background:#111827;color:#e2e8f0;font-size:10px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;touch-action:manipulation}
 .psp-ibtn.is-on{border-color:#22d3ee;background:rgba(8,145,178,.28);color:#ecfeff}
 .psp-stage{position:relative;flex:1 1 auto;min-height:0;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden}
-#pro-video-el{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;background:#000;display:block}
+#pro-video-el{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:fill;background:#000;display:block}
 .psp-bright-mask{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:2}
 .psp-cloud-frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;z-index:5}
 .psp-hud-pill{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:12;padding:7px 14px;border-radius:999px;background:rgba(2,6,23,.84);border:1px solid rgba(56,189,248,.4);color:#f8fafc;font-size:12px;font-weight:900;pointer-events:none;opacity:0;transition:opacity .12s ease}
 .psp-hud-pill.is-show{opacity:1}
 .psp-hold2x{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:12;padding:4px 12px;border-radius:999px;background:rgba(14,165,233,.9);color:#fff;font-size:10.5px;font-weight:950;pointer-events:none;opacity:0}
 .psp-hold2x.is-show{opacity:1}
-.psp-subs{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:11;max-width:92%;padding:4px 10px;border-radius:8px;background:rgba(2,6,23,.78);color:#fff;font-weight:800;text-align:center;line-height:1.35;pointer-events:none;white-space:pre-line}
+.psp-subs{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:11;max-width:92%;padding:4px 10px;border-radius:8px;background:rgba(2,6,23,.78);color:#fff;font-weight:800;text-align:center;line-height:1.35;pointer-events:none;white-space:pre-line}
 .psp-subs:empty{display:none}
-.psp-resume-bar{position:absolute;left:12px;right:12px;top:12px;z-index:14;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:12px;background:rgba(9,13,22,.94);border:1px solid rgba(56,189,248,.42);font-size:11px;font-weight:850}
+.psp-resume-bar{position:absolute;left:12px;right:12px;top:10px;z-index:14;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:12px;background:rgba(9,13,22,.94);border:1px solid rgba(56,189,248,.42);font-size:11px;font-weight:850}
 .psp-unlock{position:absolute;top:14px;right:14px;z-index:20;padding:7px 12px;border-radius:999px;border:1px solid #38bdf8;background:rgba(2,6,23,.9);color:#e0f2fe;font-size:10.5px;font-weight:900;cursor:pointer}
-.psp-err{position:absolute;inset:auto 14px 18px;z-index:15;padding:12px;border-radius:14px;background:rgba(15,23,42,.96);border:1px solid rgba(244,63,94,.45);display:flex;flex-direction:column;gap:8px;font-size:11px}
-.psp-ctrl{background:rgba(9,13,22,.96);border-top:1px solid rgba(56,189,248,.16);padding:8px 10px max(10px,env(safe-area-inset-bottom));flex:none;transition:opacity .2s ease}
+.psp-err{position:absolute;inset:auto 14px 16px;z-index:15;padding:11px;border-radius:14px;background:rgba(15,23,42,.96);border:1px solid rgba(244,63,94,.45);display:flex;flex-direction:column;gap:8px;font-size:11px}
+.psp-ctrl{background:rgba(9,13,22,.95);border-top:1px solid rgba(56,189,248,.16);padding:6px 9px max(8px,env(safe-area-inset-bottom));flex:none;transition:opacity .2s ease}
 .psp-ctrl.is-idle,.psp-head.is-idle{opacity:0;pointer-events:none}
-.psp-seek-wrap{position:relative;height:24px;display:flex;align-items:center;cursor:pointer;touch-action:none}
+.psp-seek-wrap{position:relative;height:22px;display:flex;align-items:center;cursor:pointer;touch-action:none}
 .psp-seek-track{position:relative;width:100%;height:5px;border-radius:999px;background:rgba(148,163,184,.25);overflow:hidden}
 .psp-seek-buf{position:absolute;inset:0 auto 0 0;background:rgba(148,163,184,.5);width:0%}
 .psp-seek-fill{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#22d3ee,#10b981);width:0%}
 .psp-seek-range{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0}
-.psp-row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-top:4px}
-.psp-grp{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
-.psp-time{font-size:10.5px;font-weight:900;font-variant-numeric:tabular-nums;color:#cbd5e1}
-.psp-drawer{position:absolute;right:10px;bottom:84px;z-index:25;width:min(300px,90vw);max-height:66vh;overflow-y:auto;padding:10px;border-radius:14px;background:#0f172a;border:1px solid rgba(56,189,248,.35);display:flex;flex-direction:column;gap:8px;font-size:11px}
+.psp-row{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;margin-top:3px}
+.psp-grp{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.psp-time{font-size:10px;font-weight:900;font-variant-numeric:tabular-nums;color:#cbd5e1;white-space:nowrap}
+.psp-drawer{position:absolute;right:10px;bottom:max(54px,calc(env(safe-area-inset-bottom) + 52px));z-index:25;width:min(310px,90vw);max-height:calc(100vh - 104px);max-height:calc(100dvh - 104px);overflow-y:auto;padding:10px;border-radius:14px;background:#0f172a;border:1px solid rgba(56,189,248,.35);display:flex;flex-direction:column;gap:8px;font-size:11px}
 .psp-drawer-row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
 .psp-chip{padding:4px 8px;border-radius:8px;border:1px solid rgba(148,163,184,.3);background:#1e293b;color:#f8fafc;font-size:10px;font-weight:850;cursor:pointer}
 .psp-chip.is-on{border-color:#22d3ee;background:#0c4a6e;color:#e0f2fe}
+@media(max-width:380px){.psp-ibtn{height:28px;min-width:28px;padding:0 6px;font-size:9.5px}.psp-time{font-size:9.5px}}
 </style>`);
                 }
 
@@ -5379,7 +5384,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 root.id = 'pro-stream-player-modal';
                 root.setAttribute('role', 'dialog');
                 root.setAttribute('aria-modal', 'true');
-                root.innerHTML = `
+                root.innerHTML = `<div class="psp-shell">
                     <header class="psp-head" data-psp-head>
                         <div class="psp-head-meta">
                             <h3 class="psp-title">${escP(cfg.title || 'Stream Player')}</h3>
@@ -5390,9 +5395,6 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                             </div>
                         </div>
                         <div class="psp-actions">
-                            <button type="button" class="psp-ibtn" data-psp-force-cycle title="Switch Force-Play Engine">Force</button>
-                            <button type="button" class="psp-ibtn" data-psp-pip title="Picture in Picture">PiP</button>
-                            <button type="button" class="psp-ibtn" data-psp-lock title="Lock Screen">&#128274;</button>
                             <button type="button" class="psp-ibtn" data-psp-close aria-label="Close Player">&times;</button>
                         </div>
                     </header>
@@ -5432,30 +5434,43 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                         <div class="psp-row">
                             <div class="psp-grp">
                                 <button type="button" class="psp-ibtn" data-psp-play aria-label="Play / Pause"><i class="fa-solid fa-play"></i></button>
-                                <button type="button" class="psp-ibtn" data-psp-rew>-10s</button>
-                                <button type="button" class="psp-ibtn" data-psp-fwd>+10s</button>
-                                <button type="button" class="psp-ibtn" data-psp-mute aria-label="Mute"><i class="fa-solid fa-volume-high"></i></button>
                                 <span class="psp-time" data-psp-time>00:00 / 00:00</span>
                             </div>
                             <div class="psp-grp">
-                                <button type="button" class="psp-ibtn" data-psp-speed>1&times;</button>
-                                <button type="button" class="psp-ibtn" data-psp-fit-cycle title="MX Fit / Crop / Stretch / Zoom">FIT</button>
-                                <button type="button" class="psp-ibtn" data-psp-cc>CC</button>
-                                <button type="button" class="psp-ibtn" data-psp-more title="Settings &amp; Tools">&#9881;</button>
+                                <button type="button" class="psp-ibtn is-on" data-psp-cc title="Subtitles / Captions">CC</button>
+                                <button type="button" class="psp-ibtn" data-psp-audio-btn title="Audio Tracks &amp; Sound"><i class="fa-solid fa-headphones"></i> Audio</button>
+                                <button type="button" class="psp-ibtn is-on" data-psp-fit-cycle title="MX Fit / Crop / Stretch / Zoom">STRETCH</button>
+                                <button type="button" class="psp-ibtn" data-psp-rotate title="Rotate Screen"><i class="fa-solid fa-rotate"></i></button>
                                 <button type="button" class="psp-ibtn" data-psp-fs aria-label="Fullscreen Landscape" title="Fullscreen (Landscape)">&#9974;</button>
+                                <button type="button" class="psp-ibtn" data-psp-more title="Settings &amp; Menu">&#9881;</button>
                             </div>
                         </div>
                     </footer>
+                    <div class="psp-drawer" data-psp-audio-drawer hidden>
+                        <div class="psp-drawer-row"><strong>Audio Tracks &amp; Sound</strong><button type="button" class="psp-chip" data-psp-audio-close>&times;</button></div>
+                        <div class="psp-drawer-row">
+                            <span>Sound:</span>
+                            <div class="psp-grp">
+                                <button type="button" class="psp-chip" data-psp-mute><i class="fa-solid fa-volume-high"></i> Mute</button>
+                                <button type="button" class="psp-chip" data-psp-vol="-0.2">Vol &minus;</button>
+                                <button type="button" class="psp-chip" data-psp-vol="0.2">Vol +</button>
+                            </div>
+                        </div>
+                        <div class="psp-drawer-row" data-psp-audio-row>
+                            <span>Tracks:</span>
+                            <div class="psp-grp" data-psp-audio-tracks><span style="color:#94a3b8">Default audio active</span></div>
+                        </div>
+                    </div>
                     <div class="psp-drawer" data-psp-cc-drawer hidden>
                         <div class="psp-drawer-row"><strong>Subtitles (CC)</strong><button type="button" class="psp-chip" data-psp-cc-close>&times;</button></div>
                         <div class="psp-drawer-row">
-                            <button type="button" class="psp-chip is-on" data-psp-cc-toggle>CC: ON</button>
-                            <button type="button" class="psp-chip" data-psp-scan-mp4>Scan MP4 Embedded</button>
+                            <button type="button" class="psp-chip is-on" data-psp-cc-toggle>CC: ON (English)</button>
+                            <button type="button" class="psp-chip" data-psp-scan-mp4>Scan Embedded</button>
                             <label class="psp-chip">Load .SRT/.VTT<input type="file" accept=".srt,.vtt,text/plain,text/vtt" data-psp-sub-file hidden></label>
                         </div>
                         <div class="psp-drawer-row">
                             <span>Tracks:</span>
-                            <div class="psp-grp" data-psp-sub-tracks><span style="color:#94a3b8">None loaded</span></div>
+                            <div class="psp-grp" data-psp-sub-tracks><span style="color:#94a3b8">English default ready</span></div>
                         </div>
                         <div class="psp-drawer-row">
                             <span>Size:</span>
@@ -5476,13 +5491,23 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                         </div>
                     </div>
                     <div class="psp-drawer" data-psp-more-drawer hidden>
-                        <div class="psp-drawer-row"><strong>Player Tools &amp; Force Options</strong><button type="button" class="psp-chip" data-psp-more-close>&times;</button></div>
+                        <div class="psp-drawer-row"><strong>Player Menu &amp; Settings</strong><button type="button" class="psp-chip" data-psp-more-close>&times;</button></div>
+                        <div class="psp-drawer-row">
+                            <span>Controls:</span>
+                            <div class="psp-grp">
+                                <button type="button" class="psp-chip" data-psp-rew>-10s</button>
+                                <button type="button" class="psp-chip" data-psp-fwd>+10s</button>
+                                <button type="button" class="psp-chip" data-psp-speed>Speed: 1&times;</button>
+                                <button type="button" class="psp-chip" data-psp-pip>PiP</button>
+                                <button type="button" class="psp-chip" data-psp-lock>&#128274; Lock</button>
+                            </div>
+                        </div>
                         <div class="psp-drawer-row">
                             <span>MX Fit / Zoom:</span>
                             <div class="psp-grp">
-                                <button type="button" class="psp-chip is-on" data-psp-fit="fit">Fit</button>
+                                <button type="button" class="psp-chip is-on" data-psp-fit="stretch">Stretch</button>
+                                <button type="button" class="psp-chip" data-psp-fit="fit">Fit</button>
                                 <button type="button" class="psp-chip" data-psp-fit="crop">Crop</button>
-                                <button type="button" class="psp-chip" data-psp-fit="stretch">Stretch</button>
                                 <button type="button" class="psp-chip" data-psp-fit="16:9">16:9</button>
                                 <button type="button" class="psp-chip" data-psp-fit="4:3">4:3</button>
                                 <button type="button" class="psp-chip" data-psp-fit="orig">100%</button>
@@ -5506,10 +5531,6 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                                 <button type="button" class="psp-chip" data-psp-sleep="60">60m</button>
                             </div>
                         </div>
-                        <div class="psp-drawer-row" data-psp-audio-row hidden>
-                            <span>Audio:</span>
-                            <div class="psp-grp" data-psp-audio-tracks></div>
-                        </div>
                         <div class="psp-drawer-row">
                             <span>Force Play:</span>
                             <div class="psp-grp">
@@ -5527,7 +5548,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                             </div>
                         </div>
                     </div>
-                `;
+                </div>`;
                 document.body.appendChild(root);
 
                 const video = root.querySelector('#pro-video-el');
@@ -5545,6 +5566,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 const bufBar = root.querySelector('[data-psp-buf]');
                 const fillBar = root.querySelector('[data-psp-fill]');
                 const seekRange = root.querySelector('[data-psp-seek]');
+                const audioDrawer = root.querySelector('[data-psp-audio-drawer]');
                 const ccDrawer = root.querySelector('[data-psp-cc-drawer]');
                 const moreDrawer = root.querySelector('[data-psp-more-drawer]');
                 const resumeBar = root.querySelector('[data-psp-resume]');
@@ -5555,7 +5577,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 let brightness = 1, locked = false, hudTimer = 0, idleTimer = 0;
                 let loopA = null, loopB = null, sleepTimer = 0, mp4ScanStarted = false;
                 let ccEnabled = true, subOffset = 0, subSize = 16, activeTrackIdx = -1;
-                const subTracks = []; // [{ label, cues: [{ start, end, text }] }]
+                const subTracks = []; // [{ label, lang, cues: [{ start, end, text }] }]
                 const resumeKey = 'pro_stream_pos_' + (cfg.fileId || encodeURIComponent(cfg.directUrl || 'media')).slice(0, 64);
 
                 const streamBaseUrl = buildStreamUrl();
@@ -5572,7 +5594,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     head.classList.remove('is-idle');
                     ctrl.classList.remove('is-idle');
                     clearTimeout(idleTimer);
-                    if (!video.paused && ccDrawer.hidden && moreDrawer.hidden) {
+                    if (!video.paused && ccDrawer.hidden && moreDrawer.hidden && audioDrawer.hidden) {
                         idleTimer = setTimeout(() => { head.classList.add('is-idle'); ctrl.classList.add('is-idle'); }, 3200);
                     }
                 };
@@ -5668,6 +5690,8 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                             if (!mdhd || !stbl) continue;
                             const mdhdVer = moov[mdhd.off];
                             const timescale = u32(moov, mdhdVer === 1 ? mdhd.off + 20 : mdhd.off + 12) || 1000;
+                            const langRaw = ((moov[mdhdVer === 1 ? mdhd.off + 28 : mdhd.off + 20] << 8) | moov[mdhdVer === 1 ? mdhd.off + 29 : mdhd.off + 21]);
+                            const langCode = langRaw ? String.fromCharCode(0x60 + ((langRaw >> 10) & 31), 0x60 + ((langRaw >> 5) & 31), 0x60 + (langRaw & 31)) : '';
                             const stts = findBox(moov, stbl.off, stbl.end, 'stts');
                             const stsc = findBox(moov, stbl.off, stbl.end, 'stsc');
                             const stsz = findBox(moov, stbl.off, stbl.end, 'stsz');
@@ -5743,8 +5767,10 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                             }
                             if (cues.length) {
                                 subIdx++;
-                                subTracks.push({ label: `Embedded #${subIdx}`, cues });
-                                if (activeTrackIdx < 0) activeTrackIdx = 0;
+                                const isEng = /\b(en|eng|english)\b/i.test(langCode);
+                                const lbl = isEng ? `English #${subIdx}` : (langCode && /^[a-z]{2,3}$/i.test(langCode) ? `${langCode.toUpperCase()} #${subIdx}` : `Embedded #${subIdx}`);
+                                subTracks.push({ label: lbl, lang: langCode, cues });
+                                if (isEng || activeTrackIdx < 0) activeTrackIdx = subTracks.length - 1;
                             }
                         }
                         renderTrackChips();
@@ -5752,6 +5778,91 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     } catch {
                         if (statusSpan && !subTracks.length) statusSpan.textContent = 'No embedded MP4 text subs (load .SRT/.VTT)';
                     }
+                };
+
+                // Lightweight MKV EBML Header Track Scanner (Reads Audio & Subtitle track info in 1 small Range call)
+                const scanMkvHeaderTracks = async (streamUrl) => {
+                    try {
+                        const r = await fetch(streamUrl, { headers: { Range: 'bytes=0-262143' } });
+                        if (!r.ok) return;
+                        const b = new Uint8Array(await r.arrayBuffer());
+                        const readVint = (buf, off, maskId = true) => {
+                            if (off >= buf.length) return null;
+                            const first = buf[off];
+                            let len = 1, mask = 0x80;
+                            while (len <= 8 && !(first & mask)) { len++; mask >>= 1; }
+                            if (len > 8 || off + len > buf.length) return null;
+                            let val = maskId ? (first & (mask - 1)) : first;
+                            for (let i = 1; i < len; i++) val = val * 256 + buf[off + i];
+                            return { val, len };
+                        };
+                        // Locate Tracks element ID 0x16 0x54 0xAE 0x6B
+                        let tracksStart = -1, tracksEnd = 0;
+                        for (let i = 0; i + 8 < b.length; i++) {
+                            if (b[i] === 0x16 && b[i + 1] === 0x54 && b[i + 2] === 0xAE && b[i + 3] === 0x6B) {
+                                const sz = readVint(b, i + 4, true);
+                                if (sz && sz.val > 0 && sz.val < 100000) {
+                                    tracksStart = i + 4 + sz.len;
+                                    tracksEnd = Math.min(b.length, tracksStart + sz.val);
+                                    break;
+                                }
+                            }
+                        }
+                        if (tracksStart < 0) return;
+                        const dec = new TextDecoder('utf-8');
+                        const audioMeta = [], subMeta = [];
+                        let p = tracksStart;
+                        while (p + 2 < tracksEnd) {
+                            const eid = readVint(b, p, false);
+                            if (!eid) break;
+                            const esz = readVint(b, p + eid.len, true);
+                            if (!esz) break;
+                            const cStart = p + eid.len + esz.len, cEnd = Math.min(tracksEnd, cStart + esz.val);
+                            if (eid.val === 0xAE) { // TrackEntry
+                                let tp = 0, lang = '', name = '', codec = '', q = cStart;
+                                while (q + 2 < cEnd) {
+                                    const tid = readVint(b, q, false);
+                                    if (!tid) break;
+                                    const tsz = readVint(b, q + tid.len, true);
+                                    if (!tsz) break;
+                                    const vs = q + tid.len + tsz.len, ve = Math.min(cEnd, vs + tsz.val);
+                                    if (tid.val === 0x83 && ve > vs) tp = b[vs];
+                                    else if (tid.val === 0x22B59C && ve > vs) lang = dec.decode(b.subarray(vs, ve)).replace(/\0/g, '').trim();
+                                    else if (tid.val === 0x536E && ve > vs) name = dec.decode(b.subarray(vs, ve)).replace(/\0/g, '').trim();
+                                    else if (tid.val === 0x86 && ve > vs) codec = dec.decode(b.subarray(vs, ve)).replace(/\0/g, '').trim();
+                                    q = ve;
+                                }
+                                if (tp === 2) audioMeta.push({ lang: lang || 'und', name, codec });
+                                if (tp === 17) subMeta.push({ lang: lang || 'und', name, codec });
+                            }
+                            p = cEnd;
+                        }
+                        const aWrap = root.querySelector('[data-psp-audio-tracks]');
+                        if (audioMeta.length && aWrap && (!video.audioTracks || video.audioTracks.length <= 1)) {
+                            aWrap.innerHTML = audioMeta.map((a, idx) => `<button type="button" class="psp-chip${idx === 0 ? ' is-on' : ''}" data-psp-mkv-audio="${idx}">${escP(a.name || a.lang.toUpperCase())} <small style="opacity:.7">(${escP(a.codec.replace(/^A_/, ''))})</small></button>`).join('') + (audioMeta.length > 1 ? '<div style="width:100%;font-size:9.5px;color:#94a3b8;margin-top:3px">Multi-audio MKV: tap Settings &rarr; VLC / MX Stream to switch hardware audio tracks cleanly.</div>' : '');
+                        }
+                        const sWrap = root.querySelector('[data-psp-sub-tracks]');
+                        if (subMeta.length && sWrap && !subTracks.length) {
+                            const engSub = subMeta.find(s => /\b(en|eng|english)\b/i.test(`${s.lang} ${s.name}`));
+                            const listHtml = subMeta.map(s => `<span class="psp-chip${s === engSub ? ' is-on' : ''}">${escP(s.name || s.lang.toUpperCase())} (${escP(s.codec.replace(/^S_TEXT\//, ''))})</span>`).join('');
+                            sWrap.innerHTML = `${listHtml}<div style="width:100%;font-size:9.5px;color:#94a3b8;margin-top:3px">MKV internal subs detected — load .SRT/.VTT file or use VLC / MX Stream for native playback.</div>`;
+                        }
+                    } catch {}
+                };
+
+                const syncNativeTextTracks = () => {
+                    try {
+                        const tt = video.textTracks;
+                        if (!tt || !tt.length) return;
+                        let engIdx = -1;
+                        for (let i = 0; i < tt.length; i++) {
+                            if (/\b(en|eng|english)\b/i.test(`${tt[i].language || ''} ${tt[i].label || ''}`)) { engIdx = i; break; }
+                        }
+                        const targetIdx = engIdx >= 0 ? engIdx : 0;
+                        for (let i = 0; i < tt.length; i++) {
+                            tt[i].mode = (ccEnabled && i === targetIdx) ? 'showing' : 'disabled';
+                        }
+                    } catch {}
                 };
 
                 const loadEngine = (mode, startAt = 0) => {
@@ -5802,9 +5913,9 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
 
                 // MX Player-style Fit / Crop / Stretch / Aspect / Pinch-to-Zoom & Pan
                 const fitModes = [
+                    { key: 'stretch', label: 'STRETCH', apply: () => { video.style.objectFit = 'fill'; video.style.width = '100%'; video.style.height = '100%'; video.style.aspectRatio = ''; } },
                     { key: 'fit', label: 'FIT', apply: () => { video.style.objectFit = 'contain'; video.style.width = '100%'; video.style.height = '100%'; video.style.aspectRatio = ''; } },
                     { key: 'crop', label: 'CROP', apply: () => { video.style.objectFit = 'cover'; video.style.width = '100%'; video.style.height = '100%'; video.style.aspectRatio = ''; } },
-                    { key: 'stretch', label: 'STRETCH', apply: () => { video.style.objectFit = 'fill'; video.style.width = '100%'; video.style.height = '100%'; video.style.aspectRatio = ''; } },
                     { key: '16:9', label: '16:9', apply: () => { video.style.objectFit = 'fill'; video.style.width = '100%'; video.style.height = 'auto'; video.style.maxHeight = '100%'; video.style.aspectRatio = '16 / 9'; } },
                     { key: '4:3', label: '4:3', apply: () => { video.style.objectFit = 'fill'; video.style.width = 'auto'; video.style.height = '100%'; video.style.maxWidth = '100%'; video.style.aspectRatio = '4 / 3'; } },
                     { key: 'orig', label: '100%', apply: () => { video.style.objectFit = 'none'; video.style.width = '100%'; video.style.height = '100%'; video.style.aspectRatio = ''; } }
@@ -5826,7 +5937,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                         video.style.transform = `translate3d(${pzX.toFixed(1)}px,${pzY.toFixed(1)}px,0) scale(${pzScale.toFixed(3)})`;
                     }
                 };
-                const setFitMode = key => {
+                const setFitMode = (key, silent = false) => {
                     const idx = fitModes.findIndex(m => m.key === key);
                     if (idx === -1) return;
                     fitModeIdx = idx;
@@ -5838,12 +5949,24 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     const cycleBtn = root.querySelector('[data-psp-fit-cycle]');
                     if (cycleBtn) cycleBtn.textContent = fitModes[idx].label;
                     root.querySelectorAll('[data-psp-fit]').forEach(b => b.classList.toggle('is-on', b.getAttribute('data-psp-fit') === key));
-                    showHud(`${fitModes[idx].label}`);
+                    if (!silent) showHud(`${fitModes[idx].label}`);
                 };
+                setFitMode('stretch', true);
 
-                // Landscape Fullscreen Helper (with webkit fallback)
+                // Default Landscape + Auto-Rotate Detection + Fullscreen Helper
+                const isVideoMedia = cfg.mediaKind !== 'audio';
                 const isFsActive = () => document.fullscreenElement === root || document.webkitFullscreenElement === root;
+                const isNativeLandscape = () => window.innerWidth > window.innerHeight || String(screen.orientation?.type || '').startsWith('landscape');
+                const isVisualLandscape = () => isNativeLandscape() || root.classList.contains('is-css-rotated');
                 const fsBtn = root.querySelector('[data-psp-fs]');
+                const rotateBtn = root.querySelector('[data-psp-rotate]');
+                let manualOrientation = isVideoMedia ? 'landscape' : null; // null = follow OS Auto-Rotate
+                let osAutoRotateDetected = false;
+                let ignoreOriUntil = 0;
+                let prevNativeLand = isNativeLandscape();
+                let oriTypeLast = String(screen.orientation?.type || '');
+                let oriFallbackTimer = 0;
+
                 const syncFsIcon = () => {
                     if (!fsBtn) return;
                     const active = isFsActive();
@@ -5851,21 +5974,96 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     fsBtn.innerHTML = active ? '&#x2715;&#xFE0E;' : '&#9974;';
                     fsBtn.title = active ? 'Exit Fullscreen' : 'Fullscreen (Landscape)';
                 };
-                const lockLandscape = () => {
+                const syncRotateUi = () => {
+                    if (!rotateBtn) return;
+                    const land = isVisualLandscape();
+                    rotateBtn.classList.toggle('is-on', land);
+                    rotateBtn.title = `Rotate Screen (${land ? 'Landscape' : 'Portrait'}${osAutoRotateDetected ? ' · Auto-Rotate' : ''})`;
+                };
+                const lockOrientation = async target => {
+                    ignoreOriUntil = Date.now() + 900;
                     try {
                         const ori = screen.orientation;
                         if (ori && typeof ori.lock === 'function') {
-                            ori.lock('landscape').catch(() => ori.lock('landscape-primary').catch(() => {}));
+                            try { await ori.lock(target); return true; }
+                            catch { if (target === 'landscape') { await ori.lock('landscape-primary'); return true; } }
                         }
                     } catch {}
+                    return false;
+                };
+                const unlockOrientation = () => {
+                    ignoreOriUntil = Date.now() + 900;
+                    try { screen.orientation?.unlock?.(); } catch {}
+                };
+                const applyCssRotateFallback = enable => {
+                    const useCss = enable && (window.innerHeight > window.innerWidth);
+                    if (useCss) {
+                        root.style.setProperty('--psp-vw', (root.clientWidth || window.innerWidth) + 'px');
+                        root.style.setProperty('--psp-vh', (root.clientHeight || window.innerHeight) + 'px');
+                    }
+                    root.classList.toggle('is-css-rotated', useCss);
+                    syncRotateUi();
+                };
+                const enterLandscapeWithFallback = async () => {
+                    const lockedOk = await lockOrientation('landscape');
+                    clearTimeout(oriFallbackTimer);
+                    oriFallbackTimer = setTimeout(() => {
+                        if (!root.isConnected || manualOrientation !== 'landscape') return;
+                        if (isNativeLandscape()) root.classList.remove('is-css-rotated');
+                        else if (!lockedOk || window.innerHeight > window.innerWidth) applyCssRotateFallback(true);
+                        syncRotateUi();
+                    }, 120);
+                    if (isNativeLandscape()) {
+                        root.classList.remove('is-css-rotated');
+                        syncRotateUi();
+                    }
+                };
+                const onNativeOrientationChange = () => {
+                    const curType = String(screen.orientation?.type || '');
+                    const oriTypeChanged = Boolean(curType && oriTypeLast && curType !== oriTypeLast);
+                    oriTypeLast = curType;
+                    const nowLand = isNativeLandscape();
+                    const programmatic = Date.now() <= ignoreOriUntil;
+                    if (nowLand) {
+                        root.classList.remove('is-css-rotated');
+                        if (!programmatic && (!prevNativeLand || oriTypeChanged)) {
+                            osAutoRotateDetected = true;
+                            manualOrientation = null;
+                            showHud('Auto-Rotate: Landscape');
+                        }
+                    } else if (!programmatic && prevNativeLand) {
+                        // OS Auto-Rotate rotated device from landscape back to portrait: follow it cleanly
+                        osAutoRotateDetected = true;
+                        manualOrientation = null;
+                        root.classList.remove('is-css-rotated');
+                        showHud('Auto-Rotate: Portrait');
+                    } else if (manualOrientation === 'landscape' && !programmatic) {
+                        applyCssRotateFallback(true);
+                    }
+                    prevNativeLand = nowLand;
+                    syncRotateUi();
                 };
                 const onFsChange = () => {
                     syncFsIcon();
-                    if (!isFsActive()) { try { screen.orientation?.unlock?.(); } catch {} }
-                    else lockLandscape();
+                    ignoreOriUntil = Date.now() + 900;
+                    if (!isFsActive()) {
+                        unlockOrientation();
+                        if (manualOrientation === 'landscape' && !osAutoRotateDetected && window.innerHeight > window.innerWidth) {
+                            applyCssRotateFallback(true);
+                        } else {
+                            root.classList.remove('is-css-rotated');
+                        }
+                    } else if (manualOrientation === 'landscape') {
+                        enterLandscapeWithFallback();
+                    }
+                    syncRotateUi();
                 };
                 document.addEventListener('fullscreenchange', onFsChange);
                 document.addEventListener('webkitfullscreenchange', onFsChange);
+                screen.orientation?.addEventListener?.('change', onNativeOrientationChange);
+                window.addEventListener('orientationchange', onNativeOrientationChange);
+                window.addEventListener('resize', onNativeOrientationChange);
+                syncRotateUi();
 
                 const onPageHide = () => saveProgressNow();
                 const onVisChange = () => { if (document.hidden) saveProgressNow(); };
@@ -5873,18 +6071,24 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 document.addEventListener('visibilitychange', onVisChange);
 
                 video.addEventListener('loadedmetadata', () => {
+                    errBox.hidden = true;
                     timeEl.textContent = `${fmtClock(video.currentTime)} / ${fmtClock(video.duration)}`;
                     statusEl.textContent = 'Ready';
-                    const aRow = root.querySelector('[data-psp-audio-row]');
+                    syncNativeTextTracks();
                     const aWrap = root.querySelector('[data-psp-audio-tracks]');
-                    if (video.audioTracks && video.audioTracks.length > 1 && aRow && aWrap) {
-                        aRow.hidden = false;
+                    if (video.audioTracks && video.audioTracks.length > 0 && aWrap) {
                         aWrap.innerHTML = [...video.audioTracks].map((tr, idx) => `<button type="button" class="psp-chip${tr.enabled ? ' is-on' : ''}" data-psp-audio="${idx}">${escP(tr.label || tr.language || `Track ${idx + 1}`)}</button>`).join('');
                     }
-                    if (cfg.mediaKind === 'video' && /\.(mp4|m4v)(?:$|\?)/i.test(cfg.filename || cfg.title || streamBaseUrl)) {
-                        setTimeout(() => { if (root.isConnected) scanMp4EmbeddedSubtitles(streamBaseUrl); }, 1200);
+                    const nameHint = `${cfg.filename || ''} ${cfg.title || ''} ${streamBaseUrl}`;
+                    if (cfg.mediaKind === 'video' && /\.(mp4|m4v)(?:$|\?)/i.test(nameHint)) {
+                        setTimeout(() => { if (root.isConnected) scanMp4EmbeddedSubtitles(streamBaseUrl); }, 900);
+                    } else if (cfg.mediaKind === 'video' && /\.(mkv|webm)(?:$|\?)/i.test(nameHint)) {
+                        setTimeout(() => { if (root.isConnected) scanMkvHeaderTracks(streamBaseUrl); }, 900);
                     }
                 });
+                video.textTracks?.addEventListener?.('addtrack', syncNativeTextTracks);
+                video.addEventListener('canplay', () => { errBox.hidden = true; });
+                video.addEventListener('loadeddata', () => { errBox.hidden = true; });
                 video.addEventListener('waiting', () => { statusEl.textContent = 'Buffering chunk…'; });
                 video.addEventListener('playing', () => { statusEl.textContent = 'Playing'; playBtn.innerHTML = '<i class="fa-solid fa-pause"></i>'; errBox.hidden = true; wakeUi(); });
                 video.addEventListener('pause', () => { statusEl.textContent = 'Paused'; playBtn.innerHTML = '<i class="fa-solid fa-play"></i>'; saveProgressNow(); wakeUi(); });
@@ -5895,6 +6099,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 });
                 let lastSaveAt = 0;
                 video.addEventListener('timeupdate', () => {
+                    if (!errBox.hidden && video.readyState >= 2 && !video.paused && !video.error) errBox.hidden = true;
                     if (loopA !== null && loopB !== null && video.currentTime >= loopB) { video.currentTime = loopA; }
                     if (Number.isFinite(video.duration) && video.duration > 0) {
                         const pct = (video.currentTime / video.duration) * 100;
@@ -5909,6 +6114,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     }
                 });
                 video.addEventListener('error', () => {
+                    if (curEngine === 'cloud' || !video.getAttribute('src') || !video.error) return;
                     if (curEngine === 'stream' && forceMp4Url !== streamBaseUrl) {
                         showHud('Forcing MP4 codec…');
                         loadEngine('force-mp4', video.currentTime || autoStartAt || 0);
@@ -5924,12 +6130,16 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     clearTimeout(idleTimer);
                     clearTimeout(sleepTimer);
                     clearTimeout(resumeHideTimer);
+                    clearTimeout(oriFallbackTimer);
                     try { video.pause(); video.removeAttribute('src'); video.load(); } catch {}
                     if (isFsActive()) { (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {}); }
-                    try { screen.orientation?.unlock?.(); } catch {}
+                    unlockOrientation();
                     document.removeEventListener('keydown', onKey);
                     document.removeEventListener('fullscreenchange', onFsChange);
                     document.removeEventListener('webkitfullscreenchange', onFsChange);
+                    screen.orientation?.removeEventListener?.('change', onNativeOrientationChange);
+                    window.removeEventListener('orientationchange', onNativeOrientationChange);
+                    window.removeEventListener('resize', onNativeOrientationChange);
                     window.removeEventListener('pagehide', onPageHide);
                     document.removeEventListener('visibilitychange', onVisChange);
                     root.remove();
@@ -5953,14 +6163,27 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     const idx = speeds.indexOf(video.playbackRate);
                     const next = speeds[(idx + 1) % speeds.length];
                     video.playbackRate = next;
-                    e.currentTarget.textContent = `${next}×`;
+                    e.currentTarget.textContent = `Speed: ${next}×`;
                     showHud(`Speed ${next}×`);
                 };
-                root.querySelector('[data-psp-cc]').onclick = () => { moreDrawer.hidden = true; ccDrawer.hidden = !ccDrawer.hidden; };
-                root.querySelector('[data-psp-more]').onclick = () => { ccDrawer.hidden = true; moreDrawer.hidden = !moreDrawer.hidden; };
+                const closeAllDrawers = (except = null) => {
+                    [ccDrawer, moreDrawer, audioDrawer].forEach(d => { if (d && d !== except) d.hidden = true; });
+                };
+                root.querySelector('[data-psp-cc]').onclick = () => { const w = ccDrawer.hidden; closeAllDrawers(ccDrawer); ccDrawer.hidden = !w; };
+                root.querySelector('[data-psp-audio-btn]').onclick = () => { const w = audioDrawer.hidden; closeAllDrawers(audioDrawer); audioDrawer.hidden = !w; };
+                root.querySelector('[data-psp-more]').onclick = () => { const w = moreDrawer.hidden; closeAllDrawers(moreDrawer); moreDrawer.hidden = !w; };
                 root.querySelector('[data-psp-cc-close]').onclick = () => { ccDrawer.hidden = true; };
+                root.querySelector('[data-psp-audio-close]').onclick = () => { audioDrawer.hidden = true; };
                 root.querySelector('[data-psp-more-close]').onclick = () => { moreDrawer.hidden = true; };
-                root.querySelector('[data-psp-cc-toggle]').onclick = e => { ccEnabled = !ccEnabled; e.currentTarget.textContent = `CC: ${ccEnabled ? 'ON' : 'OFF'}`; e.currentTarget.classList.toggle('is-on', ccEnabled); updateActiveSub(); };
+                root.querySelector('[data-psp-cc-toggle]').onclick = e => {
+                    ccEnabled = !ccEnabled;
+                    root.querySelector('[data-psp-cc]').classList.toggle('is-on', ccEnabled);
+                    e.currentTarget.textContent = ccEnabled ? 'CC: ON (English)' : 'CC: OFF';
+                    e.currentTarget.classList.toggle('is-on', ccEnabled);
+                    syncNativeTextTracks();
+                    updateActiveSub();
+                    showHud(ccEnabled ? 'Subtitles ON' : 'Subtitles OFF');
+                };
                 root.querySelector('[data-psp-scan-mp4]').onclick = () => { mp4ScanStarted = false; scanMp4EmbeddedSubtitles(streamBaseUrl); };
                 root.querySelector('[data-psp-sub-file]').addEventListener('change', e => {
                     const file = e.target.files?.[0];
@@ -6012,16 +6235,18 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                         const idx = Number(aud.getAttribute('data-psp-audio'));
                         for (let i = 0; i < video.audioTracks.length; i++) video.audioTracks[i].enabled = i === idx;
                         root.querySelectorAll('[data-psp-audio]').forEach(b => b.classList.toggle('is-on', b === aud));
+                        return;
+                    }
+                    const volBtn = e.target.closest('[data-psp-vol]');
+                    if (volBtn) {
+                        video.muted = false;
+                        video.volume = Math.round(Math.max(0, Math.min(1, video.volume + Number(volBtn.getAttribute('data-psp-vol')))) * 100) / 100;
+                        showHud(`Vol ${Math.round(video.volume * 100)}%`);
                     }
                 });
                 root.querySelector('[data-psp-retry-mp4]').onclick = () => loadEngine('force-mp4', video.currentTime || 0);
                 root.querySelector('[data-psp-try-cloud]')?.addEventListener('click', () => loadEngine('cloud', 0));
                 root.querySelector('[data-psp-retry-chunk]').onclick = () => { const t = video.currentTime || 0; loadEngine(curEngine, t); moreDrawer.hidden = true; };
-                root.querySelector('[data-psp-force-cycle]').onclick = () => {
-                    const order = drivePreviewUrl ? ['stream', 'force-mp4', 'cloud'] : ['stream', 'force-mp4'];
-                    const next = order[(order.indexOf(curEngine) + 1) % order.length];
-                    loadEngine(next, video.currentTime || 0);
-                };
                 const copyStream = () => { navigator.clipboard?.writeText(streamBaseUrl).then(() => showHud('Stream URL Copied')).catch(() => {}); };
                 root.querySelector('[data-psp-copy]').onclick = copyStream;
                 root.querySelector('[data-psp-ext-copy]').onclick = copyStream;
@@ -6029,27 +6254,47 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 root.querySelector('[data-psp-fit-cycle]').onclick = () => {
                     setFitMode(fitModes[(fitModeIdx + 1) % fitModes.length].key);
                 };
+                rotateBtn.onclick = () => {
+                    const willBeLandscape = !isVisualLandscape();
+                    manualOrientation = willBeLandscape ? 'landscape' : 'portrait';
+                    if (willBeLandscape) {
+                        enterLandscapeWithFallback();
+                        showHud('Landscape');
+                    } else {
+                        clearTimeout(oriFallbackTimer);
+                        root.classList.remove('is-css-rotated');
+                        if (osAutoRotateDetected) unlockOrientation();
+                        else lockOrientation('portrait').then(ok => { if (!ok) unlockOrientation(); });
+                        syncRotateUi();
+                        showHud('Portrait');
+                    }
+                };
                 fsBtn.onclick = () => {
                     if (isFsActive()) {
                         (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
-                        try { screen.orientation?.unlock?.(); } catch {}
+                        unlockOrientation();
                     } else {
+                        manualOrientation = 'landscape';
                         const req = root.requestFullscreen || root.webkitRequestFullscreen;
                         if (req) {
-                            const out = req.call(root);
-                            if (out && typeof out.then === 'function') out.then(lockLandscape).catch(lockLandscape);
-                            else lockLandscape();
+                            try {
+                                const out = req.call(root);
+                                if (out && typeof out.then === 'function') out.then(() => enterLandscapeWithFallback()).catch(() => enterLandscapeWithFallback());
+                                else enterLandscapeWithFallback();
+                            } catch { enterLandscapeWithFallback(); }
                         } else {
-                            lockLandscape();
+                            enterLandscapeWithFallback();
                         }
                     }
                 };
-                root.querySelector('[data-psp-lock]').onclick = () => { locked = true; head.classList.add('is-idle'); ctrl.classList.add('is-idle'); ccDrawer.hidden = true; moreDrawer.hidden = true; unlockBtn.hidden = false; };
+                root.querySelector('[data-psp-lock]').onclick = () => { locked = true; head.classList.add('is-idle'); ctrl.classList.add('is-idle'); closeAllDrawers(); unlockBtn.hidden = false; };
                 unlockBtn.onclick = () => { locked = false; unlockBtn.hidden = true; wakeUi(); };
                 root.querySelector('[data-psp-resume-no]').onclick = () => { clearTimeout(resumeHideTimer); resumeBar.hidden = true; try { video.currentTime = 0; localStorage.removeItem(resumeKey); } catch {} showHud('Started from 00:00'); };
                 root.querySelector('[data-psp-resume-dismiss]').onclick = () => { clearTimeout(resumeHideTimer); resumeBar.hidden = true; };
 
-                // MX Player 2-finger Pinch-to-Zoom & 1-finger Pan
+                // Stage Touch Gestures (Double-tap +-10s, Hold 2x Speed, Brightness/Volume swipe + Pinch-to-Zoom)
+                let lastTapAt = 0, lastTapX = 0, holdTimer = 0, prevRate = 1, wasHold = false;
+                let gStartX = 0, gStartY = 0, gMode = '', gStartVal = 0;
                 let pinchDist0 = 0, pinchScale0 = 1, panStartX = 0, panStartY = 0, panX0 = 0, panY0 = 0, isPinching = false, isPanning = false;
                 stage.addEventListener('touchstart', e => {
                     if (locked || e.target.closest('button,a,input,iframe,.psp-resume-bar,.psp-err')) return;
@@ -6085,10 +6330,6 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     if (e.touches.length === 0) isPanning = false;
                 }, { passive: true });
                 stage.addEventListener('touchcancel', () => { isPinching = false; isPanning = false; }, { passive: true });
-
-                // Stage Touch Gestures (Double-tap +-10s, Hold 2x Speed, Brightness/Volume swipe)
-                let lastTapAt = 0, lastTapX = 0, holdTimer = 0, prevRate = 1, wasHold = false;
-                let gStartX = 0, gStartY = 0, gMode = '', gStartVal = 0;
                 stage.addEventListener('pointerdown', e => {
                     if (locked || isPinching || isPanning || pzScale > 1.02 || e.target.closest('button,a,input,iframe,.psp-resume-bar,.psp-err')) return;
                     gStartX = e.clientX; gStartY = e.clientY; gMode = ''; wasHold = false;
@@ -6101,12 +6342,16 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 });
                 stage.addEventListener('pointermove', e => {
                     if (locked || !gStartY) return;
-                    const dx = e.clientX - gStartX, dy = e.clientY - gStartY;
+                    const isCssRot = root.classList.contains('is-css-rotated');
+                    const rawDx = e.clientX - gStartX, rawDy = e.clientY - gStartY;
+                    const dx = isCssRot ? rawDy : rawDx;
+                    const dy = isCssRot ? -rawDx : rawDy;
                     if (!gMode && (Math.abs(dx) > 16 || Math.abs(dy) > 16)) {
                         clearTimeout(holdTimer);
                         const rect = stage.getBoundingClientRect();
                         if (Math.abs(dy) > Math.abs(dx)) {
-                            gMode = (gStartX - rect.left) < rect.width * 0.45 ? 'bright' : 'vol';
+                            const leftFrac = isCssRot ? ((gStartY - rect.top) / Math.max(1, rect.height)) : ((gStartX - rect.left) / Math.max(1, rect.width));
+                            gMode = leftFrac < 0.45 ? 'bright' : 'vol';
                             gStartVal = gMode === 'bright' ? brightness : video.volume;
                         } else {
                             gMode = 'seek';
@@ -6129,20 +6374,22 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 });
                 const endGesture = e => {
                     clearTimeout(holdTimer);
+                    const isCssRot = root.classList.contains('is-css-rotated');
                     if (wasHold) { video.playbackRate = prevRate; hold2x.classList.remove('is-show'); wasHold = false; gStartY = 0; return; }
                     if (gMode === 'seek' && Number.isFinite(video.duration)) {
-                        const dx = (e.clientX || gStartX) - gStartX;
+                        const dx = isCssRot ? ((e.clientY || gStartY) - gStartY) : ((e.clientX || gStartX) - gStartX);
                         video.currentTime = Math.max(0, Math.min(video.duration, gStartVal + Math.round(dx * 0.25)));
                     } else if (!gMode && e.type === 'pointerup' && !locked && !e.target.closest('button,a,input,iframe,.psp-resume-bar,.psp-err')) {
                         const now = Date.now();
                         const rect = stage.getBoundingClientRect();
-                        if (now - lastTapAt < 280 && Math.abs((e.clientX || 0) - lastTapX) < 90) {
-                            const left = ((e.clientX || 0) - rect.left) < rect.width * 0.5;
+                        const tapAxis = isCssRot ? (e.clientY || 0) : (e.clientX || 0);
+                        if (now - lastTapAt < 280 && Math.abs(tapAxis - lastTapX) < 90) {
+                            const left = isCssRot ? ((e.clientY - rect.top) < rect.height * 0.5) : (((e.clientX || 0) - rect.left) < rect.width * 0.5);
                             video.currentTime = left ? Math.max(0, video.currentTime - 10) : Math.min(video.duration || Infinity, video.currentTime + 10);
                             showHud(left ? '-10s' : '+10s');
                             lastTapAt = 0;
                         } else {
-                            lastTapAt = now; lastTapX = e.clientX || 0;
+                            lastTapAt = now; lastTapX = tapAxis;
                             if (head.classList.contains('is-idle')) wakeUi();
                             else if (!video.paused) { head.classList.add('is-idle'); ctrl.classList.add('is-idle'); }
                         }
@@ -6155,7 +6402,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 const onKey = e => {
                     if (!root.isConnected || e.target.closest('input,textarea')) return;
                     if (e.key === 'Escape') {
-                        if (!ccDrawer.hidden || !moreDrawer.hidden) { ccDrawer.hidden = true; moreDrawer.hidden = true; }
+                        if (!ccDrawer.hidden || !moreDrawer.hidden || !audioDrawer.hidden) { closeAllDrawers(); }
                         else closePlayer();
                     } else if (e.key === ' ' || e.key.toLowerCase() === 'k') { e.preventDefault(); playBtn.click(); }
                     else if (e.key === 'ArrowLeft') { video.currentTime = Math.max(0, video.currentTime - 5); showHud('-5s'); }
@@ -6170,6 +6417,23 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 };
                 document.addEventListener('keydown', onKey);
 
+                if (isVideoMedia && cfg.autoLandscape !== false) {
+                    if (isNativeLandscape()) {
+                        manualOrientation = null; // Already landscape (or OS Auto-Rotate active): leave unlocked
+                        syncRotateUi();
+                    } else {
+                        const req = root.requestFullscreen || root.webkitRequestFullscreen;
+                        if (req) {
+                            try {
+                                const out = req.call(root);
+                                if (out && typeof out.then === 'function') out.then(() => enterLandscapeWithFallback()).catch(() => enterLandscapeWithFallback());
+                                else enterLandscapeWithFallback();
+                            } catch { enterLandscapeWithFallback(); }
+                        } else {
+                            enterLandscapeWithFallback();
+                        }
+                    }
+                }
                 loadEngine('stream', autoStartAt);
             };
 
