@@ -36,9 +36,9 @@ function corsHeaders(request, env) {
   const origin = request.headers.get("Origin");
   const configured = env.ALLOWED_ORIGIN;
   const headers = {
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, HEAD, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Student-Key, Range, If-Range",
-    "Access-Control-Expose-Headers": "Accept-Ranges, Content-Length, Content-Range, Content-Disposition",
+    "Access-Control-Expose-Headers": "Accept-Ranges, Content-Length, Content-Range, Content-Disposition, Content-Type, ETag",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin",
     "X-Content-Type-Options": "nosniff",
@@ -409,17 +409,30 @@ export default {
         return new Response(html, { headers: { ...cors, "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; img-src https: data:; style-src 'unsafe-inline' https:; font-src https: data:; script-src 'none'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'" } });
       }
 
-      if (action === "download" || (!action && url.searchParams.has("id"))) {
-        const attemptId = url.searchParams.get("attempt") || "";
-        if (method !== "GET") return downloadFailurePage({ code: "METHOD_NOT_ALLOWED" }, 405, cors, env.ALLOWED_ORIGIN, attemptId);
-        const id = url.searchParams.get("id") || "";
-        const subj = safeFilename(url.searchParams.get("subj") || "Subject");
-        if (!/^[A-Za-z0-9_-]{10,200}$/.test(id)) return downloadFailurePage({ code: "INVALID_FILE_ID" }, 400, cors, env.ALLOWED_ORIGIN, attemptId);
-        const upstreamHeaders = new Headers();
-        const range = request.headers.get("Range");
-        const ifRange = request.headers.get("If-Range");
-        if (range && /^bytes=\d+-\d*$/.test(range)) upstreamHeaders.set("Range", range);
-        if (ifRange && range) upstreamHeaders.set("If-Range", ifRange);
+      const MEDIA_MIME_MAP = {
+        mp4: "video/mp4", m4v: "video/mp4", webm: "video/webm", mkv: "video/x-matroska",
+        mov: "video/quicktime", avi: "video/x-msvideo", ts: "video/mp2t", m2ts: "video/mp2t",
+        flv: "video/x-flv", "3gp": "video/3gpp", ogv: "video/ogg",
+        mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav", ogg: "audio/ogg",
+        opus: "audio/ogg", aac: "audio/aac", flac: "audio/flac"
+      };
+      const extractDriveMeta = (upstream) => {
+        let original = "File";
+        const disposition = upstream.headers.get("content-disposition") || "";
+        const utf8 = disposition.match(/filename\*=UTF-8''([^;]+)/i);
+        const basic = disposition.match(/filename=['"]?([^;'"]+)['"]?/i);
+        try { if (utf8?.[1]) original = decodeURIComponent(utf8[1]); else if (basic?.[1]) original = basic[1]; } catch { original = basic?.[1] || "File"; }
+        original = safeFilename(original);
+        const ext = (original.match(/\.([A-Za-z0-9]{1,12})$/) || [])[1]?.toLowerCase() || "";
+        const rawCt = (upstream.headers.get("content-type") || "application/octet-stream").split(";")[0].trim().toLowerCase();
+        const inferred = MEDIA_MIME_MAP[ext] || "";
+        const resolvedMime = (rawCt.startsWith("video/") || rawCt.startsWith("audio/")) ? (inferred && rawCt === "application/octet-stream" ? inferred : rawCt) : (inferred || rawCt);
+        const contentRange = upstream.headers.get("content-range") || "";
+        const totalMatch = contentRange.match(/\/(\d+)$/);
+        const sizeBytes = totalMatch ? Number(totalMatch[1]) : (Number(upstream.headers.get("content-length") || 0) || null);
+        return { original, ext, rawCt, resolvedMime, sizeBytes };
+      };
+      const resolveDriveUpstream = async (id, upstreamHeaders) => {
         const driveUrl = new URL("https://drive.usercontent.google.com/download");
         driveUrl.searchParams.set("id", id);
         driveUrl.searchParams.set("export", "download");
@@ -429,25 +442,105 @@ export default {
         if (contentType.toLowerCase().includes("text/html")) {
           const html = await upstream.text();
           const driveFailure = driveHtmlFailure(html);
-          if (driveFailure) return downloadFailurePage(driveFailure, driveFailure.status, { ...cors, "Retry-After": driveFailure.status === 429 ? "86400" : "0" }, env.ALLOWED_ORIGIN, attemptId);
+          if (driveFailure) return { failure: driveFailure };
           const confirmationUrl = driveConfirmationUrl(html, upstream, id);
-          if (!confirmationUrl) return downloadFailurePage({ code: "DRIVE_DOWNLOAD_UNAVAILABLE" }, 502, cors, env.ALLOWED_ORIGIN, attemptId);
+          if (!confirmationUrl) return { errorCode: "DRIVE_DOWNLOAD_UNAVAILABLE", status: 502 };
           upstream = await fetch(confirmationUrl, { redirect: "follow", headers: upstreamHeaders });
           contentType = upstream.headers.get("content-type") || "application/octet-stream";
           if (contentType.toLowerCase().includes("text/html")) {
             const retryHtml = await upstream.text();
             const retryFailure = driveHtmlFailure(retryHtml);
-            if (retryFailure) return downloadFailurePage(retryFailure, retryFailure.status, { ...cors, "Retry-After": retryFailure.status === 429 ? "86400" : "0" }, env.ALLOWED_ORIGIN, attemptId);
-            return downloadFailurePage({ code: "DRIVE_CONFIRMATION_REQUIRED" }, 502, cors, env.ALLOWED_ORIGIN, attemptId);
+            if (retryFailure) return { failure: retryFailure };
+            return { errorCode: "DRIVE_CONFIRMATION_REQUIRED", status: 502 };
           }
         }
-        if (!upstream.ok) return downloadFailurePage({ code: "UPSTREAM_DOWNLOAD_FAILED" }, upstream.status || 502, cors, env.ALLOWED_ORIGIN, attemptId);
-        let original = "File";
-        const disposition = upstream.headers.get("content-disposition") || "";
-        const utf8 = disposition.match(/filename\*=UTF-8''([^;]+)/i);
-        const basic = disposition.match(/filename=['"]?([^;'"]+)['"]?/i);
-        try { if (utf8?.[1]) original = decodeURIComponent(utf8[1]); else if (basic?.[1]) original = basic[1]; } catch { original = basic?.[1] || "File"; }
-        original = safeFilename(original);
+        return { upstream, contentType };
+      };
+
+      if (action === "probe") {
+        if (method !== "GET" && method !== "HEAD") return json({ error: "Method not allowed" }, 405, cors);
+        const id = url.searchParams.get("id") || "";
+        if (!/^[A-Za-z0-9_-]{10,200}$/.test(id)) return json({ ok: false, error: "Invalid file id" }, 400, cors);
+        const probeRes = await resolveDriveUpstream(id, new Headers({ Range: "bytes=0-0" }));
+        if (probeRes.failure) return json({ ok: false, code: probeRes.failure.code, playable: false }, probeRes.failure.status, cors);
+        if (!probeRes.upstream || !probeRes.upstream.ok) {
+          probeRes.upstream?.body?.cancel?.().catch(() => {});
+          return json({ ok: false, playable: false }, probeRes.status || probeRes.upstream?.status || 502, cors);
+        }
+        const meta = extractDriveMeta(probeRes.upstream);
+        const acceptRanges = (probeRes.upstream.headers.get("accept-ranges") || "").toLowerCase() === "bytes" || probeRes.upstream.status === 206;
+        probeRes.upstream.body?.cancel?.().catch(() => {});
+        const playable = meta.resolvedMime.startsWith("video/") || meta.resolvedMime.startsWith("audio/");
+        const mediaKind = meta.resolvedMime.startsWith("audio/") ? "audio" : (meta.resolvedMime.startsWith("video/") ? "video" : "file");
+        return json({
+          ok: true,
+          id,
+          filename: meta.original,
+          ext: meta.ext,
+          mime: meta.resolvedMime,
+          mediaKind,
+          playable,
+          sizeBytes: meta.sizeBytes,
+          acceptRanges
+        }, 200, { ...cors, "Cache-Control": "private, max-age=300" });
+      }
+
+      if (action === "download" || (!action && url.searchParams.has("id"))) {
+        const attemptId = url.searchParams.get("attempt") || "";
+        const isStreamMode = url.searchParams.get("mode") === "stream";
+        if (method !== "GET" && (!isStreamMode || method !== "HEAD")) {
+          return isStreamMode ? json({ error: "Method not allowed" }, 405, cors) : downloadFailurePage({ code: "METHOD_NOT_ALLOWED" }, 405, cors, env.ALLOWED_ORIGIN, attemptId);
+        }
+        const id = url.searchParams.get("id") || "";
+        const subj = safeFilename(url.searchParams.get("subj") || "Subject");
+        if (!/^[A-Za-z0-9_-]{10,200}$/.test(id)) {
+          return isStreamMode ? json({ error: "Invalid file id" }, 400, cors) : downloadFailurePage({ code: "INVALID_FILE_ID" }, 400, cors, env.ALLOWED_ORIGIN, attemptId);
+        }
+        const upstreamHeaders = new Headers();
+        const range = request.headers.get("Range");
+        const ifRange = request.headers.get("If-Range");
+        if (range && /^bytes=(?:\d+-\d*|-\d+)$/.test(range.trim())) upstreamHeaders.set("Range", range.trim());
+        else if (isStreamMode && method === "HEAD") upstreamHeaders.set("Range", "bytes=0-0");
+        if (ifRange && range) upstreamHeaders.set("If-Range", ifRange);
+        const driveRes = await resolveDriveUpstream(id, upstreamHeaders);
+        if (driveRes.failure) {
+          return isStreamMode
+            ? json(driveRes.failure, driveRes.failure.status, { ...cors, "Retry-After": driveRes.failure.status === 429 ? "86400" : "0" })
+            : downloadFailurePage(driveRes.failure, driveRes.failure.status, { ...cors, "Retry-After": driveRes.failure.status === 429 ? "86400" : "0" }, env.ALLOWED_ORIGIN, attemptId);
+        }
+        if (!driveRes.upstream) {
+          return isStreamMode ? json({ error: driveRes.errorCode || "Stream unavailable" }, driveRes.status || 502, cors) : downloadFailurePage({ code: driveRes.errorCode || "DRIVE_DOWNLOAD_UNAVAILABLE" }, driveRes.status || 502, cors, env.ALLOWED_ORIGIN, attemptId);
+        }
+        const upstream = driveRes.upstream;
+        if (!upstream.ok) {
+          upstream.body?.cancel?.().catch(() => {});
+          return isStreamMode ? json({ error: "Upstream stream failed", status: upstream.status }, upstream.status || 502, cors) : downloadFailurePage({ code: "UPSTREAM_DOWNLOAD_FAILED" }, upstream.status || 502, cors, env.ALLOWED_ORIGIN, attemptId);
+        }
+        const meta = extractDriveMeta(upstream);
+        if (isStreamMode) {
+          const forcedMime = (url.searchParams.get("mime") || "").trim().toLowerCase();
+          const finalMime = /^(?:video|audio)\/[a-z0-9.+-]+$/i.test(forcedMime) ? forcedMime : meta.resolvedMime;
+          const outHeaders = new Headers(cors);
+          for (const h of ["content-range", "content-length", "etag", "last-modified"]) {
+            const val = upstream.headers.get(h);
+            if (val) outHeaders.set(h, val);
+          }
+          if (method === "HEAD" && upstream.status === 206 && meta.sizeBytes) {
+            outHeaders.delete("content-range");
+            outHeaders.set("content-length", String(meta.sizeBytes));
+          }
+          outHeaders.set("Accept-Ranges", "bytes");
+          outHeaders.set("Content-Type", finalMime);
+          outHeaders.set("Content-Disposition", `inline; filename*=UTF-8''${encodeURIComponent(meta.original)}`);
+          outHeaders.set("Cache-Control", "private, max-age=3600");
+          outHeaders.set("X-Content-Type-Options", "nosniff");
+          if (method === "HEAD") {
+            upstream.body?.cancel?.().catch(() => {});
+            return new Response(null, { status: 200, headers: outHeaders });
+          }
+          return new Response(upstream.body, { status: upstream.status, statusText: upstream.statusText, headers: outHeaders });
+        }
+        const original = meta.original;
         const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
         const day = ["sun","mon","tue","wed","thu","fri","sat"][now.getDay()];
         const date = `${String(now.getDate()).padStart(2,"0")}_${String(now.getMonth()+1).padStart(2,"0")}_${String(now.getFullYear()).slice(-2)}`;
@@ -460,7 +553,7 @@ export default {
         const out = new Response(upstream.body, upstream);
         for (const [name,value] of Object.entries(cors)) out.headers.set(name,value);
         out.headers.set("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(filename)}`);
-        out.headers.set("Content-Type", contentType);
+        out.headers.set("Content-Type", driveRes.contentType || meta.rawCt);
         out.headers.set("Cache-Control", "no-store");
         out.headers.set("X-Content-Type-Options", "nosniff");
         return out;
