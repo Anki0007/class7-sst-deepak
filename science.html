@@ -656,26 +656,27 @@
         .summary-homework-chapter { border-color:rgba(251,191,36,.4); border-radius:4px; background:rgba(120,53,15,.24); color:#fde68a; }
         .summary-homework-subject-tag.is-flipping { animation:summary-tag-flip .22s ease-out; }
         @keyframes summary-tag-flip { from { transform:rotateX(80deg); opacity:.35; } to { transform:rotateX(0); opacity:1; } }
-        .summary-homework-card[data-flash-tone="0"] { --flash-border:#f59e0b; --flash-bg:rgba(28,18,6,.94); --flash-pill-bd:rgba(251,191,36,.72); --flash-fg:#fef08a; --flash-icon:#fbbf24; }
-        .summary-homework-card[data-flash-tone="1"] { --flash-border:#06b6d4; --flash-bg:rgba(6,24,36,.94); --flash-pill-bd:rgba(34,211,238,.72); --flash-fg:#cffafe; --flash-icon:#22d3ee; }
-        .summary-homework-card[data-flash-tone="2"] { --flash-border:#f43f5e; --flash-bg:rgba(34,10,20,.94); --flash-pill-bd:rgba(251,113,133,.72); --flash-fg:#ffe4e6; --flash-icon:#fb7185; }
-        .summary-homework-card[data-flash-tone="3"] { --flash-border:#10b981; --flash-bg:rgba(6,26,20,.94); --flash-pill-bd:rgba(52,211,153,.72); --flash-fg:#d1fae5; --flash-icon:#34d399; }
-        .summary-homework-card[data-flash-tone="4"] { --flash-border:#a855f7; --flash-bg:rgba(22,12,38,.94); --flash-pill-bd:rgba(192,132,252,.72); --flash-fg:#f3e8ff; --flash-icon:#c084fc; }
-        .summary-homework-card[data-flash-tone="5"] { --flash-border:#fb923c; --flash-bg:rgba(34,16,8,.94); --flash-pill-bd:rgba(253,186,116,.72); --flash-fg:#ffedd5; --flash-icon:#fdba74; }
-        body.day-theme .summary-homework-card[data-flash-tone="0"] { --flash-border:#d97706; --flash-bg:rgba(255,251,235,.97); --flash-pill-bd:#d97706; --flash-fg:#78350f; --flash-icon:#b45309; }
-        body.day-theme .summary-homework-card[data-flash-tone="1"] { --flash-border:#0284c7; --flash-bg:rgba(240,249,255,.97); --flash-pill-bd:#0284c7; --flash-fg:#0c4a6e; --flash-icon:#0369a1; }
-        body.day-theme .summary-homework-card[data-flash-tone="2"] { --flash-border:#e11d48; --flash-bg:rgba(255,241,242,.97); --flash-pill-bd:#e11d48; --flash-fg:#881337; --flash-icon:#be123c; }
-        body.day-theme .summary-homework-card[data-flash-tone="3"] { --flash-border:#059669; --flash-bg:rgba(236,253,245,.97); --flash-pill-bd:#059669; --flash-fg:#064e3b; --flash-icon:#047857; }
-        body.day-theme .summary-homework-card[data-flash-tone="4"] { --flash-border:#7c3aed; --flash-bg:rgba(245,243,255,.97); --flash-pill-bd:#7c3aed; --flash-fg:#4c1d95; --flash-icon:#6d28d9; }
-        body.day-theme .summary-homework-card[data-flash-tone="5"] { --flash-border:#ea580c; --flash-bg:rgba(255,247,237,.97); --flash-pill-bd:#ea580c; --flash-fg:#7c2d12; --flash-icon:#c2410c; }
-        .summary-homework-card.has-flash { border-color:rgba(148,163,184,.22); }
-        .summary-homework-card.has-flash::after { content:""; position:absolute; inset:0; z-index:3; border:2px solid var(--flash-border,#f59e0b); border-radius:inherit; pointer-events:none; animation:summaryFlashOutline 1.15s ease-in-out infinite alternate; }
-        @keyframes summaryFlashOutline { 0% { opacity:.16; } 100% { opacity:1; } }
-        #summary-homework-popup .summary-homework-card > .summary-flash-bar { position:absolute; right:7px; bottom:7px; z-index:4; display:inline-flex; align-items:center; gap:4px; width:max-content; max-width:calc(100% - 14px); min-width:0; padding:3px 8px; border:1.5px solid var(--flash-pill-bd,#fbbf24); border-radius:999px; background:var(--flash-bg,rgba(15,23,42,.95)); color:var(--flash-fg,#fef08a); font-size:9.5px; font-weight:900; line-height:1.2; letter-spacing:.01em; overflow:hidden; white-space:nowrap; }
-        .summary-flash-icon { flex:none; color:var(--flash-icon,#fbbf24); font-size:9.5px; line-height:1; }
+        .summary-homework-card[data-flash-tone="0"] { --flash-border:#f59e0b; --flash-dim-bd:rgba(245,158,11,.18); --flash-bg:rgba(24,16,6,.96); --flash-bg-hi:rgba(56,34,10,.98); --flash-pill-bd:#fbbf24; --flash-fg:#fef08a; }
+        .summary-homework-card[data-flash-tone="1"] { --flash-border:#06b6d4; --flash-dim-bd:rgba(6,182,212,.18); --flash-bg:rgba(6,22,34,.96); --flash-bg-hi:rgba(12,48,68,.98); --flash-pill-bd:#22d3ee; --flash-fg:#cffafe; }
+        .summary-homework-card[data-flash-tone="2"] { --flash-border:#f43f5e; --flash-dim-bd:rgba(244,63,94,.18); --flash-bg:rgba(30,10,18,.96); --flash-bg-hi:rgba(68,18,34,.98); --flash-pill-bd:#fb7185; --flash-fg:#ffe4e6; }
+        .summary-homework-card[data-flash-tone="3"] { --flash-border:#10b981; --flash-dim-bd:rgba(16,185,129,.18); --flash-bg:rgba(6,24,18,.96); --flash-bg-hi:rgba(10,54,40,.98); --flash-pill-bd:#34d399; --flash-fg:#d1fae5; }
+        .summary-homework-card[data-flash-tone="4"] { --flash-border:#a855f7; --flash-dim-bd:rgba(168,85,247,.18); --flash-bg:rgba(20,12,34,.96); --flash-bg-hi:rgba(46,24,78,.98); --flash-pill-bd:#c084fc; --flash-fg:#f3e8ff; }
+        .summary-homework-card[data-flash-tone="5"] { --flash-border:#fb923c; --flash-dim-bd:rgba(251,146,60,.18); --flash-bg:rgba(30,16,8,.96); --flash-bg-hi:rgba(68,34,14,.98); --flash-pill-bd:#fdba74; --flash-fg:#ffedd5; }
+        body.day-theme .summary-homework-card[data-flash-tone="0"] { --flash-border:#d97706; --flash-dim-bd:rgba(217,119,6,.16); --flash-bg:#fffbeb; --flash-bg-hi:#fde68a; --flash-pill-bd:#d97706; --flash-fg:#78350f; }
+        body.day-theme .summary-homework-card[data-flash-tone="1"] { --flash-border:#0284c7; --flash-dim-bd:rgba(2,132,199,.16); --flash-bg:#f0f9ff; --flash-bg-hi:#bae6fd; --flash-pill-bd:#0284c7; --flash-fg:#0c4a6e; }
+        body.day-theme .summary-homework-card[data-flash-tone="2"] { --flash-border:#e11d48; --flash-dim-bd:rgba(225,29,72,.16); --flash-bg:#fff1f2; --flash-bg-hi:#fecdd3; --flash-pill-bd:#e11d48; --flash-fg:#881337; }
+        body.day-theme .summary-homework-card[data-flash-tone="3"] { --flash-border:#059669; --flash-dim-bd:rgba(5,150,105,.16); --flash-bg:#ecfdf5; --flash-bg-hi:#a7f3d0; --flash-pill-bd:#059669; --flash-fg:#064e3b; }
+        body.day-theme .summary-homework-card[data-flash-tone="4"] { --flash-border:#7c3aed; --flash-dim-bd:rgba(124,58,237,.16); --flash-bg:#f5f3ff; --flash-bg-hi:#ddd6fe; --flash-pill-bd:#7c3aed; --flash-fg:#4c1d95; }
+        body.day-theme .summary-homework-card[data-flash-tone="5"] { --flash-border:#ea580c; --flash-dim-bd:rgba(234,88,12,.16); --flash-bg:#fff7ed; --flash-bg-hi:#fed7aa; --flash-pill-bd:#ea580c; --flash-fg:#7c2d12; }
+        .summary-homework-card.has-flash,body.day-theme .summary-homework-card.has-flash { border-width:2px !important; border-style:solid !important; border-color:var(--flash-border,#f59e0b) !important; animation:summaryFlashOutline .85s ease-in-out infinite alternate; }
+        @keyframes summaryFlashOutline { 0% { border-color:var(--flash-dim-bd,rgba(245,158,11,.18)) !important; } 100% { border-color:var(--flash-border,#f59e0b) !important; } }
+        @keyframes summaryFlashTabPulse { 0% { background:var(--flash-bg); } 100% { background:var(--flash-bg-hi); } }
+        #summary-homework-popup .summary-homework-card > .summary-flash-bar { position:absolute; right:10px; bottom:0; z-index:4; display:inline-flex; align-items:center; gap:4px; width:max-content; max-width:calc(100% - 20px); min-width:0; padding:3.5px 9px; border:1.5px solid var(--flash-pill-bd,#fbbf24); border-bottom:0; border-radius:8px 8px 0 0; background:var(--flash-bg,rgba(15,23,42,.95)); color:var(--flash-fg,#fef08a); font-size:9.5px; font-weight:900; line-height:1.2; letter-spacing:.01em; overflow:hidden; white-space:nowrap; animation:summaryFlashTabPulse .85s ease-in-out infinite alternate; }
+        .summary-flash-thumb { width:11px; height:11px; flex:none; object-fit:contain; border-radius:2px; display:block; }
+        .summary-flash-thumb[hidden] { display:none !important; }
         .summary-flash-slot { display:inline-flex; flex:0 1 auto; min-width:0; max-width:100%; overflow:hidden; white-space:nowrap; transition:transform .16s ease,opacity .16s ease; }
         .summary-flash-slot.is-flash-flipping { transform:rotateX(75deg); opacity:.2; }
-        @media (prefers-reduced-motion:reduce) { .summary-homework-card.has-flash::after { animation:none !important; opacity:.92; } .summary-flash-slot { transition:none !important; } }
+        @media (prefers-reduced-motion:reduce) { .summary-homework-card.has-flash,body.day-theme .summary-homework-card.has-flash,#summary-homework-popup .summary-homework-card > .summary-flash-bar { animation:none !important; } .summary-flash-slot { transition:none !important; } }
         .summary-homework-card:last-child { margin-bottom:0; }
                 .summary-homework-image-stack { position:relative; display:block; grid-column:2; justify-self:end; align-self:start; overflow:hidden; border-radius:10px;  }
         .summary-homework-image { position:absolute; inset:0; display:block; width:100%; height:100%; max-width:none; max-height:none; object-fit:contain; object-position:center; align-self:start; border:0; border-radius:10px; background:transparent; opacity:0; transition:opacity .3s ease; }
@@ -1777,8 +1778,8 @@
         let homeworkRowsPromise=null, homeworkRowsFetchedAt=0, trackerDataPromise=null, trackerDataFetchedAt=0, trackerDataSnapshot=null, trackerDataEntityTag='', trackerDataLoading=false, homeworkSheetFingerprint='', lastRenderedNavTrackerAt=0;
         let homeworkNotificationRows=[], homeworkTagRows=[], homeworkAutoShown=false, homeworkTagCycleTimer=null, homeworkPopupChapter=null, homeworkPollingTimer=null, homeworkPollBusy=false, homeworkLastPollAt=0;
         let homeworkRowsLoaded=false, homeworkRowsLoadFailed=false;
-        const popupSessionKey='tracker_homework_notice_shown_v2_science';
-        const popupFingerprintKey='tracker_homework_sheet_fingerprint_v1_science';
+        const popupSessionKey='tracker_homework_notice_shown_v2';
+        const popupFingerprintKey='tracker_homework_sheet_fingerprint_v1';
         const popupNavigationType=(()=>{try{const entries=performance.getEntriesByType('navigation');if(entries&&entries.length)return entries[0].type;}catch{}try{return performance.navigation?.type===1?'reload':'';}catch{}return '';})();
         const popupPageReloaded=popupNavigationType==='reload';
         if(popupPageReloaded){try{sessionStorage.removeItem(popupSessionKey);}catch{}}
@@ -2189,6 +2190,32 @@
             if(st.track&&st.onIter){st.track.removeEventListener('animationiteration',st.onIter);}
             st.track=null;st.onIter=null;
         }
+        function parseFlashEntries(raw){
+            const entries=[];
+            const toMediaUrl=url=>{
+                try{
+                    const u=new URL(url);
+                    if(!['http:','https:'].includes(u.protocol))return '';
+                    const id=(u.pathname.match(/\/file\/d\/([\w-]+)/)||[])[1]||(u.search.match(/[?&]id=([\w-]+)/)||[])[1];
+                    return(id&&/(?:^|\.)drive\.google\.com$/i.test(u.hostname))?`https://drive.google.com/uc?export=view&id=${encodeURIComponent(id)}`:u.href;
+                }catch{return '';}
+            };
+            for(const rawLine of String(raw??'').split(/\r?\n/)){
+                const line=rawLine.trim();
+                if(!line)continue;
+                const urlMatch=line.match(/https?:\/\/[^\s<>"')\]]+/i);
+                if(!urlMatch){entries.push({text:line,iconUrl:''});continue;}
+                const rawUrl=urlMatch[0].replace(/[.,;!?]+$/,'');
+                const mediaUrl=toMediaUrl(rawUrl);
+                const textOnly=(line.slice(0,urlMatch.index)+' '+line.slice(urlMatch.index+urlMatch[0].length)).replace(/^[\s|:–—-]+|[\s|:–—-]+$/g,'').replace(/\s+/g,' ').trim();
+                if(!textOnly&&mediaUrl&&entries.length&&!entries[entries.length-1].iconUrl){
+                    entries[entries.length-1].iconUrl=mediaUrl;
+                    continue;
+                }
+                if(textOnly||mediaUrl)entries.push({text:textOnly,iconUrl:mediaUrl});
+            }
+            return entries;
+        }
         function armSummaryFlashBar(bar,keepMode=false){
             if(!bar||!bar.isConnected)return;
             const slot=bar.querySelector('.summary-flash-slot[data-rtl-marquee]');
@@ -2220,8 +2247,13 @@
                     st.flipTimer=0;
                     if(!bar.isConnected){clearSummaryFlashBar(bar);return;}
                     st.idx=(st.idx+1)%items.length;
+                    const entry=items[st.idx]||{};
+                    const txt=typeof entry==='string'?entry:String(entry.text||'');
+                    const iconUrl=typeof entry==='object'&&entry.iconUrl?String(entry.iconUrl):'';
                     const itemEl=slot.querySelector('[data-rtl-item]');
-                    if(itemEl)itemEl.textContent=String(items[st.idx]||'');
+                    if(itemEl)itemEl.textContent=txt;
+                    const thumb=bar.querySelector('.summary-flash-thumb');
+                    if(thumb){if(iconUrl){thumb.src=iconUrl;thumb.hidden=false;}else{thumb.removeAttribute('src');thumb.hidden=true;}}
                     slot.classList.remove('is-flash-flipping');
                     armSummaryFlashBar(bar,false);
                 },160);
@@ -2256,7 +2288,7 @@
                 if(!bar)return;
                 const cardRect=card.getBoundingClientRect();
                 if(!cardRect.width)return;
-                const rightEdge=cardRect.right-7;
+                const rightEdge=cardRect.right-10;
                 let leftBound=cardRect.left+8;
                 const uploadEl=card.querySelector('.summary-homework-upload');
                 if(uploadEl){
@@ -2385,9 +2417,10 @@
                 const pageHtml=pageSections.map((sec,idx)=>{const prefix=sec.custom?(sec.label?escHTML(sec.label)+': ':''):'Page No. ';return`<span style="display:block;margin-top:${idx===0?3:4}px;color:#cbd5e1;font-size:10px;line-height:1.3;white-space:normal;overflow-wrap:anywhere;word-break:break-word">${prefix}${sec.lines.map(escHTML).join('<br>')}</span>`;}).join('');
                 const bgHtml=bgImage?`<img class="summary-homework-bg" src="${escHTML(bgImage)}" data-covers="${escHTML(JSON.stringify(images.covers))}" alt="" aria-hidden="true" loading="eager">`:'';
                 const imageHtml=previewItems.length?`<div class="summary-homework-image-stack" data-preview-items="${escHTML(JSON.stringify(previewItems))}"><img class="summary-homework-image is-preview-active" src="${escHTML(previewItems[0].url)}" alt="Attached study material" loading="lazy"><img class="summary-homework-image is-preview-idle" alt="" aria-hidden="true"></div>`:'';
-                const flashLines=String(r[14]??'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
-                const hasFlash=flashLines.length>0,flashTone=hasFlash?((flashToneCounter++)%6):-1;
-                const flashHtml=hasFlash?`<div class="summary-flash-bar"${flashLines.length>1?` data-flash-items="${escHTML(JSON.stringify(flashLines))}"`:''}><span class="summary-flash-icon" aria-hidden="true">⚡</span><span class="summary-flash-slot rtl-mq-wrap" data-rtl-marquee><span class="rtl-mq-track" data-rtl-track><span class="rtl-mq-item" data-rtl-item>${escHTML(flashLines[0])}</span></span></span></div>`:'';
+                const flashEntries=parseFlashEntries(r[14]);
+                const firstFlash=flashEntries[0]||null;
+                const hasFlash=flashEntries.length>0,flashTone=hasFlash?((flashToneCounter++)%6):-1;
+                const flashHtml=hasFlash?`<div class="summary-flash-bar"${flashEntries.length>1?` data-flash-items="${escHTML(JSON.stringify(flashEntries))}"`:''}><img class="summary-flash-thumb"${firstFlash.iconUrl?` src="${escHTML(firstFlash.iconUrl)}"`:' hidden'} alt="" loading="lazy" decoding="async" onerror="this.hidden=true"><span class="summary-flash-slot rtl-mq-wrap" data-rtl-marquee><span class="rtl-mq-track" data-rtl-track><span class="rtl-mq-item" data-rtl-item>${escHTML(firstFlash.text)}</span></span></span></div>`:'';
                 return `<article class="summary-homework-card${bgImage?' has-homework-bg':''}${hasFlash?' has-flash':''}"${hasFlash?` data-flash-tone="${flashTone}"`:''} data-summary-open="${escHTML(target)}" role="link" tabindex="0" aria-label="Open ${escHTML(subjectLabel)} homework update">${bgHtml}<div class="summary-homework-copy"><div class="summary-homework-meta-row"><span class="summary-homework-subject">${escHTML(subjectLabel)}</span>${subSubjectChip}</div>${chapterRow}${titleHtml}${firstTopicHtml}${pageHtml}${uploadBlock}</div>${imageHtml}${flashHtml}</article>`;
             }).join('');
             const popupHeading=options.newUpdates?'New updates from':'Updates from';
