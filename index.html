@@ -1633,7 +1633,8 @@
     html:not(.day-theme-active) #tracker-homework-notice .notice-box, html.day-theme-active #tracker-homework-notice .notice-box {
         color:var(--ui-text) !important; border-color:var(--ui-border) !important; background:var(--ui-surface) !important; 
     }
-    html:not(.day-theme-active) #tracker-homework-notice .notice-card, html.day-theme-active #tracker-homework-notice .notice-card { color:var(--ui-text) !important; border-color:var(--ui-border) !important; background:linear-gradient(135deg,var(--ui-surface-raised),var(--ui-surface-soft)) !important; }
+    html:not(.day-theme-active) #tracker-homework-notice .notice-card:not(.has-flash), html.day-theme-active #tracker-homework-notice .notice-card:not(.has-flash) { color:var(--ui-text) !important; border-color:var(--ui-border) !important; background:linear-gradient(135deg,var(--ui-surface-raised),var(--ui-surface-soft)) !important; }
+    html:not(.day-theme-active) #tracker-homework-notice .notice-card.has-flash, html.day-theme-active #tracker-homework-notice .notice-card.has-flash { color:var(--ui-text) !important; background:linear-gradient(135deg,var(--ui-surface-raised),var(--ui-surface-soft)) !important; }
     html:not(.day-theme-active) #tracker-homework-notice .notice-card.has-notice-bg::before, html.day-theme-active #tracker-homework-notice .notice-card.has-notice-bg::before { background:linear-gradient(120deg,rgba(7,11,18,.8),rgba(7,11,18,.58)) !important; }
     html.day-theme-active #tracker-homework-notice .notice-card.has-notice-bg::before { background:linear-gradient(120deg,rgba(246,249,253,.76),rgba(237,242,248,.54)) !important; }
     html:not(.day-theme-active) #tracker-homework-notice, html:not(.day-theme-active) #tracker-homework-notice *,
@@ -1849,27 +1850,23 @@
     html.day-theme-active #subject-overview-popup h3 { color:#0b1628 !important;  }
     html.day-theme-active #subject-overview-popup [data-history-open] { background:#e7eff8 !important; border:1.5px solid #7b92ae !important; color:#0f172a !important; }
     html.day-theme-active #subject-overview-popup button[onclick="closePopup()"] { background:#fee2e2 !important; border:1.5px solid #ef4444 !important; color:#b91c1c !important; }
-    html.day-theme-active #subject-overview-popup [id^="og-card-"] { background:#ffffff !important; border:1.5px solid #7b92ae !important;  }
-    html.day-theme-active #subject-overview-popup .og-main-body > div:first-child { background:#e6eef8 !important; border-right:1.5px solid #8ea3be !important; }
-    html.day-theme-active #subject-overview-popup .og-main-body > div:first-child span.text-\[36px\] {  }
-    html.day-theme-active #subject-overview-popup .og-main-body > div:first-child span.text-white\/90 { color:#1e293b !important; font-weight:900 !important;  }
-    html.day-theme-active #subject-overview-popup .og-orbit-glow { opacity:0.65 !important; }
-    html.day-theme-active #subject-overview-popup .og-orbit-ring-outer { opacity:0.88 !important; border-width:2px !important; }
-    html.day-theme-active #subject-overview-popup .og-orbit-ring-inner { opacity:0.95 !important; border-width:1.5px !important; }
-    html.day-theme-active #subject-overview-popup .og-delay-badge,
-    html.day-theme-active #subject-overview-popup .hw-delay-badge { opacity:0.98 !important; border-width:2.5px !important;  }
-    html.day-theme-active #subject-overview-popup .og-delay-badge.is-clean,
-    html.day-theme-active #subject-overview-popup .hw-delay-badge.is-clean { border-color:#059669 !important; background:rgba(16,185,129,.16) !important;  }
-    html.day-theme-active #subject-overview-popup .og-delay-badge.is-clean *,
-    html.day-theme-active #subject-overview-popup .hw-delay-badge.is-clean * { color:#047857 !important; filter:none !important; }
-    html.day-theme-active #subject-overview-popup .og-delay-badge.is-late,
-    html.day-theme-active #subject-overview-popup .hw-delay-badge.is-late { border-color:#dc2626 !important; background:rgba(239,68,68,.14) !important;  }
-    html.day-theme-active #subject-overview-popup .og-delay-badge.is-late *,
-    html.day-theme-active #subject-overview-popup .hw-delay-badge.is-late * { color:#b91c1c !important; filter:none !important; }
-    html.day-theme-active #subject-overview-popup .og-main-body .bg-white\/5 { background:#e7eff8 !important; border:1px solid #8ea3be !important;  }
-    html.day-theme-active #subject-overview-popup .og-main-body .bg-black\/30 { background:#e7eff8 !important; border:1px solid #8ea3be !important;  }
-    html.day-theme-active #subject-overview-popup .og-main-body h4 { color:#0b1628 !important;  }
-    html.day-theme-active #subject-overview-popup button[onclick*="toggleOgLogs"] { background:#fee2e2 !important; border:1.5px solid #ef4444 !important; color:#991b1b !important; }
+    html.day-theme-active #subject-overview-popup .og2-card { border-color:#cbd5e1; background:#ffffff; color:#0f172a; }
+    html.day-theme-active #subject-overview-popup .og2-ch { border-color:#94a3b8; background:#f1f5f9; color:#0f172a; }
+    html.day-theme-active #subject-overview-popup .og2-active-pill { border-color:color-mix(in srgb,var(--og-accent,#0284c7) 45%,transparent); background:color-mix(in srgb,var(--og-accent,#0284c7) 12%,#ffffff); color:var(--og-accent,#0369a1); }
+    html.day-theme-active #subject-overview-popup .og2-title { color:#0f172a; }
+    html.day-theme-active #subject-overview-popup .og2-double-rule { border-top-color:#cbd5e1; border-bottom-color:#cbd5e1; }
+    html.day-theme-active #subject-overview-popup .og2-info-cell { border-color:#cbd5e1; background:#f8fafc; }
+    html.day-theme-active #subject-overview-popup .og2-info-lbl { color:#475569; }
+    html.day-theme-active #subject-overview-popup .og2-info-val { color:#0f172a; }
+    html.day-theme-active #subject-overview-popup .og2-logs-btn { border-color:#ef4444; background:linear-gradient(90deg,#fff1f2,#fee2e2); color:#991b1b; }
+    html.day-theme-active #subject-overview-popup .og2-logs-btn-ico { background:#fecaca; color:#b91c1c; }
+    html.day-theme-active #subject-overview-popup .og2-logs-btn-arr { background:#ffffff; border-color:#fca5a5; color:#b91c1c; }
+    html.day-theme-active #subject-overview-popup .og2-stamp.is-late { border-color:#ef4444; background:#fee2e2; color:#b91c1c; }
+    html.day-theme-active #subject-overview-popup .og2-stamp.is-clean { border-color:#16a34a; background:#dcfce7; color:#15803d; }
+    html.day-theme-active #subject-overview-popup .og-delay-badge.is-clean { border-color:#059669; background:rgba(16,185,129,.16); }
+    html.day-theme-active #subject-overview-popup .og-delay-badge.is-clean * { color:#047857; }
+    html.day-theme-active #subject-overview-popup .og-delay-badge.is-late { border-color:#dc2626; background:rgba(239,68,68,.14); }
+    html.day-theme-active #subject-overview-popup .og-delay-badge.is-late * { color:#b91c1c; }
     html.day-theme-active #subject-overview-popup .og-logs-sticky-header { background:linear-gradient(180deg,#ffffff 0%,#edf3fa 100%) !important; border-bottom:1.5px solid #7b92ae !important;  }
     html.day-theme-active #subject-overview-popup .og-logs-filter-box { background-color:#e7eff8 !important; border:1.5px solid #7b92ae !important;  }
     html.day-theme-active #subject-overview-popup .og-logs-filter-box select { background:#ffffff !important; border:1.5px solid #7b92ae !important; color:#0b1628 !important; }
@@ -1914,7 +1911,8 @@
     html.day-theme-active #tracker-homework-notice .notice-box > header b,
     html.day-theme-active #tracker-homework-notice .notice-header-title { color:#0b1628 !important; }
     html.day-theme-active #tracker-homework-notice .notice-box > header button[data-notice-close] { background:#fee2e2 !important; border-color:#ef4444 !important; color:#b91c1c !important; }
-    html.day-theme-active #tracker-homework-notice .notice-card { border-width:1.5px !important; border-color:#7b92ae !important; background:#ffffff !important;  }
+    html.day-theme-active #tracker-homework-notice .notice-card:not(.has-flash) { border-width:1.5px !important; border-color:#7b92ae !important; background:#ffffff !important; }
+    html.day-theme-active #tracker-homework-notice .notice-card.has-flash { background:#ffffff !important; }
     html.day-theme-active #tracker-homework-notice .notice-card.has-notice-bg::before { background:linear-gradient(110deg,rgba(255,255,255,.46) 0%,rgba(248,250,252,.34) 55%,rgba(241,245,249,.2) 100%) !important; }
     html.day-theme-active #tracker-homework-notice .notice-card.has-notice-bg .notice-chip { background:rgba(255,255,255,.88) !important; }
     html.day-theme-active #tracker-homework-notice .notice-card.has-notice-bg .notice-upload { background:rgba(241,245,249,.88) !important; }
@@ -7115,9 +7113,11 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 const readCachedHomeworkCsv = () => { try { return localStorage.getItem(hwCacheKey) || ''; } catch { return ''; } };
                 const saveCachedHomeworkCsv = text => { try { if (text && text.length > 20) localStorage.setItem(hwCacheKey, text); } catch {} };
                 const fetchSheetCsv = () => {
+                    const freshUrl = new URL(sheetCSV, location.href);
+                    freshUrl.searchParams.set('_sync', Date.now().toString(36));
                     const req = typeof window.trackerFetchWithTimeout === 'function'
-                        ? window.trackerFetchWithTimeout(sheetCSV, {}, 12000)
-                        : fetch(sheetCSV);
+                        ? window.trackerFetchWithTimeout(freshUrl.href, { cache: 'no-store' }, 12000)
+                        : fetch(freshUrl.href, { cache: 'no-store' });
                     return req.then(res => {
                         if (!res.ok) throw new Error('HTTP ' + res.status);
                         return res.text();
@@ -7267,27 +7267,18 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
 
                         let totalBtns = docsArr.length + driveArr.length;
                         let isSingleActionTile = totalBtns === 1;
-                        let gridClass = 'flex justify-center gap-2 flex-wrap w-full mt-1';
-                        let itemClass = 'flex flex-col relative group ';
-                        
-                        if (isSingleActionTile) {
-                            itemClass += 'w-full'; 
-                        } else if (totalBtns === 2) {
-                            itemClass += 'w-[48.5%]';
-                        } else {
-                            itemClass += 'w-[31.5%]'; 
-                        }
+                        let gridClass = isSingleActionTile ? 'hw2-actions-single' : 'hw2-actions-grid';
 
                         let btnHtml = `<div class="${gridClass}">`;
                         let fullTitle = chNum && chName ? `CHAPTER ${chNum}: ${chName}` : chNum ? `CHAPTER ${chNum}` : chName;
                         let safeSubj = subjectName ? subjectName.replace(/'/g, "\\'") : 'Unknown';
                         let safeTitle = fullTitle.replace(/'/g, "\\'");
                         const escHw = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-                        const buildHwTile = ({ action, iconClass, badgeClass, label, sizeText, isDownload }) => {
+                        const buildHwTile = ({ action, iconClass, badgeClass, label, subLabel, sizeText, isDownload }) => {
                             if (isSingleActionTile) {
-                                return `<div class="${itemClass}"><button onclick="${action}" class="hw2-action-tile is-single${isDownload ? ' is-dl' : ''} active:scale-[0.985]"><span class="hw2-action-icon ${badgeClass}"><i class="${iconClass}"></i></span><span class="hw2-action-label hw-file-btn-label">${escHw(label)}</span><span class="hw2-action-size${isDownload ? ' is-dl' : ''}">${escHw(sizeText)}</span><i class="fa-solid fa-chevron-right hw2-action-chev" aria-hidden="true"></i></button></div>`;
+                                return `<button type="button" onclick="${action}" class="hw2-action-tile is-single${isDownload ? ' is-dl' : ''} active:scale-[0.985]"><span class="hw2-action-icon ${badgeClass}"><i class="${iconClass}"></i></span><span class="hw2-action-copy"><span class="hw2-action-label hw-file-btn-label">${escHw(label)}</span><span class="hw2-action-sub">${escHw(subLabel)}</span></span><span class="hw2-action-cta${isDownload ? ' is-dl' : ''}"><span>${escHw(sizeText)}</span><i class="fa-solid ${isDownload ? 'fa-arrow-down' : 'fa-arrow-up-right-from-square'}" aria-hidden="true"></i></span></button>`;
                             }
-                            return `<div class="${itemClass}"><button onclick="${action}" class="hw2-action-tile is-grid${isDownload ? ' is-dl' : ''} active:scale-[0.98]"><div class="hw2-action-grid-top"><span class="hw2-action-icon ${badgeClass}"><i class="${iconClass}"></i></span><span class="hw2-action-label hw-file-btn-label">${escHw(label)}</span></div><div class="hw2-action-grid-foot${isDownload ? ' is-dl' : ''}">${escHw(sizeText)}</div></button></div>`;
+                            return `<button type="button" onclick="${action}" class="hw2-action-tile is-grid${isDownload ? ' is-dl' : ''} active:scale-[0.98]"><div class="hw2-action-grid-top"><span class="hw2-action-icon ${badgeClass}"><i class="${iconClass}"></i></span><div class="hw2-action-copy"><span class="hw2-action-label hw-file-btn-label">${escHw(label)}</span><span class="hw2-action-sub">${escHw(subLabel)}</span></div></div><div class="hw2-action-grid-foot${isDownload ? ' is-dl' : ''}"><span>${escHw(sizeText)}</span><i class="fa-solid ${isDownload ? 'fa-download' : 'fa-arrow-right'}" aria-hidden="true"></i></div></button>`;
                         };
 
                         docsArr.forEach((link, idx) => {
@@ -7304,7 +7295,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                             docsAction = `window.prepareNotesTrackerMetadata('${docsTap}');` + docsAction;
                             let docsIconClass = isDocActuallyDrive ? 'fa-solid fa-file-pdf' : 'fa-solid fa-file-lines';
                             let docsBadgeClass = isDocActuallyDrive ? 'is-pdf' : 'is-notes';
-                            btnHtml += buildHwTile({ action: docsAction, iconClass: docsIconClass, badgeClass: docsBadgeClass, label: docsType, sizeText: dSizeStr, isDownload: false });
+                            btnHtml += buildHwTile({ action: docsAction, iconClass: docsIconClass, badgeClass: docsBadgeClass, label: docsType, subLabel: isDocActuallyDrive ? 'Open PDF Viewer' : 'Read Live Notes', sizeText: dSizeStr, isDownload: false });
                         });
 
                         driveArr.forEach((link, idx) => {
@@ -7315,7 +7306,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                             let dlSheetMeta = JSON.stringify({ chapterRaw: row[1] || '', chapterNameRaw: row[2] || '', tagType: tagType || '', trackerMeta: { subject: subjectName || 'Unknown', chapterNumber: chNum, chapterName: chName, pageNumber: page, topic, buttonName: normalizeFileType(fTypeArr[idx]) || 'FILE', fileSize: driveSizeArr[idx] || '', buttonSource: 'GDrive_Link' } });
                             let downloadArgs = [fullTitle, driveSizeArr[idx] || '', fTypeStr, directDL, subjectName || 'Unknown', imgLink || '', dlSheetMeta].map(value => `decodeURIComponent('${encodeURIComponent(String(value)).replace(/'/g, '%27')}')`);
                             let driveAction = `window.openDownloadModal(${downloadArgs.join(',')})`;
-                            btnHtml += buildHwTile({ action: driveAction, iconClass: 'fa-solid fa-cloud-arrow-down', badgeClass: 'is-dl', label: fTypeStr, sizeText: drvSizeStr, isDownload: true });
+                            btnHtml += buildHwTile({ action: driveAction, iconClass: 'fa-solid fa-cloud-arrow-down', badgeClass: 'is-dl', label: fTypeStr, subLabel: 'Save to Device', sizeText: drvSizeStr, isDownload: true });
                         });
 
                         btnHtml += '</div>';
@@ -7328,15 +7319,14 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                         };
                         let chapterFirstHtml = chapterSections.length ? `<span class="hw2-ch">${formatChapterSec(chapterSections[0])}</span>` : '';
                         let chapterExtraHtml = chapterSections.length > 1
-                            ? `<div class="flex flex-col gap-1 pr-[62px] mt-1">${chapterSections.slice(1).map(sec => `<div class="hw2-ch-extra">${formatChapterSec(sec)}</div>`).join('')}</div>`
+                            ? `<div class="flex flex-col gap-1 mt-1">${chapterSections.slice(1).map(sec => `<div class="hw2-ch-extra">${formatChapterSec(sec)}</div>`).join('')}</div>`
                             : '';
                         let chapterNameHtml = chapterNameSections.map((sec, idx) => {
                             const labelHtml = sec.label
                                 ? `<span class="hw2-title-label">${escHw(sec.label)}</span>`
                                 : '';
-                            const padRight = idx === 0 ? 'pr-[62px]' : 'pr-2';
-                            const gapBottom = idx === chapterNameSections.length - 1 ? 'mb-0.5' : 'mb-1';
-                            return `<div class="${padRight} ${gapBottom}">${labelHtml}<h4 class="hw-card-title hw2-title">${sec.lines.map(escHw).join('<br>')}</h4></div>`;
+                            const gapBottom = idx === chapterNameSections.length - 1 ? 'mb-0' : 'mb-1';
+                            return `<div class="${gapBottom}">${labelHtml}<h4 class="hw-card-title hw2-title">${sec.lines.map(escHw).join('<br>')}</h4></div>`;
                         }).join('');
 
                         let contentClass = isMulti ? 'hidden' : '';
@@ -7707,7 +7697,10 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     
                     hwContainer.querySelectorAll('.hw-flash-bar').forEach(bar => window.clearFlashBar?.(bar));
                     hwContainer.innerHTML = foundCount > 0 ? html : '';
-                    if (foundCount > 0) requestAnimationFrame(() => window.syncHwFlashBars?.(hwContainer, false));
+                    if (foundCount > 0) {
+                        window.updateHwExpiryTimers?.(hwContainer);
+                        requestAnimationFrame(() => window.syncHwFlashBars?.(hwContainer, false));
+                    }
                     if (!window._hwSlideTapBound) {
                         window._hwSlideTapBound = true;
                         let hwTapStart = null, lastHwTapAt = 0, lastHwPinchAt = 0, hwZoomGesture = null;
@@ -7908,41 +7901,46 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     }
 
                     // ================= ADVANCED COUNTDOWN ENGINE =================
-                    if(foundCount > 0) {
-                        let timerInterval = window.SceneActivity.setVisibleInterval(() => document.querySelector('[id^="timer-"]'), () => {
-                            let currentTime = new Date().getTime();
-                            let allDone = true;
+                    window.updateHwExpiryTimers = function(scope) {
+                        const root = scope || document;
+                        let currentTime = Date.now();
+                        let allDone = true;
+                        let foundTimers = 0;
 
-                            document.querySelectorAll('[id^="timer-"]').forEach(el => {
-                                let tTime = parseInt(el.getAttribute('data-target'));
-                                if (isNaN(tTime)) { allDone = false; return; }
-                                let diff = tTime - currentTime;
-                                
-                                if(diff <= 0) {
-                                    el.innerText = "EXPIRED";
-                                    let card = el.closest('[id^="hw-card-"]');
-                                    if(card && !card.classList.contains('removing')) {
-                                        card.classList.add('removing');
-                                        card.style.transition = 'opacity 0.35s ease, transform 0.35s ease';
-                                        card.style.opacity = '0';
-                                        card.style.transform = 'scale(0.95) translateY(-10px)';
-                                        setTimeout(() => card.remove(), 360);
-                                    }
-                                } else {
-                                    allDone = false;
-                                    let d = Math.floor(diff / (1000 * 60 * 60 * 24));
-                                    let h = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-                                    let m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-                                    let s = Math.floor((diff % (1000 * 60)) / 1000);
-
-                                    let timeStr = "";
-                                    if(d > 0) timeStr += d + (d === 1 ? "d " : "d ");
-                                    timeStr += `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-                                    el.innerText = timeStr;
+                        root.querySelectorAll('[id^="timer-"]').forEach(el => {
+                            foundTimers++;
+                            let tTime = parseInt(el.getAttribute('data-target'), 10);
+                            if (isNaN(tTime)) { allDone = false; return; }
+                            let diff = tTime - currentTime;
+                            if (diff <= 0) {
+                                el.innerText = "EXPIRED";
+                                let card = el.closest('[id^="hw-card-"]');
+                                if (card && !card.classList.contains('removing')) {
+                                    card.classList.add('removing');
+                                    card.style.transition = 'opacity 0.35s ease, transform 0.35s ease';
+                                    card.style.opacity = '0';
+                                    card.style.transform = 'scale(0.95) translateY(-10px)';
+                                    setTimeout(() => card.remove(), 360);
                                 }
-                            });
-                            
-                            if(allDone) clearInterval(timerInterval);
+                            } else {
+                                allDone = false;
+                                let d = Math.floor(diff / 86400000);
+                                let h = Math.floor((diff % 86400000) / 3600000);
+                                let m = Math.floor((diff % 3600000) / 60000);
+                                let s = Math.floor((diff % 60000) / 1000);
+                                let timeStr = (d > 0 ? d + 'd ' : '') + `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+                                el.innerText = timeStr;
+                            }
+                        });
+                        return foundTimers > 0 && allDone;
+                    };
+                    if(foundCount > 0) {
+                        window.updateHwExpiryTimers(hwContainer);
+                        let timerInterval = window.SceneActivity.setVisibleInterval(() => (hwContainer.isConnected ? hwContainer : null), () => {
+                            if (window.updateHwExpiryTimers?.(hwContainer)) {
+                                if (typeof timerInterval === 'number') clearInterval(timerInterval);
+                                else window.SceneActivity?.clearVisibleInterval?.(timerInterval);
+                            }
                         }, 1000);
                         window.hwTimers.push(timerInterval);
                     }
@@ -9217,12 +9215,64 @@ window.recoverInterruptedNotesSession = function() {
  @keyframes bento-pane-enter { from { opacity:.72;transform:translateY(3px); } to { opacity:1;transform:translateY(0); } }
  .pane-enter { animation:bento-pane-enter 140ms ease-out both; }
  @keyframes hwNoticeCardBlink { 0%, 100% { opacity:0; } 35%, 65% { opacity:1; } }
- #subject-overview-popup .hw2-card { position:relative; border:1.5px solid rgba(56,189,248,.22); border-radius:16px; background:linear-gradient(160deg,#0f172a 0%,#0b1120 100%); padding:11px 12px; color:#e2e8f0; }
- #subject-overview-popup .hw2-card.is-collapsible, #subject-overview-popup .hw2-card.has-flash { padding-bottom:28px; }
- #subject-overview-popup .hw2-card.has-flash:not(.is-hw-expanded):not(.hw-card-notice-blink) { border-width:2px !important; border-style:solid !important; border-color:var(--flash-border,#f59e0b) !important; animation:noticeFlashOutline .85s ease-in-out infinite alternate; }
- #subject-overview-popup .hw2-head { position:relative; z-index:10; display:flex; align-items:flex-start; justify-content:space-between; }
- #subject-overview-popup .hw2-meta-wrap { min-width:0; width:100%; }
- #subject-overview-popup .hw2-meta { display:flex; flex-wrap:wrap; align-items:center; gap:5px; padding-right:62px; }
+ #subject-overview-popup .hw2-card { position:relative; border:2px solid rgba(56,189,248,.22); border-radius:16px; background:linear-gradient(165deg,#0f172a 0%,#0b1120 100%); padding:12px; color:#e2e8f0; }
+ #subject-overview-popup .hw2-card::before { content:""; position:absolute; left:0; right:0; top:0; height:3px; background:linear-gradient(90deg,#38bdf8,#8b5cf6); opacity:.85; pointer-events:none; }
+ #subject-overview-popup .hw2-card.is-collapsible, #subject-overview-popup .hw2-card.has-flash { padding-bottom:30px; }
+ #subject-overview-popup .hw2-card.has-flash:not(.is-hw-expanded):not(.hw-card-notice-blink) { border-width:2px; border-style:solid; border-color:var(--flash-border,#f59e0b); animation:noticeFlashOutline .75s ease-in-out infinite alternate; }
+ #subject-overview-popup .hw2-head { position:relative; z-index:10; display:grid; grid-template-columns:minmax(0,1fr) 54px; align-items:start; gap:8px; }
+ #subject-overview-popup .hw2-meta-wrap { min-width:0; }
+ #subject-overview-popup .hw2-meta { display:flex; flex-wrap:wrap; align-items:center; gap:5px; }
+ #subject-overview-popup .hw2-stamp { width:54px; min-height:46px; padding:4px; border-radius:11px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; text-align:center; pointer-events:none; }
+ #subject-overview-popup .hw2-actions-single { display:flex; width:100%; margin-top:4px; }
+ #subject-overview-popup .hw2-actions-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; width:100%; margin-top:4px; }
+ #subject-overview-popup .hw2-action-tile { width:100%; min-width:0; border:1.5px solid rgba(56,189,248,.38); border-left:3.5px solid #38bdf8; border-radius:12px; background:linear-gradient(135deg,#172540 0%,#0f172a 100%); color:#f8fafc; overflow:hidden; transition:transform .12s ease; }
+ #subject-overview-popup .hw2-action-tile.is-dl { border-color:rgba(217,70,239,.4); border-left-color:#e879f9; background:linear-gradient(135deg,#27173d 0%,#120e24 100%); }
+ #subject-overview-popup .hw2-action-tile.is-single { display:flex; align-items:center; gap:10px; min-height:48px; padding:7px 10px; text-align:left; }
+ #subject-overview-popup .hw2-action-tile.is-grid { display:flex; flex-direction:column; align-items:stretch; padding:0; text-align:left; }
+ #subject-overview-popup .hw2-action-grid-top { display:flex; align-items:center; gap:8px; padding:8px; }
+ #subject-overview-popup .hw2-action-grid-foot { width:100%; display:flex; align-items:center; justify-content:space-between; padding:4px 8px; border-top:1px solid rgba(56,189,248,.22); background:rgba(8,47,73,.42); color:#67e8f9; font-size:8.5px; font-weight:900; letter-spacing:.06em; text-transform:uppercase; }
+ #subject-overview-popup .hw2-action-grid-foot.is-dl { border-top-color:rgba(217,70,239,.25); background:rgba(74,4,78,.36); color:#f5d0fe; }
+ #subject-overview-popup .hw2-action-icon { width:32px; height:32px; border-radius:9px; display:inline-grid; place-items:center; font-size:14px; flex:none; }
+ #subject-overview-popup .hw2-action-icon.is-pdf { background:rgba(6,182,212,.2); border:1px solid rgba(34,211,238,.35); color:#22d3ee; }
+ #subject-overview-popup .hw2-action-icon.is-notes { background:rgba(139,92,246,.22); border:1px solid rgba(167,139,250,.38); color:#c4b5fd; }
+ #subject-overview-popup .hw2-action-icon.is-dl { background:rgba(217,70,239,.22); border:1px solid rgba(232,121,249,.38); color:#f0abfc; }
+ #subject-overview-popup .hw2-action-copy { display:flex; flex-direction:column; gap:1px; min-width:0; flex:1 1 auto; }
+ #subject-overview-popup .hw2-action-label { font-size:10px; font-weight:950; letter-spacing:.06em; text-transform:uppercase; color:#f8fafc; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+ #subject-overview-popup .hw2-action-sub { font-size:7.5px; font-weight:800; color:#94a3b8; letter-spacing:.04em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+ #subject-overview-popup .hw2-action-cta { flex:none; display:inline-flex; align-items:center; gap:5px; padding:4px 9px; border-radius:8px; border:1px solid rgba(34,211,238,.45); background:rgba(8,145,178,.28); color:#cffafe; font-size:9px; font-weight:950; letter-spacing:.05em; text-transform:uppercase; }
+ #subject-overview-popup .hw2-action-cta.is-dl { border-color:rgba(232,121,249,.45); background:rgba(162,28,175,.28); color:#fae8ff; }
+ html.day-theme-active #subject-overview-popup .hw2-action-tile { border-color:#7dd3fc; border-left-color:#0284c7; background:linear-gradient(135deg,#f8fcff 0%,#e0f2fe 100%); color:#0f172a; }
+ html.day-theme-active #subject-overview-popup .hw2-action-tile.is-dl { border-color:#e879f9; border-left-color:#a21caf; background:linear-gradient(135deg,#fdf4ff 0%,#fae8ff 100%); }
+ html.day-theme-active #subject-overview-popup .hw2-action-label { color:#0f172a; }
+ html.day-theme-active #subject-overview-popup .hw2-action-sub { color:#475569; }
+ html.day-theme-active #subject-overview-popup .hw2-action-icon.is-pdf { background:#bae6fd; border-color:#38bdf8; color:#0369a1; }
+ html.day-theme-active #subject-overview-popup .hw2-action-icon.is-notes { background:#ddd6fe; border-color:#a78bfa; color:#5b21b6; }
+ html.day-theme-active #subject-overview-popup .hw2-action-icon.is-dl { background:#f5d0fe; border-color:#e879f9; color:#86198f; }
+ html.day-theme-active #subject-overview-popup .hw2-action-cta { border-color:#0284c7; background:#0284c7; color:#ffffff; }
+ html.day-theme-active #subject-overview-popup .hw2-action-cta.is-dl { border-color:#9333ea; background:#9333ea; color:#ffffff; }
+ html.day-theme-active #subject-overview-popup .hw2-action-grid-foot { border-top-color:#7dd3fc; background:#bae6fd; color:#0c4a6e; }
+ html.day-theme-active #subject-overview-popup .hw2-action-grid-foot.is-dl { border-top-color:#e879f9; background:#f5d0fe; color:#701a75; }
+ #subject-overview-popup .og2-card { position:relative; width:100%; border:1.5px solid rgba(56,189,248,.24); border-radius:16px; background:linear-gradient(165deg,#0f172a 0%,#0b1120 100%); padding:12px; color:#e2e8f0; overflow:hidden; margin-bottom:12px; }
+ #subject-overview-popup .og2-card:last-child { margin-bottom:0; }
+ #subject-overview-popup .og2-top-bar { position:absolute; left:0; right:0; top:0; height:3px; background:var(--og-accent,#38bdf8); pointer-events:none; }
+ #subject-overview-popup .og2-head { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:8px; }
+ #subject-overview-popup .og2-badges { display:flex; flex-wrap:wrap; align-items:center; gap:5px; }
+ #subject-overview-popup .og2-active-pill { display:inline-flex; align-items:center; gap:4px; padding:2px 7px; border-radius:6px; border:1px solid color-mix(in srgb,var(--og-accent,#38bdf8) 50%,transparent); background:color-mix(in srgb,var(--og-accent,#38bdf8) 18%,rgba(15,23,42,.9)); color:var(--og-accent,#38bdf8); font-size:8.5px; font-weight:950; text-transform:uppercase; letter-spacing:.08em; font-variant-numeric:tabular-nums; }
+ #subject-overview-popup .og2-active-dot { width:6px; height:6px; border-radius:999px; background:currentColor; }
+ #subject-overview-popup .og2-ch { display:inline-flex; align-items:center; gap:4px; padding:2px 7px; border-radius:6px; border:1px solid rgba(148,163,184,.3); background:rgba(30,41,59,.78); color:#e2e8f0; font-size:8.5px; font-weight:900; text-transform:uppercase; letter-spacing:.08em; }
+ #subject-overview-popup .og2-title { margin:5px 0 0; color:#f8fafc; font-size:15.5px; font-weight:900; line-height:1.22; word-break:break-word; }
+ #subject-overview-popup .og2-double-rule { height:4px; margin:5px 0 8px; border-top:1px solid rgba(148,163,184,.38); border-bottom:1px solid rgba(148,163,184,.38); }
+ #subject-overview-popup .og2-stamp { width:54px; min-height:46px; padding:4px; border-radius:11px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; text-align:center; pointer-events:none; }
+ #subject-overview-popup .og2-stamp.is-late { border:1.5px solid rgba(248,113,113,.55); background:rgba(127,29,29,.28); color:#fca5a5; }
+ #subject-overview-popup .og2-stamp.is-clean { border:1.5px solid rgba(74,222,128,.5); background:rgba(20,83,45,.28); color:#86efac; }
+ #subject-overview-popup .og2-info-grid { display:grid; grid-template-columns:1fr 1.35fr; gap:6px; width:100%; }
+ #subject-overview-popup .og2-info-cell { display:flex; flex-direction:column; justify-content:center; gap:2px; min-width:0; padding:6px 8px; border:1px solid rgba(148,163,184,.22); border-radius:9px; background:rgba(15,23,42,.72); }
+ #subject-overview-popup .og2-info-lbl { color:#94a3b8; font-size:7px; font-weight:900; text-transform:uppercase; letter-spacing:.12em; }
+ #subject-overview-popup .og2-info-val { color:#f8fafc; font-size:10px; font-weight:900; line-height:1.2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+ #subject-overview-popup .og2-logs-btn { display:grid; grid-template-columns:28px 1fr auto; align-items:center; gap:8px; width:100%; margin-top:8px; padding:7px 9px; border:1.5px solid rgba(248,113,113,.45); border-radius:11px; background:linear-gradient(90deg,rgba(127,29,29,.34),rgba(69,10,18,.4)); color:#fecaca; text-align:left; transition:transform .12s ease; }
+ #subject-overview-popup .og2-logs-btn-ico { width:28px; height:28px; border-radius:8px; display:inline-grid; place-items:center; background:rgba(239,68,68,.22); color:#f87171; font-size:11px; }
+ #subject-overview-popup .og2-logs-btn-txt { font-size:9px; font-weight:950; text-transform:uppercase; letter-spacing:.08em; }
+ #subject-overview-popup .og2-logs-btn-arr { padding:2px 7px; border-radius:6px; border:1px solid rgba(248,113,113,.4); background:rgba(15,23,42,.6); color:#fca5a5; font-size:8.5px; font-weight:900; }
  #subject-overview-popup .hw2-type { display:inline-flex; align-items:center; padding:2px 7px; border-radius:6px; border:1px solid rgba(168,85,247,.5); background:rgba(109,40,217,.26); color:#e9d5ff; font-size:8.5px; font-weight:900; text-transform:uppercase; letter-spacing:.12em; }
  #subject-overview-popup .hw2-ch { display:inline-flex; align-items:center; gap:4px; padding:2px 7px; border-radius:6px; border:1px solid rgba(148,163,184,.3); background:rgba(30,41,59,.75); color:#e2e8f0; font-size:8.5px; font-weight:900; text-transform:uppercase; letter-spacing:.08em; }
  #subject-overview-popup .hw2-ch-ico { color:#38bdf8; font-size:9px; flex:none; }
@@ -9230,9 +9280,6 @@ window.recoverInterruptedNotesSession = function() {
  #subject-overview-popup .hw2-date-slot { display:inline-flex; align-items:center; }
  #subject-overview-popup .hw2-title-label { display:block; margin-top:4px; margin-bottom:1px; color:#a78bfa; font-size:8px; font-weight:900; text-transform:uppercase; letter-spacing:.14em; }
  #subject-overview-popup .hw2-title { margin:4px 0 0; color:#f8fafc; font-size:15.5px; font-weight:900; line-height:1.22; letter-spacing:-.01em; word-break:break-word; }
- #subject-overview-popup .hw2-stamp { position:absolute; top:0; right:0; width:54px; min-height:46px; padding:4px; border-radius:11px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; text-align:center; pointer-events:none; z-index:12; }
- #subject-overview-popup .hw2-stamp.is-late { border:1.5px solid rgba(248,113,113,.55); background:rgba(127,29,29,.28); color:#fca5a5; }
- #subject-overview-popup .hw2-stamp.is-clean { border:1.5px solid rgba(74,222,128,.5); background:rgba(20,83,45,.28); color:#86efac; }
  #subject-overview-popup .hw2-stamp-num { font-size:18px; font-weight:950; line-height:1; font-variant-numeric:tabular-nums; }
  #subject-overview-popup .hw2-stamp-lbl { font-size:5.5px; font-weight:900; letter-spacing:.1em; text-transform:uppercase; line-height:1.1; }
  #subject-overview-popup .hw2-details { position:relative; z-index:10; }
@@ -9244,13 +9291,13 @@ window.recoverInterruptedNotesSession = function() {
  #subject-overview-popup .hw2-topic-row { display:flex; align-items:flex-start; gap:6px; }
  #subject-overview-popup .hw2-topic-dot { width:4px; height:4px; margin-top:5px; border-radius:999px; background:#a78bfa; flex:none; }
  #subject-overview-popup .hw2-page-timer { display:flex; flex-direction:column; width:100%; margin:6px 0 8px; }
- #subject-overview-popup .hw2-pt-top { display:flex; align-items:stretch; gap:6px; width:100%; }
+ #subject-overview-popup .hw2-pt-top { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:stretch; gap:6px; width:100%; }
  #subject-overview-popup .hw2-page-pill { display:inline-flex; align-items:center; gap:5px; min-height:28px; width:fit-content; max-width:100%; padding:4px 8px; border:1px solid rgba(56,189,248,.32); border-radius:8px; background:rgba(15,23,42,.82); }
- #subject-overview-popup .hw2-page-pill.is-paired { flex:none; }
+ #subject-overview-popup .hw2-page-pill.is-paired { width:auto; }
  #subject-overview-popup .hw2-page-ico { color:#38bdf8; font-size:10px; flex:none; }
  #subject-overview-popup .hw2-page-lbl { color:#94a3b8; font-size:7.5px; font-weight:900; text-transform:uppercase; letter-spacing:.12em; flex:none; }
  #subject-overview-popup .hw2-page-val { color:#f8fafc; font-size:9.5px; font-weight:900; line-height:1.25; }
- #subject-overview-popup .hw2-exp-warn { flex:1 1 0%; min-width:0; display:flex; align-items:center; justify-content:center; gap:5px; padding:4px 8px; border:1px solid rgba(244,63,94,.45); border-radius:8px; background:rgba(69,10,18,.82); color:#fecdd3; font-size:7.5px; font-weight:800; line-height:1.2; text-align:center; }
+ #subject-overview-popup .hw2-exp-warn { min-width:0; display:flex; align-items:center; justify-content:center; gap:5px; padding:4px 8px; border:1px solid rgba(244,63,94,.45); border-radius:8px; background:rgba(69,10,18,.82); color:#fecdd3; font-size:7.5px; font-weight:800; line-height:1.2; text-align:center; }
  #subject-overview-popup .hw2-exp-box { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; margin-top:5px; padding:6px 9px; border:1px solid rgba(244,63,94,.42); border-radius:9px; background:rgba(40,8,14,.85); }
  #subject-overview-popup .hw2-exp-col { display:flex; flex-direction:column; gap:2px; min-width:0; }
  #subject-overview-popup .hw2-exp-col.is-right { align-items:flex-end; text-align:right; }
@@ -9258,22 +9305,6 @@ window.recoverInterruptedNotesSession = function() {
  #subject-overview-popup .hw2-exp-time { color:#f87171; font-size:12px; font-weight:900; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; line-height:1; letter-spacing:.08em; }
  #subject-overview-popup .hw2-exp-div { width:1px; height:22px; background:rgba(244,63,94,.3); flex:none; }
  #subject-overview-popup .hw2-exp-limit { color:#ffe4e6; font-size:8px; font-weight:800; line-height:1.1; }
- #subject-overview-popup .hw2-action-tile { width:100%; border:1.5px solid rgba(56,189,248,.34); border-radius:10px; background:linear-gradient(180deg,#162033 0%,#0f172a 100%); color:#f8fafc; overflow:hidden; transition:transform .12s ease; }
- #subject-overview-popup .hw2-action-tile.is-dl { border-color:rgba(232,121,249,.36); }
- #subject-overview-popup .hw2-action-tile.is-single { display:flex; align-items:center; gap:8px; min-height:38px; padding:6px 10px; text-align:left; }
- #subject-overview-popup .hw2-action-tile.is-grid { display:flex; flex-direction:column; align-items:stretch; padding:0; }
- #subject-overview-popup .hw2-action-grid-top { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; padding:7px 6px 6px; }
- #subject-overview-popup .hw2-action-grid-foot { width:100%; padding:3px 6px; border-top:1px solid rgba(148,163,184,.2); background:rgba(2,6,23,.55); color:#38bdf8; font-size:8px; font-weight:900; letter-spacing:.08em; text-transform:uppercase; text-align:center; }
- #subject-overview-popup .hw2-action-grid-foot.is-dl { color:#f0abfc; }
- #subject-overview-popup .hw2-action-icon { width:24px; height:24px; border-radius:7px; display:inline-grid; place-items:center; font-size:12px; flex:none; }
- #subject-overview-popup .hw2-action-icon.is-pdf { background:rgba(6,182,212,.18); color:#22d3ee; }
- #subject-overview-popup .hw2-action-icon.is-notes { background:rgba(139,92,246,.2); color:#c4b5fd; }
- #subject-overview-popup .hw2-action-icon.is-dl { background:rgba(59,130,246,.2); color:#60a5fa; }
- #subject-overview-popup .hw2-action-label { font-size:9px; font-weight:900; letter-spacing:.08em; text-transform:uppercase; color:#f8fafc; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
- #subject-overview-popup .hw2-action-tile.is-single .hw2-action-label { flex:1 1 auto; min-width:0; }
- #subject-overview-popup .hw2-action-size { flex:none; padding:2px 7px; border-radius:6px; border:1px solid rgba(56,189,248,.34); background:rgba(8,145,178,.2); color:#67e8f9; font-size:8.5px; font-weight:900; letter-spacing:.06em; text-transform:uppercase; }
- #subject-overview-popup .hw2-action-size.is-dl { border-color:rgba(232,121,249,.4); background:rgba(162,28,175,.2); color:#f0abfc; }
- #subject-overview-popup .hw2-action-chev { flex:none; font-size:9px; color:#94a3b8; }
  #subject-overview-popup .hw2-bottom-row { position:absolute; bottom:0; left:0; width:100%; display:flex; align-items:flex-end; gap:8px; padding:0 12px; z-index:20; pointer-events:none; }
  #subject-overview-popup .hw2-bottom-row.is-center { justify-content:center; }
  #subject-overview-popup .hw2-bottom-row.is-split { justify-content:space-between; }
@@ -9281,7 +9312,7 @@ window.recoverInterruptedNotesSession = function() {
  #subject-overview-popup .hw2-toggle-tab { pointer-events:auto; flex:none; display:inline-flex; align-items:center; justify-content:center; gap:5px; padding:4px 10px; border:1.5px solid rgba(148,163,184,.36); border-bottom:0; border-radius:8px 8px 0 0; background:#162033; color:#c4b5fd; }
  #subject-overview-popup .hw2-toggle-txt { font-size:7px; font-weight:900; text-transform:uppercase; letter-spacing:.18em; line-height:1; }
  #subject-overview-popup .hw2-toggle-arr { font-size:8px; line-height:1; }
- html.day-theme-active #subject-overview-popup .hw2-card { border:1.5px solid #cbd5e1; background:#ffffff; color:#0f172a; }
+ html.day-theme-active #subject-overview-popup .hw2-card { border-color:#cbd5e1; background:#ffffff; color:#0f172a; }
  html.day-theme-active #subject-overview-popup .hw2-type { border-color:#8b5cf6; background:#ede9fe; color:#5b21b6; }
  html.day-theme-active #subject-overview-popup .hw2-ch { border-color:#94a3b8; background:#f1f5f9; color:#0f172a; }
  html.day-theme-active #subject-overview-popup .hw2-ch-ico { color:#0284c7; }
@@ -9305,14 +9336,6 @@ window.recoverInterruptedNotesSession = function() {
  html.day-theme-active #subject-overview-popup .hw2-exp-time { color:#dc2626; }
  html.day-theme-active #subject-overview-popup .hw2-exp-div { background:#fda4af; }
  html.day-theme-active #subject-overview-popup .hw2-exp-limit { color:#881337; }
- html.day-theme-active #subject-overview-popup .hw2-action-tile { border-color:#94a3b8; background:linear-gradient(180deg,#ffffff 0%,#f1f5f9 100%); color:#0f172a; }
- html.day-theme-active #subject-overview-popup .hw2-action-label { color:#0f172a; }
- html.day-theme-active #subject-overview-popup .hw2-action-icon.is-pdf { background:#e0f2fe; color:#0369a1; }
- html.day-theme-active #subject-overview-popup .hw2-action-icon.is-notes { background:#ede9fe; color:#6d28d9; }
- html.day-theme-active #subject-overview-popup .hw2-action-icon.is-dl { background:#dbeafe; color:#1d4ed8; }
- html.day-theme-active #subject-overview-popup .hw2-action-size, html.day-theme-active #subject-overview-popup .hw2-action-grid-foot { border-color:#94a3b8; background:#e2e8f0; color:#0369a1; }
- html.day-theme-active #subject-overview-popup .hw2-action-size.is-dl, html.day-theme-active #subject-overview-popup .hw2-action-grid-foot.is-dl { border-color:#c084fc; background:#f3e8ff; color:#7e22ce; }
- html.day-theme-active #subject-overview-popup .hw2-action-chev { color:#64748b; }
  html.day-theme-active #subject-overview-popup .hw2-toggle-tab { border-color:#94a3b8; background:#f1f5f9; color:#5b21b6; }
  #subject-overview-popup [id^="hw-card-"].hw-card-notice-blink::after { content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:60; border:2.5px solid #38bdf8; background:rgba(56,189,248,0.18); animation:hwNoticeCardBlink 0.6s ease-in-out 3; will-change:opacity; }
  html.day-theme-active #subject-overview-popup [id^="hw-card-"].hw-card-notice-blink::after { border-color:#0284c7; background:rgba(14,165,233,0.17); }
@@ -9737,13 +9760,9 @@ window.recoverInterruptedNotesSession = function() {
                         let chapterDelayCount = delayInfo ? delayInfo.totalDays : 0;
                         let delayDayTxt = chapterDelayCount === 1 ? 'DAY LATE' : 'DAYS LATE';
                         
-                        let og_Top = "top-[14px]"; let og_Right = "right-[14px]"; let og_Size = "w-[60px] h-[60px]"; 
-                        let og_Num = "text-[26px]"; let og_Txt = "text-[6.5px]";
-                        let og_NoDelaySize = "w-[60px] h-[60px]"; let og_NoDelayIcon = "text-[20px]"; let og_NoDelayTxt = "text-[5.5px]";
-                        
                         let delayBadgeHtml = chapterDelayCount > 0 
-                            ? `<div class="og-delay-badge is-late absolute ${og_Top} ${og_Right} ${og_Size} rounded-full border-[3px] border-dashed border-red-500/70 flex items-center justify-center pointer-events-none z-50 transform rotate-[15deg] opacity-80   bg-red-500/10"><div class="flex flex-col items-center justify-center text-red-500"><span class="font-black ${og_Num} leading-none mb-[1px]  ">${chapterDelayCount}</span><span class="font-black ${og_Txt} tracking-widest uppercase leading-none  ">${delayDayTxt}</span></div></div>` 
-                            : `<div class="og-delay-badge is-clean absolute ${og_Top} ${og_Right} ${og_NoDelaySize} rounded-full border-[2px] border-dashed border-[#4ade80]/70 flex items-center justify-center pointer-events-none z-50 transform -rotate-[15deg] opacity-80   bg-[#4ade80]/10"><div class="flex flex-col items-center justify-center text-[#4ade80]"><i class="fa-solid fa-shield-halved ${og_NoDelayIcon} mb-1  "></i><span class="font-black ${og_NoDelayTxt} tracking-[0.2em] uppercase leading-none text-center  ">NO DELAYS</span></div></div>`;
+                            ? `<div class="og2-stamp is-late og-delay-badge"><span class="hw2-stamp-num">${chapterDelayCount}</span><span class="hw2-stamp-lbl">${delayDayTxt}</span></div>` 
+                            : `<div class="og2-stamp is-clean og-delay-badge"><i class="fa-solid fa-shield-halved text-[13px]"></i><span class="hw2-stamp-lbl">ON TRACK</span></div>`;
 
                         let safeChapStr = ch.chapter.replace(/'/g, "\\'");
                         let safePageStr = ch.startInfo.page ? String(ch.startInfo.page).replace(/'/g, "\\'") : '';
@@ -9751,50 +9770,38 @@ window.recoverInterruptedNotesSession = function() {
                         let logsId = 'og-logs-' + safeID + '-' + idx;
                         
                         let viewLogsBtnHtml = chapterDelayCount > 0 
-                            ? `<button onclick="window.toggleOgLogs('${subjectName}', '${safeChapStr}', '${safePageStr}', '${startStr}', '${diffDays}', '${chapterDelayCount}', '${logsId}', '${cardId}', '${theme.solid}')" class="w-full mt-2.5 py-2.5 rounded-xl bg-red-800/10 border border-red-500/30 text-red-400 text-[9.5px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 active:scale-95 transition-transform">👉 𝙏𝘼𝙋 𝙏𝙊 𝙑𝙄𝙀𝙒 ${chapterDelayCount} ${delayDayTxt} 𝙇𝙊𝙂𝙎</button>` 
+                            ? `<button type="button" onclick="window.toggleOgLogs('${subjectName}', '${safeChapStr}', '${safePageStr}', '${startStr}', '${diffDays}', '${chapterDelayCount}', '${logsId}', '${cardId}', '${theme.solid}')" class="og2-logs-btn active:scale-[0.985]"><span class="og2-logs-btn-ico"><i class="fa-solid fa-clock-rotate-left"></i></span><span class="og2-logs-btn-txt">View ${chapterDelayCount} ${delayDayTxt} Logs</span><span class="og2-logs-btn-arr">OPEN →</span></button>` 
                             : '';
                         
-                        // INTEGRATING "READ SUMMARY" BUTTON FOR SST (ONGOING)
                         let rawChNum = parts[0].replace(/\D/g, ''); 
                         let readSummaryBtnHtml = rawChNum ? window.summaryChapterControls(subjectName, ch.chapter) : '';
+                        const startCompactDate = (ch.startInfo.date || '').trim();
+                        const startCompactFull = startCompactDate ? `${startCompactDate}${sDayShort ? ' · ' + sDayShort : ''}` : '--';
 
                         ongoingHtml += `
-                            <div id="${cardId}" class="relative w-full rounded-[22px] border border-gray-700/50 mb-4 last:mb-0   flex flex-col active:scale-[0.98] transition-all duration-300 bg-[#0a0a0f]/60 backdrop-blur-xl p-0 overflow-hidden">
-                                ${delayBadgeHtml}
-                                
-                                <div class="og-main-body flex flex-row items-stretch w-full overflow-hidden rounded-[2px]">
-                                    <div class="w-[32%] min-w-[95px] flex flex-col items-center justify-center p-3 relative bg-black/20 border-r border-white/5 backdrop-blur-md">
-                                        <div class="og-orbit-glow absolute inset-0 opacity-40 pointer-events-none" style="background: radial-gradient(circle at center, ${theme.solid}50 0%, transparent 70%);"></div>
-                                        <div class="og-orbit-ring-outer absolute inset-0 m-auto w-[88px] h-[88px] rounded-full border-[1.5px] border-dashed opacity-40 animate-[spin_10s_linear_infinite]" style="border-color: ${theme.solid};"></div>
-                                        <div class="og-orbit-ring-inner absolute inset-0 m-auto w-[74px] h-[74px] rounded-full border border-dotted opacity-55 animate-[spin_6s_linear_infinite_reverse]" style="border-color: ${theme.solid};"></div>
-                                        <span class="text-[36px] font-black leading-[0.82] text-center tabular-nums relative z-10" style="color: ${theme.solid};  transform: translate3d(0, 1px, 0);">${diffDays}</span>
-                                        <span class="text-[7.5px] font-black uppercase tracking-[0.16em] text-white/90 mt-1 text-center leading-[1.15] relative z-10  " style="padding-left: 0.16em;">Days<br>Active</span>
-                                    </div>
-
-                                    <div class="flex-1 flex flex-col justify-center p-3.5 pl-4 relative">
-                                        <div class="absolute left-0 top-0 bottom-0 w-[2px]" style="background: linear-gradient(to bottom, ${theme.solid}00, ${theme.solid}, ${theme.solid}00); };"></div>
-                                        <div class="flex flex-wrap items-center gap-1.5 mb-2 pr-[75px] relative z-10 min-w-0">
-                                            <div class="px-2 py-0.5 rounded flex items-center gap-1.5 border border-white/10 bg-white/5 backdrop-blur-sm  ">
-                                                <i class="fa-solid fa-layer-group text-[8px] opacity-90" style="color: ${theme.solid};"></i>
-                                                <span class="text-[8.5px] font-black uppercase tracking-[0.2em]" style="color: ${theme.solid};">${chNum}</span>
+                            <div id="${cardId}" style="--og-accent:${theme.solid}" class="og2-card">
+                                <div class="og2-top-bar" aria-hidden="true"></div>
+                                <div class="og-main-body">
+                                    <div class="og2-head">
+                                        <div class="min-w-0">
+                                            <div class="og2-badges">
+                                                <span class="og2-active-pill"><span class="og2-active-dot" aria-hidden="true"></span><span>${diffDays}D Active</span></span>
+                                                <span class="og2-ch"><i class="fa-solid fa-layer-group text-[8px] opacity-90" style="color:${theme.solid}"></i><span>${chNum}</span></span>
+                                                ${window.renderChapterTopicTags(subjectName, ch.chapter, true, true)}
                                             </div>
-                                            ${window.renderChapterTopicTags(subjectName, ch.chapter, true, true)}
+                                            <h4 class="og2-title">${chName}</h4>
                                         </div>
-                                        <h4 class="text-white text-[14px] font-black tracking-wide leading-tight mb-1 pr-[75px] relative z-10  ">${chName}</h4>
-                                        <div class="flex flex-col gap-1 mt-auto bg-black/30 backdrop-blur-md p-2 rounded-lg border border-white/5   w-[98%] relative">
-                                            ${ch.startInfo.page ? '<div class="flex items-center justify-between w-full relative z-10"><div class="flex items-center gap-0.5 shrink-0"><div class="transform scale-[0.5] origin-left flex items-center justify-center -mr-1"><div class="book-icon-3d"></div></div><span class="text-[8px] text-gray-400 font-black tracking-[0.2em] uppercase mt-[1px]">Page No.</span></div><span class="text-white text-[11px] font-black  ">' + ch.startInfo.page + '</span></div><div class="w-full h-[1px] bg-white/5 my-0.5"></div>' : ''}
-                                            <div class="flex flex-col w-full relative z-10 gap-0.5 mt-0.5">
-                                                <div class="flex items-center justify-between w-full"><div class="flex items-center gap-1.5 shrink-0"><i class="fa-solid fa-satellite-dish text-[9px] text-gray-500"></i><span class="text-[8px] text-gray-400 font-black tracking-[0.2em] uppercase mt-[1px]">Started</span></div><span class="text-gray-200 text-[9px] font-black tracking-wide  ">${(ch.startInfo.date || "").split(' ').slice(0,2).join(' ')}</span></div>
-                                                <div class="flex items-center justify-between w-full"><span class="text-[8px] text-gray-400 font-black tracking-[0.2em] uppercase ml-[16px]">On</span><div class="flex items-baseline gap-1 whitespace-nowrap shrink-0"><span class="text-gray-200 text-[9px] font-black tracking-wide  ">${(ch.startInfo.date || "").split(' ')[2] || ""},</span><span class="text-[7.5px] font-bold uppercase tracking-widest" style="color: ${theme.solid};  ">${sDay}</span></div></div>
-                                            </div>
-                                        </div>
-                                        <div class="flex flex-col gap-1.5 w-full">
-                                            ${viewLogsBtnHtml}
-                                            ${readSummaryBtnHtml}
-                                        </div>
+                                        ${delayBadgeHtml}
                                     </div>
+                                    <div class="og2-double-rule" aria-hidden="true"></div>
+                                    <div class="og2-info-grid">
+                                        ${ch.startInfo.page ? `<div class="og2-info-cell"><span class="og2-info-lbl">Page No.</span><span class="og2-info-val">${ch.startInfo.page}</span></div>` : `<div class="og2-info-cell"><span class="og2-info-lbl">Status</span><span class="og2-info-val">In Progress</span></div>`}
+                                        <div class="og2-info-cell"><span class="og2-info-lbl">Started On</span><span class="og2-info-val">${startCompactFull}</span></div>
+                                    </div>
+                                    ${viewLogsBtnHtml}
+                                    ${readSummaryBtnHtml ? `<div class="mt-2">${readSummaryBtnHtml}</div>` : ''}
                                 </div>
-                                <div id="${logsId}" class="w-full relative z-20 empty:hidden p-4 pt-3"></div>
+                                <div id="${logsId}" class="w-full relative z-20 empty:hidden pt-1"></div>
                             </div>`;
                     });
                 } else {
@@ -9900,7 +9907,10 @@ window.recoverInterruptedNotesSession = function() {
                         }
                     });
                     window.SceneActivity?.scheduleRefresh?.();
-                    if (tabId === 'homework') requestAnimationFrame(() => window.syncHwFlashBars?.(selectedPane, true));
+                    if (tabId === 'homework') {
+                        window.updateHwExpiryTimers?.(selectedPane);
+                        requestAnimationFrame(() => window.syncHwFlashBars?.(selectedPane, true));
+                    }
                 };
 
                 window.closePopup = function() {
@@ -12696,8 +12706,11 @@ function renderMonths(year) {
     <style>
         
         #tracker-homework-notice{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:max(10px,env(safe-area-inset-top)) 10px calc(78px + env(safe-area-inset-bottom));background:rgba(0,0,0,.82);pointer-events:auto;isolation:isolate}
-        #tracker-homework-notice .notice-box{width:min(100%,390px);max-height:min(90dvh,calc(100dvh - 100px - env(safe-area-inset-bottom)));overflow:hidden;border:1px solid rgba(148,163,184,.24);border-radius:18px;background:#0d1018;color:#e5e7eb}
-        #tracker-homework-notice .notice-list{max-height:min(74dvh,calc(100dvh - 190px - env(safe-area-inset-bottom)));overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:8px 12px 12px}
+        #tracker-homework-notice .notice-box{width:min(100%,390px);max-height:min(90dvh,calc(100dvh - 100px - env(safe-area-inset-bottom)));display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(148,163,184,.24);border-radius:18px;background:#0d1018;color:#e5e7eb}
+        #tracker-homework-notice .notice-list{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:8px 12px 12px}
+        #tracker-homework-notice .notice-foot{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:50px;padding:4px 62px 4px 12px;border-top:1px solid rgba(255,255,255,.08);background:rgba(15,23,42,.58);color:#94a3b8;font-size:10px;font-weight:800}
+        #tracker-homework-notice .notice-foot[hidden]{display:none !important}
+        html.day-theme-active #tracker-homework-notice .notice-foot{border-top-color:#cbd5e1 !important;background:#f8fafc !important;color:#475569 !important}
         #tracker-homework-notice .notice-card{position:relative;overflow:hidden;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px 10px;padding:8px 9px;margin:0 0 8px;border:1.5px solid rgba(148,163,184,.16);border-radius:12px;background:linear-gradient(130deg,rgba(30,41,59,.68),rgba(15,23,42,.78))}
         #tracker-homework-notice .notice-card > :not(.notice-bg){position:relative;z-index:2}
         #tracker-homework-notice .notice-card.has-notice-bg::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(120deg,rgba(7,11,22,.82) 0%,rgba(9,14,26,.72) 56%,rgba(7,11,22,.56) 100%)}
@@ -12738,8 +12751,8 @@ function renderMonths(year) {
         html.day-theme-active #tracker-homework-notice .notice-card[data-flash-tone="3"],html.day-theme-active #subject-overview-popup [id^="hw-card-"][data-flash-tone="3"]{--flash-border:#059669;--flash-dim-bd:rgba(5,150,105,.16);--flash-bg:#ecfdf5;--flash-bg-hi:#a7f3d0;--flash-pill-bd:#059669;--flash-fg:#064e3b}
         html.day-theme-active #tracker-homework-notice .notice-card[data-flash-tone="4"],html.day-theme-active #subject-overview-popup [id^="hw-card-"][data-flash-tone="4"]{--flash-border:#7c3aed;--flash-dim-bd:rgba(124,58,237,.16);--flash-bg:#f5f3ff;--flash-bg-hi:#ddd6fe;--flash-pill-bd:#7c3aed;--flash-fg:#4c1d95}
         html.day-theme-active #tracker-homework-notice .notice-card[data-flash-tone="5"],html.day-theme-active #subject-overview-popup [id^="hw-card-"][data-flash-tone="5"]{--flash-border:#ea580c;--flash-dim-bd:rgba(234,88,12,.16);--flash-bg:#fff7ed;--flash-bg-hi:#fed7aa;--flash-pill-bd:#ea580c;--flash-fg:#7c2d12}
-        #tracker-homework-notice .notice-card.has-flash,html.day-theme-active #tracker-homework-notice .notice-card.has-flash{border-width:2px !important;border-style:solid !important;border-color:var(--flash-border,#f59e0b) !important;animation:noticeFlashOutline .85s ease-in-out infinite alternate}
-        @keyframes noticeFlashOutline{0%{border-color:var(--flash-dim-bd,rgba(245,158,11,.18)) !important}100%{border-color:var(--flash-border,#f59e0b) !important}}
+        #tracker-homework-notice .notice-card.has-flash,html.day-theme-active #tracker-homework-notice .notice-card.has-flash{border-width:2px;border-style:solid;border-color:var(--flash-border,#f59e0b);animation:noticeFlashOutline .75s ease-in-out infinite alternate}
+        @keyframes noticeFlashOutline{0%{border-color:var(--flash-dim-bd,rgba(148,163,184,.22))}100%{border-color:var(--flash-border,#f59e0b)}}
         #tracker-homework-notice .notice-card > .notice-flash-bar{position:absolute;right:10px;bottom:0;z-index:4;display:inline-flex;align-items:center;gap:4px;width:max-content;max-width:calc(100% - 20px);min-width:0;padding:3.5px 9px;border:1.5px solid var(--flash-pill-bd,#fbbf24);border-bottom:0;border-radius:8px 8px 0 0;background:var(--flash-bg,rgba(15,23,42,.95));color:var(--flash-fg,#fef08a);font-size:9.5px;font-weight:900;line-height:1.2;letter-spacing:.01em;overflow:hidden;white-space:nowrap;animation:hwFlashTabPulse .85s ease-in-out infinite alternate}
         #tracker-homework-notice .notice-flash-thumb{width:11px;height:11px;flex:none;object-fit:contain;border-radius:2px;display:block}
         #tracker-homework-notice .notice-flash-thumb[hidden]{display:none !important}
@@ -13012,6 +13025,7 @@ function renderMonths(year) {
             arrowEl?.classList.toggle('rotate-180',willOpen);
             if(txtEl)txtEl.innerText=willOpen?'TAP TO CLOSE':'TAP TO EXPAND';
             card.classList.toggle('is-hw-expanded',willOpen);
+            if(willOpen)window.updateHwExpiryTimers?.(card);
             window.syncHwFlashBars?.(card,true);
         };
         if(!window._hwFlashGlobalBound){
@@ -13103,25 +13117,33 @@ function renderMonths(year) {
             const noticeAcctName=window.isAdmin?'Admin':(window.studentName||localStorage.getItem('tracker_student_name')||'User');
             const noticeAdminFlag=Boolean(window.isAdmin);
             const noticeWeatherHtml=typeof window.getRanchiWeatherStripHtml==='function'?window.getRanchiWeatherStripHtml():'<div class="notice-w-row"><span class="notice-w-left"><span class="notice-w-icon" aria-hidden="true">🌦️</span><span>Loading weather…</span></span></div><div class="notice-clock-row"><span class="notice-aqi-badge">AQI · Syncing</span><div class="notice-flip-box"><span class="notice-flip-text">Syncing…</span></div></div>';
-            document.body.insertAdjacentHTML('beforeend',`<div id="tracker-homework-notice" role="dialog" aria-modal="true" aria-label="Homework Updates"><section class="notice-box"><header style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-bottom:1px solid rgba(255,255,255,.08)"><div class="notice-head-clock"><span class="notice-head-time" data-notice-clock-time>${esc(clockParts.timeText)}</span><span class="notice-head-date" data-notice-clock-date>${esc(clockParts.dateText)}</span></div><div class="notice-head-actions"><span class="notice-user-pill${noticeAdminFlag?' is-admin':''}" title="${esc(noticeAcctName)}"><i class="fa-solid ${noticeAdminFlag?'fa-shield-halved':'fa-user'}" aria-hidden="true"></i><span data-marquee-wrap><span data-marquee-track>${esc(noticeAcctName)}</span></span></span><button type="button" data-notice-logout class="notice-logout-btn${noticeAdminFlag?' is-admin':''}" title="${esc(noticeAcctName)} · Logout" aria-label="Logout"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i></button><button type="button" data-notice-close aria-label="Close" style="width:28px;height:28px;border:1px solid rgba(248,113,113,.4);border-radius:50%;background:#3b1118;color:#fca5a5;font-size:17px;flex:0 0 28px;display:grid;place-items:center">×</button></div></header><div class="notice-weather-strip" data-ranchi-weather-strip>${noticeWeatherHtml}</div><div class="notice-list">${cards}</div></section></div>`);
+            document.body.insertAdjacentHTML('beforeend',`<div id="tracker-homework-notice" role="dialog" aria-modal="true" aria-label="Homework Updates"><section class="notice-box"><header style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-bottom:1px solid rgba(255,255,255,.08)"><div class="notice-head-clock"><span class="notice-head-time" data-notice-clock-time>${esc(clockParts.timeText)}</span><span class="notice-head-date" data-notice-clock-date>${esc(clockParts.dateText)}</span></div><div class="notice-head-actions"><span class="notice-user-pill${noticeAdminFlag?' is-admin':''}" title="${esc(noticeAcctName)}"><i class="fa-solid ${noticeAdminFlag?'fa-shield-halved':'fa-user'}" aria-hidden="true"></i><span data-marquee-wrap><span data-marquee-track>${esc(noticeAcctName)}</span></span></span><button type="button" data-notice-logout class="notice-logout-btn${noticeAdminFlag?' is-admin':''}" title="${esc(noticeAcctName)} · Logout" aria-label="Logout"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i></button><button type="button" data-notice-close aria-label="Close" style="width:28px;height:28px;border:1px solid rgba(248,113,113,.4);border-radius:50%;background:#3b1118;color:#fca5a5;font-size:17px;flex:0 0 28px;display:grid;place-items:center">×</button></div></header><div class="notice-weather-strip" data-ranchi-weather-strip>${noticeWeatherHtml}</div><div class="notice-list">${cards}</div><footer class="notice-foot" data-notice-foot hidden><span>Tap any update card to open</span></footer></section></div>`);
             markPopupSeenThisTab();
             window.syncNoticeBottomBarLock?.(true);
             window.ensureLiveClockTicker?.();
             const noticeRoot=document.getElementById('tracker-homework-notice');
             const noticeList=noticeRoot?.querySelector('.notice-list');
+            const noticeFoot=noticeRoot?.querySelector('[data-notice-foot]');
+            const syncNoticeFoot=()=>{
+                if(!noticeList||!noticeFoot||!noticeRoot?.isConnected)return;
+                const scrollable=noticeList.scrollHeight>noticeList.clientHeight+24;
+                noticeFoot.hidden=!scrollable;
+                window.SharedJumpTop?.schedule?.();
+            };
             if(noticeRoot&&noticeList){
                 const noticeBox=noticeRoot.querySelector('.notice-box');
                 noticeRoot._jumpTopRecord=window.SharedJumpTop?.mount?.({
                     scroller:noticeList,
                     host:noticeRoot,
                     color:'#38bdf8',
-                    bottom:()=>noticeBox?.isConnected?Math.max(76,Math.round(window.innerHeight-noticeBox.getBoundingClientRect().bottom+12)):'',
-                    right:()=>noticeBox?.isConnected?Math.max(12,Math.round(window.innerWidth-noticeBox.getBoundingClientRect().right+12)):'',
+                    alignYWith:noticeFoot||undefined,
+                    bottom:()=>noticeBox?.isConnected?Math.max(76,Math.round(window.innerHeight-noticeBox.getBoundingClientRect().bottom+4)):'',
+                    right:()=>noticeBox?.isConnected?Math.max(12,Math.round(window.innerWidth-noticeBox.getBoundingClientRect().right+10)):'',
                     threshold:24,
                     label:'Back to top of updates'
                 });
             }
-            requestAnimationFrame(()=>{window.syncOverflowMarquee?.(noticeRoot);window.syncRtlMarquee?.(noticeRoot);window.syncWeatherFlippers?.(noticeRoot,false);syncNoticeFlashBars(noticeRoot,false);});
+            requestAnimationFrame(()=>{syncNoticeFoot();window.syncOverflowMarquee?.(noticeRoot);window.syncRtlMarquee?.(noticeRoot);window.syncWeatherFlippers?.(noticeRoot,false);syncNoticeFlashBars(noticeRoot,false);});
             const stopNoticeEvent=event=>event.stopPropagation();
             ['pointerdown','pointerup','touchstart','touchend'].forEach(type=>noticeRoot.addEventListener(type,stopNoticeEvent,type==='touchstart'?{passive:true}:false));
             noticeRoot.addEventListener('click',event=>{
@@ -13149,8 +13171,8 @@ function renderMonths(year) {
             noticeRoot._clearNoticeInterval=clearNoticeInterval;
             if(previewStacks.some(stack=>{try{return JSON.parse(stack.dataset.previewItems||'[]').length>1;}catch{return false;}}))noticeRoot._previewCycleTimer=setNoticeInterval(()=>previewStacks.forEach(stack=>stack._nextPreview?.()),2500);
             noticeRoot._coverCycleTimer=setNoticeInterval(()=>noticeRoot.querySelectorAll('.notice-card.has-notice-bg').forEach(card=>card._coverNext?.()),2500);
-            const refitAll=()=>document.querySelectorAll('#tracker-homework-notice .notice-image.is-preview-active').forEach(img=>{if(img.complete&&img.naturalWidth)fitImage(img);});
-            document.querySelectorAll('#tracker-homework-notice .notice-image.is-preview-active').forEach(img=>{if(img.complete&&img.naturalWidth)requestAnimationFrame(()=>fitImage(img));else img.addEventListener('load',()=>requestAnimationFrame(()=>fitImage(img)),{once:true});});
+            const refitAll=()=>{document.querySelectorAll('#tracker-homework-notice .notice-image.is-preview-active').forEach(img=>{if(img.complete&&img.naturalWidth)fitImage(img);});syncNoticeFoot();};
+            document.querySelectorAll('#tracker-homework-notice .notice-image.is-preview-active').forEach(img=>{if(img.complete&&img.naturalWidth)requestAnimationFrame(()=>{fitImage(img);syncNoticeFoot();});else img.addEventListener('load',()=>requestAnimationFrame(()=>{fitImage(img);syncNoticeFoot();}),{once:true});});
             noticeRoot._onResize=()=>requestAnimationFrame(()=>{refitAll();window.syncOverflowMarquee?.(noticeRoot);window.syncRtlMarquee?.(noticeRoot);window.syncWeatherFlippers?.(noticeRoot,true);syncNoticeFlashBars(noticeRoot,true);});
             noticeRoot._onVisibility=()=>{if(!document.hidden&&noticeRoot.isConnected)noticeRoot.querySelectorAll('.notice-flash-bar').forEach(bar=>{if(bar._flashState?.waitingVisible)armNoticeFlashBar(bar,false);});};
             document.addEventListener('visibilitychange',noticeRoot._onVisibility);
