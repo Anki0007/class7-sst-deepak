@@ -1734,14 +1734,24 @@
             const isPlaceholder=text=>{const compact=String(text||'').normalize('NFKC').toLowerCase().replace(/[^a-z0-9]/g,'');return Boolean(compact)&&['na','none','null','undefined','unknown','notavailable','notprovided','notentered','notset','notopic','nochapter','topic','chapter'].includes(compact);};
             return raw.split(/\n[^\S\n]*\n+/).map(block=>{
                 const trimmed=block.trim();if(!trimmed)return null;
-                const custom=trimmed.match(/^([^\n]*?)\s*[:：]\s*,[^\S\n]*\n?([\s\S]*)$/);
+                const custom=kind==='topic'
+                    ? trimmed.match(/^([^\n:：]*?)\s*[:：]{3}\s*,[^\S\n]*\n?([\s\S]*)$/)
+                    : trimmed.match(/^([^\n:：]*?)\s*(?:[:：]{3}|[:：])\s*,[^\S\n]*\n?([\s\S]*)$/);
                 let label=defaultLabel,isCustom=false,body=trimmed;
                 if(custom){label=custom[1].trim();body=custom[2].trim();isCustom=true;}
                 else{if(isPlaceholder(trimmed))return null;if(kind==='chapterName'&&/^(?:chapter|ch)\s*(?:[_-]|n\/?a|none|null)?\s*$/i.test(trimmed))return null;}
                 let lines=body.split('\n').map(l=>l.trim()).filter(Boolean);
                 if(!isCustom&&lines.length){
                     if(kind==='chapter')lines[0]=lines[0].replace(/^(?:chapter|ch)\s*/i,'').trim();
-                    if(kind==='topic')lines[0]=lines[0].replace(/^(?:topic|topics)\s*[:：-]\s*/i,'').trim();
+                    if(kind==='topic'){
+                        lines=lines.map(l=>{
+                            const ex=l.match(/^[:：]{2}\s*,\s*(.*)$/);
+                            if(ex){const b=ex[1].trim();return b?(/^(?:[❓?]\s*)?figure\s*it\s*out\b/i.test(b)?b:`Figure it Out: ${b}`):'Figure it Out';}
+                            const tp=l.match(/^[:：]\s*,\s*(.+)$/);
+                            return tp?tp[1].trim():l;
+                        });
+                        lines[0]=lines[0].replace(/^(?:topic|topics)\s*[:：-]\s*/i,'').trim();
+                    }
                     lines=lines.filter(Boolean);
                 }
                 if(!lines.length)return null;
@@ -2473,10 +2483,10 @@
         }
         function startHomeworkNotificationPolling(){
             if(readPopupMode||homeworkPollingTimer)return;
-            homeworkPollingTimer=setInterval(()=>{if(!document.hidden&&navigator.onLine)checkHomeworkNotifications(homeworkPopupChapter,true);},60000);
+            homeworkPollingTimer=setInterval(()=>{if(!document.hidden&&navigator.onLine)checkHomeworkNotifications(homeworkPopupChapter,true);},20000);
         }
         window.addEventListener('online',()=>{trackerDataFetchedAt=0;if(!readPopupMode)checkHomeworkNotifications(homeworkPopupChapter,true);});
-        document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!readPopupMode&&Date.now()-homeworkLastPollAt>15000){trackerDataFetchedAt=0;checkHomeworkNotifications(homeworkPopupChapter,true);}});
+        document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!readPopupMode&&Date.now()-homeworkLastPollAt>8000){trackerDataFetchedAt=0;checkHomeworkNotifications(homeworkPopupChapter,true);}});
         function syncHomeworkPopup(ch){
             if(readPopupMode)return;
             homeworkPopupChapter=ch;
