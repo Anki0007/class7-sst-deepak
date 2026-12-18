@@ -489,39 +489,6 @@ body.day-theme .hbw-aqi-num-pill{background:var(--aqi-day-pill-bg,#bae6fd)!impor
 #summary-homework-popup .summary-live-flip-text.is-rtl-marquee{text-align:left}
 body.day-theme #summary-homework-popup .summary-live-flip-text{color:#0369a1!important}
 @media(max-width:360px){#summary-homework-popup .summary-live-weather{padding:6px 8px}}
-
-/* Bottom Dock Compact Split Row */
-.bottom-hw-sync-row{display:flex;align-items:stretch;gap:5px;width:100%;min-width:0}
-.homework-tracker-link{flex:0 0 auto;min-height:38px;height:38px;padding:0 10px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center}
-.homework-tracker-link .letter{font-size:10px;font-weight:950;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
-#bottom-nav-dock .summary-switch-key{flex:0 0 auto;min-height:38px;height:38px;min-width:52px;padding:0 9px 3px;border-radius:10px;text-decoration:none}
-#bottom-nav-dock .summary-switch-key .letter{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5px;line-height:1}
-#bottom-nav-dock .summary-switch-icon{display:grid;place-items:center;line-height:1;flex:none}
-#bottom-nav-dock .summary-switch-key--science .summary-switch-icon{color:#4ade80}
-#bottom-nav-dock .summary-switch-key--sst .summary-switch-icon{color:#e879f9}
-body.day-theme #bottom-nav-dock .summary-switch-key--science .summary-switch-icon{color:#15803d}
-body.day-theme #bottom-nav-dock .summary-switch-key--sst .summary-switch-icon{color:#9333ea}
-#bottom-nav-dock .summary-switch-label{font-size:9px;font-weight:950;letter-spacing:.02em;color:#f8fafc;white-space:nowrap}
-body.day-theme #bottom-nav-dock .summary-switch-label{color:#0b1628}
-.bottom-weather-flip{flex:1 1 0%;min-width:0;min-height:38px;height:38px;border-radius:10px;padding:0 8px;display:flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid rgba(56,189,248,0.28);background:linear-gradient(180deg,rgba(30,41,59,0.92),rgba(15,23,42,0.96));color:#e2e8f0;box-shadow:0 2px 0 rgba(2,6,23,0.9);cursor:pointer;touch-action:manipulation;transition:transform 0.08s ease}
-.bottom-weather-flip:active{transform:translateY(1px)}
-body.day-theme .bottom-weather-flip{border-color:#94a3b8;background:linear-gradient(180deg,#ffffff,#e2e8f0);color:#0f172a;box-shadow:0 2px 0 #cbd5e1}
-.bdw-inner{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;min-width:0;overflow:hidden;white-space:nowrap;font-size:10.5px;font-weight:900;line-height:1.15;font-variant-numeric:tabular-nums}
-.bdw-clock-time{color:#f8fafc;font-weight:950;flex:none}
-.bdw-clock-sep{opacity:0.65;flex:none}
-.bdw-clock-date{color:#7dd3fc;font-weight:900;flex:none}
-body.day-theme .bdw-clock-time{color:#0b1628}
-body.day-theme .bdw-clock-date{color:#0369a1}
-.bdw-temp-group{display:inline-flex;align-items:center;gap:3px;flex:none;padding:1.5px 2.5px;border-radius:999px;border:1px solid rgba(56,189,248,0.44);background:#10192b}
-.bdw-temp-pill{flex:none;display:inline-flex;align-items:center;padding:1px 5.5px;border-radius:999px;border:1px solid rgba(251,191,36,0.62);background:linear-gradient(135deg,rgba(245,158,11,0.24),rgba(217,119,6,0.14));color:#fef08a;font-size:9.5px;font-weight:950}
-.bdw-feels-pill{flex:none;display:inline-flex;align-items:center;padding:1px 5px;border-radius:999px;border:1px solid rgba(56,189,248,0.46);background:rgba(14,116,144,0.22);color:#bae6fd;font-size:9.5px;font-weight:850}
-body.day-theme .bdw-temp-group{border-color:#0284c7;background:#f8fbff}
-body.day-theme .bdw-temp-pill{border-color:#d97706;background:linear-gradient(135deg,#fef3c7,#fde68a);color:#92400e}
-body.day-theme .bdw-feels-pill{border-color:#0284c7;background:#e0f2fe;color:#0369a1}
-.bdw-msg-wrap{flex:0 1 auto;min-width:0;max-width:100%;font-size:10px;font-weight:900}
-.bdw-aqi-group{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%;padding:2px 7px 2px 2.5px;border-radius:999px;border:1px solid var(--aqi-bd,rgba(56,189,248,0.4));background:var(--aqi-bg,rgba(14,116,144,0.24));color:var(--aqi-fg,#bae6fd);font-size:9.8px;font-weight:950;overflow:hidden;white-space:nowrap}
-body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:var(--aqi-day-bd,#38bdf8);color:var(--aqi-day-fg,#0369a1)}
-@media(max-width:360px){.homework-tracker-link{padding:0 7px}.homework-tracker-link .letter{font-size:8.8px;letter-spacing:.02em}#bottom-nav-dock .summary-switch-key{min-width:46px;padding:0 7px 3px}#bottom-nav-dock .summary-switch-label{font-size:8.5px}.bdw-inner{font-size:9.5px}.bdw-temp-pill,.bdw-feels-pill,.bdw-aqi-group,.hbw-aqi-num-pill{font-size:8.8px}}
 `;
         const style = document.createElement('style');
         style.id = 'summary-display-sync-styles';
@@ -2353,6 +2320,299 @@ body.day-theme .bdw-aqi-group{background:var(--aqi-day-bg,#e0f2fe);border-color:
             }
         });
     };
+
+    window.SummaryDisplaySync = {
+        openSettings: openThemeSwitcherMenu,
+        closeSettings: closeThemeSwitcherMenu,
+        syncLocks: syncSummaryOverlayLocks,
+        openLocationPicker,
+        renderNoticeWeather,
+        fetchWeather,
+        syncRtlMarquee,
+        isDayMode: getCurrentTargetDay,
+        onManualThemeToggle(isDay) {
+            applyThemeState(isDay, { recordManual: true, showToast: false, animate: true });
+        },
+        syncInitialTheme() {
+            syncFromSharedStorage();
+        }
+    };
+
+    // =========================================================================
+    // Summary Immersive Fullscreen + Right-Edge Quick Controls Tray (Low-Spec Safe)
+    // =========================================================================
+    const initFullscreenTrayModule = () => {
+        if (window.SummaryFullscreen) return;
+        const injectTrayStyles = () => {
+            if (document.getElementById('summary-fullscreen-tray-styles')) return;
+            const st = document.createElement('style');
+            st.id = 'summary-fullscreen-tray-styles';
+            st.textContent = `
+#fs-menu-fab{display:none;position:fixed;right:0;top:44%;transform:translate3d(0,-50%,0);z-index:999998;width:32px;height:52px;align-items:center;justify-content:center;flex-direction:column;gap:3px;border:1.5px solid rgba(56,189,248,0.48);border-right:0;border-radius:12px 0 0 12px;background:var(--card-bg,#111827);color:var(--title-color,#f1f5f9);cursor:pointer;touch-action:manipulation;opacity:.92;transition:transform .12s ease,opacity .15s ease}
+body.summary-fullscreen #fs-menu-fab{display:inline-flex}
+body.summary-fullscreen.summary-notice-open #fs-menu-fab,body.summary-fullscreen #fs-menu-fab.is-hidden-for-tray,body.summary-fullscreen:has(#theme-switcher-menu) #fs-menu-fab{opacity:0;pointer-events:none}
+#fs-menu-fab:active{transform:translate3d(-2px,-50%,0)}
+body.day-theme #fs-menu-fab{background:#ffffff;border-color:#0284c7;color:#0f172a}
+#fs-tray-backdrop{position:fixed;inset:0;z-index:2147483642;background:rgba(2,6,23,0.62);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease,visibility .18s ease}
+#fs-tray-backdrop.is-open{opacity:1;visibility:visible;pointer-events:auto}
+#fs-quick-tray{position:fixed;top:0;right:0;bottom:0;z-index:2147483643;width:min(280px,84vw);max-width:100vw;display:flex;flex-direction:column;border-radius:16px 0 0 16px;background:var(--header-bg,#090d16);color:var(--title-color,#f1f5f9);border-left:1px solid var(--border-subtle,rgba(56,189,248,0.28));transform:translate3d(100%,0,0);visibility:hidden;transition:transform .18s ease-out,visibility .18s ease-out;padding:max(12px,env(safe-area-inset-top)) 11px max(12px,env(safe-area-inset-bottom));box-sizing:border-box;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#fs-quick-tray.is-open{transform:translate3d(0,0,0);visibility:visible}
+body.day-theme #fs-quick-tray{background:#f1f5f9;color:#0f172a;border-left-color:#cbd5e1}
+.fs-tray-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:10px;border-bottom:1px solid rgba(148,163,184,0.18)}
+.fs-tray-sub{font-size:9px;font-weight:950;text-transform:uppercase;letter-spacing:.14em;color:var(--subtitle-color,#38bdf8);display:block}
+.fs-tray-title{font-size:13px;font-weight:950;letter-spacing:.02em;color:var(--title-color,#f1f5f9)}
+.fs-tray-hd-acts{display:flex;align-items:center;gap:6px;flex:none}
+.fs-tray-pill-btn,.fs-tray-close{height:32px;border-radius:9px;border:1px solid rgba(148,163,184,0.24);background:linear-gradient(180deg,var(--key-top-1,#334155),var(--key-top-2,#1e293b));color:var(--title-color,#f1f5f9);display:inline-flex;align-items:center;justify-content:center;gap:5px;font-size:10px;font-weight:900;cursor:pointer;touch-action:manipulation;box-shadow:0 2px 0 rgba(2,6,23,0.8)}
+.fs-tray-pill-btn{padding:0 10px;color:#7dd3fc}
+.fs-tray-close{width:32px;font-size:16px}
+body.day-theme .fs-tray-pill-btn,body.day-theme .fs-tray-close{background:linear-gradient(180deg,#ffffff,#e2e8f0);border-color:#94a3b8;color:#0f172a;box-shadow:0 2px 0 #cbd5e1}
+body.day-theme .fs-tray-pill-btn{color:#0369a1}
+.fs-tray-sec{margin-top:11px;padding-top:10px;border-top:1px solid rgba(148,163,184,0.12)}
+.fs-tray-sec:first-of-type{margin-top:10px;padding-top:0;border-top:0}
+.fs-tray-sec-lbl{font-size:8.5px;font-weight:900;text-transform:uppercase;letter-spacing:.12em;color:var(--key-text,#94a3b8);opacity:.78;margin-bottom:6px;display:block}
+.fs-tray-font-row{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.fs-tray-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.fs-tray-btn{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:6px 8px;border-radius:10px;border:1px solid rgba(148,163,184,0.22);border-top-color:rgba(255,255,255,0.14);background:linear-gradient(180deg,var(--key-top-1,#283548),var(--key-top-2,#151e2e));color:var(--title-color,#f1f5f9);font-size:10.5px;font-weight:900;text-decoration:none;text-align:center;line-height:1.15;cursor:pointer;touch-action:manipulation;box-shadow:0 2px 0 rgba(2,6,23,0.85)}
+.fs-tray-btn:active{transform:translateY(1px)}
+.fs-tray-btn.is-disabled,.fs-tray-btn:disabled{opacity:.45;pointer-events:none;box-shadow:none}
+body.day-theme .fs-tray-btn{background:linear-gradient(180deg,#ffffff,#e2e8f0);border-color:#94a3b8;color:#0f172a;box-shadow:0 2px 0 #cbd5e1}
+#fs-quick-tray .summary-switch-key--science .summary-switch-icon{color:#4ade80}
+#fs-quick-tray .summary-switch-key--sst .summary-switch-icon{color:#e879f9}
+body.day-theme #fs-quick-tray .summary-switch-key--science .summary-switch-icon{color:#15803d}
+body.day-theme #fs-quick-tray .summary-switch-key--sst .summary-switch-icon{color:#9333ea}
+.fs-tray-badge{min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:#dc2626;color:#fff;font-size:9px;font-weight:950;display:inline-grid;place-items:center;line-height:1}
+.fs-tray-badge[hidden]{display:none!important}
+.fs-tray-nav-btn{min-height:40px;font-size:9.5px;text-transform:uppercase;letter-spacing:.03em;justify-content:space-between;padding:6px 9px}
+.fs-tray-nav-btn .nav-btn-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fs-tray-weather{width:100%;min-height:38px;margin-top:6px;padding:5px 8px;border-radius:10px;border:1px solid rgba(56,189,248,0.34);background:linear-gradient(180deg,rgba(30,41,59,0.92),rgba(15,23,42,0.96));color:#e2e8f0;font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:space-between;gap:6px;cursor:pointer;touch-action:manipulation;box-shadow:0 2px 0 rgba(2,6,23,0.85)}
+.fs-tray-weather-slot{flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+body.day-theme .fs-tray-weather{background:linear-gradient(180deg,#ffffff,#e2e8f0);border-color:#94a3b8;color:#0f172a;box-shadow:0 2px 0 #cbd5e1}
+`;
+            document.head.appendChild(st);
+        };
+
+        let fab = null, backdrop = null, tray = null;
+        const closeTray = () => {
+            if (!tray) return;
+            tray.classList.remove('is-open');
+            backdrop?.classList.remove('is-open');
+            tray.setAttribute('aria-hidden', 'true');
+            fab?.classList.remove('is-hidden-for-tray');
+        };
+        const ensureNodes = () => {
+            if (fab && fab.isConnected) return;
+            injectTrayStyles();
+            fab = document.createElement('button');
+            fab.type = 'button';
+            fab.id = 'fs-menu-fab';
+            fab.setAttribute('aria-label', 'Open quick menu');
+            fab.title = 'Quick Menu (All Controls)';
+            fab.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>`;
+
+            backdrop = document.createElement('div');
+            backdrop.id = 'fs-tray-backdrop';
+            backdrop.setAttribute('aria-hidden', 'true');
+
+            tray = document.createElement('aside');
+            tray.id = 'fs-quick-tray';
+            tray.setAttribute('role', 'dialog');
+            tray.setAttribute('aria-modal', 'true');
+            tray.setAttribute('aria-label', 'Fullscreen Quick Controls');
+            tray.setAttribute('aria-hidden', 'true');
+
+            const switchLink = document.querySelector('#bottom-nav-dock .summary-switch-key');
+            const switchHref = switchLink?.getAttribute('href') || (location.pathname.includes('science') ? 'sst.html' : 'science.html');
+            const switchModClass = switchLink?.classList.contains('summary-switch-key--science')
+                ? 'summary-switch-key--science'
+                : (switchLink?.classList.contains('summary-switch-key--sst') ? 'summary-switch-key--sst' : '');
+            const switchIconHtml = switchLink?.querySelector('.summary-switch-icon')?.outerHTML || '';
+            const switchLbl = switchLink?.querySelector('.summary-switch-label')?.textContent?.trim() || 'Switch';
+            const subjSub = document.querySelector('header .tracking-\\[0\\.25em\\]')?.textContent?.trim() || 'SUMMARY';
+
+            tray.innerHTML = `
+                <div class="fs-tray-hd">
+                    <div>
+                        <span class="fs-tray-sub">${subjSub.replace(/[&<>]/g, '')}</span>
+                        <span class="fs-tray-title">Screen Controls</span>
+                    </div>
+                    <div class="fs-tray-hd-acts">
+                        <button type="button" id="fs-tray-exit" class="fs-tray-pill-btn" title="Exit Fullscreen"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span>Minimise</span></button>
+                        <button type="button" id="fs-tray-close" class="fs-tray-close" aria-label="Close menu">&times;</button>
+                    </div>
+                </div>
+                <div class="fs-tray-sec">
+                    <span class="fs-tray-sec-lbl">Text Size</span>
+                    <div class="fs-tray-font-row">
+                        <button type="button" data-fs-cmd="font-down" class="fs-tray-btn">A&minus;</button>
+                        <button type="button" data-fs-cmd="font-reset" class="fs-tray-btn"><span aria-hidden="true">&#8634;</span><span>Reset</span></button>
+                        <button type="button" data-fs-cmd="font-up" class="fs-tray-btn">A+</button>
+                    </div>
+                </div>
+                <div class="fs-tray-sec">
+                    <span class="fs-tray-sec-lbl">Tools &amp; Updates</span>
+                    <div class="fs-tray-grid">
+                        <button type="button" data-fs-cmd="chapters" class="fs-tray-btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Chapters</span></button>
+                        <button type="button" data-fs-cmd="search" class="fs-tray-btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search</span></button>
+                        <button type="button" data-fs-cmd="notices" class="fs-tray-btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span>Updates</span><span id="fs-tray-notice-badge" class="fs-tray-badge" hidden></span></button>
+                        <button type="button" data-fs-cmd="details" class="fs-tray-btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg><span>Tracker Info</span></button>
+                        <button type="button" data-fs-cmd="theme" class="fs-tray-btn"><span id="fs-tray-theme-icon" aria-hidden="true">🌙</span><span id="fs-tray-theme-label">Night Mode</span></button>
+                        <button type="button" data-fs-cmd="settings" class="fs-tray-btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Settings</span></button>
+                    </div>
+                </div>
+                <div class="fs-tray-sec">
+                    <span class="fs-tray-sec-lbl">Chapter Navigation</span>
+                    <div class="fs-tray-grid">
+                        <button type="button" data-fs-cmd="prev" id="fs-tray-prev" class="fs-tray-btn fs-tray-nav-btn">&larr; Prev</button>
+                        <button type="button" data-fs-cmd="next" id="fs-tray-next" class="fs-tray-btn fs-tray-nav-btn">Next &rarr;</button>
+                    </div>
+                </div>
+                <div class="fs-tray-sec">
+                    <span class="fs-tray-sec-lbl">Pages &amp; Live Status</span>
+                    <div class="fs-tray-grid">
+                        <a href="index.html" class="fs-tray-btn">Open H.W. Page</a>
+                        <a href="${switchHref}" class="fs-tray-btn ${switchModClass}">${switchIconHtml}<span>${switchLbl}</span></a>
+                    </div>
+                    <button type="button" data-fs-cmd="settings" id="fs-tray-weather-btn" class="fs-tray-weather">
+                        <span id="fs-tray-weather-txt" class="fs-tray-weather-slot">Live Time &amp; Weather</span>
+                        <span aria-hidden="true">&#9881;</span>
+                    </button>
+                </div>
+            `;
+
+            document.body.appendChild(fab);
+            document.body.appendChild(backdrop);
+            document.body.appendChild(tray);
+
+            fab.addEventListener('click', () => {
+                syncTray();
+                tray.classList.add('is-open');
+                backdrop.classList.add('is-open');
+                tray.setAttribute('aria-hidden', 'false');
+                fab.classList.add('is-hidden-for-tray');
+            });
+            backdrop.addEventListener('click', closeTray);
+            tray.querySelector('#fs-tray-close')?.addEventListener('click', closeTray);
+            tray.querySelector('#fs-tray-exit')?.addEventListener('click', () => {
+                closeTray();
+                window.toggleSummaryFullscreen?.(false);
+            });
+            tray.addEventListener('click', e => {
+                const btn = e.target.closest('[data-fs-cmd]');
+                if (!btn) return;
+                const cmd = btn.getAttribute('data-fs-cmd');
+                if (cmd === 'font-down' || cmd === 'font-reset' || cmd === 'font-up') {
+                    document.querySelector(`#main-content [data-action="${cmd}"]`)?.click();
+                    syncTray();
+                } else if (cmd === 'chapters') {
+                    closeTray();
+                    document.getElementById('menu-btn')?.click();
+                } else if (cmd === 'search') {
+                    closeTray();
+                    const drawer = document.getElementById('header-search-drawer');
+                    if (drawer && !drawer.classList.contains('open')) document.getElementById('summary-search-toggle')?.click();
+                    setTimeout(() => document.getElementById('summary-search-input')?.focus(), 140);
+                } else if (cmd === 'notices') {
+                    closeTray();
+                    document.querySelector('[data-summary-notifications]')?.click();
+                } else if (cmd === 'details') {
+                    closeTray();
+                    document.querySelector('[data-view-tracker-more]')?.click();
+                } else if (cmd === 'theme') {
+                    document.getElementById('theme-btn')?.click();
+                    setTimeout(syncTray, 60);
+                } else if (cmd === 'settings') {
+                    closeTray();
+                    openThemeSwitcherMenu();
+                } else if (cmd === 'prev') {
+                    const p = document.getElementById('fixed-prev-btn');
+                    if (p && !p.classList.contains('is-disabled')) {
+                        p.click();
+                        setTimeout(syncTray, 60);
+                    }
+                } else if (cmd === 'next') {
+                    const n = document.getElementById('fixed-next-btn');
+                    if (n && !n.classList.contains('is-disabled')) {
+                        n.click();
+                        setTimeout(syncTray, 60);
+                    }
+                }
+            });
+        };
+
+        const syncTray = () => {
+            if (!document.body.classList.contains('summary-fullscreen')) {
+                closeTray();
+                return;
+            }
+            ensureNodes();
+            const isDay = getCurrentTargetDay();
+            const tIcon = tray.querySelector('#fs-tray-theme-icon');
+            const tLbl = tray.querySelector('#fs-tray-theme-label');
+            if (tIcon) tIcon.textContent = isDay ? '☀️' : '🌙';
+            if (tLbl) tLbl.textContent = isDay ? 'Day Mode' : 'Night Mode';
+
+            ['font-down', 'font-reset', 'font-up'].forEach(act => {
+                const src = document.querySelector(`#main-content [data-action="${act}"]`);
+                const dst = tray.querySelector(`[data-fs-cmd="${act}"]`);
+                if (dst && src) dst.classList.toggle('is-disabled', src.classList.contains('font-control-limit'));
+            });
+
+            const noticeBtn = document.querySelector('[data-summary-notifications]');
+            const trayNoticeBtn = tray.querySelector('[data-fs-cmd="notices"]');
+            const trayBadge = tray.querySelector('#fs-tray-notice-badge');
+            if (trayNoticeBtn && trayBadge) {
+                const countText = noticeBtn?.querySelector('.summary-notification-count')?.textContent?.trim() || '';
+                trayBadge.textContent = countText;
+                trayBadge.hidden = !countText;
+                trayNoticeBtn.disabled = !noticeBtn;
+            }
+
+            const detailsBtn = document.querySelector('[data-view-tracker-more]');
+            const trayDetails = tray.querySelector('[data-fs-cmd="details"]');
+            if (trayDetails) trayDetails.disabled = !detailsBtn;
+
+            const syncNavBtn = (srcId, dstId) => {
+                const src = document.getElementById(srcId);
+                const dst = tray.querySelector(`#${dstId}`);
+                if (!src || !dst) return;
+                dst.classList.toggle('is-disabled', src.classList.contains('is-disabled'));
+                dst.disabled = src.classList.contains('is-disabled');
+                dst.innerHTML = src.querySelector('.letter')?.innerHTML || src.textContent;
+            };
+            syncNavBtn('fixed-prev-btn', 'fs-tray-prev');
+            syncNavBtn('fixed-next-btn', 'fs-tray-next');
+
+            const wf = document.getElementById('bottom-dock-weather-flip');
+            const wfOut = tray.querySelector('#fs-tray-weather-txt');
+            if (wf && wfOut) {
+                const clone = wf.cloneNode(true);
+                clone.querySelectorAll('[data-rtl-clone]').forEach(n => n.remove());
+                const rawTxt = clone.textContent.replace(/\s+/g, ' ').trim();
+                if (rawTxt && rawTxt !== '•••' && clone.children.length) {
+                    wfOut.innerHTML = clone.innerHTML;
+                    syncRtlMarquee(wfOut);
+                } else {
+                    wfOut.textContent = rawTxt && rawTxt !== '•••' ? rawTxt : 'Display & Weather Settings';
+                }
+            }
+        };
+
+        window.addEventListener('keydown', e => {
+            if (e.key !== 'Escape') return;
+            if (tray?.classList.contains('is-open')) {
+                e.stopPropagation();
+                closeTray();
+            } else if (document.body.classList.contains('summary-fullscreen') && !document.getElementById('theme-switcher-menu') && !document.getElementById('summary-homework-popup')) {
+                window.toggleSummaryFullscreen?.(false);
+            }
+        });
+
+        window.SummaryFullscreen = {
+            sync: syncTray,
+            closeTray
+        };
+    };
+    initFullscreenTrayModule();
 
     window.SummaryDisplaySync = {
         openSettings: openThemeSwitcherMenu,

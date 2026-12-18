@@ -556,6 +556,21 @@
         .font-control-limit { opacity:.34 !important; filter:saturate(.58); }
         .summary-read-font-controls button.font-control-limit { opacity:.34 !important; filter:saturate(.58); }
         .summary-notes-toolbar { position:sticky; top:0; z-index:60; border-radius:14px 14px 0 0; background:var(--card-bg) !important;  }
+        .summary-notes-toolbar .keycap { width:32px; height:30px; flex-shrink:0; }
+        @media (max-width:360px) { .summary-notes-toolbar { padding-left:10px !important; padding-right:10px !important; } .summary-notes-toolbar .keycap { width:30px; height:28px; } }
+        .summary-fs-active { border:1.5px solid var(--subtitle-color) !important; }
+        .summary-fs-active .letter { color:var(--subtitle-color) !important; }
+        body.summary-fullscreen > header, body.summary-fullscreen #bottom-nav-dock, body.summary-fullscreen #main-content .frosted-scene, body.summary-fullscreen #summary-tracker-mini { display:none !important; }
+        body.summary-fullscreen #summary-workspace { padding-top:0 !important; }
+        body.summary-fullscreen #content-scroller { padding:0 !important; }
+        body.summary-fullscreen #main-content { max-width:none !important; padding:0 0 88px !important; }
+        body.summary-fullscreen #main-content > article { padding:8px 8px 0 !important; }
+        body.summary-fullscreen #main-video-container { margin-top:0 !important; border-radius:12px; }
+        body.summary-fullscreen #summary-container { margin-top:8px !important; border-radius:12px; }
+        body.summary-fullscreen #sidebar { position:fixed !important; inset:0 auto 0 0 !important; z-index:2147483644 !important; height:100dvh !important; border-right:1px solid var(--border-subtle) !important; border-radius:0 16px 16px 0; }
+        body.summary-fullscreen #sidebar-overlay:not(.hidden) { display:block !important; z-index:2147483642 !important; }
+        body.summary-fullscreen #close-sidebar-btn { display:inline-flex !important; }
+        @media (min-width:768px) { body.summary-fullscreen #sidebar.-translate-x-full { transform:translateX(-100%) !important; } body.summary-fullscreen #sidebar:not(.-translate-x-full) { transform:translateX(0) !important; } }
         .summary-sync-mini { display:none; }
         .summary-sync-mini.has-data { display:block; border-left:3px solid color-mix(in srgb,var(--tracker-accent,#a855f7) 56%,transparent); border-radius:0 9px 9px 0; background:linear-gradient(100deg,color-mix(in srgb,var(--tracker-accent,#a855f7) 7%,transparent),rgba(148,163,184,.025)); padding:7px 9px; margin-top:6px;  }
         .summary-tracker-head { display:flex; align-items:center; justify-content:space-between; gap:8px; color:#94a3b8; font-size:10px; font-weight:850; }
@@ -688,9 +703,37 @@
         .summary-homework-upload.is-today > span:first-child { color:#4ade80 !important; }
         #summary-homework-popup,#summary-homework-popup * {   }
         body.day-theme #summary-homework-popup,body.day-theme #summary-homework-popup * {  }
-        .homework-tracker-link { min-height:38px; border-radius:10px; }
-        .homework-tracker-link .letter { font-size:10px; font-weight:950; text-transform:uppercase; letter-spacing:.07em; }
-        @media (max-width:360px) { .homework-tracker-link .letter { font-size:9px; letter-spacing:.04em; } }
+        .bottom-hw-sync-row { display:flex; align-items:stretch; gap:5px; width:100%; min-width:0; }
+        .homework-tracker-link { flex:0 0 auto; min-height:38px; height:38px; padding:0 10px; border-radius:10px; display:inline-flex; align-items:center; justify-content:center; }
+        .homework-tracker-link .letter { font-size:10px; font-weight:950; text-transform:uppercase; letter-spacing:.04em; white-space:nowrap; }
+        #bottom-nav-dock .summary-switch-key { flex:0 0 auto; min-height:38px; height:38px; min-width:52px; padding:0 9px 3px; border-radius:10px; text-decoration:none; }
+        #bottom-nav-dock .summary-switch-key .letter { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1.5px; line-height:1; }
+        #bottom-nav-dock .summary-switch-icon { display:grid; place-items:center; line-height:1; flex:none; }
+        #bottom-nav-dock .summary-switch-key--science .summary-switch-icon { color:#4ade80; }
+        #bottom-nav-dock .summary-switch-key--sst .summary-switch-icon { color:#e879f9; }
+        body.day-theme #bottom-nav-dock .summary-switch-key--science .summary-switch-icon { color:#15803d; }
+        body.day-theme #bottom-nav-dock .summary-switch-key--sst .summary-switch-icon { color:#9333ea; }
+        #bottom-nav-dock .summary-switch-label { font-size:9px; font-weight:950; letter-spacing:.02em; color:#f8fafc; white-space:nowrap; }
+        body.day-theme #bottom-nav-dock .summary-switch-label { color:#0b1628; }
+        .bottom-weather-flip { flex:1 1 0%; min-width:0; min-height:38px; height:38px; border-radius:10px; padding:0 8px; display:flex; align-items:center; justify-content:center; overflow:hidden; border:1px solid rgba(56,189,248,0.28); background:linear-gradient(180deg,rgba(30,41,59,0.92),rgba(15,23,42,0.96)); color:#e2e8f0; box-shadow:0 2px 0 rgba(2,6,23,0.9); cursor:pointer; touch-action:manipulation; transition:transform 0.08s ease; }
+        .bottom-weather-flip:active { transform:translateY(1px); }
+        body.day-theme .bottom-weather-flip { border-color:#94a3b8; background:linear-gradient(180deg,#ffffff,#e2e8f0); color:#0f172a; box-shadow:0 2px 0 #cbd5e1; }
+        .bdw-inner { display:flex; align-items:center; justify-content:center; gap:4px; width:100%; min-width:0; overflow:hidden; white-space:nowrap; font-size:10.5px; font-weight:900; line-height:1.15; font-variant-numeric:tabular-nums; }
+        .bdw-clock-time { color:#f8fafc; font-weight:950; flex:none; }
+        .bdw-clock-sep { opacity:0.65; flex:none; }
+        .bdw-clock-date { color:#7dd3fc; font-weight:900; flex:none; }
+        body.day-theme .bdw-clock-time { color:#0b1628; }
+        body.day-theme .bdw-clock-date { color:#0369a1; }
+        .bdw-temp-group { display:inline-flex; align-items:center; gap:3px; flex:none; padding:1.5px 2.5px; border-radius:999px; border:1px solid rgba(56,189,248,0.44); background:#10192b; }
+        .bdw-temp-pill { flex:none; display:inline-flex; align-items:center; padding:1px 5.5px; border-radius:999px; border:1px solid rgba(251,191,36,0.62); background:linear-gradient(135deg,rgba(245,158,11,0.24),rgba(217,119,6,0.14)); color:#fef08a; font-size:9.5px; font-weight:950; }
+        .bdw-feels-pill { flex:none; display:inline-flex; align-items:center; padding:1px 5px; border-radius:999px; border:1px solid rgba(56,189,248,0.46); background:rgba(14,116,144,0.22); color:#bae6fd; font-size:9.5px; font-weight:850; }
+        body.day-theme .bdw-temp-group { border-color:#0284c7; background:#f8fbff; }
+        body.day-theme .bdw-temp-pill { border-color:#d97706; background:linear-gradient(135deg,#fef3c7,#fde68a); color:#92400e; }
+        body.day-theme .bdw-feels-pill { border-color:#0284c7; background:#e0f2fe; color:#0369a1; }
+        .bdw-msg-wrap { flex:0 1 auto; min-width:0; max-width:100%; font-size:10px; font-weight:900; }
+        .bdw-aqi-group { display:inline-flex; align-items:center; gap:4px; min-width:0; max-width:100%; padding:2px 7px 2px 2.5px; border-radius:999px; border:1px solid var(--aqi-bd,rgba(56,189,248,0.4)); background:var(--aqi-bg,rgba(14,116,144,0.24)); color:var(--aqi-fg,#bae6fd); font-size:9.8px; font-weight:950; overflow:hidden; white-space:nowrap; }
+        body.day-theme .bdw-aqi-group { background:var(--aqi-day-bg,#e0f2fe); border-color:var(--aqi-day-bd,#38bdf8); color:var(--aqi-day-fg,#0369a1); }
+        @media (max-width:360px) { .homework-tracker-link { padding:0 7px; } .homework-tracker-link .letter { font-size:8.8px; letter-spacing:.02em; } #bottom-nav-dock .summary-switch-key { min-width:46px; padding:0 7px 3px; } #bottom-nav-dock .summary-switch-label { font-size:8.5px; } .bdw-inner { font-size:9.5px; } .bdw-temp-pill,.bdw-feels-pill,.bdw-aqi-group,.hbw-aqi-num-pill { font-size:8.8px; } }
         @media (prefers-reduced-motion:reduce) { .summary-homework-subject-tag.is-flipping { animation:none; } }
         body.day-theme .summary-sync-modal-box { border-color:#cbd5e1; background:#f8fafc; color:#0f172a; }
         body.day-theme .summary-sync-modal-box header { border-color:#cbd5e1 !important; }
@@ -944,7 +987,7 @@
                     <div class="bottom-hw-sync-row">
                         <a href="index.html" class="keycap homework-tracker-link shrink-0 min-h-[38px]" style="text-decoration:none"><span class="letter">Open H.W. Page</span></a>
                         <a href="sst.html" class="keycap summary-switch-key summary-switch-key--sst shrink-0 min-h-[38px]" aria-label="Switch to SST summary page" title="Open SST Summary"><span class="letter"><span class="summary-switch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm6.93 6h-2.55a1.5 1.5 0 0 0-1.38.92l-.6 1.41a1.5 1.5 0 0 1-1.38.92H11.5a1 1 0 0 0-1 1v1.25a1 1 0 0 1-.55.89l-1.45.73V14a1.5 1.5 0 0 0-1.5-1.5H5.2A7.96 7.96 0 0 1 4 12c0-1.85.63-3.55 1.69-4.9l1.06 1.06A1.5 1.5 0 0 0 7.81 8.6H9.5a1 1 0 0 0 1-1V5.5c0-.46.31-.85.75-.96A7.95 7.95 0 0 1 18.93 8zM11 19.93A8.02 8.02 0 0 1 4.91 15H6.5c.83 0 1.5.67 1.5 1.5v1.05c0 .41.23.79.6.97L11 19.72v.21zm2 .01v-2.44c0-.68.44-1.28 1.08-1.48l1.67-.52a2 2 0 0 1 2.46 1.13l.28.66A8.02 8.02 0 0 1 13 19.94z"/></svg></span><span class="summary-switch-label">SST</span></span></a>
-                        <button type="button" id="bottom-dock-weather-flip" class="bottom-weather-flip flex-1 min-w-0 min-h-[38px]" aria-label="Live clock, weather &amp; air quality — tap for Display Settings"></button>
+                        <button type="button" id="bottom-dock-weather-flip" class="bottom-weather-flip flex-1 min-w-0 min-h-[38px]" aria-label="Live clock, weather &amp; air quality — tap for Display Settings"><span class="bdw-inner opacity-60">•••</span></button>
                     </div>
                 </div>
             </div>
@@ -1930,6 +1973,7 @@
                     nextLabel.textContent='Next Chapter →';
                 }
             }
+            window.SummaryFullscreen?.sync?.();
         }
         function syncChapterStatusUi(){
             if(readPopupMode)return;
@@ -1960,6 +2004,7 @@
             button.setAttribute('aria-pressed','false');
             if(count){if(badge)badge.textContent=count>99?'99+':String(count);else button.insertAdjacentHTML('beforeend',`<span class="summary-notification-count">${count>99?'99+':count}</span>`);}
             else badge?.remove();
+            window.SummaryFullscreen?.sync?.();
         }
         async function ensureHomeworkNotificationsLoaded(){
             if(homeworkRowsLoaded)return homeworkNotificationRows;
@@ -2759,7 +2804,7 @@
                 
                 button.addEventListener('click', () => { 
                     loadChapter(chapter.id); 
-                    if (window.innerWidth < 768) toggleSidebar(false); 
+                    if (window.innerWidth < 768 || document.body.classList.contains('summary-fullscreen')) toggleSidebar(false); 
                 }); 
                 ui.nav.appendChild(button);
             });
@@ -2830,6 +2875,52 @@
             button.addEventListener('contextmenu',event=>event.preventDefault());
             button.addEventListener('click',event=>{if(suppressClick&&event.detail>0){event.preventDefault();suppressClick=false;return;}limitBuzzed=false;run();});
         }
+        const syncFullscreenButton = () => {
+            const btn = ui.main.querySelector('[data-action="toggle-fullscreen"]');
+            if (!btn) return;
+            const active = document.body.classList.contains('summary-fullscreen');
+            btn.classList.toggle('summary-fs-active', active);
+            btn.setAttribute('aria-pressed', String(active));
+            btn.setAttribute('aria-label', active ? 'Exit Fullscreen' : 'Enter Fullscreen');
+            btn.title = active ? 'Exit Fullscreen (Minimise)' : 'Enter Fullscreen';
+            const letter = btn.querySelector('.letter');
+            if (letter) {
+                letter.innerHTML = active
+                    ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>'
+                    : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
+            }
+        };
+        const toggleSummaryFullscreen = (forceState) => {
+            const next = typeof forceState === 'boolean' ? forceState : !document.body.classList.contains('summary-fullscreen');
+            document.body.classList.toggle('summary-fullscreen', next);
+            if (next && window.innerWidth >= 768) toggleSidebar(false);
+            syncFullscreenButton();
+            updateDockGeometry();
+            window.studyJumpTop?.update?.();
+            const cThumb = document.getElementById('circle-thumb');
+            if (cThumb && cThumb.style.display !== 'none') {
+                const targetTop = cThumb.dataset.userDragged
+                    ? clampFloatingBox(parseFloat(cThumb.style.left) || window.getSafeLeft?.() || 10, parseFloat(cThumb.style.top) || (getDockTop() - 94), 72, 82).top
+                    : Math.max(50, getDockTop() - 94);
+                const clamped = clampFloatingBox(parseFloat(cThumb.style.left) || window.getSafeLeft?.() || 10, targetTop, 72, 82);
+                cThumb.style.left = clamped.left + 'px';
+                cThumb.style.top = (cThumb.dataset.userDragged ? clamped.top : targetTop) + 'px';
+            }
+            const pip = document.querySelector('.smart-video-box.pip-mode, .aspect-video.pip-mode');
+            if (pip) {
+                const r = pip.getBoundingClientRect();
+                const clamped = clampFloatingBox(parseFloat(pip.style.left) || r.left, parseFloat(pip.style.top) || r.top, r.width || 170, r.height || 96, 32);
+                pip.style.left = clamped.left + 'px';
+                pip.style.top = clamped.top + 'px';
+            }
+            requestAnimationFrame(() => {
+                updateDockGeometry();
+                ui.scroller.dispatchEvent(new Event('scroll'));
+                window.studyJumpTop?.update?.();
+                window.SummaryFullscreen?.sync?.();
+            });
+        };
+        window.toggleSummaryFullscreen = toggleSummaryFullscreen;
         function updateFontButtons() {
             const downBtn = ui.main.querySelector('[data-action="font-down"]');
             const upBtn = ui.main.querySelector('[data-action="font-up"]');
@@ -2900,14 +2991,17 @@
                             <span class="w-1 h-4 rounded-full" style="background-color: var(--subtitle-color);"></span>
                             <h2 class="text-sm md:text-base font-black tracking-tight" style="color: var(--title-color);">Summary Notes</h2>
                         </div>
-                        <div class="flex items-center gap-1.5">
-                            <button type="button" data-action="font-down" class="keycap" style="width: 34px; height: 30px;" title="Decrease Text Size">
+                        <div class="flex items-center gap-1">
+                            <button type="button" data-action="toggle-fullscreen" class="keycap" title="Enter Fullscreen" aria-label="Enter Fullscreen" aria-pressed="false">
+                                <span class="letter pointer-events-none flex items-center justify-center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></span>
+                            </button>
+                            <button type="button" data-action="font-down" class="keycap" title="Decrease Text Size">
                                 <span class="letter text-[10px] font-black pointer-events-none">A-</span>
                             </button>
-                            <button type="button" data-action="font-reset" class="keycap" style="width: 34px; height: 30px;" title="Reset Default Text Size">
+                            <button type="button" data-action="font-reset" class="keycap" title="Reset Default Text Size">
                                 <span class="letter text-[12px] font-black pointer-events-none">↺</span>
                             </button>
-                            <button type="button" data-action="font-up" class="keycap" style="width: 34px; height: 30px;" title="Increase Text Size">
+                            <button type="button" data-action="font-up" class="keycap" title="Increase Text Size">
                                 <span class="letter text-[11px] font-black pointer-events-none">A+</span>
                             </button>
                         </div>
@@ -2923,6 +3017,7 @@
             ui.scroller.scrollTo({ top: 0, behavior: 'auto' }); 
             renderNavigation(ui.search.value);
             updateFontButtons();
+            syncFullscreenButton();
             autoAdjustVideoRatio(chapter);
             
             if (ui.searchDrawer.classList.contains('open') && ui.summarySearchInput.value.trim()) {
@@ -2981,8 +3076,10 @@
                 if(Math.abs(state.readingSize-DEFAULT_FONT)<0.05)return;
                 state.readingSize=DEFAULT_FONT;mainContent.style.setProperty('--reading-size',`${state.readingSize}px`);persist();updateFontButtons();toast('Text size reset to default');
             });
+            ui.main.querySelector('[data-action="toggle-fullscreen"]')?.addEventListener('click',()=>toggleSummaryFullscreen());
             syncTrackerMini(chapter);
             syncHomeworkPopup(chapter);
+            window.SummaryFullscreen?.sync?.();
         }
             
         /* ========================================================
@@ -3578,6 +3675,7 @@ if (!circleThumb && videoSurfaceEl.dataset.ytid) {
     const cMove = (x, y) => { 
         if(!cDrag) return; 
         cMoved = true; 
+        if (Math.hypot(x - cStartX, y - cStartY) > 4) circleThumb.dataset.userDragged = '1';
         const newT = cInitT + (y - cStartY);
         const safe = clampFloatingBox(cInitL + (x - cStartX), newT, 72, 82);
         circleThumb.style.left = safe.left + 'px';
@@ -3630,6 +3728,7 @@ if (!circleThumb && videoSurfaceEl.dataset.ytid) {
 
 if (circleThumb) {
     circleThumb.style.display = (isHidden && !window.videoHasStarted) ? 'flex' : 'none';
+    if (!circleThumb.dataset.userDragged) circleThumb.style.top = Math.max(50, getDockTop() - 94) + 'px';
 }
 
 if (isHidden) {
