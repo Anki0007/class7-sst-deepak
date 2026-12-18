@@ -1177,7 +1177,23 @@
     body.app-screen-home .home-bottom-weather-bar { display:flex; }
     body:not(.app-screen-home) .home-bottom-weather-bar, html.ui-modal-open .home-bottom-weather-bar, body.ui-modal-open .home-bottom-weather-bar, body.tracker-notice-nav-only .home-bottom-weather-bar, body:has(#tracker-homework-notice) .home-bottom-weather-bar, body:has(#theme-switcher-menu) .home-bottom-weather-bar, body:has(#tracker-location-picker) .home-bottom-weather-bar { display:none !important; }
     .hbw-tabs-row { display:flex; align-items:flex-end; justify-content:space-between; gap:6px; width:100%; min-width:0; }
+    .hbw-left-group { flex:0 1 auto; min-width:0; display:flex; align-items:flex-end; gap:5px; }
     .hbw-acct-tab { flex:0 1 auto; display:inline-flex; align-items:center; gap:5px; max-width:100%; min-width:0; padding:3.5px 9px 3px 8px; border-radius:10px 10px 0 0; border:1px solid rgba(103,232,249,.36); border-bottom:0; background:#0f182a; margin-bottom:-1px; position:relative; z-index:2; color:#e0f2fe; font-size:clamp(10px,2.8vw,11.5px); font-weight:900; line-height:1.15; overflow:hidden; }
+    .hbw-notice-btn { flex:0 0 auto; position:relative; display:inline-grid; place-items:center; width:26px; height:23px; margin-bottom:2px; border:1px solid rgba(56,189,248,.62); border-radius:7px; background:rgba(8,145,178,.22); color:#bae6fd; padding:0; cursor:pointer; touch-action:manipulation; z-index:2; }
+    .hbw-notice-btn:active { transform:scale(.92); }
+    .hbw-notice-btn svg { width:14px; height:14px; }
+    .hbw-notice-btn .hbw-notice-count { position:absolute; top:-5px; right:-5px; display:grid; place-items:center; min-width:15px; height:15px; padding:0 3px; border:1.5px solid #080d16; border-radius:999px; background:#dc2626; color:#ffffff; font-size:8.5px; font-weight:950; line-height:1; font-variant-numeric:tabular-nums; }
+    .hbw-notice-btn.is-empty { opacity:.55; border-color:rgba(148,163,184,.45); background:rgba(71,85,105,.18); color:#cbd5e1; }
+    .hbw-notice-btn.is-empty::after { content:'×'; position:absolute; color:#f87171; font-size:21px; line-height:1; font-weight:950; }
+    .hbw-notice-btn.is-empty .hbw-notice-count { display:none; }
+    .hbw-live-toast { position:fixed; left:50%; bottom:calc(126px + env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:9400; display:inline-flex; align-items:center; gap:7px; max-width:min(92vw,340px); padding:7px 10px; border-radius:999px; border:1.5px solid rgba(56,189,248,.65); background:#0f172a; color:#f8fafc; font-size:11px; font-weight:900; line-height:1.2; cursor:pointer; touch-action:manipulation; }
+    body:not(.app-screen-home) .hbw-live-toast { bottom:calc(64px + env(safe-area-inset-bottom)); }
+    .hbw-live-toast-dot { width:7px; height:7px; border-radius:999px; background:#22d3ee; flex:none; }
+    .hbw-live-toast-txt { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+    .hbw-live-toast-close { width:18px; height:18px; flex:none; display:inline-grid; place-items:center; border-radius:50%; border:0; background:rgba(148,163,184,.2); color:#cbd5e1; font-size:12px; line-height:1; padding:0; cursor:pointer; }
+    html.day-theme-active .hbw-live-toast { border-color:#0284c7 !important; background:#ffffff !important; color:#0f172a !important; }
+    html.day-theme-active .hbw-live-toast-dot { background:#0284c7 !important; }
+    html.day-theme-active .hbw-live-toast-close { background:#e2e8f0 !important; color:#334155 !important; }
     .hbw-acct-tab.is-admin { color:#fef08a; }
     .hbw-acct-tab > i { flex:none; font-size:10.5px; color:#38bdf8; }
     .hbw-acct-tab.is-admin > i { color:#fbbf24; }
@@ -1215,6 +1231,10 @@
     html.day-theme-active .hbw-acct-tab.is-admin { color:#78350f !important; }
     html.day-theme-active .hbw-acct-tab.is-admin > i { color:#d97706 !important; }
     html.day-theme-active .hbw-logout-btn { border-color:#dc2626 !important; background:#fee2e2 !important; color:#991b1b !important; }
+    html.day-theme-active .hbw-notice-btn:not(.is-empty) { border-color:#0369a1 !important; background:#dbeafe !important; color:#075985 !important; }
+    html.day-theme-active .hbw-notice-btn .hbw-notice-count { border-color:#ffffff !important; }
+    html.day-theme-active .hbw-notice-btn.is-empty { opacity:.68; border-color:#94a3b8 !important; background:#e2e8f0 !important; color:#64748b !important; }
+    html.day-theme-active .hbw-notice-btn.is-empty::after { color:#b91c1c !important; }
     html.day-theme-active .hbw-card { border:1.5px solid #64748b !important; background:linear-gradient(180deg,#ffffff 0%,#e7eff9 100%) !important; color:#0b1628 !important;  }
     html.day-theme-active .hbw-thermal-top,
     html.day-theme-active .hbw-thermal-bottom { border-color:#0284c7 !important; background:#f8fbff !important; }
@@ -1227,7 +1247,7 @@
     html.day-theme-active .hbw-flip-text { color:#075985 !important; }
     html.day-theme-active .hbw-aqi-badge { background:var(--aqi-day-bg,#e0f2fe) !important; border-color:var(--aqi-day-bd,#0284c7) !important; color:var(--aqi-day-fg,#0c4a6e) !important; }
     html.day-theme-active .hbw-feel-badge { border-color:#0284c7 !important; background:#e0f2fe !important; color:#075985 !important; }
-    @media (max-width:345px) { .hbw-acct-tab, .hbw-clock-tab { padding:3px 6px; font-size:9.2px; } .hbw-card { padding:4px 6px; } .hbw-thermal-top { padding:2.5px; gap:3px; } .hbw-thermal-bottom { padding:1.5px 2.5px 2.5px; } .hbw-city-btn { padding:2px 6px; } .hbw-temp-focus, .hbw-feels-chip { padding:1.5px 5px; } .hbw-aqi-badge, .hbw-feel-badge { padding:1.5px 5px; } }
+    @media (max-width:345px) { .hbw-acct-tab, .hbw-clock-tab { padding:3px 6px; font-size:9.2px; } .hbw-notice-btn { width:24px; height:21px; } .hbw-notice-btn svg { width:13px; height:13px; } .hbw-card { padding:4px 6px; } .hbw-thermal-top { padding:2.5px; gap:3px; } .hbw-thermal-bottom { padding:1.5px 2.5px 2.5px; } .hbw-city-btn { padding:2px 6px; } .hbw-temp-focus, .hbw-feels-chip { padding:1.5px 5px; } .hbw-aqi-badge, .hbw-feel-badge { padding:1.5px 5px; } }
     body.app-screen-home #right-pane { display:none !important; }
     body.app-screen-home #summary-view, body.app-screen-delays #summary-view, body.app-screen-calendar #summary-view { display:none !important; }
     body.app-screen-home #calendar-view, body.app-screen-delays #calendar-view, body.app-screen-summary #calendar-view { display:none !important; }
@@ -7539,8 +7559,11 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
 
                         const buildPageCell = sec => {
                             let pLabel = sec.custom ? sec.label : 'Page No.';
+                            let pIcon = !sec.custom
+                                ? '<i class="fa-solid fa-book-open text-[8.5px]" aria-hidden="true"></i> '
+                                : (/time|duration|runtime|min|hr|length/i.test(pLabel || '') ? '<i class="fa-regular fa-clock text-[8.5px]" aria-hidden="true"></i> ' : '');
                             let valHtml = sec.lines.map(escHw).join('<br>');
-                            return `<div class="hw3-meta-cell hw-page-chip">${pLabel ? `<span class="hw3-meta-k"><i class="fa-solid fa-book-open text-[8.5px]" aria-hidden="true"></i> ${escHw(pLabel)}</span>` : ''}<span class="hw3-meta-v">${valHtml}</span></div>`;
+                            return `<div class="hw3-meta-cell hw-page-chip">${pLabel ? `<span class="hw3-meta-k">${pIcon}${escHw(pLabel)}</span>` : ''}<span class="hw3-meta-v">${valHtml}</span></div>`;
                         };
                         let pageSectionHtml = '';
                         if (pageSections.length || !isNaN(targetTime)) {
@@ -7562,10 +7585,21 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                             const mainTopicCnt = topicParsed.topics.length;
                             const subCnt = topicParsed.topics.reduce((n, t) => n + t.subtopics.length, 0);
                             const exCnt = topicParsed.exercises.length;
-                            const looseCnt = topicParsed.looseItems.length + topicParsed.customSections.reduce((n, s) => n + s.lines.length, 0);
-                            const pageSummaryText = pageSections[0]?.lines?.[0] || '';
+                            const looseCnt = topicParsed.looseItems.length;
                             const peekChips = [];
-                            if (pageSummaryText) peekChips.push(`<span class="hw3-peek-chip"><i class="fa-solid fa-book-open text-[8px]" aria-hidden="true"></i><span>Pg. ${escHw(pageSummaryText)}</span></span>`);
+                            pageSections.forEach(sec => {
+                                const valTxt = sec.lines.join(', ');
+                                if (!valTxt) return;
+                                if (sec.custom) {
+                                    const timeIcon = /time|duration|runtime|min|hr|length/i.test(sec.label || '') ? '<i class="fa-regular fa-clock text-[8px]" aria-hidden="true"></i>' : '';
+                                    const copyHtml = sec.label
+                                        ? `<span><strong class="opacity-80">${escHw(sec.label)}:</strong> ${escHw(valTxt)}</span>`
+                                        : `<span>${escHw(valTxt)}</span>`;
+                                    peekChips.push(`<span class="hw3-peek-chip">${timeIcon}${copyHtml}</span>`);
+                                } else {
+                                    peekChips.push(`<span class="hw3-peek-chip"><i class="fa-solid fa-book-open text-[8px]" aria-hidden="true"></i><span>Pg. ${escHw(valTxt)}</span></span>`);
+                                }
+                            });
                             if (mainTopicCnt > 0) {
                                 const tBase = `${mainTopicCnt} ${mainTopicCnt === 1 ? 'Topic' : 'Topics'}`;
                                 const subHtml = subCnt > 0 ? `<span class="hw3-peek-sub">(${subCnt})</span>` : '';
@@ -7573,6 +7607,18 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                             } else if (looseCnt > 0) {
                                 peekChips.push(`<span class="hw3-peek-chip is-topic"><i class="fa-solid fa-list-check text-[8px]" aria-hidden="true"></i><span>${looseCnt} ${looseCnt === 1 ? 'Topic' : 'Topics'}</span></span>`);
                             }
+                            topicParsed.customSections.forEach(sec => {
+                                const firstLine = sec.lines[0] || '';
+                                const shortTxt = firstLine.length > 20 ? firstLine.slice(0, 19).trim() + '…' : firstLine;
+                                if (sec.label) {
+                                    const extra = sec.lines.length > 1
+                                        ? `<span class="hw3-peek-sub">(${sec.lines.length})</span>`
+                                        : (shortTxt ? `<span class="hw3-peek-sub">: ${escHw(shortTxt)}</span>` : '');
+                                    peekChips.push(`<span class="hw3-peek-chip is-topic"><i class="fa-solid fa-tag text-[8px]" aria-hidden="true"></i><span>${escHw(sec.label)}</span>${extra}</span>`);
+                                } else if (shortTxt) {
+                                    peekChips.push(`<span class="hw3-peek-chip is-topic"><span>${escHw(shortTxt)}</span>${sec.lines.length > 1 ? `<span class="hw3-peek-sub">(+${sec.lines.length - 1})</span>` : ''}</span>`);
+                                }
+                            });
                             if (exCnt > 0) peekChips.push(`<span class="hw3-peek-chip is-ex"><i class="fa-solid fa-circle-question text-[8px]" aria-hidden="true"></i><span>Figure it Out${exCnt > 1 ? ' ×' + exCnt : ''}</span></span>`);
                             peekFiles.forEach(pf => {
                                 peekChips.push(`<span class="hw3-peek-chip is-file"><i class="${pf.iconClass} text-[8.5px]" aria-hidden="true"></i><span>${escHw(pf.sizeText)}</span></span>`);
@@ -9477,8 +9523,9 @@ window.recoverInterruptedNotesSession = function() {
  #subject-overview-popup .hw3-card.is-collapsible.has-hw-media:not(.is-hw-expanded) .hw3-topbar { grid-column:1 / -1; grid-row:1; }
  #subject-overview-popup .hw3-card.is-collapsible.has-hw-media:not(.is-hw-expanded) .hw3-stage { grid-column:1; grid-row:2; padding:6px 8px 4px 10px; min-width:0; }
  #subject-overview-popup .hw3-card.is-collapsible.has-hw-media:not(.is-hw-expanded) .hw3-media-wrap { grid-column:2; grid-row:2; padding:6px 10px 4px 0; }
- #subject-overview-popup .hw3-card.is-collapsible.has-hw-media:not(.is-hw-expanded) .hw3-media-wrap .slideshow-box { height:64px !important; border-radius:9px !important; }
- #subject-overview-popup .hw3-card.is-collapsible.has-hw-media:not(.is-hw-expanded) .hw3-media-wrap [data-hw-slide-count] { top:3px; right:3px; padding:1px 5px; font-size:7px; }
+ #subject-overview-popup .hw3-card.is-collapsible.has-hw-media:not(.is-hw-expanded) .hw3-media-wrap .slideshow-box { height:64px !important; border-radius:9px !important; margin-bottom:0 !important; }
+ #subject-overview-popup .hw3-card.is-collapsible.has-hw-media:not(.is-hw-expanded) .hw3-media-wrap [data-hw-slide-count],
+ #subject-overview-popup .hw3-card.is-collapsible.has-hw-media:not(.is-hw-expanded) .hw3-media-wrap .slide-title { display:none !important; }
  #subject-overview-popup .hw3-card.is-collapsible.has-hw-media:not(.is-hw-expanded) .hw3-media-wrap .yt-play-button { right:3px; bottom:3px; padding:2px 6px; font-size:7.5px; }
  #subject-overview-popup .hw3-peek { display:flex; flex-direction:column; width:100%; padding:4px 0 4px; }
  #subject-overview-popup .hw3-card.is-hw-expanded .hw3-peek { display:none !important; }
@@ -9646,6 +9693,7 @@ window.recoverInterruptedNotesSession = function() {
  html.day-theme-active #subject-overview-popup .hw3-toggle-tab { border-color:#94a3b8; background:#f1f5f9; color:#4f46e5; }
  html.day-theme-active #subject-overview-popup .hw3-peek-chip { border-color:#cbd5e1; background:#f8fafc; color:#334155; }
  html.day-theme-active #subject-overview-popup .hw3-peek-chip.is-topic { border-color:#c4b5fd; background:#f5f3ff; color:#5b21b6; }
+ html.day-theme-active #subject-overview-popup .hw3-peek-chip.is-ex { border-color:#fcd34d; background:#fef3c7; color:#92400e; }
  html.day-theme-active #subject-overview-popup .hw3-peek-chip.is-file { border-color:#7dd3fc; background:#f0f9ff; color:#0369a1; }
  html.day-theme-active #subject-overview-popup .hw3-peek-chip.is-due { border-color:#fda4af; background:#ffe4e6; color:#be123c; }
  html.day-theme-active #subject-overview-popup .hw3-peek-preview { color:#475569; }
@@ -13126,7 +13174,67 @@ function renderMonths(year) {
         const popupNavigationType=(()=>{try{const entries=performance.getEntriesByType('navigation');if(entries&&entries.length)return entries[0].type;}catch{}try{return performance.navigation?.type===1?'reload':'';}catch{}return '';})();
         const popupPageReloaded=popupNavigationType==='reload';
         if(popupPageReloaded){try{sessionStorage.removeItem(popupSessionKey);}catch{}}
-        let noticeShown=false,tagTimer=0,notificationPollTimer=null,notificationPollBusy=false,lastNotificationCheckAt=0;
+        let noticeShown=false,tagTimer=0,notificationPollTimer=null,notificationPollBusy=false,lastNotificationCheckAt=0,liveUpdateToastTimer=0;
+        window._homeNoticeRows = window._homeNoticeRows || [];
+        window._homeNoticeLoaded = Boolean(window._homeNoticeLoaded);
+        window._homeNoticeFailed = Boolean(window._homeNoticeFailed);
+        const noticeRowsSigKey = 'tracker_homework_prev_rows_v1';
+        const readStoredNoticeSigs = () => { try { const parsed = JSON.parse(sessionStorage.getItem(noticeRowsSigKey) || '[]'); return Array.isArray(parsed) ? parsed : []; } catch { return []; } };
+        const saveStoredNoticeSigs = list => { try { sessionStorage.setItem(noticeRowsSigKey, JSON.stringify(list)); } catch {} };
+        const serializeNoticeRowSigs = items => items.map(item => {
+            const r = item.row || [];
+            const fam = family(r[0]);
+            const disp = fam === 'sst' ? 'SST' : fam === 'math' ? 'Maths' : fam === 'science' ? 'Science' : fam === 'english' ? 'English' : (String(r[0] || '').trim() || 'Homework');
+            return { key: `${item.index}:${fam}`, subject: disp, sig: JSON.stringify(r.map(v => String(v ?? ''))) };
+        });
+        const findChangedSubjects = (prevSigs, currItems) => {
+            const prevSet = new Set((prevSigs || []).map(x => x.sig));
+            const changedSet = new Set();
+            serializeNoticeRowSigs(currItems).forEach(entry => {
+                if (!prevSet.has(entry.sig)) changedSet.add(entry.subject);
+            });
+            return [...changedSet];
+        };
+        const dismissLiveUpdateToast = () => {
+            if (liveUpdateToastTimer) { clearTimeout(liveUpdateToastTimer); liveUpdateToastTimer = 0; }
+            document.getElementById('tracker-live-update-toast')?.remove();
+        };
+        const showLiveSheetUpdateToast = (rows, subjects) => {
+            dismissLiveUpdateToast();
+            const label = subjects.length === 1
+                ? `New update in ${subjects[0]}`
+                : (subjects.length === 2 ? `New update in ${subjects[0]} & ${subjects[1]}` : (subjects.length > 2 ? `New updates in ${subjects[0]}, ${subjects[1]} +${subjects.length - 2}` : 'New update in Homework'));
+            const toast = document.createElement('div');
+            toast.id = 'tracker-live-update-toast';
+            toast.className = 'hbw-live-toast';
+            toast.setAttribute('role', 'status');
+            toast.innerHTML = `<span class="hbw-live-toast-dot" aria-hidden="true"></span><span class="hbw-live-toast-txt">${esc(label)}</span><button type="button" class="hbw-live-toast-close" aria-label="Dismiss update notification">×</button>`;
+            toast.addEventListener('click', e => {
+                if (e.target.closest('.hbw-live-toast-close')) { dismissLiveUpdateToast(); return; }
+                dismissLiveUpdateToast();
+                if (rows && rows.length) openNotice(rows, { newUpdates: true, force: true });
+                else window.openHomeNotificationsFromBell?.();
+            });
+            document.body.appendChild(toast);
+            liveUpdateToastTimer = setTimeout(dismissLiveUpdateToast, 7000);
+        };
+        window.syncHomeNoticeBellButton = function() {
+            const btn = document.querySelector('[data-home-notice-bell]');
+            if (!btn) return;
+            const count = Array.isArray(window._homeNoticeRows) ? window._homeNoticeRows.length : 0;
+            const badge = btn.querySelector('.hbw-notice-count');
+            const isEmpty = window._homeNoticeLoaded && !window._homeNoticeFailed && count === 0;
+            btn.classList.toggle('is-empty', isEmpty);
+            if (badge) {
+                badge.hidden = !(count > 0);
+                badge.textContent = count > 99 ? '99+' : String(count);
+            }
+            const label = !window._homeNoticeLoaded
+                ? (window._homeNoticeFailed ? 'Updates unavailable. Tap to retry.' : 'Loading homework updates')
+                : (count ? `${count} active homework ${count === 1 ? 'update' : 'updates'}` : 'No updates right now');
+            btn.setAttribute('aria-label', label);
+            btn.title = label;
+        };
         const hasTrackerAccess=()=>Boolean(window.studentName||window.isAdmin);
         const popupSeenThisTab=()=>{try{return sessionStorage.getItem(popupSessionKey)==='1';}catch{return false;}};
         const markPopupSeenThisTab=()=>{try{sessionStorage.setItem(popupSessionKey,'1');}catch{}};
@@ -13474,9 +13582,18 @@ function renderMonths(year) {
         }
         function closeNotice(root=document.getElementById('tracker-homework-notice')){if(root?._onResize)window.removeEventListener('resize',root._onResize);if(root?._onVisibility)document.removeEventListener('visibilitychange',root._onVisibility);root?.querySelectorAll?.('.notice-flash-bar')?.forEach(clearNoticeFlashBar);const clearFn=root?._clearNoticeInterval||(t=>clearInterval(t));if(root?._coverCycleTimer)clearFn(root._coverCycleTimer);if(root?._previewCycleTimer)clearFn(root._previewCycleTimer);if(tagTimer){clearFn(tagTimer);tagTimer=0;}root?._jumpTopRecord?.cleanup?.();root?.remove();window.syncNoticeBottomBarLock?.(false);window.SharedJumpTop?.schedule?.();window.SceneActivity?.refresh?.();}
         window.closeHomeworkNotice = closeNotice;
-        async function checkIndexNotifications(initial=false){
-            if(!hasTrackerAccess()||!navigator.onLine||notificationPollBusy)return;
-            if(!initial&&Date.now()-lastNotificationCheckAt<8000)return;
+        window.openHomeNotificationsFromBell = async function() {
+            if (!hasTrackerAccess()) return;
+            dismissLiveUpdateToast();
+            if (window._homeNoticeLoaded && Array.isArray(window._homeNoticeRows) && window._homeNoticeRows.length) {
+                openNotice(window._homeNoticeRows, { force: true });
+                return;
+            }
+            await checkIndexNotifications(false, true);
+        };
+        async function checkIndexNotifications(initial=false, manualOpen=false){
+            if(!hasTrackerAccess()||(!navigator.onLine&&!manualOpen)||notificationPollBusy)return;
+            if(!initial&&!manualOpen&&Date.now()-lastNotificationCheckAt<8000)return;
             notificationPollBusy=true;lastNotificationCheckAt=Date.now();
             try{
                 const freshUrl=new URL(sheetUrl,location.href);freshUrl.searchParams.set('_sync',Date.now().toString(36));const response=await (window.trackerFetchWithTimeout ? window.trackerFetchWithTimeout(freshUrl.href,{cache:'no-store'},12000) : fetch(freshUrl.href,{cache:'no-store'}));
@@ -13484,11 +13601,35 @@ function renderMonths(year) {
                 const sourceRows=window.parseCSVData(await response.text()).slice(1);
                 const fingerprintRows=sourceRows.filter(row=>row.some(value=>String(value??'').trim()));
                 const rows=sourceRows.map((row,offset)=>({row,index:offset+1})).filter(item=>item.row[0]?.trim()&&item.row.slice(1).some(value=>String(value??'').trim())&&activeExpiry(item.row[11]));
+                const prevSigs = readStoredNoticeSigs();
+                const currSigs = serializeNoticeRowSigs(rows);
+                const changedSubjects = findChangedSubjects(prevSigs, rows);
+                saveStoredNoticeSigs(currSigs);
+                window._homeNoticeRows = rows;
+                window._homeNoticeLoaded = true;
+                window._homeNoticeFailed = false;
+                window.syncHomeNoticeBellButton?.();
                 const fingerprint=fingerprintHomeworkRows(fingerprintRows),previous=readHomeworkFingerprint();
                 const changed=Boolean(previous&&fingerprint&&previous!==fingerprint);
                 saveHomeworkFingerprint(fingerprint);
-                if(rows.length&&(changed||(initial&&!popupSeenThisTab())))openNotice(rows,{newUpdates:changed,force:changed});
-            }catch(error){if(initial)noticeShown=false;}
+                if (manualOpen) {
+                    if (rows.length) openNotice(rows, { newUpdates: changed, force: true });
+                    else showLiveSheetUpdateToast([], []);
+                    return;
+                }
+                const alreadyOpenNotice = document.getElementById('tracker-homework-notice');
+                if (alreadyOpenNotice && changed && rows.length) {
+                    openNotice(rows, { newUpdates: true, force: true });
+                } else if (rows.length && initial && !popupSeenThisTab()) {
+                    openNotice(rows, { newUpdates: false, force: false });
+                } else if (changed && rows.length) {
+                    showLiveSheetUpdateToast(rows, changedSubjects);
+                }
+            }catch(error){
+                window._homeNoticeFailed = true;
+                window.syncHomeNoticeBellButton?.();
+                if(initial)noticeShown=false;
+            }
             finally{notificationPollBusy=false;}
         }
         function startNotificationPolling(){
@@ -14700,6 +14841,12 @@ function renderMonths(year) {
                     dock.dataset.dockBound = '1';
                     dock.addEventListener('click', event => {
                         if (event.target.closest?.('[data-open-location-picker]')) return;
+                        const bellBtn = event.target.closest?.('[data-home-notice-bell]');
+                        if (bellBtn) {
+                            event.stopPropagation();
+                            window.openHomeNotificationsFromBell?.();
+                            return;
+                        }
                         const logoutBtn = event.target.closest?.('[data-dock-logout]');
                         if (logoutBtn) {
                             event.stopPropagation();
@@ -14717,8 +14864,9 @@ function renderMonths(year) {
                 const acctTabHtml = acctName
                     ? `<div class="hbw-acct-tab${isAdminAcc ? ' is-admin' : ''}"><i class="fa-solid ${isAdminAcc ? 'fa-user-shield' : 'fa-user'}" aria-hidden="true"></i><span class="hbw-acct-name" data-rtl-marquee><span data-rtl-track><span data-rtl-item>${escapeDockText(acctName)}</span></span></span><button type="button" class="hbw-logout-btn${isAdminAcc ? ' is-admin' : ''}" data-dock-logout aria-label="Logout ${escapeDockText(acctName)}" title="Logout (${escapeDockText(acctName)})"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i></button></div>`
                     : '';
+                const bellBtnHtml = `<button type="button" class="hbw-notice-btn" data-home-notice-bell aria-label="Homework updates" title="Homework updates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span class="hbw-notice-count" hidden>0</span></button>`;
                 const clockTabHtml = `<div class="hbw-clock-tab"><span class="hbw-time" data-home-clock-time>${timeText}</span><span class="hbw-date" data-home-clock-date>${dateText}</span></div>`;
-                const tabsRowHtml = `<div class="hbw-tabs-row">${acctTabHtml}${clockTabHtml}</div>`;
+                const tabsRowHtml = `<div class="hbw-tabs-row"><div class="hbw-left-group">${acctTabHtml}${bellBtnHtml}</div>${clockTabHtml}</div>`;
                 const hasState = Boolean(loc.state && loc.state.toLowerCase() !== loc.name.toLowerCase());
                 const hasCountry = Boolean(loc.country && loc.country.toLowerCase() !== loc.name.toLowerCase() && (!hasState || loc.country.toLowerCase() !== loc.state.toLowerCase()));
                 const cityChipHtml = `<button type="button" class="hbw-city-btn" data-open-location-picker aria-label="Change city (${escapeDockText(loc.name)})"><span data-loc-pin>📍&nbsp;</span><span data-loc-city>${escapeDockText(loc.name)}</span>${hasState ? `<span data-loc-state style="display:none">,&nbsp;${escapeDockText(loc.state)}</span>` : ''}${hasCountry ? `<span data-loc-country style="display:none">,&nbsp;${escapeDockText(loc.country)}</span>` : ''}<span data-loc-caret>&nbsp;▾</span></button>`;
@@ -14746,6 +14894,7 @@ function renderMonths(year) {
                 }
 
                 dock.innerHTML = `${tabsRowHtml}<div class="hbw-card${acctTabHtml ? '' : ' no-left-tab'}"><div class="hbw-row-top">${cityChipHtml}<div class="hbw-thermal-top">${tempRightHtml}</div></div><div class="hbw-row-weather">${aqiBadgeHtml}${flipBoxHtml}<div class="hbw-thermal-bottom">${feelBadgeHtml}</div></div></div>`;
+                window.syncHomeNoticeBellButton?.();
                 if (isHomeDockVisible()) {
                     ensureLiveClockTicker();
                     requestAnimationFrame(() => {

@@ -2469,6 +2469,7 @@
             if(readPopupMode||!navigator.onLine||homeworkPollBusy)return;
             homeworkPollBusy=true;homeworkLastPollAt=Date.now();
             try{
+                const prevRowsSnap = Array.isArray(homeworkNotificationRows) ? homeworkNotificationRows.map(x => JSON.stringify(x.row || x)) : [];
                 let rows;
                 if(force){
                     const loaded=await Promise.all([loadHomeworkRows(true),loadTrackerData().catch(()=>({tags:[]}))]);
@@ -2477,7 +2478,14 @@
                 const fingerprint=homeworkSheetFingerprint,previous=readHomeworkFingerprint();
                 const changed=Boolean(previous&&fingerprint&&previous!==fingerprint);
                 if(fingerprint)saveHomeworkFingerprint(fingerprint);
-                if(rows.length&&(changed||!popupSeenThisTab()))openHomeworkSyncPopup(ch||chaptersData[state.current-1]||chaptersData[0],rows,homeworkTagRows,{newUpdates:changed,force:changed});
+                const popupOpen=Boolean(document.getElementById('summary-homework-popup'));
+                if(rows.length&&((popupOpen&&changed)||!popupSeenThisTab())){
+                    openHomeworkSyncPopup(ch||chaptersData[state.current-1]||chaptersData[0],rows,homeworkTagRows,{newUpdates:changed,force:changed});
+                }else if(changed&&rows.length){
+                    const prevSet=new Set(prevRowsSnap);
+                    const changedSubjs=[...new Set(rows.filter(item=>!prevSet.has(JSON.stringify(item.row||item))).map(item=>{const fam=subjectFamily(item.row?.[0]);return fam==='sst'?'SST':fam==='math'?'Maths':fam==='science'?'Science':fam==='english'?'English':String(item.row?.[0]||'').trim();}).filter(Boolean))];
+                    toast(changedSubjs.length===1?`New update in ${changedSubjs[0]}`:(changedSubjs.length>1?`New update in ${changedSubjs.slice(0,2).join(' & ')}`:'New homework update available'));
+                }
             }catch(error){homeworkRowsLoadFailed=true;updateHomeworkNotificationButton();}
             finally{homeworkPollBusy=false;}
         }
