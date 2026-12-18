@@ -656,6 +656,26 @@
         .summary-homework-chapter { border-color:rgba(251,191,36,.4); border-radius:4px; background:rgba(120,53,15,.24); color:#fde68a; }
         .summary-homework-subject-tag.is-flipping { animation:summary-tag-flip .22s ease-out; }
         @keyframes summary-tag-flip { from { transform:rotateX(80deg); opacity:.35; } to { transform:rotateX(0); opacity:1; } }
+        .summary-homework-card[data-flash-tone="0"] { --flash-border:#f59e0b; --flash-bg:rgba(28,18,6,.94); --flash-pill-bd:rgba(251,191,36,.72); --flash-fg:#fef08a; --flash-icon:#fbbf24; }
+        .summary-homework-card[data-flash-tone="1"] { --flash-border:#06b6d4; --flash-bg:rgba(6,24,36,.94); --flash-pill-bd:rgba(34,211,238,.72); --flash-fg:#cffafe; --flash-icon:#22d3ee; }
+        .summary-homework-card[data-flash-tone="2"] { --flash-border:#f43f5e; --flash-bg:rgba(34,10,20,.94); --flash-pill-bd:rgba(251,113,133,.72); --flash-fg:#ffe4e6; --flash-icon:#fb7185; }
+        .summary-homework-card[data-flash-tone="3"] { --flash-border:#10b981; --flash-bg:rgba(6,26,20,.94); --flash-pill-bd:rgba(52,211,153,.72); --flash-fg:#d1fae5; --flash-icon:#34d399; }
+        .summary-homework-card[data-flash-tone="4"] { --flash-border:#a855f7; --flash-bg:rgba(22,12,38,.94); --flash-pill-bd:rgba(192,132,252,.72); --flash-fg:#f3e8ff; --flash-icon:#c084fc; }
+        .summary-homework-card[data-flash-tone="5"] { --flash-border:#fb923c; --flash-bg:rgba(34,16,8,.94); --flash-pill-bd:rgba(253,186,116,.72); --flash-fg:#ffedd5; --flash-icon:#fdba74; }
+        body.day-theme .summary-homework-card[data-flash-tone="0"] { --flash-border:#d97706; --flash-bg:rgba(255,251,235,.97); --flash-pill-bd:#d97706; --flash-fg:#78350f; --flash-icon:#b45309; }
+        body.day-theme .summary-homework-card[data-flash-tone="1"] { --flash-border:#0284c7; --flash-bg:rgba(240,249,255,.97); --flash-pill-bd:#0284c7; --flash-fg:#0c4a6e; --flash-icon:#0369a1; }
+        body.day-theme .summary-homework-card[data-flash-tone="2"] { --flash-border:#e11d48; --flash-bg:rgba(255,241,242,.97); --flash-pill-bd:#e11d48; --flash-fg:#881337; --flash-icon:#be123c; }
+        body.day-theme .summary-homework-card[data-flash-tone="3"] { --flash-border:#059669; --flash-bg:rgba(236,253,245,.97); --flash-pill-bd:#059669; --flash-fg:#064e3b; --flash-icon:#047857; }
+        body.day-theme .summary-homework-card[data-flash-tone="4"] { --flash-border:#7c3aed; --flash-bg:rgba(245,243,255,.97); --flash-pill-bd:#7c3aed; --flash-fg:#4c1d95; --flash-icon:#6d28d9; }
+        body.day-theme .summary-homework-card[data-flash-tone="5"] { --flash-border:#ea580c; --flash-bg:rgba(255,247,237,.97); --flash-pill-bd:#ea580c; --flash-fg:#7c2d12; --flash-icon:#c2410c; }
+        .summary-homework-card.has-flash { border-color:rgba(148,163,184,.22); }
+        .summary-homework-card.has-flash::after { content:""; position:absolute; inset:0; z-index:3; border:2px solid var(--flash-border,#f59e0b); border-radius:inherit; pointer-events:none; animation:summaryFlashOutline 1.15s ease-in-out infinite alternate; }
+        @keyframes summaryFlashOutline { 0% { opacity:.16; } 100% { opacity:1; } }
+        #summary-homework-popup .summary-homework-card > .summary-flash-bar { position:absolute; right:7px; bottom:7px; z-index:4; display:inline-flex; align-items:center; gap:4px; width:max-content; max-width:calc(100% - 14px); min-width:0; padding:3px 8px; border:1.5px solid var(--flash-pill-bd,#fbbf24); border-radius:999px; background:var(--flash-bg,rgba(15,23,42,.95)); color:var(--flash-fg,#fef08a); font-size:9.5px; font-weight:900; line-height:1.2; letter-spacing:.01em; overflow:hidden; white-space:nowrap; }
+        .summary-flash-icon { flex:none; color:var(--flash-icon,#fbbf24); font-size:9.5px; line-height:1; }
+        .summary-flash-slot { display:inline-flex; flex:0 1 auto; min-width:0; max-width:100%; overflow:hidden; white-space:nowrap; transition:transform .16s ease,opacity .16s ease; }
+        .summary-flash-slot.is-flash-flipping { transform:rotateX(75deg); opacity:.2; }
+        @media (prefers-reduced-motion:reduce) { .summary-homework-card.has-flash::after { animation:none !important; opacity:.92; } .summary-flash-slot { transition:none !important; } }
         .summary-homework-card:last-child { margin-bottom:0; }
                 .summary-homework-image-stack { position:relative; display:block; grid-column:2; justify-self:end; align-self:start; overflow:hidden; border-radius:10px;  }
         .summary-homework-image { position:absolute; inset:0; display:block; width:100%; height:100%; max-width:none; max-height:none; object-fit:contain; object-position:center; align-self:start; border:0; border-radius:10px; background:transparent; opacity:0; transition:opacity .3s ease; }
@@ -2159,6 +2179,96 @@
             let finalW,finalH,marginTop;if(idealW<=availW){finalH=targetH;finalW=idealW;marginTop=topOffset;}else{finalW=availW;finalH=availW/ratio;marginTop=topOffset+Math.max(0,(targetH-finalH)/2);}
             if(stack){stack.style.width=`${Math.max(1,Math.round(finalW))}px`;stack.style.height=`${Math.max(1,Math.round(finalH))}px`;stack.style.marginTop=`${Math.max(0,Math.round(marginTop))}px`;stack.querySelectorAll('img').forEach(layer=>{layer.style.width='100%';layer.style.height='100%';layer.style.maxWidth='none';layer.style.maxHeight='none';});}
             else{image.style.width=`${Math.max(1,Math.round(finalW))}px`;image.style.height=`${Math.max(1,Math.round(finalH))}px`;image.style.maxWidth='100%';image.style.maxHeight='none';image.style.marginTop=`${Math.max(0,Math.round(marginTop))}px`;}
+            syncSummaryFlashBars(card,true);
+        }
+        function clearSummaryFlashBar(bar){
+            const st=bar?._flashState;
+            if(!st)return;
+            if(st.timer){clearTimeout(st.timer);st.timer=0;}
+            if(st.flipTimer){clearTimeout(st.flipTimer);st.flipTimer=0;}
+            if(st.track&&st.onIter){st.track.removeEventListener('animationiteration',st.onIter);}
+            st.track=null;st.onIter=null;
+        }
+        function armSummaryFlashBar(bar,keepMode=false){
+            if(!bar||!bar.isConnected)return;
+            const slot=bar.querySelector('.summary-flash-slot[data-rtl-marquee]');
+            if(!slot)return;
+            let items=[];try{items=JSON.parse(bar.dataset.flashItems||'[]');}catch{}
+            if(items.length<2){
+                clearSummaryFlashBar(bar);
+                syncSummaryRtlMarquee(bar);
+                return;
+            }
+            const st=bar._flashState||(bar._flashState={idx:0,timer:0,flipTimer:0,track:null,onIter:null,wasScrolling:false,waitingVisible:false});
+            if(keepMode){
+                const prevScrolling=st.wasScrolling;
+                syncSummaryRtlMarquee(bar);
+                const nowScrolling=slot.classList.contains('is-rtl-marquee');
+                if(prevScrolling===nowScrolling&&(st.timer||st.flipTimer||st.onIter))return;
+            }else{
+                syncSummaryRtlMarquee(bar);
+            }
+            clearSummaryFlashBar(bar);
+            const scrolling=slot.classList.contains('is-rtl-marquee');
+            st.wasScrolling=scrolling;
+            st.waitingVisible=false;
+            const scheduleNextFlip=()=>{
+                if(!bar.isConnected){clearSummaryFlashBar(bar);return;}
+                if(document.hidden){st.waitingVisible=true;clearSummaryFlashBar(bar);return;}
+                slot.classList.add('is-flash-flipping');
+                st.flipTimer=setTimeout(()=>{
+                    st.flipTimer=0;
+                    if(!bar.isConnected){clearSummaryFlashBar(bar);return;}
+                    st.idx=(st.idx+1)%items.length;
+                    const itemEl=slot.querySelector('[data-rtl-item]');
+                    if(itemEl)itemEl.textContent=String(items[st.idx]||'');
+                    slot.classList.remove('is-flash-flipping');
+                    armSummaryFlashBar(bar,false);
+                },160);
+            };
+            const reduced=Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+            if(scrolling&&!reduced){
+                const track=slot.querySelector('[data-rtl-track]');
+                if(track){
+                    const durMs=Math.max(2000,Math.round((parseFloat(track.style.getPropertyValue('--rtl-mq-dur'))||6)*1000));
+                    st.track=track;
+                    st.onIter=()=>{
+                        if(!bar.isConnected){clearSummaryFlashBar(bar);return;}
+                        clearSummaryFlashBar(bar);
+                        slot.classList.remove('is-rtl-marquee');
+                        track.querySelectorAll('[data-rtl-clone]').forEach(node=>node.remove());
+                        track.style.removeProperty('--rtl-mq-dur');
+                        st.timer=setTimeout(scheduleNextFlip,850);
+                    };
+                    track.addEventListener('animationiteration',st.onIter);
+                    st.timer=setTimeout(scheduleNextFlip,durMs+2000);
+                    return;
+                }
+            }
+            st.timer=setTimeout(scheduleNextFlip,2400);
+        }
+        function syncSummaryFlashBars(scope,keepMode=false){
+            const root=scope||document.getElementById('summary-homework-popup');
+            if(!root)return;
+            const cards=root.classList?.contains('summary-homework-card')?[root]:[...root.querySelectorAll('.summary-homework-card.has-flash')];
+            cards.forEach(card=>{
+                const bar=card.querySelector(':scope > .summary-flash-bar');
+                if(!bar)return;
+                const cardRect=card.getBoundingClientRect();
+                if(!cardRect.width)return;
+                const rightEdge=cardRect.right-7;
+                let leftBound=cardRect.left+8;
+                const uploadEl=card.querySelector('.summary-homework-upload');
+                if(uploadEl){
+                    const uRect=uploadEl.getBoundingClientRect();
+                    if(uRect.width>0&&uRect.right+12<rightEdge-40){
+                        leftBound=Math.max(leftBound,uRect.right+6);
+                    }
+                }
+                const maxW=Math.max(44,Math.floor(rightEdge-leftBound));
+                bar.style.maxWidth=`${maxW}px`;
+                armSummaryFlashBar(bar,keepMode);
+            });
         }
         function bindSummaryImageInteractions(container){
             if(!container||container._summaryImageInteractionsBound)return;
@@ -2193,6 +2303,8 @@
             if(root?._summaryFlipTrack&&root?._summaryFlipOnIter)root._summaryFlipTrack.removeEventListener('animationiteration',root._summaryFlipOnIter);
             if(root?._summaryWeatherAbort)root._summaryWeatherAbort.abort();
             if(root?._onResize)window.removeEventListener('resize',root._onResize);
+            if(root?._onVisibility)document.removeEventListener('visibilitychange',root._onVisibility);
+            root?.querySelectorAll?.('.summary-flash-bar')?.forEach(clearSummaryFlashBar);
             document.getElementById('summary-live-city-dialog')?.remove();
             root?.remove();
             syncSummaryNoticeState(false);
@@ -2236,6 +2348,7 @@
         function openHomeworkSyncPopup(ch,rows,tagRows=homeworkTagRows,options={}){
             closeHomeworkSyncPopup();
             const sortedRows=rows.slice().sort((a,b)=>uploadTimestamp(b[12])-uploadTimestamp(a[12]));
+            let flashToneCounter=0;
             const cards=sortedRows.map(r=>{
                 const subjectCell=parseSheetField(r[0],'Subject');
                 const sub=(subjectCell.custom?subjectCell.label:subjectCell.value)||'Other';
@@ -2272,7 +2385,10 @@
                 const pageHtml=pageSections.map((sec,idx)=>{const prefix=sec.custom?(sec.label?escHTML(sec.label)+': ':''):'Page No. ';return`<span style="display:block;margin-top:${idx===0?3:4}px;color:#cbd5e1;font-size:10px;line-height:1.3;white-space:normal;overflow-wrap:anywhere;word-break:break-word">${prefix}${sec.lines.map(escHTML).join('<br>')}</span>`;}).join('');
                 const bgHtml=bgImage?`<img class="summary-homework-bg" src="${escHTML(bgImage)}" data-covers="${escHTML(JSON.stringify(images.covers))}" alt="" aria-hidden="true" loading="eager">`:'';
                 const imageHtml=previewItems.length?`<div class="summary-homework-image-stack" data-preview-items="${escHTML(JSON.stringify(previewItems))}"><img class="summary-homework-image is-preview-active" src="${escHTML(previewItems[0].url)}" alt="Attached study material" loading="lazy"><img class="summary-homework-image is-preview-idle" alt="" aria-hidden="true"></div>`:'';
-                return `<article class="summary-homework-card${bgImage?' has-homework-bg':''}" data-summary-open="${escHTML(target)}" role="link" tabindex="0" aria-label="Open ${escHTML(subjectLabel)} homework update">${bgHtml}<div class="summary-homework-copy"><div class="summary-homework-meta-row"><span class="summary-homework-subject">${escHTML(subjectLabel)}</span>${subSubjectChip}</div>${chapterRow}${titleHtml}${firstTopicHtml}${pageHtml}${uploadBlock}</div>${imageHtml}</article>`;
+                const flashLines=String(r[14]??'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+                const hasFlash=flashLines.length>0,flashTone=hasFlash?((flashToneCounter++)%6):-1;
+                const flashHtml=hasFlash?`<div class="summary-flash-bar"${flashLines.length>1?` data-flash-items="${escHTML(JSON.stringify(flashLines))}"`:''}><span class="summary-flash-icon" aria-hidden="true">⚡</span><span class="summary-flash-slot rtl-mq-wrap" data-rtl-marquee><span class="rtl-mq-track" data-rtl-track><span class="rtl-mq-item" data-rtl-item>${escHTML(flashLines[0])}</span></span></span></div>`:'';
+                return `<article class="summary-homework-card${bgImage?' has-homework-bg':''}${hasFlash?' has-flash':''}"${hasFlash?` data-flash-tone="${flashTone}"`:''} data-summary-open="${escHTML(target)}" role="link" tabindex="0" aria-label="Open ${escHTML(subjectLabel)} homework update">${bgHtml}<div class="summary-homework-copy"><div class="summary-homework-meta-row"><span class="summary-homework-subject">${escHTML(subjectLabel)}</span>${subSubjectChip}</div>${chapterRow}${titleHtml}${firstTopicHtml}${pageHtml}${uploadBlock}</div>${imageHtml}${flashHtml}</article>`;
             }).join('');
             const popupHeading=options.newUpdates?'New updates from':'Updates from';
             document.body.insertAdjacentHTML('beforeend',`<div id="summary-homework-popup" class="summary-sync-modal" role="dialog" aria-modal="true" aria-label="${popupHeading} ANKIT's Cloud" onclick="if(event.target===this)window.closeSummaryHomeworkPopup()"><section class="summary-sync-modal-box" style="width:min(100%,390px)"><header class="summary-live-head"><div class="summary-live-clock"><span class="summary-live-time" data-summary-live-time></span><span class="summary-live-date" data-summary-live-date></span></div><div class="summary-live-actions"><span class="summary-live-user" data-summary-live-user><svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true" style="flex:none"><path d="M12 12a4.5 4.5 0 1 0-4.5-4.5A4.5 4.5 0 0 0 12 12zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5z"/></svg><span data-summary-live-user-name></span></span><button type="button" class="summary-live-action" data-summary-live-logout aria-label="Logout" title="Logout"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button><button type="button" class="summary-live-action is-close" onclick="window.closeSummaryHomeworkPopup()" aria-label="Close">×</button></div></header><div class="summary-live-weather" data-summary-live-weather></div><div class="summary-live-title"><b>Homework updates · <strong class="summary-brand-title">𝗔𝗡𝗞𝗜𝗧'𝘀 𝗖𝗹𝗼𝘂𝗱</strong></b></div><div class="summary-homework-items">${cards}</div></section></div>`);
@@ -2291,8 +2407,11 @@
                 if(image.complete&&image.naturalWidth)requestAnimationFrame(()=>fitSummaryHomeworkImage(image));
                 else image.addEventListener('load',()=>requestAnimationFrame(()=>fitSummaryHomeworkImage(image)),{once:true});
             });
-            popupRoot._onResize=()=>requestAnimationFrame(()=>{refitAll();syncSummaryRtlMarquee(popupRoot);popupRoot._syncSummaryFlip?.();});
+            popupRoot._onResize=()=>requestAnimationFrame(()=>{refitAll();syncSummaryRtlMarquee(popupRoot);popupRoot._syncSummaryFlip?.();syncSummaryFlashBars(popupRoot,true);});
+            popupRoot._onVisibility=()=>{if(!document.hidden&&popupRoot.isConnected)popupRoot.querySelectorAll('.summary-flash-bar').forEach(bar=>{if(bar._flashState?.waitingVisible)armSummaryFlashBar(bar,false);});};
+            document.addEventListener('visibilitychange',popupRoot._onVisibility);
             window.addEventListener('resize',popupRoot._onResize);
+            requestAnimationFrame(()=>syncSummaryFlashBars(popupRoot,false));
             const rotatingTags=[...document.querySelectorAll('#summary-homework-popup .summary-homework-subject-tag[data-tags]')];
             if(rotatingTags.length)homeworkTagCycleTimer=setInterval(()=>rotatingTags.forEach(chip=>{
                 let tags=[];try{tags=JSON.parse(chip.dataset.tags||'[]');}catch{}
