@@ -7442,13 +7442,14 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                         const buildHwTile = ({ action, iconClass, badgeClass, label, subLabel, sizeText, isDownload }) => {
                             const verb = isDownload ? 'GET' : 'OPEN';
                             const ctaArrow = isDownload ? 'fa-arrow-down' : 'fa-arrow-up-right-from-square';
+                            const lblHtml = `<span class="hw3-btn-lbl hw-file-btn-label" data-rtl-marquee><span data-rtl-track><span data-rtl-item>${escHw(label)}</span></span></span>`;
                             if (canInlinePageBtn) {
-                                inlineBtnHtml = `<button type="button" onclick="${action}" class="hw3-btn is-inline${isDownload ? ' is-dl' : ''} active:scale-[0.985]"><span class="hw3-btn-ico ${badgeClass}"><i class="${iconClass}"></i></span><span class="hw3-btn-copy"><span class="hw3-btn-lbl hw-file-btn-label">${escHw(label)}</span><span class="hw3-btn-sub">${escHw(subLabel)}</span></span><span class="hw3-btn-cta${isDownload ? ' is-dl' : ''}"><span>${verb} · ${escHw(sizeText)}</span><i class="fa-solid ${ctaArrow}" aria-hidden="true"></i></span></button>`;
+                                inlineBtnHtml = `<button type="button" onclick="${action}" class="hw3-btn is-inline${isDownload ? ' is-dl' : ''} active:scale-[0.985]"><span class="hw3-btn-ico ${badgeClass}"><i class="${iconClass}"></i></span><span class="hw3-btn-copy">${lblHtml}<span class="hw3-btn-sub">${escHw(subLabel)}</span></span><span class="hw3-btn-cta${isDownload ? ' is-dl' : ''}"><span>${verb} · ${escHw(sizeText)}</span><i class="fa-solid ${ctaArrow}" aria-hidden="true"></i></span></button>`;
                             }
                             if (isSingleActionTile) {
-                                return `<button type="button" onclick="${action}" class="hw3-btn is-single${isDownload ? ' is-dl' : ''} active:scale-[0.985]"><span class="hw3-btn-ico ${badgeClass}"><i class="${iconClass}"></i></span><span class="hw3-btn-copy"><span class="hw3-btn-lbl hw-file-btn-label">${escHw(label)}</span><span class="hw3-btn-sub">${escHw(subLabel)}</span></span><span class="hw3-btn-cta${isDownload ? ' is-dl' : ''}"><span>${verb} · ${escHw(sizeText)}</span><i class="fa-solid ${ctaArrow}" aria-hidden="true"></i></span></button>`;
+                                return `<button type="button" onclick="${action}" class="hw3-btn is-single${isDownload ? ' is-dl' : ''} active:scale-[0.985]"><span class="hw3-btn-ico ${badgeClass}"><i class="${iconClass}"></i></span><span class="hw3-btn-copy">${lblHtml}<span class="hw3-btn-sub">${escHw(subLabel)}</span></span><span class="hw3-btn-cta${isDownload ? ' is-dl' : ''}"><span>${verb} · ${escHw(sizeText)}</span><i class="fa-solid ${ctaArrow}" aria-hidden="true"></i></span></button>`;
                             }
-                            return `<button type="button" onclick="${action}" class="hw3-btn is-grid${isDownload ? ' is-dl' : ''} active:scale-[0.98]"><div class="hw3-btn-top"><span class="hw3-btn-ico ${badgeClass}"><i class="${iconClass}"></i></span><div class="hw3-btn-copy"><span class="hw3-btn-lbl hw-file-btn-label">${escHw(label)}</span><span class="hw3-btn-sub">${escHw(subLabel)}</span></div></div><div class="hw3-btn-foot${isDownload ? ' is-dl' : ''}"><span>${escHw(sizeText)}</span><span class="hw3-btn-foot-act">${verb} <i class="fa-solid ${isDownload ? 'fa-download' : 'fa-arrow-right'}" aria-hidden="true"></i></span></div></button>`;
+                            return `<button type="button" onclick="${action}" class="hw3-btn is-grid${isDownload ? ' is-dl' : ''} active:scale-[0.98]"><div class="hw3-btn-top"><span class="hw3-btn-ico ${badgeClass}"><i class="${iconClass}"></i></span><div class="hw3-btn-copy">${lblHtml}<span class="hw3-btn-sub">${escHw(subLabel)}</span></div></div><div class="hw3-btn-foot${isDownload ? ' is-dl' : ''}"><span>${escHw(sizeText)}</span><span class="hw3-btn-foot-act">${verb} <i class="fa-solid ${isDownload ? 'fa-download' : 'fa-arrow-right'}" aria-hidden="true"></i></span></div></button>`;
                         };
 
                         const peekFiles = [];
@@ -7930,7 +7931,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                             if (restored && restored.classList.contains('is-collapsible')) window.toggleHomeworkCard?.(restored, true);
                         });
                         window.updateHwExpiryTimers?.(hwContainer);
-                        requestAnimationFrame(() => window.syncHwFlashBars?.(hwContainer, false));
+                        requestAnimationFrame(() => { window.syncHwFlashBars?.(hwContainer, false); window.syncRtlMarquee?.(hwContainer); });
                     }
                     if (!window._hwSlideTapBound) {
                         window._hwSlideTapBound = true;
@@ -9585,7 +9586,7 @@ window.recoverInterruptedNotesSession = function() {
  #subject-overview-popup .hw3-btn-ico.is-file { background:rgba(148,163,184,.2); border:1px solid rgba(148,163,184,.38); color:#cbd5e1; }
  #subject-overview-popup .hw3-btn-ico.is-dl { background:rgba(217,70,239,.24); border:1px solid rgba(232,121,249,.4); color:#f0abfc; }
  #subject-overview-popup .hw3-btn-copy { display:flex; flex-direction:column; gap:1px; min-width:0; flex:1 1 auto; }
- #subject-overview-popup .hw3-btn-lbl { font-size:10px; font-weight:950; letter-spacing:.06em; text-transform:uppercase; color:#f8fafc; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+ #subject-overview-popup .hw3-btn-lbl { width:100%; flex:0 0 auto; font-size:10px; font-weight:950; letter-spacing:.06em; text-transform:uppercase; color:#f8fafc; overflow:hidden; white-space:nowrap; }
  #subject-overview-popup .hw3-btn-sub { font-size:7.5px; font-weight:800; color:#94a3b8; letter-spacing:.04em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
  #subject-overview-popup .hw3-btn-cta { flex:none; display:inline-flex; align-items:center; gap:5px; padding:5px 10px; border-radius:8px; background:#0284c7; color:#ffffff; font-size:8.5px; font-weight:950; letter-spacing:.05em; text-transform:uppercase; }
  #subject-overview-popup .hw3-btn-cta.is-dl { background:#9333ea; }
@@ -10234,7 +10235,7 @@ window.recoverInterruptedNotesSession = function() {
                     window.SceneActivity?.scheduleRefresh?.();
                     if (tabId === 'homework') {
                         window.updateHwExpiryTimers?.(selectedPane);
-                        requestAnimationFrame(() => window.syncHwFlashBars?.(selectedPane, true));
+                        requestAnimationFrame(() => { window.syncHwFlashBars?.(selectedPane, true); window.syncRtlMarquee?.(selectedPane); });
                     }
                 };
 
@@ -13414,7 +13415,7 @@ function renderMonths(year) {
             card.classList.toggle('is-hw-expanded',willOpen);
             if(willOpen)window.updateHwExpiryTimers?.(card);
             window.syncHwFlashBars?.(card,true);
-            requestAnimationFrame(()=>window.hwLetterboxCrop?.refitContainer?.(card));
+            requestAnimationFrame(()=>{ window.hwLetterboxCrop?.refitContainer?.(card); if(willOpen) window.syncRtlMarquee?.(card); });
         };
         if(!window._hwFlashGlobalBound){
             window._hwFlashGlobalBound=true;
