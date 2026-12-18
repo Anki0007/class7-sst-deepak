@@ -7253,19 +7253,27 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                         throw err;
                     }))
                 .then(csvText => {
-                    hwContainer._lastCsv = csvText;
+                    hwContainer._lastCsv = String(csvText || '').trim();
                     const ownerPopup = document.getElementById('subject-overview-popup');
                     if (ownerPopup && !ownerPopup._hwLiveSyncBound) {
                         ownerPopup._hwLiveSyncBound = true;
                         ownerPopup._hwLivePollTimer = window.SceneActivity?.setVisibleInterval?.(ownerPopup, () => {
                             if (!hwContainer.isConnected || navigator.onLine === false) return;
                             fetchSheetCsv().then(freshCsv => {
-                                if (freshCsv && freshCsv !== hwContainer._lastCsv && hwContainer.isConnected) {
+                                const freshNorm = String(freshCsv || '').trim();
+                                if (freshNorm && freshNorm !== hwContainer._lastCsv && hwContainer.isConnected) {
                                     window.fetchAndRenderHomework(subjectName, safeID);
                                 }
                             }).catch(() => {});
                         }, 20000);
                     }
+                    const prevExpandedIds = [...hwContainer.querySelectorAll('.hw3-card')]
+                        .filter(cardEl => {
+                            const det = cardEl.querySelector('[id^="hw-details-"]');
+                            return cardEl.classList.contains('is-hw-expanded') || (det && !det.classList.contains('hidden'));
+                        })
+                        .map(cardEl => cardEl.id)
+                        .filter(Boolean);
                     const data = window.parseCSVData(csvText);
                     window.hwTimers.forEach(t => {
                         if (typeof t === 'number') clearInterval(t);
@@ -7493,7 +7501,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                         if (topicParsed.topics.length) {
                             const totalSub = topicParsed.topics.reduce((n, t) => n + t.subtopics.length, 0);
                             const countText = totalSub > 0
-                                ? `${topicParsed.topics.length} ${topicParsed.topics.length === 1 ? 'Topic' : 'Topics'} · ${totalSub} Sub`
+                                ? `${topicParsed.topics.length} ${topicParsed.topics.length === 1 ? 'Topic' : 'Topics'} · ${totalSub} ${totalSub === 1 ? 'Subtopic' : 'Subtopics'}`
                                 : `${topicParsed.topics.length} ${topicParsed.topics.length === 1 ? 'Topic' : 'Topics'}`;
                             const itemsHtml = topicParsed.topics.map((tp, tIdx) => {
                                 const subHtml = tp.subtopics.length
@@ -7559,8 +7567,9 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                             const peekChips = [];
                             if (pageSummaryText) peekChips.push(`<span class="hw3-peek-chip"><i class="fa-solid fa-book-open text-[8px]" aria-hidden="true"></i><span>Pg. ${escHw(pageSummaryText)}</span></span>`);
                             if (mainTopicCnt > 0) {
-                                const tTxt = subCnt > 0 ? `${mainTopicCnt}T · ${subCnt} Sub` : `${mainTopicCnt} ${mainTopicCnt === 1 ? 'Topic' : 'Topics'}`;
-                                peekChips.push(`<span class="hw3-peek-chip is-topic"><i class="fa-solid fa-list-check text-[8px]" aria-hidden="true"></i><span>${tTxt}</span></span>`);
+                                const tBase = `${mainTopicCnt} ${mainTopicCnt === 1 ? 'Topic' : 'Topics'}`;
+                                const subHtml = subCnt > 0 ? `<span class="hw3-peek-sub">(${subCnt})</span>` : '';
+                                peekChips.push(`<span class="hw3-peek-chip is-topic"><i class="fa-solid fa-list-check text-[8px]" aria-hidden="true"></i><span>${tBase}</span>${subHtml}</span>`);
                             } else if (looseCnt > 0) {
                                 peekChips.push(`<span class="hw3-peek-chip is-topic"><i class="fa-solid fa-list-check text-[8px]" aria-hidden="true"></i><span>${looseCnt} ${looseCnt === 1 ? 'Topic' : 'Topics'}</span></span>`);
                             }
@@ -7882,6 +7891,10 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     hwContainer.querySelectorAll('.hw-flash-bar').forEach(bar => window.clearFlashBar?.(bar));
                     hwContainer.innerHTML = foundCount > 0 ? html : '';
                     if (foundCount > 0) {
+                        prevExpandedIds.forEach(expId => {
+                            const restored = document.getElementById(expId);
+                            if (restored && restored.classList.contains('is-collapsible')) window.toggleHomeworkCard?.(restored, true);
+                        });
                         window.updateHwExpiryTimers?.(hwContainer);
                         requestAnimationFrame(() => window.syncHwFlashBars?.(hwContainer, false));
                     }
@@ -9456,6 +9469,8 @@ window.recoverInterruptedNotesSession = function() {
  #subject-overview-popup .hw3-peek-chips { display:flex; flex-wrap:wrap; align-items:center; width:100%; gap:4px; }
  #subject-overview-popup .hw3-peek-chip { display:inline-flex; align-items:center; gap:3.5px; padding:2px 6.5px; border-radius:6px; border:1px solid rgba(56,189,248,.3); background:rgba(15,23,42,.82); color:#cbd5e1; font-size:8px; font-weight:850; line-height:1.15; }
  #subject-overview-popup .hw3-peek-chip.is-topic { border-color:rgba(139,92,246,.35); color:#ddd6fe; }
+ #subject-overview-popup .hw3-peek-sub { color:#38bdf8; font-weight:950; }
+ html.day-theme-active #subject-overview-popup .hw3-peek-sub { color:#c2410c; }
  #subject-overview-popup .hw3-peek-chip.is-ex { border-color:rgba(245,158,11,.45); background:rgba(120,53,15,.35); color:#fde68a; }
  #subject-overview-popup .hw3-peek-chip.is-file { border-color:rgba(56,189,248,.38); color:#7dd3fc; }
  #subject-overview-popup .hw3-peek-chip.is-due { border-color:rgba(244,63,94,.45); background:rgba(69,10,18,.78); color:#fecdd3; font-weight:950; }
@@ -9530,6 +9545,8 @@ window.recoverInterruptedNotesSession = function() {
  #subject-overview-popup .hw3-toggle-tab { pointer-events:auto; flex:none; display:inline-flex; align-items:center; justify-content:center; gap:5px; padding:4px 10px; border:1.5px solid rgba(148,163,184,.36); border-bottom:0; border-radius:8px 8px 0 0; background:#162033; color:#c4b5fd; }
  #subject-overview-popup .hw3-toggle-txt { font-size:7px; font-weight:900; text-transform:uppercase; letter-spacing:.18em; line-height:1; }
  #subject-overview-popup .hw3-toggle-arr { font-size:8px; line-height:1; }
+ #subject-overview-popup .hw3-card.is-hw-expanded .hw-flash-bar { display:none !important; }
+ #subject-overview-popup .hw3-card.is-hw-expanded .hw3-bottom-row.is-split { justify-content:center; }
 
  /* Brand-New Ongoing Card (og4: Clean Timeline Capsule + Hero Active Metric) */
  #subject-overview-popup .og4-card { position:relative; width:100%; border:1.5px solid rgba(56,189,248,.24); border-left:4.5px solid var(--og-accent,#38bdf8); border-radius:16px; background:linear-gradient(165deg,#0f172a 0%,#0b1120 100%); color:#e2e8f0; overflow:hidden; margin-bottom:12px; }
@@ -10053,13 +10070,13 @@ window.recoverInterruptedNotesSession = function() {
                                             </div>
                                         </div>
                                         ${viewLogsBtnHtml}
-                                        <div data-og-hw-jump hidden class="mt-2"></div>
                                         ${readSummaryBtnHtml ? `<div class="mt-2">${readSummaryBtnHtml}</div>` : ''}
                                     </div>
                                 </div>
                                 <div id="${logsId}" class="w-full relative z-20 empty:hidden px-3 py-2"></div>
                             </div>`;
                     });
+                    ongoingHtml += `<div data-og-hw-jump hidden class="mt-3 w-full"></div>`;
                 } else {
                     ongoingHtml = `<div class="py-12 text-center flex flex-col items-center justify-center gap-2 text-gray-500 text-[11px] font-black tracking-widest uppercase bg-[#0a0a0f] rounded-[24px] border border-dashed border-gray-800  "><i class="fa-solid fa-power-off text-gray-700 text-[24px] mb-1"></i> 0 Active Processes</div>`;
                 }
@@ -13271,6 +13288,7 @@ function renderMonths(year) {
         };
         window.toggleHomeworkCard=function(cardOrId,forceOpen,clickEvent){
             if(clickEvent&&clickEvent.target&&clickEvent.target.closest('button,a,input,select,textarea,.hw-flash-bar,.slideshow-box'))return;
+            if(clickEvent&&window.getSelection?.()?.toString().trim())return;
             const card=typeof cardOrId==='string'?document.getElementById(cardOrId):cardOrId;
             if(!card)return;
             const detailsEl=card.querySelector('[id^="hw-details-"]');
