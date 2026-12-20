@@ -807,7 +807,10 @@
                         const ori = screen.orientation;
                         if (ori && typeof ori.lock === 'function') {
                             try { await ori.lock(target); return true; }
-                            catch { if (target === 'landscape') { await ori.lock('landscape-primary'); return true; } }
+                            catch {
+                                if (target === 'landscape') { try { await ori.lock('landscape-primary'); return true; } catch {} }
+                                if (target === 'portrait') { try { await ori.lock('portrait-primary'); return true; } catch {} }
+                            }
                         }
                     } catch {}
                     return false;
@@ -968,8 +971,6 @@
                     playBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
                     saveProgressNow();
                     wakeUi();
-                });
-                video.addEventListener('seeked', () => {
                 });
                 video.addEventListener('progress', () => {
                     if (!Number.isFinite(video.duration) || video.duration <= 0 || !video.buffered.length) return;
