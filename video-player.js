@@ -1,4 +1,4 @@
-            // ================= PRO CHUNKED STREAMING PLAYER (UP TO 20+ GB) =================
+// ================= PRO CHUNKED STREAMING PLAYER (UP TO 20+ GB) =================
             window.openProStreamPlayer = function(cfg = {}) {
                 document.getElementById('pro-stream-player-modal')?.remove();
                 if (!document.getElementById('pro-stream-player-css')) {
@@ -350,7 +350,7 @@
                         const idx = lines.findIndex(l => l.includes('-->'));
                         if (idx === -1) return;
                         const parts = lines[idx].split('-->');
-                        const start = toSec(parts[0]), end = toSec((parts[1] || '').split(/\s+/)[0]);
+                        const start = toSec(parts[0]), end = toSec((parts[1] || '').trim().split(/\s+/)[0]);
                         const text = lines.slice(idx + 1).join('\n').replace(/<[^>]+>/g, '').trim();
                         if (Number.isFinite(start) && Number.isFinite(end) && text) cues.push({ start, end, text });
                     });
@@ -696,7 +696,9 @@
                             if (audioMeta.length) {
                                 detectedAudioMeta = audioMeta;
                                 renderAudioTrackChips();
-                                if (needsAudioTranscode(audioMeta) && curEngine !== 'cloudflare' && !cloudflareFailed && cfg.workerOrigin && (cfg.fileId || cfg.directUrl)) {
+                                if (needsAudioTranscode(audioMeta) && curEngine === 'stream' && drivePreviewUrl) {
+                                    statusEl.textContent = 'Native playback active · Drive Viewer fallback ready';
+                                } else if (needsAudioTranscode(audioMeta) && !cfg.isDriveFile && curEngine !== 'cloudflare' && !cloudflareFailed && cfg.workerOrigin && (cfg.fileId || cfg.directUrl)) {
                                     statusEl.textContent = 'Converting audio to browser-compatible stereo…';
                                     loadEngine('cloudflare', video.currentTime || 0, true);
                                 }
@@ -903,7 +905,9 @@
                             if (mp4Audio.length) {
                                 detectedAudioMeta = mp4Audio;
                                 renderAudioTrackChips();
-                                if (needsAudioTranscode(mp4Audio) && curEngine !== 'cloudflare' && !cloudflareFailed && cfg.workerOrigin && (cfg.fileId || cfg.directUrl)) {
+                                if (needsAudioTranscode(mp4Audio) && curEngine === 'stream' && drivePreviewUrl) {
+                                    statusEl.textContent = 'Native playback active · Drive Viewer fallback ready';
+                                } else if (needsAudioTranscode(mp4Audio) && !cfg.isDriveFile && curEngine !== 'cloudflare' && !cloudflareFailed && cfg.workerOrigin && (cfg.fileId || cfg.directUrl)) {
                                     statusEl.textContent = 'Converting audio to browser-compatible stereo…';
                                     loadEngine('cloudflare', video.currentTime || 0, true);
                                 }
@@ -973,14 +977,18 @@
                         cloudHls = new Hls({ enableWorker: true, lowLatencyMode: false });
                         cloudHls.on(Hls.Events.ERROR, (_event, data) => {
                             if (!data?.fatal) return;
+                            if (drivePreviewUrl && curEngine !== 'cloudflare') {
+                                loadEngine('cloud', video.currentTime || startAt || 0);
+                                return;
+                            }
                             if (curEngine !== 'cloudflare' && !cloudflareFailed && cfg.workerOrigin && (cfg.fileId || cfg.directUrl)) {
                                 statusEl.textContent = 'Preparing compatible HLS playback…';
                                 loadEngine('cloudflare', video.currentTime || startAt || 0, true);
                                 return;
                             }
                             statusEl.textContent = 'HLS playback failed';
-                            if (drivePreviewUrl && curEngine !== 'cloudflare') loadEngine('cloud', video.currentTime || startAt || 0);
-                            else { root.querySelector('[data-psp-err-msg]').textContent = 'This HLS source or its audio/video codec could not be decoded.'; errBox.hidden = false; }
+                            root.querySelector('[data-psp-err-msg]').textContent = 'This HLS source or its audio/video codec could not be decoded.';
+                            errBox.hidden = false;
                         });
                         cloudHls.on(Hls.Events.MANIFEST_PARSED, () => {
                             renderAudioTrackChips(); renderTrackChips();
@@ -1001,8 +1009,8 @@
                     cloudDash.on(dashjs.MediaPlayer.events.STREAM_INITIALIZED, () => { renderAudioTrackChips(); renderTrackChips(); });
                         cloudDash.on(dashjs.MediaPlayer.events.ERROR, error => {
                             statusEl.textContent = 'DASH playback failed';
-                            if (curEngine !== 'cloudflare' && !cloudflareFailed && cfg.workerOrigin && (cfg.fileId || cfg.directUrl)) loadEngine('cloudflare', video.currentTime || startAt || 0, true);
-                            else if (drivePreviewUrl && curEngine !== 'cloudflare') loadEngine('cloud', startAt);
+                            if (drivePreviewUrl && curEngine !== 'cloudflare') loadEngine('cloud', startAt);
+                            else if (curEngine !== 'cloudflare' && !cloudflareFailed && cfg.workerOrigin && (cfg.fileId || cfg.directUrl)) loadEngine('cloudflare', video.currentTime || startAt || 0, true);
                             else { root.querySelector('[data-psp-err-msg]').textContent = String(error?.message || 'The DASH stream or its codecs could not be decoded'); errBox.hidden = false; }
                         });
                         cloudDash.initialize(video, url, true);
@@ -1141,7 +1149,7 @@
                         });
                         return;
                     }
-                    if (mode === 'stream' && cfg.workerOrigin && (cfg.fileId || cfg.directUrl) && needsServerTranscode(mediaUrl)) {
+                    if (mode === 'stream' && !cfg.isDriveFile && cfg.workerOrigin && (cfg.fileId || cfg.directUrl) && needsServerTranscode(mediaUrl)) {
                         statusEl.textContent = 'Preparing browser-compatible video…';
                         loadEngine('cloudflare', startAt, true);
                         return;
@@ -1202,7 +1210,9 @@
 
                 // Default Landscape + Auto-Rotate Detection + Fullscreen Helper
                 const isVideoMedia = cfg.mediaKind !== 'audio';
-                const isFsActive = () => document.fullscreenElement === root || document.webkitFullscreenElement === root;
+                const hasNativeFullscreen = () => document.fullscreenElement === root || document.webkitFullscreenElement === root;
+                let manualFullscreen = false;
+                const isFsActive = () => hasNativeFullscreen() || manualFullscreen;
                 const isNativeLandscape = () => window.innerWidth > window.innerHeight || String(screen.orientation?.type || '').startsWith('landscape');
                 const isVisualLandscape = () => isNativeLandscape() || root.classList.contains('is-css-rotated');
                 const fsBtn = root.querySelector('[data-psp-fs]');
@@ -1299,7 +1309,7 @@
                     syncRotateUi();
                 };
                 const onFsChange = () => {
-                    syncFsIcon();
+                    if (!hasNativeFullscreen()) manualFullscreen = false;
                     ignoreOriUntil = Date.now() + 900;
                     if (!isFsActive()) {
                         unlockOrientation();
@@ -1308,6 +1318,7 @@
                     } else if (manualOrientation === 'landscape') {
                         enterLandscapeWithFallback();
                     }
+                    syncFsIcon();
                     syncRotateUi();
                 };
                 document.addEventListener('fullscreenchange', onFsChange);
@@ -1569,11 +1580,14 @@
                     const raw = String(cfg.subtitleUrl || '').trim();
                     if (!raw) return;
                     let subtitleFetchUrl = raw;
-                    let label = 'Linked subtitles';
+                    let sourceLabel = '';
                     try {
                         const source = new URL(raw, location.href);
                         if (!/^https?:$/.test(source.protocol)) throw new Error('Subtitle link must use HTTPS');
-                        try { label = decodeURIComponent(source.pathname.split('/').pop() || '').replace(/\.[^.]+$/, '').slice(0, 36) || label; } catch {}
+                        try {
+                            const fileName = decodeURIComponent(source.pathname.split('/').pop() || '');
+                            if (/\.(?:srt|vtt)$/i.test(fileName)) sourceLabel = fileName.replace(/\.[^.]+$/, '').slice(0, 28);
+                        } catch {}
                         const pathId = (source.pathname.match(/\/(?:file\/)?d\/([^/]+)/i) || [])[1] || '';
                         const fileId = source.searchParams.get('id') || pathId;
                         const host = source.hostname.toLowerCase();
@@ -1598,12 +1612,16 @@
                         if (text.length > 10 * 1024 * 1024) throw new Error('Subtitle file is larger than 10 MB');
                         const cues = parseSrtOrVtt(text);
                         if (!cues.length) throw new Error('No SRT or WebVTT cues were found at the subtitle link');
+                        const format = /^\uFEFF?\s*WEBVTT(?:\s|$)/i.test(text) ? 'VTT' : 'SRT';
+                        const label = `${sourceLabel || 'Linked'} ${format}`;
+                        const ccButton = root.querySelector('[data-psp-cc]');
+                        if (ccButton) { ccButton.textContent = format; ccButton.title = `${format} subtitles`; }
                         const idx = subTracks.push({ label, cues }) - 1;
                         selectedSubTracks.add(idx);
                         activeTrackIdx = idx;
                         renderTrackChips();
                         updateActiveSub();
-                        showHud(`Linked subtitles ready · ${cues.length} cues`);
+                        showHud(`${format} subtitles ready · ${cues.length} cues`);
                     } catch (error) {
                         if (error?.name === 'AbortError') return;
                         const wrap = root.querySelector('[data-psp-sub-tracks]');
@@ -1738,13 +1756,19 @@
                 };
                 fsBtn.onclick = () => {
                     if (isFsActive()) {
+                        const nativeFullscreen = hasNativeFullscreen();
+                        manualFullscreen = false;
                         manualOrientation = null;
                         root.classList.remove('is-css-rotated');
-                        (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
+                        if (nativeFullscreen) (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
                         unlockOrientation();
+                        syncFsIcon();
+                        syncRotateUi();
                     } else {
+                        manualFullscreen = true;
                         manualOrientation = 'landscape';
                         const out = reqFullscreenHideUi();
+                        syncFsIcon();
                         if (out && typeof out.then === 'function') out.then(() => enterLandscapeWithFallback()).catch(() => enterLandscapeWithFallback());
                         else enterLandscapeWithFallback();
                     }
