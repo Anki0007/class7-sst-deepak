@@ -98,6 +98,7 @@
                             <p data-psp-err-msg style="margin:0;color:#cbd5e1">Trying browser-compatible playback options for large / special codecs.</p>
                             <div class="psp-grp">
                                 <button type="button" class="psp-chip is-on" data-psp-retry-mp4>Force MP4 Mode</button>
+                                ${cfg.workerOrigin && cfg.fileId ? '<button type="button" class="psp-chip" data-psp-stream-transcode>Cloudflare Stream</button>' : ''}
                                 ${drivePreviewUrl ? '<button type="button" class="psp-chip" data-psp-try-cloud>Drive Cloud Player</button>' : ''}
                                 <a class="psp-chip" data-psp-vlc href="#" style="text-decoration:none">Open in VLC / MX</a>
                                 <button type="button" class="psp-chip" data-psp-copy>Copy Stream Link</button>
@@ -204,6 +205,7 @@
                             <div class="psp-grp">
                                 <button type="button" class="psp-chip is-on" data-psp-engine="stream">Direct Stream</button>
                                 <button type="button" class="psp-chip" data-psp-engine="force-mp4">Force MP4</button>
+                                ${cfg.workerOrigin && cfg.fileId ? '<button type="button" class="psp-chip" data-psp-engine="cloudflare">Cloudflare Stream</button>' : ''}
                                 ${drivePreviewUrl ? '<button type="button" class="psp-chip" data-psp-engine="cloud">Drive Cloud</button>' : ''}
                                 <button type="button" class="psp-chip" data-psp-retry-chunk>Retry Chunk</button>
                             </div>
@@ -249,6 +251,7 @@
                 const selectedSubTracks = new Set();
                 const subTracks = []; // [{ label, lang, cues: [{ start, end, text }], _seen?: Set }]
                 let activeAudioIdx = 0;
+                let cloudHls = null;
                 let detectedAudioMeta = [];
                 let extAudio = null, extAudioUrl = '';
                 const scanAbort = new AbortController();
@@ -314,8 +317,11 @@
                     const aWrap = root.querySelector('[data-psp-audio-tracks]');
                     if (!aWrap) return;
                     const nativeTracks = video.audioTracks ? [...video.audioTracks] : [];
+                    const hlsTracks = cloudHls?.audioTracks || [];
                     let items = [];
-                    if (nativeTracks.length > 0) {
+                    if (hlsTracks.length) {
+                        items = hlsTracks.map((tr, i) => ({ idx: i, lbl: [tr.name || tr.lang || ('Audio ' + (i + 1)), tr.codecSet].filter(Boolean).join(' · '), on: i === cloudHls.audioTrack }));
+                    } else if (nativeTracks.length > 0) {
                         items = nativeTracks.map((tr, i) => {
                             const meta = detectedAudioMeta[i];
                             const lbl = meta ? `${meta.label}${meta.codec ? ' (' + meta.codec + ')' : ''}` : (tr.label || tr.language || `Track ${i + 1}`);
@@ -845,11 +851,81 @@
                     } catch {}
                 };
 
+                const loadHlsLibrary = () => {
+                    if (window.Hls) return Promise.resolve(window.Hls);
+                    if (window.__ankiHlsLoad) return window.__ankiHlsLoad;
+                    window.__ankiHlsLoad = new Promise((resolve, reject) => {
+                        const script = document.createElement('script');
+                        script.src = 'https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.min.js';
+                        script.async = true;
+                        script.onload = () => window.Hls ? resolve(window.Hls) : reject(new Error('HLS.js did not initialize'));
+                        script.onerror = () => reject(new Error('HLS.js could not load'));
+                        document.head.appendChild(script);
+                    });
+                    return window.__ankiHlsLoad;
+                };
+                const startCloudflareStream = async startAt => {
+                    if (!cfg.workerOrigin || !cfg.fileId) throw new Error('Cloudflare Stream needs a Drive file ID and Worker URL');
+                    if (cloudHls) { cloudHls.destroy(); cloudHls = null; }
+                    video.pause(); video.removeAttribute('src'); video.load(); video.style.display = 'block';
+                    modeBadge.textContent = 'CLOUDFLARE STREAM';
+                    statusEl.textContent = 'Starting one-time transcode…';
+                    const base = new URL(cfg.workerOrigin + '/');
+                    base.searchParams.set('action', 'stream_prepare');
+                    base.searchParams.set('id', cfg.fileId);
+                    const prepare = await fetch(base.href, { cache: 'no-store' });
+                    const prepared = await prepare.json().catch(() => ({}));
+                    if (!prepare.ok || !prepared.uid) throw new Error(prepared.error || 'Cloudflare Stream setup failed');
+                    let playbackUrl = '';
+                    for (let attempt = 0; attempt < 180 && root.isConnected; attempt++) {
+                        const statusUrl = new URL(cfg.workerOrigin + '/');
+                        statusUrl.searchParams.set('action', 'stream_status');
+                        statusUrl.searchParams.set('uid', prepared.uid);
+                        const statusRes = await fetch(statusUrl.href, { cache: 'no-store' });
+                        const status = await statusRes.json().catch(() => ({}));
+                        if (!statusRes.ok) throw new Error(status.error || 'Could not check transcode status');
+                        if (status.ready && status.playbackUrl) { playbackUrl = status.playbackUrl; break; }
+                        statusEl.textContent = 'Transcoding · ' + String(status.state || 'processing');
+                        await new Promise(resolve => setTimeout(resolve, 4000));
+                    }
+                    if (!root.isConnected) return;
+                    if (!playbackUrl) throw new Error('Transcoding is still running. Tap Cloudflare Stream to continue later.');
+                    modeBadge.textContent = 'CLOUDFLARE HLS';
+                    statusEl.textContent = 'Transcoded';
+                    if (startAt > 0) video.addEventListener('loadedmetadata', () => { try { video.currentTime = startAt; } catch {} }, { once: true });
+                    if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                        video.src = playbackUrl;
+                        video.load();
+                        video.play().catch(() => {});
+                    } else {
+                        const Hls = await loadHlsLibrary();
+                        if (!Hls.isSupported()) throw new Error('This device cannot play HLS video');
+                        cloudHls = new Hls({ enableWorker: true, lowLatencyMode: false });
+                        cloudHls.on(Hls.Events.ERROR, (_event, data) => {
+                            if (data?.fatal) { statusEl.textContent = 'HLS playback failed'; errBox.hidden = false; }
+                        });
+                        cloudHls.on(Hls.Events.MANIFEST_PARSED, () => { renderAudioTrackChips(); video.play().catch(() => {}); });
+                        cloudHls.on(Hls.Events.AUDIO_TRACKS_UPDATED, renderAudioTrackChips);
+                        cloudHls.loadSource(playbackUrl);
+                        cloudHls.attachMedia(video);
+                    }
+                };
+
                 const loadEngine = (mode, startAt = 0) => {
                     curEngine = mode;
                     errBox.hidden = true;
                     root.querySelectorAll('.psp-cloud-frame').forEach(f => f.remove());
                     root.querySelectorAll('[data-psp-engine]').forEach(b => b.classList.toggle('is-on', b.getAttribute('data-psp-engine') === mode));
+                    if (mode === 'cloudflare') {
+                        startCloudflareStream(startAt).catch(error => {
+                            if (!root.isConnected) return;
+                            statusEl.textContent = 'Transcode unavailable';
+                            root.querySelector('[data-psp-err-msg]').textContent = error?.message || 'Cloudflare Stream failed';
+                            errBox.hidden = false;
+                        });
+                        return;
+                    }
+                    if (cloudHls) { cloudHls.destroy(); cloudHls = null; }
                     if (mode === 'cloud' && drivePreviewUrl) {
                         modeBadge.textContent = 'DRIVE CLOUD';
                         statusEl.textContent = 'Transcoded';
@@ -878,7 +954,7 @@
                 let resumeHideTimer = 0;
                 const saveProgressNow = () => {
                     const t = Number(video.currentTime || 0);
-                    if (Number.isFinite(t) && t > 3 && curEngine !== 'cloud') {
+                    if (Number.isFinite(t) && t > 3 && curEngine !== 'cloud' && curEngine !== 'cloudflare') {
                         try { localStorage.setItem(resumeKey, String(Math.floor(t))); } catch {}
                     }
                 };
@@ -1094,7 +1170,7 @@
                     }
                 });
                 video.addEventListener('error', () => {
-                    if (curEngine === 'cloud' || !video.getAttribute('src') || !video.error) return;
+                    if (curEngine === 'cloud' || curEngine === 'cloudflare' || !video.getAttribute('src') || !video.error) return;
                     if (curEngine === 'stream' && forceMp4Url !== streamBaseUrl) {
                         showHud('Forcing MP4 codec…');
                         loadEngine('force-mp4', video.currentTime || autoStartAt || 0);
@@ -1112,6 +1188,7 @@
                     clearTimeout(oriFallbackTimer);
                     clearTimeout(singleTapTimer);
                     try { scanAbort.abort(); } catch {}
+                    if (cloudHls) { cloudHls.destroy(); cloudHls = null; }
                     if (extAudio) { try { extAudio.pause(); extAudio.src = ''; } catch {} extAudio = null; }
                     if (extAudioUrl) { try { URL.revokeObjectURL(extAudioUrl); } catch {} extAudioUrl = ''; }
                     try { video.pause(); video.removeAttribute('src'); video.load(); } catch {}
@@ -1236,7 +1313,11 @@
                         const idx = Number(aud.getAttribute('data-psp-audio') ?? aud.getAttribute('data-psp-audio-fallback') ?? 0);
                         activeAudioIdx = idx;
                         if (extAudio) { try { extAudio.pause(); } catch {} extAudio = null; video.muted = false; }
-                        if (video.audioTracks && video.audioTracks.length > idx) {
+                        if (cloudHls?.audioTracks?.length > idx) {
+                            cloudHls.audioTrack = idx;
+                            renderAudioTrackChips();
+                            showHud('Audio: ' + (cloudHls.audioTracks[idx]?.name || cloudHls.audioTracks[idx]?.lang || ('Track ' + (idx + 1))));
+                        } else if (video.audioTracks && video.audioTracks.length > idx) {
                             for (let i = 0; i < video.audioTracks.length; i++) video.audioTracks[i].enabled = (i === idx);
                             renderAudioTrackChips();
                             showHud(`Audio: ${detectedAudioMeta[idx]?.label || 'Track ' + (idx + 1)}`);
@@ -1258,6 +1339,7 @@
                     }
                 });
                 root.querySelector('[data-psp-retry-mp4]').onclick = () => loadEngine('force-mp4', video.currentTime || 0);
+                root.querySelector('[data-psp-stream-transcode]')?.addEventListener('click', () => loadEngine('cloudflare', video.currentTime || autoStartAt || 0));
                 root.querySelector('[data-psp-try-cloud]')?.addEventListener('click', () => loadEngine('cloud', 0));
                 root.querySelector('[data-psp-retry-chunk]').onclick = () => { const t = video.currentTime || 0; loadEngine(curEngine, t); moreDrawer.hidden = true; };
                 const copyStream = () => { navigator.clipboard?.writeText(streamBaseUrl).then(() => showHud('Stream URL Copied')).catch(() => {}); };

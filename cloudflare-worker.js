@@ -5,6 +5,23 @@ const NOTES_SESSION_STALE_MS = 2 * 60 * 1000;
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS, ...headers } });
 }
+
+async function getStreamCache(env, fileId) {
+  if (!env.ADMIN_LOCK) return null;
+  const stub = env.ADMIN_LOCK.get(env.ADMIN_LOCK.idFromName("stream-media-cache-v1"));
+  const response = await stub.fetch("https://internal/stream-cache/get?fileId=" + encodeURIComponent(fileId));
+  return response.ok ? response.json() : null;
+}
+async function putStreamCache(env, fileId, uid) {
+  if (!env.ADMIN_LOCK) return false;
+  const stub = env.ADMIN_LOCK.get(env.ADMIN_LOCK.idFromName("stream-media-cache-v1"));
+  const response = await stub.fetch("https://internal/stream-cache/put", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fileId, uid })
+  });
+  return response.ok;
+}
 function normalizeName(value) {
   return String(value || "").normalize("NFKC").trim().replace(/\s+/g, "");
 }
@@ -457,6 +474,51 @@ export default {
         return { upstream, contentType };
       };
 
+      if (action === "stream_prepare") {
+        if (method !== "GET") return json({ error: "Method not allowed" }, 405, cors);
+        if (!env.ALLOWED_ORIGIN || request.headers.get("Origin") !== env.ALLOWED_ORIGIN) return json({ error: "Origin not allowed" }, 403, cors);
+        const id = url.searchParams.get("id") || "";
+        if (!/^[A-Za-z0-9_-]{10,200}$/.test(id)) return json({ error: "Invalid file id" }, 400, cors);
+        const accountId = String(env.STREAM_ACCOUNT_ID || "").trim();
+        const apiToken = String(env.STREAM_API_TOKEN || "").trim();
+        if (!accountId || !apiToken) return json({ error: "Cloudflare Stream is not configured on this Worker" }, 503, cors);
+        const cached = await getStreamCache(env, id);
+        if (cached && /^[A-Za-z0-9_-]{20,80}$/.test(String(cached.uid || ""))) return json({ ok: true, uid: cached.uid, cached: true }, 200, cors);
+        const source = new URL(request.url);
+        source.search = "";
+        source.searchParams.set("id", id);
+        source.searchParams.set("mode", "stream");
+        const upstream = await fetch("https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(accountId) + "/stream/copy", {
+          method: "POST",
+          headers: { "Authorization": "Bearer " + apiToken, "Content-Type": "application/json" },
+          body: JSON.stringify({ url: source.href, meta: { name: "Drive " + id }, encodingMode: "previewFirst" })
+        });
+        const payload = await upstream.json().catch(() => ({}));
+        const uid = String(payload?.result?.uid || "");
+        if (!upstream.ok || !payload?.success || !/^[A-Za-z0-9_-]{20,80}$/.test(uid)) {
+          return json({ error: "Cloudflare Stream could not start transcoding", details: (payload?.errors || []).map(item => String(item.message || item.code || "")).join("; ").slice(0, 500) }, upstream.status >= 400 && upstream.status < 600 ? upstream.status : 502, cors);
+        }
+        await putStreamCache(env, id, uid);
+        return json({ ok: true, uid, cached: false }, 200, cors);
+      }
+
+      if (action === "stream_status") {
+        if (method !== "GET") return json({ error: "Method not allowed" }, 405, cors);
+        if (!env.ALLOWED_ORIGIN || request.headers.get("Origin") !== env.ALLOWED_ORIGIN) return json({ error: "Origin not allowed" }, 403, cors);
+        const uid = String(url.searchParams.get("uid") || "");
+        if (!/^[A-Za-z0-9_-]{20,80}$/.test(uid)) return json({ error: "Invalid Stream video id" }, 400, cors);
+        const accountId = String(env.STREAM_ACCOUNT_ID || "").trim();
+        const apiToken = String(env.STREAM_API_TOKEN || "").trim();
+        if (!accountId || !apiToken) return json({ error: "Cloudflare Stream is not configured on this Worker" }, 503, cors);
+        const upstream = await fetch("https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(accountId) + "/stream/" + encodeURIComponent(uid), {
+          headers: { "Authorization": "Bearer " + apiToken }
+        });
+        const payload = await upstream.json().catch(() => ({}));
+        if (!upstream.ok || !payload?.success) return json({ error: "Could not check Cloudflare Stream status" }, upstream.status >= 400 && upstream.status < 600 ? upstream.status : 502, cors);
+        const result = payload.result || {};
+        return json({ ok: true, ready: Boolean(result.readyToStream), state: String(result.status?.state || "processing"), playbackUrl: result.readyToStream ? String(result.playback?.hls || "") : "" }, 200, cors);
+      }
+
       if (action === "probe") {
         if (method !== "GET" && method !== "HEAD") return json({ error: "Method not allowed" }, 405, cors);
         const id = url.searchParams.get("id") || "";
@@ -730,6 +792,18 @@ export class AdminSessionLock {
   constructor(state) { this.state = state; }
   async fetch(request) {
     const path = new URL(request.url).pathname;
+    if (path === "/stream-cache/get" && request.method === "GET") {
+      const fileId = new URL(request.url).searchParams.get("fileId") || "";
+      if (!/^[A-Za-z0-9_-]{10,200}$/.test(fileId)) return json({ error: "Invalid file id" }, 400);
+      return json((await this.state.storage.get("stream-media:" + fileId)) || {});
+    }
+    if (path === "/stream-cache/put" && request.method === "POST") {
+      const fileId = String(body.fileId || "");
+      const uid = String(body.uid || "");
+      if (!/^[A-Za-z0-9_-]{10,200}$/.test(fileId) || !/^[A-Za-z0-9_-]{20,80}$/.test(uid)) return json({ error: "Invalid stream cache entry" }, 400);
+      await this.state.storage.put("stream-media:" + fileId, { uid, cachedAt: Date.now() });
+      return json({ success: true });
+    }
     const body = await request.json().catch(() => ({}));
     if (path === "/activity/students" && request.method === "GET") {
       const students = [];
