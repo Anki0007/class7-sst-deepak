@@ -3166,9 +3166,6 @@
                 const wakeUi = () => {
                     setUiHidden(false);
                     clearTimeout(idleTimer);
-                    if (!video.paused && ccDrawer.hidden && moreDrawer.hidden && audioDrawer.hidden) {
-                        idleTimer = setTimeout(() => setUiHidden(true), 3200);
-                    }
                 };
                 const parseSrtOrVtt = raw => {
                     const txt = String(raw || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
@@ -3863,7 +3860,11 @@
                         video.style.display = 'none';
                         const f = document.createElement('iframe');
                         f.className = 'psp-cloud-frame';
-                        f.src = drivePreviewUrl;
+                        const driveStartAt = Math.max(0, Math.floor(Number(startAt) || 0));
+                        if (driveStartAt > 3) { try { localStorage.setItem(resumeKey, String(driveStartAt)); } catch {} }
+                        const driveUrl = new URL(drivePreviewUrl);
+                        if (driveStartAt > 0) driveUrl.searchParams.set('t', `${driveStartAt}s`);
+                        f.src = driveUrl.href;
                         f.allow = 'autoplay; fullscreen';
                         f.allowFullscreen = true;
                         stage.appendChild(f);
@@ -4082,6 +4083,7 @@
                     statusEl.textContent = 'Playing';
                     playBtn.innerHTML = '<i class="fa-solid fa-pause"></i>';
                     errBox.hidden = true;
+                    if (volumeAudioCtx?.state === 'suspended') volumeAudioCtx.resume().catch(() => {});
                     if (extAudio) { try { extAudio.currentTime = video.currentTime; extAudio.playbackRate = video.playbackRate; extAudio.play().catch(() => {}); } catch {} }
                     wakeUi();
                 });
@@ -4171,24 +4173,42 @@
                 root.querySelector('[data-psp-fwd]').onclick = () => { video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 10); showHud('+10s'); };
                 const volumeRange = root.querySelector('[data-psp-volume]');
                 const volumeValue = root.querySelector('[data-psp-volume-value]');
-                let volumeGain = null, volumeAudioCtx = null;
-                try {
-                    volumeAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
-                    const mediaSource = volumeAudioCtx.createMediaElementSource(video);
-                    volumeGain = volumeAudioCtx.createGain();
-                    mediaSource.connect(volumeGain).connect(volumeAudioCtx.destination);
-                } catch { volumeGain = null; }
+                let volumeGain = null, volumeAudioCtx = null, volumeMediaSource = null;
+                const canAmplifyCurrentSource = () => {
+                    if (cfg.workerOrigin || video.crossOrigin === 'anonymous') return true;
+                    try { return new URL(video.currentSrc || video.src, location.href).origin === location.origin; } catch { return false; }
+                };
+                const ensureVolumeGraph = () => {
+                    if (volumeGain) return true;
+                    if (!canAmplifyCurrentSource()) return false;
+                    try {
+                        volumeAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                        volumeMediaSource = volumeAudioCtx.createMediaElementSource(video);
+                        volumeGain = volumeAudioCtx.createGain();
+                        volumeMediaSource.connect(volumeGain).connect(volumeAudioCtx.destination);
+                        return true;
+                    } catch (error) {
+                        console.warn('Volume boost unavailable for this source:', error);
+                        volumeGain = null; volumeAudioCtx = null; volumeMediaSource = null;
+                        return false;
+                    }
+                };
                 const applyVolume = raw => {
                     const pct = Math.max(0, Math.min(300, Number(raw) || 0));
                     video.muted = false;
-                    video.volume = Math.min(1, pct / 100);
+                    let actualPct = pct;
+                    if (pct > 100 && !ensureVolumeGraph()) {
+                        actualPct = 100;
+                        statusEl.textContent = 'This source limits volume boost; normal audio is on';
+                    }
+                    video.volume = Math.min(1, actualPct / 100);
                     if (volumeGain) {
                         if (volumeAudioCtx.state === 'suspended') volumeAudioCtx.resume().catch(() => {});
-                        volumeGain.gain.value = pct > 100 ? pct / 100 : 1;
+                        volumeGain.gain.value = actualPct > 100 ? actualPct / 100 : 1;
                     }
-                    if (extAudio) extAudio.volume = Math.min(1, pct / 100);
-                    volumeRange.value = String(pct);
-                    volumeValue.textContent = `${Math.round(pct)}%`;
+                    if (extAudio) extAudio.volume = Math.min(1, actualPct / 100);
+                    volumeRange.value = String(actualPct);
+                    volumeValue.textContent = `${Math.round(actualPct)}%`;
                 };
                 volumeRange.addEventListener('input', () => applyVolume(volumeRange.value));
                 root.querySelector('[data-psp-mute]').onclick = e => {
@@ -4462,13 +4482,7 @@
                             singleTapTimer = setTimeout(() => {
                                 singleTapTimer = 0;
                                 if (!root.isConnected || locked) return;
-                                const willHide = !head.classList.contains('is-idle');
-                                if (willHide) {
-                                    clearTimeout(idleTimer);
-                                    setUiHidden(true);
-                                } else {
-                                    wakeUi();
-                                }
+                                wakeUi();
                             }, 240);
                         }
                     }
@@ -4521,6 +4535,7 @@
                     try {
                         const video = root.querySelector('#pro-video-el');
                         const status = root.querySelector('[data-psp-status]');
+                        const emergencyResumeKey = 'pro_stream_pos_' + (cfg.fileId || encodeURIComponent(cfg.directUrl || 'media')).slice(0, 64);
                         const bind = (selector, handler) => { const el = root.querySelector(selector); if (el) el.onclick = handler; return el; };
                         bind('[data-psp-close]', () => { try { video.pause(); } catch {} root.remove(); });
                         bind('[data-psp-play]', () => video.paused ? video.play().catch(() => { if (status) status.textContent = 'Tap Play to start'; }) : video.pause());
@@ -4564,11 +4579,26 @@
                         root.querySelectorAll('[data-psp-audio-close]').forEach(el => { el.onclick = () => { root.querySelector('[data-psp-audio-drawer]').hidden = true; }; });
                         root.querySelectorAll('[data-psp-more-close]').forEach(el => { el.onclick = () => { root.querySelector('[data-psp-more-drawer]').hidden = true; }; });
                         root.querySelector('[data-psp-seek]')?.addEventListener('input', e => { if (Number.isFinite(video.duration) && video.duration > 0) video.currentTime = Number(e.currentTarget.value) / 1000 * video.duration; });
-                        root.querySelector('[data-psp-volume]')?.addEventListener('input', e => { const pct = Number(e.currentTarget.value); video.volume = Math.min(1, pct / 100); const label = root.querySelector('[data-psp-volume-value]'); if (label) label.textContent = `${pct}%`; });
+                        let emergencyGain = null, emergencyAudioContext = null;
+                        root.querySelector('[data-psp-volume]')?.addEventListener('input', e => {
+                            let pct = Number(e.currentTarget.value); video.volume = Math.min(1, pct / 100);
+                            if (pct > 100 && !emergencyGain) {
+                                let allowed = Boolean(cfg.workerOrigin || video.crossOrigin === 'anonymous');
+                                try { allowed ||= new URL(video.currentSrc || video.src, location.href).origin === location.origin; } catch {}
+                                if (allowed) try { emergencyAudioContext = new (window.AudioContext || window.webkitAudioContext)(); emergencyGain = emergencyAudioContext.createGain(); emergencyAudioContext.createMediaElementSource(video).connect(emergencyGain).connect(emergencyAudioContext.destination); } catch { emergencyGain = null; }
+                            }
+                            if (pct > 100 && !emergencyGain) { pct = 100; e.currentTarget.value = '100'; video.volume = 1; if (status) status.textContent = 'This source limits volume boost; normal audio is on'; }
+                            if (emergencyGain) { if (emergencyAudioContext.state === 'suspended') emergencyAudioContext.resume().catch(() => {}); emergencyGain.gain.value = pct > 100 ? pct / 100 : 1; }
+                            const label = root.querySelector('[data-psp-volume-value]'); if (label) label.textContent = `${pct}%`;
+                        });
                         bind('[data-psp-pip]', () => video.requestPictureInPicture?.().catch?.(() => {}));
                         const openDrive = () => {
                             const frame = document.createElement('iframe'); frame.className = 'psp-cloud-frame'; frame.src = drivePreviewUrl;
                             frame.allow = 'autoplay; fullscreen'; frame.allowFullscreen = true; video.pause(); video.style.display = 'none';
+                            const errorPanel = root.querySelector('[data-psp-err]'); if (errorPanel) errorPanel.hidden = true;
+                            const startAt = Math.max(0, Math.floor(video.currentTime || 0));
+                            if (startAt > 3) { try { localStorage.setItem(emergencyResumeKey, String(startAt)); } catch {} }
+                            if (startAt > 0) { try { const u = new URL(drivePreviewUrl); u.searchParams.set('t', `${startAt}s`); frame.src = u.href; } catch {} }
                             root.classList.add('is-drive-preview'); root.querySelector('[data-psp-stage]').appendChild(frame);
                             if (status) status.textContent = 'Google Drive view';
                         };
