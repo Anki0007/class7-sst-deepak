@@ -7,6 +7,8 @@
 .psp-shell{position:relative;width:100%;height:100%;background:#000;color:#f8fafc;overflow:hidden;font-family:system-ui,-apple-system,sans-serif}
 #pro-stream-player-modal.is-css-rotated .psp-shell{position:absolute;top:50%;left:50%;width:var(--psp-vh,100vh);height:var(--psp-vw,100vw);transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center}
 #pro-stream-player-modal.is-css-rotated .psp-drawer{max-height:calc(var(--psp-vw,100vw) - 96px);width:min(310px,calc(var(--psp-vh,100vh) - 24px))}
+#pro-stream-player-modal.is-css-rotated-to-portrait .psp-shell{position:absolute;top:50%;left:50%;width:var(--psp-vh,100vh);height:var(--psp-vw,100vw);transform:translate(-50%,-50%) rotate(-90deg);transform-origin:center center}
+#pro-stream-player-modal.is-css-rotated-to-portrait .psp-drawer{max-height:calc(var(--psp-vw,100vw) - 96px);width:min(310px,calc(var(--psp-vh,100vh) - 24px))}
 #pro-stream-player-modal [hidden]{display:none!important}
 #pro-stream-player-modal button,#pro-stream-player-modal a,#pro-stream-player-modal label{pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .psp-stage{position:absolute;inset:0;width:100%;height:100%;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none}
@@ -27,11 +29,10 @@
 .psp-hud-pill.is-show{opacity:1}
 .psp-hold2x{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:16;padding:4px 12px;border-radius:999px;background:rgba(14,165,233,.9);color:#fff;font-size:10.5px;font-weight:950;pointer-events:none;opacity:0}
 .psp-hold2x.is-show{opacity:1}
-#pro-stream-player-modal.is-fullscreen-active .psp-head{opacity:1!important;pointer-events:auto!important}
 .psp-resume-bar{position:absolute;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));top:max(52px,calc(env(safe-area-inset-top) + 46px));z-index:19;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:12px;background:rgba(9,13,22,.94);border:1px solid rgba(56,189,248,.42);font-size:11px;font-weight:850}
 .psp-unlock{position:absolute;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));z-index:24;padding:7px 12px;border-radius:999px;border:1px solid #38bdf8;background:rgba(2,6,23,.9);color:#e0f2fe;font-size:10.5px;font-weight:900;cursor:pointer}
 .psp-err{position:absolute;inset:auto max(14px,env(safe-area-inset-right)) max(72px,calc(env(safe-area-inset-bottom) + 66px)) max(14px,env(safe-area-inset-left));z-index:20;padding:11px;border-radius:14px;background:rgba(15,23,42,.96);border:1px solid rgba(244,63,94,.45);display:flex;flex-direction:column;gap:8px;font-size:11px}
-#pro-stream-player-modal.is-drive-preview [data-psp-ctrl]{display:none!important}#pro-stream-player-modal.is-drive-preview .psp-head{opacity:1!important;pointer-events:auto!important}.psp-ctrl{position:absolute;bottom:0;left:0;right:0;z-index:18;background:linear-gradient(0deg,rgba(2,6,23,.92) 0%,rgba(2,6,23,.58) 70%,rgba(2,6,23,0) 100%);padding:14px max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));transition:opacity .2s ease}
+#pro-stream-player-modal.is-drive-preview [data-psp-ctrl]{display:none!important}.psp-ctrl{position:absolute;bottom:0;left:0;right:0;z-index:18;background:linear-gradient(0deg,rgba(2,6,23,.92) 0%,rgba(2,6,23,.58) 70%,rgba(2,6,23,0) 100%);padding:14px max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));transition:opacity .2s ease}
 .psp-ctrl.is-idle,.psp-head.is-idle{opacity:0;pointer-events:none}
 .psp-seek-wrap{position:relative;height:22px;display:flex;align-items:center;cursor:pointer;touch-action:none}
 .psp-seek-track{position:relative;width:100%;height:5px;border-radius:999px;background:rgba(148,163,184,.28);overflow:hidden}
@@ -248,17 +249,11 @@
                 const wakeUi = () => {
                     setUiHidden(false);
                     clearTimeout(idleTimer);
-                    if (!root.classList.contains('is-drive-preview')) {
-                        idleTimer = setTimeout(() => setUiHidden(true), 5000);
-                    } else {
-                        ctrl.classList.add('is-idle');
-                        head.classList.remove('is-idle');
-                    }
+                    idleTimer = setTimeout(() => setUiHidden(true), 5000);
                 };
                 let revealTapCandidate = null;
                 let revealTapPoint = null;
                 root.addEventListener('pointerdown', event => {
-                    if (event.target?.closest?.('iframe')) return;
                     const wasHidden = head.classList.contains('is-idle') || ctrl.classList.contains('is-idle');
                     wakeUi();
                     revealTapCandidate = null;
@@ -726,12 +721,29 @@
                     { key: 'stretch', label: 'STRETCH', apply: () => { video.style.objectFit = 'fill'; video.style.width = '100%'; video.style.height = '100%'; video.style.maxWidth = '100%'; video.style.maxHeight = '100%'; } },
                     { key: 'orig', label: 'ORIGINAL', apply: () => { video.style.objectFit = 'contain'; video.style.width = 'auto'; video.style.height = 'auto'; video.style.maxWidth = 'none'; video.style.maxHeight = 'none'; } }
                 ];
+                const fitPrefsKey = `pro_stream_fit_${resumeKey}`;
+                const fitPreferences = { portrait: 'orig', landscape: 'stretch' };
+                try {
+                    const savedFitPreferences = JSON.parse(localStorage.getItem(fitPrefsKey) || '{}');
+                    if (savedFitPreferences.portrait === 'stretch' || savedFitPreferences.portrait === 'orig') fitPreferences.portrait = savedFitPreferences.portrait;
+                    if (savedFitPreferences.landscape === 'stretch' || savedFitPreferences.landscape === 'orig') fitPreferences.landscape = savedFitPreferences.landscape;
+                } catch {}
+                const getFitOrientation = () => {
+                    if (root.classList.contains('is-css-rotated-to-portrait')) return 'portrait';
+                    if (root.classList.contains('is-css-rotated')) return 'landscape';
+                    return window.innerWidth > window.innerHeight || String(window.screen?.orientation?.type || '').startsWith('landscape') ? 'landscape' : 'portrait';
+                };
                 let fitModeIdx = 0;
+                let fitModeOrientation = getFitOrientation();
                 const applyVideoTransform = () => { video.style.transform = ""; };
-                const setFitMode = (key, silent = false) => {
+                const setFitMode = (key, silent = false, persistForOrientation = true) => {
                     const idx = fitModes.findIndex(m => m.key === key);
                     if (idx === -1) return;
                     fitModeIdx = idx;
+                    if (persistForOrientation) {
+                        fitPreferences[fitModeOrientation] = key;
+                        try { localStorage.setItem(fitPrefsKey, JSON.stringify(fitPreferences)); } catch {}
+                    }
                     video.style.maxWidth = '100%';
                     video.style.maxHeight = '100%';
                     fitModes[idx].apply();
@@ -741,7 +753,13 @@
                     root.querySelectorAll('[data-psp-fit]').forEach(b => b.classList.toggle('is-on', b.getAttribute('data-psp-fit') === key));
                     if (!silent) showHud(`${fitModes[idx].label}`);
                 };
-                setFitMode('stretch', true);
+                const syncFitOrientation = () => {
+                    const nextOrientation = getFitOrientation();
+                    if (nextOrientation === fitModeOrientation) return;
+                    fitModeOrientation = nextOrientation;
+                    setFitMode(fitPreferences[nextOrientation], true, false);
+                };
+                setFitMode(fitPreferences[fitModeOrientation], true, false);
 
                 // Default Landscape + Auto-Rotate Detection + Fullscreen Helper
                 const isVideoMedia = cfg.mediaKind !== 'audio';
@@ -749,7 +767,7 @@
                 let manualFullscreen = false;
                 const isFsActive = () => hasNativeFullscreen() || manualFullscreen;
                 const isNativeLandscape = () => window.innerWidth > window.innerHeight || String(screen.orientation?.type || '').startsWith('landscape');
-                const isVisualLandscape = () => isNativeLandscape() || root.classList.contains('is-css-rotated');
+                const isVisualLandscape = () => root.classList.contains('is-css-rotated-to-portrait') ? false : (root.classList.contains('is-css-rotated') || isNativeLandscape());
                 const fsBtn = root.querySelector('[data-psp-fs]');
                 const rotateBtn = root.querySelector('[data-psp-rotate]');
                 const driveFsBtn = root.querySelector('[data-psp-drive-fs]');
@@ -804,20 +822,49 @@
                         root.style.setProperty('--psp-vw', (root.clientWidth || window.innerWidth) + 'px');
                         root.style.setProperty('--psp-vh', (root.clientHeight || window.innerHeight) + 'px');
                     }
+                    root.classList.remove('is-css-rotated-to-portrait');
                     root.classList.toggle('is-css-rotated', useCss);
                     syncRotateUi();
+                    syncFitOrientation();
+                };
+                const applyCssPortraitFallback = enable => {
+                    const useCss = enable && (window.innerWidth > window.innerHeight);
+                    if (useCss) {
+                        root.style.setProperty('--psp-vw', (root.clientWidth || window.innerWidth) + 'px');
+                        root.style.setProperty('--psp-vh', (root.clientHeight || window.innerHeight) + 'px');
+                    }
+                    root.classList.remove('is-css-rotated');
+                    root.classList.toggle('is-css-rotated-to-portrait', useCss);
+                    syncRotateUi();
+                    syncFitOrientation();
                 };
                 const enterLandscapeWithFallback = async () => {
                     await lockOrientation('landscape');
                     clearTimeout(oriFallbackTimer);
                     oriFallbackTimer = setTimeout(() => {
                         if (!root.isConnected || manualOrientation !== 'landscape') return;
-                        if (isNativeLandscape()) root.classList.remove('is-css-rotated');
+                        if (isNativeLandscape()) { root.classList.remove('is-css-rotated', 'is-css-rotated-to-portrait'); syncFitOrientation(); }
                         else applyCssRotateFallback(true);
                         syncRotateUi();
                     }, 260);
                     if (isNativeLandscape()) {
-                        root.classList.remove('is-css-rotated');
+                        root.classList.remove('is-css-rotated', 'is-css-rotated-to-portrait');
+                        syncFitOrientation();
+                        syncRotateUi();
+                    }
+                };
+                const enterPortraitWithFallback = async () => {
+                    await lockOrientation('portrait');
+                    clearTimeout(oriFallbackTimer);
+                    oriFallbackTimer = setTimeout(() => {
+                        if (!root.isConnected || manualOrientation !== 'portrait') return;
+                        if (!isNativeLandscape()) { root.classList.remove('is-css-rotated', 'is-css-rotated-to-portrait'); syncFitOrientation(); }
+                        else applyCssPortraitFallback(true);
+                        syncRotateUi();
+                    }, 260);
+                    if (!isNativeLandscape()) {
+                        root.classList.remove('is-css-rotated', 'is-css-rotated-to-portrait');
+                        syncFitOrientation();
                         syncRotateUi();
                     }
                 };
@@ -827,24 +874,22 @@
                     oriTypeLast = curType;
                     const nowLand = isNativeLandscape();
                     const programmatic = Date.now() <= ignoreOriUntil;
-                    if (nowLand) {
-                        root.classList.remove('is-css-rotated');
-                        if (!programmatic && (!prevNativeLand || oriTypeChanged)) {
+                    if (manualOrientation === 'landscape') {
+                        if (nowLand) { root.classList.remove('is-css-rotated', 'is-css-rotated-to-portrait'); syncFitOrientation(); }
+                        else if (!programmatic) applyCssRotateFallback(true);
+                    } else if (manualOrientation === 'portrait') {
+                        if (!nowLand) { root.classList.remove('is-css-rotated', 'is-css-rotated-to-portrait'); syncFitOrientation(); }
+                        else if (!programmatic) applyCssPortraitFallback(true);
+                    } else {
+                        root.classList.remove('is-css-rotated', 'is-css-rotated-to-portrait');
+                        if (!programmatic && (prevNativeLand !== nowLand || oriTypeChanged)) {
                             osAutoRotateDetected = true;
-                            manualOrientation = null;
-                            showHud('Auto-Rotate: Landscape');
+                            showHud(nowLand ? 'Auto-Rotate: Landscape' : 'Auto-Rotate: Portrait');
                         }
-                    } else if (!programmatic && prevNativeLand) {
-                        // OS Auto-Rotate rotated device from landscape back to portrait: follow it cleanly
-                        osAutoRotateDetected = true;
-                        manualOrientation = null;
-                        root.classList.remove('is-css-rotated');
-                        showHud('Auto-Rotate: Portrait');
-                    } else if (manualOrientation === 'landscape' && !programmatic) {
-                        applyCssRotateFallback(true);
                     }
                     prevNativeLand = nowLand;
                     syncRotateUi();
+                    syncFitOrientation();
                 };
                 const onFsChange = () => {
                     if (!hasNativeFullscreen()) manualFullscreen = false;
@@ -852,7 +897,8 @@
                     if (!isFsActive()) {
                         unlockOrientation();
                         manualOrientation = null;
-                        root.classList.remove('is-css-rotated');
+                        root.classList.remove('is-css-rotated', 'is-css-rotated-to-portrait');
+                        syncFitOrientation();
                     } else if (manualOrientation === 'landscape') {
                         enterLandscapeWithFallback();
                     }
@@ -864,6 +910,7 @@
                 screen.orientation?.addEventListener?.('change', onNativeOrientationChange);
                 window.addEventListener('orientationchange', onNativeOrientationChange);
                 window.addEventListener('resize', onNativeOrientationChange);
+                window.addEventListener('blur', wakeUi);
                 syncRotateUi();
 
                 const onPageHide = () => saveProgressNow();
@@ -981,6 +1028,7 @@
                     screen.orientation?.removeEventListener?.('change', onNativeOrientationChange);
                     window.removeEventListener('orientationchange', onNativeOrientationChange);
                     window.removeEventListener('resize', onNativeOrientationChange);
+                    window.removeEventListener('blur', wakeUi);
                     window.removeEventListener('pagehide', onPageHide);
                     document.removeEventListener('visibilitychange', onVisChange);
                     root.remove();
@@ -1106,14 +1154,12 @@
                     const willBeLandscape = !isVisualLandscape();
                     manualOrientation = willBeLandscape ? 'landscape' : 'portrait';
                     if (willBeLandscape) {
+                        root.classList.remove('is-css-rotated-to-portrait');
                         enterLandscapeWithFallback();
                         showHud('Landscape');
                     } else {
-                        clearTimeout(oriFallbackTimer);
                         root.classList.remove('is-css-rotated');
-                        if (osAutoRotateDetected) unlockOrientation();
-                        else lockOrientation('portrait').then(ok => { if (!ok) unlockOrientation(); });
-                        syncRotateUi();
+                        enterPortraitWithFallback();
                         showHud('Portrait');
                     }
                 };
@@ -1123,10 +1169,10 @@
                     if (isFsActive()) {
                         const nativeFullscreen = hasNativeFullscreen();
                         manualFullscreen = false;
-                        manualOrientation = null;
-                        root.classList.remove('is-css-rotated');
+                        manualOrientation = 'portrait';
+                        root.classList.remove('is-css-rotated', 'is-css-rotated-to-portrait');
                         if (nativeFullscreen) (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
-                        unlockOrientation();
+                        enterPortraitWithFallback();
                         syncFsIcon();
                         syncRotateUi();
                     } else {
@@ -1165,7 +1211,7 @@
                 });
                 stage.addEventListener('pointermove', e => {
                     if (locked || !gStartY) return;
-                    const isCssRot = root.classList.contains('is-css-rotated');
+                    const isCssRot = root.classList.contains('is-css-rotated') || root.classList.contains('is-css-rotated-to-portrait');
                     const rawDx = e.clientX - gStartX, rawDy = e.clientY - gStartY;
                     if (Math.hypot(rawDx, rawDy) > 12) tapMoved = true;
 
@@ -1191,7 +1237,7 @@
                 });
                 const endGesture = e => {
                     clearTimeout(holdTimer);
-                    const isCssRot = root.classList.contains('is-css-rotated');
+                    const isCssRot = root.classList.contains('is-css-rotated') || root.classList.contains('is-css-rotated-to-portrait');
                     if (wasHold) { video.playbackRate = prevRate; hold2x.classList.remove('is-show'); wasHold = false; gStartY = 0; return; }
                     if (gMode === 'seek' && Number.isFinite(video.duration)) {
                         const dx = isCssRot ? ((e.clientY || gStartY) - gStartY) : ((e.clientX || gStartX) - gStartX);
