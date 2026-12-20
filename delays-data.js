@@ -19,6 +19,15 @@
 
 const delayData = [
     {
+        date: '19 December 2026',
+        day: 'Saturday',
+        subject: 'Maths',
+        targetChapter: 'Ch 4: Another Peek Beyond the Point',
+        days: 2,
+        classHeld: 'sst',
+        reason: 'आपने Saturday को आखिरी <mark>Figure it Out</mark> नहीं Solved किया Rough Copy में, जिसके कारण हम लोग उसके ऊपर और उसके Doubts के ऊपर Discussion नहीं कर पाए, जिसे हमे Saturday को करना था, जो अब Monday को हुआ, जिसके कारण <strong>CHAPTER 4: Another Peek Beyond the Point</strong> में दो दिनों का Delay और Add हुआ, <mark>Saturday & Sunday</mark>, कुल मिलाकर इस Chapter का 6th & 7th Delay हुआ।'
+    },
+    {
         date: '16 December 2026',
         day: 'Wednesday',
         subject: 'Maths',
@@ -34,7 +43,7 @@ const delayData = [
         targetChapter: 'Ch 2: India and Her Neighbours',
         days: 1,
         classHeld: 'off',
-        reason: '<mark>Same Reason As 10 December 2026, Thursday</mark>. Raipur में शादी (Wedding) Attend करने जाने के कारण Saturday को भी आप Class नहीं कर पाए (Absent)। यह <strong>CHAPTER 2: India and Her Neighbours</strong> में लगातार 3rd Delay हुआ, और कुल मिलाकर इस Chapter का यह 3rd Delay था।'
+        reason: '<mark>Same Reason As 10 December 2026, Thursday</mark>.👈Please read the reason here.'
     },
     {
         date: '12 December 2026',
@@ -43,7 +52,7 @@ const delayData = [
         targetChapter: 'Ch 4: Another Peek Beyond the Point',
         days: 1,
         classHeld: 'off',
-        reason: '<mark>Same Reason As 10 December 2026, Thursday</mark>. Raipur में शादी (Wedding) Attend करने जाने के कारण Saturday को भी आप Class नहीं कर पाए (Absent)। यह <strong>CHAPTER 4: Another Peek Beyond the Point</strong> में लगातार 3rd Delay हुआ, और कुल मिलाकर इस Chapter का यह 4th Delay था।'
+        reason: '<mark>Same Reason As 10 December 2026, Thursday</mark>.👈Please read the reason here.'
     },
     {
         date: '11 December 2026',
@@ -52,7 +61,7 @@ const delayData = [
         targetChapter: 'Ch 2: India and Her Neighbours',
         days: 1,
         classHeld: 'off',
-        reason: '<mark>Same Reason As 10 December 2026, Thursday</mark>. Raipur में शादी (Wedding) Attend करने जाने के कारण आज भी आप Class नहीं कर पाए (Absent)। यह <strong>CHAPTER 2: India and Her Neighbours</strong> में लगातार 2nd Delay हुआ, और कुल मिलाकर इस Chapter का यह 2nd Delay था।'
+        reason: '<mark>Same Reason As 10 December 2026, Thursday</mark>.👈Please read the reason here.'
     },
     {
         date: '11 December 2026',
@@ -61,7 +70,7 @@ const delayData = [
         targetChapter: 'Ch 4: Another Peek Beyond the Point',
         days: 1,
         classHeld: 'off',
-        reason: '<mark>Same Reason As 10 December 2026, Thursday</mark>. Raipur में शादी (Wedding) Attend करने जाने के कारण आज भी आप Class नहीं कर पाए (Absent)। यह <strong>CHAPTER 4: Another Peek Beyond the Point</strong> में लगातार 2nd Delay हुआ, और कुल मिलाकर इस Chapter का यह 3rd Delay था।'
+        reason: '<mark>Same Reason As 10 December 2026, Thursday</mark>.👈Please read the reason here.'
     },
     {
         date: '10 December 2026',
