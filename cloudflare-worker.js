@@ -553,31 +553,6 @@ export default {
         return json({ ok: true, ready: Boolean(result.readyToStream), state: String(result.status?.state || "processing"), pctComplete: Number(result.pctComplete) || 0, playbackUrl: result.readyToStream ? String(result.playback?.hls || "") : "" }, 200, cors);
       }
 
-      if (action === "stream_caption_generate" || action === "stream_caption") {
-        if ((action === "stream_caption_generate" && method !== "POST") || (action === "stream_caption" && method !== "GET")) return json({ error: "Method not allowed" }, 405, cors);
-        if (!env.ALLOWED_ORIGIN || request.headers.get("Origin") !== env.ALLOWED_ORIGIN) return json({ error: "Origin not allowed" }, 403, cors);
-        const uid = String(url.searchParams.get("uid") || "");
-        const lang = String(url.searchParams.get("lang") || "").toLowerCase();
-        const supported = new Set(["cs", "nl", "en", "fr", "de", "it", "ja", "ko", "pl", "pt", "ru", "es", "hi"]);
-        if (!/^[A-Za-z0-9_-]{20,80}$/.test(uid) || !supported.has(lang)) return json({ error: "Invalid Stream video or subtitle language" }, 400, cors);
-        const accountId = String(env.STREAM_ACCOUNT_ID || "").trim();
-        const apiToken = String(env.STREAM_API_TOKEN || "").trim();
-        if (!accountId || !apiToken) return json({ error: "Cloudflare Stream is not configured on this Worker" }, 503, cors);
-        const endpoint = "https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(accountId) + "/stream/" + encodeURIComponent(uid) + "/captions/" + encodeURIComponent(lang);
-        const upstream = await fetch(action === "stream_caption_generate" ? endpoint + "/generate" : endpoint + "/vtt", {
-          method: action === "stream_caption_generate" ? "POST" : "GET",
-          headers: { "Authorization": "Bearer " + apiToken, ...(action === "stream_caption_generate" ? { "Content-Type": "application/json" } : {}) },
-          ...(action === "stream_caption_generate" ? { body: "{}" } : {})
-        });
-        if (action === "stream_caption") {
-          if (!upstream.ok) return json({ ok: false, state: upstream.status === 404 ? "processing" : "error" }, upstream.status === 404 ? 200 : upstream.status, cors);
-          return new Response(await upstream.text(), { status: 200, headers: { ...cors, "Content-Type": "text/vtt; charset=utf-8", "Cache-Control": "no-store" } });
-        }
-        const payload = await upstream.json().catch(() => ({}));
-        if (!upstream.ok || !payload?.success) return json({ error: (payload?.errors || []).map(item => String(item.message || item.code || "")).join("; ") || "AI caption generation failed" }, upstream.status >= 400 && upstream.status < 600 ? upstream.status : 502, cors);
-        return json({ ok: true, state: String(payload?.result?.status || "inprogress") }, 200, cors);
-      }
-
       if (action === "probe") {
         if (method !== "GET" && method !== "HEAD") return json({ error: "Method not allowed" }, 405, cors);
         const id = url.searchParams.get("id") || "";

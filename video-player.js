@@ -27,13 +27,11 @@
 .psp-hud-pill.is-show{opacity:1}
 .psp-hold2x{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:16;padding:4px 12px;border-radius:999px;background:rgba(14,165,233,.9);color:#fff;font-size:10.5px;font-weight:950;pointer-events:none;opacity:0}
 .psp-hold2x.is-show{opacity:1}
-.psp-subs{position:absolute;left:50%;bottom:max(70px,calc(env(safe-area-inset-bottom) + 64px));transform:translateX(-50%);z-index:14;width:min(92%,900px);display:flex;flex-direction:column;gap:5px;align-items:center;pointer-events:none;transition:bottom .2s ease}.psp-sub-line{max-width:100%;padding:4px 10px;border-radius:8px;background:rgba(2,6,23,.82);color:#fff;font-weight:800;text-align:center;line-height:1.35;white-space:pre-line}
-.psp-shell.is-ui-hidden .psp-subs{bottom:max(18px,env(safe-area-inset-bottom))}
-.psp-subs:empty{display:none}
+#pro-stream-player-modal.is-fullscreen-active .psp-head{opacity:1!important;pointer-events:auto!important}
 .psp-resume-bar{position:absolute;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));top:max(52px,calc(env(safe-area-inset-top) + 46px));z-index:19;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:12px;background:rgba(9,13,22,.94);border:1px solid rgba(56,189,248,.42);font-size:11px;font-weight:850}
 .psp-unlock{position:absolute;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));z-index:24;padding:7px 12px;border-radius:999px;border:1px solid #38bdf8;background:rgba(2,6,23,.9);color:#e0f2fe;font-size:10.5px;font-weight:900;cursor:pointer}
 .psp-err{position:absolute;inset:auto max(14px,env(safe-area-inset-right)) max(72px,calc(env(safe-area-inset-bottom) + 66px)) max(14px,env(safe-area-inset-left));z-index:20;padding:11px;border-radius:14px;background:rgba(15,23,42,.96);border:1px solid rgba(244,63,94,.45);display:flex;flex-direction:column;gap:8px;font-size:11px}
-#pro-stream-player-modal.is-drive-preview [data-psp-ctrl]{display:none!important}.psp-ctrl{position:absolute;bottom:0;left:0;right:0;z-index:18;background:linear-gradient(0deg,rgba(2,6,23,.92) 0%,rgba(2,6,23,.58) 70%,rgba(2,6,23,0) 100%);padding:14px max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));transition:opacity .2s ease}
+#pro-stream-player-modal.is-drive-preview [data-psp-ctrl]{display:none!important}#pro-stream-player-modal.is-drive-preview .psp-head{opacity:1!important;pointer-events:auto!important}.psp-ctrl{position:absolute;bottom:0;left:0;right:0;z-index:18;background:linear-gradient(0deg,rgba(2,6,23,.92) 0%,rgba(2,6,23,.58) 70%,rgba(2,6,23,0) 100%);padding:14px max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));transition:opacity .2s ease}
 .psp-ctrl.is-idle,.psp-head.is-idle{opacity:0;pointer-events:none}
 .psp-seek-wrap{position:relative;height:22px;display:flex;align-items:center;cursor:pointer;touch-action:none}
 .psp-seek-track{position:relative;width:100%;height:5px;border-radius:999px;background:rgba(148,163,184,.28);overflow:hidden}
@@ -43,7 +41,7 @@
 .psp-row{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;margin-top:3px}
 .psp-grp{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .psp-time{font-size:10px;font-weight:900;font-variant-numeric:tabular-nums;color:#cbd5e1;white-space:nowrap}
-.psp-volume{display:flex;align-items:center;gap:6px;font-size:10px;color:#cbd5e1}.psp-volume input{width:clamp(70px,18vw,150px);accent-color:#22d3ee}
+.psp-volume{display:flex;align-items:center;gap:6px;font-size:10px;color:#cbd5e1}.psp-volume input{width:clamp(70px,18vw,150px);accent-color:#22d3ee}.psp-volume-mute{display:grid;place-items:center;width:24px;height:28px;padding:0;border:0;background:transparent;color:#e2e8f0;cursor:pointer}
 .psp-drawer{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:max(60px,calc(env(safe-area-inset-bottom) + 56px));z-index:25;width:min(310px,90vw);max-height:calc(100vh - 104px);max-height:calc(100dvh - 104px);overflow-y:auto;padding:10px;border-radius:14px;background:#0f172a;border:1px solid rgba(56,189,248,.35);display:flex;flex-direction:column;gap:8px;font-size:11px}
 .psp-drawer-row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
 .psp-chip{min-height:34px;padding:6px 10px;border-radius:9px;border:1px solid rgba(148,163,184,.3);background:#1e293b;color:#f8fafc;font-size:10px;font-weight:850;cursor:pointer;touch-action:manipulation}
@@ -70,6 +68,12 @@
                     return cfg.directUrl || '';
                 };
                 const drivePreviewUrl = cfg.fileId ? `https://drive.google.com/file/d/${encodeURIComponent(cfg.fileId)}/preview` : '';
+                const useCorsMedia = (() => {
+                    try {
+                        const source = new URL(cfg.directUrl || '', location.href);
+                        return Boolean(cfg.isDriveFile || /^https?:$/.test(source.protocol));
+                    } catch { return Boolean(cfg.isDriveFile); }
+                })();
                 const playerTitle = (() => {
                     const raw = String(cfg.fileName || cfg.filename || cfg.title || '').trim();
                     try {
@@ -94,9 +98,8 @@
                 root.setAttribute('aria-modal', 'true');
                 root.innerHTML = `<div class="psp-shell">
                     <div class="psp-stage" data-psp-stage>
-                        <video id="pro-video-el" playsinline webkit-playsinline preload="metadata"${cfg.workerOrigin && cfg.isDriveFile ? ' crossorigin="anonymous"' : ''}></video>
+                        <video id="pro-video-el" playsinline webkit-playsinline preload="metadata"${useCorsMedia ? ' crossorigin="anonymous"' : ''}></video>
                         <div class="psp-bright-mask" data-psp-bright-mask></div>
-                        <div class="psp-subs" data-psp-subs></div>
                         <div class="psp-hud-pill" data-psp-hud></div>
                         <div class="psp-hold2x" data-psp-hold2x>2&times; FAST &raquo;</div>
                         <button type="button" class="psp-unlock" data-psp-unlock hidden>&#128275; Tap to Unlock</button>
@@ -129,7 +132,7 @@
                             </div>
                         </div>
                         <div class="psp-actions">
-                            <button type="button" class="psp-ibtn" data-psp-drive-rotate title="Rotate screen" aria-label="Rotate screen"><i class="fa-solid fa-rotate"></i></button><button type="button" class="psp-ibtn" data-psp-drive-fs title="Fullscreen" aria-label="Fullscreen">&#9974;</button><button type="button" class="psp-ibtn" data-psp-close aria-label="Close Player">&times;</button>
+                            <button type="button" class="psp-ibtn" data-psp-drive-rotate title="Rotate screen" aria-label="Rotate screen"><i class="fa-solid fa-rotate"></i></button><button type="button" class="psp-ibtn" data-psp-drive-fs title="Fullscreen" aria-label="Fullscreen"><i class="fa-solid fa-expand"></i></button><button type="button" class="psp-ibtn" data-psp-close aria-label="Close Player">&times;</button>
                         </div>
                     </header>
                     <footer class="psp-ctrl" data-psp-ctrl>
@@ -141,62 +144,19 @@
                             <input type="range" class="psp-seek-range" data-psp-seek min="0" max="1000" value="0" aria-label="Seek timeline">
                         </div>
                         <div class="psp-row">
-                            <div class="psp-volume" data-psp-volume-wrap><i class="fa-solid fa-volume-high"></i><input type="range" min="0" max="300" step="1" value="100" data-psp-volume aria-label="Volume up to 300 percent"><span data-psp-volume-value>100%</span></div>
+                            <div class="psp-volume" data-psp-volume-wrap><button type="button" class="psp-volume-mute" data-psp-mute aria-label="Mute" title="Mute"><i class="fa-solid fa-volume-high" aria-hidden="true"></i></button><input type="range" min="0" max="300" step="1" value="100" data-psp-volume aria-label="Volume up to 300 percent"><span data-psp-volume-value>100%</span></div>
                             <div class="psp-grp">
                                 <button type="button" class="psp-ibtn" data-psp-play aria-label="Play / Pause"><i class="fa-solid fa-play"></i></button>
                                 <span class="psp-time" data-psp-time>00:00 / 00:00</span>
                             </div>
                             <div class="psp-grp">
-                                <button type="button" class="psp-ibtn is-on" data-psp-cc title="Subtitles / Captions">CC</button>
-                                <button type="button" class="psp-ibtn" data-psp-audio-btn title="Audio Tracks &amp; Sound"><i class="fa-solid fa-headphones"></i> Audio</button>
                                 <button type="button" class="psp-ibtn is-on" data-psp-fit-cycle title="Stretch / Original">STRETCH</button>
                                 <button type="button" class="psp-ibtn" data-psp-rotate title="Rotate Screen"><i class="fa-solid fa-rotate"></i></button>
-                                <button type="button" class="psp-ibtn" data-psp-pip title="Picture in Picture">PiP</button><button type="button" class="psp-ibtn" data-psp-fs aria-label="Fullscreen Landscape" title="Fullscreen (Landscape)">&#9974;</button>
+                                <button type="button" class="psp-ibtn" data-psp-pip title="Picture in Picture">PiP</button><button type="button" class="psp-ibtn" data-psp-fs aria-label="Fullscreen" title="Fullscreen"><i class="fa-solid fa-expand"></i></button>
                                 <button type="button" class="psp-ibtn" data-psp-more title="Settings &amp; Menu">&#9881;</button>
                             </div>
                         </div>
                     </footer>
-                    <div class="psp-drawer" data-psp-audio-drawer hidden>
-                        <div class="psp-drawer-row"><strong>Audio Tracks &amp; Sound</strong><button type="button" class="psp-chip" data-psp-audio-close>&times;</button></div>
-
-                        <div class="psp-drawer-row" data-psp-audio-row>
-                            <span>Tracks:</span>
-                            <div class="psp-grp" data-psp-audio-tracks><button type="button" class="psp-chip is-on" data-psp-audio-fallback="0">Track 1 &middot; Default</button></div>
-                        </div>
-                        <div class="psp-drawer-row">
-                            <label class="psp-chip">Load External Audio (.mp3/.m4a)<input type="file" accept="audio/*" data-psp-audio-file hidden></label>
-                        </div>
-                    </div>
-                    <div class="psp-drawer" data-psp-cc-drawer hidden>
-                        <div class="psp-drawer-row"><strong>Subtitles (CC)</strong><button type="button" class="psp-chip" data-psp-cc-close>&times;</button></div>
-                        <div class="psp-drawer-row">
-                            <button type="button" class="psp-chip is-on" data-psp-cc-toggle>CC: ON</button>
-                            <button type="button" class="psp-chip" data-psp-scan-mp4>Scan Embedded</button>
-                            <label class="psp-chip">Load .SRT/.VTT<input type="file" accept=".srt,.vtt,text/plain,text/vtt" data-psp-sub-file hidden></label>
-                            <select data-psp-ai-language aria-label="AI subtitle language" class="psp-chip"><option value="en">AI · English</option><option value="hi">AI · Hindi</option><option value="es">AI · Spanish</option><option value="fr">AI · French</option><option value="de">AI · German</option><option value="it">AI · Italian</option><option value="ja">AI · Japanese</option><option value="ko">AI · Korean</option><option value="nl">AI · Dutch</option><option value="pl">AI · Polish</option><option value="pt">AI · Portuguese</option><option value="ru">AI · Russian</option><option value="cs">AI · Czech</option></select><button type="button" class="psp-chip" data-psp-ai-generate>Generate AI subtitles</button><span data-psp-ai-status style="color:#94a3b8"></span>
-                        </div>
-                        <div class="psp-drawer-row">
-                            <span>Tracks:</span>
-                            <div class="psp-grp" data-psp-sub-tracks><span style="color:#94a3b8">Embedded subtitles are being scanned</span></div>
-                        </div>
-                        <div class="psp-drawer-row">
-                            <span>Size:</span>
-                            <div class="psp-grp">
-                                <button type="button" class="psp-chip" data-psp-sub-size="13">S</button>
-                                <button type="button" class="psp-chip is-on" data-psp-sub-size="16">M</button>
-                                <button type="button" class="psp-chip" data-psp-sub-size="20">L</button>
-                                <button type="button" class="psp-chip" data-psp-sub-size="24">XL</button>
-                            </div>
-                        </div>
-                        <div class="psp-drawer-row">
-                            <span>Sync (<span data-psp-sub-offset>0.0s</span>):</span>
-                            <div class="psp-grp">
-                                <button type="button" class="psp-chip" data-psp-sub-sync="-0.5">-0.5s</button>
-                                <button type="button" class="psp-chip" data-psp-sub-sync="0">0</button>
-                                <button type="button" class="psp-chip" data-psp-sub-sync="0.5">+0.5s</button>
-                            </div>
-                        </div>
-                    </div>
                     <div class="psp-drawer" data-psp-more-drawer hidden>
                         <div class="psp-drawer-row"><strong>Player Menu &amp; Settings</strong><button type="button" class="psp-chip" data-psp-more-close>&times;</button></div>
                         <div class="psp-drawer-row">
@@ -247,7 +207,6 @@
                 const stage = root.querySelector('[data-psp-stage]');
                 const hud = root.querySelector('[data-psp-hud]');
                 const hold2x = root.querySelector('[data-psp-hold2x]');
-                const subsEl = root.querySelector('[data-psp-subs]');
                 const errBox = root.querySelector('[data-psp-err]');
                 const modeBadge = root.querySelector('[data-psp-mode-badge]');
                 const statusEl = root.querySelector('[data-psp-status]');
@@ -256,8 +215,8 @@
                 const bufBar = root.querySelector('[data-psp-buf]');
                 const fillBar = root.querySelector('[data-psp-fill]');
                 const seekRange = root.querySelector('[data-psp-seek]');
-                const audioDrawer = root.querySelector('[data-psp-audio-drawer]');
-                const ccDrawer = root.querySelector('[data-psp-cc-drawer]');
+                const audioDrawer = null;
+                const ccDrawer = null;
                 const moreDrawer = root.querySelector('[data-psp-more-drawer]');
                 const resumeBar = root.querySelector('[data-psp-resume]');
                 const brightMask = root.querySelector('[data-psp-bright-mask]');
@@ -267,13 +226,7 @@
                 let curEngine = 'stream';
                 let locked = false, hudTimer = 0, idleTimer = 0;
                 let containerScanStarted = false;
-                let ccEnabled = true, subOffset = 0, subSize = 16, activeTrackIdx = -1;
-                const selectedSubTracks = new Set();
-                const subTracks = []; // [{ label, lang, cues: [{ start, end, text }], _seen?: Set }]
-                let activeAudioIdx = 0;
                 let cloudHls = null, cloudDash = null, activeStreamUid = "", streamReadyPromise = null, cloudflareFailed = false;
-                let detectedAudioMeta = [];
-                let extAudio = null, extAudioUrl = '';
                 const scanAbort = new AbortController();
                 const resumeKey = 'pro_stream_pos_' + (cfg.fileId || encodeURIComponent(cfg.directUrl || 'media')).slice(0, 64);
 
@@ -299,7 +252,7 @@
                         idleTimer = setTimeout(() => setUiHidden(true), 5000);
                     } else {
                         ctrl.classList.add('is-idle');
-                        idleTimer = setTimeout(() => head.classList.add('is-idle'), 5000);
+                        head.classList.remove('is-idle');
                     }
                 };
                 let revealTapCandidate = null;
@@ -337,225 +290,8 @@
                     event.preventDefault();
                     revealedControl.click();
                 }, { capture: true });
-                const parseSrtOrVtt = raw => {
-                    const txt = String(raw || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
-                    const toSec = ts => {
-                        const m = ts.trim().match(/(?:(\d+):)?(\d{1,2}):(\d{2})[,.](\d{1,3})/);
-                        if (!m) return NaN;
-                        return (Number(m[1] || 0) * 3600) + (Number(m[2]) * 60) + Number(m[3]) + (Number(m[4].padEnd(3, '0')) / 1000);
-                    };
-                    const cues = [];
-                    txt.split(/\n{2,}/).forEach(block => {
-                        const lines = block.split('\n').map(l => l.trimEnd()).filter(Boolean);
-                        const idx = lines.findIndex(l => l.includes('-->'));
-                        if (idx === -1) return;
-                        const parts = lines[idx].split('-->');
-                        const start = toSec(parts[0]), end = toSec((parts[1] || '').trim().split(/\s+/)[0]);
-                        const text = lines.slice(idx + 1).join('\n').replace(/<[^>]+>/g, '').trim();
-                        if (Number.isFinite(start) && Number.isFinite(end) && text) cues.push({ start, end, text });
-                    });
-                    return cues;
-                };
-                const renderTrackChips = () => {
-                    const wrap = root.querySelector('[data-psp-sub-tracks]');
-                    if (!wrap) return;
-                    if (!selectedSubTracks.size && activeTrackIdx >= 0) selectedSubTracks.add(activeTrackIdx);
-                    const custom = subTracks.map((t, i) => `<button type="button" class="psp-chip${selectedSubTracks.has(i) ? ' is-on' : ''}" data-psp-pick-sub="${i}" aria-pressed="${selectedSubTracks.has(i)}">${escP(t.label)} (${t.cues.length})</button>`).join('');
-                    const hlsTracks = cloudHls?.subtitleTracks || [];
-                    const dashTracks = cloudDash?.getTracksFor?.('text') || [];
-                    const nativeTracks = (!hlsTracks.length && !dashTracks.length && video.textTracks) ? [...video.textTracks].filter(t => /subtitles|captions/i.test(t.kind || '')) : [];
-                    const manifest = hlsTracks.length
-                        ? `<button type="button" class="psp-chip${cloudHls.subtitleTrack < 0 ? ' is-on' : ''}" data-psp-hls-sub="-1">Off</button>` + hlsTracks.map((t, i) => `<button type="button" class="psp-chip${cloudHls.subtitleTrack === i ? ' is-on' : ''}" data-psp-hls-sub="${i}">${escP(t.name || t.lang || `Subtitle ${i + 1}`)}</button>`).join('')
-                        : dashTracks.map((t, i) => `<button type="button" class="psp-chip${cloudDash.getCurrentTrackFor?.('text')?.index === t.index ? ' is-on' : ''}" data-psp-dash-sub="${i}">${escP(t.lang || t.labels?.[0]?.text || `Subtitle ${i + 1}`)}</button>`).join('');
-                    const native = nativeTracks.map((t, i) => `<button type="button" class="psp-chip${t.mode === 'showing' ? ' is-on' : ''}" data-psp-native-sub="${i}">${escP(t.label || t.language || `Subtitle ${i + 1}`)}</button>`).join('');
-                    wrap.innerHTML = custom + manifest + native || '<span style="color:#94a3b8">No subtitles found yet</span>';
-                };
-                const updateActiveSub = () => {
-                    if (!ccEnabled) { subsEl.replaceChildren(); return; }
-                    const t = video.currentTime - subOffset;
-                    const hits = [...selectedSubTracks].map(i => subTracks[i]?.cues.find(c => t >= c.start && t <= c.end)?.text).filter(Boolean);
-                    subsEl.style.fontSize = subSize + 'px';
-                    subsEl.innerHTML = hits.map(text => `<div class="psp-sub-line">${escP(text)}</div>`).join('');
-                };
 
-                const renderAudioTrackChips = (noticeMsg = '') => {
-                    const aWrap = root.querySelector('[data-psp-audio-tracks]');
-                    if (!aWrap) return;
-                    const nativeTracks = video.audioTracks ? [...video.audioTracks] : [];
-                    const hlsTracks = cloudHls?.audioTracks || [];
-                    const dashTracks = cloudDash?.getTracksFor?.("audio") || [];
-                    let items = [];
-                    if (hlsTracks.length) {
-                        items = detectedAudioMeta.length > hlsTracks.length
-                            ? detectedAudioMeta.map((meta, i) => ({ idx: i, lbl: `${meta.label}${meta.codec ? ' (' + meta.codec + ')' : ''}`, on: i < hlsTracks.length && i === cloudHls.audioTrack }))
-                            : hlsTracks.map((tr, i) => ({ idx: i, lbl: [tr.name || tr.lang || ('Audio ' + (i + 1)), tr.codecSet].filter(Boolean).join(' · '), on: i === cloudHls.audioTrack }));
-                    } else if (dashTracks.length) {
-                        items = detectedAudioMeta.length > dashTracks.length
-                            ? detectedAudioMeta.map((meta, i) => ({ idx: i, lbl: `${meta.label}${meta.codec ? ' (' + meta.codec + ')' : ''}`, on: i < dashTracks.length && cloudDash.getCurrentTrackFor?.("audio")?.index === dashTracks[i]?.index }))
-                            : dashTracks.map((tr, i) => ({ idx: i, lbl: tr.lang || tr.labels?.[0]?.text || ("Audio " + (i + 1)), on: cloudDash.getCurrentTrackFor?.("audio")?.index === tr.index }));
-                    } else if (nativeTracks.length > 0) {
-                        items = nativeTracks.map((tr, i) => {
-                            const meta = detectedAudioMeta[i];
-                            const lbl = meta ? `${meta.label}${meta.codec ? ' (' + meta.codec + ')' : ''}` : (tr.label || tr.language || `Track ${i + 1}`);
-                            return { idx: i, lbl, on: tr.enabled };
-                        });
-                    } else if (detectedAudioMeta.length > 0) {
-                        items = detectedAudioMeta.map((m, i) => ({
-                            idx: i,
-                            lbl: `${i + 1}. ${m.label}${m.codec ? ' (' + m.codec + ')' : ''}`,
-                            on: i === activeAudioIdx
-                        }));
-                    } else {
-                        items = [{ idx: 0, lbl: 'Track 1 · Default Audio', on: true }];
-                    }
-                    const chipsHtml = items.map(it => `<button type="button" class="psp-chip${it.on ? ' is-on' : ''}" data-psp-audio="${it.idx}">${escP(it.lbl)}</button>`).join('');
-                    const note = noticeMsg || ((hlsTracks.length && detectedAudioMeta.length > hlsTracks.length) ? 'All source audio names are shown; only audio tracks present in the HLS stream can be switched here.' : '');
-                    const noteHtml = note
-                        ? `<div style="width:100%;font-size:9.5px;color:#fbbf24;margin-top:3px">${escP(note)} <a class="psp-chip" href="${escP(buildVlcIntentUrl(streamBaseUrl))}" style="text-decoration:none;margin-left:4px;display:inline-block">Open VLC / MX</a></div>`
-                        : '';
-                    aWrap.innerHTML = chipsHtml + noteHtml;
-                };
-                renderAudioTrackChips();
-
-                // Unified Container Scanner (Sniffs MP4/MKV by magic bytes: extracts Audio tracks + MP4 & live progressive MKV subtitles)
-                let mkvState = null;
-                let mkvChunkBusy = false;
-                let lastMkvSubCheckAt = 0;
-
-                const cleanAssText = (raw, codec) => {
-                    let t = String(raw || '').replace(/\0/g, '').trim();
-                    if (/ASS|SSA/i.test(codec || '')) {
-                        const m = t.match(/^(?:[^,]*,){8}([\s\S]*)$/);
-                        if (m) t = m[1];
-                        t = t.replace(/\{\\[^}]*\}/g, '').replace(/\\N/gi, '\n').replace(/\\h/gi, ' ');
-                    }
-                    return t.replace(/<[^>]+>/g, '').trim();
-                };
-
-                const parseMkvClustersFromBuffer = buf => {
-                    if (!mkvState || !buf || buf.length < 12) return 0;
-                    const readVint = (b, o, mask = true) => {
-                        if (o >= b.length) return null;
-                        const first = b[o];
-                        let len = 1, m = 0x80;
-                        while (len <= 8 && !(first & m)) { len++; m >>= 1; }
-                        if (len > 8 || o + len > b.length) return null;
-                        let val = mask ? (first & (m - 1)) : first;
-                        for (let i = 1; i < len; i++) val = val * 256 + b[o + i];
-                        return { val, len };
-                    };
-                    const readUint = (b, s, e) => { let v = 0; for (let i = s; i < e; i++) v = v * 256 + b[i]; return v; };
-                    const dec = new TextDecoder('utf-8');
-                    let added = 0;
-                    for (let i = 0; i + 8 < buf.length; i++) {
-                        if (buf[i] !== 0x1F || buf[i + 1] !== 0x43 || buf[i + 2] !== 0xB6 || buf[i + 3] !== 0x75) continue;
-                        const csz = readVint(buf, i + 4, true);
-                        const cStart = i + 4 + (csz ? csz.len : 1);
-                        const cEnd = (csz && csz.val > 0 && csz.val < 32 * 1024 * 1024) ? Math.min(buf.length, cStart + csz.val) : buf.length;
-                        let clusterTc = 0, p = cStart;
-                        while (p + 2 < cEnd) {
-                            const eid = readVint(buf, p, false);
-                            if (!eid) break;
-                            const esz = readVint(buf, p + eid.len, true);
-                            if (!esz || esz.val < 0) break;
-                            const ds = p + eid.len + esz.len, de = Math.min(cEnd, ds + esz.val);
-                            if (eid.val === 0xE7) {
-                                clusterTc = readUint(buf, ds, de);
-                            } else if (eid.val === 0xA3 && de - ds > 4) {
-                                const tv = readVint(buf, ds, true);
-                                const slot = tv ? mkvState.subTrackSlots.get(tv.val) : undefined;
-                                if (slot !== undefined && ds + tv.len + 3 < de) {
-                                    const rawRel = (buf[ds + tv.len] << 8) | buf[ds + tv.len + 1];
-                                    const relTc = rawRel >= 32768 ? rawRel - 65536 : rawRel;
-                                    const trackInfo = mkvState.trackMeta.get(tv.val);
-                                    const txt = cleanAssText(dec.decode(buf.subarray(ds + tv.len + 3, de)), trackInfo?.codec);
-                                    if (txt) {
-                                        const start = Math.max(0, (clusterTc + relTc) * mkvState.tickSec);
-                                        const tr = subTracks[slot];
-                                        const key = `${Math.round(start * 20)}:${txt}`;
-                                        if (!tr._seen.has(key)) {
-                                            tr._seen.add(key);
-                                            tr.cues.push({ start, end: start + Math.min(5.5, Math.max(2.0, txt.length * 0.065)), text: txt });
-                                            added++;
-                                        }
-                                    }
-                                }
-                            } else if (eid.val === 0xA0) {
-                                let blkOff = -1, blkEnd = -1, blkDur = 0, q = ds;
-                                while (q + 2 < de) {
-                                    const bid = readVint(buf, q, false);
-                                    if (!bid) break;
-                                    const bsz = readVint(buf, q + bid.len, true);
-                                    if (!bsz) break;
-                                    const bs = q + bid.len + bsz.len, be = Math.min(de, bs + bsz.val);
-                                    if (bid.val === 0xA1) { blkOff = bs; blkEnd = be; }
-                                    else if (bid.val === 0x9B) { blkDur = readUint(buf, bs, be); }
-                                    q = be;
-                                }
-                                if (blkOff >= 0 && blkEnd - blkOff > 4) {
-                                    const tv = readVint(buf, blkOff, true);
-                                    const slot = tv ? mkvState.subTrackSlots.get(tv.val) : undefined;
-                                    if (slot !== undefined && blkOff + tv.len + 3 < blkEnd) {
-                                        const rawRel = (buf[blkOff + tv.len] << 8) | buf[blkOff + tv.len + 1];
-                                        const relTc = rawRel >= 32768 ? rawRel - 65536 : rawRel;
-                                        const trackInfo = mkvState.trackMeta.get(tv.val);
-                                        const txt = cleanAssText(dec.decode(buf.subarray(blkOff + tv.len + 3, blkEnd)), trackInfo?.codec);
-                                        if (txt) {
-                                            const start = Math.max(0, (clusterTc + relTc) * mkvState.tickSec);
-                                            const dur = blkDur > 0 ? Math.max(0.4, blkDur * mkvState.tickSec) : Math.min(5.5, Math.max(2.0, txt.length * 0.065));
-                                            const tr = subTracks[slot];
-                                            const key = `${Math.round(start * 20)}:${txt}`;
-                                            if (!tr._seen.has(key)) {
-                                                tr._seen.add(key);
-                                                tr.cues.push({ start, end: start + dur, text: txt });
-                                                added++;
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            p = de;
-                        }
-                        i = Math.max(i, cEnd - 1);
-                    }
-                    return added;
-                };
-
-                const ensureMkvSubsAt = async (timeSec) => {
-                    if (!mkvState || !mkvState.subTrackSlots.size || mkvChunkBusy) return;
-                    let targetOff = -1;
-                    if (mkvState.cuePoints.length) {
-                        let cand = mkvState.cuePoints[0];
-                        for (let i = 0; i < mkvState.cuePoints.length; i++) {
-                            if (mkvState.cuePoints[i].sec <= timeSec + 2) cand = mkvState.cuePoints[i];
-                            else break;
-                        }
-                        targetOff = cand.off;
-                    } else if (mkvState.totalSize > mkvState.firstClusterOff && Number.isFinite(video.duration) && video.duration > 0) {
-                        const frac = Math.max(0, Math.min(0.99, (timeSec - 4) / video.duration));
-                        targetOff = mkvState.firstClusterOff + Math.floor(frac * (mkvState.totalSize - mkvState.firstClusterOff));
-                    } else {
-                        targetOff = mkvState.firstClusterOff;
-                    }
-                    const bucket = Math.floor(targetOff / 655360) * 655360;
-                    if (targetOff < 0 || mkvState.scannedBuckets.has(bucket)) return;
-                    if (mkvState.scannedBuckets.size > 40) mkvState.scannedBuckets.clear();
-                    mkvState.scannedBuckets.add(bucket);
-                    mkvChunkBusy = true;
-                    try {
-                        const fetchStart = Math.max(mkvState.firstClusterOff, bucket);
-                        const fetchEnd = fetchStart + 786431;
-                        const r = await fetch(mkvState.url, { headers: { Range: `bytes=${fetchStart}-${fetchEnd}` }, signal: scanAbort.signal });
-                        if (r.ok) {
-                            const chunk = new Uint8Array(await r.arrayBuffer());
-                            const added = parseMkvClustersFromBuffer(chunk);
-                            if (added > 0) {
-                                renderTrackChips();
-                                updateActiveSub();
-                            }
-                        }
-                    } catch {} finally { mkvChunkBusy = false; }
-                };
+                // Unified Container Scanner (Sniffs MP4/MKV metadata and flags audio codecs the browser may not decode)
 
                 const scanMediaContainerTracks = async (streamUrl) => {
                     if (containerScanStarted || !streamUrl) return;
@@ -563,16 +299,11 @@
                     const fetchRange = async (start, end) => {
                         const r = await fetch(streamUrl, { headers: { Range: `bytes=${start}-${end}` }, signal: scanAbort.signal });
                         if (!r.ok) throw new Error('range ' + r.status);
-                        let total = 0;
-                        const cr = r.headers.get('content-range') || '';
-                        const cm = cr.match(/\/(\d+)/);
-                        if (cm) total = Number(cm[1]) || 0;
-                        return { data: new Uint8Array(await r.arrayBuffer()), total };
+                        return { data: new Uint8Array(await r.arrayBuffer()) };
                     };
                     try {
                         const headRes = await fetchRange(0, 262143);
                         const b = headRes.data;
-                        const totalFileSize = headRes.total || Number(cfg.sizeBytes) || 0;
                         if (b.length < 16) return;
                         const u32 = (arr, o) => ((arr[o] << 24) | (arr[o + 1] << 16) | (arr[o + 2] << 8) | arr[o + 3]) >>> 0;
                         const u64 = (arr, o) => u32(arr, o) * 4294967296 + u32(arr, o + 4);
@@ -601,14 +332,9 @@
                                     break;
                                 }
                             }
-                            let seekTracksOff = -1, seekCuesOff = -1, timecodeScale = 1000000;
+                            let seekTracksOff = -1;
                             for (let i = 0; i + 8 < b.length; i++) {
-                                if (b[i] === 0x2A && b[i + 1] === 0xD7 && b[i + 2] === 0xB1) {
-                                    const sz = readVint(b, i + 3, true);
-                                    if (sz && sz.val > 0 && sz.val <= 8 && i + 3 + sz.len + sz.val <= b.length) {
-                                        timecodeScale = readUint(b, i + 3 + sz.len, i + 3 + sz.len + sz.val) || 1000000;
-                                    }
-                                } else if (b[i] === 0x11 && b[i + 1] === 0x4D && b[i + 2] === 0x9B && b[i + 3] === 0x74) {
+                                if (b[i] === 0x11 && b[i + 1] === 0x4D && b[i + 2] === 0x9B && b[i + 3] === 0x74) {
                                     const ssz = readVint(b, i + 4, true);
                                     if (ssz && ssz.val > 0 && ssz.val < 65536) {
                                         let sp = i + 4 + ssz.len, send = Math.min(b.length, sp + ssz.val);
@@ -628,7 +354,6 @@
                                                 }
                                                 if (idBytes && idBytes.length === 4 && posVal >= 0) {
                                                     if (idBytes[0] === 0x16 && idBytes[1] === 0x54 && idBytes[2] === 0xAE && idBytes[3] === 0x6B) seekTracksOff = segDataOff + posVal;
-                                                    else if (idBytes[0] === 0x1C && idBytes[1] === 0x53 && idBytes[2] === 0xBB && idBytes[3] === 0x6B) seekCuesOff = segDataOff + posVal;
                                                 }
                                             }
                                             sp = se;
@@ -655,7 +380,7 @@
                                     tracksLoc = findTracksBuf(tb);
                                 } catch {}
                             }
-                            const audioMeta = [], subTrackSlots = new Map(), trackMeta = new Map();
+                            const audioMeta = [];
                             if (tracksLoc) {
                                 const { src, ts, te } = tracksLoc;
                                 let p = ts;
@@ -664,103 +389,29 @@
                                     if (!eid || !esz) break;
                                     const cs = p + eid.len + esz.len, ce = Math.min(te, cs + esz.val);
                                     if (eid.val === 0xAE) {
-                                        let num = 0, tp = 0, lang = '', name = '', codec = '', q = cs;
+                                        let tp = 0, lang = '', name = '', codec = '', q = cs;
                                         while (q + 2 < ce) {
                                             const tid = readVint(src, q, false), tsz = tid ? readVint(src, q + tid.len, true) : null;
                                             if (!tid || !tsz) break;
                                             const vs = q + tid.len + tsz.len, ve = Math.min(ce, vs + tsz.val);
-                                            if (tid.val === 0xD7 && ve > vs) num = readUint(src, vs, ve);
-                                            else if (tid.val === 0x83 && ve > vs) tp = src[vs];
+                                            if (tid.val === 0x83 && ve > vs) tp = src[vs];
                                             else if ((tid.val === 0x22B59C || tid.val === 0x22B59D) && ve > vs) lang = dec.decode(src.subarray(vs, ve)).replace(/\0/g, '').trim();
                                             else if (tid.val === 0x536E && ve > vs) name = dec.decode(src.subarray(vs, ve)).replace(/\0/g, '').trim();
                                             else if (tid.val === 0x86 && ve > vs) codec = dec.decode(src.subarray(vs, ve)).replace(/\0/g, '').trim();
                                             q = ve;
                                         }
-                                        if (tp === 2) {
-                                            audioMeta.push({ label: name || (lang ? lang.toUpperCase() : `Audio ${audioMeta.length + 1}`), codec: codec.replace(/^A_/, '') });
-                                        } else if (tp === 17 && num > 0) {
-                                            trackMeta.set(num, { lang: lang || 'und', name, codec });
-                                            if (/^S_TEXT\/(UTF8|ASS|SSA|WEBVTT)/i.test(codec)) {
-                                                const isEng = /\b(en|eng|english)\b/i.test(`${lang} ${name}`);
-                                                const lbl = name || (isEng ? `English #${subTracks.length + 1}` : (lang ? `${lang.toUpperCase()} #${subTracks.length + 1}` : `Subtitle #${subTracks.length + 1}`));
-                                                const slot = subTracks.length;
-                                                subTracks.push({ label: lbl, lang, cues: [], _seen: new Set() });
-                                                subTrackSlots.set(num, slot);
-                                                if (isEng || activeTrackIdx < 0) activeTrackIdx = slot;
-                                            }
-                                        }
+                                        if (tp === 2) audioMeta.push({ label: name || (lang ? lang.toUpperCase() : `Audio ${audioMeta.length + 1}`), codec: codec.replace(/^A_/, '') });
                                     }
                                     p = ce;
                                 }
                             }
                             if (audioMeta.length) {
-                                detectedAudioMeta = audioMeta;
-                                renderAudioTrackChips();
                                 if (needsAudioTranscode(audioMeta) && curEngine === 'stream' && drivePreviewUrl) {
                                     statusEl.textContent = 'Native playback active · Drive Viewer fallback ready';
                                 } else if (needsAudioTranscode(audioMeta) && !cfg.isDriveFile && curEngine !== 'cloudflare' && !cloudflareFailed && cfg.workerOrigin && (cfg.fileId || cfg.directUrl)) {
                                     statusEl.textContent = 'Converting audio to browser-compatible stereo…';
                                     loadEngine('cloudflare', video.currentTime || 0, true);
                                 }
-                            }
-                            let firstClusterOff = tracksLoc ? tracksLoc.te : 0;
-                            for (let i = 0; i + 4 < b.length; i++) {
-                                if (b[i] === 0x1F && b[i + 1] === 0x43 && b[i + 2] === 0xB6 && b[i + 3] === 0x75) { firstClusterOff = i; break; }
-                            }
-                            const cuePoints = [];
-                            if (seekCuesOff > 0 && subTrackSlots.size) {
-                                try {
-                                    const cb = (await fetchRange(seekCuesOff, seekCuesOff + 524287)).data;
-                                    if (cb.length > 8 && cb[0] === 0x1C && cb[1] === 0x53 && cb[2] === 0xBB && cb[3] === 0x6B) {
-                                        const csz = readVint(cb, 4, true);
-                                        let cp = 4 + (csz ? csz.len : 1);
-                                        const cend = csz && csz.val > 0 ? Math.min(cb.length, cp + csz.val) : cb.length;
-                                        while (cp + 2 < cend) {
-                                            const pid = readVint(cb, cp, false), psz = pid ? readVint(cb, cp + pid.len, true) : null;
-                                            if (!pid || !psz) break;
-                                            const ps = cp + pid.len + psz.len, pe = Math.min(cend, ps + psz.val);
-                                            if (pid.val === 0xBB) {
-                                                let cueTime = -1, clusterPos = -1, q = ps;
-                                                while (q + 2 < pe) {
-                                                    const cid = readVint(cb, q, false), csl = cid ? readVint(cb, q + cid.len, true) : null;
-                                                    if (!cid || !csl) break;
-                                                    const xs = q + cid.len + csl.len, xe = Math.min(pe, xs + csl.val);
-                                                    if (cid.val === 0xB3) cueTime = readUint(cb, xs, xe);
-                                                    else if (cid.val === 0xB7) {
-                                                        let k = xs;
-                                                        while (k + 2 < xe) {
-                                                            const tid = readVint(cb, k, false), tsl = tid ? readVint(cb, k + tid.len, true) : null;
-                                                            if (!tid || !tsl) break;
-                                                            const ys = k + tid.len + tsl.len, ye = Math.min(xe, ys + tsl.val);
-                                                            if (tid.val === 0xF1 && clusterPos < 0) clusterPos = readUint(cb, ys, ye);
-                                                            k = ye;
-                                                        }
-                                                    }
-                                                    q = xe;
-                                                }
-                                                if (cueTime >= 0 && clusterPos >= 0) {
-                                                    cuePoints.push({ sec: (cueTime * timecodeScale) / 1e9, off: segDataOff + clusterPos });
-                                                }
-                                            }
-                                            cp = pe;
-                                        }
-                                    }
-                                } catch {}
-                            }
-                            if (subTrackSlots.size) {
-                                mkvState = {
-                                    url: streamUrl,
-                                    tickSec: timecodeScale / 1e9,
-                                    firstClusterOff,
-                                    totalSize: totalFileSize,
-                                    subTrackSlots,
-                                    trackMeta,
-                                    cuePoints: cuePoints.sort((x, y) => x.sec - y.sec),
-                                    scannedBuckets: new Set()
-                                };
-                                parseMkvClustersFromBuffer(b);
-                                renderTrackChips();
-                                ensureMkvSubsAt(video.currentTime || 0);
                             }
                             return;
                         }
@@ -803,7 +454,6 @@
                                 return cur;
                             };
                             const mp4Audio = [];
-                            let subIdx = 0;
                             for (const trak of iterBoxes(moov, 0, moov.length).filter(x => x.type === 'trak')) {
                                 const hdlr = findBox(moov, trak.off, trak.end, 'mdia', 'hdlr');
                                 if (!hdlr || hdlr.end - hdlr.off < 12) continue;
@@ -821,90 +471,8 @@
                                     mp4Audio.push({ label: langCode && /^[a-z]{2,3}$/i.test(langCode) ? langCode.toUpperCase() : `Track ${mp4Audio.length + 1}`, codec: codecName });
                                     continue;
                                 }
-                                if (hType !== 'sbtl' && hType !== 'text' && hType !== 'subp') continue;
-                                const stts = findBox(moov, stbl.off, stbl.end, 'stts');
-                                const stsc = findBox(moov, stbl.off, stbl.end, 'stsc');
-                                const stsz = findBox(moov, stbl.off, stbl.end, 'stsz');
-                                const stco = findBox(moov, stbl.off, stbl.end, 'stco');
-                                const co64 = findBox(moov, stbl.off, stbl.end, 'co64');
-                                if (!stts || !stsc || !stsz || (!stco && !co64)) continue;
-
-                                const durs = [];
-                                const sttsCount = u32(moov, stts.off + 4);
-                                for (let i = 0; i < sttsCount; i++) {
-                                    const cnt = u32(moov, stts.off + 8 + i * 8), dur = u32(moov, stts.off + 12 + i * 8);
-                                    for (let k = 0; k < cnt && durs.length < 15000; k++) durs.push(dur);
-                                }
-                                const uniSz = u32(moov, stsz.off + 4), sampCnt = Math.min(u32(moov, stsz.off + 8), 15000);
-                                const sizes = [];
-                                for (let i = 0; i < sampCnt; i++) sizes.push(uniSz || u32(moov, stsz.off + 12 + i * 4));
-                                const chunks = [];
-                                if (co64) {
-                                    const cc = u32(moov, co64.off + 4);
-                                    for (let i = 0; i < cc; i++) chunks.push(u64(moov, co64.off + 8 + i * 8));
-                                } else {
-                                    const cc = u32(moov, stco.off + 4);
-                                    for (let i = 0; i < cc; i++) chunks.push(u32(moov, stco.off + 8 + i * 4));
-                                }
-                                const stscEntries = [];
-                                const scCnt = u32(moov, stsc.off + 4);
-                                for (let i = 0; i < scCnt; i++) stscEntries.push({ first: u32(moov, stsc.off + 8 + i * 12), spc: u32(moov, stsc.off + 12 + i * 12) });
-                                const samplePos = [];
-                                let sIdx = 0;
-                                for (let cIdx = 0; cIdx < chunks.length && sIdx < sizes.length; cIdx++) {
-                                    let spc = 1;
-                                    for (let e = stscEntries.length - 1; e >= 0; e--) if (cIdx + 1 >= stscEntries[e].first) { spc = stscEntries[e].spc; break; }
-                                    let off = chunks[cIdx];
-                                    for (let k = 0; k < spc && sIdx < sizes.length; k++) {
-                                        samplePos.push({ off, len: sizes[sIdx], dur: durs[sIdx] || timescale });
-                                        off += sizes[sIdx];
-                                        sIdx++;
-                                    }
-                                }
-                                const nonEmpty = samplePos.filter(s => s.len > 2 && s.len < 4096);
-                                if (!nonEmpty.length) continue;
-                                const totalBytesSamples = nonEmpty.reduce((a, b2) => a + b2.len, 0);
-                                if (totalBytesSamples > 2 * 1024 * 1024) continue;
-                                const chunksMap = new Map();
-                                for (let i = 0; i < nonEmpty.length;) {
-                                    const start = nonEmpty[i].off;
-                                    let end = nonEmpty[i].off + nonEmpty[i].len - 1;
-                                    while (i + 1 < nonEmpty.length && nonEmpty[i + 1].off - end <= 16384 && (nonEmpty[i + 1].off + nonEmpty[i + 1].len - start) <= 262144) {
-                                        i++;
-                                        end = Math.max(end, nonEmpty[i].off + nonEmpty[i].len - 1);
-                                    }
-                                    const buf = (await fetchRange(start, end)).data;
-                                    for (let j = 0; j < nonEmpty.length; j++) {
-                                        if (nonEmpty[j].off >= start && nonEmpty[j].off + nonEmpty[j].len - 1 <= end) {
-                                            chunksMap.set(nonEmpty[j].off, buf.subarray(nonEmpty[j].off - start, nonEmpty[j].off - start + nonEmpty[j].len));
-                                        }
-                                    }
-                                    i++;
-                                }
-                                const dec = new TextDecoder('utf-8');
-                                const cues = [];
-                                let tCur = 0;
-                                for (const sp of samplePos) {
-                                    const dt = sp.dur / timescale;
-                                    const bytes = chunksMap.get(sp.off);
-                                    if (bytes && bytes.length > 2) {
-                                        const sl = (bytes[0] << 8) | bytes[1];
-                                        const txt = dec.decode(bytes.subarray(2, Math.min(bytes.length, 2 + sl))).replace(/\0/g, '').trim();
-                                        if (txt) cues.push({ start: tCur, end: tCur + dt, text: txt });
-                                    }
-                                    tCur += dt;
-                                }
-                                if (cues.length) {
-                                    subIdx++;
-                                    const isEng = /\b(en|eng|english)\b/i.test(langCode);
-                                    const lbl = isEng ? `English #${subIdx}` : (langCode && /^[a-z]{2,3}$/i.test(langCode) ? `${langCode.toUpperCase()} #${subIdx}` : `Embedded #${subIdx}`);
-                                    subTracks.push({ label: lbl, lang: langCode, cues });
-                                    if (isEng || activeTrackIdx < 0) activeTrackIdx = subTracks.length - 1;
-                                }
                             }
                             if (mp4Audio.length) {
-                                detectedAudioMeta = mp4Audio;
-                                renderAudioTrackChips();
                                 if (needsAudioTranscode(mp4Audio) && curEngine === 'stream' && drivePreviewUrl) {
                                     statusEl.textContent = 'Native playback active · Drive Viewer fallback ready';
                                 } else if (needsAudioTranscode(mp4Audio) && !cfg.isDriveFile && curEngine !== 'cloudflare' && !cloudflareFailed && cfg.workerOrigin && (cfg.fileId || cfg.directUrl)) {
@@ -912,28 +480,9 @@
                                     loadEngine('cloudflare', video.currentTime || 0, true);
                                 }
                             }
-                            renderTrackChips();
-                            updateActiveSub();
                         }
                     } catch {
-                        const sWrap = root.querySelector('[data-psp-sub-tracks]');
-                        if (sWrap && !subTracks.length) sWrap.textContent = 'No embedded subs parsed — load .SRT/.VTT';
                     }
-                };
-
-                const syncNativeTextTracks = () => {
-                    try {
-                        const tt = video.textTracks;
-                        if (!tt || !tt.length) return;
-                        let engIdx = -1;
-                        for (let i = 0; i < tt.length; i++) {
-                            if (/\b(en|eng|english)\b/i.test(`${tt[i].language || ''} ${tt[i].label || ''}`)) { engIdx = i; break; }
-                        }
-                        const targetIdx = engIdx >= 0 ? engIdx : 0;
-                        for (let i = 0; i < tt.length; i++) {
-                            tt[i].mode = (ccEnabled && i === targetIdx) ? 'showing' : 'disabled';
-                        }
-                    } catch {}
                 };
 
                 const loadDashLibrary = () => {
@@ -975,6 +524,8 @@
                         const Hls = await loadHlsLibrary();
                         if (!Hls.isSupported()) throw new Error('HLS is not supported on this device');
                         cloudHls = new Hls({ enableWorker: true, lowLatencyMode: false });
+                        cloudHls.subtitleDisplay = false;
+                        cloudHls.subtitleTrack = -1;
                         cloudHls.on(Hls.Events.ERROR, (_event, data) => {
                             if (!data?.fatal) return;
                             if (drivePreviewUrl && curEngine !== 'cloudflare') {
@@ -991,22 +542,17 @@
                             errBox.hidden = false;
                         });
                         cloudHls.on(Hls.Events.MANIFEST_PARSED, () => {
-                            renderAudioTrackChips(); renderTrackChips();
                             video.play().catch(error => {
                                 if (error?.name === 'NotAllowedError') return;
                                 if (drivePreviewUrl) loadEngine('cloud', startAt);
                                 else if (curEngine !== 'cloudflare' && !cloudflareFailed && cfg.workerOrigin && cfg.directUrl) loadEngine('cloudflare', video.currentTime || startAt || 0, true);
                             });
                         });
-                        cloudHls.on(Hls.Events.AUDIO_TRACKS_UPDATED, renderAudioTrackChips);
-                        if (Hls.Events.SUBTITLE_TRACKS_UPDATED) cloudHls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, renderTrackChips);
-                        if (Hls.Events.SUBTITLE_TRACK_SWITCH) cloudHls.on(Hls.Events.SUBTITLE_TRACK_SWITCH, renderTrackChips);
                         cloudHls.loadSource(url); cloudHls.attachMedia(video); return;
                     }
                     if (isDashManifest(url)) {
                         const dashjs = await loadDashLibrary();
                         cloudDash = dashjs.MediaPlayer().create();
-                    cloudDash.on(dashjs.MediaPlayer.events.STREAM_INITIALIZED, () => { renderAudioTrackChips(); renderTrackChips(); });
                         cloudDash.on(dashjs.MediaPlayer.events.ERROR, error => {
                             statusEl.textContent = 'DASH playback failed';
                             if (drivePreviewUrl && curEngine !== 'cloudflare') loadEngine('cloud', startAt);
@@ -1014,6 +560,7 @@
                             else { root.querySelector('[data-psp-err-msg]').textContent = String(error?.message || 'The DASH stream or its codecs could not be decoded'); errBox.hidden = false; }
                         });
                         cloudDash.initialize(video, url, true);
+                        try { cloudDash.enableText(false); } catch {}
                         return;
                     }
                     video.src = url; video.load(); video.play().catch(error => {
@@ -1095,12 +642,6 @@
                             if (autoFallback && drivePreviewUrl) { statusEl.textContent = 'Opening Google Drive view…'; loadEngine('cloud', startAt); return; }
                             cloudflareFailed = true;
                             if (autoFallback && cfg.directUrl) { statusEl.textContent = 'Conversion unavailable · trying the original source…'; loadEngine('force-mp4', startAt); return; }
-                            if (pendingBoostPct > 100) {
-                                const requested = pendingBoostPct; pendingBoostPct = 0;
-                                const slider = root.querySelector('[data-psp-volume]'), label = root.querySelector('[data-psp-volume-value]');
-                                if (slider) slider.value = '100'; if (label) label.textContent = '100%';
-                                statusEl.textContent = '300% needs a CORS-enabled or Cloudflare source';
-                            }
                             statusEl.textContent = 'Transcode unavailable';
                             root.querySelector('[data-psp-err-msg]').textContent = error?.message || 'Cloudflare Stream failed';
                             errBox.hidden = false;
@@ -1122,15 +663,9 @@
                         const driveUrl = new URL(drivePreviewUrl);
                         if (driveStartAt > 0) driveUrl.searchParams.set('t', `${driveStartAt}s`);
                         f.src = driveUrl.href;
-                        f.allow = 'autoplay; fullscreen';
-                        f.allowFullscreen = true;
+                        f.allow = 'autoplay';
+                        f.allowFullscreen = false;
                         stage.appendChild(f);
-                        const wakeStrip = document.createElement('div');
-                        wakeStrip.className = 'psp-drive-wake';
-                        wakeStrip.setAttribute('aria-hidden', 'true');
-                        wakeStrip.style.cssText = 'position:absolute;z-index:17;top:0;left:0;right:0;height:max(58px,calc(env(safe-area-inset-top) + 48px));background:transparent;touch-action:manipulation';
-                        wakeStrip.addEventListener('pointerup', wakeUi);
-                        stage.appendChild(wakeStrip);
                         wakeUi();
                         return;
                     }
@@ -1217,6 +752,8 @@
                 const isVisualLandscape = () => isNativeLandscape() || root.classList.contains('is-css-rotated');
                 const fsBtn = root.querySelector('[data-psp-fs]');
                 const rotateBtn = root.querySelector('[data-psp-rotate]');
+                const driveFsBtn = root.querySelector('[data-psp-drive-fs]');
+                const driveRotateBtn = root.querySelector('[data-psp-drive-rotate]');
                 let manualOrientation = isVideoMedia ? 'landscape' : null; // null = follow OS Auto-Rotate
                 let osAutoRotateDetected = false;
                 let ignoreOriUntil = 0;
@@ -1227,11 +764,12 @@
                 const syncFsIcon = () => {
                     if (!fsBtn) return;
                     const active = isFsActive();
+                    root.classList.toggle('is-fullscreen-active', active);
                     fsBtn.classList.toggle('is-on', active);
-                    fsBtn.innerHTML = active ? '&#x2715;&#xFE0E;' : '&#9974;';
-                    fsBtn.title = active ? 'Exit Fullscreen' : 'Fullscreen (Landscape)';
-                    const topFs = root.querySelector('[data-psp-drive-fs]');
-                    if (topFs) { topFs.innerHTML = active ? '&#x2715;&#xFE0E;' : '&#9974;'; topFs.title = active ? 'Exit fullscreen' : 'Fullscreen'; topFs.setAttribute('aria-label', active ? 'Exit fullscreen' : 'Fullscreen'); }
+                    fsBtn.innerHTML = `<i class="fa-solid ${active ? 'fa-compress' : 'fa-expand'}" aria-hidden="true"></i>`;
+                    fsBtn.title = active ? 'Exit fullscreen' : 'Fullscreen';
+                    fsBtn.setAttribute('aria-label', active ? 'Exit fullscreen' : 'Fullscreen');
+                    if (driveFsBtn) { driveFsBtn.innerHTML = `<i class="fa-solid ${active ? 'fa-compress' : 'fa-expand'}" aria-hidden="true"></i>`; driveFsBtn.title = active ? 'Exit fullscreen' : 'Fullscreen'; driveFsBtn.setAttribute('aria-label', active ? 'Exit fullscreen' : 'Fullscreen'); }
                 };
                 const reqFullscreenHideUi = () => {
                     const req = root.requestFullscreen || root.webkitRequestFullscreen;
@@ -1270,14 +808,14 @@
                     syncRotateUi();
                 };
                 const enterLandscapeWithFallback = async () => {
-                    const lockedOk = await lockOrientation('landscape');
+                    await lockOrientation('landscape');
                     clearTimeout(oriFallbackTimer);
                     oriFallbackTimer = setTimeout(() => {
                         if (!root.isConnected || manualOrientation !== 'landscape') return;
                         if (isNativeLandscape()) root.classList.remove('is-css-rotated');
-                        else if (!lockedOk || window.innerHeight > window.innerWidth) applyCssRotateFallback(true);
+                        else applyCssRotateFallback(true);
                         syncRotateUi();
-                    }, 120);
+                    }, 260);
                     if (isNativeLandscape()) {
                         root.classList.remove('is-css-rotated');
                         syncRotateUi();
@@ -1337,24 +875,30 @@
                     errBox.hidden = true;
                     timeEl.textContent = `${fmtClock(video.currentTime)} / ${fmtClock(video.duration)}`;
                     statusEl.textContent = 'Ready';
-                    syncNativeTextTracks();
-                    renderAudioTrackChips();
-                    renderTrackChips();
-                    if (pendingBoostPct > 100) applyVolume(pendingBoostPct);
+                    try { for (const track of [...(video.textTracks || [])]) track.mode = 'disabled'; } catch {}
                     if (cfg.mediaKind !== 'audio') {
                         setTimeout(() => { if (root.isConnected) scanMediaContainerTracks(streamBaseUrl); }, 250);
                     }
                 });
-                video.textTracks?.addEventListener?.('addtrack', () => { syncNativeTextTracks(); renderTrackChips(); });
+                video.textTracks?.addEventListener?.('addtrack', event => { try { event.track.mode = 'disabled'; } catch {} });
                 video.addEventListener('canplay', () => { errBox.hidden = true; });
                 video.addEventListener('loadeddata', () => { errBox.hidden = true; });
                 let waitingTimer = 0;
+                let corsFallbackUsed = false;
+                const retryWithoutCors = startAt => {
+                    if (corsFallbackUsed || !video.crossOrigin || curEngine === 'cloud' || curEngine === 'cloudflare') return false;
+                    corsFallbackUsed = true;
+                    video.removeAttribute('crossorigin');
+                    statusEl.textContent = 'Retrying source with standard browser audio…';
+                    loadEngine(curEngine, Math.max(0, Number(startAt) || 0));
+                    return true;
+                };
                 const handleStreamStall = () => {
                     statusEl.textContent = 'Buffering chunk…';
-                    extAudio?.pause();
                     clearTimeout(waitingTimer);
                     waitingTimer = setTimeout(() => {
                         if (!root.isConnected || video.paused || video.readyState >= 3 || curEngine === 'cloudflare') return;
+                        if (retryWithoutCors(video.currentTime || autoStartAt || 0)) return;
                         if ((curEngine === 'stream' || curEngine === 'force-mp4') && drivePreviewUrl) { statusEl.textContent = 'Opening Google Drive view…'; loadEngine('cloud', video.currentTime || autoStartAt || 0); return; }
                         statusEl.textContent = 'Stream stalled';
                         root.querySelector('[data-psp-err-title]').textContent = 'Video stream stalled';
@@ -1370,21 +914,16 @@
                     errBox.hidden = true;
                     preserveResumeOnFallback = false;
                     if (volumeAudioCtx?.state === 'suspended') volumeAudioCtx.resume().catch(() => {});
-                    if (extAudio) { try { extAudio.currentTime = video.currentTime; extAudio.playbackRate = video.playbackRate; extAudio.play().catch(() => {}); } catch {} }
                     wakeUi();
                 });
                 video.addEventListener('pause', () => {
                     statusEl.textContent = 'Paused';
                     playBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
-                    if (extAudio) { try { extAudio.pause(); } catch {} }
                     saveProgressNow();
                     wakeUi();
                 });
                 video.addEventListener('seeked', () => {
-                    if (extAudio) { try { extAudio.currentTime = video.currentTime; } catch {} }
-                    if (mkvState && ccEnabled) ensureMkvSubsAt(video.currentTime || 0);
                 });
-                video.addEventListener('ratechange', () => { if (extAudio) extAudio.playbackRate = video.playbackRate; });
                 video.addEventListener('progress', () => {
                     if (!Number.isFinite(video.duration) || video.duration <= 0 || !video.buffered.length) return;
                     const end = video.buffered.end(video.buffered.length - 1);
@@ -1399,11 +938,6 @@
                         seekRange.value = Math.round(pct * 10);
                     }
                     timeEl.textContent = `${fmtClock(video.currentTime)} / ${fmtClock(video.duration)}`;
-                    updateActiveSub();
-                    if (mkvState && ccEnabled && Date.now() - lastMkvSubCheckAt > 1800) {
-                        lastMkvSubCheckAt = Date.now();
-                        ensureMkvSubsAt(video.currentTime || 0);
-                    }
                     if (Date.now() - lastSaveAt > 2000 && video.currentTime > 3) {
                         lastSaveAt = Date.now();
                         saveProgressNow();
@@ -1411,6 +945,7 @@
                 });
                 video.addEventListener('error', () => {
                     if (curEngine === 'cloud' || curEngine === 'cloudflare' || !video.getAttribute('src') || !video.error) return;
+                    if (retryWithoutCors(video.currentTime || autoStartAt || 0)) return;
                     if (curEngine === 'stream' && drivePreviewUrl) { statusEl.textContent = 'Opening Google Drive view…'; loadEngine('cloud', video.currentTime || autoStartAt || 0); return; }
                     if (curEngine === 'stream' && forceMp4Url !== streamBaseUrl) {
                         showHud('Forcing MP4 codec…');
@@ -1436,8 +971,7 @@
                     clearTimeout(singleTapTimer);
                     try { scanAbort.abort(); } catch {}
                     if (cloudHls) { cloudHls.destroy(); cloudHls = null; }
-                    if (extAudio) { try { extAudio.pause(); extAudio.src = ''; } catch {} extAudio = null; }
-                    if (extAudioUrl) { try { URL.revokeObjectURL(extAudioUrl); } catch {} extAudioUrl = ''; }
+                    try { volumeAudioCtx?.close?.(); } catch {}
                     try { video.pause(); video.removeAttribute('src'); video.load(); } catch {}
                     if (isFsActive()) { (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {}); }
                     unlockOrientation();
@@ -1452,63 +986,87 @@
                     root.remove();
                 };
                 root.querySelector('[data-psp-close]').onclick = closePlayer;
-                root.querySelector('[data-psp-drive-rotate]').onclick = () => rotateBtn.click();
-                root.querySelector('[data-psp-drive-fs]').onclick = () => fsBtn.click();
                 playBtn.onclick = () => video.paused ? video.play().catch(() => {}) : video.pause();
                 root.querySelector('[data-psp-rew]').onclick = () => { video.currentTime = Math.max(0, video.currentTime - 10); showHud('-10s'); };
                 root.querySelector('[data-psp-fwd]').onclick = () => { video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 10); showHud('+10s'); };
                 const volumeRange = root.querySelector('[data-psp-volume]');
                 const volumeValue = root.querySelector('[data-psp-volume-value]');
-                let volumeGain = null, volumeAudioCtx = null, volumeMediaSource = null;
+                let volumeGain = null, volumeDryGain = null, volumeAudioCtx = null, volumeMediaSource = null, volumeApplySeq = 0;
                 const canAmplifyCurrentSource = () => {
-                    if ((cfg.isDriveFile && cfg.workerOrigin) || video.crossOrigin === 'anonymous') return true;
+                    if (video.crossOrigin === 'anonymous') return true;
                     try { return new URL(video.currentSrc || video.src, location.href).origin === location.origin; } catch { return false; }
                 };
                 const ensureVolumeGraph = () => {
-                    if (volumeGain) return true;
+                    if (volumeGain && volumeDryGain) return true;
                     if (!canAmplifyCurrentSource()) return false;
                     try {
                         volumeAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
                         volumeMediaSource = volumeAudioCtx.createMediaElementSource(video);
+                        volumeDryGain = volumeAudioCtx.createGain();
                         volumeGain = volumeAudioCtx.createGain();
-                        volumeMediaSource.connect(volumeGain).connect(volumeAudioCtx.destination);
+                        volumeDryGain.gain.value = 1;
+                        volumeGain.gain.value = 0;
+                        volumeMediaSource.connect(volumeDryGain);
+                        volumeDryGain.connect(volumeAudioCtx.destination);
+                        volumeMediaSource.connect(volumeGain);
+                        volumeGain.connect(volumeAudioCtx.destination);
                         return true;
                     } catch (error) {
                         console.warn('Volume boost unavailable for this source:', error);
-                        try { volumeMediaSource?.connect(volumeAudioCtx?.destination); } catch {}
+                        if (volumeMediaSource && !volumeDryGain) { try { volumeMediaSource.connect(volumeAudioCtx?.destination); } catch {} }
                         try { volumeAudioCtx?.close?.(); } catch {}
-                        volumeGain = null; volumeAudioCtx = null; volumeMediaSource = null;
+                        volumeGain = null; volumeDryGain = null; volumeAudioCtx = null; volumeMediaSource = null;
                         return false;
                     }
                 };
-                let pendingBoostPct = 0;
                 const applyVolume = raw => {
                     const pct = Math.max(0, Math.min(300, Number(raw) || 0));
                     video.muted = false;
-                    let actualPct = pct;
-                    if (pct > 100 && !ensureVolumeGraph()) {
-                        if (!cloudflareFailed && cfg.workerOrigin && (cfg.fileId || cfg.directUrl)) {
-                            pendingBoostPct = pct;
-                            statusEl.textContent = 'Preparing compatible audio boost…';
-                            loadEngine('cloudflare', video.currentTime || 0, true);
-                            return;
+                    const setDisplayedVolume = value => {
+                        volumeRange.value = String(value);
+                        volumeValue.textContent = Math.round(value) + '%';
+                    };
+                    if (pct <= 100) {
+                        volumeApplySeq++;
+                        video.volume = pct / 100;
+                        if (volumeDryGain && volumeGain) { volumeDryGain.gain.value = 1; volumeGain.gain.value = 0; }
+                        setDisplayedVolume(pct);
+                        return;
+                    }
+                    video.volume = 1;
+                    if (!ensureVolumeGraph()) {
+                        volumeApplySeq++;
+                        setDisplayedVolume(100);
+                        statusEl.textContent = 'Volume boost unavailable for this source; audio remains normal';
+                        return;
+                    }
+                    const requestId = ++volumeApplySeq;
+                    volumeDryGain.gain.value = 1;
+                    volumeGain.gain.value = 0;
+                    const resumeContext = async () => {
+                        try {
+                            if (volumeAudioCtx.state === 'suspended') await volumeAudioCtx.resume();
+                            if (requestId !== volumeApplySeq) return;
+                            if (volumeAudioCtx.state !== 'running') throw new Error('Audio output is suspended');
+                            volumeDryGain.gain.value = 0;
+                            volumeGain.gain.value = pct / 100;
+                            setDisplayedVolume(pct);
+                        } catch {
+                            if (requestId !== volumeApplySeq) return;
+                            volumeDryGain.gain.value = 1;
+                            volumeGain.gain.value = 0;
+                            setDisplayedVolume(100);
+                            statusEl.textContent = 'Audio boost unavailable; normal audio remains on';
                         }
-                        actualPct = 100; statusEl.textContent = 'This source limits volume boost; normal audio is on';
-                    }
-                    video.volume = Math.min(1, actualPct / 100);
-                    if (volumeGain) {
-                        if (volumeAudioCtx.state === 'suspended') volumeAudioCtx.resume().catch(() => {});
-                        volumeGain.gain.value = actualPct > 100 ? actualPct / 100 : 1;
-                        pendingBoostPct = 0;
-                    }
-                    if (extAudio) extAudio.volume = Math.min(1, actualPct / 100);
-                    volumeRange.value = String(actualPct);
-                    volumeValue.textContent = `${Math.round(actualPct)}%`;
+                    };
+                    resumeContext();
                 };
                 volumeRange.addEventListener('input', () => applyVolume(volumeRange.value));
                 root.querySelector('[data-psp-mute]').onclick = e => {
                     video.muted = !video.muted;
                     e.currentTarget.innerHTML = video.muted ? '<i class="fa-solid fa-volume-xmark"></i>' : '<i class="fa-solid fa-volume-high"></i>';
+                    e.currentTarget.setAttribute('aria-label', video.muted ? 'Unmute' : 'Mute');
+                    e.currentTarget.title = video.muted ? 'Unmute' : 'Mute';
                     showHud(video.muted ? 'Muted' : `Vol ${Math.round(video.volume * 100)}%`);
                 };
                 seekRange.addEventListener('input', () => {
@@ -1524,209 +1082,14 @@
                     e.currentTarget.textContent = `Speed: ${next}×`;
                     showHud(`Speed ${next}×`);
                 };
-                const closeAllDrawers = (except = null) => {
-                    [ccDrawer, moreDrawer, audioDrawer].forEach(d => { if (d && d !== except) d.hidden = true; });
-                };
-                root.querySelector('[data-psp-cc]').onclick = () => { const w = ccDrawer.hidden; closeAllDrawers(ccDrawer); ccDrawer.hidden = !w; };
-                root.querySelector('[data-psp-audio-btn]').onclick = () => { const w = audioDrawer.hidden; closeAllDrawers(audioDrawer); audioDrawer.hidden = !w; };
-                root.querySelector('[data-psp-more]').onclick = () => { const w = moreDrawer.hidden; closeAllDrawers(moreDrawer); moreDrawer.hidden = !w; };
-                root.querySelector('[data-psp-cc-close]').onclick = () => { ccDrawer.hidden = true; };
-                root.querySelector('[data-psp-audio-close]').onclick = () => { audioDrawer.hidden = true; };
+                const closeAllDrawers = () => { if (moreDrawer) moreDrawer.hidden = true; };
+                root.querySelector('[data-psp-more]').onclick = () => { moreDrawer.hidden = !moreDrawer.hidden; };
                 root.querySelector('[data-psp-more-close]').onclick = () => { moreDrawer.hidden = true; };
-                root.querySelector('[data-psp-cc-toggle]').onclick = e => {
-                    ccEnabled = !ccEnabled;
-                    root.querySelector('[data-psp-cc]').classList.toggle('is-on', ccEnabled);
-                    e.currentTarget.textContent = ccEnabled ? 'CC: ON' : 'CC: OFF';
-                    e.currentTarget.classList.toggle('is-on', ccEnabled);
-                    if (cloudHls) cloudHls.subtitleDisplay = ccEnabled && cloudHls.subtitleTrack >= 0;
-                    if (cloudDash) cloudDash.enableText(ccEnabled);
-                    syncNativeTextTracks();
-                    updateActiveSub();
-                    renderTrackChips();
-                    showHud(ccEnabled ? 'Subtitles ON' : 'Subtitles OFF');
-                };
-                root.querySelector('[data-psp-scan-mp4]').onclick = () => { containerScanStarted = false; subTracks.length = 0; activeTrackIdx = -1; mkvState = null; scanMediaContainerTracks(streamBaseUrl); showHud('Scanning tracks…'); };
-                root.querySelector('[data-psp-audio-file]')?.addEventListener('change', e => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    if (extAudio) { try { extAudio.pause(); } catch {} }
-                    if (extAudioUrl) { try { URL.revokeObjectURL(extAudioUrl); } catch {} }
-                    extAudioUrl = URL.createObjectURL(file);
-                    extAudio = new Audio(extAudioUrl);
-                    extAudio.volume = video.volume;
-                    extAudio.playbackRate = video.playbackRate;
-                    video.muted = true;
-                    try { extAudio.currentTime = video.currentTime; if (!video.paused) extAudio.play().catch(() => {}); } catch {}
-                    renderAudioTrackChips(`Synced external audio: ${file.name.slice(0, 22)}`);
-                    showHud('External Audio Synced');
-                });
-                root.querySelector('[data-psp-sub-file]').addEventListener('change', e => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    const reader = new FileReader();
-                    reader.onload = () => {
-                        const cues = parseSrtOrVtt(reader.result);
-                        if (cues.length) {
-                            subTracks.push({ label: file.name.slice(0, 18), cues });
-                            activeTrackIdx = subTracks.length - 1;
-                            renderTrackChips();
-                            updateActiveSub();
-                            showHud(`Loaded ${cues.length} lines`);
-                        } else showHud('Empty subtitle');
-                    };
-                    reader.readAsText(file);
-                });
-                const loadLinkedSubtitle = async () => {
-                    const raw = String(cfg.subtitleUrl || '').trim();
-                    if (!raw) return;
-                    let subtitleFetchUrl = raw;
-                    let sourceLabel = '';
-                    try {
-                        const source = new URL(raw, location.href);
-                        if (!/^https?:$/.test(source.protocol)) throw new Error('Subtitle link must use HTTPS');
-                        try {
-                            const fileName = decodeURIComponent(source.pathname.split('/').pop() || '');
-                            if (/\.(?:srt|vtt)$/i.test(fileName)) sourceLabel = fileName.replace(/\.[^.]+$/, '').slice(0, 28);
-                        } catch {}
-                        const pathId = (source.pathname.match(/\/(?:file\/)?d\/([^/]+)/i) || [])[1] || '';
-                        const fileId = source.searchParams.get('id') || pathId;
-                        const host = source.hostname.toLowerCase();
-                        const isDriveHost = /(?:^|\.)(?:drive\.google\.com|drive\.usercontent\.google\.com|docs\.google\.com)$/i.test(host);
-                        const isConfiguredWorker = Boolean(cfg.workerOrigin && source.origin === cfg.workerOrigin);
-                        if (fileId && (isDriveHost || isConfiguredWorker)) {
-                            const workerUrl = new URL(cfg.workerOrigin || 'https://ankits-cloud.minaserver8457.workers.dev');
-                            workerUrl.search = '';
-                            workerUrl.searchParams.set('id', fileId);
-                            workerUrl.searchParams.set('mode', 'stream');
-                            subtitleFetchUrl = workerUrl.href;
-                        }
-                    } catch (error) {
-                        const wrap = root.querySelector('[data-psp-sub-tracks]');
-                        if (wrap && !subTracks.length) wrap.textContent = error?.message || 'Invalid subtitle link';
-                        return;
-                    }
-                    try {
-                        const response = await fetch(subtitleFetchUrl, { cache: 'no-store', signal: scanAbort.signal });
-                        if (!response.ok) throw new Error(`Subtitle link returned ${response.status}`);
-                        const text = await response.text();
-                        if (text.length > 10 * 1024 * 1024) throw new Error('Subtitle file is larger than 10 MB');
-                        const cues = parseSrtOrVtt(text);
-                        if (!cues.length) throw new Error('No SRT or WebVTT cues were found at the subtitle link');
-                        const format = /^\uFEFF?\s*WEBVTT(?:\s|$)/i.test(text) ? 'VTT' : 'SRT';
-                        const label = `${sourceLabel || 'Linked'} ${format}`;
-                        const ccButton = root.querySelector('[data-psp-cc]');
-                        if (ccButton) { ccButton.textContent = format; ccButton.title = `${format} subtitles`; }
-                        const idx = subTracks.push({ label, cues }) - 1;
-                        selectedSubTracks.add(idx);
-                        activeTrackIdx = idx;
-                        renderTrackChips();
-                        updateActiveSub();
-                        showHud(`${format} subtitles ready · ${cues.length} cues`);
-                    } catch (error) {
-                        if (error?.name === 'AbortError') return;
-                        const wrap = root.querySelector('[data-psp-sub-tracks]');
-                        if (wrap && !subTracks.length) wrap.textContent = error?.message || 'Could not load linked subtitles';
-                    }
-                };
-                loadLinkedSubtitle();
-                root.querySelector('[data-psp-ai-generate]')?.addEventListener('click', async e => {
-                    const button = e.currentTarget;
-                    const status = root.querySelector('[data-psp-ai-status]');
-                    const lang = root.querySelector('[data-psp-ai-language]')?.value || 'en';
-                    if (!cfg.workerOrigin || (!cfg.fileId && !cfg.directUrl)) { status.textContent = 'AI subtitles need a media link and Worker'; return; }
-                    button.disabled = true;
-                    status.textContent = 'Preparing video…';
-                    try {
-                        const uid = await ensureCloudflareReady(video.currentTime || 0);
-                        if (!uid) throw new Error('Cloudflare Stream did not return a video id');
-                        const endpoint = new URL(cfg.workerOrigin + '/');
-                        endpoint.searchParams.set('action', 'stream_caption_generate');
-                        endpoint.searchParams.set('uid', uid);
-                        endpoint.searchParams.set('lang', lang);
-                        const generated = await fetch(endpoint.href, { method: 'POST', cache: 'no-store' });
-                        const generatedInfo = await generated.json().catch(() => ({}));
-                        if (!generated.ok) throw new Error(generatedInfo.error || 'AI subtitle generation failed');
-                        status.textContent = 'Generating AI subtitles…';
-                        let cues = [];
-                        for (let attempt = 0; attempt < 120 && root.isConnected; attempt++) {
-                            await new Promise(resolve => setTimeout(resolve, 5000));
-                            const captionUrl = new URL(cfg.workerOrigin + '/');
-                            captionUrl.searchParams.set('action', 'stream_caption');
-                            captionUrl.searchParams.set('uid', uid);
-                            captionUrl.searchParams.set('lang', lang);
-                            const response = await fetch(captionUrl.href, { cache: 'no-store' });
-                            if (!response.ok) throw new Error('Could not check AI subtitle status');
-                            if ((response.headers.get('content-type') || '').includes('text/vtt')) {
-                                cues = parseSrtOrVtt(await response.text());
-                                if (cues.length) break;
-                            }
-                            status.textContent = `Generating AI subtitles · ${attempt * 5}s`;
-                        }
-                        if (!cues.length) throw new Error('AI subtitles are still processing. Try again later.');
-                        const labels = { cs:'Czech', nl:'Dutch', en:'English', fr:'French', de:'German', it:'Italian', ja:'Japanese', ko:'Korean', pl:'Polish', pt:'Portuguese', ru:'Russian', es:'Spanish', hi:'Hindi' };
-                        const idx = subTracks.push({ label: `AI ${labels[lang] || lang}`, lang, cues }) - 1;
-                        selectedSubTracks.add(idx);
-                        activeTrackIdx = idx;
-                        renderTrackChips();
-                        updateActiveSub();
-                        status.textContent = `Ready · ${cues.length} lines`;
-                    } catch (error) {
-                        status.textContent = error?.message || 'AI subtitle generation failed';
-                    } finally { button.disabled = false; }
-                });
                 root.addEventListener('click', e => {
-                    const hlsSub = e.target.closest('[data-psp-hls-sub]');
-                    if (hlsSub && cloudHls) { const idx = Number(hlsSub.getAttribute('data-psp-hls-sub')); cloudHls.subtitleDisplay = ccEnabled && idx >= 0; cloudHls.subtitleTrack = idx; renderTrackChips(); return; }
-                    const dashSub = e.target.closest('[data-psp-dash-sub]');
-                    if (dashSub && cloudDash) { cloudDash.setTextTrack(Number(dashSub.getAttribute('data-psp-dash-sub'))); cloudDash.enableText(ccEnabled); renderTrackChips(); return; }
-                    const nativeSub = e.target.closest('[data-psp-native-sub]');
-                    if (nativeSub && video.textTracks) {
-                        const selected = Number(nativeSub.getAttribute('data-psp-native-sub'));
-                        const tracks = [...video.textTracks].filter(t => /subtitles|captions/i.test(t.kind || ''));
-                        tracks.forEach((track, i) => { track.mode = i === selected && ccEnabled ? 'showing' : 'disabled'; });
-                        renderTrackChips(); return;
-                    }
-                    const pick = e.target.closest('[data-psp-pick-sub]');
-                    if (pick) { const idx = Number(pick.getAttribute('data-psp-pick-sub')); if (selectedSubTracks.has(idx)) selectedSubTracks.delete(idx); else selectedSubTracks.add(idx); activeTrackIdx = idx; renderTrackChips(); updateActiveSub(); return; }
-                    const sz = e.target.closest('[data-psp-sub-size]');
-                    if (sz) { subSize = Number(sz.getAttribute('data-psp-sub-size')); root.querySelectorAll('[data-psp-sub-size]').forEach(b => b.classList.toggle('is-on', b === sz)); updateActiveSub(); return; }
-                    const syn = e.target.closest('[data-psp-sub-sync]');
-                    if (syn) { const d = Number(syn.getAttribute('data-psp-sub-sync')); subOffset = d === 0 ? 0 : Math.round((subOffset + d) * 10) / 10; root.querySelector('[data-psp-sub-offset]').textContent = `${subOffset.toFixed(1)}s`; updateActiveSub(); return; }
                     const fit = e.target.closest('[data-psp-fit]');
                     if (fit) { setFitMode(fit.getAttribute('data-psp-fit')); return; }
-                    const eng = e.target.closest('[data-psp-engine]');
-                    if (eng) { loadEngine(eng.getAttribute('data-psp-engine'), video.currentTime || 0); moreDrawer.hidden = true; return; }
-                    const aud = e.target.closest('[data-psp-audio], [data-psp-audio-fallback]');
-                    if (aud) {
-                        const idx = Number(aud.getAttribute('data-psp-audio') ?? aud.getAttribute('data-psp-audio-fallback') ?? 0);
-                        activeAudioIdx = idx;
-                        if (extAudio) { try { extAudio.pause(); } catch {} extAudio = null; video.muted = false; }
-                        if (cloudDash?.getTracksFor?.('audio')?.length > idx) {
-                            const track = cloudDash.getTracksFor('audio')[idx]; cloudDash.setCurrentTrack(track); renderAudioTrackChips(); showHud('Audio: ' + (track.lang || track.labels?.[0]?.text || ('Track ' + (idx + 1))));
-                        } else if (cloudHls?.audioTracks?.length > idx) {
-                            cloudHls.audioTrack = idx;
-                            renderAudioTrackChips();
-                            showHud('Audio: ' + (cloudHls.audioTracks[idx]?.name || cloudHls.audioTracks[idx]?.lang || ('Track ' + (idx + 1))));
-                        } else if (video.audioTracks && video.audioTracks.length > idx) {
-                            for (let i = 0; i < video.audioTracks.length; i++) video.audioTracks[i].enabled = (i === idx);
-                            renderAudioTrackChips();
-                            showHud(`Audio: ${detectedAudioMeta[idx]?.label || 'Track ' + (idx + 1)}`);
-                        } else if (detectedAudioMeta.length > 1) {
-                            renderAudioTrackChips('This browser cannot switch that embedded track from the original container.');
-                            showHud('Track needs compatible audio stream');
-                        } else {
-                            renderAudioTrackChips();
-                            showHud(`${detectedAudioMeta[0]?.label || 'Default Audio'} Active`);
-                        }
-                        return;
-                    }
-                    const volBtn = e.target.closest('[data-psp-vol]');
-                    if (volBtn) {
-                        video.muted = false;
-                        video.volume = Math.round(Math.max(0, Math.min(1, video.volume + Number(volBtn.getAttribute('data-psp-vol')))) * 100) / 100;
-                        if (extAudio) extAudio.volume = video.volume;
-                        showHud(`Vol ${Math.round(video.volume * 100)}%`);
-                    }
+                    const engine = e.target.closest('[data-psp-engine]');
+                    if (engine) { loadEngine(engine.getAttribute('data-psp-engine'), video.currentTime || 0); moreDrawer.hidden = true; }
                 });
                 root.querySelector('[data-psp-retry-mp4]').onclick = () => loadEngine('force-mp4', video.currentTime || 0);
                 root.querySelector('[data-psp-stream-transcode]')?.addEventListener('click', () => loadEngine('cloudflare', video.currentTime || autoStartAt || 0));
@@ -1739,7 +1102,7 @@
                 root.querySelector('[data-psp-fit-cycle]').onclick = () => {
                     setFitMode(fitModes[(fitModeIdx + 1) % fitModes.length].key);
                 };
-                rotateBtn.onclick = () => {
+                const toggleRotate = () => {
                     const willBeLandscape = !isVisualLandscape();
                     manualOrientation = willBeLandscape ? 'landscape' : 'portrait';
                     if (willBeLandscape) {
@@ -1754,7 +1117,9 @@
                         showHud('Portrait');
                     }
                 };
-                fsBtn.onclick = () => {
+                rotateBtn.onclick = toggleRotate;
+                if (driveRotateBtn) driveRotateBtn.onclick = toggleRotate;
+                const toggleFullscreen = () => {
                     if (isFsActive()) {
                         const nativeFullscreen = hasNativeFullscreen();
                         manualFullscreen = false;
@@ -1769,10 +1134,13 @@
                         manualOrientation = 'landscape';
                         const out = reqFullscreenHideUi();
                         syncFsIcon();
-                        if (out && typeof out.then === 'function') out.then(() => enterLandscapeWithFallback()).catch(() => enterLandscapeWithFallback());
+                        if (out && typeof out.then === 'function') out.then(() => { enterLandscapeWithFallback(); syncFsIcon(); }).catch(() => { enterLandscapeWithFallback(); syncFsIcon(); });
                         else enterLandscapeWithFallback();
                     }
                 };
+                fsBtn.onclick = toggleFullscreen;
+                if (driveFsBtn) driveFsBtn.onclick = toggleFullscreen;
+                syncFsIcon();
                 root.querySelector('[data-psp-lock]').onclick = () => { locked = true; setUiHidden(true); closeAllDrawers(); unlockBtn.hidden = false; };
                 unlockBtn.onclick = () => { locked = false; unlockBtn.hidden = true; wakeUi(); };
                 root.querySelector('[data-psp-resume-no]').onclick = () => { clearTimeout(resumeHideTimer); resumeBar.hidden = true; try { video.currentTime = 0; localStorage.removeItem(resumeKey); } catch {} showHud('Started from 00:00'); };
@@ -1829,7 +1197,7 @@
                         const dx = isCssRot ? ((e.clientY || gStartY) - gStartY) : ((e.clientX || gStartX) - gStartX);
                         video.currentTime = Math.max(0, Math.min(video.duration, gStartVal + Math.round(dx * 0.25)));
                     } else if (!gMode && !tapMoved && e.type === 'pointerup' && !locked && !e.target.closest('button,a,input,iframe,.psp-resume-bar,.psp-err')) {
-                        if (!ccDrawer.hidden || !moreDrawer.hidden || !audioDrawer.hidden) {
+                        if ((ccDrawer && !ccDrawer.hidden) || !moreDrawer.hidden || (audioDrawer && !audioDrawer.hidden)) {
                             clearTimeout(singleTapTimer);
                             closeAllDrawers();
                             wakeUi();
@@ -1864,7 +1232,7 @@
                 const onKey = e => {
                     if (!root.isConnected || e.target.closest('input,textarea')) return;
                     if (e.key === 'Escape') {
-                        if (!ccDrawer.hidden || !moreDrawer.hidden || !audioDrawer.hidden) { closeAllDrawers(); }
+                        if ((ccDrawer && !ccDrawer.hidden) || !moreDrawer.hidden || (audioDrawer && !audioDrawer.hidden)) { closeAllDrawers(); }
                         else closePlayer();
                     } else if (e.key === ' ' || e.key.toLowerCase() === 'k') { e.preventDefault(); playBtn.click(); }
                     else if (e.key === 'ArrowLeft') { video.currentTime = Math.max(0, video.currentTime - 5); showHud('-5s'); }
@@ -1875,7 +1243,7 @@
                     else if (e.key === 'ArrowDown') { e.preventDefault(); video.volume = Math.max(0, video.volume - 0.1); showHud(`Vol ${Math.round(video.volume * 100)}%`); }
                     else if (e.key.toLowerCase() === 'm') { root.querySelector('[data-psp-mute]').click(); }
                     else if (e.key.toLowerCase() === 'f') { root.querySelector('[data-psp-fs]').click(); }
-                    else if (e.key.toLowerCase() === 'c') { root.querySelector('[data-psp-cc-toggle]').click(); }
+
                 };
                 document.addEventListener('keydown', onKey);
 
@@ -1884,8 +1252,10 @@
                         manualOrientation = null; // Already landscape (or OS Auto-Rotate active): leave unlocked
                         syncRotateUi();
                     } else {
+                        manualFullscreen = true;
+                        syncFsIcon();
                         const out = reqFullscreenHideUi();
-                        if (out && typeof out.then === 'function') out.then(() => enterLandscapeWithFallback()).catch(() => enterLandscapeWithFallback());
+                        if (out && typeof out.then === 'function') out.then(() => { enterLandscapeWithFallback(); syncFsIcon(); }).catch(() => { enterLandscapeWithFallback(); syncFsIcon(); });
                         else enterLandscapeWithFallback();
                     }
                 }
@@ -1909,19 +1279,59 @@
                         let emergencySavedPos = 0; try { emergencySavedPos = Number(localStorage.getItem(emergencyResumeKey) || 0); } catch {}
                         const emergencyStartAt = emergencySavedPos > 3 ? Math.max(0, Math.floor(emergencySavedPos - 10)) : 0;
                         let emergencyResumePending = emergencyStartAt > 0;
+                        let emergencyManualFullscreen = false;
+                        let emergencyFsChange = () => {};
+                        const closeRecovery = () => {
+                            try { video.pause(); } catch {}
+                            const native = document.fullscreenElement === root || document.webkitFullscreenElement === root;
+                            if (native) (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
+                            document.removeEventListener('fullscreenchange', emergencyFsChange);
+                            document.removeEventListener('webkitfullscreenchange', emergencyFsChange);
+                            root.remove();
+                        };
                         const bind = (selector, handler) => { const el = root.querySelector(selector); if (el) el.onclick = handler; return el; };
-                        bind('[data-psp-close]', () => { try { video.pause(); } catch {} root.remove(); });
+                        bind('[data-psp-close]', closeRecovery);
                         bind('[data-psp-play]', () => video.paused ? video.play().catch(() => { if (status) status.textContent = 'Tap Play to start'; }) : video.pause());
                         const rotate = () => root.classList.toggle('is-css-rotated');
                         bind('[data-psp-drive-rotate]', rotate); bind('[data-psp-rotate]', rotate);
-                        const fullscreen = () => { const fn = root.requestFullscreen || root.webkitRequestFullscreen; try { fn?.call(root)?.catch?.(() => {}); } catch {} };
+                        const syncEmergencyFullscreen = active => {
+                            root.classList.toggle('is-fullscreen-active', active);
+                            root.querySelectorAll('[data-psp-fs],[data-psp-drive-fs]').forEach(button => {
+                                button.innerHTML = `<i class="fa-solid ${active ? 'fa-compress' : 'fa-expand'}" aria-hidden="true"></i>`;
+                                button.title = active ? 'Exit fullscreen' : 'Fullscreen';
+                                button.setAttribute('aria-label', active ? 'Exit fullscreen' : 'Fullscreen');
+                            });
+                        };
+                        const fullscreen = () => {
+                            const native = document.fullscreenElement === root || document.webkitFullscreenElement === root;
+                            if (native || emergencyManualFullscreen) {
+                                emergencyManualFullscreen = false;
+                                root.classList.remove('is-css-rotated');
+                                if (native) (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
+                                syncEmergencyFullscreen(false);
+                                return;
+                            }
+                            emergencyManualFullscreen = true;
+                            syncEmergencyFullscreen(true);
+                            const fn = root.requestFullscreen || root.webkitRequestFullscreen;
+                            try {
+                                const request = fn?.call(root, { navigationUI: 'hide' });
+                                if (!request) root.classList.add('is-css-rotated');
+                                else Promise.resolve(request).catch(() => root.classList.add('is-css-rotated'));
+                            } catch { root.classList.add('is-css-rotated'); }
+                        };
+                        emergencyFsChange = () => {
+                            const native = document.fullscreenElement === root || document.webkitFullscreenElement === root;
+                            if (!native) emergencyManualFullscreen = false;
+                            syncEmergencyFullscreen(native || emergencyManualFullscreen);
+                        };
+                        document.addEventListener('fullscreenchange', emergencyFsChange);
+                        document.addEventListener('webkitfullscreenchange', emergencyFsChange);
                         bind('[data-psp-drive-fs]', fullscreen); bind('[data-psp-fs]', fullscreen);
-                        bind('[data-psp-cc]', () => { const d = root.querySelector('[data-psp-cc-drawer]'); if (d) d.hidden = !d.hidden; });
-                        bind('[data-psp-audio-btn]', () => { const d = root.querySelector('[data-psp-audio-drawer]'); if (d) d.hidden = !d.hidden; });
                         bind('[data-psp-more]', () => { const d = root.querySelector('[data-psp-more-drawer]'); if (d) d.hidden = !d.hidden; });
-                        let emergencyFit = 'stretch', emergencyRate = 1, emergencyCc = true;
+                        let emergencyFit = 'stretch', emergencyRate = 1;
                         root.addEventListener('click', event => {
-                            const target = event.target.closest('[data-psp-fit-cycle],[data-psp-fit],[data-psp-speed],[data-psp-mute],[data-psp-cc-toggle],[data-psp-audio],[data-psp-audio-fallback],[data-psp-resume-no],[data-psp-resume-dismiss],[data-psp-retry-chunk],[data-psp-retry-mp4],[data-psp-copy],[data-psp-engine],[data-psp-sub-size],[data-psp-sub-sync],[data-psp-scan-mp4],[data-psp-stream-transcode],[data-psp-ext-copy]');
+                            const target = event.target.closest('[data-psp-fit-cycle],[data-psp-fit],[data-psp-speed],[data-psp-mute],[data-psp-resume-no],[data-psp-resume-dismiss],[data-psp-retry-chunk],[data-psp-retry-mp4],[data-psp-copy],[data-psp-engine],[data-psp-stream-transcode],[data-psp-ext-copy]');
                             if (!target) return;
                             if (target.matches('[data-psp-fit-cycle],[data-psp-fit]')) {
                                 emergencyFit = target.matches('[data-psp-fit]') ? target.getAttribute('data-psp-fit') : (emergencyFit === 'stretch' ? 'orig' : 'stretch');
@@ -1930,11 +1340,7 @@
                                 target.textContent = emergencyFit === 'orig' ? 'ORIGINAL' : 'STRETCH';
                             } else if (target.matches('[data-psp-speed]')) { emergencyRate = emergencyRate >= 2 ? 0.5 : emergencyRate + 0.25; video.playbackRate = emergencyRate; target.textContent = `Speed: ${emergencyRate}×`; }
                             else if (target.matches('[data-psp-mute]')) { video.muted = !video.muted; }
-                            else if (target.matches('[data-psp-cc-toggle]')) { emergencyCc = !emergencyCc; target.textContent = emergencyCc ? 'CC: ON' : 'CC: OFF'; }
-                            else if (target.matches('[data-psp-audio],[data-psp-audio-fallback]')) {
-                                const idx = Number(target.getAttribute('data-psp-audio') || target.getAttribute('data-psp-audio-fallback') || 0);
-                                if (video.audioTracks) [...video.audioTracks].forEach((track, i) => { track.enabled = i === idx; });
-                            } else if (target.matches('[data-psp-resume-no]')) { video.currentTime = 0; root.querySelector('[data-psp-resume]').hidden = true; }
+                            else if (target.matches('[data-psp-resume-no]')) { video.currentTime = 0; root.querySelector('[data-psp-resume]').hidden = true; }
                             else if (target.matches('[data-psp-resume-dismiss]')) root.querySelector('[data-psp-resume]').hidden = true;
                             else if (target.matches('[data-psp-retry-chunk]')) { video.load(); video.play().catch(() => {}); }
                             else if (target.matches('[data-psp-retry-mp4]')) { try { const u = new URL(video.currentSrc || video.src || cfg.directUrl); u.searchParams.set('mime', 'video/mp4'); video.src = u.href; video.load(); video.play().catch(() => {}); } catch {} }
@@ -1943,31 +1349,22 @@
                                 if (target.getAttribute('data-psp-engine') === 'cloud') root.querySelector('[data-psp-try-cloud]')?.click();
                                 else if (target.getAttribute('data-psp-engine') === 'cloudflare') { if (status) status.textContent = 'Cloudflare setup error; Drive Cloud is available'; }
                                 else { try { const u = new URL(cfg.directUrl || video.currentSrc || video.src); if (target.getAttribute('data-psp-engine') === 'force-mp4') u.searchParams.set('mime', 'video/mp4'); video.src = u.href; video.style.display = 'block'; root.querySelector('.psp-cloud-frame')?.remove(); root.classList.remove('is-drive-preview'); video.load(); video.play().catch(() => {}); } catch {} }
-                            } else if (target.matches('[data-psp-sub-size]')) { const subs = root.querySelector('[data-psp-subs]'); if (subs) subs.style.fontSize = `${target.getAttribute('data-psp-sub-size')}px`; }
-                            else if (target.matches('[data-psp-sub-sync]')) { const label = root.querySelector('[data-psp-sub-offset]'); if (label) label.textContent = target.getAttribute('data-psp-sub-sync') === '0' ? '0.0s' : target.getAttribute('data-psp-sub-sync') + 's'; }
-                            else if (target.matches('[data-psp-scan-mp4]')) { if (status) status.textContent = 'Track scan unavailable in recovery mode'; }
-                            else if (target.matches('[data-psp-stream-transcode]')) { if (status) status.textContent = 'Cloudflare Stream setup error; use Drive Cloud'; }
+                            } else if (target.matches('[data-psp-stream-transcode]')) { if (status) status.textContent = 'Cloudflare Stream setup error; use Drive Cloud'; }
                         });
-                        root.querySelectorAll('[data-psp-cc-close]').forEach(el => { el.onclick = () => { root.querySelector('[data-psp-cc-drawer]').hidden = true; }; });
-                        root.querySelectorAll('[data-psp-audio-close]').forEach(el => { el.onclick = () => { root.querySelector('[data-psp-audio-drawer]').hidden = true; }; });
                         root.querySelectorAll('[data-psp-more-close]').forEach(el => { el.onclick = () => { root.querySelector('[data-psp-more-drawer]').hidden = true; }; });
                         root.querySelector('[data-psp-seek]')?.addEventListener('input', e => { if (Number.isFinite(video.duration) && video.duration > 0) video.currentTime = Number(e.currentTarget.value) / 1000 * video.duration; });
-                        let emergencyGain = null, emergencyAudioContext = null;
                         root.querySelector('[data-psp-volume]')?.addEventListener('input', e => {
-                            let pct = Number(e.currentTarget.value); video.volume = Math.min(1, pct / 100);
-                            if (pct > 100 && !emergencyGain) {
-                                let allowed = Boolean(cfg.workerOrigin || video.crossOrigin === 'anonymous');
-                                try { allowed ||= new URL(video.currentSrc || video.src, location.href).origin === location.origin; } catch {}
-                                if (allowed) try { emergencyAudioContext = new (window.AudioContext || window.webkitAudioContext)(); emergencyGain = emergencyAudioContext.createGain(); emergencyAudioContext.createMediaElementSource(video).connect(emergencyGain).connect(emergencyAudioContext.destination); } catch { emergencyGain = null; }
-                            }
-                            if (pct > 100 && !emergencyGain) { pct = 100; e.currentTarget.value = '100'; video.volume = 1; if (status) status.textContent = 'This source limits volume boost; normal audio is on'; }
-                            if (emergencyGain) { if (emergencyAudioContext.state === 'suspended') emergencyAudioContext.resume().catch(() => {}); emergencyGain.gain.value = pct > 100 ? pct / 100 : 1; }
+                            const requested = Number(e.currentTarget.value) || 0;
+                            let pct = Math.max(0, Math.min(100, requested));
+                            e.currentTarget.value = String(pct);
+                            video.muted = false; video.volume = pct / 100;
                             const label = root.querySelector('[data-psp-volume-value]'); if (label) label.textContent = `${pct}%`;
+                            if (requested > 100 && status) status.textContent = 'Audio boost unavailable; normal audio remains on';
                         });
                         bind('[data-psp-pip]', () => video.requestPictureInPicture?.().catch?.(() => {}));
                         const openDrive = () => {
                             const frame = document.createElement('iframe'); frame.className = 'psp-cloud-frame'; frame.src = drivePreviewUrl;
-                            frame.allow = 'autoplay; fullscreen'; frame.allowFullscreen = true; video.pause(); video.style.display = 'none';
+                            frame.allow = 'autoplay'; frame.allowFullscreen = false; video.pause(); video.style.display = 'none';
                             const errorPanel = root.querySelector('[data-psp-err]'); if (errorPanel) errorPanel.hidden = true;
                             const startAt = Math.max(0, Math.floor(video.currentTime || emergencyStartAt || 0));
                             if (startAt > 3 && !emergencyResumePending) { try { localStorage.setItem(emergencyResumeKey, String(startAt)); } catch {} }
