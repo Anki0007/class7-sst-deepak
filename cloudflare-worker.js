@@ -624,6 +624,99 @@ export default {
         return new Response(upstream.body, { status: 200, headers });
       }
 
+      const isR2Path = !action && url.pathname.startsWith("/r2/");
+      if (action === "r2_stream" || isR2Path) {
+        if (method !== "GET" && method !== "HEAD") return json({ error: "Method not allowed" }, 405, cors);
+        if (!env.VIDEO_R2) return json({ error: "R2 bucket binding VIDEO_R2 is not configured yet" }, 503, cors);
+        let rawKey = "";
+        if (isR2Path) {
+          try { rawKey = decodeURIComponent(url.pathname.slice(4)); } catch { return json({ error: "Invalid video path" }, 400, cors); }
+        } else {
+          rawKey = String(url.searchParams.get("key") || "");
+        }
+        rawKey = rawKey.trim().replace(/^\/+/, "");
+        if (!rawKey || rawKey.length > 512 || rawKey.includes("..") || rawKey.includes("\\") || /[\u0000-\u001f\u007f]/u.test(rawKey)) {
+          return json({ error: "Invalid video key" }, 400, cors);
+        }
+        const R2_MIME_MAP = {
+          m3u8: "application/vnd.apple.mpegurl",
+          ts: "video/mp2t",
+          m4s: "video/iso.segment",
+          mp4: "video/mp4",
+          m4v: "video/mp4",
+          webm: "video/webm",
+          mkv: "video/x-matroska",
+          mov: "video/quicktime",
+          mp3: "audio/mpeg",
+          m4a: "audio/mp4",
+          aac: "audio/aac",
+          ogg: "audio/ogg",
+          opus: "audio/ogg",
+          wav: "audio/wav",
+          flac: "audio/flac",
+          vtt: "text/vtt; charset=utf-8",
+          srt: "application/x-subrip; charset=utf-8",
+          jpg: "image/jpeg",
+          jpeg: "image/jpeg",
+          png: "image/png",
+          webp: "image/webp"
+        };
+        const ext = (rawKey.match(/\.([A-Za-z0-9]{1,12})$/) || [])[1]?.toLowerCase() || "";
+        const contentType = R2_MIME_MAP[ext] || "application/octet-stream";
+
+        const rangeHeader = request.headers.get("Range");
+        let parsedRange = undefined;
+        let requestedStart = 0;
+        let requestedEnd = null;
+        if (rangeHeader && method === "GET") {
+          const rm = rangeHeader.trim().match(/^bytes=(\d*)-(\d*)$/);
+          if (rm) {
+            if (rm[1] !== "" && rm[2] !== "") {
+              requestedStart = Number(rm[1]);
+              requestedEnd = Number(rm[2]);
+              if (Number.isFinite(requestedStart) && Number.isFinite(requestedEnd) && requestedEnd >= requestedStart) {
+                parsedRange = { offset: requestedStart, length: requestedEnd - requestedStart + 1 };
+              }
+            } else if (rm[1] !== "") {
+              requestedStart = Number(rm[1]);
+              if (Number.isFinite(requestedStart)) parsedRange = { offset: requestedStart };
+            } else if (rm[2] !== "") {
+              const suffix = Number(rm[2]);
+              if (Number.isFinite(suffix) && suffix > 0) parsedRange = { suffix };
+            }
+          }
+        }
+
+        const obj = method === "HEAD"
+          ? await env.VIDEO_R2.head(rawKey)
+          : await env.VIDEO_R2.get(rawKey, parsedRange ? { range: parsedRange } : undefined);
+        if (!obj) return json({ error: "Video file not found in R2" }, 404, cors);
+
+        const outHeaders = new Headers(cors);
+        outHeaders.set("Accept-Ranges", "bytes");
+        outHeaders.set("Content-Type", obj.httpMetadata?.contentType || contentType);
+        outHeaders.set("Cache-Control", ext === "m3u8" ? "private, max-age=30" : "private, max-age=3600");
+        outHeaders.set("X-Content-Type-Options", "nosniff");
+        if (obj.httpEtag) outHeaders.set("ETag", obj.httpEtag);
+
+        if (method === "HEAD") {
+          outHeaders.set("Content-Length", String(obj.size));
+          return new Response(null, { status: 200, headers: outHeaders });
+        }
+
+        if (parsedRange && obj.range) {
+          const start = obj.range.offset ?? 0;
+          const length = obj.range.length ?? Math.max(0, obj.size - start);
+          const end = start + Math.max(0, length - 1);
+          outHeaders.set("Content-Range", `bytes ${start}-${end}/${obj.size}`);
+          outHeaders.set("Content-Length", String(length));
+          return new Response(obj.body, { status: 206, headers: outHeaders });
+        }
+
+        outHeaders.set("Content-Length", String(obj.size));
+        return new Response(obj.body, { status: 200, headers: outHeaders });
+      }
+
       return json({ error: "Unknown action" }, 404, cors);
     } catch (error) {
       if (action === "download" || (!action && url.searchParams.has("id"))) return downloadFailurePage({ code: "DOWNLOAD_FAILED" }, 500, cors, env.ALLOWED_ORIGIN, url.searchParams.get("attempt") || "");
