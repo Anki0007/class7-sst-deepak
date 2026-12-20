@@ -25,6 +25,7 @@
 #pro-video-el{width:100%;height:100%;max-width:none;max-height:none;object-fit:fill;background:#000;display:block}
 .psp-bright-mask{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:2}
 .psp-cloud-frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;z-index:5}
+.psp-drive-wake{position:absolute;inset:0;z-index:6;background:transparent;touch-action:manipulation}
 .psp-hud-pill{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:16;padding:7px 14px;border-radius:999px;background:rgba(2,6,23,.84);border:1px solid rgba(56,189,248,.4);color:#f8fafc;font-size:12px;font-weight:900;pointer-events:none;opacity:0;transition:opacity .12s ease}
 .psp-hud-pill.is-show{opacity:1}
 .psp-hold2x{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:16;padding:4px 12px;border-radius:999px;background:rgba(14,165,233,.9);color:#fff;font-size:10.5px;font-weight:950;pointer-events:none;opacity:0}
@@ -248,6 +249,8 @@
                     head.classList.toggle('is-idle', hide);
                     ctrl.classList.toggle('is-idle', hide);
                     shell?.classList.toggle('is-ui-hidden', hide);
+                    const driveWakeLayer = root.querySelector('[data-psp-drive-wake]');
+                    if (driveWakeLayer) driveWakeLayer.style.pointerEvents = hide && root.classList.contains('is-drive-preview') ? 'auto' : 'none';
                 };
                 const wakeUi = () => {
                     setUiHidden(false);
@@ -273,6 +276,8 @@
                     }
                 }, { capture: true });
                 root.addEventListener('pointermove', event => {
+                    const driveWakeLayer = event.target?.closest?.('[data-psp-drive-wake]');
+                    if (driveWakeLayer && root.contains(driveWakeLayer)) { wakeUi(); return; }
                     if (!revealTapPoint || event.pointerId !== revealTapPoint.id) return;
                     if (Math.hypot(event.clientX - revealTapPoint.x, event.clientY - revealTapPoint.y) > 12) {
                         revealTapCandidate = null;
@@ -628,12 +633,46 @@
                     return streamReadyPromise;
                 };
 
+                let activeDriveFrame = null;
+                const fitDriveLandscapeViewport = frame => {
+                    if (!frame?.isConnected) return;
+                    const smallTouchLandscape = Number(navigator.maxTouchPoints || 0) > 0 &&
+                        Math.min(Number(screen.width) || window.innerWidth, Number(screen.height) || window.innerHeight) <= 640 &&
+                        window.matchMedia?.('(orientation: landscape)').matches &&
+                        !root.classList.contains('is-css-rotated-to-portrait');
+                    if (!smallTouchLandscape) {
+                        frame.style.position = '';
+                        frame.style.inset = '';
+                        frame.style.left = '';
+                        frame.style.top = '';
+                        frame.style.width = '';
+                        frame.style.height = '';
+                        frame.style.transform = '';
+                        frame.style.transformOrigin = '';
+                        return;
+                    }
+                    const box = stage.getBoundingClientRect();
+                    if (!(box.width > 0 && box.height > 0)) return;
+                    // Give Drive a desktop-width layout viewport, then scale it to the same phone-sized stage.
+                    const virtualWidth = 1280;
+                    const scale = box.width / virtualWidth;
+                    frame.style.position = 'absolute';
+                    frame.style.inset = 'auto';
+                    frame.style.left = '50%';
+                    frame.style.top = '50%';
+                    frame.style.width = `${virtualWidth}px`;
+                    frame.style.height = `${box.height / scale}px`;
+                    frame.style.transform = `translate(-50%, -50%) scale(${scale})`;
+                    frame.style.transformOrigin = 'center center';
+                };
+
                 let preserveResumeOnFallback = false;
                 const loadEngine = (mode, startAt = 0, autoFallback = false) => {
                     curEngine = mode;
                     errBox.hidden = true;
                     root.querySelectorAll('.psp-cloud-frame').forEach(f => f.remove());
                     root.querySelectorAll('.psp-drive-wake').forEach(f => f.remove());
+                    activeDriveFrame = null;
                     root.querySelectorAll('[data-psp-engine]').forEach(b => b.classList.toggle('is-on', b.getAttribute('data-psp-engine') === mode));
                     if (mode === 'cloudflare') {
                         cloudflareFailed = false;
@@ -669,6 +708,14 @@
                         f.addEventListener('touchstart', wakeUi, { capture: true, passive: true });
                         f.addEventListener('focus', wakeUi);
                         stage.appendChild(f);
+                        activeDriveFrame = f;
+                        fitDriveLandscapeViewport(f);
+                        const driveWake = document.createElement('div');
+                        driveWake.className = 'psp-drive-wake';
+                        driveWake.setAttribute('data-psp-drive-wake', '');
+                        driveWake.setAttribute('aria-hidden', 'true');
+                        driveWake.style.pointerEvents = 'none';
+                        stage.appendChild(driveWake);
                         wakeUi();
                         return;
                     }
@@ -901,6 +948,7 @@
                     prevNativeLand = nowLand;
                     syncRotateUi();
                     syncFitOrientation();
+                    if (activeDriveFrame) requestAnimationFrame(() => fitDriveLandscapeViewport(activeDriveFrame));
                 };
                 const onFsChange = () => {
                     if (!hasNativeFullscreen()) manualFullscreen = false;
