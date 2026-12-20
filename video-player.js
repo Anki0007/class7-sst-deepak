@@ -34,6 +34,10 @@
 .psp-err{position:absolute;inset:auto max(14px,env(safe-area-inset-right)) max(72px,calc(env(safe-area-inset-bottom) + 66px)) max(14px,env(safe-area-inset-left));z-index:20;padding:11px;border-radius:14px;background:rgba(15,23,42,.96);border:1px solid rgba(244,63,94,.45);display:flex;flex-direction:column;gap:8px;font-size:11px}
 #pro-stream-player-modal.is-drive-preview [data-psp-ctrl]{display:none!important}.psp-ctrl{position:absolute;bottom:0;left:0;right:0;z-index:18;background:linear-gradient(0deg,rgba(2,6,23,.92) 0%,rgba(2,6,23,.58) 70%,rgba(2,6,23,0) 100%);padding:14px max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));transition:opacity .2s ease}
 .psp-ctrl.is-idle,.psp-head.is-idle{opacity:0;pointer-events:none}
+#pro-stream-player-modal.is-drive-preview .psp-head{top:auto;left:max(8px,env(safe-area-inset-left));right:auto;bottom:max(8px,env(safe-area-inset-bottom));width:auto;padding:0;background:none}
+#pro-stream-player-modal.is-drive-preview .psp-head .psp-head-meta{display:none}
+#pro-stream-player-modal.is-drive-preview .psp-head.is-idle{opacity:1!important;pointer-events:none!important}
+#pro-stream-player-modal.is-drive-preview .psp-head .psp-actions{pointer-events:auto!important}
 .psp-seek-wrap{position:relative;height:22px;display:flex;align-items:center;cursor:pointer;touch-action:none}
 .psp-seek-track{position:relative;width:100%;height:5px;border-radius:999px;background:rgba(148,163,184,.28);overflow:hidden}
 .psp-seek-buf{position:absolute;inset:0 auto 0 0;background:rgba(148,163,184,.5);width:0%}
@@ -253,8 +257,10 @@
                 };
                 let revealTapCandidate = null;
                 let revealTapPoint = null;
+                let uiWasVisibleAtPointerDown = true;
                 root.addEventListener('pointerdown', event => {
                     const wasHidden = head.classList.contains('is-idle') || ctrl.classList.contains('is-idle');
+                    uiWasVisibleAtPointerDown = !wasHidden;
                     wakeUi();
                     revealTapCandidate = null;
                     revealTapPoint = null;
@@ -719,7 +725,7 @@
                 // Video presentation modes
                 const fitModes = [
                     { key: 'stretch', label: 'STRETCH', apply: () => { video.style.objectFit = 'fill'; video.style.width = '100%'; video.style.height = '100%'; video.style.maxWidth = '100%'; video.style.maxHeight = '100%'; } },
-                    { key: 'orig', label: 'ORIGINAL', apply: () => { video.style.objectFit = 'contain'; video.style.width = 'auto'; video.style.height = 'auto'; video.style.maxWidth = 'none'; video.style.maxHeight = 'none'; } }
+                    { key: 'orig', label: 'ORIGINAL', apply: () => { video.style.objectFit = 'contain'; video.style.width = '100%'; video.style.height = '100%'; video.style.maxWidth = '100%'; video.style.maxHeight = '100%'; } }
                 ];
                 const fitPrefsKey = `pro_stream_fit_${resumeKey}`;
                 const fitPreferences = { portrait: 'orig', landscape: 'stretch' };
@@ -1196,10 +1202,12 @@
                 // Stage gestures (tap controls and seek)
                 let lastTapAt = 0, lastTapX = 0, singleTapTimer = 0, holdTimer = 0, prevRate = 1, wasHold = false;
                 let gStartX = 0, gStartY = 0, gMode = '', gStartVal = 0, tapMoved = false;
+                let stageTapStartedWithUiVisible = true;
                 
 
                 stage.addEventListener('pointerdown', e => {
                     if (locked || e.target.closest('button,a,input,iframe,.psp-resume-bar,.psp-err')) return;
+                    stageTapStartedWithUiVisible = uiWasVisibleAtPointerDown;
                     gStartX = e.clientX; gStartY = e.clientY; gMode = ''; wasHold = false; tapMoved = false;
                     clearTimeout(holdTimer);
                     {
@@ -1264,11 +1272,13 @@
                         } else {
                             lastTapAt = now; lastTapX = tapAxis;
                             clearTimeout(singleTapTimer);
-                            singleTapTimer = setTimeout(() => {
-                                singleTapTimer = 0;
-                                if (!root.isConnected || locked) return;
+                            singleTapTimer = 0;
+                            if (stageTapStartedWithUiVisible) {
+                                clearTimeout(idleTimer);
+                                setUiHidden(true);
+                            } else {
                                 wakeUi();
-                            }, 240);
+                            }
                         }
                     }
                     gStartY = 0; gMode = '';
@@ -1383,7 +1393,7 @@
                             if (target.matches('[data-psp-fit-cycle],[data-psp-fit]')) {
                                 emergencyFit = target.matches('[data-psp-fit]') ? target.getAttribute('data-psp-fit') : (emergencyFit === 'stretch' ? 'orig' : 'stretch');
                                 video.style.objectFit = emergencyFit === 'orig' ? 'contain' : 'fill';
-                                video.style.width = emergencyFit === 'orig' ? 'auto' : '100%'; video.style.height = emergencyFit === 'orig' ? 'auto' : '100%';
+                                video.style.width = '100%'; video.style.height = '100%'; video.style.maxWidth = '100%'; video.style.maxHeight = '100%';
                                 target.textContent = emergencyFit === 'orig' ? 'ORIGINAL' : 'STRETCH';
                             } else if (target.matches('[data-psp-speed]')) { emergencyRate = emergencyRate >= 2 ? 0.5 : emergencyRate + 0.25; video.playbackRate = emergencyRate; target.textContent = `Speed: ${emergencyRate}×`; }
                             else if (target.matches('[data-psp-mute]')) { video.muted = !video.muted; }
