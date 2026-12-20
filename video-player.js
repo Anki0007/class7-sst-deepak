@@ -220,6 +220,9 @@
                     </div>
                 </div>`;
                 document.body.appendChild(root);
+                // Keep the close control alive even if an optional player feature fails during setup.
+                root.querySelector('[data-psp-close]')?.addEventListener('click', () => root.remove());
+                try {
 
                 const shell = root.querySelector('.psp-shell');
                 const video = root.querySelector('#pro-video-el');
@@ -1125,7 +1128,19 @@
                 video.textTracks?.addEventListener?.('addtrack', syncNativeTextTracks);
                 video.addEventListener('canplay', () => { errBox.hidden = true; });
                 video.addEventListener('loadeddata', () => { errBox.hidden = true; });
-                video.addEventListener('waiting', () => { statusEl.textContent = 'Buffering chunk…'; extAudio?.pause(); });
+                let waitingTimer = 0;
+                video.addEventListener('waiting', () => {
+                    statusEl.textContent = 'Buffering chunk…';
+                    extAudio?.pause();
+                    clearTimeout(waitingTimer);
+                    waitingTimer = setTimeout(() => {
+                        if (!root.isConnected || video.paused || video.readyState >= 3 || curEngine === 'cloudflare') return;
+                        statusEl.textContent = 'Stream stalled';
+                        root.querySelector('[data-psp-err-title]').textContent = 'Video stream stalled';
+                        root.querySelector('[data-psp-err-msg]').textContent = 'Try Cloudflare Stream for a transcoded copy. It needs Stream secrets configured on the Worker.';
+                        errBox.hidden = false;
+                    }, 12000);
+                });
                 video.addEventListener('playing', () => {
                     statusEl.textContent = 'Playing';
                     playBtn.innerHTML = '<i class="fa-solid fa-pause"></i>';
@@ -1501,5 +1516,14 @@
                     setTimeout(() => { if (root.isConnected && !containerScanStarted) scanMediaContainerTracks(streamBaseUrl); }, 350);
                 }
                 loadEngine('stream', autoStartAt);
+                } catch (error) {
+                    console.error('Video player setup failed:', error);
+                    const title = root.querySelector('[data-psp-err-title]');
+                    const message = root.querySelector('[data-psp-err-msg]');
+                    const panel = root.querySelector('[data-psp-err]');
+                    if (title) title.textContent = 'Player setup failed';
+                    if (message) message.textContent = 'Please close this player and reopen the video. If it repeats, refresh the page.';
+                    if (panel) panel.hidden = false;
+                }
             };
 

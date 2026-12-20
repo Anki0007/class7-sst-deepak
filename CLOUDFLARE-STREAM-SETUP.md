@@ -1,6 +1,6 @@
 # Cloudflare Stream setup
 
-The player now has an on-demand Cloudflare Stream fallback. Stream keeps a transcoded copy per Google Drive file ID, so later playback can use HLS instead of requesting the same media bytes from Drive again.
+The player has an on-demand Cloudflare Stream fallback. Stream keeps a transcoded copy per Google Drive file ID, so later playback can use HLS instead of requesting the same media bytes from Drive again.
 
 Before this fallback can run, add these secrets to the Worker deployment. Use a Cloudflare API token with Stream edit access:
 
@@ -15,4 +15,4 @@ Then deploy the updated Worker:
 npx wrangler deploy
 ```
 
-The Worker already uses its existing Durable Object binding to remember the Stream video ID for each Drive file. The player loads HLS.js only when the Cloudflare Stream fallback is selected.
+The Worker uses its existing Durable Object binding to remember the Stream video ID for each Drive file. The player loads HLS.js only when the Cloudflare Stream fallback is selected.
