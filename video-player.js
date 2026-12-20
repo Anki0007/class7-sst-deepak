@@ -35,7 +35,7 @@
 .psp-err{position:absolute;inset:auto max(14px,env(safe-area-inset-right)) max(72px,calc(env(safe-area-inset-bottom) + 66px)) max(14px,env(safe-area-inset-left));z-index:20;padding:11px;border-radius:14px;background:rgba(15,23,42,.96);border:1px solid rgba(244,63,94,.45);display:flex;flex-direction:column;gap:8px;font-size:11px}
 #pro-stream-player-modal.is-drive-preview [data-psp-ctrl]{display:none!important}.psp-ctrl{position:absolute;bottom:0;left:0;right:0;z-index:18;background:linear-gradient(0deg,rgba(2,6,23,.92) 0%,rgba(2,6,23,.58) 70%,rgba(2,6,23,0) 100%);padding:14px max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));transition:opacity .2s ease}
 .psp-ctrl.is-idle,.psp-head.is-idle{opacity:0;pointer-events:none}
-#pro-stream-player-modal.is-drive-preview .psp-head{top:auto;left:max(8px,env(safe-area-inset-left));right:auto;bottom:max(8px,env(safe-area-inset-bottom));width:auto;padding:0;background:none}
+#pro-stream-player-modal.is-drive-preview .psp-head{top:max(48px,calc(env(safe-area-inset-top) + 42px));left:50%;right:auto;bottom:auto;width:auto;padding:0;background:none;transform:translateX(-50%)}
 #pro-stream-player-modal.is-drive-preview .psp-head .psp-head-meta{display:none}
 #pro-stream-player-modal.is-drive-preview .psp-head.is-idle{opacity:0!important;pointer-events:none!important}
 .psp-seek-wrap{position:relative;height:22px;display:flex;align-items:center;cursor:pointer;touch-action:none}
