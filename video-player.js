@@ -36,8 +36,7 @@
 .psp-ctrl.is-idle,.psp-head.is-idle{opacity:0;pointer-events:none}
 #pro-stream-player-modal.is-drive-preview .psp-head{top:auto;left:max(8px,env(safe-area-inset-left));right:auto;bottom:max(8px,env(safe-area-inset-bottom));width:auto;padding:0;background:none}
 #pro-stream-player-modal.is-drive-preview .psp-head .psp-head-meta{display:none}
-#pro-stream-player-modal.is-drive-preview .psp-head.is-idle{opacity:1!important;pointer-events:none!important}
-#pro-stream-player-modal.is-drive-preview .psp-head .psp-actions{pointer-events:auto!important}
+#pro-stream-player-modal.is-drive-preview .psp-head.is-idle{opacity:0!important;pointer-events:none!important}
 .psp-seek-wrap{position:relative;height:22px;display:flex;align-items:center;cursor:pointer;touch-action:none}
 .psp-seek-track{position:relative;width:100%;height:5px;border-radius:999px;background:rgba(148,163,184,.28);overflow:hidden}
 .psp-seek-buf{position:absolute;inset:0 auto 0 0;background:rgba(148,163,184,.5);width:0%}
@@ -666,6 +665,9 @@
                         f.src = driveUrl.href;
                         f.allow = 'autoplay';
                         f.allowFullscreen = false;
+                        f.addEventListener('pointerdown', wakeUi, { capture: true });
+                        f.addEventListener('touchstart', wakeUi, { capture: true, passive: true });
+                        f.addEventListener('focus', wakeUi);
                         stage.appendChild(f);
                         wakeUi();
                         return;
@@ -920,6 +922,7 @@
                 window.addEventListener('orientationchange', onNativeOrientationChange);
                 window.addEventListener('resize', onNativeOrientationChange);
                 window.addEventListener('blur', wakeUi);
+                window.addEventListener('focus', wakeUi);
                 syncRotateUi();
 
                 const onPageHide = () => saveProgressNow();
@@ -1036,6 +1039,7 @@
                     window.removeEventListener('orientationchange', onNativeOrientationChange);
                     window.removeEventListener('resize', onNativeOrientationChange);
                     window.removeEventListener('blur', wakeUi);
+                    window.removeEventListener('focus', wakeUi);
                     window.removeEventListener('pagehide', onPageHide);
                     document.removeEventListener('visibilitychange', onVisChange);
                     root.remove();
