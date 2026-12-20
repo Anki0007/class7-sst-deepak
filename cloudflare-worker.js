@@ -502,6 +502,40 @@ export default {
         return json({ ok: true, uid, cached: false }, 200, cors);
       }
 
+      if (action === "stream_prepare_url") {
+        if (method !== "POST") return json({ error: "Method not allowed" }, 405, cors);
+        if (!env.ALLOWED_ORIGIN || request.headers.get("Origin") !== env.ALLOWED_ORIGIN) return json({ error: "Origin not allowed" }, 403, cors);
+        const body = await readJson(request, 8192);
+        let sourceUrl;
+        try { sourceUrl = new URL(String(body.url || "")); } catch { return json({ error: "Invalid media URL" }, 400, cors); }
+        const host = sourceUrl.hostname.toLowerCase();
+        if (sourceUrl.protocol !== "https:" || sourceUrl.username || sourceUrl.password || !host.includes(".") || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || /^\[|^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) return json({ error: "A public HTTPS media URL is required" }, 400, cors);
+        sourceUrl.hash = "";
+        if (sourceUrl.href.length > 4096) return json({ error: "Media URL is too long" }, 400, cors);
+        const keyBytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sourceUrl.href));
+        const cacheKey = "url_" + [...new Uint8Array(keyBytes)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+        const accountId = String(env.STREAM_ACCOUNT_ID || "").trim();
+        const apiToken = String(env.STREAM_API_TOKEN || "").trim();
+        if (!accountId || !apiToken) return json({ error: "Cloudflare Stream is not configured on this Worker" }, 503, cors);
+        const cached = await getStreamCache(env, cacheKey);
+        if (cached && /^[A-Za-z0-9_-]{20,80}$/.test(String(cached.uid || ""))) return json({ ok: true, uid: cached.uid, cached: true }, 200, cors);
+        let sourceName = sourceUrl.hostname;
+        try {
+          const candidateName = decodeURIComponent(sourceUrl.pathname.split("/").pop() || "").trim();
+          if (candidateName) sourceName = candidateName;
+        } catch {}
+        const upstream = await fetch("https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(accountId) + "/stream/copy", {
+          method: "POST",
+          headers: { "Authorization": "Bearer " + apiToken, "Content-Type": "application/json" },
+          body: JSON.stringify({ url: sourceUrl.href, meta: { name: sourceName.slice(0, 120) }, encodingMode: "previewFirst" })
+        });
+        const payload = await upstream.json().catch(() => ({}));
+        const uid = String(payload?.result?.uid || "");
+        if (!upstream.ok || !payload?.success || !/^[A-Za-z0-9_-]{20,80}$/.test(uid)) return json({ error: "Cloudflare Stream could not prepare this source", details: (payload?.errors || []).map(item => String(item.message || item.code || "")).join("; ").slice(0, 500) }, upstream.status >= 400 && upstream.status < 600 ? upstream.status : 502, cors);
+        await putStreamCache(env, cacheKey, uid);
+        return json({ ok: true, uid, cached: false }, 200, cors);
+      }
+
       if (action === "stream_status") {
         if (method !== "GET") return json({ error: "Method not allowed" }, 405, cors);
         if (!env.ALLOWED_ORIGIN || request.headers.get("Origin") !== env.ALLOWED_ORIGIN) return json({ error: "Origin not allowed" }, 403, cors);
@@ -516,7 +550,7 @@ export default {
         const payload = await upstream.json().catch(() => ({}));
         if (!upstream.ok || !payload?.success) return json({ error: "Could not check Cloudflare Stream status" }, upstream.status >= 400 && upstream.status < 600 ? upstream.status : 502, cors);
         const result = payload.result || {};
-        return json({ ok: true, ready: Boolean(result.readyToStream), state: String(result.status?.state || "processing"), playbackUrl: result.readyToStream ? String(result.playback?.hls || "") : "" }, 200, cors);
+        return json({ ok: true, ready: Boolean(result.readyToStream), state: String(result.status?.state || "processing"), pctComplete: Number(result.pctComplete) || 0, playbackUrl: result.readyToStream ? String(result.playback?.hls || "") : "" }, 200, cors);
       }
 
       if (action === "stream_caption_generate" || action === "stream_caption") {
@@ -524,7 +558,7 @@ export default {
         if (!env.ALLOWED_ORIGIN || request.headers.get("Origin") !== env.ALLOWED_ORIGIN) return json({ error: "Origin not allowed" }, 403, cors);
         const uid = String(url.searchParams.get("uid") || "");
         const lang = String(url.searchParams.get("lang") || "").toLowerCase();
-        const supported = new Set(["cs", "nl", "en", "fr", "de", "it", "ja", "ko", "pl", "pt", "ru", "es"]);
+        const supported = new Set(["cs", "nl", "en", "fr", "de", "it", "ja", "ko", "pl", "pt", "ru", "es", "hi"]);
         if (!/^[A-Za-z0-9_-]{20,80}$/.test(uid) || !supported.has(lang)) return json({ error: "Invalid Stream video or subtitle language" }, 400, cors);
         const accountId = String(env.STREAM_ACCOUNT_ID || "").trim();
         const apiToken = String(env.STREAM_API_TOKEN || "").trim();

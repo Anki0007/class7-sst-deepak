@@ -1,4 +1,3 @@
-
             // ================= PRO CHUNKED STREAMING PLAYER (UP TO 20+ GB) =================
             window.openProStreamPlayer = function(cfg = {}) {
                 document.getElementById('pro-stream-player-modal')?.remove();
@@ -10,14 +9,16 @@
 #pro-stream-player-modal.is-css-rotated .psp-drawer{max-height:calc(var(--psp-vw,100vw) - 96px);width:min(310px,calc(var(--psp-vh,100vh) - 24px))}
 #pro-stream-player-modal [hidden]{display:none!important}
 #pro-stream-player-modal button,#pro-stream-player-modal a,#pro-stream-player-modal label{pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.psp-stage{position:absolute;inset:0;width:100%;height:100%;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.psp-stage{position:absolute;inset:0;width:100%;height:100%;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none}
 .psp-head{position:absolute;top:0;left:0;right:0;z-index:18;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 14px max(12px,env(safe-area-inset-left));background:linear-gradient(180deg,rgba(2,6,23,.86) 0%,rgba(2,6,23,0) 100%);transition:opacity .2s ease}
 .psp-head-meta{min-width:0;flex:1}
 .psp-title{margin:0;font-size:12.5px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#f8fafc}
 .psp-sub{display:flex;align-items:center;gap:6px;margin-top:1px;font-size:9px;font-weight:800;color:#7dd3fc}
 .psp-badge{padding:1px 6px;border-radius:999px;background:rgba(14,165,233,.18);border:1px solid rgba(56,189,248,.38);color:#38bdf8;font-size:8px;font-weight:900;text-transform:uppercase}
 .psp-actions{display:flex;align-items:center;gap:5px;flex:none}
-.psp-ibtn{height:30px;min-width:30px;padding:0 7px;border-radius:8px;border:1px solid rgba(148,163,184,.28);background:rgba(17,24,39,.88);color:#e2e8f0;font-size:10px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;touch-action:manipulation}
+.psp-ibtn{height:40px;min-width:40px;padding:0 9px;border-radius:10px;border:1px solid rgba(148,163,184,.28);background:rgba(17,24,39,.9);color:#e2e8f0;font-size:11px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;touch-action:manipulation;transition:transform .08s ease,background .15s ease,border-color .15s ease}
+.psp-ibtn:active,.psp-chip:active{transform:scale(.96)}
+#pro-stream-player-modal button:focus-visible,#pro-stream-player-modal a:focus-visible{outline:2px solid #67e8f9;outline-offset:2px}
 .psp-ibtn.is-on{border-color:#22d3ee;background:rgba(8,145,178,.36);color:#ecfeff}
 #pro-video-el{width:100%;height:100%;max-width:none;max-height:none;object-fit:fill;background:#000;display:block}
 .psp-bright-mask{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:2}
@@ -45,9 +46,9 @@
 .psp-volume{display:flex;align-items:center;gap:6px;font-size:10px;color:#cbd5e1}.psp-volume input{width:clamp(70px,18vw,150px);accent-color:#22d3ee}
 .psp-drawer{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:max(60px,calc(env(safe-area-inset-bottom) + 56px));z-index:25;width:min(310px,90vw);max-height:calc(100vh - 104px);max-height:calc(100dvh - 104px);overflow-y:auto;padding:10px;border-radius:14px;background:#0f172a;border:1px solid rgba(56,189,248,.35);display:flex;flex-direction:column;gap:8px;font-size:11px}
 .psp-drawer-row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
-.psp-chip{padding:4px 8px;border-radius:8px;border:1px solid rgba(148,163,184,.3);background:#1e293b;color:#f8fafc;font-size:10px;font-weight:850;cursor:pointer}
+.psp-chip{min-height:34px;padding:6px 10px;border-radius:9px;border:1px solid rgba(148,163,184,.3);background:#1e293b;color:#f8fafc;font-size:10px;font-weight:850;cursor:pointer;touch-action:manipulation}
 .psp-chip.is-on{border-color:#22d3ee;background:#0c4a6e;color:#e0f2fe}
-@media(max-width:380px){.psp-ibtn{height:28px;min-width:28px;padding:0 6px;font-size:9.5px}.psp-time{font-size:9.5px}}
+@media(max-width:380px){.psp-ibtn{height:36px;min-width:36px;padding:0 7px;font-size:10px}.psp-chip{min-height:32px;padding:5px 8px}.psp-time{font-size:9.5px}}
 </style>`);
                 }
 
@@ -69,6 +70,17 @@
                     return cfg.directUrl || '';
                 };
                 const drivePreviewUrl = cfg.fileId ? `https://drive.google.com/file/d/${encodeURIComponent(cfg.fileId)}/preview` : '';
+                const playerTitle = (() => {
+                    const raw = String(cfg.fileName || cfg.filename || cfg.title || '').trim();
+                    try {
+                        const pathName = decodeURIComponent(new URL(cfg.directUrl || '').pathname.split('/').pop() || '').trim();
+                        if (!cfg.fileName && !cfg.filename && /\.(?:mp4|m4v|mov|webm|mkv|avi|m3u8|mpd|ts|m2ts|flv|3gp|mp3|m4a|aac|wav|ogg|opus)$/i.test(pathName)) return pathName;
+                    } catch {}
+                    if (!raw) return 'Stream Video';
+                    const chapterClean = raw.replace(/^\s*(?:chapter|ch)\b.*?\s*[:|–-]\s*/i, '').trim();
+                    if (chapterClean && chapterClean !== raw) return chapterClean;
+                    return raw;
+                })();
                 const buildVlcIntentUrl = urlStr => {
                     try {
                         const u = new URL(urlStr, location.href);
@@ -82,7 +94,7 @@
                 root.setAttribute('aria-modal', 'true');
                 root.innerHTML = `<div class="psp-shell">
                     <div class="psp-stage" data-psp-stage>
-                        <video id="pro-video-el" playsinline webkit-playsinline preload="metadata"${cfg.workerOrigin ? ' crossorigin="anonymous"' : ''}></video>
+                        <video id="pro-video-el" playsinline webkit-playsinline preload="metadata"${cfg.workerOrigin && cfg.isDriveFile ? ' crossorigin="anonymous"' : ''}></video>
                         <div class="psp-bright-mask" data-psp-bright-mask></div>
                         <div class="psp-subs" data-psp-subs></div>
                         <div class="psp-hud-pill" data-psp-hud></div>
@@ -100,7 +112,7 @@
                             <p data-psp-err-msg style="margin:0;color:#cbd5e1">Trying browser-compatible playback options for large / special codecs.</p>
                             <div class="psp-grp">
                                 <button type="button" class="psp-chip is-on" data-psp-retry-mp4>Force MP4 Mode</button>
-                                ${cfg.workerOrigin && cfg.fileId ? '<button type="button" class="psp-chip" data-psp-stream-transcode>Cloudflare Stream</button>' : ''}
+                                ${cfg.workerOrigin && (cfg.fileId || cfg.directUrl) ? '<button type="button" class="psp-chip" data-psp-stream-transcode>Cloudflare Stream</button>' : ''}
                                 ${drivePreviewUrl ? '<button type="button" class="psp-chip" data-psp-try-cloud>Drive Cloud Player</button>' : ''}
                                 <a class="psp-chip" data-psp-vlc href="#" style="text-decoration:none">Open in VLC / MX</a>
                                 <button type="button" class="psp-chip" data-psp-copy>Copy Stream Link</button>
@@ -109,7 +121,7 @@
                     </div>
                     <header class="psp-head" data-psp-head>
                         <div class="psp-head-meta">
-                            <h3 class="psp-title">${escP(cfg.title || 'Stream Player')}</h3>
+                            <h3 class="psp-title">${escP(playerTitle)}</h3>
                             <div class="psp-sub">
                                 <span class="psp-badge" data-psp-mode-badge>CHUNK STREAM</span>
                                 <span data-psp-size>${escP(cfg.sizeText || '')}</span>
@@ -161,7 +173,7 @@
                             <button type="button" class="psp-chip is-on" data-psp-cc-toggle>CC: ON</button>
                             <button type="button" class="psp-chip" data-psp-scan-mp4>Scan Embedded</button>
                             <label class="psp-chip">Load .SRT/.VTT<input type="file" accept=".srt,.vtt,text/plain,text/vtt" data-psp-sub-file hidden></label>
-                            <select data-psp-ai-language aria-label="AI subtitle language" class="psp-chip"><option value="en">AI · English</option><option value="es">AI · Spanish</option><option value="fr">AI · French</option><option value="de">AI · German</option><option value="it">AI · Italian</option><option value="ja">AI · Japanese</option><option value="ko">AI · Korean</option><option value="nl">AI · Dutch</option><option value="pl">AI · Polish</option><option value="pt">AI · Portuguese</option><option value="ru">AI · Russian</option><option value="cs">AI · Czech</option></select><button type="button" class="psp-chip" data-psp-ai-generate>Generate AI subtitles</button><span data-psp-ai-status style="color:#94a3b8"></span>
+                            <select data-psp-ai-language aria-label="AI subtitle language" class="psp-chip"><option value="en">AI · English</option><option value="hi">AI · Hindi</option><option value="es">AI · Spanish</option><option value="fr">AI · French</option><option value="de">AI · German</option><option value="it">AI · Italian</option><option value="ja">AI · Japanese</option><option value="ko">AI · Korean</option><option value="nl">AI · Dutch</option><option value="pl">AI · Polish</option><option value="pt">AI · Portuguese</option><option value="ru">AI · Russian</option><option value="cs">AI · Czech</option></select><button type="button" class="psp-chip" data-psp-ai-generate>Generate AI subtitles</button><span data-psp-ai-status style="color:#94a3b8"></span>
                         </div>
                         <div class="psp-drawer-row">
                             <span>Tracks:</span>
@@ -208,7 +220,7 @@
                             <div class="psp-grp">
                                 <button type="button" class="psp-chip is-on" data-psp-engine="stream">Direct Stream</button>
                                 <button type="button" class="psp-chip" data-psp-engine="force-mp4">Force MP4</button>
-                                ${cfg.workerOrigin && cfg.fileId ? '<button type="button" class="psp-chip" data-psp-engine="cloudflare">Cloudflare Stream</button>' : ''}
+                                ${cfg.workerOrigin && (cfg.fileId || cfg.directUrl) ? '<button type="button" class="psp-chip" data-psp-engine="cloudflare">Cloudflare Stream</button>' : ''}
                                 ${drivePreviewUrl ? '<button type="button" class="psp-chip" data-psp-engine="cloud">Drive Cloud</button>' : ''}
                                 <button type="button" class="psp-chip" data-psp-retry-chunk>Retry Chunk</button>
                             </div>
@@ -225,15 +237,6 @@
                 document.body.appendChild(root);
                 // Keep the close control alive even if an optional player feature fails during setup.
                 root.querySelector('[data-psp-close]')?.addEventListener('click', () => root.remove());
-                // Mobile browsers sometimes delay or drop synthesized click events over a fullscreen video surface.
-                // Convert touch pointer-up on controls into one immediate, normal click for all existing handlers.
-                root.addEventListener('pointerup', event => {
-                    if (event.pointerType !== 'touch') return;
-                    const control = event.target.closest('button,a,label');
-                    if (!control || control.disabled || control.closest('[hidden]')) return;
-                    event.preventDefault();
-                    control.click();
-                }, { capture: true });
                 let setupPhase = 'initializing player';
                 try {
 
@@ -268,7 +271,7 @@
                 const selectedSubTracks = new Set();
                 const subTracks = []; // [{ label, lang, cues: [{ start, end, text }], _seen?: Set }]
                 let activeAudioIdx = 0;
-                let cloudHls = null, cloudDash = null, activeStreamUid = "", streamReadyPromise = null;
+                let cloudHls = null, cloudDash = null, activeStreamUid = "", streamReadyPromise = null, cloudflareFailed = false;
                 let detectedAudioMeta = [];
                 let extAudio = null, extAudioUrl = '';
                 const scanAbort = new AbortController();
@@ -292,7 +295,48 @@
                 const wakeUi = () => {
                     setUiHidden(false);
                     clearTimeout(idleTimer);
+                    if (!root.classList.contains('is-drive-preview')) {
+                        idleTimer = setTimeout(() => setUiHidden(true), 5000);
+                    } else {
+                        ctrl.classList.add('is-idle');
+                        idleTimer = setTimeout(() => head.classList.add('is-idle'), 5000);
+                    }
                 };
+                let revealTapCandidate = null;
+                let revealTapPoint = null;
+                root.addEventListener('pointerdown', event => {
+                    if (event.target?.closest?.('iframe')) return;
+                    const wasHidden = head.classList.contains('is-idle') || ctrl.classList.contains('is-idle');
+                    wakeUi();
+                    revealTapCandidate = null;
+                    revealTapPoint = null;
+                    if (!wasHidden || !Number.isFinite(event.clientX) || !Number.isFinite(event.clientY)) return;
+                    const hit = document.elementFromPoint(event.clientX, event.clientY);
+                    const candidate = hit?.closest?.('button,a,label');
+                    if (!candidate || !root.contains(candidate) || candidate.disabled || candidate.closest('[hidden]')) return;
+                    if (head.contains(candidate) || ctrl.contains(candidate) || candidate.closest('.psp-drawer')) {
+                        revealTapCandidate = candidate;
+                        revealTapPoint = { id: event.pointerId, x: event.clientX, y: event.clientY };
+                    }
+                }, { capture: true });
+                root.addEventListener('pointermove', event => {
+                    if (!revealTapPoint || event.pointerId !== revealTapPoint.id) return;
+                    if (Math.hypot(event.clientX - revealTapPoint.x, event.clientY - revealTapPoint.y) > 12) {
+                        revealTapCandidate = null;
+                        revealTapPoint = null;
+                    }
+                }, { capture: true, passive: true });
+                root.addEventListener('pointercancel', () => { revealTapCandidate = null; revealTapPoint = null; }, { capture: true, passive: true });
+                root.addEventListener('pointerup', event => {
+                    const revealedControl = revealTapPoint && event.pointerId === revealTapPoint.id && revealTapCandidate?.isConnected
+                        ? revealTapCandidate
+                        : null;
+                    revealTapCandidate = null;
+                    revealTapPoint = null;
+                    if (!revealedControl || revealedControl.disabled || revealedControl.closest('[hidden]')) return;
+                    event.preventDefault();
+                    revealedControl.click();
+                }, { capture: true });
                 const parseSrtOrVtt = raw => {
                     const txt = String(raw || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
                     const toSec = ts => {
@@ -315,9 +359,16 @@
                 const renderTrackChips = () => {
                     const wrap = root.querySelector('[data-psp-sub-tracks]');
                     if (!wrap) return;
-                    if (!subTracks.length) { wrap.innerHTML = '<span style="color:#94a3b8">Scanning embedded tracks…</span>'; return; }
                     if (!selectedSubTracks.size && activeTrackIdx >= 0) selectedSubTracks.add(activeTrackIdx);
-                    wrap.innerHTML = subTracks.map((t, i) => `<button type="button" class="psp-chip${selectedSubTracks.has(i) ? ' is-on' : ''}" data-psp-pick-sub="${i}" aria-pressed="${selectedSubTracks.has(i)}">${escP(t.label)} (${t.cues.length})</button>`).join('');
+                    const custom = subTracks.map((t, i) => `<button type="button" class="psp-chip${selectedSubTracks.has(i) ? ' is-on' : ''}" data-psp-pick-sub="${i}" aria-pressed="${selectedSubTracks.has(i)}">${escP(t.label)} (${t.cues.length})</button>`).join('');
+                    const hlsTracks = cloudHls?.subtitleTracks || [];
+                    const dashTracks = cloudDash?.getTracksFor?.('text') || [];
+                    const nativeTracks = (!hlsTracks.length && !dashTracks.length && video.textTracks) ? [...video.textTracks].filter(t => /subtitles|captions/i.test(t.kind || '')) : [];
+                    const manifest = hlsTracks.length
+                        ? `<button type="button" class="psp-chip${cloudHls.subtitleTrack < 0 ? ' is-on' : ''}" data-psp-hls-sub="-1">Off</button>` + hlsTracks.map((t, i) => `<button type="button" class="psp-chip${cloudHls.subtitleTrack === i ? ' is-on' : ''}" data-psp-hls-sub="${i}">${escP(t.name || t.lang || `Subtitle ${i + 1}`)}</button>`).join('')
+                        : dashTracks.map((t, i) => `<button type="button" class="psp-chip${cloudDash.getCurrentTrackFor?.('text')?.index === t.index ? ' is-on' : ''}" data-psp-dash-sub="${i}">${escP(t.lang || t.labels?.[0]?.text || `Subtitle ${i + 1}`)}</button>`).join('');
+                    const native = nativeTracks.map((t, i) => `<button type="button" class="psp-chip${t.mode === 'showing' ? ' is-on' : ''}" data-psp-native-sub="${i}">${escP(t.label || t.language || `Subtitle ${i + 1}`)}</button>`).join('');
+                    wrap.innerHTML = custom + manifest + native || '<span style="color:#94a3b8">No subtitles found yet</span>';
                 };
                 const updateActiveSub = () => {
                     if (!ccEnabled) { subsEl.replaceChildren(); return; }
@@ -335,9 +386,13 @@
                     const dashTracks = cloudDash?.getTracksFor?.("audio") || [];
                     let items = [];
                     if (hlsTracks.length) {
-                        items = hlsTracks.map((tr, i) => ({ idx: i, lbl: [tr.name || tr.lang || ('Audio ' + (i + 1)), tr.codecSet].filter(Boolean).join(' · '), on: i === cloudHls.audioTrack }));
+                        items = detectedAudioMeta.length > hlsTracks.length
+                            ? detectedAudioMeta.map((meta, i) => ({ idx: i, lbl: `${meta.label}${meta.codec ? ' (' + meta.codec + ')' : ''}`, on: i < hlsTracks.length && i === cloudHls.audioTrack }))
+                            : hlsTracks.map((tr, i) => ({ idx: i, lbl: [tr.name || tr.lang || ('Audio ' + (i + 1)), tr.codecSet].filter(Boolean).join(' · '), on: i === cloudHls.audioTrack }));
                     } else if (dashTracks.length) {
-                        items = dashTracks.map((tr, i) => ({ idx: i, lbl: tr.lang || tr.labels?.[0]?.text || ("Audio " + (i + 1)), on: cloudDash.getCurrentTrackFor?.("audio")?.index === tr.index }));
+                        items = detectedAudioMeta.length > dashTracks.length
+                            ? detectedAudioMeta.map((meta, i) => ({ idx: i, lbl: `${meta.label}${meta.codec ? ' (' + meta.codec + ')' : ''}`, on: i < dashTracks.length && cloudDash.getCurrentTrackFor?.("audio")?.index === dashTracks[i]?.index }))
+                            : dashTracks.map((tr, i) => ({ idx: i, lbl: tr.lang || tr.labels?.[0]?.text || ("Audio " + (i + 1)), on: cloudDash.getCurrentTrackFor?.("audio")?.index === tr.index }));
                     } else if (nativeTracks.length > 0) {
                         items = nativeTracks.map((tr, i) => {
                             const meta = detectedAudioMeta[i];
@@ -354,8 +409,9 @@
                         items = [{ idx: 0, lbl: 'Track 1 · Default Audio', on: true }];
                     }
                     const chipsHtml = items.map(it => `<button type="button" class="psp-chip${it.on ? ' is-on' : ''}" data-psp-audio="${it.idx}">${escP(it.lbl)}</button>`).join('');
-                    const noteHtml = noticeMsg
-                        ? `<div style="width:100%;font-size:9.5px;color:#fbbf24;margin-top:3px">${escP(noticeMsg)} <a class="psp-chip" href="${escP(buildVlcIntentUrl(streamBaseUrl))}" style="text-decoration:none;margin-left:4px;display:inline-block">Open VLC / MX</a></div>`
+                    const note = noticeMsg || ((hlsTracks.length && detectedAudioMeta.length > hlsTracks.length) ? 'All source audio names are shown; only audio tracks present in the HLS stream can be switched here.' : '');
+                    const noteHtml = note
+                        ? `<div style="width:100%;font-size:9.5px;color:#fbbf24;margin-top:3px">${escP(note)} <a class="psp-chip" href="${escP(buildVlcIntentUrl(streamBaseUrl))}" style="text-decoration:none;margin-left:4px;display:inline-block">Open VLC / MX</a></div>`
                         : '';
                     aWrap.innerHTML = chipsHtml + noteHtml;
                 };
@@ -640,6 +696,10 @@
                             if (audioMeta.length) {
                                 detectedAudioMeta = audioMeta;
                                 renderAudioTrackChips();
+                                if (needsAudioTranscode(audioMeta) && curEngine !== 'cloudflare' && !cloudflareFailed && cfg.workerOrigin && (cfg.fileId || cfg.directUrl)) {
+                                    statusEl.textContent = 'Converting audio to browser-compatible stereo…';
+                                    loadEngine('cloudflare', video.currentTime || 0, true);
+                                }
                             }
                             let firstClusterOff = tracksLoc ? tracksLoc.te : 0;
                             for (let i = 0; i + 4 < b.length; i++) {
@@ -843,6 +903,10 @@
                             if (mp4Audio.length) {
                                 detectedAudioMeta = mp4Audio;
                                 renderAudioTrackChips();
+                                if (needsAudioTranscode(mp4Audio) && curEngine !== 'cloudflare' && !cloudflareFailed && cfg.workerOrigin && (cfg.fileId || cfg.directUrl)) {
+                                    statusEl.textContent = 'Converting audio to browser-compatible stereo…';
+                                    loadEngine('cloudflare', video.currentTime || 0, true);
+                                }
                             }
                             renderTrackChips();
                             updateActiveSub();
@@ -883,30 +947,72 @@
                 };
                 const isHlsManifest = url => /\.m3u8(?:$|[?#])/i.test(String(url || '')) || /(?:format|type)=m3u8(?:&|$)/i.test(String(url || ''));
                 const isDashManifest = url => /\.mpd(?:$|[?#])/i.test(String(url || '')) || /(?:format|type)=mpd(?:&|$)/i.test(String(url || ''));
+                const needsAudioTranscode = tracks => tracks.some(track => /(?:AC.?3|TRUEHD|DTS|MLP|FLAC|ALAC|PCM)/i.test(String(track.codec || '')));
+                const needsServerTranscode = url => {
+                    try {
+                        const u = new URL(String(url || ''), location.href);
+                        const path = decodeURIComponent(u.pathname).toLowerCase();
+                        return /\.(?:mkv|avi|flv|m2ts|mpeg|mpg|vob|mts|mxf|lxf|gxf|3gp)$/.test(path) || /matroska|mpeg-2|video\/x-msvideo|video\/x-flv/i.test(String(cfg.mime || ''));
+                    } catch { return /\.(?:mkv|avi|flv|m2ts|mpeg|mpg|vob|mts|mxf|lxf|gxf|3gp)(?:[?#]|$)/i.test(String(url || '')); }
+                };
                 const startManifestPlayback = async (url, startAt = 0) => {
                     if (cloudHls) { cloudHls.destroy(); cloudHls = null; }
                     if (cloudDash) { cloudDash.reset(); cloudDash = null; }
+                    if (curEngine === 'cloudflare') video.crossOrigin = 'anonymous';
                     if (startAt > 0) video.addEventListener('loadedmetadata', () => { try { video.currentTime = startAt; } catch {} }, { once: true });
                     if (isHlsManifest(url)) {
                         if (video.canPlayType('application/vnd.apple.mpegurl')) {
-                            video.src = url; video.load(); video.play().catch(() => {}); return;
+                            video.src = url; video.load(); video.play().catch(error => {
+                                if (error?.name === 'NotAllowedError') return;
+                                if (drivePreviewUrl) loadEngine('cloud', startAt);
+                                else if (curEngine !== 'cloudflare' && !cloudflareFailed && cfg.workerOrigin && cfg.directUrl) loadEngine('cloudflare', video.currentTime || startAt || 0, true);
+                            }); return;
                         }
                         const Hls = await loadHlsLibrary();
                         if (!Hls.isSupported()) throw new Error('HLS is not supported on this device');
                         cloudHls = new Hls({ enableWorker: true, lowLatencyMode: false });
-                        cloudHls.on(Hls.Events.ERROR, (_event, data) => { if (data?.fatal) { statusEl.textContent = 'HLS playback failed'; errBox.hidden = false; } });
-                        cloudHls.on(Hls.Events.MANIFEST_PARSED, () => { renderAudioTrackChips(); video.play().catch(() => {}); });
+                        cloudHls.on(Hls.Events.ERROR, (_event, data) => {
+                            if (!data?.fatal) return;
+                            if (curEngine !== 'cloudflare' && !cloudflareFailed && cfg.workerOrigin && (cfg.fileId || cfg.directUrl)) {
+                                statusEl.textContent = 'Preparing compatible HLS playback…';
+                                loadEngine('cloudflare', video.currentTime || startAt || 0, true);
+                                return;
+                            }
+                            statusEl.textContent = 'HLS playback failed';
+                            if (drivePreviewUrl && curEngine !== 'cloudflare') loadEngine('cloud', video.currentTime || startAt || 0);
+                            else { root.querySelector('[data-psp-err-msg]').textContent = 'This HLS source or its audio/video codec could not be decoded.'; errBox.hidden = false; }
+                        });
+                        cloudHls.on(Hls.Events.MANIFEST_PARSED, () => {
+                            renderAudioTrackChips(); renderTrackChips();
+                            video.play().catch(error => {
+                                if (error?.name === 'NotAllowedError') return;
+                                if (drivePreviewUrl) loadEngine('cloud', startAt);
+                                else if (curEngine !== 'cloudflare' && !cloudflareFailed && cfg.workerOrigin && cfg.directUrl) loadEngine('cloudflare', video.currentTime || startAt || 0, true);
+                            });
+                        });
                         cloudHls.on(Hls.Events.AUDIO_TRACKS_UPDATED, renderAudioTrackChips);
+                        if (Hls.Events.SUBTITLE_TRACKS_UPDATED) cloudHls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, renderTrackChips);
+                        if (Hls.Events.SUBTITLE_TRACK_SWITCH) cloudHls.on(Hls.Events.SUBTITLE_TRACK_SWITCH, renderTrackChips);
                         cloudHls.loadSource(url); cloudHls.attachMedia(video); return;
                     }
                     if (isDashManifest(url)) {
                         const dashjs = await loadDashLibrary();
                         cloudDash = dashjs.MediaPlayer().create();
-                        cloudDash.on(dashjs.MediaPlayer.events.STREAM_INITIALIZED, () => { renderAudioTrackChips(); });
+                    cloudDash.on(dashjs.MediaPlayer.events.STREAM_INITIALIZED, () => { renderAudioTrackChips(); renderTrackChips(); });
+                        cloudDash.on(dashjs.MediaPlayer.events.ERROR, error => {
+                            statusEl.textContent = 'DASH playback failed';
+                            if (curEngine !== 'cloudflare' && !cloudflareFailed && cfg.workerOrigin && (cfg.fileId || cfg.directUrl)) loadEngine('cloudflare', video.currentTime || startAt || 0, true);
+                            else if (drivePreviewUrl && curEngine !== 'cloudflare') loadEngine('cloud', startAt);
+                            else { root.querySelector('[data-psp-err-msg]').textContent = String(error?.message || 'The DASH stream or its codecs could not be decoded'); errBox.hidden = false; }
+                        });
                         cloudDash.initialize(video, url, true);
                         return;
                     }
-                    video.src = url; video.load(); video.play().catch(() => {});
+                    video.src = url; video.load(); video.play().catch(error => {
+                        if (error?.name === 'NotAllowedError') return;
+                        if (drivePreviewUrl) loadEngine('cloud', startAt);
+                        else if (curEngine !== 'cloudflare' && !cloudflareFailed && cfg.workerOrigin && cfg.directUrl) loadEngine('cloudflare', video.currentTime || startAt || 0, true);
+                    });
                 };
 
                 const loadHlsLibrary = () => {
@@ -923,20 +1029,22 @@
                     return window.__ankiHlsLoad;
                 };
                 const startCloudflareStream = async startAt => {
-                    if (!cfg.workerOrigin || !cfg.fileId) throw new Error('Cloudflare Stream needs a Drive file ID and Worker URL');
+                    if (!cfg.workerOrigin || (!cfg.fileId && !cfg.directUrl)) throw new Error('Cloudflare Stream needs a public media link and Worker URL');
                     if (cloudHls) { cloudHls.destroy(); cloudHls = null; }
-                    video.pause(); video.removeAttribute('src'); video.load(); video.style.display = 'block';
+                    const wasPlaying = !video.paused;
                     modeBadge.textContent = 'CLOUDFLARE STREAM';
                     statusEl.textContent = 'Starting one-time transcode…';
                     const base = new URL(cfg.workerOrigin + '/');
-                    base.searchParams.set('action', 'stream_prepare');
-                    base.searchParams.set('id', cfg.fileId);
-                    const prepare = await fetch(base.href, { cache: 'no-store' });
+                    base.searchParams.set('action', cfg.isDriveFile && cfg.fileId ? 'stream_prepare' : 'stream_prepare_url');
+                    if (cfg.isDriveFile && cfg.fileId) base.searchParams.set('id', cfg.fileId);
+                    const prepare = await fetch(base.href, cfg.isDriveFile && cfg.fileId
+                        ? { cache: 'no-store' }
+                        : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: cfg.directUrl }), cache: 'no-store' });
                     const prepared = await prepare.json().catch(() => ({}));
                     if (!prepare.ok || !prepared.uid) throw new Error(prepared.error || 'Cloudflare Stream setup failed');
                     activeStreamUid = prepared.uid;
                     let playbackUrl = '';
-                    for (let attempt = 0; attempt < 45 && root.isConnected; attempt++) {
+                    for (let attempt = 0; attempt < 225 && root.isConnected; attempt++) {
                         const statusUrl = new URL(cfg.workerOrigin + '/');
                         statusUrl.searchParams.set('action', 'stream_status');
                         statusUrl.searchParams.set('uid', prepared.uid);
@@ -944,15 +1052,19 @@
                         const status = await statusRes.json().catch(() => ({}));
                         if (!statusRes.ok) throw new Error(status.error || 'Could not check transcode status');
                         if (status.ready && status.playbackUrl) { playbackUrl = status.playbackUrl; break; }
-                        statusEl.textContent = 'Transcoding · ' + String(status.state || 'processing');
+                        const pct = Number(status.pctComplete);
+                        statusEl.textContent = 'Transcoding · ' + String(status.state || 'processing') + (Number.isFinite(pct) && pct > 0 ? ` ${Math.round(pct)}%` : '');
+                        if (/^(error|failed|rejected)$/i.test(String(status.state || ''))) throw new Error('Cloudflare could not transcode this file');
                         await new Promise(resolve => setTimeout(resolve, 4000));
                     }
                     if (!root.isConnected) return;
-                    if (!playbackUrl) throw new Error('Transcoding is taking longer than three minutes.');
+                    if (!playbackUrl) throw new Error('This file is still transcoding. Reopen the player to continue from the saved conversion.');
+                    const playbackAt = wasPlaying ? (video.currentTime || startAt || 0) : startAt;
+                    video.pause(); video.removeAttribute('src'); video.load(); video.style.display = 'block';
                     modeBadge.textContent = 'CLOUDFLARE HLS';
                     statusEl.textContent = 'Transcoded';
-                    if (startAt > 0) video.addEventListener('loadedmetadata', () => { try { video.currentTime = startAt; } catch {} }, { once: true });
-                    await startManifestPlayback(playbackUrl, startAt);
+                    if (playbackAt > 0) video.addEventListener('loadedmetadata', () => { try { video.currentTime = playbackAt; } catch {} }, { once: true });
+                    await startManifestPlayback(playbackUrl, playbackAt);
                 };
 
                 const ensureCloudflareReady = startAt => {
@@ -966,11 +1078,21 @@
                     curEngine = mode;
                     errBox.hidden = true;
                     root.querySelectorAll('.psp-cloud-frame').forEach(f => f.remove());
+                    root.querySelectorAll('.psp-drive-wake').forEach(f => f.remove());
                     root.querySelectorAll('[data-psp-engine]').forEach(b => b.classList.toggle('is-on', b.getAttribute('data-psp-engine') === mode));
                     if (mode === 'cloudflare') {
+                        cloudflareFailed = false;
                         ensureCloudflareReady(startAt).catch(error => {
                             if (!root.isConnected) return;
                             if (autoFallback && drivePreviewUrl) { statusEl.textContent = 'Opening Google Drive view…'; loadEngine('cloud', startAt); return; }
+                            cloudflareFailed = true;
+                            if (autoFallback && cfg.directUrl) { statusEl.textContent = 'Conversion unavailable · trying the original source…'; loadEngine('force-mp4', startAt); return; }
+                            if (pendingBoostPct > 100) {
+                                const requested = pendingBoostPct; pendingBoostPct = 0;
+                                const slider = root.querySelector('[data-psp-volume]'), label = root.querySelector('[data-psp-volume-value]');
+                                if (slider) slider.value = '100'; if (label) label.textContent = '100%';
+                                statusEl.textContent = '300% needs a CORS-enabled or Cloudflare source';
+                            }
                             statusEl.textContent = 'Transcode unavailable';
                             root.querySelector('[data-psp-err-msg]').textContent = error?.message || 'Cloudflare Stream failed';
                             errBox.hidden = false;
@@ -995,13 +1117,36 @@
                         f.allow = 'autoplay; fullscreen';
                         f.allowFullscreen = true;
                         stage.appendChild(f);
+                        const wakeStrip = document.createElement('div');
+                        wakeStrip.className = 'psp-drive-wake';
+                        wakeStrip.setAttribute('aria-hidden', 'true');
+                        wakeStrip.style.cssText = 'position:absolute;z-index:17;top:0;left:0;right:0;height:max(58px,calc(env(safe-area-inset-top) + 48px));background:transparent;touch-action:manipulation';
+                        wakeStrip.addEventListener('pointerup', wakeUi);
+                        stage.appendChild(wakeStrip);
+                        wakeUi();
                         return;
                     }
                     root.classList.remove('is-drive-preview');
                     video.style.display = 'block';
                     modeBadge.textContent = mode === 'force-mp4' ? 'FORCE MP4' : 'CHUNK STREAM';
                     statusEl.textContent = 'Loading chunk…';
-                    video.src = mode === 'force-mp4' ? forceMp4Url : streamBaseUrl;
+                    const mediaUrl = mode === 'force-mp4' ? forceMp4Url : streamBaseUrl;
+                    if (mode === 'stream' && (isHlsManifest(mediaUrl) || isDashManifest(mediaUrl))) {
+                        modeBadge.textContent = isHlsManifest(mediaUrl) ? 'HLS STREAM' : 'DASH STREAM';
+                        statusEl.textContent = 'Loading streaming tracks…';
+                        startManifestPlayback(mediaUrl, startAt).catch(error => {
+                            statusEl.textContent = 'Manifest playback failed';
+                            if (drivePreviewUrl) loadEngine('cloud', startAt);
+                            else { root.querySelector('[data-psp-err-msg]').textContent = error?.message || 'Could not open this streaming format'; errBox.hidden = false; }
+                        });
+                        return;
+                    }
+                    if (mode === 'stream' && cfg.workerOrigin && (cfg.fileId || cfg.directUrl) && needsServerTranscode(mediaUrl)) {
+                        statusEl.textContent = 'Preparing browser-compatible video…';
+                        loadEngine('cloudflare', startAt, true);
+                        return;
+                    }
+                    video.src = mediaUrl;
                     video.load();
                     if (startAt > 0) {
                         video.addEventListener('loadedmetadata', () => { try { video.currentTime = startAt; } catch {} }, { once: true });
@@ -1075,6 +1220,8 @@
                     fsBtn.classList.toggle('is-on', active);
                     fsBtn.innerHTML = active ? '&#x2715;&#xFE0E;' : '&#9974;';
                     fsBtn.title = active ? 'Exit Fullscreen' : 'Fullscreen (Landscape)';
+                    const topFs = root.querySelector('[data-psp-drive-fs]');
+                    if (topFs) { topFs.innerHTML = active ? '&#x2715;&#xFE0E;' : '&#9974;'; topFs.title = active ? 'Exit fullscreen' : 'Fullscreen'; topFs.setAttribute('aria-label', active ? 'Exit fullscreen' : 'Fullscreen'); }
                 };
                 const reqFullscreenHideUi = () => {
                     const req = root.requestFullscreen || root.webkitRequestFullscreen;
@@ -1156,11 +1303,8 @@
                     ignoreOriUntil = Date.now() + 900;
                     if (!isFsActive()) {
                         unlockOrientation();
-                        if (manualOrientation === 'landscape' && !osAutoRotateDetected && window.innerHeight > window.innerWidth) {
-                            applyCssRotateFallback(true);
-                        } else {
-                            root.classList.remove('is-css-rotated');
-                        }
+                        manualOrientation = null;
+                        root.classList.remove('is-css-rotated');
                     } else if (manualOrientation === 'landscape') {
                         enterLandscapeWithFallback();
                     }
@@ -1184,11 +1328,13 @@
                     statusEl.textContent = 'Ready';
                     syncNativeTextTracks();
                     renderAudioTrackChips();
+                    renderTrackChips();
+                    if (pendingBoostPct > 100) applyVolume(pendingBoostPct);
                     if (cfg.mediaKind !== 'audio') {
                         setTimeout(() => { if (root.isConnected) scanMediaContainerTracks(streamBaseUrl); }, 250);
                     }
                 });
-                video.textTracks?.addEventListener?.('addtrack', syncNativeTextTracks);
+                video.textTracks?.addEventListener?.('addtrack', () => { syncNativeTextTracks(); renderTrackChips(); });
                 video.addEventListener('canplay', () => { errBox.hidden = true; });
                 video.addEventListener('loadeddata', () => { errBox.hidden = true; });
                 let waitingTimer = 0;
@@ -1260,7 +1406,7 @@
                         loadEngine('force-mp4', video.currentTime || autoStartAt || 0);
                         return;
                     }
-                    if ((curEngine === 'stream' || curEngine === 'force-mp4') && cfg.workerOrigin && cfg.fileId) {
+                        if ((curEngine === 'stream' || curEngine === 'force-mp4') && !cloudflareFailed && cfg.workerOrigin && (cfg.fileId || cfg.directUrl)) {
                         statusEl.textContent = 'Switching to compatible playback…';
                         loadEngine('cloudflare', video.currentTime || autoStartAt || 0, true);
                         return;
@@ -1304,7 +1450,7 @@
                 const volumeValue = root.querySelector('[data-psp-volume-value]');
                 let volumeGain = null, volumeAudioCtx = null, volumeMediaSource = null;
                 const canAmplifyCurrentSource = () => {
-                    if (cfg.workerOrigin || video.crossOrigin === 'anonymous') return true;
+                    if ((cfg.isDriveFile && cfg.workerOrigin) || video.crossOrigin === 'anonymous') return true;
                     try { return new URL(video.currentSrc || video.src, location.href).origin === location.origin; } catch { return false; }
                 };
                 const ensureVolumeGraph = () => {
@@ -1324,18 +1470,25 @@
                         return false;
                     }
                 };
+                let pendingBoostPct = 0;
                 const applyVolume = raw => {
                     const pct = Math.max(0, Math.min(300, Number(raw) || 0));
                     video.muted = false;
                     let actualPct = pct;
                     if (pct > 100 && !ensureVolumeGraph()) {
-                        actualPct = 100;
-                        statusEl.textContent = 'This source limits volume boost; normal audio is on';
+                        if (!cloudflareFailed && cfg.workerOrigin && (cfg.fileId || cfg.directUrl)) {
+                            pendingBoostPct = pct;
+                            statusEl.textContent = 'Preparing compatible audio boost…';
+                            loadEngine('cloudflare', video.currentTime || 0, true);
+                            return;
+                        }
+                        actualPct = 100; statusEl.textContent = 'This source limits volume boost; normal audio is on';
                     }
                     video.volume = Math.min(1, actualPct / 100);
                     if (volumeGain) {
                         if (volumeAudioCtx.state === 'suspended') volumeAudioCtx.resume().catch(() => {});
                         volumeGain.gain.value = actualPct > 100 ? actualPct / 100 : 1;
+                        pendingBoostPct = 0;
                     }
                     if (extAudio) extAudio.volume = Math.min(1, actualPct / 100);
                     volumeRange.value = String(actualPct);
@@ -1374,8 +1527,11 @@
                     root.querySelector('[data-psp-cc]').classList.toggle('is-on', ccEnabled);
                     e.currentTarget.textContent = ccEnabled ? 'CC: ON' : 'CC: OFF';
                     e.currentTarget.classList.toggle('is-on', ccEnabled);
+                    if (cloudHls) cloudHls.subtitleDisplay = ccEnabled && cloudHls.subtitleTrack >= 0;
+                    if (cloudDash) cloudDash.enableText(ccEnabled);
                     syncNativeTextTracks();
                     updateActiveSub();
+                    renderTrackChips();
                     showHud(ccEnabled ? 'Subtitles ON' : 'Subtitles OFF');
                 };
                 root.querySelector('[data-psp-scan-mp4]').onclick = () => { containerScanStarted = false; subTracks.length = 0; activeTrackIdx = -1; mkvState = null; scanMediaContainerTracks(streamBaseUrl); showHud('Scanning tracks…'); };
@@ -1409,11 +1565,57 @@
                     };
                     reader.readAsText(file);
                 });
+                const loadLinkedSubtitle = async () => {
+                    const raw = String(cfg.subtitleUrl || '').trim();
+                    if (!raw) return;
+                    let subtitleFetchUrl = raw;
+                    let label = 'Linked subtitles';
+                    try {
+                        const source = new URL(raw, location.href);
+                        if (!/^https?:$/.test(source.protocol)) throw new Error('Subtitle link must use HTTPS');
+                        try { label = decodeURIComponent(source.pathname.split('/').pop() || '').replace(/\.[^.]+$/, '').slice(0, 36) || label; } catch {}
+                        const pathId = (source.pathname.match(/\/(?:file\/)?d\/([^/]+)/i) || [])[1] || '';
+                        const fileId = source.searchParams.get('id') || pathId;
+                        const host = source.hostname.toLowerCase();
+                        const isDriveHost = /(?:^|\.)(?:drive\.google\.com|drive\.usercontent\.google\.com|docs\.google\.com)$/i.test(host);
+                        const isConfiguredWorker = Boolean(cfg.workerOrigin && source.origin === cfg.workerOrigin);
+                        if (fileId && (isDriveHost || isConfiguredWorker)) {
+                            const workerUrl = new URL(cfg.workerOrigin || 'https://ankits-cloud.minaserver8457.workers.dev');
+                            workerUrl.search = '';
+                            workerUrl.searchParams.set('id', fileId);
+                            workerUrl.searchParams.set('mode', 'stream');
+                            subtitleFetchUrl = workerUrl.href;
+                        }
+                    } catch (error) {
+                        const wrap = root.querySelector('[data-psp-sub-tracks]');
+                        if (wrap && !subTracks.length) wrap.textContent = error?.message || 'Invalid subtitle link';
+                        return;
+                    }
+                    try {
+                        const response = await fetch(subtitleFetchUrl, { cache: 'no-store', signal: scanAbort.signal });
+                        if (!response.ok) throw new Error(`Subtitle link returned ${response.status}`);
+                        const text = await response.text();
+                        if (text.length > 10 * 1024 * 1024) throw new Error('Subtitle file is larger than 10 MB');
+                        const cues = parseSrtOrVtt(text);
+                        if (!cues.length) throw new Error('No SRT or WebVTT cues were found at the subtitle link');
+                        const idx = subTracks.push({ label, cues }) - 1;
+                        selectedSubTracks.add(idx);
+                        activeTrackIdx = idx;
+                        renderTrackChips();
+                        updateActiveSub();
+                        showHud(`Linked subtitles ready · ${cues.length} cues`);
+                    } catch (error) {
+                        if (error?.name === 'AbortError') return;
+                        const wrap = root.querySelector('[data-psp-sub-tracks]');
+                        if (wrap && !subTracks.length) wrap.textContent = error?.message || 'Could not load linked subtitles';
+                    }
+                };
+                loadLinkedSubtitle();
                 root.querySelector('[data-psp-ai-generate]')?.addEventListener('click', async e => {
                     const button = e.currentTarget;
                     const status = root.querySelector('[data-psp-ai-status]');
                     const lang = root.querySelector('[data-psp-ai-language]')?.value || 'en';
-                    if (!cfg.workerOrigin || !cfg.fileId) { status.textContent = 'AI subtitles need a Drive video and Worker'; return; }
+                    if (!cfg.workerOrigin || (!cfg.fileId && !cfg.directUrl)) { status.textContent = 'AI subtitles need a media link and Worker'; return; }
                     button.disabled = true;
                     status.textContent = 'Preparing video…';
                     try {
@@ -1443,7 +1645,7 @@
                             status.textContent = `Generating AI subtitles · ${attempt * 5}s`;
                         }
                         if (!cues.length) throw new Error('AI subtitles are still processing. Try again later.');
-                        const labels = { cs:'Czech', nl:'Dutch', en:'English', fr:'French', de:'German', it:'Italian', ja:'Japanese', ko:'Korean', pl:'Polish', pt:'Portuguese', ru:'Russian', es:'Spanish' };
+                        const labels = { cs:'Czech', nl:'Dutch', en:'English', fr:'French', de:'German', it:'Italian', ja:'Japanese', ko:'Korean', pl:'Polish', pt:'Portuguese', ru:'Russian', es:'Spanish', hi:'Hindi' };
                         const idx = subTracks.push({ label: `AI ${labels[lang] || lang}`, lang, cues }) - 1;
                         selectedSubTracks.add(idx);
                         activeTrackIdx = idx;
@@ -1455,6 +1657,17 @@
                     } finally { button.disabled = false; }
                 });
                 root.addEventListener('click', e => {
+                    const hlsSub = e.target.closest('[data-psp-hls-sub]');
+                    if (hlsSub && cloudHls) { const idx = Number(hlsSub.getAttribute('data-psp-hls-sub')); cloudHls.subtitleDisplay = ccEnabled && idx >= 0; cloudHls.subtitleTrack = idx; renderTrackChips(); return; }
+                    const dashSub = e.target.closest('[data-psp-dash-sub]');
+                    if (dashSub && cloudDash) { cloudDash.setTextTrack(Number(dashSub.getAttribute('data-psp-dash-sub'))); cloudDash.enableText(ccEnabled); renderTrackChips(); return; }
+                    const nativeSub = e.target.closest('[data-psp-native-sub]');
+                    if (nativeSub && video.textTracks) {
+                        const selected = Number(nativeSub.getAttribute('data-psp-native-sub'));
+                        const tracks = [...video.textTracks].filter(t => /subtitles|captions/i.test(t.kind || ''));
+                        tracks.forEach((track, i) => { track.mode = i === selected && ccEnabled ? 'showing' : 'disabled'; });
+                        renderTrackChips(); return;
+                    }
                     const pick = e.target.closest('[data-psp-pick-sub]');
                     if (pick) { const idx = Number(pick.getAttribute('data-psp-pick-sub')); if (selectedSubTracks.has(idx)) selectedSubTracks.delete(idx); else selectedSubTracks.add(idx); activeTrackIdx = idx; renderTrackChips(); updateActiveSub(); return; }
                     const sz = e.target.closest('[data-psp-sub-size]');
@@ -1481,8 +1694,8 @@
                             renderAudioTrackChips();
                             showHud(`Audio: ${detectedAudioMeta[idx]?.label || 'Track ' + (idx + 1)}`);
                         } else if (detectedAudioMeta.length > 1) {
-                            renderAudioTrackChips(`Chrome locked alternate MKV track switch — use Load External Audio or`);
-                            showHud('Track Switch Info');
+                            renderAudioTrackChips('This browser cannot switch that embedded track from the original container.');
+                            showHud('Track needs compatible audio stream');
                         } else {
                             renderAudioTrackChips();
                             showHud(`${detectedAudioMeta[0]?.label || 'Default Audio'} Active`);
@@ -1525,6 +1738,8 @@
                 };
                 fsBtn.onclick = () => {
                     if (isFsActive()) {
+                        manualOrientation = null;
+                        root.classList.remove('is-css-rotated');
                         (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
                         unlockOrientation();
                     } else {
@@ -1752,6 +1967,3 @@
                     } catch (recoveryError) { console.error('Player recovery controls failed:', recoveryError); }
                 }
             };
-
-
-    
