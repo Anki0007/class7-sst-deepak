@@ -233,6 +233,7 @@
                     event.preventDefault();
                     control.click();
                 }, { capture: true });
+                let setupPhase = 'initializing player';
                 try {
 
                 const shell = root.querySelector('.psp-shell');
@@ -257,6 +258,7 @@
                 const resumeBar = root.querySelector('[data-psp-resume]');
                 const brightMask = root.querySelector('[data-psp-bright-mask]');
                 const unlockBtn = root.querySelector('[data-psp-unlock]');
+                setupPhase = 'preparing player state';
 
                 let curEngine = 'stream';
                 let locked = false, hudTimer = 0, idleTimer = 0;
@@ -1186,13 +1188,12 @@
                     clearTimeout(waitingTimer);
                     waitingTimer = setTimeout(() => {
                         if (!root.isConnected || video.paused || video.readyState >= 3 || curEngine === 'cloudflare') return;
-                        if ((curEngine === 'stream' || curEngine === 'force-mp4') && cfg.workerOrigin && cfg.fileId) { statusEl.textContent = 'Switching to stable playback…'; loadEngine('cloudflare', video.currentTime || autoStartAt || 0, true); return; }
                         if ((curEngine === 'stream' || curEngine === 'force-mp4') && drivePreviewUrl) { statusEl.textContent = 'Opening Google Drive view…'; loadEngine('cloud', video.currentTime || autoStartAt || 0); return; }
                         statusEl.textContent = 'Stream stalled';
                         root.querySelector('[data-psp-err-title]').textContent = 'Video stream stalled';
                         root.querySelector('[data-psp-err-msg]').textContent = 'Try Cloudflare Stream for a transcoded copy. It needs Stream secrets configured on the Worker.';
                         errBox.hidden = false;
-                    }, 12000);
+                    }, 2500);
                 };
                 video.addEventListener('waiting', handleStreamStall);
                 video.addEventListener('stalled', handleStreamStall);
@@ -1241,6 +1242,7 @@
                 });
                 video.addEventListener('error', () => {
                     if (curEngine === 'cloud' || curEngine === 'cloudflare' || !video.getAttribute('src') || !video.error) return;
+                    if (curEngine === 'stream' && drivePreviewUrl) { statusEl.textContent = 'Opening Google Drive view…'; loadEngine('cloud', video.currentTime || autoStartAt || 0); return; }
                     if (curEngine === 'stream' && forceMp4Url !== streamBaseUrl) {
                         showHud('Forcing MP4 codec…');
                         loadEngine('force-mp4', video.currentTime || autoStartAt || 0);
@@ -1256,6 +1258,7 @@
                 });
 
                 // Controls wiring
+                setupPhase = 'binding player controls';
                 const closePlayer = () => {
                     saveProgressNow();
                     clearTimeout(idleTimer);
@@ -1624,15 +1627,75 @@
                 if (cfg.mediaKind !== 'audio') {
                     setTimeout(() => { if (root.isConnected && !containerScanStarted) scanMediaContainerTracks(streamBaseUrl); }, 350);
                 }
+                setupPhase = 'starting video playback';
                 loadEngine('stream', autoStartAt);
                 } catch (error) {
                     console.error('Video player setup failed:', error);
                     const title = root.querySelector('[data-psp-err-title]');
                     const message = root.querySelector('[data-psp-err-msg]');
                     const panel = root.querySelector('[data-psp-err]');
-                    if (title) title.textContent = 'Player setup failed';
-                    if (message) message.textContent = 'Please close this player and reopen the video. If it repeats, refresh the page.';
-                    if (panel) panel.hidden = false;
+                    if (title) title.textContent = 'Player setup recovered';
+                    if (message) message.textContent = `${setupPhase}: ${String(error?.message || error || 'Unknown setup error').slice(0, 150)}. Basic controls are active.`;
+                    if (panel) { panel.hidden = false; panel.style.zIndex = '16'; }
+                    try {
+                        const video = root.querySelector('#pro-video-el');
+                        const status = root.querySelector('[data-psp-status]');
+                        const bind = (selector, handler) => { const el = root.querySelector(selector); if (el) el.onclick = handler; return el; };
+                        bind('[data-psp-close]', () => { try { video.pause(); } catch {} root.remove(); });
+                        bind('[data-psp-play]', () => video.paused ? video.play().catch(() => { if (status) status.textContent = 'Tap Play to start'; }) : video.pause());
+                        const rotate = () => root.classList.toggle('is-css-rotated');
+                        bind('[data-psp-drive-rotate]', rotate); bind('[data-psp-rotate]', rotate);
+                        const fullscreen = () => { const fn = root.requestFullscreen || root.webkitRequestFullscreen; try { fn?.call(root)?.catch?.(() => {}); } catch {} };
+                        bind('[data-psp-drive-fs]', fullscreen); bind('[data-psp-fs]', fullscreen);
+                        bind('[data-psp-cc]', () => { const d = root.querySelector('[data-psp-cc-drawer]'); if (d) d.hidden = !d.hidden; });
+                        bind('[data-psp-audio-btn]', () => { const d = root.querySelector('[data-psp-audio-drawer]'); if (d) d.hidden = !d.hidden; });
+                        bind('[data-psp-more]', () => { const d = root.querySelector('[data-psp-more-drawer]'); if (d) d.hidden = !d.hidden; });
+                        let emergencyFit = 'stretch', emergencyRate = 1, emergencyCc = true;
+                        root.addEventListener('click', event => {
+                            const target = event.target.closest('[data-psp-fit-cycle],[data-psp-fit],[data-psp-speed],[data-psp-mute],[data-psp-cc-toggle],[data-psp-audio],[data-psp-audio-fallback],[data-psp-resume-no],[data-psp-resume-dismiss],[data-psp-retry-chunk],[data-psp-retry-mp4],[data-psp-copy]');
+                            if (!target) return;
+                            if (target.matches('[data-psp-fit-cycle],[data-psp-fit]')) {
+                                emergencyFit = target.matches('[data-psp-fit]') ? target.getAttribute('data-psp-fit') : (emergencyFit === 'stretch' ? 'orig' : 'stretch');
+                                video.style.objectFit = emergencyFit === 'orig' ? 'contain' : 'fill';
+                                video.style.width = emergencyFit === 'orig' ? 'auto' : '100%'; video.style.height = emergencyFit === 'orig' ? 'auto' : '100%';
+                                target.textContent = emergencyFit === 'orig' ? 'ORIGINAL' : 'STRETCH';
+                            } else if (target.matches('[data-psp-speed]')) { emergencyRate = emergencyRate >= 2 ? 0.5 : emergencyRate + 0.25; video.playbackRate = emergencyRate; target.textContent = `Speed: ${emergencyRate}×`; }
+                            else if (target.matches('[data-psp-mute]')) { video.muted = !video.muted; }
+                            else if (target.matches('[data-psp-cc-toggle]')) { emergencyCc = !emergencyCc; target.textContent = emergencyCc ? 'CC: ON' : 'CC: OFF'; }
+                            else if (target.matches('[data-psp-audio],[data-psp-audio-fallback]')) {
+                                const idx = Number(target.getAttribute('data-psp-audio') || target.getAttribute('data-psp-audio-fallback') || 0);
+                                if (video.audioTracks) [...video.audioTracks].forEach((track, i) => { track.enabled = i === idx; });
+                            } else if (target.matches('[data-psp-resume-no]')) { video.currentTime = 0; root.querySelector('[data-psp-resume]').hidden = true; }
+                            else if (target.matches('[data-psp-resume-dismiss]')) root.querySelector('[data-psp-resume]').hidden = true;
+                            else if (target.matches('[data-psp-retry-chunk]')) { video.load(); video.play().catch(() => {}); }
+                            else if (target.matches('[data-psp-retry-mp4]')) { try { const u = new URL(video.currentSrc || video.src || cfg.directUrl); u.searchParams.set('mime', 'video/mp4'); video.src = u.href; video.load(); video.play().catch(() => {}); } catch {} }
+                            else if (target.matches('[data-psp-copy]')) navigator.clipboard?.writeText(video.currentSrc || video.src || cfg.directUrl || '').catch(() => {});
+                        });
+                        root.querySelectorAll('[data-psp-cc-close]').forEach(el => { el.onclick = () => { root.querySelector('[data-psp-cc-drawer]').hidden = true; }; });
+                        root.querySelectorAll('[data-psp-audio-close]').forEach(el => { el.onclick = () => { root.querySelector('[data-psp-audio-drawer]').hidden = true; }; });
+                        root.querySelectorAll('[data-psp-more-close]').forEach(el => { el.onclick = () => { root.querySelector('[data-psp-more-drawer]').hidden = true; }; });
+                        root.querySelector('[data-psp-seek]')?.addEventListener('input', e => { if (Number.isFinite(video.duration) && video.duration > 0) video.currentTime = Number(e.currentTarget.value) / 1000 * video.duration; });
+                        root.querySelector('[data-psp-volume]')?.addEventListener('input', e => { const pct = Number(e.currentTarget.value); video.volume = Math.min(1, pct / 100); const label = root.querySelector('[data-psp-volume-value]'); if (label) label.textContent = `${pct}%`; });
+                        bind('[data-psp-pip]', () => video.requestPictureInPicture?.().catch?.(() => {}));
+                        const openDrive = () => {
+                            const frame = document.createElement('iframe'); frame.className = 'psp-cloud-frame'; frame.src = drivePreviewUrl;
+                            frame.allow = 'autoplay; fullscreen'; frame.allowFullscreen = true; video.pause(); video.style.display = 'none';
+                            root.classList.add('is-drive-preview'); root.querySelector('[data-psp-stage]').appendChild(frame);
+                            if (status) status.textContent = 'Google Drive view';
+                        };
+                        bind('[data-psp-try-cloud]', openDrive);
+                        if (!video.getAttribute('src')) {
+                            let source = cfg.directUrl || '';
+                            try { if (cfg.workerOrigin && cfg.fileId) { const u = new URL(cfg.workerOrigin + '/'); u.searchParams.set('id', cfg.fileId); u.searchParams.set('mode', 'stream'); source = u.href; } } catch {}
+                            if (source) {
+                                let recoveredPlayback = false;
+                                const driveTimer = setTimeout(() => { if (!recoveredPlayback && !video.paused && drivePreviewUrl) openDrive(); }, 2500);
+                                video.addEventListener('playing', () => { recoveredPlayback = true; clearTimeout(driveTimer); if (status) status.textContent = 'Playing'; }, { once: true });
+                                video.addEventListener('error', () => { clearTimeout(driveTimer); if (drivePreviewUrl) openDrive(); }, { once: true });
+                                video.src = source; video.load(); video.play().catch(() => { clearTimeout(driveTimer); if (status) status.textContent = 'Tap Play to start'; });
+                            }
+                        }
+                    } catch (recoveryError) { console.error('Player recovery controls failed:', recoveryError); }
                 }
             };
 
