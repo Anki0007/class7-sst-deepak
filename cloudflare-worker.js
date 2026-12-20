@@ -532,7 +532,7 @@ export default {
           outHeaders.set("Accept-Ranges", "bytes");
           outHeaders.set("Content-Type", finalMime);
           outHeaders.set("Content-Disposition", `inline; filename*=UTF-8''${encodeURIComponent(meta.original)}`);
-          outHeaders.set("Cache-Control", "private, max-age=3600");
+          outHeaders.set("Cache-Control", "private, max-age=604800, immutable");
           outHeaders.set("X-Content-Type-Options", "nosniff");
           if (method === "HEAD") {
             upstream.body?.cancel?.().catch(() => {});
