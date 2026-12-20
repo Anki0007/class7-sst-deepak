@@ -2872,7 +2872,7 @@
     <!-- Delay records live in delays-data.js; chapter entries live in chapters-data.js -->
     <script src="./delays-data.js"></script>
     <script src="./chapters-data.js"></script>
-    <script defer src="./video-player.js?v=20261220-2"></script>
+    <script defer src="./video-player.js?v=20261220-4"></script>
 
     <script>
         // delayData (delays-data.js) and syllabusData (chapters-data.js) loaded above
@@ -5141,10 +5141,11 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     const fid = u.searchParams.get('id') || pId;
                     if (fid) streamInfo.fileId = fid;
                     if (/(?:^|\.)workers\.dev$/i.test(u.hostname) && fid) streamInfo.workerOrigin = u.origin;
+                    if (!streamInfo.workerOrigin && fid && /(?:^|\.)(?:drive\.google\.com|drive\.usercontent\.google\.com|docs\.google\.com)$/i.test(u.hostname)) streamInfo.workerOrigin = 'https://ankits-cloud.minaserver8457.workers.dev';
                 } catch {}
                 const mediaHintText = `${type || ''} ${title || ''} ${downloadUrl || ''}`;
                 const looksAudioHint = streamInfo.mediaKind === 'audio' || /\b(?:audio|mp3|m4a|wav|aac|flac|ogg|opus|podcast|voice|song)\b/i.test(mediaHintText);
-                const looksVideoHint = streamInfo.mediaKind === 'video' || /\b(?:video|mp4|mkv|webm|mov|m4v|avi|ts|m2ts|flv|3gp|1080p|720p|480p|360p|2160p|4k|uhd|movie|film)\b/i.test(mediaHintText);
+                const looksVideoHint = streamInfo.mediaKind === 'video' || /\b(?:video|stream|hls|dash|m3u8|mpd|mpegurl|mp4|mkv|webm|mov|m4v|avi|ts|m2ts|flv|3gp|1080p|720p|480p|360p|2160p|4k|uhd|movie|film)\b/i.test(mediaHintText);
                 const looksNonMedia = !looksAudioHint && !looksVideoHint && /\b(?:pdf|ppt|pptx|excel|xls|xlsx|csv|zip|rar|7z|apk|exe|image|jpg|png|webp)\b/i.test(String(type || ''));
                 const formatProbeBytes = b => {
                     if (!Number.isFinite(b) || b <= 0) return '';
@@ -5163,7 +5164,8 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     if (sEl) sEl.textContent = 'Stream';
                     if (icoEl) icoEl.className = streamInfo.mediaKind === 'audio' ? 'fa-solid fa-headphones' : 'fa-solid fa-play';
                 };
-                if ((looksVideoHint || looksAudioHint) && (streamInfo.fileId || /\.(mp4|m4v|webm|mov|mkv|avi|mp3|m4a|wav|ogg)(?:$|\?)/i.test(streamInfo.directUrl))) {
+                const hasDirectMediaUrl = /^https?:\/\//i.test(streamInfo.directUrl);
+                if ((looksVideoHint || looksAudioHint || hasDirectMediaUrl) && (streamInfo.fileId || hasDirectMediaUrl) && !looksNonMedia) {
                     streamInfo.playable = true;
                     streamInfo.mediaKind = looksAudioHint ? 'audio' : 'video';
                     refreshPlayStreamButton();
