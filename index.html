@@ -2872,7 +2872,7 @@
     <!-- Delay records live in delays-data.js; chapter entries live in chapters-data.js -->
     <script src="./delays-data.js"></script>
     <script src="./chapters-data.js"></script>
-        <script src="./video-player.js?v=20261220-player-ui-11" defer></script>
+        <script src="./video-player.js?v=20261220-player-ui-10" defer></script>
 
     <script>
         // delayData (delays-data.js) and syllabusData (chapters-data.js) loaded above
@@ -3722,25 +3722,9 @@
             window.parseMediaEntry = function(value) {
                 const normalize = part => String(part || '').trim().replace(/https\\:\/\//gi, 'https://').replace(/\\+\s*$/, '').trim();
                 const raw = normalize(value);
-                const sources = [];
-                const addSource = candidate => {
-                    const cleaned = normalize(candidate).replace(/[),.;\]]+$/, '');
-                    if (!/^https?:\/\//i.test(cleaned)) return;
-                    try {
-                        const parsed = new URL(cleaned);
-                        if (!['http:', 'https:'].includes(parsed.protocol)) return;
-                        const canonical = parsed.href;
-                        if (!sources.includes(canonical)) sources.push(canonical);
-                    } catch {}
-                };
-                // Sheet cells may contain Markdown-style links copied from chat, or plain URLs.
-                // Extract the link target and then any remaining comma-separated URLs.
-                const markdownPattern = /\[[\s\S]*?\]\((https?:\/\/[^)\s]+)\)/gi;
-                let remaining = raw.replace(markdownPattern, (_match, href) => { addSource(href); return ' '; });
-                const urlPattern = /https?:\/\/[^\s<>"'`,;]+/gi;
-                for (const match of remaining.matchAll(urlPattern)) addSource(match[0]);
-                if (!sources.length) addSource(raw.replace(/^\s*\[[^\]]*\]\((https?:\/\/[^)]+)\)\s*$/, '$1'));
-                return { mediaUrl: sources[0] || raw, mediaUrls: sources.length ? sources : [raw] };
+                const pair = raw.match(/^(https?:\/\/.+?)\s*:\s*,\s*(https?:\/\/.+)$/i)
+                    || raw.match(/^(https?:\/\/.+?),\s*(https?:\/\/.+)$/i);
+                return { mediaUrl: normalize(pair ? pair[1] : raw) };
             };
 
             // ================= NAYA: FAIL-PROOF SPY TRACKER ENGINE =================
@@ -5161,7 +5145,6 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     driveFile: false,
                     workerOrigin: '',
                     directUrl: mediaDownloadUrl || '',
-                    sources: parsedSourceEntry.mediaUrls || (mediaDownloadUrl ? [mediaDownloadUrl] : []),
                     sizeBytes: null
                 };
                 try {
@@ -5176,7 +5159,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     if (streamInfo.driveFile && !streamInfo.workerOrigin) streamInfo.workerOrigin = 'https://ankits-cloud.minaserver8457.workers.dev';
                     if (!streamInfo.workerOrigin && /^https:\/\//i.test(streamInfo.directUrl)) streamInfo.workerOrigin = 'https://ankits-cloud.minaserver8457.workers.dev';
                 } catch {}
-                const mediaHintText = `${type || ''} ${title || ''} ${(streamInfo.sources || []).join(' ')}`;
+                const mediaHintText = `${type || ''} ${title || ''} ${mediaDownloadUrl || ''}`;
                 const looksAudioHint = streamInfo.mediaKind === 'audio' || /\b(?:audio|mp3|m4a|wav|aac|flac|ogg|opus|podcast|voice|song)\b/i.test(mediaHintText);
                 const looksVideoHint = streamInfo.mediaKind === 'video' || /\b(?:video|stream|hls|dash|m3u8|mpd|mpegurl|mp4|mkv|webm|mov|m4v|avi|ts|m2ts|flv|3gp|1080p|720p|480p|360p|2160p|4k|uhd|movie|film)\b/i.test(mediaHintText);
                 const looksNonMedia = !looksAudioHint && !looksVideoHint && /\b(?:pdf|ppt|pptx|excel|xls|xlsx|csv|zip|rar|7z|apk|exe|image|jpg|png|webp)\b/i.test(String(type || ''));
@@ -5233,7 +5216,6 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                         isDriveFile: streamInfo.driveFile,
                         workerOrigin: streamInfo.workerOrigin,
                         directUrl: streamInfo.directUrl,
-                        sources: streamInfo.sources,
                         mediaKind: streamInfo.mediaKind,
                         mime: streamInfo.mime,
                         trackerMeta

@@ -61,21 +61,15 @@
                     const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
                     return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
                 };
-                const sourceCandidates = [...new Set([
-                    ...(Array.isArray(cfg.sources) ? cfg.sources : []),
-                    cfg.directUrl || ''
-                ].map(value => String(value || '').trim()).filter(value => /^https?:\/\//i.test(value)))];
-                if (!sourceCandidates.length && cfg.directUrl) sourceCandidates.push(String(cfg.directUrl));
-                let activeSourceIndex = 0;
-                const buildStreamUrl = (forceMime = '', sourceIndex = activeSourceIndex) => {
-                    if (sourceIndex === 0 && cfg.workerOrigin && cfg.fileId) {
+                const buildStreamUrl = (forceMime = '') => {
+                    if (cfg.workerOrigin && cfg.fileId) {
                         const u = new URL(`${cfg.workerOrigin}/`);
                         u.searchParams.set('id', cfg.fileId);
                         u.searchParams.set('mode', 'stream');
                         if (forceMime) u.searchParams.set('mime', forceMime);
                         return u.href;
                     }
-                    return sourceCandidates[sourceIndex] || cfg.directUrl || '';
+                    return cfg.directUrl || '';
                 };
                 const drivePreviewUrl = cfg.fileId ? `https://drive.google.com/file/d/${encodeURIComponent(cfg.fileId)}/preview` : '';
                 const useCorsMedia = (() => {
@@ -226,16 +220,17 @@
                 let containerScanStarted = false;
                 let cloudHls = null, cloudDash = null, activeStreamUid = "", streamReadyPromise = null, cloudflareFailed = false;
                 const scanAbort = new AbortController();
-                const resumeKey = 'pro_stream_pos_' + (cfg.fileId || encodeURIComponent(sourceCandidates.join('|') || cfg.directUrl || 'media')).slice(0, 64);
+                const resumeKey = 'pro_stream_pos_' + (cfg.fileId || encodeURIComponent(cfg.directUrl || 'media')).slice(0, 64);
 
                 const streamBaseUrl = buildStreamUrl();
+                const forceMp4Url = buildStreamUrl('video/mp4');
                 root.querySelectorAll('[data-psp-ext-vlc]').forEach(a => a.setAttribute('href', buildVlcIntentUrl(streamBaseUrl)));
 
-                const showHud = (msg, duration = 750) => {
+                const showHud = msg => {
                     hud.textContent = msg;
                     hud.classList.add('is-show');
                     clearTimeout(hudTimer);
-                    hudTimer = setTimeout(() => hud.classList.remove('is-show'), duration);
+                    hudTimer = setTimeout(() => hud.classList.remove('is-show'), 750);
                 };
                 const setUiHidden = hide => {
                     head.classList.toggle('is-idle', hide);
@@ -514,7 +509,7 @@
                         if (video.canPlayType('application/vnd.apple.mpegurl')) {
                             video.src = url; video.load(); video.play().catch(error => {
                                 if (error?.name === 'NotAllowedError') return;
-                                if (tryNextNativeSource(video.currentTime || startAt || 0, 'hls')) return;
+                                if (drivePreviewUrl) loadEngine('cloud', startAt);
                                 else if (curEngine !== 'cloudflare' && !cloudflareFailed && cfg.workerOrigin && cfg.directUrl) loadEngine('cloudflare', video.currentTime || startAt || 0, true);
                             }); return;
                         }
@@ -525,7 +520,10 @@
                         cloudHls.subtitleTrack = -1;
                         cloudHls.on(Hls.Events.ERROR, (_event, data) => {
                             if (!data?.fatal) return;
-                            if (tryNextNativeSource(video.currentTime || startAt || 0, 'hls')) return;
+                            if (drivePreviewUrl && curEngine !== 'cloudflare') {
+                                loadEngine('cloud', video.currentTime || startAt || 0);
+                                return;
+                            }
                             if (curEngine !== 'cloudflare' && !cloudflareFailed && cfg.workerOrigin && (cfg.fileId || cfg.directUrl)) {
                                 statusEl.textContent = 'Preparing compatible HLS playback…';
                                 loadEngine('cloudflare', video.currentTime || startAt || 0, true);
@@ -537,7 +535,7 @@
                         cloudHls.on(Hls.Events.MANIFEST_PARSED, () => {
                             video.play().catch(error => {
                                 if (error?.name === 'NotAllowedError') return;
-                                if (tryNextNativeSource(video.currentTime || startAt || 0, 'hls')) return;
+                                if (drivePreviewUrl) loadEngine('cloud', startAt);
                                 else if (curEngine !== 'cloudflare' && !cloudflareFailed && cfg.workerOrigin && cfg.directUrl) loadEngine('cloudflare', video.currentTime || startAt || 0, true);
                             });
                         });
@@ -548,7 +546,7 @@
                         cloudDash = dashjs.MediaPlayer().create();
                         cloudDash.on(dashjs.MediaPlayer.events.ERROR, error => {
                             statusEl.textContent = 'DASH playback failed';
-                            if (tryNextNativeSource(video.currentTime || startAt || 0, 'dash')) return;
+                            if (drivePreviewUrl && curEngine !== 'cloudflare') loadEngine('cloud', startAt);
                             else if (curEngine !== 'cloudflare' && !cloudflareFailed && cfg.workerOrigin && (cfg.fileId || cfg.directUrl)) loadEngine('cloudflare', video.currentTime || startAt || 0, true);
                             else statusEl.textContent = 'DASH playback failed';
                         });
@@ -558,7 +556,7 @@
                     }
                     video.src = url; video.load(); video.play().catch(error => {
                         if (error?.name === 'NotAllowedError') return;
-                        if (tryNextNativeSource(video.currentTime || startAt || 0, 'manifest')) return;
+                        if (drivePreviewUrl) loadEngine('cloud', startAt);
                         else if (curEngine !== 'cloudflare' && !cloudflareFailed && cfg.workerOrigin && cfg.directUrl) loadEngine('cloudflare', video.currentTime || startAt || 0, true);
                     });
                 };
@@ -580,15 +578,14 @@
                     if (!cfg.workerOrigin || (!cfg.fileId && !cfg.directUrl)) throw new Error('Cloudflare Stream needs a public media link and Worker URL');
                     if (cloudHls) { cloudHls.destroy(); cloudHls = null; }
                     const wasPlaying = !video.paused;
-                    const transcodeDriveFile = activeSourceIndex === 0 && Boolean(cfg.isDriveFile && cfg.fileId);
                     modeBadge.textContent = 'CLOUDFLARE STREAM';
                     statusEl.textContent = 'Starting one-time transcode…';
                     const base = new URL(cfg.workerOrigin + '/');
-                    base.searchParams.set('action', transcodeDriveFile ? 'stream_prepare' : 'stream_prepare_url');
-                    if (transcodeDriveFile) base.searchParams.set('id', cfg.fileId);
-                    const prepare = await fetch(base.href, transcodeDriveFile
+                    base.searchParams.set('action', cfg.isDriveFile && cfg.fileId ? 'stream_prepare' : 'stream_prepare_url');
+                    if (cfg.isDriveFile && cfg.fileId) base.searchParams.set('id', cfg.fileId);
+                    const prepare = await fetch(base.href, cfg.isDriveFile && cfg.fileId
                         ? { cache: 'no-store' }
-                        : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: buildStreamUrl('', activeSourceIndex) }), cache: 'no-store' });
+                        : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: cfg.directUrl }), cache: 'no-store' });
                     const prepared = await prepare.json().catch(() => ({}));
                     if (!prepare.ok || !prepared.uid) throw new Error(prepared.error || 'Cloudflare Stream setup failed');
                     activeStreamUid = prepared.uid;
@@ -656,11 +653,8 @@
                 };
 
                 let preserveResumeOnFallback = false;
-                let tryNextNativeSource = () => false;
-                let sourceConnectedForAttempt = -1;
                 const loadEngine = (mode, startAt = 0, autoFallback = false) => {
                     curEngine = mode;
-                    if (mode === 'stream' || mode === 'force-mp4' || mode === 'cloudflare') sourceConnectedForAttempt = -1;
                     root.querySelectorAll('.psp-cloud-frame').forEach(f => f.remove());
                     root.querySelectorAll('.psp-drive-wake').forEach(f => f.remove());
                     activeDriveFrame = null;
@@ -670,7 +664,7 @@
                         cloudflareFailed = false;
                         ensureCloudflareReady(startAt).catch(error => {
                             if (!root.isConnected) return;
-                            if (autoFallback && tryNextNativeSource(startAt, 'transcode')) return;
+                            if (autoFallback && drivePreviewUrl) { statusEl.textContent = 'Opening Google Drive view…'; loadEngine('cloud', startAt); return; }
                             cloudflareFailed = true;
                             if (autoFallback && cfg.directUrl) { statusEl.textContent = 'Conversion unavailable · trying the original source…'; loadEngine('force-mp4', startAt); return; }
                             statusEl.textContent = 'Transcode unavailable';
@@ -714,19 +708,19 @@
                     volumeWrap.hidden = true;
                     video.style.display = 'block';
                     modeBadge.textContent = mode === 'force-mp4' ? 'FORCE MP4' : 'CHUNK STREAM';
-                    statusEl.textContent = `Connecting to Server ${activeSourceIndex + 1}…`;
-                    const mediaUrl = mode === 'force-mp4' ? buildStreamUrl('video/mp4', activeSourceIndex) : buildStreamUrl('', activeSourceIndex);
-                    if (mode === 'stream') showHud(`Please Connecting to the Server ${activeSourceIndex + 1}`, 1800);
+                    statusEl.textContent = 'Loading chunk…';
+                    const mediaUrl = mode === 'force-mp4' ? forceMp4Url : streamBaseUrl;
                     if (mode === 'stream' && (isHlsManifest(mediaUrl) || isDashManifest(mediaUrl))) {
                         modeBadge.textContent = isHlsManifest(mediaUrl) ? 'HLS STREAM' : 'DASH STREAM';
                         statusEl.textContent = 'Loading streaming tracks…';
                         startManifestPlayback(mediaUrl, startAt).catch(error => {
                             statusEl.textContent = 'Manifest playback failed';
-                            if (!tryNextNativeSource(startAt, 'manifest')) statusEl.textContent = 'Could not open this streaming format';
+                            if (drivePreviewUrl) loadEngine('cloud', startAt);
+                            else statusEl.textContent = 'Could not open this streaming format';
                         });
                         return;
                     }
-                    if (mode === 'stream' && !(activeSourceIndex === 0 && cfg.isDriveFile && cfg.fileId) && cfg.workerOrigin && (cfg.fileId || cfg.directUrl) && needsServerTranscode(mediaUrl)) {
+                    if (mode === 'stream' && !cfg.isDriveFile && cfg.workerOrigin && (cfg.fileId || cfg.directUrl) && needsServerTranscode(mediaUrl)) {
                         statusEl.textContent = 'Preparing browser-compatible video…';
                         loadEngine('cloudflare', startAt, true);
                         return;
@@ -739,30 +733,10 @@
                     video.play().catch(error => {
                         if (!root.isConnected) return;
                         if (error?.name === 'NotAllowedError') { statusEl.textContent = 'Tap Play to start'; return; }
-                        if ((mode === 'stream' || mode === 'force-mp4') && tryNextNativeSource(startAt, 'play')) return;
+                        if (drivePreviewUrl && (mode === 'stream' || mode === 'force-mp4')) { statusEl.textContent = 'Opening Google Drive view…'; loadEngine('cloud', startAt); return; }
                         statusEl.textContent = 'Playback failed';
+                        if (drivePreviewUrl) loadEngine('cloud', startAt);
                     });
-                };
-
-                tryNextNativeSource = (startAt = 0, _reason = '') => {
-                    if (!root.isConnected) return false;
-                    if (activeSourceIndex + 1 < sourceCandidates.length) {
-                        activeSourceIndex += 1;
-                        corsFallbackUsed = false;
-                        const serverNumber = activeSourceIndex + 1;
-                        statusEl.textContent = `Connecting to Server ${serverNumber}…`;
-                        showHud(`Please Connecting to the Server ${serverNumber}`, 1800);
-                        loadEngine('stream', Math.max(0, Number(startAt) || 0));
-                        return true;
-                    }
-                    if (drivePreviewUrl) {
-                        const resumeAt = Math.max(0, Number(startAt) || 0);
-                        statusEl.textContent = "Opening in Ankit's Local Viewer.";
-                        showHud("Opening in Ankit's Local Viewer.", 1700);
-                        setTimeout(() => { if (root.isConnected && curEngine !== 'cloud') loadEngine('cloud', resumeAt); }, 850);
-                        return true;
-                    }
-                    return false;
                 };
 
                 // Persistent exact-position save + Auto-resume 10 seconds earlier
@@ -999,7 +973,7 @@
                     statusEl.textContent = 'Ready';
                     try { for (const track of [...(video.textTracks || [])]) track.mode = 'disabled'; } catch {}
                     if (cfg.mediaKind !== 'audio') {
-                        setTimeout(() => { if (root.isConnected) scanMediaContainerTracks(video.currentSrc || buildStreamUrl('', activeSourceIndex)); }, 250);
+                        setTimeout(() => { if (root.isConnected) scanMediaContainerTracks(streamBaseUrl); }, 250);
                     }
                 });
                 video.textTracks?.addEventListener?.('addtrack', event => { try { event.track.mode = 'disabled'; } catch {} });
@@ -1019,7 +993,7 @@
                     waitingTimer = setTimeout(() => {
                         if (!root.isConnected || video.paused || video.readyState >= 3 || curEngine === 'cloudflare') return;
                         if (retryWithoutCors(video.currentTime || autoStartAt || 0)) return;
-                        if ((curEngine === 'stream' || curEngine === 'force-mp4') && tryNextNativeSource(video.currentTime || autoStartAt || 0, 'stalled')) return;
+                        if ((curEngine === 'stream' || curEngine === 'force-mp4') && drivePreviewUrl) { statusEl.textContent = 'Opening Google Drive view…'; loadEngine('cloud', video.currentTime || autoStartAt || 0); return; }
                         statusEl.textContent = 'Stream stalled';
                     }, 2500);
                 };
@@ -1029,10 +1003,6 @@
                     statusEl.textContent = 'Playing';
                     playBtn.innerHTML = '<i class="fa-solid fa-pause"></i>';
                     preserveResumeOnFallback = false;
-                    if ((curEngine === 'stream' || curEngine === 'force-mp4' || curEngine === 'cloudflare') && sourceConnectedForAttempt !== activeSourceIndex) {
-                        sourceConnectedForAttempt = activeSourceIndex;
-                        showHud(`✅ Successfully connected to Server ${activeSourceIndex + 1}`, 1500);
-                    }
                     if (volumeAudioCtx?.state === 'suspended') volumeAudioCtx.resume().catch(() => {});
                     wakeUi();
                 });
@@ -1063,14 +1033,12 @@
                 video.addEventListener('error', () => {
                     if (curEngine === 'cloud' || curEngine === 'cloudflare' || !video.getAttribute('src') || !video.error) return;
                     if (retryWithoutCors(video.currentTime || autoStartAt || 0)) return;
-                    const currentStreamUrl = buildStreamUrl('', activeSourceIndex);
-                    const currentForceMp4Url = buildStreamUrl('video/mp4', activeSourceIndex);
-                    if (curEngine === 'stream' && currentForceMp4Url !== currentStreamUrl) {
+                    if (curEngine === 'stream' && drivePreviewUrl) { statusEl.textContent = 'Opening Google Drive view…'; loadEngine('cloud', video.currentTime || autoStartAt || 0); return; }
+                    if (curEngine === 'stream' && forceMp4Url !== streamBaseUrl) {
                         showHud('Forcing MP4 codec…');
                         loadEngine('force-mp4', video.currentTime || autoStartAt || 0);
                         return;
                     }
-                    if ((curEngine === 'stream' || curEngine === 'force-mp4') && tryNextNativeSource(video.currentTime || autoStartAt || 0, 'error')) return;
                         if ((curEngine === 'stream' || curEngine === 'force-mp4') && !cloudflareFailed && cfg.workerOrigin && (cfg.fileId || cfg.directUrl)) {
                         statusEl.textContent = 'Switching to compatible playback…';
                         loadEngine('cloudflare', video.currentTime || autoStartAt || 0, true);
@@ -1227,7 +1195,7 @@
                     if (engine) { loadEngine(engine.getAttribute('data-psp-engine'), video.currentTime || 0); moreDrawer.hidden = true; }
                 });
                 root.querySelector('[data-psp-retry-chunk]').onclick = () => { const t = video.currentTime || 0; loadEngine(curEngine, t); moreDrawer.hidden = true; };
-                const copyStream = () => { navigator.clipboard?.writeText(video.currentSrc || buildStreamUrl('', activeSourceIndex)).then(() => showHud('Stream URL Copied')).catch(() => {}); };
+                const copyStream = () => { navigator.clipboard?.writeText(streamBaseUrl).then(() => showHud('Stream URL Copied')).catch(() => {}); };
                 root.querySelector('[data-psp-ext-copy]').onclick = copyStream;
                 root.querySelector('[data-psp-pip]').onclick = () => { if (document.pictureInPictureEnabled && video.requestPictureInPicture) video.requestPictureInPicture().catch(() => {}); else showHud('PiP Unsupported'); };
                 root.querySelector('[data-psp-fit-cycle]').onclick = () => {
@@ -1393,7 +1361,7 @@
                     }
                 }
                 if (cfg.mediaKind !== 'audio') {
-                    setTimeout(() => { if (root.isConnected && !containerScanStarted) scanMediaContainerTracks(video.currentSrc || buildStreamUrl('', activeSourceIndex)); }, 350);
+                    setTimeout(() => { if (root.isConnected && !containerScanStarted) scanMediaContainerTracks(streamBaseUrl); }, 350);
                 }
                 setupPhase = 'starting video playback';
                 loadEngine('stream', autoStartAt);
