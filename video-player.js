@@ -137,7 +137,7 @@
                             <input type="range" class="psp-seek-range" data-psp-seek min="0" max="1000" value="0" aria-label="Seek timeline">
                         </div>
                         <div class="psp-row">
-                            <div class="psp-volume" data-psp-volume-wrap><button type="button" class="psp-volume-mute" data-psp-mute aria-label="Mute" title="Mute"><i class="fa-solid fa-volume-high" aria-hidden="true"></i></button><div class="psp-volume-clip" data-psp-volume-clip><input type="range" min="0" max="300" step="1" value="100" data-psp-volume aria-label="Volume up to 300 percent"></div><span data-psp-volume-value>100%</span></div>
+                            <div class="psp-volume" data-psp-volume-wrap hidden><button type="button" class="psp-volume-mute" data-psp-mute aria-label="Mute player audio" title="Mute player audio"><i class="fa-solid fa-volume-high" aria-hidden="true"></i></button><div class="psp-volume-clip" data-psp-volume-clip><input type="range" min="0" max="300" step="1" value="100" data-psp-volume aria-label="Player volume boost up to 300 percent"></div><span data-psp-volume-value>100%</span></div>
                             <div class="psp-grp">
                                 <button type="button" class="psp-ibtn" data-psp-play aria-label="Play / Pause"><i class="fa-solid fa-play"></i></button>
                                 <span class="psp-time" data-psp-time>00:00 / 00:00</span>
@@ -660,6 +660,7 @@
                     activeDriveFrame = null;
                     root.querySelectorAll('[data-psp-engine]').forEach(b => b.classList.toggle('is-on', b.getAttribute('data-psp-engine') === mode));
                     if (mode === 'cloudflare') {
+                        volumeWrap.hidden = true;
                         cloudflareFailed = false;
                         ensureCloudflareReady(startAt).catch(error => {
                             if (!root.isConnected) return;
@@ -674,6 +675,7 @@
                     if (cloudDash) { cloudDash.reset(); cloudDash = null; }
                     if (mode === 'cloud' && drivePreviewUrl) {
                         root.classList.add('is-drive-preview');
+                        volumeWrap.hidden = true;
                         modeBadge.textContent = 'DRIVE CLOUD';
                         statusEl.textContent = 'Google Drive view';
                         video.pause();
@@ -703,6 +705,7 @@
                         return;
                     }
                     root.classList.remove('is-drive-preview');
+                    volumeWrap.hidden = true;
                     video.style.display = 'block';
                     modeBadge.textContent = mode === 'force-mp4' ? 'FORCE MP4' : 'CHUNK STREAM';
                     statusEl.textContent = 'Loading chunk…';
@@ -846,7 +849,7 @@
                         if (ori && typeof ori.lock === 'function') {
                             try { await ori.lock(target); return true; }
                             catch {
-                                if (target === 'landscape') { try { await ori.lock('landscape-primary'); return true; } catch {} }
+                                if (target === 'landscape-primary' || target === 'landscape-secondary') { try { await ori.lock('landscape'); return true; } catch {} }
                                 if (target === 'portrait') { try { await ori.lock('portrait-primary'); return true; } catch {} }
                             }
                         }
@@ -880,7 +883,11 @@
                     syncFitOrientation();
                 };
                 const enterLandscapeWithFallback = async () => {
-                    await lockOrientation('landscape');
+                    const currentOrientation = String(screen.orientation?.type || '');
+                    const landscapeTarget = currentOrientation === 'landscape-secondary' || currentOrientation === 'landscape-primary'
+                        ? currentOrientation
+                        : 'landscape';
+                    await lockOrientation(landscapeTarget);
                     clearTimeout(oriFallbackTimer);
                     oriFallbackTimer = setTimeout(() => {
                         if (!root.isConnected || manualOrientation !== 'landscape') return;
@@ -1072,12 +1079,18 @@
                 root.querySelector('[data-psp-fwd]').onclick = () => { video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 10); showHud('+10s'); };
                 const volumeRange = root.querySelector('[data-psp-volume]');
                 const volumeValue = root.querySelector('[data-psp-volume-value]');
+                const volumeWrap = root.querySelector('[data-psp-volume-wrap]');
                 const volumeClip = root.querySelector('[data-psp-volume-clip]');
                 let volumeGain = null, volumeDryGain = null, volumeAudioCtx = null, volumeMediaSource = null, volumeApplySeq = 0;
                 const canAmplifyCurrentSource = () => {
+                    if (!(window.AudioContext || window.webkitAudioContext)) return false;
                     if (video.crossOrigin === 'anonymous') return true;
                     try { return new URL(video.currentSrc || video.src, location.href).origin === location.origin; } catch { return false; }
                 };
+                const syncVolumeBoostMeter = () => {
+                    volumeWrap.hidden = curEngine === 'cloud' || !canAmplifyCurrentSource();
+                };
+                video.addEventListener('loadedmetadata', syncVolumeBoostMeter);
                 const ensureVolumeGraph = () => {
                     if (volumeGain && volumeDryGain) return true;
                     if (!canAmplifyCurrentSource()) return false;
@@ -1124,6 +1137,7 @@
                     if (!ensureVolumeGraph()) {
                         volumeApplySeq++;
                         setDisplayedVolume(100);
+                        volumeWrap.hidden = true;
                         statusEl.textContent = 'Volume boost unavailable for this source; audio remains normal';
                         return;
                     }
@@ -1143,6 +1157,7 @@
                             volumeDryGain.gain.value = 1;
                             volumeGain.gain.value = 0;
                             setDisplayedVolume(100);
+                            volumeWrap.hidden = true;
                             statusEl.textContent = 'Audio boost unavailable; normal audio remains on';
                         }
                     };
