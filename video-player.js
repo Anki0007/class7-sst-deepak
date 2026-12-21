@@ -229,7 +229,6 @@
                 const resumeKey = 'pro_stream_pos_' + (cfg.fileId || encodeURIComponent(sourceCandidates.join('|') || cfg.directUrl || 'media')).slice(0, 64);
 
                 const streamBaseUrl = buildStreamUrl();
-                const forceMp4Url = buildStreamUrl('video/mp4');
                 root.querySelectorAll('[data-psp-ext-vlc]').forEach(a => a.setAttribute('href', buildVlcIntentUrl(streamBaseUrl)));
 
                 const showHud = (msg, duration = 750) => {
@@ -661,7 +660,7 @@
                 let sourceConnectedForAttempt = -1;
                 const loadEngine = (mode, startAt = 0, autoFallback = false) => {
                     curEngine = mode;
-                    if (mode === 'stream' || mode === 'force-mp4') sourceConnectedForAttempt = -1;
+                    if (mode === 'stream' || mode === 'force-mp4' || mode === 'cloudflare') sourceConnectedForAttempt = -1;
                     root.querySelectorAll('.psp-cloud-frame').forEach(f => f.remove());
                     root.querySelectorAll('.psp-drive-wake').forEach(f => f.remove());
                     activeDriveFrame = null;
@@ -1000,7 +999,7 @@
                     statusEl.textContent = 'Ready';
                     try { for (const track of [...(video.textTracks || [])]) track.mode = 'disabled'; } catch {}
                     if (cfg.mediaKind !== 'audio') {
-                        setTimeout(() => { if (root.isConnected) scanMediaContainerTracks(streamBaseUrl); }, 250);
+                        setTimeout(() => { if (root.isConnected) scanMediaContainerTracks(video.currentSrc || buildStreamUrl('', activeSourceIndex)); }, 250);
                     }
                 });
                 video.textTracks?.addEventListener?.('addtrack', event => { try { event.track.mode = 'disabled'; } catch {} });
@@ -1030,7 +1029,7 @@
                     statusEl.textContent = 'Playing';
                     playBtn.innerHTML = '<i class="fa-solid fa-pause"></i>';
                     preserveResumeOnFallback = false;
-                    if ((curEngine === 'stream' || curEngine === 'force-mp4') && sourceConnectedForAttempt !== activeSourceIndex) {
+                    if ((curEngine === 'stream' || curEngine === 'force-mp4' || curEngine === 'cloudflare') && sourceConnectedForAttempt !== activeSourceIndex) {
                         sourceConnectedForAttempt = activeSourceIndex;
                         showHud(`✅ Successfully connected to Server ${activeSourceIndex + 1}`, 1500);
                     }
@@ -1228,7 +1227,7 @@
                     if (engine) { loadEngine(engine.getAttribute('data-psp-engine'), video.currentTime || 0); moreDrawer.hidden = true; }
                 });
                 root.querySelector('[data-psp-retry-chunk]').onclick = () => { const t = video.currentTime || 0; loadEngine(curEngine, t); moreDrawer.hidden = true; };
-                const copyStream = () => { navigator.clipboard?.writeText(streamBaseUrl).then(() => showHud('Stream URL Copied')).catch(() => {}); };
+                const copyStream = () => { navigator.clipboard?.writeText(video.currentSrc || buildStreamUrl('', activeSourceIndex)).then(() => showHud('Stream URL Copied')).catch(() => {}); };
                 root.querySelector('[data-psp-ext-copy]').onclick = copyStream;
                 root.querySelector('[data-psp-pip]').onclick = () => { if (document.pictureInPictureEnabled && video.requestPictureInPicture) video.requestPictureInPicture().catch(() => {}); else showHud('PiP Unsupported'); };
                 root.querySelector('[data-psp-fit-cycle]').onclick = () => {
@@ -1394,7 +1393,7 @@
                     }
                 }
                 if (cfg.mediaKind !== 'audio') {
-                    setTimeout(() => { if (root.isConnected && !containerScanStarted) scanMediaContainerTracks(streamBaseUrl); }, 350);
+                    setTimeout(() => { if (root.isConnected && !containerScanStarted) scanMediaContainerTracks(video.currentSrc || buildStreamUrl('', activeSourceIndex)); }, 350);
                 }
                 setupPhase = 'starting video playback';
                 loadEngine('stream', autoStartAt);
