@@ -19,6 +19,15 @@
 
 const delayData = [
     {
+        date: '22 December 2026',
+        day: 'Tuesday',
+        subject: 'Maths',
+        targetChapter: 'Ch 4: Another Peek Beyond the Point',
+        days: 2,
+        classHeld: 'sst',
+        reason: 'आप <mark>SCIENCE EXHIBITION</mark> के कारण Busy थे, और आपने आखिरी <mark>Figure it Out</mark> Complete नहीं किया, जिस कारण से <strong>CHAPTER 4: Another Peek Beyond the Point</strong> में एक दिन का Delay और हुआ, इस प्रकार यह <strong>Chapter 4</strong> का 8th Delay हुआ।'
+    },
+    {
         date: '19 December 2026',
         day: 'Saturday',
         subject: 'Maths',
