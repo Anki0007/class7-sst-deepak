@@ -1178,15 +1178,17 @@
     body:not(.app-screen-home) .home-bottom-weather-bar, html.ui-modal-open .home-bottom-weather-bar, body.ui-modal-open .home-bottom-weather-bar, body.tracker-notice-nav-only .home-bottom-weather-bar, body:has(#tracker-homework-notice) .home-bottom-weather-bar, body:has(#theme-switcher-menu) .home-bottom-weather-bar, body:has(#tracker-location-picker) .home-bottom-weather-bar { display:none !important; }
     .hbw-tabs-row { display:flex; align-items:flex-end; justify-content:space-between; gap:6px; width:100%; min-width:0; }
     .hbw-left-group { flex:0 1 auto; min-width:0; display:flex; align-items:flex-end; gap:5px; }
+    .hbw-right-group { flex:0 0 auto; margin-left:auto; display:flex; flex-direction:column; align-items:flex-end; justify-content:flex-end; gap:4px; }
+    .hbw-right-actions { display:inline-flex; align-items:center; justify-content:flex-end; gap:5px; position:relative; z-index:3; }
     .hbw-acct-tab { flex:0 1 auto; display:inline-flex; align-items:center; gap:5px; max-width:100%; min-width:0; padding:3.5px 9px 3px 8px; border-radius:10px 10px 0 0; border:1px solid rgba(103,232,249,.36); border-bottom:0; background:#0f182a; margin-bottom:-1px; position:relative; z-index:2; color:#e0f2fe; font-size:clamp(10px,2.8vw,11.5px); font-weight:900; line-height:1.15; overflow:hidden; }
-    .hbw-notice-btn { flex:0 0 auto; position:relative; display:inline-grid; place-items:center; width:26px; height:23px; margin-bottom:2px; border:1px solid rgba(56,189,248,.62); border-radius:7px; background:rgba(8,145,178,.22); color:#bae6fd; padding:0; cursor:pointer; touch-action:manipulation; z-index:2; }
+    .hbw-notice-btn { flex:0 0 auto; position:relative; display:inline-grid; place-items:center; width:26px; height:23px; margin-bottom:0; border:1px solid rgba(56,189,248,.62); border-radius:7px; background:rgba(8,145,178,.22); color:#bae6fd; padding:0; cursor:pointer; touch-action:manipulation; z-index:2; }
     .hbw-notice-btn:active { transform:scale(.92); }
     .hbw-notice-btn svg { width:14px; height:14px; }
     .hbw-notice-btn .hbw-notice-count { position:absolute; top:-5px; right:-5px; display:grid; place-items:center; min-width:15px; height:15px; padding:0 3px; border:1.5px solid #080d16; border-radius:999px; background:#dc2626; color:#ffffff; font-size:8.5px; font-weight:950; line-height:1; font-variant-numeric:tabular-nums; }
     .hbw-notice-btn.is-empty { opacity:.55; border-color:rgba(148,163,184,.45); background:rgba(71,85,105,.18); color:#cbd5e1; }
     .hbw-notice-btn.is-empty::after { content:'×'; position:absolute; color:#f87171; font-size:21px; line-height:1; font-weight:950; }
     .hbw-notice-btn.is-empty .hbw-notice-count { display:none; }
-    .hbw-movie-btn { flex:0 0 auto; position:relative; display:inline-grid; place-items:center; width:26px; height:23px; margin-bottom:2px; border-radius:7px; padding:0; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; z-index:2; transition:transform .12s ease; }
+    .hbw-movie-btn { flex:0 0 auto; position:relative; display:inline-grid; place-items:center; width:26px; height:23px; margin-bottom:0; border-radius:7px; padding:0; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; z-index:2; transition:transform .12s ease; }
     .hbw-movie-btn:active { transform:scale(.92); }
     .hbw-movie-btn svg { width:14px; height:14px; pointer-events:none; }
     .hbw-movie-btn--search { border:1px solid rgba(167,139,250,.65); background:rgba(109,40,217,.26); color:#ddd6fe; }
@@ -1257,7 +1259,7 @@
     html.day-theme-active .hbw-flip-text { color:#075985 !important; }
     html.day-theme-active .hbw-aqi-badge { background:var(--aqi-day-bg,#e0f2fe) !important; border-color:var(--aqi-day-bd,#0284c7) !important; color:var(--aqi-day-fg,#0c4a6e) !important; }
     html.day-theme-active .hbw-feel-badge { border-color:#0284c7 !important; background:#e0f2fe !important; color:#075985 !important; }
-    @media (max-width:345px) { .hbw-left-group { gap:4px; } .hbw-acct-tab, .hbw-clock-tab { padding:3px 6px; font-size:9.2px; } .hbw-notice-btn, .hbw-movie-btn { width:24px; height:21px; } .hbw-notice-btn svg, .hbw-movie-btn svg { width:13px; height:13px; } .hbw-card { padding:4px 6px; } .hbw-thermal-top { padding:2.5px; gap:3px; } .hbw-thermal-bottom { padding:1.5px 2.5px 2.5px; } .hbw-city-btn { padding:2px 6px; } .hbw-temp-focus, .hbw-feels-chip { padding:1.5px 5px; } .hbw-aqi-badge, .hbw-feel-badge { padding:1.5px 5px; } }
+    @media (max-width:345px) { .hbw-left-group, .hbw-right-actions { gap:4px; } .hbw-right-group { gap:3px; } .hbw-acct-tab, .hbw-clock-tab { padding:3px 6px; font-size:9.2px; } .hbw-notice-btn, .hbw-movie-btn { width:24px; height:21px; } .hbw-notice-btn svg, .hbw-movie-btn svg { width:13px; height:13px; } .hbw-card { padding:4px 6px; } .hbw-thermal-top { padding:2.5px; gap:3px; } .hbw-thermal-bottom { padding:1.5px 2.5px 2.5px; } .hbw-city-btn { padding:2px 6px; } .hbw-temp-focus, .hbw-feels-chip { padding:1.5px 5px; } .hbw-aqi-badge, .hbw-feel-badge { padding:1.5px 5px; } }
     body.app-screen-home #right-pane { display:none !important; }
     body.app-screen-home #summary-view, body.app-screen-delays #summary-view, body.app-screen-calendar #summary-view { display:none !important; }
     body.app-screen-home #calendar-view, body.app-screen-delays #calendar-view, body.app-screen-summary #calendar-view { display:none !important; }
@@ -15027,7 +15029,9 @@ function renderMonths(year) {
                 const movieSearchBtnHtml = `<button type="button" class="hbw-movie-btn hbw-movie-btn--search" data-movie-search-btn aria-label="Search movie or show request" title="Movie / Show Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.2"/><polygon points="9.2,7.9 13.4,10.5 9.2,13.1" fill="currentColor" stroke="none"/><path d="m20 20-4.8-4.8"/></svg></button>`;
                 const movieReqBtnHtml = `<button type="button" class="hbw-movie-btn hbw-movie-btn--list" data-movie-requests-btn aria-label="Movie request list" title="Request List"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 6.5h9.5M9.5 12h9.5M9.5 17.5h9.5"/><circle cx="5.2" cy="6.5" r="1.25" fill="currentColor" stroke="none"/><circle cx="5.2" cy="12" r="1.25" fill="currentColor" stroke="none"/><circle cx="5.2" cy="17.5" r="1.25" fill="currentColor" stroke="none"/></svg><span class="hbw-req-count" data-movie-req-count hidden>0</span></button>`;
                 const clockTabHtml = `<div class="hbw-clock-tab"><span class="hbw-time" data-home-clock-time>${timeText}</span><span class="hbw-date" data-home-clock-date>${dateText}</span></div>`;
-                const tabsRowHtml = `<div class="hbw-tabs-row"><div class="hbw-left-group">${acctTabHtml}${bellBtnHtml}${movieSearchBtnHtml}${movieReqBtnHtml}</div>${clockTabHtml}</div>`;
+                const leftGroupHtml = acctTabHtml ? `<div class="hbw-left-group">${acctTabHtml}</div>` : '';
+                const rightGroupHtml = `<div class="hbw-right-group"><div class="hbw-right-actions">${bellBtnHtml}${movieSearchBtnHtml}${movieReqBtnHtml}</div>${clockTabHtml}</div>`;
+                const tabsRowHtml = `<div class="hbw-tabs-row">${leftGroupHtml}${rightGroupHtml}</div>`;
                 const hasState = Boolean(loc.state && loc.state.toLowerCase() !== loc.name.toLowerCase());
                 const hasCountry = Boolean(loc.country && loc.country.toLowerCase() !== loc.name.toLowerCase() && (!hasState || loc.country.toLowerCase() !== loc.state.toLowerCase()));
                 const cityChipHtml = `<button type="button" class="hbw-city-btn" data-open-location-picker aria-label="Change city (${escapeDockText(loc.name)})"><span data-loc-pin>📍&nbsp;</span><span data-loc-city>${escapeDockText(loc.name)}</span>${hasState ? `<span data-loc-state style="display:none">,&nbsp;${escapeDockText(loc.state)}</span>` : ''}${hasCountry ? `<span data-loc-country style="display:none">,&nbsp;${escapeDockText(loc.country)}</span>` : ''}<span data-loc-caret>&nbsp;▾</span></button>`;
@@ -16231,7 +16235,7 @@ function renderMonths(year) {
         const MOVIE_NOTIF_STORAGE_KEY = 'cinespace_movie_notifs_v1';
         const MOVIE_NOTIF_CHECK_KEY = 'cinespace_movie_notif_chk_v1';
         const MOVIE_REQ_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-        const ASSET_VER = '20261223-v18';
+        const ASSET_VER = '20261223-v20';
         let portalLoadPromise = null;
         let toastTimer = 0;
         let notifCheckBusy = false;

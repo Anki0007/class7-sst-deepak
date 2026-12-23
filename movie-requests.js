@@ -706,7 +706,7 @@
   }
 
   const USER_DOB = { year: 2012, month: 6, day: 30 }; // 30 July 2012
-  const FORCE_CLOSE_MS = 365 * 24 * 60 * 60 * 1000;
+  const FORCE_CLOSE_MS = 50 * 24 * 60 * 60 * 1000;
   let ageCountdownTimer = 0;
   const clearAgeCountdownTimer = () => { if (ageCountdownTimer) { clearInterval(ageCountdownTimer); ageCountdownTimer = 0; } };
 
@@ -3499,7 +3499,21 @@
     if (!sh || !pal) return;
     const isMono = z => Boolean(z?.mono);
     const dkSat = (z, mul = 0.86, min = 42, max = 78) => isMono(z) ? Math.min(18, z.s) : Math.round(Math.max(min, Math.min(max, z.s * mul)));
-    const dySat = (z, mul = 0.72, min = 30, max = 66) => isMono(z) ? Math.min(14, z.s) : Math.round(Math.max(min, Math.min(max, z.s * mul)));
+    const dySat = (z, mul = 0.90, min = 52, max = 88) => isMono(z) ? Math.min(18, z.s) : Math.round(Math.max(min, Math.min(max, z.s * mul)));
+    // Keep Day spatial fills genuinely vibrant yet mathematically guaranteed >= 8:1 contrast against #071020 ink
+    const dySafeLum = (h, s, targetL = 76) => {
+      let l = targetL;
+      while (l < 92 && relLuminance(...hslToRgb(h, s, l)) < 0.44) l += 2;
+      return l;
+    };
+    const dySpot = (z, targetL = 75, alpha = 0.84) => {
+      const sat = dySat(z, 0.95, 58, 90);
+      return rgbaHsl(z.h, sat, dySafeLum(z.h, sat, targetL), alpha);
+    };
+    const dyTint = (z, targetL = 87, alpha = 0.84) => {
+      const sat = dySat(z, 0.78, 42, 74);
+      return rgbaHsl(z.h, sat, dySafeLum(z.h, sat, targetL), alpha);
+    };
 
     // Keep dark glow spots deep & rich so foreground #fff / #f1f5f9 passes AAA readability even over warm hues
     const dkGlowLum = (z, target = 21) => {
@@ -3566,28 +3580,28 @@
       "--mr-dk-cta-ink": "#ffffff",
       "--mr-dk-cta-bd": rgbaHsl(center.h, isMono(center) ? 24 : 86, 74, 0.52),
 
-      // Day mode spatial pastel gradient (keeps each zone hue distinct while text remains #071020 AAA crisp)
-      "--mr-dy-tl": rgbaHsl(tl.h, dySat(tl, 0.82, 34, 72), 84, 0.72),
-      "--mr-dy-tr": rgbaHsl(tr.h, dySat(tr, 0.82, 34, 72), 84, 0.70),
-      "--mr-dy-c": rgbaHsl(center.h, dySat(center, 0.74, 28, 64), 88, 0.68),
-      "--mr-dy-bl": rgbaHsl(bl.h, dySat(bl, 0.78, 32, 68), 85, 0.70),
-      "--mr-dy-br": rgbaHsl(br.h, dySat(br, 0.78, 32, 68), 85, 0.68),
-      "--mr-dy-top-base": hslaStr(top.h, dySat(top, 0.52, 22, 48), 93),
-      "--mr-dy-mid-base": hslaStr(center.h, dySat(center, 0.48, 20, 44), 94),
-      "--mr-dy-bot-base": hslaStr(bottom.h, dySat(bottom, 0.52, 22, 48), 93),
-      "--mr-dy-bar-l": rgbaHsl(tl.h, dySat(tl, 0.56, 22, 48), 96, 0.92),
-      "--mr-dy-bar-m": "rgba(255, 255, 255, 0.94)",
-      "--mr-dy-bar-r": rgbaHsl(tr.h, dySat(tr, 0.56, 22, 48), 96, 0.92),
-      "--mr-dy-bar-bd": hslaStr(center.h, dySat(center, 0.64, 30, 58), 54),
-      "--mr-dy-surf-l": rgbaHsl(left.h, dySat(left, 0.48, 20, 44), 97, 0.90),
-      "--mr-dy-surf-m": "rgba(255, 255, 255, 0.92)",
-      "--mr-dy-surf-r": rgbaHsl(right.h, dySat(right, 0.48, 20, 44), 97, 0.90),
-      "--mr-dy-bot-l": rgbaHsl(bl.h, dySat(bl, 0.46, 20, 42), 97, 0.90),
-      "--mr-dy-bot-r": rgbaHsl(br.h, dySat(br, 0.46, 20, 42), 97, 0.90),
-      "--mr-dy-bot-bd": rgbaHsl(bottom.h, dySat(bottom, 0.52, 26, 52), 62, 0.55),
-      "--mr-dy-acc-l": hslaStr(left.h, isMono(left) ? 20 : 78, 38),
-      "--mr-dy-acc-c": hslaStr(center.h, isMono(center) ? 20 : 78, 36),
-      "--mr-dy-acc-r": hslaStr(right.h, isMono(right) ? 20 : 78, 36),
+      // Day mode vibrant spatial palette (mirrors Left/Center/Right/Bottom poster hues cleanly with >= 8:1 AAA dark ink contrast)
+      "--mr-dy-tl": dySpot(tl, 74, 0.85),
+      "--mr-dy-tr": dySpot(tr, 74, 0.85),
+      "--mr-dy-c": dySpot(center, 78, 0.82),
+      "--mr-dy-bl": dySpot(bl, 76, 0.84),
+      "--mr-dy-br": dySpot(br, 76, 0.84),
+      "--mr-dy-top-base": hslaStr(top.h, dySat(top, 0.68, 42, 70), dySafeLum(top.h, dySat(top, 0.68, 42, 70), 85)),
+      "--mr-dy-mid-base": hslaStr(center.h, dySat(center, 0.64, 38, 66), dySafeLum(center.h, dySat(center, 0.64, 38, 66), 86)),
+      "--mr-dy-bot-base": hslaStr(bottom.h, dySat(bottom, 0.68, 42, 70), dySafeLum(bottom.h, dySat(bottom, 0.68, 42, 70), 85)),
+      "--mr-dy-bar-l": dyTint(tl, 88, 0.88),
+      "--mr-dy-bar-m": dyTint(top, 90, 0.86),
+      "--mr-dy-bar-r": dyTint(tr, 88, 0.88),
+      "--mr-dy-bar-bd": hslaStr(center.h, dySat(center, 0.72, 42, 72), 52),
+      "--mr-dy-surf-l": dyTint(left, 88, 0.84),
+      "--mr-dy-surf-m": dyTint(center, 90, 0.84),
+      "--mr-dy-surf-r": dyTint(right, 88, 0.84),
+      "--mr-dy-bot-l": dyTint(bl, 87, 0.84),
+      "--mr-dy-bot-r": dyTint(br, 87, 0.84),
+      "--mr-dy-bot-bd": rgbaHsl(bottom.h, dySat(bottom, 0.68, 38, 68), 54, 0.62),
+      "--mr-dy-acc-l": hslaStr(left.h, isMono(left) ? 20 : 82, 38),
+      "--mr-dy-acc-c": hslaStr(center.h, isMono(center) ? 20 : 82, 36),
+      "--mr-dy-acc-r": hslaStr(right.h, isMono(right) ? 20 : 82, 36),
       "--mr-dy-acc-text": vividAccentTextDy(center),
       "--mr-dy-cta-grad": `linear-gradient(135deg, ${vividCtaStop(left, 38)} 0%, ${vividCtaStop(center, 35)} 52%, ${vividCtaStop(right, 34)} 100%)`,
       "--mr-dy-cta-ink": "#ffffff",
@@ -4143,7 +4157,6 @@
         <div class="mr-cta-row">
           <button type="button" class="mr-trailer-btn${state.activeDetailState.trailerOpen ? " is-open" : ""}" data-mr-trailer-btn aria-expanded="${state.activeDetailState.trailerOpen ? "true" : "false"}">${state.activeDetailState.trailerOpen ? "■ Hide Trailer" : "▶ Watch Trailer"}</button>
           <button type="button" class="mr-btn mr-cta-req ${reqBtnCls}" data-mr-det-req>${reqBtnText}</button>
-          <button type="button" class="mr-btn mr-cta-icon" data-mr-det-share aria-label="Share" title="Share">⤴</button>
           ${item.imdbId ? `<button type="button" class="mr-btn mr-cta-icon" data-mr-det-copy aria-label="Copy ID" title="Copy IMDb ID">ID</button>` : ""}
         </div>
         <div class="mr-trailer-slot" style="position:relative;z-index:3;" data-mr-trailer-slot></div>
@@ -4294,11 +4307,6 @@
       else await submitMovieRequest(item, "");
       btn.disabled = false;
       patchDetailAgeUI(state.activeDetailItem, body, Boolean(state.activeDetailItem?._ageRetrying));
-    };
-    body.querySelector("[data-mr-det-share]").onclick = () => {
-      const txt = formatSummaryForCopy(item);
-      if (navigator.share) navigator.share({ title: item.title, text: txt }).catch(() => copyText(txt, "Summary copied!"));
-      else copyText(txt, "Summary copied!");
     };
     const cp = body.querySelector("[data-mr-det-copy]"); if (cp) cp.onclick = () => copyText(item.imdbId, `Copied ${item.imdbId}`);
     const pt = body.querySelector("[data-mr-plot-toggle]"); if (pt) pt.onclick = () => { state.activeDetailState.plotExpanded = !state.activeDetailState.plotExpanded; renderDetailContent(state.activeDetailItem); };
