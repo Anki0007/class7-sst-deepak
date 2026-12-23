@@ -2681,3 +2681,25 @@ html.day-theme-active .mr-stat-tile.is-imdb {
   white-space: normal;
   line-height: 1.32;
 }
+.mr-req-btn.cooldown,
+.mr-ep-req.cooldown,
+.mr-btn.cooldown {
+  border-color: var(--mr-gold-bd);
+  background: var(--mr-gold-bg);
+  color: var(--mr-gold);
+}
+.mr-dis-cooldown {
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--mr-gold-bd);
+  background: var(--mr-gold-bg);
+  color: var(--mr-gold);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.mr-rereq-btn {
+  height: 28px !important;
+  font-size: 10.5px !important;
+  width: 100%;
+}

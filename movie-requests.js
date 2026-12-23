@@ -222,18 +222,30 @@
     if (hrs > 0) return `${hrs} ghante`;
     return `${mins} minute`;
   }
+  function formatExactClockLeft(ms) {
+    const totalSecs = Math.max(1, Math.ceil(Math.max(0, Number(ms || 0)) / 1000));
+    const h = Math.floor(totalSecs / 3600);
+    const m = Math.floor((totalSecs % 3600) / 60);
+    const s = totalSecs % 60;
+    if (h > 0) return `${h}h ${String(m).padStart(2, "0")}m ${String(s).padStart(2, "0")}s`;
+    if (m > 0) return `${m}m ${String(s).padStart(2, "0")}s`;
+    return `${s}s`;
+  }
   function pruneQuotaArr(arr, refNow) {
     const cutoff = refNow - QUOTA_WINDOW_MS;
     return (Array.isArray(arr) ? arr : []).map(Number).filter(t => Number.isFinite(t) && t > cutoff && t <= refNow + 60000).sort((a, b) => a - b);
   }
-  function syncQuotaFromServer(serverQuota, ownerKey = "") {
-    if (!serverQuota || typeof serverQuota !== "object" || serverQuota.unlimited) return null;
-    const sNow = Number(serverQuota.serverNow || Date.now());
+  function syncQuotaFromServer(serverQuota, ownerKey = "", serverCooldowns = null) {
+    const hasQ = serverQuota && typeof serverQuota === "object" && !serverQuota.unlimited;
+    const hasCd = serverCooldowns && typeof serverCooldowns === "object";
+    if (!hasQ && !hasCd) return null;
+    const sNow = Number(serverQuota?.serverNow || Date.now());
     const localNow = Date.now();
     const prev = (quotaCache && typeof quotaCache === "object") ? quotaCache : {};
     const prevUsers = (prev.users && typeof prev.users === "object") ? { ...prev.users } : {};
+    const prevCooldowns = (prev.cooldowns && typeof prev.cooldowns === "object") ? { ...prev.cooldowns } : {};
     const uk = ownerKey || currentStudentName().normalize("NFKC").replace(/\s+/g, "").toLowerCase();
-    if (uk) {
+    if (hasQ && uk) {
       prevUsers[uk] = {
         limit: Number(serverQuota.userLimit || QUOTA_USER_LIMIT),
         used: Number(serverQuota.userUsed || 0),
@@ -242,21 +254,63 @@
         localAddedTs: []
       };
     }
+    if (hasCd && uk) {
+      const cleanCd = {};
+      for (const [uidKey, uAt] of Object.entries(serverCooldowns)) {
+        const ts = Number(uAt || 0);
+        if (ts > sNow) cleanCd[uidKey] = ts;
+      }
+      prevCooldowns[uk] = cleanCd;
+    }
     const merged = {
-      clockOffsetMs: sNow - localNow,
+      clockOffsetMs: hasQ ? (sNow - localNow) : Number(prev.clockOffsetMs || 0),
       lastClientAt: localNow,
-      serverNow: sNow,
-      device: {
+      serverNow: hasQ ? sNow : Number(prev.serverNow || sNow),
+      device: hasQ ? {
         limit: Number(serverQuota.deviceLimit || QUOTA_DEVICE_LIMIT),
         used: Number(serverQuota.deviceUsed || 0),
         remaining: Number(serverQuota.deviceRemaining ?? QUOTA_DEVICE_LIMIT),
         nextUnlockAt: serverQuota.deviceNextUnlockAt || null,
         localAddedTs: []
-      },
-      users: prevUsers
+      } : (prev.device || { limit: QUOTA_DEVICE_LIMIT, used: 0, remaining: QUOTA_DEVICE_LIMIT, localAddedTs: [] }),
+      users: prevUsers,
+      cooldowns: prevCooldowns
     };
     saveQuotaState(merged);
-    return getClientQuotaSnapshot(uk);
+    return hasQ ? getClientQuotaSnapshot(uk) : null;
+  }
+  function setLocalDisapproveCooldown(uid, unlockAt, ownerKey = "", serverNow = null) {
+    if (!uid || !unlockAt) return;
+    const localNow = Date.now();
+    const prev = (quotaCache && typeof quotaCache === "object") ? quotaCache : { clockOffsetMs: 0, lastClientAt: localNow, users: {}, device: {}, cooldowns: {} };
+    const uk = ownerKey || currentStudentName().normalize("NFKC").replace(/\s+/g, "").toLowerCase();
+    if (!uk) return;
+    const cooldowns = { ...(prev.cooldowns || {}) };
+    cooldowns[uk] = { ...(cooldowns[uk] || {}), [uid]: Number(unlockAt) };
+    saveQuotaState({
+      ...prev,
+      clockOffsetMs: serverNow ? (Number(serverNow) - localNow) : Number(prev.clockOffsetMs || 0),
+      lastClientAt: localNow,
+      serverNow: serverNow ? Number(serverNow) : prev.serverNow,
+      cooldowns
+    });
+  }
+  function clearLocalDisapproveCooldown(uid, ownerKey = "") {
+    if (!uid || !quotaCache?.cooldowns) return;
+    const uk = ownerKey || currentStudentName().normalize("NFKC").replace(/\s+/g, "").toLowerCase();
+    if (!uk || !quotaCache.cooldowns[uk] || !(uid in quotaCache.cooldowns[uk])) return;
+    const nextCd = { ...quotaCache.cooldowns[uk] };
+    delete nextCd[uid];
+    saveQuotaState({ ...quotaCache, cooldowns: { ...quotaCache.cooldowns, [uk]: nextCd } });
+  }
+  function getAlignedClientNow() {
+    const nowLocal = Date.now();
+    const q = quotaCache;
+    if (!q || typeof q !== "object") return nowLocal;
+    const estNow = nowLocal + Number(q.clockOffsetMs || 0);
+    return (nowLocal + 60000 < Number(q.lastClientAt || 0))
+      ? Math.max(estNow, Number(q.serverNow || 0))
+      : estNow;
   }
   function recordOfflineQuotaHit(ownerKey = "") {
     const nowLocal = Date.now();
@@ -2035,16 +2089,61 @@
   const ICON_REFRESH = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>`;
 
   const matchesTypeFilter = (item, f) => !f || f === "all" ? true : (f === "anime" ? (item.type === "anime" || item.type === "anime movie") : item.type === f);
-  const isRequested = (uid) => {
-    const admin = isAdminNow();
-    const myKey = currentStudentName().normalize("NFKC").replace(/\s+/g, "").toLowerCase();
-    return savedRequests.some(r => r.uid === uid && (admin || !r.requesterKey || r.requesterKey === myKey));
-  };
-  const getUserReqForUid = (uid) => {
+  const getRawUserReqForUid = (uid) => {
     const admin = isAdminNow();
     const myKey = currentStudentName().normalize("NFKC").replace(/\s+/g, "").toLowerCase();
     return savedRequests.find(r => r.uid === uid && (admin || !r.requesterKey || r.requesterKey === myKey)) || null;
   };
+  function getShowReqState(uid) {
+    const rawReq = getRawUserReqForUid(uid);
+    if (isAdminNow()) {
+      return rawReq ? { state: "active", req: rawReq, unlockAt: 0, remainingMs: 0 } : { state: "none", req: null, unlockAt: 0, remainingMs: 0 };
+    }
+    if (rawReq && rawReq.status !== "disapproved") {
+      return { state: "active", req: rawReq, unlockAt: 0, remainingMs: 0 };
+    }
+    const myKey = currentStudentName().normalize("NFKC").replace(/\s+/g, "").toLowerCase();
+    const storedUnlock = myKey ? Number(quotaCache?.cooldowns?.[myKey]?.[uid] || 0) : 0;
+    const disAt = rawReq?.status === "disapproved" ? Number(rawReq.reviewedAt || rawReq.updatedAt || rawReq.createdAt || 0) : 0;
+    const unlockAt = Math.max(storedUnlock, disAt > 0 ? disAt + QUOTA_WINDOW_MS : 0);
+    if (!unlockAt) return { state: "none", req: rawReq, unlockAt: 0, remainingMs: 0 };
+    const estNow = getAlignedClientNow();
+    if (estNow < unlockAt) return { state: "cooldown", req: rawReq, unlockAt, remainingMs: unlockAt - estNow };
+    return { state: "ready", req: rawReq, unlockAt, remainingMs: 0 };
+  }
+  const isRequested = (uid) => getShowReqState(uid).state === "active";
+  const getUserReqForUid = (uid) => {
+    const st = getShowReqState(uid);
+    return st.state === "active" ? st.req : null;
+  };
+  function resolveActionBtnMeta(uid, itemForGate, opts = {}) {
+    const st = getShowReqState(uid);
+    if (st.state === "active") {
+      return { state: "active", cls: "saved", icon: opts.savedTxt || ICON_CHECK, label: "Requested", req: st.req, reqState: st };
+    }
+    if (st.state === "cooldown") {
+      return { state: "cooldown", cls: "cooldown", icon: "⏳", label: `Re-request in ${formatExactClockLeft(st.remainingMs)}`, req: st.req, reqState: st };
+    }
+    const gate = itemForGate ? getAgeGateInfo(itemForGate) : { state: "allowed" };
+    if (gate.state === "locked") return { state: "locked", cls: "locked", icon: ICON_LOCK, label: "Age restricted", req: st.req, reqState: st };
+    if (gate.state === "force") return { state: "force", cls: "force", icon: opts.forceTxt || "⚡", label: "Force Request Now", req: st.req, reqState: st };
+    if (st.state === "ready") return { state: "ready", cls: "", icon: opts.readyTxt || "↻", label: "Request Again", req: st.req, reqState: st };
+    return { state: "allowed", cls: "", icon: opts.defaultTxt || ICON_PLUS, label: "Request Now", req: null, reqState: st };
+  }
+  function getDetailReqButtonState(item) {
+    const st = getShowReqState(item.uid);
+    if (st.state === "active") {
+      return { cls: "disapprove", text: "Remove Request", reqState: st, gate: { state: "allowed", text: "" } };
+    }
+    if (st.state === "cooldown") {
+      return { cls: "cooldown", text: `⏳ Re-request in ${formatExactClockLeft(st.remainingMs)}`, reqState: st, gate: { state: "allowed", text: "" } };
+    }
+    const gate = getAgeGateInfo(item);
+    if (gate.state === "locked") return { cls: "locked", text: `🔒 Locked (${gate.minAge}+)`, reqState: st, gate };
+    if (gate.state === "force") return { cls: "force", text: "⚡ Force Request Now", reqState: st, gate };
+    if (st.state === "ready") return { cls: "primary", text: "↻ Request Again", reqState: st, gate };
+    return { cls: "primary", text: "+ Request Now", reqState: st, gate };
+  }
   function getVisibleResults(items) {
     const list = items.filter(it => matchesTypeFilter(it, state.activeFilter));
     if (state.activeSort === "rating") list.sort((a, b) => (b.rating || 0) - (a.rating || 0) || (b._score || 0) - (a._score || 0));
@@ -2078,14 +2177,11 @@
     if (item.airDate && isEp) subParts.push(isUpcomingDate(item.airDate) ? `TBA · ${formatShortDate(item.airDate)}` : formatShortDate(item.airDate));
     const castNames = item.cast?.length ? item.cast.slice(0, 3).join(", ") : "";
 
-    const gate = saved ? { state: "allowed" } : getAgeGateInfo(item);
-    const btnCls = saved ? "saved" : (gate.state === "locked" ? "locked" : (gate.state === "force" ? "force" : ""));
-    const btnIcon = saved ? ICON_CHECK : (gate.state === "locked" ? ICON_LOCK : (gate.state === "force" ? "⚡" : ICON_PLUS));
-    const btnLabel = saved ? "Requested" : (gate.state === "locked" ? "Age restricted" : (gate.state === "force" ? "Force Request Now" : "Request Now"));
+    const btnMeta = resolveActionBtnMeta(item.uid, item);
     return `
       <div class="mr-card-top">
         <div class="mr-card-title">${esc(item.title)} ${yearStr ? `<span class="mr-card-year">(${esc(yearStr)})</span>` : ""}</div>
-        <button type="button" class="mr-req-btn ${btnCls}" data-mr-toggle="${esc(item.uid)}" aria-label="${btnLabel}">${btnIcon}</button>
+        <button type="button" class="mr-req-btn ${btnMeta.cls}" data-mr-toggle="${esc(item.uid)}" aria-label="${esc(btnMeta.label)}">${btnMeta.icon}</button>
       </div>
       <div class="mr-badges">${badges.join("")}</div>
       ${subParts.length ? `<div class="mr-card-meta">${esc(subParts.join(" · "))}</div>` : ""}
@@ -2419,23 +2515,25 @@
       const btn = card.querySelector("[data-mr-toggle]");
       if (!btn || !uid) return;
       const item = state.currentResults.find(x => x.uid === uid);
-      const saved = isRequested(uid);
-      const gate = saved || !item ? { state: "allowed" } : getAgeGateInfo(item);
-      btn.classList.toggle("saved", saved);
-      btn.classList.toggle("locked", !saved && gate.state === "locked");
-      btn.classList.toggle("force", !saved && gate.state === "force");
-      btn.innerHTML = saved ? ICON_CHECK : (gate.state === "locked" ? ICON_LOCK : (gate.state === "force" ? "⚡" : ICON_PLUS));
-      btn.setAttribute("aria-label", saved ? "Requested" : (gate.state === "locked" ? "Age restricted" : (gate.state === "force" ? "Force Request Now" : "Request Now")));
+      const m = resolveActionBtnMeta(uid, item);
+      btn.classList.remove("saved", "locked", "force", "cooldown");
+      if (m.cls) btn.classList.add(m.cls);
+      btn.innerHTML = m.icon;
+      btn.setAttribute("aria-label", m.label);
     });
   }
 
   // ---------- Cloud Request Actions ----------
   async function submitMovieRequest(item, userNote = "", options = {}) {
     if (!item || !item.title) return false;
-    const existing = getUserReqForUid(item.uid);
-    if (existing) {
+    const reqSt = getShowReqState(item.uid);
+    if (reqSt.state === "active") {
       showToast(`"${item.title}" pehle se request list mein hai.`);
       return true;
+    }
+    if (reqSt.state === "cooldown") {
+      showToast(`⏳ "${item.title}" disapprove hua tha. Exact ${formatExactClockLeft(reqSt.remainingMs)} (${formatHoursMinutesLeft(reqSt.remainingMs)}) baad dobara request kar sakte hain.`, 5200);
+      return false;
     }
     const gate = getAgeGateInfo(item);
     if (gate.state === "locked") {
@@ -2495,7 +2593,8 @@
     const res = await callMovieWorker("movie_request_create", "POST", { item: payload, student: requester });
     if (res.ok && res.data?.request) {
       const savedRec = res.data.request;
-      savedRequests = [savedRec, ...savedRequests.filter(r => r.id !== savedRec.id && !(r.uid === savedRec.uid && r.requesterKey === savedRec.requesterKey))];
+      savedRequests = [savedRec, ...savedRequests.filter(r => r.id !== savedRec.id && r.id !== res.data.replacedId && !(r.uid === savedRec.uid && r.requesterKey === savedRec.requesterKey))];
+      clearLocalDisapproveCooldown(savedRec.uid, requesterKey);
       if (res.data.quota) syncQuotaFromServer(res.data.quota, requesterKey);
       persistLocalRequests();
       refreshSearchToggleButtons();
@@ -2506,6 +2605,10 @@
     }
 
     if (res.data?.quota) syncQuotaFromServer(res.data.quota, requesterKey);
+    if (res.status === 429 && res.data?.code === "DISAPPROVED_COOLDOWN" && res.data?.unlockAt) {
+      setLocalDisapproveCooldown(item.uid, res.data.unlockAt, requesterKey, res.data.serverNow);
+      refreshSearchToggleButtons();
+    }
     if (res.status === 429 || res.status === 400 || res.status === 401 || res.status === 403 || res.status === 507 || res.authError) {
       if (state.mode === "requests") renderRequestsContent();
       showToast(res.error || "Request submit nahi hui.", res.status === 429 ? 5400 : 3400);
@@ -2534,7 +2637,8 @@
       expiresAt: now + MOVIE_REQ_TTL_MS,
       _pendingSync: true
     };
-    savedRequests.unshift(fallbackRec);
+    savedRequests = [fallbackRec, ...savedRequests.filter(r => !(r.uid === fallbackRec.uid && r.requesterKey === requesterKey))];
+    clearLocalDisapproveCooldown(fallbackRec.uid, requesterKey);
     persistLocalRequests();
     refreshSearchToggleButtons();
     if (state.mode === "requests") renderRequestsContent();
@@ -2557,9 +2661,13 @@
       if (up.ok && up.data?.request) {
         p._pendingSync = false;
         p.id = up.data.request.id;
+        clearLocalDisapproveCooldown(p.uid, p.requesterKey);
         if (up.data.quota) syncQuotaFromServer(up.data.quota, p.requesterKey);
       } else if (up.status === 429 || up.status === 400) {
         if (up.data?.quota) syncQuotaFromServer(up.data.quota, p.requesterKey);
+        if (up.data?.code === "DISAPPROVED_COOLDOWN" && up.data?.unlockAt) {
+          setLocalDisapproveCooldown(p.uid, up.data.unlockAt, p.requesterKey, up.data.serverNow);
+        }
         savedRequests = savedRequests.filter(x => x.id !== p.id);
         if (up.status === 429) break;
       } else if (up.offline || up.networkErr || up.status === 403 || up.authError) {
@@ -2572,7 +2680,9 @@
     if (res.ok && Array.isArray(res.data?.requests)) {
       const localPending = savedRequests.filter(r => r._pendingSync && !res.data.requests.some(sr => sr.uid === r.uid && sr.requesterKey === r.requesterKey));
       savedRequests = [...localPending, ...res.data.requests];
-      if (res.data.quota) syncQuotaFromServer(res.data.quota);
+      if (res.data.quota || res.data.disapproveCooldowns) {
+        syncQuotaFromServer(res.data.quota, "", res.data.disapproveCooldowns);
+      }
       if (Array.isArray(res.data.notifications)) {
         const prevUnreadIds = new Set(movieNotifs.filter(n => !n.read).map(n => n.id));
         movieNotifs = pruneExpired(res.data.notifications);
@@ -2627,6 +2737,12 @@
     if (!res.ok) {
       showToast(res.error || "Delete fail ho gaya.");
       return;
+    }
+    if (!admin && reqObj.status === "disapproved" && reqObj.uid) {
+      const dAt = Number(reqObj.reviewedAt || reqObj.updatedAt || reqObj.createdAt || 0);
+      if (dAt > 0 && dAt + QUOTA_WINDOW_MS > getAlignedClientNow()) {
+        setLocalDisapproveCooldown(reqObj.uid, dAt + QUOTA_WINDOW_MS, reqObj.requesterKey);
+      }
     }
     savedRequests = savedRequests.filter(r => r.id !== reqObj.id);
     persistLocalRequests();
@@ -2941,6 +3057,15 @@
         </div>` : "";
 
         const userDelBtn = !admin ? `<button type="button" class="mr-req-btn remove" data-mr-del="${esc(req.id)}" aria-label="Remove">${ICON_TRASH}</button>` : "";
+        let reReqHtml = "";
+        if (!admin && st === "disapproved" && req.uid) {
+          const cdSt = getShowReqState(req.uid);
+          if (cdSt.state === "cooldown") {
+            reReqHtml = `<div class="mr-dis-cooldown">⏳ Exact 24h baad (${esc(formatExactClockLeft(cdSt.remainingMs))}) firse request kar sakte hain</div>`;
+          } else if (cdSt.state === "ready" || cdSt.state === "none") {
+            reReqHtml = `<button type="button" class="mr-btn primary mr-rereq-btn" data-mr-rereq="${esc(req.id)}">↻ 24h Poore Hue · Request Again</button>`;
+          }
+        }
 
         return `<article class="mr-req-card status-${st}" data-mr-req-id="${esc(req.id)}">
         <div class="mr-req-top">
@@ -2965,6 +3090,7 @@
         </div>
         ${req.userNote ? `<div class="mr-req-note"><b>Note:</b>${esc(req.userNote)}</div>` : ""}
         ${adminMsgBlock}
+        ${reReqHtml}
         ${adminCtrl}
       </article>`;
       }).join("") : `<div class="mr-empty-hero">
@@ -3056,6 +3182,17 @@
         if (!ok && revBtn.isConnected) revBtn.disabled = false;
         return;
       }
+      const reReqBtn = e.target.closest("[data-mr-rereq]");
+      if (reReqBtn) {
+        e.stopPropagation();
+        const found = savedRequests.find(r => r.id === reReqBtn.dataset.mrRereq);
+        if (found) {
+          reReqBtn.disabled = true;
+          await submitMovieRequest({ ...found }, found.userNote || "");
+          if (reReqBtn.isConnected) reReqBtn.disabled = false;
+        }
+        return;
+      }
       const delBtn = e.target.closest("[data-mr-del]");
       if (delBtn) {
         e.stopPropagation();
@@ -3109,10 +3246,7 @@
         return;
       }
       const rows = items.slice(0, 8).map(it => {
-        const saved = isRequested(it.uid);
-        const gate = saved ? { state: "allowed" } : getAgeGateInfo(it);
-        const bCls = saved ? "saved" : (gate.state === "locked" ? "locked" : (gate.state === "force" ? "force" : ""));
-        const bTxt = saved ? ICON_CHECK : (gate.state === "locked" ? ICON_LOCK : (gate.state === "force" ? "⚡" : ICON_PLUS));
+        const bm = resolveActionBtnMeta(it.uid, it);
         const yr = formatYearDisplay(it);
         const rateHtml = it.rating ? `<span class="mr-imdb-logo" style="font-size:7.5px;padding:0 3px;">IMDb</span><b style="color:#f5c518;">★ ${Number(it.rating).toFixed(1)}</b>` : "";
         return `<div class="mr-det-sug-row" data-mr-sug-uid="${esc(it.uid)}">
@@ -3121,7 +3255,7 @@
             <div class="mr-det-sug-title">${esc(it.title)}</div>
             <div class="mr-det-sug-meta">${rateHtml}${rateHtml ? " · " : ""}${esc([yr, it.type].filter(Boolean).join(" · "))}</div>
           </div>
-          <button type="button" class="mr-req-btn ${bCls}" data-mr-sug-req="${esc(it.uid)}" aria-label="Request">${bTxt}</button>
+          <button type="button" class="mr-req-btn ${bm.cls}" data-mr-sug-req="${esc(it.uid)}" aria-label="${esc(bm.label)}">${bm.icon}</button>
         </div>`;
       }).join("");
       const foot = `<div class="mr-det-sug-foot">${loadingMore ? `<span class="mr-spin" style="width:10px;height:10px;flex-basis:10px;"></span>` : ""}<span>${loadingMore ? "Updating..." : `${items.length} matches`}</span><button type="button" class="mr-link-btn" data-mr-sug-all>See all results →</button></div>`;
@@ -3382,19 +3516,35 @@
   function startAgeCountdown(item, body) {
     clearAgeCountdownTimer();
     if (!item || !body) return;
-    const saved = Boolean(getUserReqForUid(item.uid));
+    const saved = isRequested(item.uid);
     const gate = saved ? { state: "allowed", minAge: 0, text: "" } : getAgeGateInfo(item);
-    if (saved || gate.state === "allowed") return;
+    const detReqSt = getShowReqState(item.uid);
+    const needsAgeTick = !saved && gate.state !== "allowed";
+    const needsCdTick = detReqSt.state === "cooldown";
+    if (!needsAgeTick && !needsCdTick) return;
     ageCountdownTimer = window.setInterval(() => {
-      const cdEl = body.querySelector("[data-mr-age-cd]");
-      if (!cdEl || !state.activeDetailItem || state.activeDetailItem.uid !== item.uid) { clearAgeCountdownTimer(); return; }
-      const fresh = getAgeGateInfo(item);
-      if (fresh.state === "allowed" || (fresh.state === "force" && gate.state !== "force")) {
+      if (!state.activeDetailItem || state.activeDetailItem.uid !== item.uid || !body.isConnected) { clearAgeCountdownTimer(); return; }
+      let changedMode = false;
+      if (needsAgeTick) {
+        const cdEl = body.querySelector("[data-mr-age-cd]");
+        const fresh = getAgeGateInfo(item);
+        if (fresh.state === "allowed" || (fresh.state === "force" && gate.state !== "force")) changedMode = true;
+        else if (cdEl) cdEl.textContent = fresh.text;
+      }
+      if (needsCdTick) {
+        const freshSt = getShowReqState(item.uid);
+        if (freshSt.state !== "cooldown") {
+          changedMode = true;
+          refreshSearchToggleButtons();
+        } else {
+          const reqBtn = body.querySelector("[data-mr-det-req]");
+          if (reqBtn) reqBtn.textContent = `⏳ Re-request in ${formatExactClockLeft(freshSt.remainingMs)}`;
+        }
+      }
+      if (changedMode) {
         clearAgeCountdownTimer();
         patchDetailAgeUI(state.activeDetailItem, body, Boolean(state.activeDetailItem._ageRetrying));
-        return;
       }
-      cdEl.textContent = fresh.text;
     }, 1000);
   }
 
@@ -3413,9 +3563,9 @@
     const bannerSlot = body.querySelector("[data-mr-age-banner-slot]");
     if (bannerSlot) bannerSlot.innerHTML = cleanAge ? `<div class="mr-age-banner ${cleanAge.tier}"><span class="mr-age-big">${esc(cleanAge.short)}</span><span>${esc(cleanAge.guide || cleanAge.meaning)}</span></div>` : "";
 
-    const existingReq = getUserReqForUid(item.uid);
-    const saved = Boolean(existingReq);
-    const gate = saved ? { state: "allowed", minAge: 0, text: "" } : getAgeGateInfo(item);
+    const saved = isRequested(item.uid);
+    const detMeta = getDetailReqButtonState(item);
+    const gate = detMeta.gate;
     const gateSlot = body.querySelector("[data-mr-age-gate-slot]");
     if (gateSlot) {
       if (!saved && gate.state !== "allowed") {
@@ -3429,18 +3579,15 @@
 
     const reqBtn = body.querySelector("[data-mr-det-req]");
     if (reqBtn) {
-      const reqBtnCls = saved ? "disapprove" : (gate.state === "locked" ? "locked" : (gate.state === "force" ? "force" : "primary"));
-      const reqBtnText = saved ? "Remove Request" : (gate.state === "locked" ? `🔒 Locked (${gate.minAge}+)` : (gate.state === "force" ? "⚡ Force Request Now" : "+ Request Now"));
-      reqBtn.className = `mr-btn mr-cta-req ${reqBtnCls}`;
-      reqBtn.textContent = reqBtnText;
+      reqBtn.className = `mr-btn mr-cta-req ${detMeta.cls}`;
+      reqBtn.textContent = detMeta.text;
     }
 
     body.querySelectorAll("[data-mr-ep-req]").forEach(rb => {
-      if (rb.classList.contains("saved")) return;
-      rb.classList.remove("locked", "force");
-      if (gate.state === "locked") { rb.classList.add("locked"); rb.textContent = "🔒"; }
-      else if (gate.state === "force") { rb.classList.add("force"); rb.textContent = "Force"; }
-      else rb.textContent = "+ Req";
+      const em = resolveActionBtnMeta(rb.dataset.mrEpReq, item, { savedTxt: "Req'd", forceTxt: "Force", readyTxt: "↻ Req", defaultTxt: "+ Req" });
+      rb.classList.remove("saved", "locked", "force", "cooldown");
+      if (em.cls) rb.classList.add(em.cls);
+      rb.textContent = em.icon;
     });
     startAgeCountdown(item, body);
   }
@@ -3605,10 +3752,9 @@
     return vis.map(ep => {
       const code = `S${String(ep.season).padStart(2, "0")}E${String(ep.number).padStart(2, "0")}`;
       const epUid = `ep_${item.imdbId || item.tvmazeId || normStr(item.title)}_${code}`;
-      const epSaved = isRequested(epUid), upcoming = isUpcomingDate(ep.airdate);
-      const epGate = epSaved ? { state: "allowed" } : getAgeGateInfo(item);
-      const epBtnCls = epSaved ? "saved" : (epGate.state === "locked" ? "locked" : (epGate.state === "force" ? "force" : ""));
-      const epBtnTxt = epSaved ? "Req'd" : (epGate.state === "locked" ? "🔒" : (epGate.state === "force" ? "Force" : "+ Req"));
+      const upcoming = isUpcomingDate(ep.airdate);
+      const em = resolveActionBtnMeta(epUid, item, { savedTxt: "Req'd", forceTxt: "Force", readyTxt: "↻ Req", defaultTxt: "+ Req" });
+      const epBtnCls = em.cls, epBtnTxt = em.icon;
       const durText = formatRuntimeMinutes(ep.runtime), rateVal = ep.rating?.average ? Number(ep.rating.average).toFixed(1) : null, rateSrc = ep.rating?.source || "IMDb";
       const summary = stripHtml(ep.summary || "");
       return `<div class="mr-ep-card ${item.seasonNum === ep.season && item.episodeNum === ep.number ? "highlight" : ""} ${upcoming ? "upcoming" : ""}" data-mr-ep-card>
@@ -3673,7 +3819,8 @@
     const st = item.statusObj || normalizeShowStatus(item.statusRaw, item);
     const cleanAge = sanitizeAgeDisplay(item.age);
     if (cleanAge) item.age = cleanAge;
-    const gate = saved ? { state: "allowed", minAge: 0, text: "" } : getAgeGateInfo(item);
+    const detMeta = getDetailReqButtonState(item);
+    const gate = detMeta.gate;
 
     const badges = [];
     if (item._isTrending) badges.push(`<span class="mr-badge b-trending">🔥 Trending</span>`);
@@ -3697,8 +3844,8 @@
     const existingTrailerSlot = body.querySelector("[data-mr-trailer-slot]");
     const keepTrailerNode = (state.activeDetailState.trailerOpen && existingTrailerSlot && existingTrailerSlot.firstElementChild) ? existingTrailerSlot.firstElementChild : null;
 
-    const reqBtnCls = saved ? "disapprove" : (gate.state === "locked" ? "locked" : (gate.state === "force" ? "force" : "primary"));
-    const reqBtnText = saved ? "Remove Request" : (gate.state === "locked" ? `🔒 Locked (${gate.minAge}+)` : (gate.state === "force" ? "⚡ Force Request Now" : "+ Request Now"));
+    const reqBtnCls = detMeta.cls;
+    const reqBtnText = detMeta.text;
     const ageGateBanner = (!saved && gate.state !== "allowed")
       ? `<div class="mr-age-gate-box${gate.state === "force" ? " is-close" : ""}"><div class="mr-age-gate-title">${gate.state === "force" ? `Almost Eligible (${gate.minAge}+) · Force Request Available` : `Age Restricted (${gate.minAge}+)`}</div><div class="mr-age-gate-cd" data-mr-age-cd>${esc(gate.text)}</div></div>`
       : "";
@@ -3969,13 +4116,7 @@
           const ex = getUserReqForUid(epUid);
           if (ex) {
             await deleteMovieRequest(ex);
-            const gAfter = getAgeGateInfo(item);
-            rb.classList.remove("saved", "force", "locked");
-            if (gAfter.state === "locked") { rb.classList.add("locked"); rb.textContent = "🔒"; }
-            else if (gAfter.state === "force") { rb.classList.add("force"); rb.textContent = "Force"; }
-            else rb.textContent = "+ Req";
-          }
-          else {
+          } else {
             const epItem = {
               uid: epUid, title: rb.dataset.epName, parentShow: item.title,
               year: rb.dataset.epAir ? parseInt(rb.dataset.epAir.slice(0, 4), 10) : item.year,
@@ -3986,9 +4127,12 @@
               ratingSource: rb.dataset.epRate ? (rb.dataset.epRsrc || "IMDb") : item.ratingSource,
               age: cleanAge || item.age, runtime: rb.dataset.epRt || ""
             };
-            const ok = await submitMovieRequest(epItem, "");
-            if (ok) { rb.classList.remove("force", "locked"); rb.classList.add("saved"); rb.textContent = "Req'd"; }
+            await submitMovieRequest(epItem, "");
           }
+          const emAfter = resolveActionBtnMeta(epUid, item, { savedTxt: "Req'd", forceTxt: "Force", readyTxt: "↻ Req", defaultTxt: "+ Req" });
+          rb.classList.remove("saved", "force", "locked", "cooldown");
+          if (emAfter.cls) rb.classList.add(emAfter.cls);
+          rb.textContent = emAfter.icon;
           return;
         }
         const card = e.target.closest("[data-mr-ep-card]");
