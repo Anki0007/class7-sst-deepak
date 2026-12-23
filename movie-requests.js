@@ -477,7 +477,6 @@
   const seasonImdbCache = new Map();
   const wikiCastPhotoCache = new Map();
   const wikiInfoboxCache = new Map();
-  const posterHueCache = new Map();
   const trendingRankMap = new Map();
   let trendingFeed = { india: [], world: [], indiaSource: "", indiaFailed: false, loaded: false, loading: false };
 
@@ -522,7 +521,7 @@
   const tokenize = (s) => normStr(s).split(" ").filter(Boolean);
   const stripSeasonSuffix = (t) => String(t || "").replace(/\s*[,:\-–—(]\s*(?:the\s+)?(?:complete\s+|full\s+)?(?:season|series|vol(?:ume)?\.?|part|book|chapter)\s*(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|first|second|third|fourth|fifth).*$/i, "").replace(/\s*\((?:uncensored|extended|original|uk|us|hindi|english|subbed|dubbed|\d{4})\)\s*$/i, "").trim();
   const isValidImgUrl = (u) => { if (!u || typeof u !== "string") return false; const s = u.trim(); return s.length > 8 && s !== "N/A" && !s.startsWith("data:") && !/nopicture|placeholder|no_image/i.test(s); };
-  const cleanImgUrl = (raw) => { if (!isValidImgUrl(raw)) return null; let u = raw.trim(); if (u.startsWith("//")) u = "https:" + u; else if (/^http:\/\//i.test(u)) u = u.replace(/^http:\/\//i, "https://"); return u; };
+  const cleanImgUrl = (raw) => { if (!isValidImgUrl(raw)) return null; let u = raw.trim(); if (u.startsWith("//")) u = "https:" + u; else if (/^http:\/\/(?!(?:127\.0\.0\.1|localhost)(?:[:/]|$))/i.test(u)) u = u.replace(/^http:\/\//i, "https://"); return u; };
 
   function buildImageCandidates(itemOrUrl, targetWidth = 240, imdbId = null) {
     const urls = [];
@@ -3353,19 +3352,6 @@
     window.syncMovieReqBadges?.();
     return sh;
   }
-  function fallbackShowHue(item) {
-    const g = Array.isArray(item?.genres) ? item.genres.join(" ").toLowerCase() : "";
-    if (/myth|fantasy|epic|magic|adventure/.test(g)) return { h: 28, s: 66 };
-    if (/horror|thriller|slasher|vampire/.test(g)) return { h: 356, s: 62 };
-    if (/sci-?fi|cyber|space|future/.test(g)) return { h: 196, s: 68 };
-    if (/romance|love|musical/.test(g)) return { h: 332, s: 58 };
-    if (/comedy|sitcom|family|animation/.test(g)) return { h: 162, s: 58 };
-    if (/crime|mystery|noir|action|war/.test(g)) return { h: 218, s: 62 };
-    const s = String(item?.title || "Show");
-    let hash = 0;
-    for (let i = 0; i < s.length; i++) hash = (hash * 31 + s.charCodeAt(i)) % 360;
-    return { h: hash, s: 58 };
-  }
   function rgbToHsl(r, g, b) {
     r /= 255; g /= 255; b /= 255;
     const max = Math.max(r, g, b), min = Math.min(r, g, b);
@@ -3380,124 +3366,340 @@
     }
     return { h, s: s * 100, l: l * 100 };
   }
-  function setSheetThemeVars(sh, h1, s1 = 64, h2 = null, s2 = null) {
-    if (!sh) return;
-    const hue1 = Math.round(((h1 % 360) + 360) % 360);
-    const sat1 = Math.max(48, Math.min(82, Math.round(s1)));
-    const hue2 = h2 != null ? Math.round(((h2 % 360) + 360) % 360) : ((hue1 + 28) % 360);
-    const sat2 = s2 != null ? Math.max(48, Math.min(84, Math.round(s2))) : sat1;
-    sh.style.setProperty("--mr-show-h", String(hue1));
-    sh.style.setProperty("--mr-show-s", `${sat1}%`);
-    sh.style.setProperty("--mr-show-h2", String(hue2));
-    sh.style.setProperty("--mr-show-s2", `${sat2}%`);
-    sh.classList.add("has-show-theme");
+  function hslToRgb(h, s, l) {
+    h = ((h % 360) + 360) % 360;
+    s = Math.max(0, Math.min(100, s)) / 100;
+    l = Math.max(0, Math.min(100, l)) / 100;
+    const c = (1 - Math.abs(2 * l - 1)) * s;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = l - c / 2;
+    let r = 0, g = 0, b = 0;
+    if (h < 60) { r = c; g = x; }
+    else if (h < 120) { r = x; g = c; }
+    else if (h < 180) { g = c; b = x; }
+    else if (h < 240) { g = x; b = c; }
+    else if (h < 300) { r = x; b = c; }
+    else { r = c; b = x; }
+    return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
   }
+  function relLuminance(r, g, b) {
+    const f = (c) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  }
+  function pickZoneColor(cvData, w, h, x0f, x1f, y0f, y1f) {
+    const x0 = Math.max(0, Math.floor(x0f * w)), x1 = Math.min(w - 1, Math.ceil(x1f * w) - 1);
+    const y0 = Math.max(0, Math.floor(y0f * h)), y1 = Math.min(h - 1, Math.ceil(y1f * h) - 1);
+    const bins = new Float32Array(36);
+    const hueXSum = new Float32Array(36);
+    const hueYSum = new Float32Array(36);
+    const satBins = new Float32Array(36);
+    const lumBins = new Float32Array(36);
+    let totalW = 0, allR = 0, allG = 0, allB = 0, allCnt = 0;
+
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const idx = (y * w + x) * 4;
+        if (cvData[idx + 3] < 120) continue;
+        const r = cvData[idx], g = cvData[idx + 1], b = cvData[idx + 2];
+        allR += r; allG += g; allB += b; allCnt++;
+        const hsl = rgbToHsl(r, g, b);
+        if (hsl.l < 4 || hsl.l > 96 || hsl.s < 14) continue;
+        const bin = Math.floor((((hsl.h % 360) + 360) % 360) / 10) % 36;
+        // Favor saturated atmospheric colors while keeping deep dark cosmic blues/reds weighted accurately
+        const lumFactor = hsl.l < 18 ? 0.55 + (hsl.l / 40) : (1.12 - Math.abs(hsl.l - 48) / 56);
+        const weight = Math.pow(hsl.s / 100, 1.5) * Math.max(0.25, lumFactor);
+        const rad = (hsl.h * Math.PI) / 180;
+        bins[bin] += weight;
+        hueXSum[bin] += Math.cos(rad) * weight;
+        hueYSum[bin] += Math.sin(rad) * weight;
+        satBins[bin] += hsl.s * weight;
+        lumBins[bin] += hsl.l * weight;
+        totalW += weight;
+      }
+    }
+    if (!allCnt) return null;
+    if (totalW <= 0.12) {
+      const avg = rgbToHsl(allR / allCnt, allG / allCnt, allB / allCnt);
+      return { h: Math.round(avg.h), s: Math.min(20, Math.round(avg.s)), l: Math.round(avg.l), mono: true };
+    }
+    let bestBin = 0, bestScore = -1;
+    for (let b = 0; b < 36; b++) {
+      const sScore = bins[b] + 0.42 * (bins[(b + 35) % 36] + bins[(b + 1) % 36]);
+      if (sScore > bestScore) { bestScore = sScore; bestBin = b; }
+    }
+    // Aggregate weighted hue/sat/lum over the winning peak +/- 20 deg to avoid muddy zone averages
+    let cx = 0, cy = 0, wSum = 0, sSum = 0, lSum = 0;
+    for (let off = -2; off <= 2; off++) {
+      const b = (bestBin + off + 36) % 36;
+      const k = off === 0 ? 1 : (Math.abs(off) === 1 ? 0.72 : 0.35);
+      cx += hueXSum[b] * k;
+      cy += hueYSum[b] * k;
+      sSum += satBins[b] * k;
+      lSum += lumBins[b] * k;
+      wSum += bins[b] * k;
+    }
+    const peakHue = wSum > 0 ? (((Math.atan2(cy, cx) * 180) / Math.PI) + 360) % 360 : bestBin * 10 + 5;
+    return {
+      h: Math.round(peakHue),
+      s: Math.round(Math.max(18, Math.min(95, wSum > 0 ? sSum / wSum : 58))),
+      l: Math.round(wSum > 0 ? lSum / wSum : 40),
+      mono: false,
+      w: totalW
+    };
+  }
+  function extractPosterSpatialPalette(cvData, w, h) {
+    const tl = pickZoneColor(cvData, w, h, 0.00, 0.42, 0.00, 0.50);
+    const tr = pickZoneColor(cvData, w, h, 0.58, 1.00, 0.00, 0.50);
+    const left = pickZoneColor(cvData, w, h, 0.00, 0.40, 0.14, 0.80);
+    const right = pickZoneColor(cvData, w, h, 0.60, 1.00, 0.14, 0.80);
+    const center = pickZoneColor(cvData, w, h, 0.28, 0.72, 0.20, 0.76);
+    const bl = pickZoneColor(cvData, w, h, 0.00, 0.48, 0.58, 1.00);
+    const br = pickZoneColor(cvData, w, h, 0.52, 1.00, 0.58, 1.00);
+    const top = pickZoneColor(cvData, w, h, 0.05, 0.95, 0.00, 0.32);
+    const bottom = pickZoneColor(cvData, w, h, 0.05, 0.95, 0.64, 1.00);
+    const full = pickZoneColor(cvData, w, h, 0.00, 1.00, 0.00, 1.00);
+    if (!full) return null;
+    const norm = (z) => z || full;
+    return {
+      tl: norm(tl || left),
+      tr: norm(tr || right),
+      left: norm(left || tl),
+      center: norm(center),
+      right: norm(right || tr),
+      bl: norm(bl || bottom),
+      br: norm(br || bottom),
+      top: norm(top),
+      bottom: norm(bottom),
+      full
+    };
+  }
+  const ZONE_THEME_PROPS = [
+    "--mr-show-h", "--mr-show-s", "--mr-show-h2", "--mr-show-s2",
+    "--mr-dk-tl", "--mr-dk-tr", "--mr-dk-c", "--mr-dk-bl", "--mr-dk-br",
+    "--mr-dk-top-base", "--mr-dk-mid-base", "--mr-dk-bot-base",
+    "--mr-dk-bar-l", "--mr-dk-bar-m", "--mr-dk-bar-r", "--mr-dk-bar-bd",
+    "--mr-dk-surf-l", "--mr-dk-surf-m", "--mr-dk-surf-r",
+    "--mr-dk-bot-l", "--mr-dk-bot-r", "--mr-dk-bot-bd",
+    "--mr-dk-acc-l", "--mr-dk-acc-c", "--mr-dk-acc-r", "--mr-dk-acc-text",
+    "--mr-dk-cta-grad", "--mr-dk-cta-ink", "--mr-dk-cta-bd",
+    "--mr-dy-tl", "--mr-dy-tr", "--mr-dy-c", "--mr-dy-bl", "--mr-dy-br",
+    "--mr-dy-top-base", "--mr-dy-mid-base", "--mr-dy-bot-base",
+    "--mr-dy-bar-l", "--mr-dy-bar-m", "--mr-dy-bar-r", "--mr-dy-bar-bd",
+    "--mr-dy-surf-l", "--mr-dy-surf-m", "--mr-dy-surf-r",
+    "--mr-dy-bot-l", "--mr-dy-bot-r", "--mr-dy-bot-bd",
+    "--mr-dy-acc-l", "--mr-dy-acc-c", "--mr-dy-acc-r", "--mr-dy-acc-text",
+    "--mr-dy-cta-grad", "--mr-dy-cta-ink", "--mr-dy-cta-bd"
+  ];
   function clearShowThemeColor(sh) {
     if (!sh) return;
     sh.classList.remove("has-show-theme");
-    sh.style.removeProperty("--mr-show-h");
-    sh.style.removeProperty("--mr-show-s");
-    sh.style.removeProperty("--mr-show-h2");
-    sh.style.removeProperty("--mr-show-s2");
+    for (const p of ZONE_THEME_PROPS) sh.style.removeProperty(p);
   }
-  function extractPosterHistogram(cvData) {
-    const bins = new Float32Array(36);
-    const satBins = new Float32Array(36);
-    let totalW = 0;
-    for (let i = 0; i < cvData.length; i += 4) {
-      if (cvData[i + 3] < 120) continue;
-      const { h, s, l } = rgbToHsl(cvData[i], cvData[i + 1], cvData[i + 2]);
-      if (l < 14 || l > 88 || s < 20) continue;
-      const bin = Math.floor((((h % 360) + 360) % 360) / 10) % 36;
-      const w = Math.pow(s / 100, 1.35) * (1 - Math.abs(l - 50) / 52);
-      bins[bin] += w;
-      satBins[bin] += s * w;
-      totalW += w;
-    }
-    if (totalW <= 0.15) return null;
-    let bestBin = 0, bestScore = -1;
-    for (let b = 0; b < 36; b++) {
-      const smooth = bins[b] + 0.35 * (bins[(b + 35) % 36] + bins[(b + 1) % 36]);
-      if (smooth > bestScore) { bestScore = smooth; bestBin = b; }
-    }
-    let secondBin = -1, secondScore = 0;
-    for (let b = 0; b < 36; b++) {
-      const dist = Math.min(Math.abs(b - bestBin), 36 - Math.abs(b - bestBin)) * 10;
-      if (dist < 40) continue;
-      const smooth = bins[b] + 0.35 * (bins[(b + 35) % 36] + bins[(b + 1) % 36]);
-      if (smooth > secondScore) { secondScore = smooth; secondBin = b; }
-    }
-    const avgSat = (b) => bins[b] > 0 ? satBins[b] / bins[b] : 64;
-    const hasSecond = secondBin >= 0 && secondScore >= bestScore * 0.22;
-    return {
-      h1: bestBin * 10 + 5,
-      s1: Math.max(52, Math.min(82, avgSat(bestBin))),
-      h2: hasSecond ? secondBin * 10 + 5 : null,
-      s2: hasSecond ? Math.max(52, Math.min(84, avgSat(secondBin))) : null
+  function setSheetSpatialTheme(sh, pal) {
+    if (!sh || !pal) return;
+    const isMono = z => Boolean(z?.mono);
+    const dkSat = (z, mul = 0.86, min = 42, max = 78) => isMono(z) ? Math.min(18, z.s) : Math.round(Math.max(min, Math.min(max, z.s * mul)));
+    const dySat = (z, mul = 0.72, min = 30, max = 66) => isMono(z) ? Math.min(14, z.s) : Math.round(Math.max(min, Math.min(max, z.s * mul)));
+
+    // Keep dark glow spots deep & rich so foreground #fff / #f1f5f9 passes AAA readability even over warm hues
+    const dkGlowLum = (z, target = 21) => {
+      if (isMono(z)) return 16;
+      const warmPenalty = (z.h >= 36 && z.h <= 165) ? 4 : 0;
+      return Math.max(13, Math.min(24, target - warmPenalty));
     };
+    const hslaStr = (h, s, l, a = 1) => a >= 0.999 ? `hsl(${h}, ${s}%, ${l}%)` : `hsla(${h}, ${s}%, ${l}%, ${a.toFixed(2)})`;
+    const rgbaHsl = (h, s, l, a) => {
+      const [r, g, b] = hslToRgb(h, s, l);
+      return `rgba(${r}, ${g}, ${b}, ${a.toFixed(2)})`;
+    };
+    // Build crisp vivid CTA stop capped to ensure >= 4.5:1 contrast with white (or dark ink if mono silver)
+    const vividCtaStop = (z, baseL = 42) => {
+      const h = z.h, s = isMono(z) ? 14 : Math.max(66, Math.min(88, z.s));
+      let l = baseL;
+      while (l > 24 && relLuminance(...hslToRgb(h, s, l)) > 0.20) l -= 3;
+      return `hsl(${h}, ${s}%, ${l}%)`;
+    };
+    const vividAccentTextDk = (z) => {
+      const h = z.h, s = isMono(z) ? 16 : Math.max(72, Math.min(92, z.s));
+      let l = 76;
+      while (l < 86 && relLuminance(...hslToRgb(h, s, l)) < 0.42) l += 2;
+      return `hsl(${h}, ${s}%, ${l}%)`;
+    };
+    const vividAccentTextDy = (z) => {
+      const h = z.h, s = isMono(z) ? 18 : Math.max(72, Math.min(90, z.s));
+      let l = 33;
+      while (l > 20 && relLuminance(...hslToRgb(h, s, l)) > 0.14) l -= 2;
+      return `hsl(${h}, ${s}%, ${l}%)`;
+    };
+
+    const { tl, tr, left, center, right, bl, br, top, bottom } = pal;
+
+    // Night spatial palette tokens
+    const vars = {
+      "--mr-show-h": String(left.h),
+      "--mr-show-s": `${dkSat(left, 0.85, 42, 82)}%`,
+      "--mr-show-h2": String(right.h),
+      "--mr-show-s2": `${dkSat(right, 0.88, 44, 84)}%`,
+      "--mr-dk-tl": rgbaHsl(tl.h, dkSat(tl, 0.92, 48, 84), dkGlowLum(tl, 23), 0.62),
+      "--mr-dk-tr": rgbaHsl(tr.h, dkSat(tr, 0.92, 48, 84), dkGlowLum(tr, 23), 0.60),
+      "--mr-dk-c": rgbaHsl(center.h, dkSat(center, 0.88, 42, 78), dkGlowLum(center, 19), 0.56),
+      "--mr-dk-bl": rgbaHsl(bl.h, dkSat(bl, 0.88, 44, 80), dkGlowLum(bl, 20), 0.58),
+      "--mr-dk-br": rgbaHsl(br.h, dkSat(br, 0.88, 44, 80), dkGlowLum(br, 20), 0.56),
+      "--mr-dk-top-base": hslaStr(top.h, dkSat(top, 0.62, 24, 52), 7),
+      "--mr-dk-mid-base": hslaStr(center.h, dkSat(center, 0.58, 22, 48), 6),
+      "--mr-dk-bot-base": hslaStr(bottom.h, dkSat(bottom, 0.60, 24, 52), 7),
+      "--mr-dk-bar-l": rgbaHsl(tl.h, dkSat(tl, 0.72, 28, 62), 14, 0.84),
+      "--mr-dk-bar-m": rgbaHsl(top.h, dkSat(top, 0.64, 24, 56), 12, 0.84),
+      "--mr-dk-bar-r": rgbaHsl(tr.h, dkSat(tr, 0.72, 28, 62), 14, 0.84),
+      "--mr-dk-bar-bd": rgbaHsl(center.h, dkSat(center, 0.80, 36, 74), 56, 0.42),
+      "--mr-dk-surf-l": rgbaHsl(left.h, dkSat(left, 0.62, 26, 54), 11, 0.78),
+      "--mr-dk-surf-m": rgbaHsl(center.h, dkSat(center, 0.58, 24, 50), 10, 0.78),
+      "--mr-dk-surf-r": rgbaHsl(right.h, dkSat(right, 0.62, 26, 54), 11, 0.78),
+      "--mr-dk-bot-l": rgbaHsl(bl.h, dkSat(bl, 0.62, 26, 54), 11, 0.80),
+      "--mr-dk-bot-r": rgbaHsl(br.h, dkSat(br, 0.62, 26, 54), 11, 0.80),
+      "--mr-dk-bot-bd": rgbaHsl(bottom.h, dkSat(bottom, 0.68, 32, 68), 54, 0.30),
+      "--mr-dk-acc-l": hslaStr(left.h, isMono(left) ? 18 : 78, 56),
+      "--mr-dk-acc-c": hslaStr(center.h, isMono(center) ? 18 : 80, 56),
+      "--mr-dk-acc-r": hslaStr(right.h, isMono(right) ? 18 : 80, 54),
+      "--mr-dk-acc-text": vividAccentTextDk(center),
+      "--mr-dk-cta-grad": `linear-gradient(135deg, ${vividCtaStop(left, 44)} 0%, ${vividCtaStop(center, 41)} 52%, ${vividCtaStop(right, 40)} 100%)`,
+      "--mr-dk-cta-ink": "#ffffff",
+      "--mr-dk-cta-bd": rgbaHsl(center.h, isMono(center) ? 24 : 86, 74, 0.52),
+
+      // Day mode spatial pastel gradient (keeps each zone hue distinct while text remains #071020 AAA crisp)
+      "--mr-dy-tl": rgbaHsl(tl.h, dySat(tl, 0.82, 34, 72), 84, 0.72),
+      "--mr-dy-tr": rgbaHsl(tr.h, dySat(tr, 0.82, 34, 72), 84, 0.70),
+      "--mr-dy-c": rgbaHsl(center.h, dySat(center, 0.74, 28, 64), 88, 0.68),
+      "--mr-dy-bl": rgbaHsl(bl.h, dySat(bl, 0.78, 32, 68), 85, 0.70),
+      "--mr-dy-br": rgbaHsl(br.h, dySat(br, 0.78, 32, 68), 85, 0.68),
+      "--mr-dy-top-base": hslaStr(top.h, dySat(top, 0.52, 22, 48), 93),
+      "--mr-dy-mid-base": hslaStr(center.h, dySat(center, 0.48, 20, 44), 94),
+      "--mr-dy-bot-base": hslaStr(bottom.h, dySat(bottom, 0.52, 22, 48), 93),
+      "--mr-dy-bar-l": rgbaHsl(tl.h, dySat(tl, 0.56, 22, 48), 96, 0.92),
+      "--mr-dy-bar-m": "rgba(255, 255, 255, 0.94)",
+      "--mr-dy-bar-r": rgbaHsl(tr.h, dySat(tr, 0.56, 22, 48), 96, 0.92),
+      "--mr-dy-bar-bd": hslaStr(center.h, dySat(center, 0.64, 30, 58), 54),
+      "--mr-dy-surf-l": rgbaHsl(left.h, dySat(left, 0.48, 20, 44), 97, 0.90),
+      "--mr-dy-surf-m": "rgba(255, 255, 255, 0.92)",
+      "--mr-dy-surf-r": rgbaHsl(right.h, dySat(right, 0.48, 20, 44), 97, 0.90),
+      "--mr-dy-bot-l": rgbaHsl(bl.h, dySat(bl, 0.46, 20, 42), 97, 0.90),
+      "--mr-dy-bot-r": rgbaHsl(br.h, dySat(br, 0.46, 20, 42), 97, 0.90),
+      "--mr-dy-bot-bd": rgbaHsl(bottom.h, dySat(bottom, 0.52, 26, 52), 62, 0.55),
+      "--mr-dy-acc-l": hslaStr(left.h, isMono(left) ? 20 : 78, 38),
+      "--mr-dy-acc-c": hslaStr(center.h, isMono(center) ? 20 : 78, 36),
+      "--mr-dy-acc-r": hslaStr(right.h, isMono(right) ? 20 : 78, 36),
+      "--mr-dy-acc-text": vividAccentTextDy(center),
+      "--mr-dy-cta-grad": `linear-gradient(135deg, ${vividCtaStop(left, 38)} 0%, ${vividCtaStop(center, 35)} 52%, ${vividCtaStop(right, 34)} 100%)`,
+      "--mr-dy-cta-ink": "#ffffff",
+      "--mr-dy-cta-bd": hslaStr(center.h, isMono(center) ? 24 : 80, 26)
+    };
+    for (const [k, v] of Object.entries(vars)) sh.style.setProperty(k, v);
+    sh.classList.add("has-show-theme");
   }
-  function applyShowThemeColor(item, sh) {
-    if (!sh || !item) return;
-    const fb = fallbackShowHue(item);
-    const cacheKey = item.imdbId || cleanImgUrl(item.poster) || normStr(item.title);
-    if (posterHueCache.has(cacheKey)) {
-      const c = posterHueCache.get(cacheKey);
-      if (c) setSheetThemeVars(sh, c.h1, c.s1, c.h2, c.s2);
-      else setSheetThemeVars(sh, fb.h, fb.s);
-      return;
-    }
-    setSheetThemeVars(sh, fb.h, fb.s);
-
-    // Build CORS-safe probe list (Metahub sends ACAO: * whereas Amazon media URLs block CORS!)
+  function toTinySampleUrl(rawUrl) {
+    if (typeof rawUrl === "string" && /^data:image\/(?:png|jpeg|jpg|webp);base64,/i.test(rawUrl.trim())) return rawUrl.trim();
+    const u = cleanImgUrl(rawUrl);
+    if (!u) return "";
+    if (/media-amazon\.com\/images\/M\//i.test(u)) return u.replace(/\._V1_.*?\.(jpg|jpeg|png|webp)$/i, "._V1_QL65_UX128_.$1");
+    if (/images\.metahub\.space\/poster\/(?:medium|large)\//i.test(u)) return u.replace(/\/poster\/(?:medium|large)\//i, "/poster/small/");
+    if (/image\.tmdb\.org\/t\/p\/(?:w\d+|original)\//i.test(u)) return u.replace(/\/t\/p\/(?:w\d+|original)\//i, "/t/p/w185/");
+    return u;
+  }
+  function buildPosterThemeProbes(item) {
     const probes = [];
-    const addProbe = (u) => { const c = cleanImgUrl(u); if (c && !probes.includes(c)) probes.push(c); };
-    if (item.imdbId && /^tt\d{6,10}$/i.test(item.imdbId)) {
-      addProbe(`https://images.metahub.space/poster/small/${item.imdbId}/img`);
-    }
-    const posterRaw = cleanImgUrl(item.poster || "");
-    if (posterRaw && !/media-amazon\.com/i.test(posterRaw)) addProbe(posterRaw);
-    if (Array.isArray(item.posterPool)) item.posterPool.forEach(u => { if (!/media-amazon\.com/i.test(u)) addProbe(u); });
-    if (posterRaw) {
-      addProbe(/media-amazon\.com\/images\/M\//i.test(posterRaw) ? posterRaw.replace(/\._V1_.*?\.(jpg|jpeg|png|webp)$/i, "._V1_QL60_UX64_.$1") : posterRaw);
-    }
-    if (!probes.length) return;
-
-    const targetUid = item.uid;
-    let idx = 0;
-    const tryNext = () => {
-      if (idx >= probes.length || !state.activeDetailItem || state.activeDetailItem.uid !== targetUid) return;
-      const srcUrl = probes[idx++];
+    const seen = new Set();
+    const isDirectCorsUrl = (u) => {
+      if (u.startsWith("data:") || u.startsWith("blob:")) return true;
+      try {
+        const parsed = new URL(u, location.href);
+        if (parsed.origin === location.origin) return true;
+        return /^(?:image\.tmdb\.org|upload\.wikimedia\.org|is\d+-ssl\.mzstatic\.com)$/i.test(parsed.hostname);
+      } catch { return false; }
+    };
+    const isKnownBlockedCors = (u) => /(?:images\.metahub\.space|media-amazon\.com|static\.tvmaze\.com)/i.test(u);
+    const workerBase = getWorkerBase();
+    const canUseWorkerProxy = (() => {
+      try {
+        if (!/^https?:/i.test(location.protocol)) return false;
+        const wo = new URL(workerBase).origin;
+        // Live Cloudflare Worker allows production ALLOWED_ORIGIN (or same-origin dev)
+        return location.origin === wo || /anki0007\.github\.io$/i.test(location.hostname);
+      } catch { return false; }
+    })();
+    const pushUrl = (raw) => {
+      const tiny = toTinySampleUrl(raw);
+      if (!tiny) return;
+      if (isDirectCorsUrl(tiny)) {
+        if (!seen.has(tiny)) { seen.add(tiny); probes.push(tiny); }
+        return;
+      }
+      if (canUseWorkerProxy) {
+        const proxied = `${workerBase}?action=proxy_img&url=${encodeURIComponent(tiny)}`;
+        if (!seen.has(proxied)) { seen.add(proxied); probes.push(proxied); }
+      }
+      // On non-production localhost harnesses (e.g. test servers with ACAO:*), only try non-blocked URLs directly
+      if (!canUseWorkerProxy || !isKnownBlockedCors(tiny)) {
+        if (!seen.has(tiny)) { seen.add(tiny); probes.push(tiny); }
+      }
+    };
+    // Exact order rendered by .mr-hero-poster so extracted theme always matches visible poster
+    if (Array.isArray(item.posterPool)) item.posterPool.forEach(pushUrl);
+    if (item.poster) pushUrl(item.poster);
+    if (item.imdbId && /^tt\d{6,10}$/i.test(item.imdbId)) pushUrl(`https://images.metahub.space/poster/small/${item.imdbId}/img`);
+    return probes;
+  }
+  function loadAndSamplePosterUrl(srcUrl, signal) {
+    return new Promise((resolve) => {
+      if (signal?.aborted) { resolve(null); return; }
+      let done = false;
+      const finish = (val) => { if (!done) { done = true; resolve(val); } };
       try {
         const im = new Image();
         im.crossOrigin = "anonymous";
         im.referrerPolicy = "no-referrer";
+        const onAbort = () => finish(null);
+        signal?.addEventListener("abort", onAbort, { once: true });
         im.onload = () => {
-          if (!state.activeDetailItem || state.activeDetailItem.uid !== targetUid) return;
+          signal?.removeEventListener("abort", onAbort);
           try {
+            const cw = 18, ch = 27;
             const cv = document.createElement("canvas");
-            cv.width = 24; cv.height = 24;
+            cv.width = cw; cv.height = ch;
             const ctx = cv.getContext("2d", { willReadFrequently: true });
-            if (!ctx) return;
-            ctx.drawImage(im, 0, 0, 24, 24);
-            const palette = extractPosterHistogram(ctx.getImageData(0, 0, 24, 24).data);
-            if (palette) {
-              posterHueCache.set(cacheKey, palette);
-              if (posterHueCache.size > 40) posterHueCache.delete(posterHueCache.keys().next().value);
-              setSheetThemeVars(sh, palette.h1, palette.s1, palette.h2, palette.s2);
-            } else {
-              tryNext();
-            }
+            if (!ctx) { finish(null); return; }
+            ctx.drawImage(im, 0, 0, cw, ch);
+            const pal = extractPosterSpatialPalette(ctx.getImageData(0, 0, cw, ch).data, cw, ch);
+            finish(pal || null);
           } catch {
-            tryNext();
+            finish(null);
           }
         };
-        im.onerror = tryNext;
+        im.onerror = () => { signal?.removeEventListener("abort", onAbort); finish(null); };
         im.src = srcUrl;
       } catch {
-        tryNext();
+        finish(null);
       }
+    });
+  }
+  async function extractShowSpatialTheme(item, signal, maxWaitMs = 1200) {
+    if (!item || signal?.aborted) return null;
+    const probes = buildPosterThemeProbes(item);
+    if (!probes.length) return null;
+    const triedUrls = new Set();
+    const runProbes = async () => {
+      for (const u of probes) {
+        if (signal?.aborted) return null;
+        triedUrls.add(u);
+        const pal = await loadAndSamplePosterUrl(u, signal);
+        if (pal) {
+          pal._sampledUrl = u;
+          pal._triedUrls = triedUrls;
+          return pal;
+        }
+      }
+      return null;
     };
-    tryNext();
+    return await withCap(runProbes(), maxWaitMs).catch(() => null);
   }
 
   let ageRetryTimer = 0;
@@ -3721,19 +3923,42 @@
     body.scrollTop = 0;
 
     state.activeDetailItem = { ...item };
+    delete state.activeDetailItem._spatialPalette;
     state.activeDetailState = { season: item.matchedSeasonNum || item.seasonNum || null, epFilter: "", epSort: "asc", plotExpanded: false, trailerOpen: false, trailerIds: [], trailerIdx: 0 };
-    applyShowThemeColor(item, sh);
+    clearShowThemeColor(sh);
     sh.classList.remove("hidden");
     window.SceneActivity?.refresh?.();
 
+    const targetUid = item.uid;
+    let themePromise = extractShowSpatialTheme(state.activeDetailItem, signal, 1500);
     const hasFull = !forceFresh && item._detailLoaded && item.castDetailed?.some(c => c.photo);
+    const loadingMarkup = `<div class="mr-cinema-hero"><div class="mr-cinema-row"><div class="mr-hero-poster">${renderPosterInner([...(item.posterPool || []), item.poster].filter(Boolean), item.title, item.year || "", 360, item.imdbId, item)}</div><div class="mr-load-panel" style="flex:1;min-width:0;padding-bottom:12px;"><div class="mr-load-row"><span class="mr-spin"></span><span>Loading show...</span></div><div class="mr-skel w85"></div><div class="mr-skel w70"></div><div class="mr-skel w50"></div></div></div></div><div class="mr-det-body-pad"><div class="mr-center-box"><div class="mr-center-desc">Cast photos, age limit, IMDb rating &amp; episodes load ho rahe hain...</div></div></div>`;
+
     if (!hasFull) {
-      body.innerHTML = `<div class="mr-cinema-hero"><div class="mr-cinema-bg-tint" aria-hidden="true"></div><div class="mr-cinema-row"><div class="mr-hero-poster">${renderPosterInner([...(item.posterPool || []), item.poster].filter(Boolean), item.title, item.year || "", 360, item.imdbId, item)}</div><div class="mr-load-panel" style="flex:1;min-width:0;padding-bottom:12px;"><div class="mr-load-row"><span class="mr-spin"></span><span>Loading show...</span></div><div class="mr-skel w85"></div><div class="mr-skel w70"></div><div class="mr-skel w50"></div></div></div></div><div class="mr-det-body-pad"><div class="mr-center-box"><div class="mr-center-desc">Cast photos, age limit, IMDb rating &amp; episodes load ho rahe hain...</div></div></div>`;
-      const targetUid = item.uid;
+      body.innerHTML = loadingMarkup;
       await enrichDetailFull(state.activeDetailItem, signal, state.activeDetailState.season);
       if (signal.aborted || !state.activeDetailItem || state.activeDetailItem.uid !== targetUid) return;
       const orig = state.currentResults.find(x => x.uid === targetUid);
       if (orig) { Object.assign(orig, state.activeDetailItem); revealCardBodyInPlace(orig); }
+    } else {
+      body.innerHTML = loadingMarkup;
+    }
+
+    let palette = await themePromise;
+    if (signal.aborted || !state.activeDetailItem || state.activeDetailItem.uid !== targetUid) return;
+    // If metadata enrichment discovered a better primary poster than what was sampled initially, re-sample that exact poster quickly
+    const finalTopProbe = buildPosterThemeProbes(state.activeDetailItem)[0] || "";
+    if (!hasFull && finalTopProbe && palette && !palette._triedUrls?.has(finalTopProbe)) {
+      const upgraded = await extractShowSpatialTheme(state.activeDetailItem, signal, 850);
+      if (signal.aborted || !state.activeDetailItem || state.activeDetailItem.uid !== targetUid) return;
+      if (upgraded) palette = upgraded;
+    } else if (!palette && !hasFull) {
+      palette = await extractShowSpatialTheme(state.activeDetailItem, signal, 850);
+      if (signal.aborted || !state.activeDetailItem || state.activeDetailItem.uid !== targetUid) return;
+    }
+    if (palette) {
+      state.activeDetailItem._spatialPalette = palette;
+      setSheetSpatialTheme(sh, palette);
     }
     const needBgAgeRetry = !sanitizeAgeDisplay(state.activeDetailItem.age) && navigator.onLine;
     state.activeDetailItem._ageRetrying = needBgAgeRetry;
@@ -3879,7 +4104,7 @@
     const longPlot = (item.plot || "").length > 260;
     const plotText = (longPlot && !state.activeDetailState.plotExpanded) ? item.plot.slice(0, 260) + "..." : item.plot;
     const adultInfo = getAdultBlurState(item);
-    applyShowThemeColor(item, document.getElementById("movie-detail-sheet"));
+    if (item._spatialPalette) setSheetSpatialTheme(document.getElementById("movie-detail-sheet"), item._spatialPalette);
     const heroSlides = collectHeroSlides(item);
     const heroBgHtml = heroSlides.length
       ? `<img class="mr-cinema-bg-img${adultInfo.blur ? " mr-adult-blur" : ""}" data-mr-hero-bg-img src="${esc(heroSlides[0])}" alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" style="opacity:0;" />`

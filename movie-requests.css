@@ -1491,62 +1491,212 @@ html.day-theme-active #movie-detail-sheet {
   box-sizing: border-box;
 }
 
-/* ---------- Adaptive Poster-Driven Multi-Hue Theme (Auto-syncs Night / Day / High-Contrast modes) ---------- */
+/* ---------- Adaptive Spatial Poster-Region Gradient Theme (Night + Day + High-Contrast, Zero Blur Overhead) ---------- */
 #movie-detail-sheet.has-show-theme {
   --mr-show-h: 224;
   --mr-show-s: 62%;
   --mr-show-h2: 260;
   --mr-show-s2: 64%;
-  --mr-bg: hsl(var(--mr-show-h), 36%, 6%);
-  --mr-surface: hsl(var(--mr-show-h), 28%, 11%);
-  --mr-surface-2: hsl(var(--mr-show-h), 25%, 15%);
-  --mr-surface-3: hsl(var(--mr-show-h), 24%, 19%);
-  --mr-border: hsla(var(--mr-show-h2), 55%, 68%, 0.30);
-  --mr-border-hi: hsl(var(--mr-show-h2), 82%, 68%);
+  --mr-tl: var(--mr-dk-tl, rgba(30, 58, 138, 0.55));
+  --mr-tr: var(--mr-dk-tr, rgba(124, 58, 237, 0.52));
+  --mr-c: var(--mr-dk-c, rgba(59, 130, 246, 0.44));
+  --mr-bl: var(--mr-dk-bl, rgba(30, 41, 59, 0.55));
+  --mr-br: var(--mr-dk-br, rgba(88, 28, 135, 0.52));
+  --mr-top-base: var(--mr-dk-top-base, #070a14);
+  --mr-mid-base: var(--mr-dk-mid-base, #060912);
+  --mr-bot-base: var(--mr-dk-bot-base, #070a14);
+  --mr-bar-l: var(--mr-dk-bar-l, rgba(16, 24, 46, 0.84));
+  --mr-bar-m: var(--mr-dk-bar-m, rgba(14, 20, 38, 0.84));
+  --mr-bar-r: var(--mr-dk-bar-r, rgba(28, 20, 44, 0.84));
+  --mr-bar-bd: var(--mr-dk-bar-bd, hsla(var(--mr-show-h2), 62%, 64%, 0.34));
+  --mr-surf-l: var(--mr-dk-surf-l, rgba(15, 23, 42, 0.78));
+  --mr-surf-m: var(--mr-dk-surf-m, rgba(15, 20, 36, 0.78));
+  --mr-surf-r: var(--mr-dk-surf-r, rgba(24, 18, 40, 0.78));
+  --mr-bot-l: var(--mr-dk-bot-l, rgba(15, 23, 42, 0.80));
+  --mr-bot-r: var(--mr-dk-bot-r, rgba(24, 18, 40, 0.80));
+  --mr-bot-bd: var(--mr-dk-bot-bd, hsla(var(--mr-show-h2), 55%, 64%, 0.28));
+  --mr-acc-l: var(--mr-dk-acc-l, hsl(var(--mr-show-h), 82%, 64%));
+  --mr-acc-c: var(--mr-dk-acc-c, hsl(var(--mr-show-h), 82%, 60%));
+  --mr-acc-r: var(--mr-dk-acc-r, hsl(var(--mr-show-h2), 84%, 60%));
+  --mr-acc-text: var(--mr-dk-acc-text, hsl(var(--mr-show-h2), 88%, 76%));
+  --mr-cta-grad: var(--mr-dk-cta-grad, linear-gradient(135deg, hsl(var(--mr-show-h), 76%, 44%) 0%, hsl(var(--mr-show-h2), 78%, 40%) 100%));
+  --mr-cta-ink: var(--mr-dk-cta-ink, #ffffff);
+  --mr-cta-bd: var(--mr-dk-cta-bd, hsla(var(--mr-show-h2), 88%, 76%, 0.55));
+  --mr-bg: var(--mr-mid-base);
+  --mr-surface: var(--mr-surf-m);
+  --mr-surface-2: hsla(var(--mr-show-h), 26%, 15%, 0.82);
+  --mr-surface-3: hsla(var(--mr-show-h2), 24%, 19%, 0.84);
+  --mr-border: var(--mr-bar-bd);
+  --mr-border-hi: var(--mr-acc-text);
   --mr-text: #ffffff;
-  --mr-text-2: #e2e8f0;
-  --mr-muted: #c2cedf;
-  --mr-cyan: hsl(var(--mr-show-h2), 88%, 76%);
+  --mr-text-2: #f1f5f9;
+  --mr-muted: #cfd9e8;
+  --mr-cyan: var(--mr-acc-text);
   --mr-cyan-bg: hsla(var(--mr-show-h2), 78%, 52%, 0.22);
-  background: var(--mr-bg);
+  background:
+    radial-gradient(ellipse 86% 42% at 6% 10%, var(--mr-tl) 0%, transparent 70%),
+    radial-gradient(ellipse 86% 42% at 94% 12%, var(--mr-tr) 0%, transparent 70%),
+    radial-gradient(ellipse 78% 46% at 50% 45%, var(--mr-c) 0%, transparent 72%),
+    radial-gradient(ellipse 84% 46% at 12% 89%, var(--mr-bl) 0%, transparent 72%),
+    radial-gradient(ellipse 84% 46% at 88% 89%, var(--mr-br) 0%, transparent 72%),
+    linear-gradient(180deg, var(--mr-top-base) 0%, var(--mr-mid-base) 48%, var(--mr-bot-base) 100%);
 }
 html.day-theme-active #movie-detail-sheet.has-show-theme {
-  --mr-bg: hsl(var(--mr-show-h), 40%, 94%);
+  --mr-tl: var(--mr-dy-tl, rgba(191, 219, 254, 0.72));
+  --mr-tr: var(--mr-dy-tr, rgba(221, 214, 254, 0.70));
+  --mr-c: var(--mr-dy-c, rgba(224, 231, 255, 0.68));
+  --mr-bl: var(--mr-dy-bl, rgba(203, 213, 225, 0.70));
+  --mr-br: var(--mr-dy-br, rgba(221, 214, 254, 0.68));
+  --mr-top-base: var(--mr-dy-top-base, #eef2ff);
+  --mr-mid-base: var(--mr-dy-mid-base, #f1f5f9);
+  --mr-bot-base: var(--mr-dy-bot-base, #edf2f9);
+  --mr-bar-l: var(--mr-dy-bar-l, rgba(255, 255, 255, 0.92));
+  --mr-bar-m: var(--mr-dy-bar-m, rgba(255, 255, 255, 0.94));
+  --mr-bar-r: var(--mr-dy-bar-r, rgba(255, 255, 255, 0.92));
+  --mr-bar-bd: var(--mr-dy-bar-bd, hsl(var(--mr-show-h2), 45%, 56%));
+  --mr-surf-l: var(--mr-dy-surf-l, rgba(255, 255, 255, 0.90));
+  --mr-surf-m: var(--mr-dy-surf-m, rgba(255, 255, 255, 0.92));
+  --mr-surf-r: var(--mr-dy-surf-r, rgba(255, 255, 255, 0.90));
+  --mr-bot-l: var(--mr-dy-bot-l, rgba(255, 255, 255, 0.90));
+  --mr-bot-r: var(--mr-dy-bot-r, rgba(255, 255, 255, 0.90));
+  --mr-bot-bd: var(--mr-dy-bot-bd, hsla(var(--mr-show-h2), 38%, 62%, 0.55));
+  --mr-acc-l: var(--mr-dy-acc-l, hsl(var(--mr-show-h), 78%, 38%));
+  --mr-acc-c: var(--mr-dy-acc-c, hsl(var(--mr-show-h), 78%, 36%));
+  --mr-acc-r: var(--mr-dy-acc-r, hsl(var(--mr-show-h2), 80%, 34%));
+  --mr-acc-text: var(--mr-dy-acc-text, hsl(var(--mr-show-h2), 78%, 32%));
+  --mr-cta-grad: var(--mr-dy-cta-grad, linear-gradient(135deg, hsl(var(--mr-show-h), 78%, 38%) 0%, hsl(var(--mr-show-h2), 80%, 34%) 100%));
+  --mr-cta-ink: var(--mr-dy-cta-ink, #ffffff);
+  --mr-cta-bd: var(--mr-dy-cta-bd, hsl(var(--mr-show-h2), 80%, 28%));
+  --mr-bg: var(--mr-mid-base);
   --mr-surface: #ffffff;
-  --mr-surface-2: hsl(var(--mr-show-h), 35%, 90%);
-  --mr-surface-3: hsl(var(--mr-show-h2), 34%, 87%);
-  --mr-border: hsl(var(--mr-show-h), 32%, 64%);
-  --mr-border-hi: hsl(var(--mr-show-h2), 74%, 36%);
+  --mr-surface-2: rgba(255, 255, 255, 0.88);
+  --mr-surface-3: hsla(var(--mr-show-h2), 34%, 92%, 0.92);
+  --mr-border: var(--mr-bar-bd);
+  --mr-border-hi: var(--mr-acc-text);
   --mr-text: #071020;
-  --mr-text-2: #162338;
-  --mr-muted: #334155;
-  --mr-cyan: hsl(var(--mr-show-h2), 78%, 32%);
+  --mr-text-2: #0f1c30;
+  --mr-muted: #29384d;
+  --mr-cyan: var(--mr-acc-text);
   --mr-cyan-bg: hsla(var(--mr-show-h2), 74%, 45%, 0.14);
-  background: var(--mr-bg) !important;
+  background:
+    radial-gradient(ellipse 86% 42% at 6% 10%, var(--mr-tl) 0%, transparent 70%),
+    radial-gradient(ellipse 86% 42% at 94% 12%, var(--mr-tr) 0%, transparent 70%),
+    radial-gradient(ellipse 78% 46% at 50% 45%, var(--mr-c) 0%, transparent 72%),
+    radial-gradient(ellipse 84% 46% at 12% 89%, var(--mr-bl) 0%, transparent 72%),
+    radial-gradient(ellipse 84% 46% at 88% 89%, var(--mr-br) 0%, transparent 72%),
+    linear-gradient(180deg, var(--mr-top-base) 0%, var(--mr-mid-base) 48%, var(--mr-bot-base) 100%) !important;
 }
 #movie-detail-sheet.has-show-theme .mr-overlay-pill {
-  background: var(--mr-surface);
-  border-color: var(--mr-border);
+  background: linear-gradient(90deg, var(--mr-bar-l) 0%, var(--mr-bar-m) 50%, var(--mr-bar-r) 100%);
+  border-color: var(--mr-bar-bd);
 }
 html.day-theme-active #movie-detail-sheet.has-show-theme .mr-overlay-pill {
-  background: #ffffff !important;
-  border-color: var(--mr-border-hi) !important;
+  background: linear-gradient(90deg, var(--mr-bar-l) 0%, var(--mr-bar-m) 50%, var(--mr-bar-r) 100%) !important;
+  border-color: var(--mr-bar-bd) !important;
 }
 #movie-detail-sheet.has-show-theme .mr-pill-search-wrap {
-  border-color: var(--mr-border-hi);
+  background: linear-gradient(90deg, var(--mr-bar-l) 0%, var(--mr-bar-r) 100%);
+  border-color: var(--mr-bar-bd);
+}
+#movie-detail-sheet.has-show-theme .mr-pill-ico {
+  color: var(--mr-acc-text);
+}
+#movie-detail-sheet.has-show-theme .mr-pill-go {
+  background: var(--mr-cta-grad);
+  border-color: var(--mr-cta-bd);
+  color: var(--mr-cta-ink);
+}
+#movie-detail-sheet.has-show-theme .mr-circle-btn.is-violet {
+  background: var(--mr-cyan-bg);
+  border-color: var(--mr-bar-bd);
+  color: var(--mr-acc-text);
+}
+#movie-detail-sheet.has-show-theme .mr-cinema-hero {
+  background: transparent;
+  border-bottom-color: var(--mr-bar-bd);
+}
+#movie-detail-sheet.has-show-theme .mr-cinema-bg-scrim {
+  background: linear-gradient(
+    180deg,
+    rgba(6, 9, 18, 0.56) 0%,
+    rgba(6, 9, 18, 0.28) 62%,
+    transparent 100%
+  );
+}
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-bg-scrim {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.68) 0%,
+    rgba(255, 255, 255, 0.36) 62%,
+    transparent 100%
+  );
+}
+#movie-detail-sheet.has-show-theme .mr-cinema-bg-tint {
+  background:
+    radial-gradient(ellipse 72% 75% at 10% 35%, var(--mr-tl) 0%, transparent 65%),
+    radial-gradient(ellipse 72% 75% at 90% 35%, var(--mr-tr) 0%, transparent 65%),
+    radial-gradient(ellipse 68% 68% at 50% 60%, var(--mr-c) 0%, transparent 68%);
+}
+#movie-detail-sheet.has-show-theme .mr-score-ribbon {
+  background: linear-gradient(90deg, var(--mr-surf-l) 0%, var(--mr-surf-m) 50%, var(--mr-surf-r) 100%);
+  border-color: var(--mr-bar-bd);
+}
+#movie-detail-sheet.has-show-theme .mr-genre-pill {
+  background: linear-gradient(135deg, var(--mr-surf-l) 0%, var(--mr-surf-r) 100%);
+  border-color: var(--mr-bar-bd);
+}
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-genre-pill {
+  background: linear-gradient(135deg, var(--mr-surf-l) 0%, var(--mr-surf-r) 100%);
+  border-color: var(--mr-bar-bd);
+  color: #071020;
+}
+#movie-detail-sheet.has-show-theme .mr-hero-poster {
+  border-color: var(--mr-cta-bd);
+}
+#movie-detail-sheet.has-show-theme .mr-cta-icon {
+  background: linear-gradient(135deg, var(--mr-surf-l) 0%, var(--mr-surf-r) 100%);
+  border-color: var(--mr-bar-bd);
 }
 #movie-detail-sheet.has-show-theme .mr-ed-title::before {
-  background: linear-gradient(180deg, hsl(var(--mr-show-h), 82%, 64%) 0%, hsl(var(--mr-show-h2), 84%, 60%) 100%);
+  background: linear-gradient(180deg, var(--mr-acc-l) 0%, var(--mr-acc-c) 50%, var(--mr-acc-r) 100%);
+}
+#movie-detail-sheet.has-show-theme .mr-info-text,
+#movie-detail-sheet.has-show-theme .mr-ed-title {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-info-text,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-ed-title {
+  text-shadow: none;
+}
+#movie-detail-sheet.has-show-theme .mr-cast-card,
+#movie-detail-sheet.has-show-theme .mr-crew-chip,
+#movie-detail-sheet.has-show-theme .mr-ep-card,
+#movie-detail-sheet.has-show-theme .mr-ep-filter,
+#movie-detail-sheet.has-show-theme .mr-ep-sort,
+#movie-detail-sheet.has-show-theme .mr-season-tab {
+  background: linear-gradient(135deg, var(--mr-bot-l) 0%, var(--mr-bot-r) 100%);
+  border-color: var(--mr-bot-bd);
+}
+#movie-detail-sheet.has-show-theme .mr-season-tab.active {
+  background: var(--mr-cta-grad);
+  border-color: var(--mr-cta-bd);
+  color: var(--mr-cta-ink);
+}
+#movie-detail-sheet.has-show-theme .mr-ep-card.highlight {
+  border-color: var(--mr-acc-text);
+}
+#movie-detail-sheet.has-show-theme .mr-ep-card.upcoming {
+  border-color: var(--mr-gold-bd);
 }
 #movie-detail-sheet.has-show-theme .mr-cta-req.primary {
-  background: linear-gradient(135deg, hsl(var(--mr-show-h), 76%, 44%) 0%, hsl(var(--mr-show-h2), 78%, 40%) 100%);
-  border-color: hsla(var(--mr-show-h2), 88%, 76%, 0.55);
-  color: #ffffff;
+  background: var(--mr-cta-grad);
+  border-color: var(--mr-cta-bd);
+  color: var(--mr-cta-ink);
 }
 html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cta-req.primary {
-  background: linear-gradient(135deg, hsl(var(--mr-show-h), 78%, 38%) 0%, hsl(var(--mr-show-h2), 80%, 34%) 100%);
-  border-color: hsl(var(--mr-show-h2), 80%, 28%);
-  color: #ffffff;
+  background: var(--mr-cta-grad);
+  border-color: var(--mr-cta-bd);
+  color: var(--mr-cta-ink);
 }
 
 /* Detail Header Live Suggestions Dropdown */
