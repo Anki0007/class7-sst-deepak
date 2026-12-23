@@ -1186,6 +1186,13 @@
     .hbw-notice-btn.is-empty { opacity:.55; border-color:rgba(148,163,184,.45); background:rgba(71,85,105,.18); color:#cbd5e1; }
     .hbw-notice-btn.is-empty::after { content:'×'; position:absolute; color:#f87171; font-size:21px; line-height:1; font-weight:950; }
     .hbw-notice-btn.is-empty .hbw-notice-count { display:none; }
+    .hbw-movie-btn { flex:0 0 auto; position:relative; display:inline-grid; place-items:center; width:26px; height:23px; margin-bottom:2px; border-radius:7px; padding:0; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; z-index:2; transition:transform .12s ease; }
+    .hbw-movie-btn:active { transform:scale(.92); }
+    .hbw-movie-btn svg { width:14px; height:14px; pointer-events:none; }
+    .hbw-movie-btn--search { border:1px solid rgba(167,139,250,.65); background:rgba(109,40,217,.26); color:#ddd6fe; }
+    .hbw-movie-btn--list { border:1px solid rgba(251,191,36,.65); background:rgba(180,83,9,.24); color:#fde68a; }
+    .hbw-movie-btn .hbw-req-count { position:absolute; top:-5px; right:-5px; display:grid; place-items:center; min-width:15px; height:15px; padding:0 3px; border:1.5px solid #080d16; border-radius:999px; background:#dc2626; color:#ffffff; font-size:8.5px; font-weight:950; line-height:1; font-variant-numeric:tabular-nums; pointer-events:none; }
+    .hbw-movie-btn .hbw-req-count[hidden] { display:none !important; }
     .hbw-live-toast { position:fixed; left:50%; bottom:calc(126px + env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:9400; display:inline-flex; align-items:center; gap:7px; max-width:min(92vw,340px); padding:7px 10px; border-radius:999px; border:1.5px solid rgba(56,189,248,.65); background:#0f172a; color:#f8fafc; font-size:11px; font-weight:900; line-height:1.2; cursor:pointer; touch-action:manipulation; }
     body:not(.app-screen-home) .hbw-live-toast { bottom:calc(64px + env(safe-area-inset-bottom)); }
     .hbw-live-toast-dot { width:7px; height:7px; border-radius:999px; background:#22d3ee; flex:none; }
@@ -1235,6 +1242,9 @@
     html.day-theme-active .hbw-notice-btn .hbw-notice-count { border-color:#ffffff !important; }
     html.day-theme-active .hbw-notice-btn.is-empty { opacity:.68; border-color:#94a3b8 !important; background:#e2e8f0 !important; color:#64748b !important; }
     html.day-theme-active .hbw-notice-btn.is-empty::after { color:#b91c1c !important; }
+    html.day-theme-active .hbw-movie-btn--search { border-color:#6d28d9 !important; background:#ede9fe !important; color:#5b21b6 !important; }
+    html.day-theme-active .hbw-movie-btn--list { border-color:#b45309 !important; background:#fef3c7 !important; color:#92400e !important; }
+    html.day-theme-active .hbw-movie-btn .hbw-req-count { border-color:#ffffff !important; }
     html.day-theme-active .hbw-card { border:1.5px solid #64748b !important; background:linear-gradient(180deg,#ffffff 0%,#e7eff9 100%) !important; color:#0b1628 !important;  }
     html.day-theme-active .hbw-thermal-top,
     html.day-theme-active .hbw-thermal-bottom { border-color:#0284c7 !important; background:#f8fbff !important; }
@@ -1247,7 +1257,7 @@
     html.day-theme-active .hbw-flip-text { color:#075985 !important; }
     html.day-theme-active .hbw-aqi-badge { background:var(--aqi-day-bg,#e0f2fe) !important; border-color:var(--aqi-day-bd,#0284c7) !important; color:var(--aqi-day-fg,#0c4a6e) !important; }
     html.day-theme-active .hbw-feel-badge { border-color:#0284c7 !important; background:#e0f2fe !important; color:#075985 !important; }
-    @media (max-width:345px) { .hbw-acct-tab, .hbw-clock-tab { padding:3px 6px; font-size:9.2px; } .hbw-notice-btn { width:24px; height:21px; } .hbw-notice-btn svg { width:13px; height:13px; } .hbw-card { padding:4px 6px; } .hbw-thermal-top { padding:2.5px; gap:3px; } .hbw-thermal-bottom { padding:1.5px 2.5px 2.5px; } .hbw-city-btn { padding:2px 6px; } .hbw-temp-focus, .hbw-feels-chip { padding:1.5px 5px; } .hbw-aqi-badge, .hbw-feel-badge { padding:1.5px 5px; } }
+    @media (max-width:345px) { .hbw-left-group { gap:4px; } .hbw-acct-tab, .hbw-clock-tab { padding:3px 6px; font-size:9.2px; } .hbw-notice-btn, .hbw-movie-btn { width:24px; height:21px; } .hbw-notice-btn svg, .hbw-movie-btn svg { width:13px; height:13px; } .hbw-card { padding:4px 6px; } .hbw-thermal-top { padding:2.5px; gap:3px; } .hbw-thermal-bottom { padding:1.5px 2.5px 2.5px; } .hbw-city-btn { padding:2px 6px; } .hbw-temp-focus, .hbw-feels-chip { padding:1.5px 5px; } .hbw-aqi-badge, .hbw-feel-badge { padding:1.5px 5px; } }
     body.app-screen-home #right-pane { display:none !important; }
     body.app-screen-home #summary-view, body.app-screen-delays #summary-view, body.app-screen-calendar #summary-view { display:none !important; }
     body.app-screen-home #calendar-view, body.app-screen-delays #calendar-view, body.app-screen-summary #calendar-view { display:none !important; }
@@ -1868,7 +1878,20 @@
     [id^="hw-card-"], [id^="og-card-"] { content-visibility:auto; contain-intrinsic-size:auto 240px; }
     html.day-theme-active #subject-overview-popup > div:first-child > div:first-child { background:#ffffff !important; border:1.5px solid #7b92ae !important;  }
     html.day-theme-active #subject-overview-popup h3 { color:#0b1628 !important;  }
+    #subject-overview-popup .subj-pill-title { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    #subject-overview-popup .subj-movie-btn { position:relative; width:32px; height:32px; border-radius:9999px; display:inline-flex; align-items:center; justify-content:center; padding:0; cursor:pointer; flex-shrink:0; touch-action:manipulation; -webkit-tap-highlight-color:transparent; transition:transform .12s ease; }
+    #subject-overview-popup .subj-movie-btn:active { transform:scale(.90); }
+    #subject-overview-popup .subj-movie-btn svg { width:15px; height:15px; pointer-events:none; }
+    #subject-overview-popup .subj-movie-btn--search { background:rgba(139,92,246,.16); border:1px solid rgba(167,139,250,.48); color:#ddd6fe; }
+    #subject-overview-popup .subj-movie-btn--list { background:rgba(245,158,11,.15); border:1px solid rgba(251,191,36,.46); color:#fde68a; }
+    #subject-overview-popup .subj-req-count { position:absolute; top:-4px; right:-4px; display:grid; place-items:center; min-width:15px; height:15px; padding:0 3px; border:1.5px solid #12121a; border-radius:999px; background:#dc2626; color:#ffffff; font-size:8.5px; font-weight:950; line-height:1; font-variant-numeric:tabular-nums; pointer-events:none; }
+    #subject-overview-popup .subj-req-count[hidden] { display:none !important; }
+    @media (max-width:360px) { #subject-overview-popup .subj-pill-title { font-size:15px !important; letter-spacing:.08em !important; } #subject-overview-popup .subj-movie-btn { width:30px; height:30px; } #subject-overview-popup .subj-movie-btn svg { width:14px; height:14px; } }
     html.day-theme-active #subject-overview-popup [data-history-open] { background:#e7eff8 !important; border:1.5px solid #7b92ae !important; color:#0f172a !important; }
+    html.day-theme-active #subject-overview-popup .subj-movie-btn--search { background:#ede9fe !important; border:1.5px solid #7c3aed !important; color:#5b21b6 !important; }
+    html.day-theme-active #subject-overview-popup .subj-movie-btn--list { background:#fef3c7 !important; border:1.5px solid #d97706 !important; color:#92400e !important; }
+    html.day-theme-active #subject-overview-popup .subj-req-count { border-color:#ffffff !important; }
+    .movie-action-toast { z-index:2147483000 !important; pointer-events:auto !important; cursor:pointer; }
     html.day-theme-active #subject-overview-popup button[onclick="closePopup()"] { background:#fee2e2 !important; border:1.5px solid #ef4444 !important; color:#b91c1c !important; }
     html.day-theme-active #subject-overview-popup .og-logs-sticky-header { background:linear-gradient(180deg,#ffffff 0%,#edf3fa 100%) !important; border-bottom:1.5px solid #7b92ae !important;  }
     html.day-theme-active #subject-overview-popup .og-logs-filter-box { background-color:#e7eff8 !important; border:1.5px solid #7b92ae !important;  }
@@ -10365,9 +10388,13 @@ window.recoverInterruptedNotesSession = function() {
                 };
 
                 window.closePopup = function() {
-                    window._pendingHomeworkTarget = null;
                     let p = document.getElementById('subject-overview-popup');
                     if (!p) return;
+                    if (p.classList.contains('is-movie-search-open')) {
+                        window.closeMovieSearchMode?.();
+                        return;
+                    }
+                    window._pendingHomeworkTarget = null;
                     p.querySelectorAll('.hw-flash-bar').forEach(bar => window.clearFlashBar?.(bar));
                     p.classList.remove('opacity-100');
                     p.style.pointerEvents = 'none';
@@ -10387,16 +10414,23 @@ window.recoverInterruptedNotesSession = function() {
                         
                         <!-- 1. Ultra-Compact Floating Header -->
                         <div class="subject-popup-pill flex justify-between items-center mb-3 bg-[#12121a]/90 border border-gray-700/50 p-1.5 pl-3.5 rounded-full">
-                            <div class="flex items-center gap-2.5 cursor-pointer select-none" onclick="window.handleAdminTap('${subjectName}')">
-                                <div class="relative flex h-2 w-2">
+                            <div class="subj-pill-left flex items-center gap-2.5 cursor-pointer select-none min-w-0 flex-1 pr-2" onclick="window.handleAdminTap('${subjectName}')">
+                                <div class="relative flex h-2 w-2 shrink-0">
                                   <span class="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75" style="background-color: ${theme.solid};"></span>
                                   <span class="relative inline-flex rounded-full h-2 w-2" style="background-color: ${theme.solid};"></span>
                                 </div>
-                                <div class="flex items-center gap-1.5">
-                                    <h3 class="m-0 p-0 text-[17px] font-black tracking-widest uppercase text-white leading-none">${subjectName}</h3>
+                                <div class="flex items-center gap-1.5 min-w-0">
+                                    <h3 class="subj-pill-title m-0 p-0 text-[17px] font-black tracking-widest uppercase text-white leading-none">${subjectName}</h3>
                                 </div>
                             </div>
                             <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button" data-movie-search-btn aria-label="Search movie or show request" title="Movie / Show Search" class="subj-movie-btn subj-movie-btn--search">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.2"/><polygon points="9.2,7.9 13.4,10.5 9.2,13.1" fill="currentColor" stroke="none"/><path d="m20 20-4.8-4.8"/></svg>
+                                </button>
+                                <button type="button" data-movie-requests-btn aria-label="Movie request list" title="Request List" class="subj-movie-btn subj-movie-btn--list">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 6.5h9.5M9.5 12h9.5M9.5 17.5h9.5"/><circle cx="5.2" cy="6.5" r="1.25" fill="currentColor" stroke="none"/><circle cx="5.2" cy="12" r="1.25" fill="currentColor" stroke="none"/><circle cx="5.2" cy="17.5" r="1.25" fill="currentColor" stroke="none"/></svg>
+                                    <span class="subj-req-count" data-movie-req-count hidden>0</span>
+                                </button>
                                 <button type="button" data-history-open="${encodeURIComponent(subjectName)}" aria-label="Open activity history" title="Activity history" class="w-8 h-8 rounded-full bg-white/5 border border-gray-700/50 text-gray-300  flex items-center justify-center active:scale-90 transition-all  ">
                                     <i class="fa-solid fa-clock-rotate-left text-[12px]"></i>
                                 </button>
@@ -10429,6 +10463,7 @@ window.recoverInterruptedNotesSession = function() {
                 </div>`;
                 
                 document.body.insertAdjacentHTML('beforeend', popHtml);
+                window.syncMovieReqBadges?.();
                 let popEl = document.getElementById('subject-overview-popup');
                 if (popEl) popEl.dataset.jumpAccent = theme.solid;
                 const bentoThemeSwitch = window.createThemeSwitchMirror?.('night-mode-checkbox-bento-' + safeID);
@@ -14961,6 +14996,16 @@ function renderMonths(year) {
                             window.openHomeNotificationsFromBell?.();
                             return;
                         }
+                        if (event.target.closest?.('[data-movie-search-btn]')) {
+                            event.stopPropagation();
+                            window.openMovieSearch?.('home');
+                            return;
+                        }
+                        if (event.target.closest?.('[data-movie-requests-btn]')) {
+                            event.stopPropagation();
+                            window.openMovieRequests?.();
+                            return;
+                        }
                         const logoutBtn = event.target.closest?.('[data-dock-logout]');
                         if (logoutBtn) {
                             event.stopPropagation();
@@ -14979,8 +15024,10 @@ function renderMonths(year) {
                     ? `<div class="hbw-acct-tab${isAdminAcc ? ' is-admin' : ''}"><i class="fa-solid ${isAdminAcc ? 'fa-user-shield' : 'fa-user'}" aria-hidden="true"></i><span class="hbw-acct-name" data-rtl-marquee><span data-rtl-track><span data-rtl-item>${escapeDockText(acctName)}</span></span></span><button type="button" class="hbw-logout-btn${isAdminAcc ? ' is-admin' : ''}" data-dock-logout aria-label="Logout ${escapeDockText(acctName)}" title="Logout (${escapeDockText(acctName)})"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i></button></div>`
                     : '';
                 const bellBtnHtml = `<button type="button" class="hbw-notice-btn" data-home-notice-bell aria-label="Homework updates" title="Homework updates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span class="hbw-notice-count" hidden>0</span></button>`;
+                const movieSearchBtnHtml = `<button type="button" class="hbw-movie-btn hbw-movie-btn--search" data-movie-search-btn aria-label="Search movie or show request" title="Movie / Show Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.2"/><polygon points="9.2,7.9 13.4,10.5 9.2,13.1" fill="currentColor" stroke="none"/><path d="m20 20-4.8-4.8"/></svg></button>`;
+                const movieReqBtnHtml = `<button type="button" class="hbw-movie-btn hbw-movie-btn--list" data-movie-requests-btn aria-label="Movie request list" title="Request List"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 6.5h9.5M9.5 12h9.5M9.5 17.5h9.5"/><circle cx="5.2" cy="6.5" r="1.25" fill="currentColor" stroke="none"/><circle cx="5.2" cy="12" r="1.25" fill="currentColor" stroke="none"/><circle cx="5.2" cy="17.5" r="1.25" fill="currentColor" stroke="none"/></svg><span class="hbw-req-count" data-movie-req-count hidden>0</span></button>`;
                 const clockTabHtml = `<div class="hbw-clock-tab"><span class="hbw-time" data-home-clock-time>${timeText}</span><span class="hbw-date" data-home-clock-date>${dateText}</span></div>`;
-                const tabsRowHtml = `<div class="hbw-tabs-row"><div class="hbw-left-group">${acctTabHtml}${bellBtnHtml}</div>${clockTabHtml}</div>`;
+                const tabsRowHtml = `<div class="hbw-tabs-row"><div class="hbw-left-group">${acctTabHtml}${bellBtnHtml}${movieSearchBtnHtml}${movieReqBtnHtml}</div>${clockTabHtml}</div>`;
                 const hasState = Boolean(loc.state && loc.state.toLowerCase() !== loc.name.toLowerCase());
                 const hasCountry = Boolean(loc.country && loc.country.toLowerCase() !== loc.name.toLowerCase() && (!hasState || loc.country.toLowerCase() !== loc.state.toLowerCase()));
                 const cityChipHtml = `<button type="button" class="hbw-city-btn" data-open-location-picker aria-label="Change city (${escapeDockText(loc.name)})"><span data-loc-pin>📍&nbsp;</span><span data-loc-city>${escapeDockText(loc.name)}</span>${hasState ? `<span data-loc-state style="display:none">,&nbsp;${escapeDockText(loc.state)}</span>` : ''}${hasCountry ? `<span data-loc-country style="display:none">,&nbsp;${escapeDockText(loc.country)}</span>` : ''}<span data-loc-caret>&nbsp;▾</span></button>`;
@@ -15009,6 +15056,7 @@ function renderMonths(year) {
 
                 dock.innerHTML = `${tabsRowHtml}<div class="hbw-card${acctTabHtml ? '' : ' no-left-tab'}"><div class="hbw-row-top">${cityChipHtml}<div class="hbw-thermal-top">${tempRightHtml}</div></div><div class="hbw-row-weather">${aqiBadgeHtml}${flipBoxHtml}<div class="hbw-thermal-bottom">${feelBadgeHtml}</div></div></div>`;
                 window.syncHomeNoticeBellButton?.();
+                window.syncMovieReqBadges?.();
                 if (isHomeDockVisible()) {
                     ensureLiveClockTicker();
                     requestAnimationFrame(() => {
@@ -16175,6 +16223,113 @@ function renderMonths(year) {
         };
         if (window.SharedJumpTop) mountPageJumpTop();
         else document.addEventListener('DOMContentLoaded', mountPageJumpTop, { once: true });
+    })();
+    </script>
+    <script>
+    (() => {
+        const MOVIE_REQ_STORAGE_KEY = 'cinespace_saved_requests_v3';
+        const MOVIE_REQ_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+        const ASSET_VER = '20261223-v3';
+        let portalLoadPromise = null;
+        let toastTimer = 0;
+
+        const getSavedMovieReqCount = () => {
+            try {
+                const parsed = JSON.parse(localStorage.getItem(MOVIE_REQ_STORAGE_KEY) || '[]');
+                if (!Array.isArray(parsed)) return 0;
+                const now = Date.now();
+                return parsed.filter(r => r && Number(r.createdAt || r.savedAt || 0) > 0 && now - Number(r.createdAt || r.savedAt || 0) < MOVIE_REQ_TTL_MS).length;
+            } catch (_) {
+                return 0;
+            }
+        };
+
+        const syncMovieReqBadges = () => {
+            const count = getSavedMovieReqCount();
+            const label = count > 99 ? '99+' : String(count);
+            document.querySelectorAll('[data-movie-req-count]').forEach(el => {
+                el.textContent = label;
+                el.hidden = count <= 0;
+            });
+        };
+
+        const showMovieActionToast = (text) => {
+            let toast = document.getElementById('movie-action-toast');
+            if (!toast) {
+                toast = document.createElement('div');
+                toast.id = 'movie-action-toast';
+                toast.className = 'hbw-live-toast movie-action-toast';
+                toast.setAttribute('role', 'status');
+                toast.setAttribute('aria-live', 'polite');
+                toast.addEventListener('click', () => toast.remove());
+                document.body.appendChild(toast);
+            }
+            toast.innerHTML = `<span class="hbw-live-toast-dot" aria-hidden="true"></span><span class="hbw-live-toast-txt"></span>`;
+            const txtEl = toast.querySelector('.hbw-live-toast-txt');
+            if (txtEl) txtEl.textContent = text;
+            clearTimeout(toastTimer);
+            toastTimer = window.setTimeout(() => toast.remove(), 2600);
+        };
+
+        const ensureMoviePortalLoaded = () => {
+            if (window.MoviePortal?.__ready) return Promise.resolve(window.MoviePortal);
+            if (portalLoadPromise) return portalLoadPromise;
+            showMovieActionToast('Loading movie search...');
+            portalLoadPromise = new Promise((resolve, reject) => {
+                if (!document.getElementById('movie-requests-css')) {
+                    const link = document.createElement('link');
+                    link.id = 'movie-requests-css';
+                    link.rel = 'stylesheet';
+                    link.href = './movie-requests.css?v=' + ASSET_VER;
+                    document.head.appendChild(link);
+                }
+                const script = document.createElement('script');
+                script.src = './movie-requests.js?v=' + ASSET_VER;
+                script.async = true;
+                script.onload = () => {
+                    document.getElementById('movie-action-toast')?.remove();
+                    if (window.MoviePortal?.__ready) resolve(window.MoviePortal);
+                    else { portalLoadPromise = null; reject(new Error('Movie module unavailable')); }
+                };
+                script.onerror = () => {
+                    portalLoadPromise = null;
+                    reject(new Error('Could not load movie-requests.js'));
+                };
+                document.head.appendChild(script);
+            });
+            return portalLoadPromise;
+        };
+
+        window.syncMovieReqBadges = syncMovieReqBadges;
+        window.openMovieSearch = (ctx) => {
+            const mode = ctx === 'subject' || ctx === 'home'
+                ? ctx
+                : (document.getElementById('subject-overview-popup') ? 'subject' : 'home');
+            ensureMoviePortalLoaded()
+                .then(portal => portal.openSearch(mode))
+                .catch(() => showMovieActionToast('Movie search load nahi hua. Connection check karein.'));
+        };
+        window.openMovieRequests = () => {
+            ensureMoviePortalLoaded()
+                .then(portal => portal.openRequests())
+                .catch(() => showMovieActionToast('Request list load nahi hui. Connection check karein.'));
+        };
+
+        document.addEventListener('click', (event) => {
+            if (event.target.closest?.('#home-bottom-weather-bar')) return;
+            const sBtn = event.target.closest?.('[data-movie-search-btn]');
+            if (sBtn) {
+                window.openMovieSearch(sBtn.closest('#subject-overview-popup') ? 'subject' : 'home');
+                return;
+            }
+            if (event.target.closest?.('[data-movie-requests-btn]')) {
+                window.openMovieRequests();
+            }
+        });
+        window.addEventListener('storage', (event) => {
+            if (!event.key || event.key === MOVIE_REQ_STORAGE_KEY) syncMovieReqBadges();
+        });
+        syncMovieReqBadges();
     })();
     </script>
 </body>

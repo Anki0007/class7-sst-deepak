@@ -1,6 +1,102 @@
 const JSON_HEADERS = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
 const ACTIVITY_TTL_SECONDS = 48 * 60 * 60;
 const NOTES_SESSION_STALE_MS = 2 * 60 * 1000;
+const MOVIE_REQ_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const MOVIE_REQ_MAX_GLOBAL = 500;
+const MOVIE_REQ_MAX_PER_USER = 30;
+const MOVIE_REQ_STATUSES = new Set(["pending", "approved", "disapproved"]);
+
+function cleanMovieReqText(value, maxLen = 200) {
+  return String(value ?? "").normalize("NFKC").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim().slice(0, maxLen);
+}
+function cleanMovieReqUrl(value) {
+  const raw = String(value ?? "").trim();
+  if (!raw || raw.length > 1000) return "";
+  try {
+    const u = new URL(raw);
+    return u.protocol === "https:" ? u.href : "";
+  } catch {
+    return "";
+  }
+}
+function sanitizeMovieRequestPayload(raw, requester, isAdminUser) {
+  if (!raw || typeof raw !== "object") return null;
+  const title = cleanMovieReqText(raw.title, 180);
+  const uid = cleanMovieReqText(raw.uid, 120).replace(/[^A-Za-z0-9_.:-]/g, "");
+  if (!title || !uid || uid.length < 2) return null;
+  const numOrNull = (v, min = 0, max = 1000000) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n >= min && n <= max ? n : null;
+  };
+  const intOrNull = (v, min = 0, max = 100000) => {
+    const n = Math.round(Number(v));
+    return Number.isFinite(n) && n >= min && n <= max ? n : null;
+  };
+  const arrStrings = (arr, maxItems = 8, maxLen = 48) => Array.isArray(arr)
+    ? arr.slice(0, maxItems).map(x => cleanMovieReqText(x, maxLen)).filter(Boolean)
+    : [];
+  const ageObj = raw.age && typeof raw.age === "object" && cleanMovieReqText(raw.age.short, 32)
+    ? {
+        short: cleanMovieReqText(raw.age.short, 32),
+        raw: cleanMovieReqText(raw.age.raw, 64),
+        tier: ["adult", "teen", "all"].includes(raw.age.tier) ? raw.age.tier : "teen",
+        source: cleanMovieReqText(raw.age.source, 32),
+        guide: cleanMovieReqText(raw.age.guide, 160)
+      }
+    : null;
+  const statusObj = raw.statusObj && typeof raw.statusObj === "object" && cleanMovieReqText(raw.statusObj.label, 32)
+    ? {
+        key: cleanMovieReqText(raw.statusObj.key, 24),
+        label: cleanMovieReqText(raw.statusObj.label, 32),
+        cls: ["st-ongoing", "st-ended", "st-tbd", "st-released"].includes(raw.statusObj.cls) ? raw.statusObj.cls : "st-tbd"
+      }
+    : null;
+  const imdbIdRaw = cleanMovieReqText(raw.imdbId, 20);
+  const imdbId = /^tt\d{6,10}$/i.test(imdbIdRaw) ? imdbIdRaw.toLowerCase() : "";
+  const reqIdRaw = cleanMovieReqText(raw.id, 64).replace(/[^A-Za-z0-9_-]/g, "");
+  const id = /^mr_[A-Za-z0-9_-]{12,61}$/.test(reqIdRaw) ? reqIdRaw : ("mr_" + crypto.randomUUID().replaceAll("-", ""));
+  const now = Date.now();
+  return {
+    id,
+    uid,
+    requester: cleanMovieReqText(requester, 120),
+    requesterKey: nameKey(requester),
+    isAdminRequester: Boolean(isAdminUser),
+    title,
+    parentShow: cleanMovieReqText(raw.parentShow, 140),
+    type: ["movie", "series", "anime", "anime movie", "episode"].includes(String(raw.type || "").toLowerCase()) ? String(raw.type).toLowerCase() : "movie",
+    year: intOrNull(raw.year, 1880, 2100),
+    endYear: intOrNull(raw.endYear, 1880, 2100),
+    releaseInfo: cleanMovieReqText(raw.releaseInfo, 32),
+    seasonNum: intOrNull(raw.seasonNum, 1, 200),
+    episodeNum: intOrNull(raw.episodeNum, 1, 5000),
+    airDate: cleanMovieReqText(raw.airDate, 32),
+    seasonsCount: intOrNull(raw.seasonsCount, 1, 200),
+    episodesCount: intOrNull(raw.episodesCount, 1, 20000),
+    imdbId,
+    tvmazeId: intOrNull(raw.tvmazeId, 1, 99999999),
+    tmdbId: intOrNull(raw.tmdbId, 1, 99999999),
+    poster: cleanMovieReqUrl(raw.poster),
+    rating: numOrNull(raw.rating, 0.1, 10),
+    ratingSource: cleanMovieReqText(raw.ratingSource, 20),
+    age: ageObj,
+    runtime: cleanMovieReqText(raw.runtime, 28),
+    network: cleanMovieReqText(raw.network, 48),
+    statusObj,
+    genres: arrStrings(raw.genres, 4, 28),
+    cast: arrStrings(raw.cast, 5, 48),
+    plot: cleanMovieReqText(raw.plot, 360),
+    trailerUrl: cleanMovieReqUrl(raw.trailerUrl),
+    userNote: cleanMovieReqText(raw.userNote, 300),
+    status: "pending",
+    adminMessage: "",
+    reviewedAt: null,
+    reviewedBy: "",
+    createdAt: now,
+    updatedAt: now,
+    expiresAt: now + MOVIE_REQ_TTL_MS
+  };
+}
 
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS, ...headers } });
@@ -176,7 +272,7 @@ export default {
 
     const url = new URL(request.url);
     const action = url.searchParams.get("action");
-    if (["student_activity", "student_session_check", "delete_student_events", "hide_student_events", "force_student_logout", "hide_student_name"].includes(action) && request.method !== "GET" && request.headers.get("Origin") !== env.ALLOWED_ORIGIN) return json({ error: "Origin not allowed" }, 403, cors);
+    if (["student_activity", "student_session_check", "delete_student_events", "hide_student_events", "force_student_logout", "hide_student_name", "movie_request_create", "movie_request_review", "movie_request_delete"].includes(action) && request.method !== "GET" && request.headers.get("Origin") !== env.ALLOWED_ORIGIN) return json({ error: "Origin not allowed" }, 403, cors);
     const method = request.method;
 
     try {
@@ -406,6 +502,76 @@ export default {
         }));
         return json({ records: results.flat(), students: visibleNames, nextPage: (page + 1) * pageSize < names.length ? page + 1 : null, studentCount: visibleNames.length }, 200, cors);
       }
+      if (action === "movie_requests_list") {
+        if (method !== "GET") return json({ error: "Use GET" }, 405, cors);
+        if (!env.ADMIN_LOCK) return json({ error: "ADMIN_LOCK binding required" }, 503, cors);
+        const admin = await isAdmin(request, url, env);
+        if (!admin && tokenFrom(request, url)) return json({ error: "Admin session expired" }, 401, cors);
+        const student = admin ? "Admin" : studentCredentialFrom(request);
+        if (!admin && (!validStudentName(student) || !hasStudentCredential(request, student))) return json({ error: "Login required to view requests" }, 401, cors);
+        const stub = env.ADMIN_LOCK.get(env.ADMIN_LOCK.idFromName("movie-requests-v1"));
+        const res = await stub.fetch("https://movie-requests/movie-requests/list", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ admin, student })
+        });
+        return json(await res.json(), res.status, cors);
+      }
+
+      if (action === "movie_request_create") {
+        if (method !== "POST") return json({ error: "Use POST" }, 405, cors);
+        if (!env.ADMIN_LOCK) return json({ error: "ADMIN_LOCK binding required" }, 503, cors);
+        const admin = await isAdmin(request, url, env);
+        if (!admin && tokenFrom(request, url)) return json({ error: "Admin session expired" }, 401, cors);
+        const body = await readJson(request, 24 * 1024);
+        const student = admin ? "Admin" : (studentCredentialFrom(request) || cleanMovieReqText(body.student, 120));
+        if (!admin && (!validStudentName(student) || !hasStudentCredential(request, student))) return json({ error: "Login required to submit a request" }, 401, cors);
+        const sanitized = sanitizeMovieRequestPayload(body.item || body, student, admin);
+        if (!sanitized) return json({ error: "Invalid movie/show request data" }, 400, cors);
+        const stub = env.ADMIN_LOCK.get(env.ADMIN_LOCK.idFromName("movie-requests-v1"));
+        const res = await stub.fetch("https://movie-requests/movie-requests/create", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ record: sanitized, admin })
+        });
+        return json(await res.json(), res.status, cors);
+      }
+
+      if (action === "movie_request_review") {
+        if (method !== "POST") return json({ error: "Use POST" }, 405, cors);
+        if (!env.ADMIN_LOCK) return json({ error: "ADMIN_LOCK binding required" }, 503, cors);
+        if (!(await isAdmin(request, url, env))) return json({ error: "Unauthorized — Admin only" }, 401, cors);
+        const body = await readJson(request, 8192);
+        const id = cleanMovieReqText(body.id, 64).replace(/[^A-Za-z0-9_-]/g, "");
+        const status = String(body.status || "").toLowerCase();
+        const message = cleanMovieReqText(body.message, 600);
+        if (!/^[A-Za-z0-9_-]{8,64}$/.test(id) || !MOVIE_REQ_STATUSES.has(status)) return json({ error: "Invalid review id or status" }, 400, cors);
+        const stub = env.ADMIN_LOCK.get(env.ADMIN_LOCK.idFromName("movie-requests-v1"));
+        const res = await stub.fetch("https://movie-requests/movie-requests/review", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id, status, message })
+        });
+        return json(await res.json(), res.status, cors);
+      }
+
+      if (action === "movie_request_delete") {
+        if (method !== "POST") return json({ error: "Use POST" }, 405, cors);
+        if (!env.ADMIN_LOCK) return json({ error: "ADMIN_LOCK binding required" }, 503, cors);
+        const admin = await isAdmin(request, url, env);
+        if (!admin && tokenFrom(request, url)) return json({ error: "Admin session expired" }, 401, cors);
+        const student = admin ? "Admin" : studentCredentialFrom(request);
+        if (!admin && (!validStudentName(student) || !hasStudentCredential(request, student))) return json({ error: "Login required to remove a request" }, 401, cors);
+        const body = await readJson(request, 16 * 1024);
+        const stub = env.ADMIN_LOCK.get(env.ADMIN_LOCK.idFromName("movie-requests-v1"));
+        const res = await stub.fetch("https://movie-requests/movie-requests/delete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ admin, student, id: body.id, ids: body.ids, all: body.all === true })
+        });
+        return json(await res.json(), res.status, cors);
+      }
+
       if (action === "fetch_notes") {
         if (method !== "GET") return json({ error: "Use GET" }, 405, cors);
         const raw = url.searchParams.get("url");
@@ -839,6 +1005,126 @@ export class AdminSessionLock {
       return json({ success: true });
     }
     const body = await request.json().catch(() => ({}));
+    if (path.startsWith("/movie-requests/")) {
+      const now = Date.now();
+      const cutoff = now - MOVIE_REQ_TTL_MS;
+      const listAllReqs = async () => {
+        const rows = [];
+        let startAfter;
+        do {
+          const page = await this.state.storage.list({ prefix: "mreq:", limit: 1000, ...(startAfter ? { startAfter } : {}) });
+          rows.push(...page.entries());
+          if (page.size < 1000) break;
+          startAfter = [...page.keys()].at(-1);
+        } while (startAfter);
+        return rows;
+      };
+      const allRows = await listAllReqs();
+      const expiredKeys = [];
+      const active = new Map();
+      for (const [k, val] of allRows) {
+        const createdAt = Number(val?.createdAt || 0);
+        if (!val || !Number.isFinite(createdAt) || createdAt < cutoff) {
+          expiredKeys.push(k);
+          continue;
+        }
+        active.set(k, { ...val, expiresAt: createdAt + MOVIE_REQ_TTL_MS });
+      }
+      for (let i = 0; i < expiredKeys.length; i += 100) {
+        await this.state.storage.delete(expiredKeys.slice(i, i + 100));
+      }
+      const makeCounts = (list) => {
+        const c = { total: list.length, pending: 0, approved: 0, disapproved: 0 };
+        for (const r of list) {
+          if (r.status === "approved") c.approved++;
+          else if (r.status === "disapproved") c.disapproved++;
+          else c.pending++;
+        }
+        return c;
+      };
+
+      if (path === "/movie-requests/list" && request.method === "POST") {
+        const isAdm = body.admin === true;
+        const ownerKey = nameKey(body.student || "");
+        const items = [...active.values()]
+          .filter(r => isAdm || r.requesterKey === ownerKey)
+          .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+        return json({ success: true, requests: items, counts: makeCounts(items), role: isAdm ? "admin" : "student", ttlMs: MOVIE_REQ_TTL_MS, refreshedAt: now });
+      }
+
+      if (path === "/movie-requests/create" && request.method === "POST") {
+        const rec = body.record;
+        if (!rec || !rec.id || !rec.uid || !rec.requesterKey) return json({ error: "Invalid request record" }, 400);
+        const dup = [...active.values()].find(r => r.requesterKey === rec.requesterKey && r.uid === rec.uid);
+        if (dup) {
+          const merged = {
+            ...dup,
+            userNote: rec.userNote !== undefined && rec.userNote !== "" ? rec.userNote : dup.userNote,
+            poster: dup.poster || rec.poster,
+            rating: dup.rating ?? rec.rating,
+            age: dup.age || rec.age,
+            updatedAt: now
+          };
+          await this.state.storage.put("mreq:" + dup.id, merged);
+          return json({ success: true, duplicate: true, request: merged, ttlMs: MOVIE_REQ_TTL_MS });
+        }
+        const userCount = [...active.values()].filter(r => r.requesterKey === rec.requesterKey).length;
+        if (!body.admin && userCount >= MOVIE_REQ_MAX_PER_USER) {
+          return json({ error: `Limit reached: max ${MOVIE_REQ_MAX_PER_USER} active requests in 7 days.` }, 429);
+        }
+        if (active.size >= MOVIE_REQ_MAX_GLOBAL) {
+          return json({ error: "Request queue is full. Please try later." }, 507);
+        }
+        await this.state.storage.put("mreq:" + rec.id, rec);
+        return json({ success: true, duplicate: false, request: rec, ttlMs: MOVIE_REQ_TTL_MS });
+      }
+
+      if (path === "/movie-requests/review" && request.method === "POST") {
+        const id = String(body.id || "");
+        const key = "mreq:" + id;
+        const existing = active.get(key);
+        if (!existing) return json({ error: "Request not found or expired" }, 404);
+        const next = {
+          ...existing,
+          status: MOVIE_REQ_STATUSES.has(body.status) ? body.status : existing.status,
+          adminMessage: String(body.message || "").slice(0, 600),
+          reviewedAt: now,
+          reviewedBy: "Admin",
+          updatedAt: now
+        };
+        await this.state.storage.put(key, next);
+        return json({ success: true, request: next });
+      }
+
+      if (path === "/movie-requests/delete" && request.method === "POST") {
+        const isAdm = body.admin === true;
+        const ownerKey = nameKey(body.student || "");
+        if (body.all === true) {
+          if (!isAdm) return json({ error: "Only admin can delete all requests" }, 403);
+          const allKeys = [...active.keys()];
+          for (let i = 0; i < allKeys.length; i += 100) {
+            await this.state.storage.delete(allKeys.slice(i, i + 100));
+          }
+          return json({ success: true, deleted: allKeys.length });
+        }
+        const ids = Array.isArray(body.ids)
+          ? [...new Set(body.ids.map(x => String(x || "").replace(/[^A-Za-z0-9_-]/g, "")).filter(Boolean))].slice(0, 100)
+          : (body.id ? [String(body.id).replace(/[^A-Za-z0-9_-]/g, "")] : []);
+        if (!ids.length) return json({ error: "Request ID required" }, 400);
+        let deleted = 0;
+        for (const id of ids) {
+          const key = "mreq:" + id;
+          const existing = active.get(key);
+          if (!existing) continue;
+          if (!isAdm && existing.requesterKey !== ownerKey) continue;
+          await this.state.storage.delete(key);
+          deleted++;
+        }
+        return json({ success: true, deleted });
+      }
+
+      return json({ error: "Not found" }, 404);
+    }
     if (path === "/activity/students" && request.method === "GET") {
       const students = [];
       let startAfter;

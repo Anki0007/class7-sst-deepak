@@ -1,0 +1,2514 @@
+/* Lazy-Loaded Movie Search & Cloudflare Request Portal
+ * Blended with index.html (Day/Night synced via html.day-theme-active).
+ * Strictly zero blur, low-end Android friendly. Loaded ONLY on first tap.
+ */
+(() => {
+  if (window.MoviePortal && window.MoviePortal.__ready) return;
+
+  const REQ_KEY = "cinespace_saved_requests_v3";
+  const HIST_KEY = "cinespace_recent_searches_v1";
+  const OMDB_DEFAULT_KEY = "4e1ef274";
+  const MOVIE_REQ_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+  window.__movieImgFallback = function (img) {
+    const raw = img.getAttribute("data-fallbacks");
+    if (raw) {
+      const list = raw.split("||").filter(Boolean);
+      const next = list.shift();
+      if (list.length) img.setAttribute("data-fallbacks", list.join("||"));
+      else img.removeAttribute("data-fallbacks");
+      if (next && next !== img.src) { img.src = next; return; }
+    }
+    img.remove();
+  };
+
+  // ---------- Storage & Auth Helpers ----------
+  const safeGetJSON = (k, fb) => {
+    try { const r = localStorage.getItem(k); return r ? (JSON.parse(r) ?? fb) : fb; }
+    catch { return fb; }
+  };
+  const pruneExpired = (list) => {
+    const now = Date.now();
+    return (Array.isArray(list) ? list : []).filter(r => {
+      if (!r || typeof r !== "object") return false;
+      const created = Number(r.createdAt || r.savedAt || 0);
+      return Number.isFinite(created) && created > 0 && now - created < MOVIE_REQ_TTL_MS;
+    });
+  };
+  let savedRequests = pruneExpired(safeGetJSON(REQ_KEY, []));
+  let recentSearches = safeGetJSON(HIST_KEY, []);
+  if (!Array.isArray(recentSearches)) recentSearches = [];
+  let omdbApiKey = OMDB_DEFAULT_KEY;
+
+  const isAdminNow = () => {
+    try { return Boolean(window.isAdmin && localStorage.getItem("admin_token")); }
+    catch { return false; }
+  };
+  const currentStudentName = () => {
+    if (isAdminNow()) return "";
+    try { return String(window.studentName || localStorage.getItem("tracker_student_name") || "").trim(); }
+    catch { return ""; }
+  };
+  const getWorkerBase = () => String(window.WORKER_URL || "https://ankits-cloud.minaserver8457.workers.dev/").replace(/\/+$/, "") + "/";
+
+  const persistLocalRequests = () => {
+    savedRequests = pruneExpired(savedRequests);
+    try { localStorage.setItem(REQ_KEY, JSON.stringify(savedRequests)); } catch {}
+    window.syncMovieReqBadges?.();
+  };
+
+  async function callMovieWorker(action, method = "GET", payload = null) {
+    if (!navigator.onLine) return { ok: false, offline: true, error: "Offline — internet connect karein." };
+    const admin = isAdminNow();
+    const token = admin ? (localStorage.getItem("admin_token") || "") : "";
+    const student = admin ? "" : currentStudentName();
+    if (!admin && !student) return { ok: false, authError: true, error: "Please login first to sync requests." };
+
+    if (method === "POST" && typeof window.postTrackerJson === "function") {
+      try {
+        const data = await window.postTrackerJson(action, payload || {}, admin ? { token } : { studentKey: student });
+        return { ok: true, data };
+      } catch (err) {
+        if (err?.status === 401 && admin) window.expireAdminSession?.();
+        return { ok: false, status: err?.status || 0, error: err?.message || "Cloud sync failed." };
+      }
+    }
+
+    const headers = {};
+    if (method === "POST") headers["Content-Type"] = "application/json";
+    if (token) headers.Authorization = "Bearer " + token;
+    else if (student) headers["X-Student-Key"] = encodeURIComponent(student);
+
+    try {
+      const fetcher = window.trackerFetchWithTimeout || ((u, o) => fetch(u, o));
+      const res = await fetcher(getWorkerBase() + "?action=" + encodeURIComponent(action), {
+        method,
+        headers,
+        body: method === "POST" ? JSON.stringify(payload || {}) : undefined,
+        cache: "no-store"
+      }, 10000);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 401 && admin) window.expireAdminSession?.();
+        return { ok: false, status: res.status, error: data?.error || ("Cloud error (" + res.status + ")") };
+      }
+      return { ok: true, data };
+    } catch (err) {
+      return { ok: false, error: err?.message || "Cloud unreachable (check origin/network)." };
+    }
+  }
+
+  // ---------- Toast ----------
+  let toastTimer = 0;
+  function showToast(text) {
+    let el = document.getElementById("movie-action-toast");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "movie-action-toast";
+      el.className = "hbw-live-toast movie-action-toast";
+      el.setAttribute("role", "status");
+      el.setAttribute("aria-live", "polite");
+      el.addEventListener("click", () => el.remove());
+      document.body.appendChild(el);
+    }
+    el.innerHTML = `<span class="hbw-live-toast-dot" aria-hidden="true"></span><span class="hbw-live-toast-txt"></span>`;
+    const txt = el.querySelector(".hbw-live-toast-txt");
+    if (txt) txt.textContent = text;
+    clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => el.remove(), 2900);
+  }
+
+  // ---------- Caches & Queues ----------
+  const searchCache = new Map();
+  const enrichCache = new Map();
+  const seasonImdbCache = new Map();
+  const wikiCastPhotoCache = new Map();
+  const wikiInfoboxCache = new Map();
+  const trendingRankMap = new Map();
+  let trendingFeed = { movies: [], series: [], loaded: false, loading: false };
+
+  let imdbActive = 0;
+  const imdbQueue = [];
+  function runIMDbPriority(fn, highPriority = false) {
+    return new Promise((resolve, reject) => {
+      const task = () => {
+        imdbActive++;
+        Promise.resolve().then(fn).then(resolve, reject).finally(() => {
+          imdbActive--;
+          if (imdbQueue.length && imdbActive < 3) imdbQueue.shift()();
+        });
+      };
+      if (imdbActive < 3) task();
+      else if (highPriority) imdbQueue.unshift(task);
+      else imdbQueue.push(task);
+    });
+  }
+  function withCap(promise, ms) {
+    return new Promise((resolve) => {
+      let done = false;
+      const timer = setTimeout(() => { if (!done) { done = true; resolve(null); } }, ms);
+      Promise.resolve(promise)
+        .then(v => { if (!done) { done = true; clearTimeout(timer); resolve(v); } })
+        .catch(() => { if (!done) { done = true; clearTimeout(timer); resolve(null); } });
+    });
+  }
+
+  // ---------- Utilities ----------
+  const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  const cssEsc = (s) => (window.CSS && typeof window.CSS.escape === "function") ? window.CSS.escape(String(s)) : String(s).replace(/["\\]/g, "\\$&");
+  const stripHtml = (h) => String(h || "").replace(/<br\s*\/?>/gi, " ").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
+  const normStr = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/&/g, " and ").replace(/['’`]/g, "").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+  const tokenize = (s) => normStr(s).split(" ").filter(Boolean);
+  const stripSeasonSuffix = (t) => String(t || "").replace(/\s*[,:\-–—(]\s*(?:the\s+)?(?:complete\s+|full\s+)?(?:season|series|vol(?:ume)?\.?|part|book|chapter)\s*(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|first|second|third|fourth|fifth).*$/i, "").replace(/\s*\((?:uncensored|extended|original|uk|us|hindi|english|subbed|dubbed|\d{4})\)\s*$/i, "").trim();
+  const isValidImgUrl = (u) => { if (!u || typeof u !== "string") return false; const s = u.trim(); return s.length > 8 && s !== "N/A" && !s.startsWith("data:") && !/nopicture|placeholder|no_image/i.test(s); };
+  const cleanImgUrl = (raw) => { if (!isValidImgUrl(raw)) return null; let u = raw.trim(); if (u.startsWith("//")) u = "https:" + u; else if (/^http:\/\//i.test(u)) u = u.replace(/^http:\/\//i, "https://"); return u; };
+
+  function buildImageCandidates(itemOrUrl, targetWidth = 240, imdbId = null) {
+    const urls = [];
+    const add = (u) => { const c = cleanImgUrl(u); if (c && !urls.includes(c)) urls.push(c); };
+    for (const raw of (Array.isArray(itemOrUrl) ? itemOrUrl : [itemOrUrl])) {
+      const url = cleanImgUrl(raw);
+      if (!url) continue;
+      if (/media-amazon\.com\/images\/M\//i.test(url)) {
+        const resized = url.replace(/\._V1_.*?\.(jpg|jpeg|png|webp)$/i, `._V1_QL75_UX${targetWidth}_.$1`);
+        add(resized); if (resized !== url) add(url);
+      } else if (/mzstatic\.com/i.test(url)) {
+        add(url.replace(/\/\d+x\d+bb\./i, targetWidth >= 320 ? "/400x600bb." : "/300x300bb."));
+        add(url);
+      } else add(url);
+    }
+    if (imdbId && /^tt\d{6,10}$/i.test(imdbId)) {
+      add(`https://images.metahub.space/poster/medium/${imdbId}/img`);
+      add(`https://images.metahub.space/poster/small/${imdbId}/img`);
+    }
+    return urls;
+  }
+  function fallbackTone(title) {
+    let h = 0; const s = String(title || "X");
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360;
+    return `linear-gradient(155deg, hsl(${h}, 32%, 28%), hsl(${(h + 28) % 360}, 28%, 16%))`;
+  }
+  function renderPosterInner(rawUrls, fallbackText, subText = "", targetWidth = 240, imdbId = null) {
+    const init = (String(fallbackText || "?").trim()[0] || "?").toUpperCase();
+    const fb = `<div class="mr-poster-fb" style="background:${fallbackTone(fallbackText)}"><b>${esc(init)}</b>${subText ? `<span>${esc(subText)}</span>` : ""}</div>`;
+    const cands = buildImageCandidates(rawUrls, targetWidth, imdbId);
+    if (!cands.length) return fb;
+    const rest = cands.slice(1);
+    return `${fb}<img src="${esc(cands[0])}"${rest.length ? ` data-fallbacks="${esc(rest.join("||"))}"` : ""} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="window.__movieImgFallback(this)" />`;
+  }
+  function renderCastPhoto(rawUrl, name) {
+    const init = esc((String(name || "?").trim()[0] || "?").toUpperCase());
+    const base = `<span class="mr-cast-init">${init}</span>`;
+    const cands = buildImageCandidates(rawUrl, 220, null);
+    if (!cands.length) return base;
+    const rest = cands.slice(1);
+    return `${base}<img src="${esc(cands[0])}"${rest.length ? ` data-fallbacks="${esc(rest.join("||"))}"` : ""} alt="${esc(name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="window.__movieImgFallback(this)" />`;
+  }
+  function renderThumbImg(rawUrl, code) {
+    const base = `<span>${esc(code)}</span>`;
+    const cands = buildImageCandidates(rawUrl, 200, null);
+    if (!cands.length) return base;
+    const rest = cands.slice(1);
+    return `${base}<img src="${esc(cands[0])}"${rest.length ? ` data-fallbacks="${esc(rest.join("||"))}"` : ""} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="window.__movieImgFallback(this)" />`;
+  }
+
+  function formatVotes(n) {
+    const num = Number(n);
+    if (!Number.isFinite(num) || num <= 0) return "";
+    if (num >= 1000000) return `${(num / 1000000).toFixed(1)}M votes`;
+    if (num >= 1000) return `${Math.round(num / 1000)}K votes`;
+    return `${num} votes`;
+  }
+  function parseDurationToMinutes(val) {
+    if (val == null || val === "") return null;
+    if (typeof val === "number") { if (!Number.isFinite(val) || val <= 0) return null; return val > 500 ? Math.round(val / 60) : Math.round(val); }
+    const s = String(val).trim();
+    const iso = s.match(/^PT(?:(\d+)H)?(?:(\d+)M)?/i);
+    if (iso) { const mins = (iso[1] ? parseInt(iso[1], 10) * 60 : 0) + (iso[2] ? parseInt(iso[2], 10) : 0); return mins > 0 ? mins : null; }
+    const hm = s.match(/(\d+)\s*h(?:ours?|rs?)?\s*(\d+)?\s*m?/i);
+    if (hm) return parseInt(hm[1], 10) * 60 + (hm[2] ? parseInt(hm[2], 10) : 0);
+    const mm = s.match(/(\d+)\s*(?:min|m\b)/i);
+    if (mm) return parseInt(mm[1], 10);
+    const num = Number(s);
+    if (Number.isFinite(num) && num > 0) return num > 500 ? Math.round(num / 60) : Math.round(num);
+    return null;
+  }
+  function formatRuntimeMinutes(val) {
+    const n = parseDurationToMinutes(val);
+    if (!n) return typeof val === "string" && /[a-z]/i.test(val) && val !== "N/A" ? val : null;
+    return n >= 60 ? `${Math.floor(n / 60)}h ${n % 60 ? `${n % 60}m` : ""}`.trim() : `${n}m`;
+  }
+  function isUpcomingDate(airdate) {
+    if (!airdate) return true;
+    const m = String(airdate).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) {
+      const now = new Date();
+      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      return `${m[1]}-${m[2]}-${m[3]}` > today;
+    }
+    const yOnly = String(airdate).match(/^(\d{4})$/);
+    if (yOnly) return parseInt(yOnly[1], 10) > new Date().getFullYear();
+    return true;
+  }
+  function formatShortDate(dateStr) {
+    if (!dateStr) return "TBA";
+    const d = new Date(dateStr);
+    if (Number.isNaN(d.getTime())) return dateStr;
+    const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+    return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
+  }
+  function formatExpiryLeft(expiresAt, createdAt) {
+    const exp = Number(expiresAt) || (Number(createdAt || Date.now()) + MOVIE_REQ_TTL_MS);
+    const rem = exp - Date.now();
+    if (rem <= 0) return "Expired";
+    const hrs = Math.floor(rem / 3600000);
+    if (hrs >= 24) {
+      const days = Math.floor(hrs / 24);
+      const rH = hrs % 24;
+      return `${days}d ${rH}h left`;
+    }
+    if (hrs >= 1) return `${hrs}h left`;
+    return `${Math.max(1, Math.floor(rem / 60000))}m left`;
+  }
+  function formatReqTime(ts) {
+    const d = new Date(Number(ts));
+    if (Number.isNaN(d.getTime())) return "";
+    return d.toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: true });
+  }
+  function formatYearDisplay(item) {
+    if (!item.year) return item.releaseInfo || "";
+    if (item.endYear && item.endYear !== item.year) return `${item.year}–${item.endYear}`;
+    if (item.releaseInfo && /[–-]/.test(item.releaseInfo)) return item.releaseInfo;
+    return String(item.year);
+  }
+  function formatSeasonsEpsShort(item) {
+    const p = [];
+    if (item.seasonsCount) p.push(`${item.seasonsCount}S`);
+    if (item.episodesCount) p.push(`${item.episodesCount} Eps`);
+    return p.join(" · ");
+  }
+  function parseYearFromReleaseInfo(info) {
+    if (!info) return { year: null, endYear: null };
+    const m = String(info).match(/(\d{4})(?:\s*[–-]\s*(\d{4})?)?/);
+    return m ? { year: parseInt(m[1], 10), endYear: m[2] ? parseInt(m[2], 10) : null } : { year: null, endYear: null };
+  }
+
+  function normalizeShowStatus(raw, item = null) {
+    const s = String(raw || "").trim().toLowerCase();
+    if (/\b(ended|finished|completed|complete|concluded|finished airing)\b/.test(s)) return { key: "ended", label: "Ended", cls: "st-ended" };
+    if (/cancel+ed/.test(s)) return { key: "cancelled", label: "Cancelled", cls: "st-ended" };
+    if (/\b(running|returning|returning series|airing|currently airing|ongoing|continuing|releasing|in series)\b/.test(s)) return { key: "ongoing", label: "Ongoing", cls: "st-ongoing" };
+    if (/to be determined|to be decided|\btbd\b|\btba\b|in development|in production|planned|not yet aired|not yet released|upcoming|post production|pre-production|announced|hiatus/.test(s)) {
+      return { key: "tbd", label: /upcoming|not yet|announced|planned|post/.test(s) ? "Upcoming" : "To Be Decided", cls: "st-tbd" };
+    }
+    if (item && (item.type === "series" || item.type === "anime")) {
+      const curYr = new Date().getFullYear();
+      if (item.endYear && item.endYear < curYr) return { key: "ended", label: "Ended", cls: "st-ended" };
+      if (item.year && item.year > curYr) return { key: "tbd", label: "Upcoming", cls: "st-tbd" };
+      if (item.releaseInfo && /[–-]\s*$/.test(item.releaseInfo)) return { key: "ongoing", label: "Ongoing", cls: "st-ongoing" };
+      if (item.releaseInfo && /\d{4}\s*[–-]\s*\d{4}/.test(item.releaseInfo)) {
+        const m = item.releaseInfo.match(/[–-]\s*(\d{4})/);
+        if (m && parseInt(m[1], 10) < curYr) return { key: "ended", label: "Ended", cls: "st-ended" };
+      }
+      if (Array.isArray(item._episodes) && item._episodes.some(ep => isUpcomingDate(ep.airdate))) return { key: "ongoing", label: "Ongoing", cls: "st-ongoing" };
+    }
+    if (item && item.type === "movie") {
+      const curYr = new Date().getFullYear();
+      if (item.year && item.year > curYr) return { key: "tbd", label: "Upcoming", cls: "st-tbd" };
+      if (item.airDate && isUpcomingDate(item.airDate)) return { key: "tbd", label: "Upcoming", cls: "st-tbd" };
+      if (/released/.test(s)) return { key: "released", label: "Released", cls: "st-released" };
+    }
+    return null;
+  }
+
+  function normalizeAge(raw, sourceLabel = "") {
+    if (!raw) return null;
+    const s = String(raw).trim();
+    if (!s) return null;
+    const clean = s
+      .replace(/^(?:india|in|usa|us|united states|uk|gb|united kingdom|canada|ca|australia|au|germany|de|france|fr|japan|jp|cbfc|mpa|mpaa|bbfc|fsk|cert(?:ificate)?|rated)\s*[:\-–]\s*/i, "")
+      .replace(/^rated\s+/i, "")
+      .replace(/\s*\([^)]*(?:violence|language|nudity|profanity|sex|drugs|mild|moderate|strong|gore|thematic|tv|film|re-rated|edited|extended)[^)]*\)\s*/gi, " ")
+      .replace(/\s+/g, " ").trim();
+    const u = clean.toUpperCase();
+    if (!u || /^(N\/A|NA|NOT RATED|UNRATED|NR|UNKNOWN|NONE|TBC|TBA|UNCLASSIFIED|EXEMPT|PENDING|NOT APPLICABLE|TV-NR|E|CLEAN|EXPLICIT|UNSPECIFIED|-|—)$/i.test(u)) return null;
+    const ws = (obj) => sourceLabel ? { ...obj, source: sourceLabel } : obj;
+    if (u.includes("RX") || u.includes("NC-17") || u.includes("NC17") || u.includes("TV-MA") || u === "TVMA" || u.includes("R-17") || u.includes("R18") || u.includes("18+") || u === "18" || u === "18A" || u === "R" || u === "A" || u === "X" || u === "M18" || u === "R21" || u.includes("FSK 18") || u.includes("U/A 18") || u.includes("UA 18") || u.includes("UA18") || u.includes("17+") || u.includes("ADULT") || u === "S" || u.startsWith("R -") || u.startsWith("R+") || u === "BBFC 18" || u === "MA17") {
+      let code = "18+";
+      if (u.includes("TV-MA") || u === "TVMA") code = "18+ (TV-MA)";
+      else if (u.includes("R-17") || u.includes("17+") || u.startsWith("R -")) code = "17+ (R)";
+      else if (u === "R" || u === "R18" || u === "R18+") code = "18+ (R)";
+      else if (u === "A") code = "18+ (A)";
+      else if (u.includes("NC-17") || u.includes("NC17")) code = "18+ (NC-17)";
+      return ws({ short: code, raw: s, tier: "adult", guide: "Sirf Adults (18+ / Mature viewers) ke liye suitable hai." });
+    }
+    if (u.includes("U/A 16") || u.includes("UA 16") || u.includes("UA16") || u.includes("U/A16") || u.includes("U/A-16") || u === "16" || u === "16+" || u === "15" || u === "15+" || u === "15A" || u.includes("MA15") || u.includes("MA 15") || u.includes("R15") || u.includes("R16") || u.includes("FSK 16") || u === "BBFC 15" || u === "VM14") {
+      const code = (u.includes("UA") || u.includes("U/A")) ? "16+ (U/A 16+)" : (u.includes("15") ? "15+" : "16+");
+      return ws({ short: code, raw: s, tier: "teen", guide: "15–16 saal aur usse bade viewers dekh sakte hain." });
+    }
+    if (u.includes("PG-13") || u === "PG13" || u.includes("TV-14") || u === "TV14" || u.includes("TV-13") || u.includes("U/A 13") || u.includes("UA 13") || u.includes("UA13") || u.includes("U/A13") || u.includes("U/A-13") || u === "UA" || u === "U/A" || u === "12" || u === "12A" || u === "12+" || u === "13" || u === "13+" || u === "14" || u === "14+" || u === "14A" || u.includes("PG-12") || u === "PG12" || u === "M" || u === "M/PG" || u.includes("FSK 12") || u.includes("TEENS 13") || u.includes("BBFC 12") || u === "R13" || u === "10+" || u === "11+") {
+      let code = "13+ (U/A)";
+      if (u.includes("TV-14") || u === "TV14" || u === "14+" || u === "14A" || u === "14") code = "14+ (TV-14)";
+      else if (u.includes("PG-13") || u === "PG13") code = "13+ (PG-13)";
+      else if (u === "12A" || u === "12" || u === "12+" || u.includes("FSK 12")) code = "12+";
+      return ws({ short: code, raw: s, tier: "teen", guide: "13+ Teens aur adults dekh sakte hain (parental guidance advised)." });
+    }
+    if (u.includes("U/A 7") || u.includes("UA 7") || u.includes("UA7") || u.includes("U/A7") || u.includes("U/A-7") || u.includes("TV-Y7") || u === "TVY7" || u.includes("TV-PG") || u === "TVPG" || u === "PG" || u.startsWith("PG -") || u === "PG-8" || u === "7+" || u === "7" || u === "6" || u.includes("FSK 6") || u === "U/PG") {
+      let code = "7+ (PG)";
+      if (u.includes("U/A") || u.includes("UA")) code = "7+ (U/A 7+)";
+      else if (u.includes("TV-Y7") || u === "TVY7") code = "7+ (TV-Y7)";
+      else if (u === "TV-PG" || u === "TVPG") code = "7+ (TV-PG)";
+      return ws({ short: code, raw: s, tier: "all", guide: "Family friendly (7+ bachche parivaar ke saath dekh sakte hain)." });
+    }
+    if (u === "G" || u === "U" || u.includes("TV-G") || u === "TVG" || u.includes("TV-Y") || u === "TVY" || u.includes("ALL AGES") || u.includes("FSK 0") || u === "AL" || u === "APPROVED" || u === "PASSED" || u === "GP" || u === "0+" || u === "0" || u === "L") {
+      return ws({ short: u === "U" ? "All Ages (U)" : "All Ages", raw: s, tier: "all", guide: "Sabhi age ke log (kids & family) bina dikkat dekh sakte hain." });
+    }
+    return ws({ short: clean.slice(0, 14), raw: s, tier: "teen", guide: `Certified ${clean} viewers ke liye.` });
+  }
+  function pickFirstValidAge(cands, src = "") {
+    for (const c of cands) {
+      if (c && typeof c === "object" && c.val != null) { const p = normalizeAge(c.val, c.src || src); if (p) return p; }
+      else if (c != null) { const p = normalizeAge(c, src); if (p) return p; }
+    }
+    return null;
+  }
+  function deepScanCertificates(root, depth = 0, out = [], seen = new Set(), insideCert = false) {
+    if (!root || typeof root !== "object" || depth > 7 || seen.has(root)) return out;
+    seen.add(root);
+    if (Array.isArray(root)) { for (const el of root.slice(0, 40)) deepScanCertificates(el, depth + 1, out, seen, insideCert); return out; }
+    for (const [k, v] of Object.entries(root)) {
+      const kl = k.toLowerCase();
+      const isCertKey = kl.includes("certif") || kl.includes("contentrating") || kl.includes("agerating") || kl === "rated" || kl === "maturityrating" || kl === "mpaa";
+      if ((isCertKey || (insideCert && (kl === "rating" || kl === "value" || kl === "text"))) && v != null) {
+        if (typeof v === "string" || typeof v === "number") out.push({ val: String(v), src: root.country?.id ? `IMDb ${root.country.id}` : "IMDb" });
+        else if (typeof v === "object") {
+          if (typeof v.rating === "string") out.push({ val: v.rating, src: v.country?.id ? `IMDb ${v.country.id}` : "IMDb" });
+          if (typeof v.value === "string") out.push({ val: v.value, src: "IMDb" });
+          if (typeof v.text === "string") out.push({ val: v.text, src: "IMDb" });
+          deepScanCertificates(v, depth + 1, out, seen, true);
+        }
+      } else if (v && typeof v === "object" && !/cast|actor|review|trivia|quotes|images|photos|videos|episodes/.test(kl)) {
+        deepScanCertificates(v, depth + 1, out, seen, insideCert || isCertKey);
+      }
+    }
+    return out;
+  }
+
+  function levenshtein(a, b) {
+    if (a === b) return 0;
+    if (a.length > 48) a = a.slice(0, 48);
+    if (b.length > 48) b = b.slice(0, 48);
+    const m = a.length, n = b.length;
+    if (!m) return n; if (!n) return m;
+    let prev = new Array(n + 1), curr = new Array(n + 1);
+    for (let j = 0; j <= n; j++) prev[j] = j;
+    for (let i = 1; i <= m; i++) {
+      curr[0] = i;
+      for (let j = 1; j <= n; j++) curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      [prev, curr] = [curr, prev];
+    }
+    return prev[n];
+  }
+  function stringSimilarity(a, b) { const na = normStr(a), nb = normStr(b); if (!na || !nb) return 0; if (na === nb) return 1; return Math.max(0, 1 - levenshtein(na, nb) / Math.max(na.length, nb.length)); }
+  function tokenMatchScore(q, t) {
+    const qt = tokenize(q), tt = tokenize(t); if (!qt.length || !tt.length) return 0;
+    let matched = 0;
+    for (const a of qt) {
+      let best = 0;
+      for (const b of tt) {
+        if (b === a) { best = 1; break; }
+        if (b.startsWith(a) && a.length >= 2) best = Math.max(best, 0.88);
+        else if (a.length >= 4 && b.length >= 4) { const sim = 1 - levenshtein(a, b) / Math.max(a.length, b.length); if (sim >= 0.70) best = Math.max(best, sim * 0.88); }
+      }
+      matched += best;
+    }
+    return matched / qt.length;
+  }
+  function fetchJSON(url, signal, ms = 3600, options = {}) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), ms);
+    const onOuterAbort = () => ctrl.abort();
+    if (signal) {
+      if (signal.aborted) { clearTimeout(timer); return Promise.reject(new DOMException("Aborted", "AbortError")); }
+      signal.addEventListener("abort", onOuterAbort, { once: true });
+    }
+    return fetch(url, { ...options, signal: ctrl.signal })
+      .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .finally(() => { clearTimeout(timer); if (signal) signal.removeEventListener("abort", onOuterAbort); });
+  }
+
+  // ---------- Query Parser ----------
+  function parseSmartQuery(rawInput) {
+    const raw = String(rawInput || "").trim();
+    const parsed = { raw, imdbId: null, year: null, season: null, episode: null, baseTitle: raw, wantsEpisode: false, wantsSeries: false };
+    const imdbMatch = raw.match(/\b(tt\d{6,10})\b/i);
+    if (imdbMatch) { parsed.imdbId = imdbMatch[1].toLowerCase(); parsed.baseTitle = raw.replace(imdbMatch[0], "").trim(); return parsed; }
+    let work = raw;
+    const seMatch = work.match(/\b(?:s|season)\s*0?(\d{1,2})\s*[-._:\s]*\s*(?:e|ep|episode)\s*0?(\d{1,3})\b/i) || work.match(/\b(\d{1,2})x0?(\d{1,3})\b/i);
+    if (seMatch) { parsed.season = parseInt(seMatch[1], 10); parsed.episode = parseInt(seMatch[2], 10); parsed.wantsEpisode = true; parsed.wantsSeries = true; work = work.replace(seMatch[0], " "); }
+    else {
+      const sMatch = work.match(/\b(?:season\s*0?(\d{1,2})|s0?(\d{1,2}))\b/i);
+      if (sMatch) { const rest = work.replace(sMatch[0], " ").trim(); if (rest.length >= 2) { parsed.season = parseInt(sMatch[1] || sMatch[2], 10); parsed.wantsSeries = true; work = rest; } }
+      const eMatch = work.match(/\b(?:(?:episode|ep\.?)\s*0?(\d{1,4})|e0?(\d{1,3}))\b/i);
+      if (eMatch) { const num = parseInt(eMatch[1] || eMatch[2], 10); const rest = work.replace(eMatch[0], " ").trim(); if (rest.length >= 2 && num <= 2000) { parsed.episode = num; parsed.wantsEpisode = true; parsed.wantsSeries = true; work = rest; } }
+    }
+    const yrs = [...work.matchAll(/(?:\(|\b)(19\d{2}|20[0-3]\d)(?:\)|\b)/g)];
+    if (yrs.length) {
+      const last = yrs[yrs.length - 1];
+      const wy = work.replace(last[0], " ").replace(/[()]/g, " ").replace(/\s+/g, " ").trim();
+      if (wy.length >= 2 && !/^(movie|film|series|show|anime|web series|season|part)$/i.test(wy)) { parsed.year = parseInt(last[1], 10); work = wy; }
+    }
+    let cleaned = work.replace(/[()[\]]+/g, " ").replace(/\s+/g, " ").trim();
+    const st = cleaned.replace(/\s+(?:full\s+)?(?:movie|film|web\s*series|tv\s*show|series|hindi\s+dubbed|dubbed|hd|4k)$/i, "").trim();
+    if (st.length >= 2) cleaned = st;
+    parsed.baseTitle = cleaned || raw;
+    return parsed;
+  }
+
+  // ---------- Multi-Source Adapters (Same proven engine from movie searc.html) ----------
+  function cleanWikiValue(raw) {
+    return String(raw || "")
+      .replace(/<ref[^>]*>[\s\S]*?<\/ref>/gi, "").replace(/<ref[^>]*\/>/gi, "").replace(/<!--[\s\S]*?-->/g, "")
+      .replace(/\{\{\s*(?:Plainlist|ubl|unbulleted list|flatlist|hlist|comma separated entries|cslist)\s*\|/gi, " ")
+      .replace(/\{\{[^}]*\}\}/g, " ").replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g, "$2").replace(/\[\[([^\]]+)\]\]/g, "$1")
+      .replace(/'''?|''/g, "").replace(/<br\s*\/?>/gi, ", ").replace(/<[^>]*>/g, " ").replace(/\n\s*\*+\s*/g, ", ").replace(/\n+/g, ", ")
+      .replace(/[|{}[\]]+/g, " ").replace(/\s*,\s*(?:,\s*)+/g, ", ").replace(/^[\s,*]+|[\s,*]+$/g, "").replace(/\s+/g, " ").trim();
+  }
+  function splitWikiList(raw) {
+    const cleaned = cleanWikiValue(raw); if (!cleaned) return [];
+    return cleaned.split(/\s*,\s*/).map(s => s.replace(/\s*\([^)]*\)\s*/g, "").trim()).filter(s => s.length >= 2 && s.length <= 42 && !/^\d+$/.test(s)).slice(0, 14);
+  }
+  function extractWikiField(wt, fields) {
+    for (const f of fields) {
+      const m = wt.match(new RegExp(`\\|\\s*${f}\\s*=([\\s\\S]*?)(?=\\n\\s*\\|\\s*[a-zA-Z_]+\\s*=|\\n\\s*\\}\\}|$)`, "i"));
+      if (m && m[1] && cleanWikiValue(m[1])) return m[1];
+    }
+    return "";
+  }
+  async function fetchWikipediaShowInfo(title, year, type, signal) {
+    const key = `wiki_box_${normStr(title)}_${year || ""}_${type}`;
+    if (wikiInfoboxCache.has(key)) return wikiInfoboxCache.get(key);
+    try {
+      const isTV = type === "series" || type === "anime";
+      const q = year ? `${title} ${year} ${isTV ? "TV series" : "film"}` : `${title} ${isTV ? "TV series" : "film"}`;
+      const sr = await fetchJSON(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(q)}&srlimit=4&format=json&origin=*`, signal, 3000);
+      const nT = normStr(title);
+      const pick = (sr?.query?.search || []).find(h => { const ht = normStr(h.title.replace(/\s*\([^)]*\)/g, "")); return ht === nT || stringSimilarity(nT, ht) >= 0.78; });
+      if (!pick) return null;
+      const parsed = await fetchJSON(`https://en.wikipedia.org/w/api.php?action=parse&page=${encodeURIComponent(pick.title)}&prop=wikitext&section=0&redirects=1&format=json&origin=*`, signal, 3200);
+      const wt = parsed?.parse?.wikitext?.["*"] || ""; if (!wt) return null;
+      const cast = splitWikiList(extractWikiField(wt, ["starring", "voices"]));
+      const directors = splitWikiList(extractWikiField(wt, ["director", "directors", "directed by"])).slice(0, 4);
+      const writers = splitWikiList(extractWikiField(wt, ["writer", "writers", "creator", "created by", "screenplay", "written by"])).slice(0, 4);
+      const networkClean = cleanWikiValue(extractWikiField(wt, ["network", "channel", "distributor", "released by"])).split(",")[0] || null;
+      const countries = splitWikiList(extractWikiField(wt, ["country", "countries"])).slice(0, 3);
+      const languages = splitWikiList(extractWikiField(wt, ["language", "languages"])).slice(0, 3);
+      const sNum = (cleanWikiValue(extractWikiField(wt, ["num_seasons", "seasons"])).match(/\d+/) || [])[0];
+      const eNum = (cleanWikiValue(extractWikiField(wt, ["num_episodes", "episodes"])).match(/\d+/) || [])[0];
+      const rtClean = formatRuntimeMinutes(cleanWikiValue(extractWikiField(wt, ["runtime", "running time"])));
+      const certRaw = extractWikiField(wt, ["rating", "certificate", "content_rating", "age_rating"]);
+      const ageFromBox = certRaw ? normalizeAge(cleanWikiValue(certRaw), "Wikipedia") : null;
+      let ageFromText = null;
+      if (!ageFromBox) {
+        const plainIntro = cleanWikiValue(wt.slice(wt.indexOf("}}") > 0 ? wt.indexOf("}}") + 2 : 0));
+        const am = plainIntro.match(/\b(U\/A\s*16\+|UA\s*16\+|U\/A\s*13\+|UA\s*13\+|U\/A\s*7\+|TV-MA|TV-14|TV-PG|PG-13|NC-17|18\+|16\+|CBFC\s+(?:U\/A|U|A))\b/i);
+        if (am) ageFromText = normalizeAge(am[1], "Wikipedia");
+      }
+      const res = {
+        cast, castDetailed: cast.map(name => ({ name, role: "", photo: null })), directors, writers,
+        network: networkClean && networkClean.length <= 36 ? networkClean : null, countries, languages,
+        runtime: rtClean && rtClean.length <= 24 ? rtClean : null,
+        seasonsCount: sNum ? parseInt(sNum, 10) : null, episodesCount: eNum ? parseInt(eNum, 10) : null,
+        age: ageFromBox || ageFromText, sources: ["Wiki"]
+      };
+      wikiInfoboxCache.set(key, res);
+      return res;
+    } catch { return null; }
+  }
+  async function fillCastPhotosFromWikipedia(castList, signal) {
+    if (!Array.isArray(castList) || !castList.length) return castList;
+    const missing = castList.filter(c => c?.name && !c.photo).slice(0, 14);
+    if (!missing.length) return castList;
+    const toQuery = [];
+    for (const c of missing) {
+      const nk = normStr(c.name);
+      if (wikiCastPhotoCache.has(nk)) { const u = wikiCastPhotoCache.get(nk); if (u) c.photo = u; }
+      else toQuery.push(c);
+    }
+    if (!toQuery.length) return castList;
+    try {
+      const data = await fetchJSON(`https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(toQuery.map(c => c.name.trim()).join("|"))}&prop=pageimages&pithumbsize=240&redirects=1&format=json&origin=*`, signal, 3200);
+      const q = data?.query || {}, normMap = new Map(), redirMap = new Map();
+      (q.normalized || []).forEach(n => normMap.set(n.to, n.from));
+      (q.redirects || []).forEach(r => redirMap.set(r.to, r.from));
+      Object.values(q.pages || {}).forEach(p => {
+        if (!p?.thumbnail?.source) return;
+        const src = p.thumbnail.source, targets = new Set([p.title]);
+        if (redirMap.has(p.title)) targets.add(redirMap.get(p.title));
+        [...targets].forEach(t => { if (normMap.has(t)) targets.add(normMap.get(t)); });
+        for (const c of toQuery) for (const t of targets) {
+          if (normStr(c.name) === normStr(t.replace(/\s*\([^)]*\)/g, ""))) { c.photo = src; wikiCastPhotoCache.set(normStr(c.name), src); }
+        }
+      });
+    } catch {}
+    const stillMissing = toQuery.filter(c => !c.photo).slice(0, 5);
+    if (stillMissing.length) {
+      await Promise.allSettled(stillMissing.map(async c => {
+        try {
+          const d = await fetchJSON(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(`${c.name} actor`)}&gsrlimit=2&prop=pageimages&pithumbsize=240&format=json&origin=*`, signal, 2500);
+          const hit = Object.values(d?.query?.pages || {}).find(p => p?.thumbnail?.source && stringSimilarity(c.name, p.title.replace(/\s*\([^)]*\)/g, "")) >= 0.72);
+          if (hit?.thumbnail?.source) { c.photo = hit.thumbnail.source; wikiCastPhotoCache.set(normStr(c.name), hit.thumbnail.source); }
+          else wikiCastPhotoCache.set(normStr(c.name), "");
+        } catch {}
+      }));
+    }
+    return castList;
+  }
+
+  function mergeCastDetailed(existing, incoming) {
+    const map = new Map();
+    const add = (arr) => {
+      if (!Array.isArray(arr)) return;
+      for (const c of arr) {
+        if (!c?.name) continue;
+        const k = normStr(c.name); if (!k) continue;
+        const prev = map.get(k);
+        if (!prev) map.set(k, { name: c.name, role: c.role || "", photo: cleanImgUrl(c.photo) });
+        else { if (!prev.photo && c.photo) prev.photo = cleanImgUrl(c.photo); if (!prev.role && c.role) prev.role = c.role; }
+      }
+    };
+    add(existing); add(incoming);
+    return [...map.values()].sort((a, b) => (b.photo ? 1 : 0) - (a.photo ? 1 : 0)).slice(0, 16);
+  }
+  function mergeEpisodes(existingArr, incomingArr) {
+    const map = new Map();
+    const put = (ep) => {
+      if (!ep) return;
+      const sn = Number(ep.season), en = Number(ep.number);
+      if (!Number.isFinite(sn) || !Number.isFinite(en) || sn <= 0 || en <= 0) return;
+      const key = `${sn}_${en}`, prev = map.get(key);
+      const rVal = ep.rating?.average ? Number(ep.rating.average) : null;
+      const rSrc = ep.ratingSource || ep.rating?.source || null;
+      const dur = parseDurationToMinutes(ep.runtime);
+      if (!prev) {
+        map.set(key, {
+          id: ep.id || `ep_${key}`, season: sn, number: en, name: ep.name || `Episode ${en}`,
+          airdate: ep.airdate || null, runtime: dur || null,
+          rating: rVal ? { average: rVal, source: rSrc || "TVMaze" } : null,
+          summary: stripHtml(ep.summary || ""), image: ep.image?.medium ? { medium: ep.image.medium } : null, imdbId: ep.imdbId || null
+        });
+      } else {
+        const isGen = n => !n || /^episode\s*\d+$/i.test(String(n).trim()) || /^tba$/i.test(String(n).trim());
+        if (isGen(prev.name) && !isGen(ep.name)) prev.name = ep.name;
+        if (!prev.airdate && ep.airdate) prev.airdate = ep.airdate;
+        if (!prev.runtime && dur) prev.runtime = dur;
+        if (!prev.image?.medium && ep.image?.medium) prev.image = { medium: ep.image.medium };
+        if (!prev.imdbId && ep.imdbId) prev.imdbId = ep.imdbId;
+        if (stripHtml(ep.summary || "").length > (prev.summary || "").length) prev.summary = stripHtml(ep.summary);
+        if (rVal && (!prev.rating?.average || (rSrc === "IMDb" && prev.rating?.source !== "IMDb"))) prev.rating = { average: rVal, source: rSrc || prev.rating?.source || "TVMaze" };
+      }
+    };
+    if (Array.isArray(existingArr)) existingArr.forEach(put);
+    if (Array.isArray(incomingArr)) incomingArr.forEach(put);
+    return [...map.values()].sort((a, b) => a.season - b.season || a.number - b.number);
+  }
+
+  async function loadTrendingFeeds() {
+    if (trendingFeed.loaded || trendingFeed.loading) return;
+    trendingFeed.loading = true;
+    try {
+      const [movRes, serRes] = await Promise.allSettled([
+        fetchJSON("https://v3-cinemeta.strem.io/catalog/movie/top.json", null, 3800),
+        fetchJSON("https://v3-cinemeta.strem.io/catalog/series/top.json", null, 3800)
+      ]);
+      const mapMeta = (m, type, idx) => {
+        const id = m.id && /^tt\d+/i.test(m.id) ? m.id : null;
+        if (id && (!trendingRankMap.has(id) || idx + 1 < trendingRankMap.get(id))) trendingRankMap.set(id, idx + 1);
+        const { year, endYear } = parseYearFromReleaseInfo(m.releaseInfo);
+        const rVal = m.imdbRating && !isNaN(Number(m.imdbRating)) ? Number(m.imdbRating) : null;
+        return {
+          uid: id ? `imdb_${id}` : `cm_${type}_${normStr(m.name)}`, title: m.name || "", year, endYear,
+          releaseInfo: m.releaseInfo || null, type, imdbId: id,
+          poster: m.poster || (id ? `https://images.metahub.space/poster/medium/${id}/img` : null),
+          posterPool: m.poster ? [m.poster] : [], rating: rVal, ratingSource: rVal ? "IMDb" : null,
+          genres: Array.isArray(m.genres) ? m.genres : [], plot: m.description || "", trendingRank: idx + 1, sources: ["Cinemeta"]
+        };
+      };
+      if (movRes.status === "fulfilled" && Array.isArray(movRes.value?.metas)) {
+        trendingFeed.movies = movRes.value.metas.slice(0, 12).map((m, i) => mapMeta(m, "movie", i));
+        movRes.value.metas.slice(0, 100).forEach((m, i) => { if (m.id) trendingRankMap.set(m.id, i + 1); });
+      }
+      if (serRes.status === "fulfilled" && Array.isArray(serRes.value?.metas)) {
+        trendingFeed.series = serRes.value.metas.slice(0, 12).map((m, i) => mapMeta(m, "series", i));
+        serRes.value.metas.slice(0, 100).forEach((m, i) => { if (m.id && (!trendingRankMap.has(m.id) || i + 1 < trendingRankMap.get(m.id))) trendingRankMap.set(m.id, i + 1); });
+      }
+      trendingFeed.loaded = true;
+      if (state.searchMount && !(state.activeInput?.value || "").trim()) renderSearchHome();
+    } catch {}
+    finally { trendingFeed.loading = false; }
+  }
+
+  async function fetchIMDb(query, signal, highPriority = false) {
+    try {
+      const data = await runIMDbPriority(() => fetchJSON(`https://imdb.iamidiotareyoutoo.com/search?q=${encodeURIComponent(query)}`, signal, 3800), highPriority);
+      return (Array.isArray(data?.description) ? data.description : []).map(x => {
+        const id = x["#IMDB_ID"] || null, title = x["#TITLE"] || ""; if (!title) return null;
+        const yr = x["#YEAR"] ? parseInt(x["#YEAR"], 10) : null, aka = x["#AKA"] ? String(x["#AKA"]).trim() : null;
+        return {
+          uid: id ? `imdb_${id}` : `imdb_${normStr(title)}_${yr || ""}`, title,
+          altTitle: aka && normStr(aka) !== normStr(title) ? aka : null, year: Number.isFinite(yr) ? yr : null,
+          endYear: null, type: "movie", typeUncertain: true, imdbId: id,
+          poster: x["#IMG_POSTER"] || null, posterPool: x["#IMG_POSTER"] ? [x["#IMG_POSTER"]] : [],
+          rating: x["#RATING"] ? Number(x["#RATING"]) : null, ratingSource: x["#RATING"] ? "IMDb" : null,
+          age: pickFirstValidAge([x["#CONTENT_RATING"], x["#CERTIFICATE"], x["#RATED"]], "IMDb"),
+          cast: x["#ACTORS"] ? x["#ACTORS"].split(",").map(s => s.trim()).filter(Boolean) : [], castDetailed: [],
+          genres: [], plot: "", sources: ["IMDb"], imdbRank: x["#RANK"] || 999999
+        };
+      }).filter(Boolean);
+    } catch { return []; }
+  }
+  async function fetchIMDbDetails(imdbId, signal, highPriority = false) {
+    if (!imdbId) return null;
+    const key = `imdb_detail_${imdbId}`; if (enrichCache.has(key)) return enrichCache.get(key);
+    try {
+      const data = await runIMDbPriority(() => fetchJSON(`https://imdb.iamidiotareyoutoo.com/search?tt=${encodeURIComponent(imdbId)}`, signal, 4400), highPriority);
+      const s = data?.short || {}, top = data?.top || {}, main = data?.main || {}, fake = data?.fake || {}, story = data?.storyLine || {}, alt = data?.imdb || {};
+      const ratingVal = s?.aggregateRating?.ratingValue ?? top?.ratingsSummary?.aggregateRating ?? main?.ratingsSummary?.aggregateRating ?? alt?.rating ?? null;
+      const ratingVotes = s?.aggregateRating?.ratingCount ?? top?.ratingsSummary?.voteCount ?? main?.ratingsSummary?.voteCount ?? alt?.votes ?? null;
+      const certCands = [
+        { val: s?.contentRating, src: "IMDb" }, { val: top?.certificate?.rating, src: "IMDb" },
+        { val: main?.certificate?.rating, src: "IMDb" }, { val: story?.certificate?.rating, src: "IMDb" },
+        { val: fake?.["#CONTENT_RATING"], src: "IMDb" }, { val: alt?.certificate, src: "IMDb" }
+      ];
+      for (const edges of [top?.certificates?.edges, main?.certificates?.edges, data?.certificates?.edges]) {
+        if (Array.isArray(edges)) {
+          [...edges].sort((a, b) => {
+            const r = c => c === "IN" ? 0 : c === "US" ? 1 : c === "GB" ? 2 : 3;
+            return r(a?.node?.country?.id || "") - r(b?.node?.country?.id || "");
+          }).forEach(e => { if (e?.node?.rating) certCands.push({ val: e.node.rating, src: e?.node?.country?.id ? `IMDb ${e.node.country.id}` : "IMDb" }); });
+        }
+      }
+      const age = pickFirstValidAge(certCands, "IMDb") || pickFirstValidAge(deepScanCertificates(data), "IMDb");
+      const typeStr = String(s?.["@type"] || top?.titleType?.id || alt?.type || "").toLowerCase();
+      const isSeries = typeStr.includes("series") || typeStr.includes("tv");
+      const seasonsArr = main?.episodes?.seasons || top?.episodes?.seasons || [];
+      const castEdges = main?.cast?.edges || top?.cast?.edges || [];
+      const castDetailed = Array.isArray(castEdges) ? castEdges.slice(0, 14).map(e => ({
+        name: e?.node?.name?.nameText?.text || "", role: e?.node?.characters?.[0]?.name || "", photo: e?.node?.name?.primaryImage?.url || null
+      })).filter(c => c.name) : [];
+      const res = {
+        rating: ratingVal ? Number(ratingVal) : null, ratingSource: ratingVal ? "IMDb" : null, ratingVotes: ratingVotes ? Number(ratingVotes) : null, age,
+        year: Number(top?.releaseYear?.year || alt?.year || (s?.datePublished ? String(s.datePublished).slice(0, 4) : 0)) || null,
+        endYear: Number(top?.releaseYear?.endYear || 0) || null, type: isSeries ? "series" : (typeStr ? "movie" : null),
+        seasonsCount: Array.isArray(seasonsArr) && seasonsArr.length ? seasonsArr.length : null,
+        episodesCount: main?.episodes?.episodes?.total ?? top?.episodes?.episodes?.total ?? null,
+        cast: castDetailed.length ? castDetailed.map(c => c.name) : (Array.isArray(s?.actor) ? s.actor.map(a => a?.name).filter(Boolean) : []),
+        castDetailed,
+        directors: Array.isArray(s?.director) ? s.director.map(d => d?.name).filter(Boolean) : [],
+        writers: Array.isArray(s?.creator) ? s.creator.filter(w => w?.["@type"] === "Person").map(w => w?.name).filter(Boolean) : [],
+        genres: Array.isArray(s?.genre) ? s.genre : (typeof s?.genre === "string" ? [s.genre] : (top?.genres?.genres || []).map(g => g.text).filter(Boolean)),
+        runtime: (top?.runtime?.seconds || main?.runtime?.seconds) ? formatRuntimeMinutes(Math.round((top?.runtime?.seconds || main?.runtime?.seconds) / 60)) : formatRuntimeMinutes(s?.duration),
+        plot: stripHtml(top?.plot?.plotText?.plainText || s?.description || alt?.plot || ""),
+        poster: s?.image || top?.primaryImage?.url || main?.primaryImage?.url || fake?.["#IMG_POSTER"] || alt?.poster || null,
+        trailerUrl: s?.trailer?.url || s?.trailer?.embedUrl || null,
+        countries: Array.isArray(top?.countriesOfOrigin?.countries) ? top.countriesOfOrigin.countries.map(c => c?.text || c?.id).filter(Boolean) : [],
+        languages: Array.isArray(top?.spokenLanguages?.spokenLanguages) ? top.spokenLanguages.spokenLanguages.map(l => l?.text || l?.id).filter(Boolean) : [],
+        statusRaw: top?.productionStatus?.currentProductionStage?.text || top?.seriesStatus?.text || (isSeries && top?.releaseYear?.endYear ? "Ended" : null),
+        airDate: s?.datePublished || null, sources: ["IMDb"]
+      };
+      if (res.rating || res.age || res.poster || res.castDetailed.length || res.plot) enrichCache.set(key, res);
+      return res;
+    } catch { return null; }
+  }
+  async function fetchIMDbSeasonEpisodes(imdbId, seasonNum, signal) {
+    if (!imdbId || !seasonNum) return [];
+    const key = `${imdbId}_lsn_${seasonNum}`; if (seasonImdbCache.has(key)) return seasonImdbCache.get(key);
+    try {
+      const data = await runIMDbPriority(() => fetchJSON(`https://imdb.iamidiotareyoutoo.com/search?tt=${encodeURIComponent(imdbId)}&lsn=${encodeURIComponent(seasonNum)}`, signal, 4200), true);
+      const eps = [];
+      const collect = node => {
+        if (!node || typeof node !== "object") return;
+        const en = node.episodeNumber ?? node.number ?? node.series?.episodeNumber?.episodeNumber;
+        const sn = node.seasonNumber ?? node.season ?? node.series?.episodeNumber?.seasonNumber ?? seasonNum;
+        const title = node.titleText?.text || node.originalTitleText?.text || node.name || node.title || "";
+        if (en != null && Number.isFinite(Number(en)) && (title || node.ratingsSummary || node.releaseDate)) {
+          const rd = node.releaseDate;
+          const airdate = typeof rd === "string" ? rd.slice(0, 10) : (rd?.year ? (rd.month && rd.day ? `${rd.year}-${String(rd.month).padStart(2, "0")}-${String(rd.day).padStart(2, "0")}` : String(rd.year)) : null);
+          const rVal = node.ratingsSummary?.aggregateRating ?? node.rating?.average ?? (typeof node.rating === "number" ? node.rating : null);
+          const rt = node.runtime?.seconds ? Math.round(node.runtime.seconds / 60) : parseDurationToMinutes(node.runtime);
+          const img = node.primaryImage?.url || node.image?.medium || node.image?.url || null;
+          eps.push({
+            id: node.id || `${imdbId}_s${sn}e${en}`, imdbId: node.id && /^tt\d+/i.test(node.id) ? node.id : null,
+            season: Number(sn), number: Number(en), name: title || `Episode ${en}`, airdate, runtime: rt,
+            rating: rVal ? { average: Number(rVal), source: "IMDb" } : null, ratingSource: rVal ? "IMDb" : null,
+            summary: stripHtml(node.plot?.plotText?.plainText || node.summary || node.description || ""), image: img ? { medium: img } : null
+          });
+        }
+      };
+      for (const arr of [data?.main?.episodes?.episodes?.edges, data?.top?.episodes?.episodes?.edges, data?.episodes?.edges, data?.episodes, data?.data?.episodes, data?.description, data?.main?.episodes?.items]) {
+        if (Array.isArray(arr)) arr.forEach(x => collect(x?.node || x));
+      }
+      if (eps.length) seasonImdbCache.set(key, eps);
+      return eps;
+    } catch { return []; }
+  }
+  async function fetchCinemetaSearch(query, type, signal) {
+    try {
+      const data = await fetchJSON(`https://v3-cinemeta.strem.io/catalog/${type}/top/search=${encodeURIComponent(query)}.json`, signal, 3200);
+      return (Array.isArray(data?.metas) ? data.metas : []).slice(0, 10).map((m, idx) => {
+        const id = m.id && /^tt\d+/i.test(m.id) ? m.id : null;
+        const { year, endYear } = parseYearFromReleaseInfo(m.releaseInfo);
+        const poster = m.poster || (id ? `https://images.metahub.space/poster/medium/${id}/img` : null);
+        const rVal = m.imdbRating && !isNaN(Number(m.imdbRating)) ? Number(m.imdbRating) : null;
+        return {
+          uid: id ? `imdb_${id}` : `cm_${type}_${normStr(m.name)}_${year || ""}`, title: m.name || "", year, endYear,
+          releaseInfo: m.releaseInfo || null, type: type === "series" ? "series" : "movie", imdbId: id,
+          poster, posterPool: poster ? [poster] : [], rating: rVal, ratingSource: rVal ? "IMDb" : null,
+          age: pickFirstValidAge([m.certification, m.contentRating], "Cinemeta"),
+          cast: Array.isArray(m.cast) ? m.cast : [], castDetailed: [], directors: Array.isArray(m.director) ? m.director : [],
+          genres: Array.isArray(m.genres) ? m.genres : [], runtime: formatRuntimeMinutes(m.runtime), plot: m.description || "",
+          awards: m.awards || null, trendingRank: id ? (trendingRankMap.get(id) || null) : null, cinemetaPos: idx + 1, sources: ["Cinemeta"]
+        };
+      }).filter(x => x.title);
+    } catch { return []; }
+  }
+  async function fetchTMDBAddonMeta(imdbId, itemType, signal) {
+    if (!imdbId || !/^tt\d+/i.test(imdbId)) return null;
+    const types = (itemType === "series" || itemType === "anime") ? ["series", "movie"] : ["movie", "series"];
+    for (const t of types) {
+      const key = `tmdb_pub_${t}_${imdbId}`; if (enrichCache.has(key)) return enrichCache.get(key);
+      try {
+        const data = await fetchJSON(`https://94c8cb9f702d-tmdb-addon.baby-beamup.club/meta/${t}/${encodeURIComponent(imdbId)}.json`, signal, 3400);
+        const m = data?.meta; if (!m?.name) continue;
+        const certCands = [
+          { val: m.certification, src: "TMDB-Pub" }, { val: m.ageRating, src: "TMDB-Pub" },
+          { val: m.contentRating, src: "TMDB-Pub" }, { val: m.rated, src: "TMDB-Pub" },
+          { val: m.mpaa, src: "TMDB-Pub" }, { val: m.maturityRating, src: "TMDB-Pub" }
+        ];
+        if (Array.isArray(m.links)) m.links.forEach(lk => { if (lk?.category && /cert|rating|age|maturity/i.test(lk.category) && lk.name) certCands.push({ val: lk.name, src: "TMDB-Pub" }); });
+        const age = pickFirstValidAge(certCands, "TMDB-Pub");
+        const castDetailed = Array.isArray(m.app_extras?.cast) ? m.app_extras.cast.slice(0, 14).map(c => ({ name: c?.name || "", role: c?.character || c?.role || "", photo: cleanImgUrl(c?.photo || c?.image || null) })).filter(c => c.name) : [];
+        const rVal = m.imdbRating && !isNaN(Number(m.imdbRating)) ? Number(m.imdbRating) : null;
+        const { year, endYear } = parseYearFromReleaseInfo(m.releaseInfo);
+        const yt = (m.trailers || []).find(tr => tr?.source);
+        let episodes = [], seasonsCount = null;
+        if (Array.isArray(m.videos) && m.videos.length) {
+          episodes = m.videos.filter(v => Number(v.season) > 0 && Number(v.episode || v.number) > 0).map(v => ({
+            id: v.id || `${imdbId}_${v.season}_${v.episode || v.number}`, season: Number(v.season), number: Number(v.episode || v.number),
+            name: v.name || v.title || `Episode ${v.episode || v.number}`, airdate: v.released ? String(v.released).slice(0, 10) : null,
+            runtime: parseDurationToMinutes(v.runtime) || null, rating: v.rating && !isNaN(Number(v.rating)) ? { average: Number(v.rating), source: "TMDB" } : null,
+            summary: stripHtml(v.overview || v.description || ""), image: v.thumbnail ? { medium: v.thumbnail } : null
+          }));
+          if (episodes.length) seasonsCount = new Set(episodes.map(e => e.season)).size;
+        }
+        const res = {
+          title: m.name, rating: rVal, ratingSource: rVal ? "IMDb" : null, age, year, endYear, releaseInfo: m.releaseInfo || null,
+          type: t, poster: m.poster || null, plot: stripHtml(m.description || ""), genres: Array.isArray(m.genres) ? m.genres : [],
+          runtime: formatRuntimeMinutes(m.runtime), cast: castDetailed.length ? castDetailed.map(c => c.name) : (Array.isArray(m.cast) ? m.cast : []),
+          castDetailed, directors: Array.isArray(m.director) ? m.director : (typeof m.director === "string" ? [m.director] : []),
+          writers: Array.isArray(m.writer) ? m.writer : [], countries: m.country ? String(m.country).split(",").map(s => s.trim()).filter(Boolean) : [],
+          languages: m.language ? String(m.language).split(",").map(s => s.trim()).filter(Boolean) : [],
+          trailerUrl: yt?.source ? `https://www.youtube.com/watch?v=${yt.source}` : null, statusRaw: m.status || null, seasonsCount, episodesCount: episodes.length || null, episodes, sources: ["TMDB-Pub"]
+        };
+        enrichCache.set(key, res);
+        return res;
+      } catch (err) {
+        if (err?.name === "AbortError" || signal?.aborted) return null;
+      }
+    }
+    return null;
+  }
+  async function fetchCinemetaMeta(imdbId, itemType, signal) {
+    if (!imdbId || !/^tt\d+/i.test(imdbId)) return null;
+    const types = itemType === "series" || itemType === "anime" ? ["series", "movie"] : ["movie", "series"];
+    for (const t of types) {
+      const key = `cinemeta_meta_${t}_${imdbId}`; if (enrichCache.has(key)) return enrichCache.get(key);
+      try {
+        const data = await fetchJSON(`https://v3-cinemeta.strem.io/meta/${t}/${encodeURIComponent(imdbId)}.json`, signal, 3400);
+        const m = data?.meta; if (!m?.name) continue;
+        const rVal = m.imdbRating && !isNaN(Number(m.imdbRating)) ? Number(m.imdbRating) : null;
+        const { year, endYear } = parseYearFromReleaseInfo(m.releaseInfo);
+        const trailers = Array.isArray(m.trailers) ? m.trailers : [];
+        const yt = trailers.find(tr => tr?.source && tr?.type === "Trailer") || trailers[0];
+        let episodes = [], seasonsCount = null;
+        if (Array.isArray(m.videos) && m.videos.length) {
+          episodes = m.videos.filter(v => Number(v.season) > 0 && Number(v.episode || v.number) > 0).map(v => ({
+            id: v.id || `${imdbId}_${v.season}_${v.episode || v.number}`, season: Number(v.season), number: Number(v.episode || v.number),
+            name: v.name || v.title || `Episode ${v.episode || v.number}`, airdate: v.released ? String(v.released).slice(0, 10) : null,
+            runtime: parseDurationToMinutes(v.runtime) || null, rating: v.rating && !isNaN(Number(v.rating)) ? { average: Number(v.rating), source: "IMDb" } : null,
+            summary: stripHtml(v.overview || v.description || ""), image: v.thumbnail ? { medium: v.thumbnail } : null
+          }));
+          if (episodes.length) seasonsCount = new Set(episodes.map(e => e.season)).size;
+        }
+        const res = {
+          title: m.name, rating: rVal, ratingSource: rVal ? "IMDb" : null, age: pickFirstValidAge([m.certification, m.contentRating, m.rated], "Cinemeta"),
+          year, endYear, releaseInfo: m.releaseInfo || null, type: t, poster: m.poster || `https://images.metahub.space/poster/medium/${imdbId}/img`,
+          plot: stripHtml(m.description || ""), genres: Array.isArray(m.genres) ? m.genres : [], runtime: formatRuntimeMinutes(m.runtime),
+          cast: Array.isArray(m.cast) ? m.cast : [], directors: Array.isArray(m.director) ? m.director : (typeof m.director === "string" ? [m.director] : []),
+          writers: Array.isArray(m.writer) ? m.writer : [], awards: m.awards || null,
+          countries: m.country ? String(m.country).split(",").map(s => s.trim()).filter(Boolean) : [],
+          languages: m.language ? String(m.language).split(",").map(s => s.trim()).filter(Boolean) : [],
+          trailerUrl: yt?.source ? `https://www.youtube.com/watch?v=${yt.source}` : null, statusRaw: m.status || null, seasonsCount, episodesCount: episodes.length || null, episodes, sources: ["Cinemeta"]
+        };
+        enrichCache.set(key, res);
+        return res;
+      } catch {}
+    }
+    return null;
+  }
+  async function fetchItunes(query, country, entity, signal) {
+    try {
+      const data = await fetchJSON(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&country=${country}&entity=${entity}&limit=10`, signal, 2800);
+      return (Array.isArray(data?.results) ? data.results : []).map(x => {
+        const isEp = x.kind === "tv-episode", isSeason = x.collectionType === "TV Season" || x.wrapperType === "collection";
+        const rawTitle = isEp ? (x.trackName || "") : (isSeason ? (x.artistName || x.collectionName || "") : (x.trackName || x.collectionName || ""));
+        if (!rawTitle) return null;
+        const title = isSeason ? stripSeasonSuffix(rawTitle) : rawTitle;
+        const yr = x.releaseDate ? parseInt(x.releaseDate.slice(0, 4), 10) : null;
+        const poster = x.artworkUrl100 || x.artworkUrl60 || null;
+        return {
+          uid: `itunes_${x.trackId || x.collectionId || normStr(title)}`, title, year: Number.isFinite(yr) ? yr : null,
+          type: isEp ? "episode" : (isSeason ? "series" : "movie"), parentShow: isEp ? (x.artistName || "") : null,
+          poster, posterPool: poster ? [poster] : [], age: normalizeAge(x.contentAdvisoryRating, `iTunes ${country}`),
+          cast: (!isEp && !isSeason && x.artistName) ? [x.artistName] : [], genres: x.primaryGenreName ? [x.primaryGenreName] : [],
+          episodesCount: isSeason && x.trackCount ? x.trackCount : null, runtime: x.trackTimeMillis ? formatRuntimeMinutes(Math.round(x.trackTimeMillis / 60000)) : null,
+          plot: x.longDescription || x.shortDescription || "", sources: ["iTunes"]
+        };
+      }).filter(Boolean);
+    } catch { return []; }
+  }
+  async function fetchItunesMetadataForItem(item, signal) {
+    const key = `itunes_meta_${normStr(item.title)}_${item.year || ""}_${item.type}`; if (enrichCache.has(key)) return enrichCache.get(key);
+    const isTV = item.type === "series" || item.type === "anime";
+    const calls = isTV ? [fetchItunes(item.title, "US", "tvSeason", signal), fetchItunes(item.title, "GB", "tvSeason", signal)] : [fetchItunes(item.title, "IN", "movie", signal), fetchItunes(item.title, "US", "movie", signal)];
+    const all = (await Promise.allSettled(calls)).flatMap(s => s.status === "fulfilled" ? s.value : []);
+    const nTarget = normStr(stripSeasonSuffix(item.title));
+    let bestAge = null, bestPoster = null, bestRuntime = null, bestGenres = [];
+    for (const cand of all) {
+      const nCand = normStr(stripSeasonSuffix(cand.type === "episode" && cand.parentShow ? cand.parentShow : cand.title));
+      if (stringSimilarity(nTarget, nCand) < 0.78 && nCand !== nTarget) continue;
+      if (!isTV && item.year && cand.year && Math.abs(item.year - cand.year) > 2) continue;
+      if (isTV && item.year && cand.year && cand.year < item.year - 1) continue;
+      if (!bestAge && cand.age) bestAge = cand.age;
+      if (!bestPoster && cand.poster) bestPoster = cand.poster;
+      if (!bestRuntime && cand.runtime && cand.type !== "episode") bestRuntime = cand.runtime;
+      if (!bestGenres.length && cand.genres?.length) bestGenres = cand.genres;
+      if (bestAge && bestPoster) break;
+    }
+    const res = { age: bestAge, poster: bestPoster, runtime: bestRuntime, genres: bestGenres, sources: bestAge ? ["iTunes"] : [] };
+    if (res.age || res.poster) enrichCache.set(key, res);
+    return res;
+  }
+  async function fetchTVMaze(query, parsed, signal) {
+    let shows = [];
+    try {
+      if (parsed.imdbId) { const single = await fetchJSON(`https://api.tvmaze.com/lookup/shows?imdb=${encodeURIComponent(parsed.imdbId)}`, signal, 3000); if (single?.id) shows = [{ show: single }]; }
+      else { const data = await fetchJSON(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(query)}`, signal, 3000); shows = Array.isArray(data) ? data.slice(0, 8) : []; }
+    } catch { return []; }
+    const results = shows.map(({ show: s }) => {
+      if (!s?.name) return null;
+      const rVal = s.rating?.average ? Number(s.rating.average) : null;
+      return {
+        uid: s.externals?.imdb ? `imdb_${s.externals.imdb}` : `tvmaze_${s.id}`, tvmazeId: s.id, title: s.name,
+        year: s.premiered ? parseInt(s.premiered.slice(0, 4), 10) : null, endYear: s.ended ? parseInt(s.ended.slice(0, 4), 10) : null,
+        type: "series", imdbId: s.externals?.imdb || null, poster: s.image?.medium || s.image?.original || null,
+        posterPool: [s.image?.medium, s.image?.original].filter(Boolean), rating: rVal, ratingSource: rVal ? "TVMaze" : null,
+        genres: Array.isArray(s.genres) ? s.genres : [], runtime: s.averageRuntime ? `${s.averageRuntime}m/ep` : null,
+        statusRaw: s.status || null, network: s.network?.name || s.webChannel?.name || null, languages: s.language ? [s.language] : [],
+        countries: s.network?.country?.name ? [s.network.country.name] : [], plot: stripHtml(s.summary || ""), tvmazeWeight: s.weight || 0, sources: ["TVMaze"]
+      };
+    }).filter(Boolean);
+    if (results.length && (parsed.season !== null || parsed.episode !== null)) {
+      const top = results[0];
+      if (Math.max(stringSimilarity(parsed.baseTitle, top.title), tokenMatchScore(parsed.baseTitle, top.title)) >= 0.55) {
+        if (parsed.season !== null && parsed.episode !== null) {
+          try {
+            const ep = await fetchJSON(`https://api.tvmaze.com/shows/${top.tvmazeId}/episodebynumber?season=${parsed.season}&number=${parsed.episode}`, signal, 2600);
+            if (ep?.name) results.unshift({
+              uid: `tvmaze_ep_${ep.id}`, tvmazeId: top.tvmazeId, title: ep.name, parentShow: top.title,
+              year: ep.airdate ? parseInt(ep.airdate.slice(0, 4), 10) : top.year, airDate: ep.airdate || null,
+              type: "episode", seasonNum: ep.season, episodeNum: ep.number, imdbId: top.imdbId,
+              poster: ep.image?.medium || top.poster, posterPool: [ep.image?.medium, top.poster].filter(Boolean),
+              rating: ep.rating?.average ? Number(ep.rating.average) : top.rating, ratingSource: ep.rating?.average ? "TVMaze" : top.ratingSource,
+              genres: top.genres, runtime: ep.runtime ? `${ep.runtime}m` : top.runtime, plot: stripHtml(ep.summary || ""), sources: ["TVMaze"], isExactEpisodeHit: true
+            });
+          } catch {}
+        } else {
+          try {
+            const eps = await fetchJSON(`https://api.tvmaze.com/shows/${top.tvmazeId}/episodes`, signal, 2800);
+            if (Array.isArray(eps) && eps.length) {
+              top.seasonsCount = new Set(eps.map(e => e.season)).size; top.episodesCount = eps.length;
+              top._episodes = eps.map(e => ({ ...e, rating: e.rating?.average ? { average: Number(e.rating.average), source: "TVMaze" } : null }));
+              if (parsed.season !== null) {
+                const sEps = eps.filter(e => e.season === parsed.season);
+                if (sEps.length) { top.matchedSeasonInfo = `Season ${parsed.season} (${sEps[0].airdate ? sEps[0].airdate.slice(0, 4) : "TBA"} · ${sEps.length} eps)`; top.matchedSeasonNum = parsed.season; }
+              } else if (parsed.episode !== null) {
+                const ep = eps[parsed.episode - 1] || eps.find(e => e.number === parsed.episode);
+                if (ep) results.unshift({
+                  uid: `tvmaze_ep_${ep.id}`, tvmazeId: top.tvmazeId, title: ep.name, parentShow: top.title,
+                  year: ep.airdate ? parseInt(ep.airdate.slice(0, 4), 10) : top.year, airDate: ep.airdate || null,
+                  type: "episode", seasonNum: ep.season, episodeNum: ep.number, imdbId: top.imdbId,
+                  poster: ep.image?.medium || top.poster, posterPool: [ep.image?.medium, top.poster].filter(Boolean),
+                  rating: ep.rating?.average ? Number(ep.rating.average) : top.rating, ratingSource: ep.rating?.average ? "TVMaze" : top.ratingSource,
+                  genres: top.genres, runtime: ep.runtime ? `${ep.runtime}m` : null, plot: stripHtml(ep.summary || ""), sources: ["TVMaze"], isExactEpisodeHit: true
+                });
+              }
+            }
+          } catch {}
+        }
+      }
+    }
+    return results;
+  }
+  async function fetchTVMazeFull(tvmazeId, signal) {
+    if (!tvmazeId) return null;
+    const key = `tvmaze_full_${tvmazeId}`; if (enrichCache.has(key)) return enrichCache.get(key);
+    try {
+      const data = await fetchJSON(`https://api.tvmaze.com/shows/${tvmazeId}?embed[]=cast&embed[]=seasons&embed[]=episodes`, signal, 3600);
+      const emb = data?._embedded || {};
+      const seasons = Array.isArray(emb.seasons) ? emb.seasons : [];
+      const episodes = Array.isArray(emb.episodes) ? emb.episodes.map(e => ({ ...e, rating: e.rating?.average ? { average: Number(e.rating.average), source: "TVMaze" } : null })) : [];
+      const castDetailed = Array.isArray(emb.cast) ? emb.cast.slice(0, 16).map(c => ({ name: c?.person?.name || "", role: c?.character?.name || "", photo: c?.person?.image?.medium || c?.person?.image?.original || null })).filter(c => c.name) : [];
+      const rVal = data?.rating?.average ? Number(data.rating.average) : null;
+      const res = {
+        tvmazeId, seasonsCount: seasons.length || (episodes.length ? new Set(episodes.map(e => e.season)).size : null),
+        episodesCount: episodes.length || null, episodes, castDetailed, cast: castDetailed.map(c => c.name),
+        rating: rVal, ratingSource: rVal ? "TVMaze" : null, imdbId: data?.externals?.imdb || null, poster: data?.image?.medium || data?.image?.original || null,
+        network: data?.network?.name || data?.webChannel?.name || null, statusRaw: data?.status || null,
+        languages: data?.language ? [data.language] : [], countries: data?.network?.country?.name ? [data.network.country.name] : [], tvmazeWeight: data?.weight || 0, sources: ["TVMaze"]
+      };
+      enrichCache.set(key, res);
+      return res;
+    } catch { return null; }
+  }
+  async function fetchWikidataCerts(imdbId, signal) {
+    if (!imdbId || !/^tt\d{6,10}$/i.test(imdbId)) return null;
+    const key = `wd_cert_${imdbId}`; if (enrichCache.has(key)) return enrichCache.get(key);
+    const sparql = `SELECT ?cbfcLabel ?mpaaLabel ?bbfcLabel ?fskLabel WHERE { ?item wdt:P345 "${imdbId}". OPTIONAL { ?item wdt:P6452 ?cbfc. } OPTIONAL { ?item wdt:P1657 ?mpaa. } OPTIONAL { ?item wdt:P2629 ?bbfc. } OPTIONAL { ?item wdt:P1981 ?fsk. } SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } LIMIT 3`;
+    try {
+      const data = await fetchJSON(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(sparql)}`, signal, 3200, { headers: { Accept: "application/sparql-results+json" } });
+      const cands = [];
+      for (const r of (data?.results?.bindings || [])) {
+        if (r.cbfcLabel?.value) cands.push({ val: r.cbfcLabel.value, src: "CBFC (IN)" });
+        if (r.mpaaLabel?.value) cands.push({ val: r.mpaaLabel.value, src: "MPA (US)" });
+        if (r.bbfcLabel?.value) cands.push({ val: r.bbfcLabel.value, src: "BBFC (UK)" });
+        if (r.fskLabel?.value) cands.push({ val: r.fskLabel.value, src: "FSK (DE)" });
+      }
+      const age = pickFirstValidAge(cands, "Wikidata");
+      if (age) enrichCache.set(key, { age });
+      return age ? { age, sources: ["Wikidata"] } : null;
+    } catch { return null; }
+  }
+  async function fetchAniList(query, signal) {
+    const gql = `query ($search: String) { Page(perPage: 5) { media(type: ANIME, search: $search, sort: SEARCH_MATCH) { id title { romaji english } seasonYear format episodes duration averageScore popularity isAdult status genres description(asHtml: false) coverImage { large medium } studios(isMain: true) { nodes { name } } trailer { id site } } } }`;
+    try {
+      const data = await fetchJSON("https://graphql.anilist.co", signal, 3000, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ query: gql, variables: { search: query } }) });
+      return (data?.data?.Page?.media || []).map(a => {
+        const title = a.title?.english || a.title?.romaji || ""; if (!title) return null;
+        return {
+          uid: `anilist_${a.id}`, title, altTitle: a.title?.romaji && a.title.romaji !== title ? a.title.romaji : null, year: a.seasonYear || null,
+          type: a.format === "MOVIE" ? "anime movie" : "anime", poster: a.coverImage?.large || a.coverImage?.medium || null,
+          posterPool: [a.coverImage?.large, a.coverImage?.medium].filter(Boolean),
+          rating: a.averageScore ? Number((a.averageScore / 10).toFixed(1)) : null, ratingSource: a.averageScore ? "AniList" : null, ratingVotes: a.popularity || null,
+          age: a.isAdult ? normalizeAge("18+", "AniList") : null, cast: (a.studios?.nodes || []).map(n => n.name).filter(Boolean),
+          genres: (a.genres || []).slice(0, 3), seasonsCount: a.format === "TV" ? 1 : null, episodesCount: a.episodes || null, runtime: a.duration ? `${a.duration}m` : null,
+          statusRaw: a.status || null, plot: stripHtml(a.description || ""), trailerUrl: a.trailer?.site === "youtube" && a.trailer?.id ? `https://www.youtube.com/watch?v=${a.trailer.id}` : null, sources: ["AniList"]
+        };
+      }).filter(Boolean);
+    } catch { return []; }
+  }
+  async function fetchJikan(query, signal) {
+    try {
+      const data = await fetchJSON(`https://api.jikan.moe/v4/anime?q=${encodeURIComponent(query)}&limit=5`, signal, 2800);
+      return (data?.data || []).map(a => {
+        const title = a.title_english || a.title || ""; if (!title) return null;
+        const yr = a.year || (a.aired?.from ? parseInt(a.aired.from.slice(0, 4), 10) : null);
+        return {
+          uid: `mal_${a.mal_id}`, title, altTitle: a.title && a.title !== title ? a.title : null, year: Number.isFinite(yr) ? yr : null,
+          endYear: a.aired?.to ? parseInt(a.aired.to.slice(0, 4), 10) : null, type: a.type === "Movie" ? "anime movie" : "anime",
+          poster: a.images?.jpg?.image_url || a.images?.webp?.image_url || null, posterPool: [a.images?.jpg?.large_image_url, a.images?.jpg?.image_url].filter(Boolean),
+          rating: a.score ? Number(a.score) : null, ratingSource: a.score ? "MAL" : null, ratingVotes: a.scored_by || null,
+          age: normalizeAge(a.rating, "MAL"), cast: (a.studios || []).map(st => st.name).filter(Boolean), genres: (a.genres || []).map(g => g.name).slice(0, 3),
+          seasonsCount: a.type === "TV" ? 1 : null, episodesCount: a.episodes || null, runtime: a.duration || null, statusRaw: a.status || null, trailerUrl: a.trailer?.url || null, plot: a.synopsis || "", sources: ["MAL"]
+        };
+      }).filter(Boolean);
+    } catch { return []; }
+  }
+  async function fetchWikipedia(query, signal) {
+    try {
+      const data = await fetchJSON(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&srlimit=5&srinfo=suggestion&format=json&origin=*`, signal, 2600);
+      const suggestion = data?.query?.searchinfo?.suggestion || null;
+      const mediaRe = /\b(film|movie|television series|tv series|web series|miniseries|anime|sitcom|drama series|directed by|starring|released in)\b/i;
+      const matched = (data?.query?.search || []).map(h => ({ h, cleanSnippet: stripHtml(h.snippet || "") })).filter(m => mediaRe.test(m.h.title) || mediaRe.test(m.cleanSnippet));
+      const thumbMap = new Map();
+      if (matched.length) {
+        try {
+          const imgData = await fetchJSON(`https://en.wikipedia.org/w/api.php?action=query&pageids=${matched.map(m => m.h.pageid).join("|")}&prop=pageimages&pithumbsize=320&format=json&origin=*`, signal, 2200);
+          Object.values(imgData?.query?.pages || {}).forEach(p => { if (p?.pageid && p?.thumbnail?.source) thumbMap.set(p.pageid, p.thumbnail.source); });
+        } catch {}
+      }
+      const items = matched.map(({ h, cleanSnippet }) => {
+        const yrT = h.title.match(/\((\d{4})\s+(?:film|TV|web|series)/i), yrS = cleanSnippet.match(/\b(19\d{2}|20[0-3]\d)\b/);
+        return {
+          uid: `wiki_${h.pageid}`, title: h.title.replace(/\s*\([^)]*(?:film|series|anime|season|episode|miniseries|tv)[^)]*\)\s*$/i, "").trim(),
+          year: yrT ? parseInt(yrT[1], 10) : (yrS ? parseInt(yrS[1], 10) : null),
+          type: /\b(series|miniseries|sitcom|season|television)\b/i.test(h.title + " " + cleanSnippet) ? "series" : "movie",
+          poster: thumbMap.get(h.pageid) || null, posterPool: thumbMap.get(h.pageid) ? [thumbMap.get(h.pageid)] : [], plot: cleanSnippet, sources: ["Wiki"], isWikiFallback: true
+        };
+      });
+      return { suggestion, items };
+    } catch { return { suggestion: null, items: [] }; }
+  }
+  function mapOMDb(x) {
+    const yr = x.Year ? parseInt(String(x.Year).slice(0, 4), 10) : null, poster = x.Poster && x.Poster !== "N/A" ? x.Poster : null;
+    const rVal = x.imdbRating && x.imdbRating !== "N/A" ? Number(x.imdbRating) : null;
+    return {
+      uid: x.imdbID ? `imdb_${x.imdbID}` : `omdb_${normStr(x.Title)}`, title: x.Title, year: Number.isFinite(yr) ? yr : null,
+      releaseInfo: x.Year && x.Year !== "N/A" ? x.Year : null, type: x.Type === "series" ? "series" : (x.Type === "episode" ? "episode" : "movie"),
+      imdbId: x.imdbID || null, poster, posterPool: poster ? [poster] : [], rating: rVal, ratingSource: rVal ? "IMDb" : null,
+      ratingVotes: x.imdbVotes && x.imdbVotes !== "N/A" ? Number(String(x.imdbVotes).replace(/,/g, "")) : null, age: normalizeAge(x.Rated, "OMDb"),
+      cast: x.Actors && x.Actors !== "N/A" ? x.Actors.split(",").map(s => s.trim()) : [],
+      directors: x.Director && x.Director !== "N/A" ? x.Director.split(",").map(s => s.trim()) : [],
+      writers: x.Writer && x.Writer !== "N/A" ? x.Writer.split(",").map(s => s.trim()) : [],
+      genres: x.Genre && x.Genre !== "N/A" ? x.Genre.split(",").map(s => s.trim()) : [],
+      seasonsCount: x.totalSeasons && x.totalSeasons !== "N/A" ? parseInt(x.totalSeasons, 10) : null,
+      runtime: x.Runtime && x.Runtime !== "N/A" ? formatRuntimeMinutes(x.Runtime) : null,
+      awards: x.Awards && x.Awards !== "N/A" ? x.Awards : null,
+      countries: x.Country && x.Country !== "N/A" ? x.Country.split(",").map(s => s.trim()) : [],
+      languages: x.Language && x.Language !== "N/A" ? x.Language.split(",").map(s => s.trim()) : [],
+      plot: x.Plot && x.Plot !== "N/A" ? x.Plot : "", sources: ["OMDb"]
+    };
+  }
+  async function fetchOMDb(query, parsed, signal) {
+    if (!omdbApiKey) return [];
+    try {
+      if (parsed.imdbId) { const d = await fetchJSON(`https://www.omdbapi.com/?apikey=${encodeURIComponent(omdbApiKey)}&i=${encodeURIComponent(parsed.imdbId)}&plot=full`, signal, 3200); return d?.Response === "True" ? [mapOMDb(d)] : []; }
+      const d = await fetchJSON(`https://www.omdbapi.com/?apikey=${encodeURIComponent(omdbApiKey)}&s=${encodeURIComponent(query)}${parsed.year ? `&y=${parsed.year}` : ""}`, signal, 3200);
+      return d?.Response === "True" && Array.isArray(d.Search) ? d.Search.slice(0, 6).map(mapOMDb) : [];
+    } catch { return []; }
+  }
+  async function fetchOMDbById(imdbId, signal, fullPlot = false) {
+    if (!omdbApiKey || !imdbId) return null;
+    const key = `omdb_i_${imdbId}${fullPlot ? "_full" : ""}`; if (enrichCache.has(key)) return enrichCache.get(key);
+    try {
+      const d = await fetchJSON(`https://www.omdbapi.com/?apikey=${encodeURIComponent(omdbApiKey)}&i=${encodeURIComponent(imdbId)}${fullPlot ? "&plot=full" : ""}`, signal, fullPlot ? 3200 : 2600);
+      if (d?.Response === "True") { const mapped = mapOMDb(d); enrichCache.set(key, mapped); return mapped; }
+      return null;
+    } catch { return null; }
+  }
+
+  // ---------- Merge & Trending Ranking ----------
+  function mergePosterPools(target, incoming) {
+    const pool = Array.isArray(target.posterPool) ? [...target.posterPool] : [];
+    if (isValidImgUrl(target.poster) && !pool.includes(target.poster)) pool.push(target.poster);
+    if (Array.isArray(incoming.posterPool)) incoming.posterPool.forEach(u => { if (isValidImgUrl(u) && !pool.includes(u)) pool.push(u); });
+    if (isValidImgUrl(incoming.poster) && !pool.includes(incoming.poster)) pool.push(incoming.poster);
+    target.posterPool = pool;
+    if (!target.poster && pool.length) target.poster = pool[0];
+  }
+  function applyEnrichmentToItem(item, data) {
+    if (!data) return;
+    if (data.title && !item.title) item.title = data.title;
+    if (data.rating && (!item.rating || (data.ratingSource === "IMDb" && item.ratingSource !== "IMDb"))) { item.rating = data.rating; item.ratingSource = data.ratingSource || "IMDb"; }
+    if (data.ratingVotes && (!item.ratingVotes || data.ratingVotes > item.ratingVotes)) item.ratingVotes = data.ratingVotes;
+    if (data.age && !item.age) item.age = data.age;
+    if (data.year && !item.year) item.year = data.year;
+    if (data.endYear && !item.endYear) item.endYear = data.endYear;
+    if (data.releaseInfo && !item.releaseInfo) item.releaseInfo = data.releaseInfo;
+    if (data.type && item.typeUncertain) { item.type = data.type; item.typeUncertain = false; }
+    if (data.seasonsCount && (!item.seasonsCount || data.seasonsCount > item.seasonsCount)) item.seasonsCount = data.seasonsCount;
+    if (data.episodesCount && (!item.episodesCount || data.episodesCount > item.episodesCount)) item.episodesCount = data.episodesCount;
+    if (data.episodes?.length) {
+      item._episodes = mergeEpisodes(item._episodes, data.episodes);
+      item.episodesCount = Math.max(item.episodesCount || 0, item._episodes.length) || null;
+      item.seasonsCount = Math.max(item.seasonsCount || 0, new Set(item._episodes.map(e => e.season)).size) || null;
+    }
+    if (data.castDetailed?.length) item.castDetailed = mergeCastDetailed(item.castDetailed, data.castDetailed);
+    if (data.cast?.length && (!item.cast?.length || data.cast.length > item.cast.length)) item.cast = data.cast;
+    if (data.directors?.length && !item.directors?.length) item.directors = data.directors;
+    if (data.writers?.length && !item.writers?.length) item.writers = data.writers;
+    if (data.genres?.length && !item.genres?.length) item.genres = data.genres;
+    if (data.countries?.length && !item.countries?.length) item.countries = data.countries;
+    if (data.languages?.length && !item.languages?.length) item.languages = data.languages;
+    if (data.awards && !item.awards) item.awards = data.awards;
+    if (data.trailerUrl && !item.trailerUrl) item.trailerUrl = data.trailerUrl;
+    if (data.airDate && !item.airDate) item.airDate = data.airDate;
+    if (data.runtime && !item.runtime) item.runtime = data.runtime;
+    if (data.plot && data.plot.length > (item.plot || "").length) item.plot = data.plot;
+    if (data.poster) mergePosterPools(item, { poster: data.poster, posterPool: data.posterPool });
+    if (data.imdbId && !item.imdbId) item.imdbId = data.imdbId;
+    if (data.tvmazeId && !item.tvmazeId) item.tvmazeId = data.tvmazeId;
+    if (data.tmdbId && !item.tmdbId) item.tmdbId = data.tmdbId;
+    if (data.network && !item.network) item.network = data.network;
+    if (data.cinemetaPos && (!item.cinemetaPos || data.cinemetaPos < item.cinemetaPos)) item.cinemetaPos = data.cinemetaPos;
+    if (data.tvmazeWeight && (!item.tvmazeWeight || data.tvmazeWeight > item.tvmazeWeight)) item.tvmazeWeight = data.tvmazeWeight;
+    if (data.popularity && (!item.popularity || data.popularity > item.popularity)) item.popularity = data.popularity;
+    if (data.statusRaw) {
+      const isTv = Boolean(data.tvmazeId) || /^(running|ended|to be determined|in development)$/i.test(data.statusRaw);
+      if (!item.statusRaw || (isTv && !/^(running|ended|to be determined|in development)$/i.test(item.statusRaw))) item.statusRaw = data.statusRaw;
+    }
+    if (item.imdbId && !item.trendingRank && trendingRankMap.has(item.imdbId)) item.trendingRank = trendingRankMap.get(item.imdbId);
+    item.statusObj = normalizeShowStatus(item.statusRaw, item);
+    if (Array.isArray(data.sources)) item.sources = [...new Set([...(item.sources || []), ...data.sources])];
+  }
+  function mergeItems(rawItems) {
+    const merged = [];
+    for (const item of rawItems) {
+      if (!item || !item.title) continue;
+      const nTitle = normStr(item.title); if (!nTitle) continue;
+      const existing = merged.find(m => {
+        if (item.type === "episode" || m.type === "episode") return item.type === "episode" && m.type === "episode" && normStr(m.title) === nTitle && normStr(m.parentShow || "") === normStr(item.parentShow || "");
+        if (item.imdbId && m.imdbId && item.imdbId === m.imdbId) return true;
+        const mt = normStr(m.title);
+        if (!(mt === nTitle || (item.altTitle && normStr(item.altTitle) === mt) || (m.altTitle && normStr(m.altTitle) === nTitle))) return false;
+        if (m.year && item.year && Math.abs(m.year - item.year) > 1) return false;
+        return true;
+      });
+      if (!existing) {
+        const copy = { ...item, sources: [...new Set(item.sources || [])] };
+        mergePosterPools(copy, item);
+        if (copy.imdbId && trendingRankMap.has(copy.imdbId)) copy.trendingRank = trendingRankMap.get(copy.imdbId);
+        copy.statusObj = normalizeShowStatus(copy.statusRaw, copy);
+        merged.push(copy);
+      } else {
+        applyEnrichmentToItem(existing, item);
+        if (item._episodes?.length) existing._episodes = mergeEpisodes(existing._episodes, item._episodes);
+        if (item.matchedSeasonInfo && !existing.matchedSeasonInfo) { existing.matchedSeasonInfo = item.matchedSeasonInfo; existing.matchedSeasonNum = item.matchedSeasonNum; }
+        if (item.imdbRank && (!existing.imdbRank || item.imdbRank < existing.imdbRank)) existing.imdbRank = item.imdbRank;
+        existing.isWikiFallback = existing.isWikiFallback && item.isWikiFallback;
+      }
+    }
+    return merged;
+  }
+  function computePopularityScore(item) {
+    let p = 0;
+    if (item.trendingRank) p += Math.max(300, 950 - item.trendingRank * 6);
+    if (item.imdbRank && item.imdbRank < 20000) p += Math.max(40, 880 - Math.log10(Math.max(1, item.imdbRank)) * 200);
+    if (item.ratingVotes) p += Math.min(460, Math.log10(Math.max(1, item.ratingVotes)) * 78);
+    if (item.cinemetaPos) p += Math.max(30, 260 - item.cinemetaPos * 20);
+    if (item.tvmazeWeight) p += Math.min(200, item.tvmazeWeight * 2);
+    if (item.popularity) p += Math.min(220, item.popularity * 2);
+    p += Math.max(0, ((item.sources || []).length - 1) * 95);
+    if (item.rating && item.rating >= 7.5 && ((item.sources || []).length >= 2 || item.imdbId)) p += 55;
+    if (item.year && item.year >= new Date().getFullYear() - 3) p += 40;
+    return p;
+  }
+  function scoreAndFilter(items, parsed, correctedQuery = null) {
+    const qMain = parsed.baseTitle, nq = normStr(qMain), nCorr = correctedQuery ? normStr(correctedQuery) : null;
+    const scored = [];
+    for (const item of items) {
+      if (parsed.imdbId && item.imdbId === parsed.imdbId) { scored.push({ ...item, _score: 5000, _exact: true }); continue; }
+      if (item.isExactEpisodeHit) { scored.push({ ...item, _score: 4200, _exact: true }); continue; }
+      const titles = [item.title]; if (item.altTitle) titles.push(item.altTitle); if (item.parentShow) titles.push(`${item.parentShow} ${item.title}`);
+      let bestSim = 0, bestTok = 0, exactMatch = false, startsMatch = false, containsMatch = false;
+      for (const qTest of (nCorr && nCorr !== nq ? [qMain, correctedQuery] : [qMain])) {
+        const nqt = normStr(qTest); if (!nqt) continue;
+        for (const t of titles) {
+          const nt = normStr(t); if (!nt) continue;
+          if (nt === nqt) exactMatch = true;
+          if (nt.startsWith(nqt + " ") || nt.startsWith(nqt)) startsMatch = true;
+          if (nqt.length >= 3 && nt.includes(nqt)) containsMatch = true;
+          const pen = qTest === correctedQuery ? 0.94 : 1;
+          bestSim = Math.max(bestSim, stringSimilarity(nqt, nt) * pen);
+          bestTok = Math.max(bestTok, tokenMatchScore(nqt, nt) * pen);
+        }
+      }
+      const trusted = (item.sources || []).length >= 2 || Boolean(item.imdbId);
+      if (!exactMatch && !item.isSeasonEpHit && !containsMatch) {
+        if (bestTok < 0.36 && bestSim < 0.40 && !trusted) continue;
+        if (nq.length <= 3 && !startsMatch && bestSim < 0.50 && !trusted) continue;
+      }
+      const pop = computePopularityScore(item);
+      let rel = 0;
+      if (exactMatch) rel += 420; else if (startsMatch) rel += 310; else if (containsMatch) rel += 190;
+      rel += bestTok * 160 + bestSim * 120;
+      let score = pop + rel;
+      if (parsed.year) { if (item.year === parsed.year) score += 360; else if (item.year && Math.abs(item.year - parsed.year) === 1) score += 60; else if (item.year) score -= 180; }
+      if (parsed.wantsEpisode && item.type === "episode") score += 260;
+      if (parsed.wantsSeries && (item.type === "series" || item.type === "anime")) score += 160;
+      if (item.matchedSeasonInfo) score += 180;
+      if (item.isWikiFallback && (item.sources || []).length === 1) score -= 220;
+      if (!item.poster && !item.imdbId) score -= 120;
+      scored.push({
+        ...item, _score: score, _pop: pop, _exact: exactMatch,
+        _isTrending: Boolean((item.trendingRank && item.trendingRank <= 60) || (item.imdbRank && item.imdbRank <= 300) || (item.ratingVotes && item.ratingVotes >= 80000))
+      });
+    }
+    scored.sort((a, b) => b._score - a._score);
+    return scored.slice(0, 20);
+  }
+  function buildSpellingSuggestions(parsed, rankedItems, wikiSuggestion) {
+    if (parsed.imdbId) return [];
+    const nq = normStr(parsed.baseTitle);
+    if (nq.length < 3 || rankedItems.some(x => normStr(x.title) === nq && !x.isWikiFallback)) return [];
+    const cands = [], seen = new Set();
+    for (const item of rankedItems.slice(0, 6)) {
+      if (item.type === "episode") continue;
+      const nt = normStr(item.title); if (nt === nq) continue;
+      if (stringSimilarity(nq, nt) >= 0.54 || tokenMatchScore(nq, nt) >= 0.65) {
+        const k = `${nt}_${item.year || ""}`;
+        if (!seen.has(k)) { seen.add(k); cands.push({ title: item.title, year: item.year }); }
+      }
+      if (cands.length >= 3) break;
+    }
+    if (wikiSuggestion) {
+      const clean = wikiSuggestion.replace(/\s*\([^)]*\)\s*/g, "").trim(), ns = normStr(clean);
+      if (ns && ns !== nq && !cands.some(c => normStr(c.title) === ns)) cands.unshift({ title: clean, year: rankedItems.find(r => normStr(r.title) === ns)?.year || null });
+    }
+    return cands.slice(0, 3);
+  }
+
+  async function enrichCardFast(item, signal) {
+    const jobs = [];
+    if (item.imdbId) {
+      jobs.push(fetchCinemetaMeta(item.imdbId, item.type, signal).then(d => applyEnrichmentToItem(item, d)));
+      jobs.push(fetchTMDBAddonMeta(item.imdbId, item.type, signal).then(d => applyEnrichmentToItem(item, d)));
+      jobs.push(fetchIMDbDetails(item.imdbId, signal, false).then(d => applyEnrichmentToItem(item, d)));
+      jobs.push(fetchWikidataCerts(item.imdbId, signal).then(d => applyEnrichmentToItem(item, d)));
+    }
+    if (item.tvmazeId) jobs.push(fetchTVMazeFull(item.tvmazeId, signal).then(d => applyEnrichmentToItem(item, d)));
+    if (omdbApiKey && item.imdbId) jobs.push(fetchOMDbById(item.imdbId, signal, false).then(d => { if (d) applyEnrichmentToItem(item, d); }));
+    if (!item.age && item.type !== "episode") jobs.push(fetchItunesMetadataForItem(item, signal).then(d => applyEnrichmentToItem(item, d)));
+    if (item.imdbId && !item.poster) mergePosterPools(item, { poster: `https://images.metahub.space/poster/medium/${item.imdbId}/img` });
+    await withCap(Promise.allSettled(jobs), 3200);
+    item.statusObj = normalizeShowStatus(item.statusRaw, item);
+    item._infoReady = true;
+    return item;
+  }
+  async function enrichDetailFull(item, signal, targetSeason = null) {
+    if (!item.imdbId && item.type !== "episode") {
+      const cmType = (item.type === "series" || item.type === "anime") ? "series" : "movie";
+      const [cmH, imH] = await withCap(Promise.allSettled([
+        fetchCinemetaSearch(item.title, cmType, signal),
+        fetchIMDb(item.year ? `${item.title} ${item.year}` : item.title, signal, true)
+      ]), 3200) || [];
+      const hits = [...(cmH?.value || []), ...(imH?.value || [])];
+      const nT = normStr(item.title);
+      const match = hits.find(h => h.imdbId && (stringSimilarity(nT, normStr(h.title)) >= 0.78 || tokenMatchScore(item.title, h.title) >= 0.90) && (!item.year || !h.year || Math.abs(item.year - h.year) <= 2));
+      if (match) applyEnrichmentToItem(item, match);
+    }
+    const jobs = [];
+    if (item.imdbId) {
+      jobs.push(fetchCinemetaMeta(item.imdbId, item.type, signal).then(d => applyEnrichmentToItem(item, d)));
+      jobs.push(fetchTMDBAddonMeta(item.imdbId, item.type, signal).then(d => applyEnrichmentToItem(item, d)));
+      jobs.push(fetchIMDbDetails(item.imdbId, signal, true).then(d => applyEnrichmentToItem(item, d)));
+      jobs.push(fetchWikidataCerts(item.imdbId, signal).then(d => applyEnrichmentToItem(item, d)));
+    }
+    if (item.tvmazeId) jobs.push(fetchTVMazeFull(item.tvmazeId, signal).then(d => applyEnrichmentToItem(item, d)));
+    else if ((item.type === "series" || item.type === "anime") && item.imdbId) {
+      jobs.push(fetchJSON(`https://api.tvmaze.com/lookup/shows?imdb=${encodeURIComponent(item.imdbId)}`, signal, 2800)
+        .then(tv => tv?.id ? fetchTVMazeFull(tv.id, signal).then(full => applyEnrichmentToItem(item, full)) : null)
+        .catch(() => {}));
+    }
+    jobs.push(fetchWikipediaShowInfo(item.title, item.year, item.type, signal).then(w => { if (w) applyEnrichmentToItem(item, w); }));
+    if ((!item.age || !item.poster) && item.type !== "episode") jobs.push(fetchItunesMetadataForItem(item, signal).then(d => applyEnrichmentToItem(item, d)));
+    if (omdbApiKey && item.imdbId) jobs.push(fetchOMDbById(item.imdbId, signal, true).then(d => { if (d) applyEnrichmentToItem(item, d); }));
+    await withCap(Promise.allSettled(jobs), 4200);
+
+    if (!item.castDetailed?.length && item.cast?.length) item.castDetailed = item.cast.slice(0, 14).map(name => ({ name, role: "", photo: null }));
+    else if (item.cast?.length) item.castDetailed = mergeCastDetailed(item.castDetailed, item.cast.slice(0, 14).map(name => ({ name, role: "", photo: null })));
+
+    const f2 = [];
+    if (item.castDetailed?.length) f2.push(fillCastPhotosFromWikipedia(item.castDetailed, signal));
+    if (item.imdbId && (item.type === "series" || item.type === "anime" || item.seasonsCount || item._episodes?.length)) {
+      const sNum = targetSeason || item.matchedSeasonNum || item.seasonNum || (item._episodes?.length ? Math.min(...item._episodes.map(e => e.season)) : 1);
+      f2.push(fetchIMDbSeasonEpisodes(item.imdbId, sNum, signal).then(eps => {
+        if (eps.length) {
+          item._episodes = mergeEpisodes(item._episodes, eps);
+          item.episodesCount = Math.max(item.episodesCount || 0, item._episodes.length);
+          item.seasonsCount = Math.max(item.seasonsCount || 0, new Set(item._episodes.map(e => e.season)).size);
+        }
+      }));
+    }
+    if (f2.length) await withCap(Promise.allSettled(f2), 3600);
+    if (item.imdbId && !item.poster) mergePosterPools(item, { poster: `https://images.metahub.space/poster/medium/${item.imdbId}/img` });
+    item.statusObj = normalizeShowStatus(item.statusRaw, item);
+    item._infoReady = true;
+    item._detailLoaded = true;
+    return item;
+  }
+
+  // ---------- Portal State ----------
+  const state = {
+    mode: null, // 'subject-search' | 'home-search' | 'requests'
+    searchMount: null,
+    activeInput: null,
+    activeClearBtn: null,
+    activeController: null,
+    enrichController: null,
+    detailController: null,
+    seasonController: null,
+    searchId: 0,
+    debounceTimer: 0,
+    lastQuery: "",
+    currentResults: [],
+    activeSort: "best",
+    activeFilter: "all",
+    activeReqFilter: "all",
+    adminNameFilter: "",
+    reqLoading: false,
+    reqSyncStatus: "idle", // 'synced' | 'offline' | 'error'
+    reqSyncNote: "",
+    activeDetailItem: null,
+    activeDetailState: { season: null, epFilter: "", epSort: "asc", plotExpanded: false, userNote: "" }
+  };
+
+  // ---------- SVG Icons ----------
+  const ICON_SEARCH = `<svg class="mr-pill-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.2"/><polygon points="9.2,7.9 13.4,10.5 9.2,13.1" fill="currentColor" stroke="none"/><path d="m20 20-4.8-4.8"/></svg>`;
+  const ICON_PLUS = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`;
+  const ICON_CHECK = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M20 6 9 17l-5-5"/></svg>`;
+  const ICON_TRASH = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2m-9 4v8m4-8v8m4-8v8M5 6l1 14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-14"/></svg>`;
+  const ICON_REFRESH = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>`;
+
+  const matchesTypeFilter = (item, f) => !f || f === "all" ? true : (f === "anime" ? (item.type === "anime" || item.type === "anime movie") : item.type === f);
+  const isRequested = (uid) => {
+    const admin = isAdminNow();
+    const myKey = currentStudentName().normalize("NFKC").replace(/\s+/g, "").toLowerCase();
+    return savedRequests.some(r => r.uid === uid && (admin || !r.requesterKey || r.requesterKey === myKey));
+  };
+  const getUserReqForUid = (uid) => {
+    const admin = isAdminNow();
+    const myKey = currentStudentName().normalize("NFKC").replace(/\s+/g, "").toLowerCase();
+    return savedRequests.find(r => r.uid === uid && (admin || !r.requesterKey || r.requesterKey === myKey)) || null;
+  };
+  function getVisibleResults(items) {
+    const list = items.filter(it => matchesTypeFilter(it, state.activeFilter));
+    if (state.activeSort === "rating") list.sort((a, b) => (b.rating || 0) - (a.rating || 0) || (b._score || 0) - (a._score || 0));
+    else if (state.activeSort === "newest") list.sort((a, b) => (b.year || 0) - (a.year || 0) || (b._score || 0) - (a._score || 0));
+    else if (state.activeSort === "series") list.sort((a, b) => (((b.type === "series" || b.type === "episode" || b.type === "anime") ? 1 : 0) - ((a.type === "series" || a.type === "episode" || a.type === "anime") ? 1 : 0)) || (b._score || 0) - (a._score || 0));
+    return list;
+  }
+
+  // ---------- Card Rendering ----------
+  function buildCardBodyHTML(item) {
+    const saved = isRequested(item.uid), isEp = item.type === "episode", yearStr = formatYearDisplay(item), seStr = formatSeasonsEpsShort(item);
+    const st = item.statusObj || normalizeShowStatus(item.statusRaw, item);
+    const badges = [];
+    if (item._isTrending) badges.push(`<span class="mr-badge b-trending">🔥 Trending${item.trendingRank && item.trendingRank <= 50 ? ` #${item.trendingRank}` : ""}</span>`);
+    if (isEp && item.seasonNum && item.episodeNum) badges.push(`<span class="mr-badge b-ep">S${String(item.seasonNum).padStart(2, "0")}E${String(item.episodeNum).padStart(2, "0")}</span>`);
+    else badges.push(`<span class="mr-badge">${esc(item.type)}</span>`);
+    if (st) badges.push(`<span class="mr-badge ${st.cls}">● ${esc(st.label)}</span>`);
+    if (item.rating) badges.push(`<span class="mr-badge b-rating">★ ${Number(item.rating).toFixed(1)}</span>`);
+    if (item.age) badges.push(`<span class="mr-badge b-age-${item.age.tier}">${esc(item.age.short)}</span>`);
+    if (item.matchedSeasonInfo) badges.push(`<span class="mr-badge b-ep">${esc(item.matchedSeasonInfo)}</span>`);
+    else if (seStr) badges.push(`<span class="mr-badge b-seasons">${esc(seStr)}</span>`);
+    if (item.imdbId) badges.push(`<span class="mr-badge b-imdb">${esc(item.imdbId)}</span>`);
+
+    const subParts = [];
+    if (isEp && item.parentShow) subParts.push(item.parentShow);
+    if (yearStr) subParts.push(yearStr);
+    if (item.genres?.length) subParts.push(item.genres.slice(0, 2).join(" · "));
+    if (item.runtime) subParts.push(item.runtime);
+    if (item.network) subParts.push(item.network);
+    if (item.airDate && isEp) subParts.push(isUpcomingDate(item.airDate) ? `TBA · ${formatShortDate(item.airDate)}` : formatShortDate(item.airDate));
+    const castNames = item.cast?.length ? item.cast.slice(0, 3).join(", ") : "";
+
+    return `
+      <div class="mr-card-top">
+        <div class="mr-card-title">${esc(item.title)} ${yearStr ? `<span class="mr-card-year">(${esc(yearStr)})</span>` : ""}</div>
+        <button type="button" class="mr-req-btn ${saved ? "saved" : ""}" data-mr-toggle="${esc(item.uid)}" aria-label="${saved ? "Requested" : "Request"}">${saved ? ICON_CHECK : ICON_PLUS}</button>
+      </div>
+      <div class="mr-badges">${badges.join("")}</div>
+      ${subParts.length ? `<div class="mr-card-meta">${esc(subParts.join(" · "))}</div>` : ""}
+      ${castNames ? `<div class="mr-card-cast"><b>Cast:</b> ${esc(castNames)}</div>` : ""}`;
+  }
+  const buildCardLoadingHTML = () => `<div class="mr-load-panel"><div class="mr-load-row"><span class="mr-spin"></span><span>Loading info...</span></div><div class="mr-skel w70"></div><div class="mr-skel w50"></div><div class="mr-skel w85"></div></div>`;
+  function buildCardHTML(item, forceLoading = false) {
+    const isEp = item.type === "episode", showLoad = forceLoading || !item._infoReady;
+    return `<article class="mr-card ${item.isExactEpisodeHit ? "is-ep-hit" : ""}" data-mr-uid="${esc(item.uid)}">
+      <div class="mr-poster ${isEp ? "wide" : ""}">
+        ${renderPosterInner([...(item.posterPool || []), item.poster].filter(Boolean), item.title, item.year || item.type, 240, item.imdbId)}
+        ${!showLoad && item.rating ? `<span class="mr-poster-rating">★ ${Number(item.rating).toFixed(1)}</span>` : ""}
+      </div>
+      <div class="mr-card-body" data-mr-body>${showLoad ? buildCardLoadingHTML() : buildCardBodyHTML(item)}</div>
+    </article>`;
+  }
+
+  // ---------- Search Panel Rendering ----------
+  function buildSearchPanelMarkup() {
+    return `
+      <div class="mr-panel-root" data-mr-search-panel>
+        <div class="mr-progress" data-mr-progress></div>
+        <div class="mr-scroll" data-mr-scroll>
+          <div class="mr-parsed-bar" data-mr-parsed></div>
+          <div class="mr-spell-box" data-mr-spell><span>Did you mean:</span><div class="mr-chip-wrap" data-mr-spell-pills></div></div>
+          <div class="mr-controls-row hidden" data-mr-controls>
+            <div class="mr-chip-strip" data-mr-sortbar>
+              <button type="button" class="mr-pill-btn ${state.activeSort === "best" ? "active" : ""}" data-mr-sort="best">🔥 Trending</button>
+              <button type="button" class="mr-pill-btn ${state.activeSort === "rating" ? "active" : ""}" data-mr-sort="rating">★ Rating</button>
+              <button type="button" class="mr-pill-btn ${state.activeSort === "newest" ? "active" : ""}" data-mr-sort="newest">Newest</button>
+              <button type="button" class="mr-pill-btn ${state.activeSort === "series" ? "active" : ""}" data-mr-sort="series">Series</button>
+              <button type="button" class="mr-pill-btn ${state.activeFilter === "all" ? "active" : ""}" data-mr-filter="all">All</button>
+              <button type="button" class="mr-pill-btn ${state.activeFilter === "movie" ? "active" : ""}" data-mr-filter="movie">Movies</button>
+              <button type="button" class="mr-pill-btn ${state.activeFilter === "series" ? "active" : ""}" data-mr-filter="series">Series</button>
+              <button type="button" class="mr-pill-btn ${state.activeFilter === "anime" ? "active" : ""}" data-mr-filter="anime">Anime</button>
+            </div>
+            <div class="mr-meta-bar"><span data-mr-count></span><span data-mr-latency></span></div>
+          </div>
+          <div class="mr-center-box hidden" data-mr-init-load><span class="mr-spin lg"></span><div class="mr-center-title">Searching sources...</div><div class="mr-center-desc">Posters aur trending order load ho rahe hain</div></div>
+          <div data-mr-home></div>
+          <div class="mr-results" data-mr-results></div>
+        </div>
+      </div>`;
+  }
+  const sEl = (sel) => state.searchMount?.querySelector(sel) || null;
+
+  function renderSearchHome() {
+    const home = sEl("[data-mr-home]"); if (!home) return;
+    const trendItems = [...trendingFeed.movies.slice(0, 7), ...trendingFeed.series.slice(0, 7)]
+      .sort((a, b) => (a.trendingRank || 99) - (b.trendingRank || 99)).slice(0, 12);
+    const trendHtml = trendItems.length ? `<div class="mr-section">
+      <div class="mr-sec-head"><span>🔥 Trending Now</span><span style="font-size:9.5px;color:var(--mr-muted);text-transform:none;letter-spacing:0;">Tap for details</span></div>
+      <div class="mr-trend-strip">${trendItems.map(it => `
+        <div class="mr-trend-card" data-mr-trend="${esc(it.uid)}">
+          <div class="mr-trend-poster">
+            ${it.trendingRank ? `<span class="mr-trend-rank">#${it.trendingRank}</span>` : ""}
+            ${renderPosterInner(it.posterPool || it.poster, it.title, it.year || "", 220, it.imdbId)}
+            ${it.rating ? `<span class="mr-poster-rating">★ ${Number(it.rating).toFixed(1)}</span>` : ""}
+          </div>
+          <div class="mr-trend-title">${esc(it.title)}</div>
+          <div class="mr-trend-sub">${esc([it.year, it.type === "series" ? "Series" : "Movie"].filter(Boolean).join(" · "))}</div>
+        </div>`).join("")}</div>
+    </div>` : "";
+    const recentHtml = recentSearches.length ? `<div class="mr-section">
+      <div class="mr-sec-head"><span>Recent Searches</span><button type="button" class="mr-link-btn danger" data-mr-clear-recent>Clear</button></div>
+      <div class="mr-chip-wrap">${recentSearches.map(r => `<button type="button" class="mr-quick-chip" data-mr-quick="${esc(r)}">${esc(r)}</button>`).join("")}</div>
+    </div>` : "";
+    home.innerHTML = (trendHtml || recentHtml) ? `${trendHtml}${recentHtml}` : `<div class="mr-center-box"><div class="mr-center-title">Type karke search karein</div><div class="mr-center-desc">Sirf 1 letter se hi movie, web series, anime, S01E05 ya IMDb ID search start ho jayega!</div></div>`;
+    home.classList.remove("hidden");
+  }
+  function renderParsedChips(p) {
+    const bar = sEl("[data-mr-parsed]"); if (!bar) return;
+    const chips = [];
+    if (p.imdbId) chips.push(`IMDb: ${p.imdbId}`);
+    if (p.year) chips.push(`Year: ${p.year}`);
+    if (p.season !== null) chips.push(`S${p.season}`);
+    if (p.episode !== null) chips.push(`Ep ${p.episode}`);
+    bar.innerHTML = chips.map(c => `<span class="mr-parsed-chip">${esc(c)}</span>`).join("");
+    bar.classList.toggle("visible", chips.length > 0);
+  }
+  function renderSpellBox(suggestions) {
+    const box = sEl("[data-mr-spell]"), pills = sEl("[data-mr-spell-pills]");
+    if (!box || !pills) return;
+    if (!suggestions.length) { box.classList.remove("visible"); pills.innerHTML = ""; return; }
+    pills.innerHTML = suggestions.map(s => `<button type="button" class="mr-spell-pill" data-mr-fill="${esc(s.year ? `${s.title} ${s.year}` : s.title)}">${esc(s.title)}${s.year ? ` (${s.year})` : ""}</button>`).join("");
+    box.classList.add("visible");
+  }
+  function reorderDOMCards(items) {
+    const listEl = sEl("[data-mr-results]"); if (!listEl) return;
+    const map = new Map();
+    Array.from(listEl.children).forEach(el => { const u = el.getAttribute("data-mr-uid"); if (u) map.set(u, el); });
+    const frag = document.createDocumentFragment(), temp = document.createElement("div");
+    for (const it of items) {
+      const prev = map.get(it.uid);
+      if (prev) frag.appendChild(prev);
+      else { temp.innerHTML = buildCardHTML(it, !it._infoReady).trim(); if (temp.firstElementChild) frag.appendChild(temp.firstElementChild); }
+    }
+    listEl.innerHTML = "";
+    listEl.appendChild(frag);
+  }
+  function revealCardBodyInPlace(item) {
+    const listEl = sEl("[data-mr-results]"); if (!listEl) return;
+    const card = listEl.querySelector(`.mr-card[data-mr-uid="${cssEsc(item.uid)}"]`);
+    if (!card) return;
+    const body = card.querySelector("[data-mr-body]");
+    if (body) body.innerHTML = buildCardBodyHTML(item);
+    const poster = card.querySelector(".mr-poster");
+    if (poster && item.rating && !poster.querySelector(".mr-poster-rating")) {
+      const tag = document.createElement("span");
+      tag.className = "mr-poster-rating";
+      tag.textContent = `★ ${Number(item.rating).toFixed(1)}`;
+      poster.appendChild(tag);
+    }
+  }
+  function renderResultsList(items, ms, loadingMode = false) {
+    const home = sEl("[data-mr-home]"), listEl = sEl("[data-mr-results]"), controls = sEl("[data-mr-controls]"), cnt = sEl("[data-mr-count]"), lat = sEl("[data-mr-latency]");
+    if (!listEl) return;
+    if (!items.length) {
+      listEl.innerHTML = "";
+      if (state.currentResults.length && state.activeFilter !== "all" && home) {
+        controls?.classList.remove("hidden");
+        if (cnt) cnt.textContent = `0 ${state.activeFilter} matches`;
+        home.innerHTML = `<div class="mr-center-box"><div class="mr-center-title">Is filter mein koi match nahi</div><div class="mr-center-desc">"All" tap karein sabhi results dekhne ke liye.</div></div>`;
+        home.classList.remove("hidden");
+      }
+      return;
+    }
+    home?.classList.add("hidden");
+    controls?.classList.remove("hidden");
+    if (cnt) cnt.textContent = loadingMode ? `Loading ${items.length} matches...` : `${items.length} result${items.length > 1 ? "s" : ""}`;
+    if (lat) lat.textContent = ms ? `${(ms / 1000).toFixed(1)}s` : "";
+    listEl.innerHTML = items.map(it => buildCardHTML(it, loadingMode && !it._infoReady)).join("");
+  }
+  function resetSearchUI() {
+    if (state.activeController) state.activeController.abort();
+    if (state.enrichController) state.enrichController.abort();
+    state.searchId++;
+    sEl("[data-mr-progress]")?.classList.remove("active");
+    sEl("[data-mr-init-load]")?.classList.add("hidden");
+    sEl("[data-mr-parsed]")?.classList.remove("visible");
+    sEl("[data-mr-spell]")?.classList.remove("visible");
+    sEl("[data-mr-controls]")?.classList.add("hidden");
+    const r = sEl("[data-mr-results]"); if (r) r.innerHTML = "";
+    state.lastQuery = "";
+    state.currentResults = [];
+    renderSearchHome();
+  }
+  function saveRecentSearch(q) {
+    const clean = q.trim(); if (clean.length < 3) return;
+    recentSearches = [clean, ...recentSearches.filter(x => x.toLowerCase() !== clean.toLowerCase())].slice(0, 8);
+    try { localStorage.setItem(HIST_KEY, JSON.stringify(recentSearches)); } catch {}
+  }
+
+  async function runSearch(rawQuery, isManual = false) {
+    if (!state.searchMount) return;
+    const q = String(rawQuery || "").trim();
+    if (!q) { resetSearchUI(); return; }
+    const parsed = parseSmartQuery(q);
+    renderParsedChips(parsed);
+    if (!isManual && !parsed.imdbId && parsed.baseTitle.length < 1) return;
+    if (parsed.baseTitle.length < 1 && !parsed.imdbId) return;
+
+    if (state.activeController) state.activeController.abort();
+    if (state.enrichController) state.enrichController.abort();
+    state.activeController = new AbortController();
+    state.enrichController = new AbortController();
+    const signal = state.activeController.signal, enrichSig = state.enrichController.signal;
+    const searchId = ++state.searchId, t0 = performance.now();
+    state.lastQuery = q;
+    if (isManual) saveRecentSearch(q);
+
+    const cacheKey = q.toLowerCase();
+    if (searchCache.has(cacheKey)) {
+      const cached = searchCache.get(cacheKey);
+      state.currentResults = cached.ranked;
+      sEl("[data-mr-init-load]")?.classList.add("hidden");
+      sEl("[data-mr-home]")?.classList.add("hidden");
+      sEl("[data-mr-progress]")?.classList.remove("active");
+      renderSpellBox(cached.spellSuggestions);
+      renderResultsList(getVisibleResults(cached.ranked), Math.round(performance.now() - t0), false);
+      return;
+    }
+
+    sEl("[data-mr-home]")?.classList.add("hidden");
+    sEl("[data-mr-spell]")?.classList.remove("visible");
+    sEl("[data-mr-controls]")?.classList.add("hidden");
+    const listEl = sEl("[data-mr-results]"); if (listEl) listEl.innerHTML = "";
+    sEl("[data-mr-init-load]")?.classList.remove("hidden");
+    sEl("[data-mr-progress]")?.classList.add("active");
+
+    const collected = [];
+    let wikiSuggestion = null, postersShown = false;
+    const searchTerm = parsed.imdbId || parsed.baseTitle;
+    if (!trendingFeed.loaded) loadTrendingFeeds().catch(() => {});
+
+    const showInitialPosters = () => {
+      if (searchId !== state.searchId || postersShown) return;
+      const ranked = scoreAndFilter(mergeItems(collected), parsed, wikiSuggestion);
+      if (!ranked.length) return;
+      postersShown = true;
+      sEl("[data-mr-init-load]")?.classList.add("hidden");
+      state.currentResults = ranked;
+      renderResultsList(getVisibleResults(ranked), Math.round(performance.now() - t0), true);
+    };
+
+    const tasks = [];
+    if (parsed.imdbId) {
+      tasks.push(fetchCinemetaMeta(parsed.imdbId, "movie", signal).then(m => { if (m) { collected.push({ uid: `imdb_${parsed.imdbId}`, imdbId: parsed.imdbId, ...m, sources: ["Cinemeta"] }); showInitialPosters(); } }));
+      tasks.push(fetchIMDb(parsed.imdbId, signal, true).then(r => { collected.push(...r); if (r.length) showInitialPosters(); }));
+      tasks.push(fetchTVMaze(parsed.imdbId, parsed, signal).then(r => { collected.push(...r); if (r.length) showInitialPosters(); }));
+      if (omdbApiKey) tasks.push(fetchOMDb(parsed.imdbId, parsed, signal).then(r => collected.push(...r)));
+    } else {
+      tasks.push(fetchCinemetaSearch(searchTerm, "movie", signal).then(r => { collected.push(...r); if (r.length) showInitialPosters(); }));
+      tasks.push(fetchCinemetaSearch(searchTerm, "series", signal).then(r => { collected.push(...r); if (r.length) showInitialPosters(); }));
+      tasks.push(fetchIMDb(searchTerm, signal, true).then(r => { collected.push(...r); if (r.length) showInitialPosters(); }));
+      tasks.push(fetchTVMaze(searchTerm, parsed, signal).then(r => { collected.push(...r); if (r.length) showInitialPosters(); }));
+      tasks.push(fetchItunes(searchTerm, "IN", "movie", signal).then(r => collected.push(...r)));
+      tasks.push(fetchItunes(searchTerm, "US", "movie", signal).then(r => collected.push(...r)));
+      tasks.push(fetchItunes(searchTerm, "US", "tvSeason", signal).then(r => collected.push(...r)));
+      tasks.push(fetchAniList(searchTerm, signal).then(r => collected.push(...r)));
+      tasks.push(fetchJikan(searchTerm, signal).then(r => collected.push(...r)));
+      tasks.push(fetchWikipedia(searchTerm, signal).then(res => { if (res.suggestion) wikiSuggestion = res.suggestion; collected.push(...res.items); }));
+      if (omdbApiKey && searchTerm.length >= 3) tasks.push(fetchOMDb(searchTerm, parsed, signal).then(r => collected.push(...r)));
+    }
+
+    await withCap(Promise.allSettled(tasks), 3900);
+    if (searchId !== state.searchId) return;
+
+    let rankedNow = scoreAndFilter(mergeItems(collected), parsed, wikiSuggestion);
+    if (!rankedNow.some(x => x._exact) && !parsed.imdbId && wikiSuggestion && normStr(wikiSuggestion) !== normStr(searchTerm)) {
+      await withCap(Promise.allSettled([
+        fetchCinemetaSearch(wikiSuggestion, "movie", signal).then(r => collected.push(...r)),
+        fetchCinemetaSearch(wikiSuggestion, "series", signal).then(r => collected.push(...r)),
+        fetchIMDb(wikiSuggestion, signal, true).then(r => collected.push(...r))
+      ]), 3000);
+      if (searchId !== state.searchId) return;
+      rankedNow = scoreAndFilter(mergeItems(collected), parsed, wikiSuggestion);
+    }
+
+    sEl("[data-mr-init-load]")?.classList.add("hidden");
+    if (!rankedNow.length) {
+      sEl("[data-mr-progress]")?.classList.remove("active");
+      sEl("[data-mr-controls]")?.classList.add("hidden");
+      if (listEl) listEl.innerHTML = "";
+      const home = sEl("[data-mr-home]");
+      if (home) { home.innerHTML = `<div class="mr-center-box"><div class="mr-center-title">Koi match nahi mila</div><div class="mr-center-desc">Spelling check karein, year add karein ya IMDb ID paste karein.</div></div>`; home.classList.remove("hidden"); }
+      return;
+    }
+
+    rankedNow.forEach(it => { it._infoReady = false; });
+    state.currentResults = rankedNow;
+    reorderDOMCards(getVisibleResults(rankedNow));
+    sEl("[data-mr-controls]")?.classList.remove("hidden");
+    const cnt = sEl("[data-mr-count]"); if (cnt) cnt.textContent = `Loading ${getVisibleResults(rankedNow).length} results...`;
+    const spellSuggestions = buildSpellingSuggestions(parsed, rankedNow, wikiSuggestion);
+    renderSpellBox(spellSuggestions);
+
+    const top = rankedNow.slice(0, 8);
+    rankedNow.slice(8).forEach(it => { it._infoReady = true; revealCardBodyInPlace(it); });
+    await Promise.allSettled(top.map(async item => {
+      await enrichCardFast(item, enrichSig);
+      if (searchId !== state.searchId) return;
+      revealCardBodyInPlace(item);
+    }));
+    if (searchId !== state.searchId) return;
+    if (enrichSig.aborted) {
+      rankedNow.forEach(it => { if (!it._infoReady) { it._infoReady = true; revealCardBodyInPlace(it); } });
+      sEl("[data-mr-progress]")?.classList.remove("active");
+      if (cnt) cnt.textContent = `${getVisibleResults(rankedNow).length} results`;
+      return;
+    }
+
+    const finalRanked = scoreAndFilter(rankedNow, parsed, wikiSuggestion);
+    finalRanked.forEach(it => { it._infoReady = true; });
+    state.currentResults = finalRanked;
+    reorderDOMCards(getVisibleResults(finalRanked));
+    sEl("[data-mr-progress]")?.classList.remove("active");
+    if (cnt) cnt.textContent = `${getVisibleResults(finalRanked).length} result${getVisibleResults(finalRanked).length > 1 ? "s" : ""}`;
+    const lat = sEl("[data-mr-latency]"); if (lat) lat.textContent = `${((performance.now() - t0) / 1000).toFixed(1)}s`;
+    searchCache.set(cacheKey, { ranked: finalRanked, spellSuggestions });
+    if (searchCache.size > 30) searchCache.delete(searchCache.keys().next().value);
+  }
+
+  function refreshSearchToggleButtons() {
+    if (!state.searchMount) return;
+    state.searchMount.querySelectorAll(".mr-card").forEach(card => {
+      const uid = card.getAttribute("data-mr-uid");
+      const btn = card.querySelector("[data-mr-toggle]");
+      if (!btn || !uid) return;
+      const saved = isRequested(uid);
+      btn.classList.toggle("saved", saved);
+      btn.innerHTML = saved ? ICON_CHECK : ICON_PLUS;
+      btn.setAttribute("aria-label", saved ? "Requested" : "Request");
+    });
+  }
+
+  // ---------- Cloud Request Actions ----------
+  async function submitMovieRequest(item, userNote = "") {
+    if (!item || !item.title) return false;
+    const existing = getUserReqForUid(item.uid);
+    if (existing) {
+      showToast(`"${item.title}" pehle se request list mein hai.`);
+      return true;
+    }
+    const admin = isAdminNow();
+    const requester = admin ? "Admin" : currentStudentName();
+    if (!admin && !requester) {
+      showToast("Request karne ke liye pehle login karein.");
+      return false;
+    }
+
+    const now = Date.now();
+    const payload = {
+      uid: item.uid,
+      title: item.title,
+      parentShow: item.parentShow || "",
+      type: item.type || "movie",
+      year: item.year || null,
+      endYear: item.endYear || null,
+      releaseInfo: item.releaseInfo || "",
+      seasonNum: item.seasonNum || null,
+      episodeNum: item.episodeNum || null,
+      airDate: item.airDate || "",
+      seasonsCount: item.seasonsCount || null,
+      episodesCount: item.episodesCount || null,
+      imdbId: item.imdbId || "",
+      tvmazeId: item.tvmazeId || null,
+      tmdbId: item.tmdbId || null,
+      poster: cleanImgUrl(item.poster) || "",
+      rating: item.rating || null,
+      ratingSource: item.ratingSource || "",
+      age: item.age || null,
+      runtime: item.runtime || "",
+      network: item.network || "",
+      statusObj: item.statusObj || null,
+      genres: (item.genres || []).slice(0, 4),
+      cast: (item.cast || []).slice(0, 5),
+      plot: String(item.plot || "").slice(0, 360),
+      trailerUrl: cleanImgUrl(item.trailerUrl) || "",
+      userNote: String(userNote || "").trim().slice(0, 300)
+    };
+
+    const res = await callMovieWorker("movie_request_create", "POST", { item: payload, student: requester });
+    if (res.ok && res.data?.request) {
+      const savedRec = res.data.request;
+      savedRequests = [savedRec, ...savedRequests.filter(r => r.id !== savedRec.id && !(r.uid === savedRec.uid && r.requesterKey === savedRec.requesterKey))];
+      persistLocalRequests();
+      refreshSearchToggleButtons();
+      if (state.mode === "requests") renderRequestsContent();
+      showToast(res.data.duplicate ? `"${item.title}" already requested.` : `"${item.title}" Admin ko bhej diya gaya!`);
+      return true;
+    }
+
+    if (res.status === 429 || res.status === 400 || res.status === 401 || res.status === 507) {
+      showToast(res.error || "Request submit nahi hui.");
+      return false;
+    }
+
+    // Offline / local origin fallback (keeps user UX smooth, retries when online on hosted site)
+    const fallbackRec = {
+      ...payload,
+      id: "loc_" + now + "_" + Math.random().toString(36).slice(2, 8),
+      requester,
+      requesterKey: requester.normalize("NFKC").replace(/\s+/g, "").toLowerCase(),
+      status: "pending",
+      adminMessage: "",
+      reviewedAt: null,
+      createdAt: now,
+      expiresAt: now + MOVIE_REQ_TTL_MS,
+      _pendingSync: true
+    };
+    savedRequests.unshift(fallbackRec);
+    persistLocalRequests();
+    refreshSearchToggleButtons();
+    showToast(`Local save hua — online/hosted site par Admin ko sync hoga.`);
+    return true;
+  }
+
+  async function syncRequestsFromCloud() {
+    if (state.reqLoading) return;
+    state.reqLoading = true;
+    const overlay = document.getElementById("movie-portal-overlay");
+    if (overlay && state.mode === "requests") renderRequestsContent();
+
+    // Flush any pending offline-created items first
+    const pendingItems = savedRequests.filter(r => r._pendingSync && !r.id?.startsWith("mr_"));
+    for (const p of pendingItems.slice(0, 10)) {
+      const up = await callMovieWorker("movie_request_create", "POST", { item: p, student: currentStudentName() });
+      if (up.ok && up.data?.request) {
+        p._pendingSync = false;
+        p.id = up.data.request.id;
+      } else if (up.offline || up.status === 403 || up.authError) {
+        break;
+      }
+    }
+
+    const res = await callMovieWorker("movie_requests_list", "GET");
+    state.reqLoading = false;
+    if (res.ok && Array.isArray(res.data?.requests)) {
+      const localPending = savedRequests.filter(r => r._pendingSync && !res.data.requests.some(sr => sr.uid === r.uid && sr.requesterKey === r.requesterKey));
+      savedRequests = [...localPending, ...res.data.requests];
+      state.reqSyncStatus = "synced";
+      state.reqSyncNote = isAdminNow() ? `All users · 7-day auto-clear` : `Synced · 7-day auto-clear`;
+      persistLocalRequests();
+    } else {
+      state.reqSyncStatus = res.offline ? "offline" : "error";
+      state.reqSyncNote = res.error || "Showing local cache (7-day)";
+      persistLocalRequests();
+    }
+    refreshSearchToggleButtons();
+    if (overlay && !overlay.classList.contains("hidden") && state.mode === "requests") renderRequestsContent();
+  }
+
+  async function reviewMovieRequest(id, status, message) {
+    if (!isAdminNow()) return;
+    const res = await callMovieWorker("movie_request_review", "POST", { id, status, message: String(message || "").trim() });
+    if (!res.ok || !res.data?.request) {
+      showToast(res.error || "Update fail ho gaya.");
+      return false;
+    }
+    const idx = savedRequests.findIndex(r => r.id === id);
+    if (idx >= 0) savedRequests[idx] = res.data.request;
+    persistLocalRequests();
+    renderRequestsContent();
+    showToast(status === "approved" ? "Approved! Message user ko bhej diya." : "Disapproved! Message user ko bhej diya.");
+    return true;
+  }
+
+  async function deleteMovieRequest(reqObj, skipConfirm = false) {
+    if (!reqObj) return;
+    const admin = isAdminNow();
+    if (!skipConfirm) {
+      const msg = admin
+        ? `"${reqObj.title}" (${reqObj.requester || "User"}) ko admin aur user dono ke account se delete karein?`
+        : `"${reqObj.title}" request remove karein?`;
+      if (!confirm(msg)) return;
+    }
+    if (reqObj._pendingSync || String(reqObj.id || "").startsWith("loc_") || !String(reqObj.id || "").startsWith("mr_")) {
+      savedRequests = savedRequests.filter(r => r.id !== reqObj.id && !(r.uid === reqObj.uid && r.requesterKey === reqObj.requesterKey));
+      persistLocalRequests();
+      refreshSearchToggleButtons();
+      if (state.mode === "requests") renderRequestsContent();
+      showToast(`"${reqObj.title}" removed.`);
+      return;
+    }
+    const res = await callMovieWorker("movie_request_delete", "POST", { id: reqObj.id });
+    if (!res.ok) {
+      showToast(res.error || "Delete fail ho gaya.");
+      return;
+    }
+    savedRequests = savedRequests.filter(r => r.id !== reqObj.id);
+    persistLocalRequests();
+    refreshSearchToggleButtons();
+    if (state.mode === "requests") renderRequestsContent();
+    showToast(admin ? "Admin & User dono se delete ho gaya!" : `"${reqObj.title}" removed.`);
+  }
+
+  async function deleteAllMovieRequestsAdmin() {
+    if (!isAdminNow() || !savedRequests.length) return;
+    if (!confirm("Saari requests admin aur sabhi users ke account se delete karein?")) return;
+    const res = await callMovieWorker("movie_request_delete", "POST", { all: true });
+    if (!res.ok) { showToast(res.error || "Delete fail ho gaya."); return; }
+    savedRequests = [];
+    persistLocalRequests();
+    refreshSearchToggleButtons();
+    renderRequestsContent();
+    showToast("Saari requests delete ho gayi.");
+  }
+
+  // ---------- Search Binding (Shared by Subject Pill Bar & Home Overlay) ----------
+  function attachSearchEvents(panelEl, inputEl, clearBtnEl, goBtnEl) {
+    state.searchMount = panelEl;
+    state.activeInput = inputEl;
+    state.activeClearBtn = clearBtnEl;
+
+    const triggerInput = () => {
+      const val = inputEl.value;
+      clearBtnEl?.classList.toggle("visible", val.length > 0);
+      clearTimeout(state.debounceTimer);
+      const trimmed = val.trim();
+      if (!trimmed) { resetSearchUI(); return; }
+      const parsed = parseSmartQuery(trimmed);
+      renderParsedChips(parsed);
+      if (parsed.imdbId || parsed.baseTitle.length >= 1) {
+        state.debounceTimer = setTimeout(() => runSearch(trimmed, false), 220);
+      }
+    };
+
+    inputEl.oninput = triggerInput;
+    inputEl.onkeydown = (e) => {
+      if (e.key === "Enter") { e.preventDefault(); clearTimeout(state.debounceTimer); runSearch(inputEl.value, true); inputEl.blur(); }
+    };
+    if (goBtnEl) goBtnEl.onclick = () => { clearTimeout(state.debounceTimer); runSearch(inputEl.value, true); inputEl.blur(); };
+    if (clearBtnEl) clearBtnEl.onclick = () => { clearTimeout(state.debounceTimer); inputEl.value = ""; clearBtnEl.classList.remove("visible"); resetSearchUI(); inputEl.focus(); };
+
+    panelEl.onclick = (e) => {
+      const trend = e.target.closest("[data-mr-trend]");
+      if (trend) {
+        const f = [...trendingFeed.movies, ...trendingFeed.series].find(x => x.uid === trend.dataset.mrTrend);
+        if (f) openDetailSheet(f);
+        return;
+      }
+      const quick = e.target.closest("[data-mr-quick]");
+      if (quick) { inputEl.value = quick.dataset.mrQuick; clearBtnEl?.classList.add("visible"); runSearch(quick.dataset.mrQuick, true); return; }
+      if (e.target.closest("[data-mr-clear-recent]")) { recentSearches = []; try { localStorage.removeItem(HIST_KEY); } catch {} renderSearchHome(); return; }
+      const sp = e.target.closest("[data-mr-fill]");
+      if (sp) { inputEl.value = sp.dataset.mrFill; clearBtnEl?.classList.add("visible"); sEl("[data-mr-spell]")?.classList.remove("visible"); runSearch(sp.dataset.mrFill, true); return; }
+      const sb = e.target.closest("[data-mr-sort]");
+      if (sb) {
+        state.activeSort = sb.dataset.mrSort;
+        panelEl.querySelectorAll("[data-mr-sort]").forEach(p => p.classList.toggle("active", p === sb));
+        if (state.currentResults.length) renderResultsList(getVisibleResults(state.currentResults), 0, false);
+        return;
+      }
+      const fb = e.target.closest("[data-mr-filter]");
+      if (fb) {
+        state.activeFilter = fb.dataset.mrFilter;
+        panelEl.querySelectorAll("[data-mr-filter]").forEach(p => p.classList.toggle("active", p === fb));
+        if (state.currentResults.length) renderResultsList(getVisibleResults(state.currentResults), 0, false);
+        return;
+      }
+      const tog = e.target.closest("[data-mr-toggle]");
+      if (tog) {
+        e.stopPropagation();
+        const uid = tog.dataset.mrToggle;
+        const existing = getUserReqForUid(uid);
+        if (existing) deleteMovieRequest(existing);
+        else { const f = state.currentResults.find(x => x.uid === uid); if (f) submitMovieRequest(f, ""); }
+        return;
+      }
+      const card = e.target.closest(".mr-card[data-mr-uid]");
+      if (card) {
+        const f = state.currentResults.find(x => x.uid === card.dataset.mrUid);
+        if (f) openDetailSheet(f);
+      }
+    };
+
+    if (inputEl.value.trim().length >= 1 && !state.currentResults.length) runSearch(inputEl.value, false);
+    else if (state.currentResults.length) renderResultsList(getVisibleResults(state.currentResults), 0, false);
+    else renderSearchHome();
+    if (!trendingFeed.loaded) loadTrendingFeeds();
+  }
+
+  // ---------- Portal Overlay (Home Search & Request List) ----------
+  function ensurePortalOverlay() {
+    let ov = document.getElementById("movie-portal-overlay");
+    if (ov) return ov;
+    ov = document.createElement("div");
+    ov.id = "movie-portal-overlay";
+    ov.className = "hidden";
+    ov.setAttribute("role", "dialog");
+    ov.setAttribute("aria-modal", "true");
+    ov.setAttribute("data-ui-overlay", "true");
+    ov.innerHTML = `<div class="mr-ambient-glow" aria-hidden="true"></div><div class="mr-overlay-head" data-mr-ov-head></div><div class="mr-inline-mount" data-mr-ov-body></div>`;
+    ov.addEventListener("click", (e) => { if (e.target === ov) closePortalOverlay(); });
+    document.body.appendChild(ov);
+    return ov;
+  }
+  function closePortalOverlay() {
+    closeDetailSheet();
+    const ov = document.getElementById("movie-portal-overlay");
+    if (!ov || ov.classList.contains("hidden")) return;
+    if (state.activeController) state.activeController.abort();
+    if (state.enrichController) state.enrichController.abort();
+    ov.classList.add("hidden");
+    if (state.mode === "home-search" || state.mode === "requests") {
+      state.mode = null;
+      state.searchMount = null;
+    }
+    window.SceneActivity?.refresh?.();
+  }
+
+  function isSubjectPopupActive() {
+    const popup = document.getElementById("subject-overview-popup");
+    return Boolean(popup && popup.style.pointerEvents !== "none" && popup.classList.contains("opacity-100"));
+  }
+
+  // ---------- Subject Inline Search Mode ----------
+  function openSubjectSearch() {
+    const popup = document.getElementById("subject-overview-popup");
+    const pill = popup?.querySelector(".subject-popup-pill");
+    if (!popup || !pill || !isSubjectPopupActive()) { openHomeSearch(); return; }
+    closePortalOverlay();
+
+    popup.classList.add("is-movie-search-open");
+    pill.classList.add("is-movie-search-open");
+
+    let wrap = pill.querySelector(".mr-pill-search-wrap");
+    if (!wrap) {
+      wrap = document.createElement("div");
+      wrap.className = "mr-pill-search-wrap";
+      wrap.innerHTML = `${ICON_SEARCH}<input type="search" class="mr-pill-input" placeholder="Search movie, series, anime..." autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" /><button type="button" class="mr-pill-clear" aria-label="Clear">×</button><button type="button" class="mr-pill-go">Go</button>`;
+      const actionsBox = pill.querySelector(":scope > div:last-child") || pill.lastElementChild;
+      pill.insertBefore(wrap, actionsBox);
+    }
+
+    let mount = popup.querySelector("#movie-inline-panel");
+    if (!mount) {
+      mount = document.createElement("div");
+      mount.id = "movie-inline-panel";
+      mount.className = "mr-inline-mount";
+      popup.appendChild(mount);
+    }
+    mount.classList.remove("hidden");
+    mount.innerHTML = buildSearchPanelMarkup();
+    state.mode = "subject-search";
+
+    const inp = wrap.querySelector(".mr-pill-input");
+    const clr = wrap.querySelector(".mr-pill-clear");
+    const go = wrap.querySelector(".mr-pill-go");
+    if (inp && state.lastQuery && state.currentResults.length) {
+      inp.value = state.lastQuery;
+      clr?.classList.add("visible");
+    }
+    attachSearchEvents(mount, inp, clr, go);
+    window.SceneActivity?.refresh?.();
+    setTimeout(() => inp?.focus(), 60);
+  }
+
+  function closeSubjectSearch() {
+    const popup = document.getElementById("subject-overview-popup");
+    if (!popup) return false;
+    const pill = popup.querySelector(".subject-popup-pill");
+    const wasOpen = popup.classList.contains("is-movie-search-open") || pill?.classList.contains("is-movie-search-open");
+    if (!wasOpen) return false;
+    closeDetailSheet();
+    if (state.activeController) state.activeController.abort();
+    if (state.enrichController) state.enrichController.abort();
+    clearTimeout(state.debounceTimer);
+    popup.classList.remove("is-movie-search-open");
+    pill?.classList.remove("is-movie-search-open");
+    pill?.querySelector(".mr-pill-search-wrap")?.remove();
+    popup.querySelector("#movie-inline-panel")?.classList.add("hidden");
+    if (state.mode === "subject-search") { state.mode = null; state.searchMount = null; }
+    window.SceneActivity?.refresh?.();
+    return true;
+  }
+
+  // ---------- Home Search Overlay ----------
+  function openHomeSearch() {
+    const ov = ensurePortalOverlay();
+    const head = ov.querySelector("[data-mr-ov-head]");
+    const body = ov.querySelector("[data-mr-ov-body]");
+    head.innerHTML = `<div class="mr-overlay-pill is-movie-search-open"><div class="mr-pill-search-wrap">${ICON_SEARCH}<input type="search" class="mr-pill-input" placeholder="Search movie, series, anime..." autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" /><button type="button" class="mr-pill-clear" aria-label="Clear">×</button><button type="button" class="mr-pill-go">Go</button></div><button type="button" class="mr-circle-btn is-close" data-mr-close-ov aria-label="Close search">×</button></div>`;
+    body.innerHTML = buildSearchPanelMarkup();
+    ov.classList.remove("hidden");
+    state.mode = "home-search";
+    head.querySelector("[data-mr-close-ov]").onclick = closePortalOverlay;
+    const inp = head.querySelector(".mr-pill-input");
+    const clr = head.querySelector(".mr-pill-clear");
+    if (inp && state.lastQuery && state.currentResults.length) {
+      inp.value = state.lastQuery;
+      clr?.classList.add("visible");
+    }
+    attachSearchEvents(body, inp, clr, head.querySelector(".mr-pill-go"));
+    window.SceneActivity?.refresh?.();
+    setTimeout(() => inp?.focus(), 60);
+  }
+
+  // ---------- Requests Overlay (User & Admin) ----------
+  function openRequestsView() {
+    const ov = ensurePortalOverlay();
+    const head = ov.querySelector("[data-mr-ov-head]");
+    const body = ov.querySelector("[data-mr-ov-body]");
+    const admin = isAdminNow();
+    head.innerHTML = `<div class="mr-overlay-pill"><div class="mr-pill-title-wrap"><span class="mr-dot" aria-hidden="true"></span><h3 class="mr-pill-heading">${admin ? "ALL REQUESTS" : "MY REQUESTS"}</h3></div><div class="mr-pill-btns"><button type="button" class="mr-circle-btn" data-mr-req-refresh aria-label="Refresh requests" title="Refresh">${ICON_REFRESH}</button><button type="button" class="mr-circle-btn is-violet" data-mr-jump-search aria-label="Search movies" title="Search">${ICON_SEARCH}</button><button type="button" class="mr-circle-btn is-close" data-mr-close-ov aria-label="Close requests">×</button></div></div>`;
+    body.innerHTML = `<div class="mr-panel-root" data-mr-req-panel></div>`;
+    ov.classList.remove("hidden");
+    state.mode = "requests";
+
+    head.querySelector("[data-mr-close-ov]").onclick = closePortalOverlay;
+    head.querySelector("[data-mr-req-refresh]").onclick = () => syncRequestsFromCloud();
+    head.querySelector("[data-mr-jump-search]").onclick = () => {
+      if (isSubjectPopupActive()) { closePortalOverlay(); openSubjectSearch(); }
+      else openHomeSearch();
+    };
+    renderRequestsContent();
+    window.SceneActivity?.refresh?.();
+    syncRequestsFromCloud();
+  }
+
+  function formatSummaryForCopy(item) {
+    const st = item.status || "pending";
+    const parts = [String(item.type || "movie").toUpperCase()];
+    if (item.seasonNum && item.episodeNum) parts.push(`S${String(item.seasonNum).padStart(2, "0")}E${String(item.episodeNum).padStart(2, "0")}`);
+    if (item.rating) parts.push(`★${Number(item.rating).toFixed(1)}`);
+    if (item.age?.short) parts.push(item.age.short);
+    return `${item.title}${item.year ? ` (${item.year})` : ""} [${st.toUpperCase()}]${item.requester ? ` — by ${item.requester}` : ""}\n${parts.join(" · ")}${item.adminMessage ? `\nAdmin: ${item.adminMessage}` : ""}`;
+  }
+  function copyText(text, okMsg = "Copied!") {
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(() => showToast(okMsg)).catch(() => fallbackCopy(text, okMsg));
+    else fallbackCopy(text, okMsg);
+  }
+  function fallbackCopy(text, okMsg) {
+    const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); showToast(okMsg); } catch { showToast("Copy failed"); }
+    ta.remove();
+  }
+
+  function renderRequestsContent() {
+    const panel = document.querySelector("[data-mr-req-panel]");
+    if (!panel) return;
+    const admin = isAdminNow();
+    const myKey = currentStudentName().normalize("NFKC").replace(/\s+/g, "").toLowerCase();
+    const baseList = admin ? savedRequests : savedRequests.filter(r => !r.requesterKey || r.requesterKey === myKey);
+    const counts = { total: baseList.length, pending: 0, approved: 0, disapproved: 0 };
+    baseList.forEach(r => { if (r.status === "approved") counts.approved++; else if (r.status === "disapproved") counts.disapproved++; else counts.pending++; });
+    const dotCls = state.reqSyncStatus === "synced" ? "" : ((state.reqSyncStatus === "offline" || state.reqSyncStatus === "idle" || state.reqLoading) ? "warn" : "err");
+    const syncText = state.reqLoading ? "Syncing Cloudflare..." : (state.reqSyncNote || "7-day auto-clear");
+
+    const buildCardsHtml = () => {
+      const nameFilter = state.adminNameFilter.trim().toLowerCase();
+      const visible = baseList.filter(r => {
+        if (state.activeReqFilter !== "all" && (r.status || "pending") !== state.activeReqFilter) return false;
+        if (admin && nameFilter && !`${r.requester || ""} ${r.title || ""}`.toLowerCase().includes(nameFilter)) return false;
+        return true;
+      });
+      return visible.length ? visible.map(req => {
+        const st = req.status || "pending";
+        const stLabel = st === "approved" ? "Approved" : (st === "disapproved" ? "Disapproved" : "Pending");
+        const meta = [String(req.type || "movie").toUpperCase()];
+        if (req.seasonNum && req.episodeNum) meta.push(`S${String(req.seasonNum).padStart(2, "0")}E${String(req.episodeNum).padStart(2, "0")}`);
+        if (req.year) meta.push(formatYearDisplay(req));
+        if (req.rating) meta.push(`★ ${Number(req.rating).toFixed(1)}`);
+        if (req.age?.short) meta.push(req.age.short);
+
+        const adminMsgBlock = req.adminMessage
+          ? `<div class="mr-admin-msg-box ${st}"><b>${admin ? "Message sent to user" : "Admin message"}</b>${esc(req.adminMessage)}</div>`
+          : (!admin && st !== "pending" ? `<div class="mr-admin-msg-box ${st}"><b>Status</b>Request ${stLabel.toLowerCase()} ki gayi hai.</div>` : "");
+
+        const adminCtrl = admin ? `
+        <div class="mr-admin-controls">
+          <textarea class="mr-admin-ta" data-mr-msg-for="${esc(req.id)}" placeholder="User ko message likhein (approve / disapprove reason)...">${esc(req.adminMessage || "")}</textarea>
+          <div class="mr-admin-btn-row">
+            <button type="button" class="mr-btn approve" data-mr-review="approved" data-mr-id="${esc(req.id)}">✓ Approve</button>
+            <button type="button" class="mr-btn disapprove" data-mr-review="disapproved" data-mr-id="${esc(req.id)}">× Disapprove</button>
+            <button type="button" class="mr-btn danger-icon" data-mr-del="${esc(req.id)}" aria-label="Delete request" title="Delete for admin & user">${ICON_TRASH}</button>
+          </div>
+        </div>` : "";
+
+        const userDelBtn = !admin ? `<button type="button" class="mr-req-btn remove" data-mr-del="${esc(req.id)}" aria-label="Remove">${ICON_TRASH}</button>` : "";
+
+        return `<article class="mr-req-card status-${st}" data-mr-req-id="${esc(req.id)}">
+        <div class="mr-req-top">
+          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+            ${admin ? `<span class="mr-req-user-pill">👤 ${esc(req.requester || "User")}</span>` : ""}
+            <span class="mr-req-status ${st}">${stLabel}</span>
+            ${req._pendingSync ? `<span class="mr-badge st-tbd">Offline</span>` : ""}
+          </div>
+          <span class="mr-req-exp">${esc(formatExpiryLeft(req.expiresAt, req.createdAt))}</span>
+        </div>
+        <div class="mr-req-main" data-mr-open-req="${esc(req.id)}">
+          <div class="mr-poster ${req.type === "episode" ? "wide" : ""}">${renderPosterInner(req.poster, req.title, req.year || req.type, 200, req.imdbId)}</div>
+          <div class="mr-card-body">
+            <div class="mr-card-top">
+              <div class="mr-card-title">${esc(req.title)}</div>
+              ${userDelBtn}
+            </div>
+            <div class="mr-card-meta">${esc(meta.join(" · "))}</div>
+            ${req.parentShow ? `<div class="mr-card-cast">${esc(req.parentShow)}</div>` : ""}
+            <div class="mr-card-meta">${esc(formatReqTime(req.createdAt))}</div>
+          </div>
+        </div>
+        ${req.userNote ? `<div class="mr-req-note"><b>Note:</b>${esc(req.userNote)}</div>` : ""}
+        ${adminMsgBlock}
+        ${adminCtrl}
+      </article>`;
+      }).join("") : `<div class="mr-center-box"><div class="mr-center-title">${baseList.length ? "Is filter mein koi request nahi" : "Abhi koi active request nahi hai"}</div><div class="mr-center-desc">${admin ? "Jab koi student movie/show request karega, wo yahan dikhega." : "Search button se koi bhi movie, series ya episode request karein."}</div></div>`;
+    };
+
+    panel.innerHTML = `
+      <div class="mr-sync-bar" style="margin-top:6px;">
+        <span class="mr-sync-left"><span class="mr-sync-dot ${dotCls}"></span><span>${esc(syncText)}</span></span>
+        <span class="mr-sync-actions">
+          ${baseList.length ? `<button type="button" class="mr-link-btn" data-mr-copy-all>Copy</button>` : ""}
+          ${admin && baseList.length ? `<button type="button" class="mr-link-btn danger" data-mr-del-all>Delete All</button>` : ""}
+        </span>
+      </div>
+      <div class="mr-chip-strip" style="margin-bottom:6px;">
+        <button type="button" class="mr-pill-btn ${state.activeReqFilter === "all" ? "active" : ""}" data-mr-req-filter="all">All (${counts.total})</button>
+        <button type="button" class="mr-pill-btn ${state.activeReqFilter === "pending" ? "active" : ""}" data-mr-req-filter="pending">Pending (${counts.pending})</button>
+        <button type="button" class="mr-pill-btn ${state.activeReqFilter === "approved" ? "active" : ""}" data-mr-req-filter="approved">Approved (${counts.approved})</button>
+        <button type="button" class="mr-pill-btn ${state.activeReqFilter === "disapproved" ? "active" : ""}" data-mr-req-filter="disapproved">Disapproved (${counts.disapproved})</button>
+      </div>
+      ${admin && baseList.length > 0 ? `<input type="search" class="mr-admin-search" data-mr-admin-search placeholder="User name ya show filter karein..." value="${esc(state.adminNameFilter)}" />` : ""}
+      <div class="mr-scroll" data-mr-req-list>${buildCardsHtml()}</div>`;
+
+    const admInput = panel.querySelector("[data-mr-admin-search]");
+    const listBox = panel.querySelector("[data-mr-req-list]");
+    if (admInput && listBox) {
+      admInput.addEventListener("input", () => {
+        state.adminNameFilter = admInput.value;
+        listBox.innerHTML = buildCardsHtml();
+      });
+    }
+
+    panel.onclick = async (e) => {
+      const fBtn = e.target.closest("[data-mr-req-filter]");
+      if (fBtn) { state.activeReqFilter = fBtn.dataset.mrReqFilter; renderRequestsContent(); return; }
+      if (e.target.closest("[data-mr-copy-all]")) { copyText(baseList.map((it, i) => `${i + 1}. ${formatSummaryForCopy(it)}`).join("\n\n"), `${baseList.length} requests copied!`); return; }
+      if (e.target.closest("[data-mr-del-all]")) { deleteAllMovieRequestsAdmin(); return; }
+      const revBtn = e.target.closest("[data-mr-review]");
+      if (revBtn) {
+        const id = revBtn.dataset.mrId, status = revBtn.dataset.mrReview;
+        const ta = panel.querySelector(`[data-mr-msg-for="${cssEsc(id)}"]`);
+        revBtn.disabled = true;
+        const ok = await reviewMovieRequest(id, status, ta?.value || "");
+        if (!ok && revBtn.isConnected) revBtn.disabled = false;
+        return;
+      }
+      const delBtn = e.target.closest("[data-mr-del]");
+      if (delBtn) {
+        e.stopPropagation();
+        const found = savedRequests.find(r => r.id === delBtn.dataset.mrDel);
+        if (found) deleteMovieRequest(found);
+        return;
+      }
+      const openCard = e.target.closest("[data-mr-open-req]");
+      if (openCard) {
+        const found = savedRequests.find(r => r.id === openCard.dataset.mrOpenReq);
+        if (found) openDetailSheet({ ...found });
+      }
+    };
+  }
+
+  // ---------- Detail Sheet ----------
+  function ensureDetailSheet() {
+    let sh = document.getElementById("movie-detail-sheet");
+    if (sh) return sh;
+    sh = document.createElement("div");
+    sh.id = "movie-detail-sheet";
+    sh.className = "hidden";
+    sh.setAttribute("role", "dialog");
+    sh.setAttribute("aria-modal", "true");
+    sh.setAttribute("data-ui-overlay", "true");
+    sh.innerHTML = `<div class="mr-detail-head-wrap"><div class="mr-overlay-pill"><div class="mr-pill-title-wrap"><span class="mr-dot is-search" aria-hidden="true"></span><h3 class="mr-pill-heading" data-mr-det-title>DETAILS</h3></div><button type="button" class="mr-circle-btn is-close" data-mr-det-close aria-label="Close details">×</button></div></div><div class="mr-detail-scroll" data-mr-det-body></div>`;
+    sh.querySelector("[data-mr-det-close]").onclick = closeDetailSheet;
+    document.body.appendChild(sh);
+    return sh;
+  }
+  function closeDetailSheet() {
+    if (state.detailController) { state.detailController.abort(); state.detailController = null; }
+    if (state.seasonController) { state.seasonController.abort(); state.seasonController = null; }
+    state.activeDetailItem = null;
+    document.getElementById("movie-detail-sheet")?.classList.add("hidden");
+    window.SceneActivity?.refresh?.();
+  }
+
+  async function openDetailSheet(item, forceFresh = false) {
+    if (state.enrichController) { state.enrichController.abort(); state.enrichController = null; }
+    if (state.detailController) state.detailController.abort();
+    if (state.seasonController) state.seasonController.abort();
+    state.detailController = new AbortController();
+    const signal = state.detailController.signal;
+
+    const sh = ensureDetailSheet();
+    sh.querySelector("[data-mr-det-title]").textContent = item.title || "Details";
+    const body = sh.querySelector("[data-mr-det-body]");
+    body.scrollTop = 0;
+
+    state.activeDetailItem = { ...item };
+    state.activeDetailState = { season: item.matchedSeasonNum || item.seasonNum || null, epFilter: "", epSort: "asc", plotExpanded: false, userNote: item.userNote || "" };
+    sh.classList.remove("hidden");
+    window.SceneActivity?.refresh?.();
+
+    const hasFull = !forceFresh && item._detailLoaded && item.castDetailed?.some(c => c.photo);
+    if (!hasFull) {
+      body.innerHTML = `<div class="mr-hero-box"><div class="mr-hero"><div class="mr-hero-poster">${renderPosterInner([...(item.posterPool || []), item.poster].filter(Boolean), item.title, item.year || "", 320, item.imdbId)}</div><div class="mr-load-panel" style="flex:1;min-width:0;"><div class="mr-load-row"><span class="mr-spin"></span><span>Loading full details...</span></div><div class="mr-skel w70"></div><div class="mr-skel w50"></div><div class="mr-skel w85"></div></div></div></div><div class="mr-center-box"><div class="mr-center-desc">Cast &amp; crew photos, age limit, ratings aur episodes load ho rahe hain...</div></div>`;
+      const targetUid = item.uid;
+      await enrichDetailFull(state.activeDetailItem, signal, state.activeDetailState.season);
+      if (signal.aborted || !state.activeDetailItem || state.activeDetailItem.uid !== targetUid) return;
+      const orig = state.currentResults.find(x => x.uid === targetUid);
+      if (orig) { Object.assign(orig, state.activeDetailItem); revealCardBodyInPlace(orig); }
+    }
+    renderDetailContent(state.activeDetailItem);
+  }
+
+  function renderEpisodeCardsHTML(item, seasonMap) {
+    const rawEps = [...(seasonMap.get(state.activeDetailState.season) || [])];
+    if (state.activeDetailState.epSort === "desc") rawEps.sort((a, b) => (b.number || 0) - (a.number || 0));
+    else if (state.activeDetailState.epSort === "rating") rawEps.sort((a, b) => (b.rating?.average || 0) - (a.rating?.average || 0));
+    else rawEps.sort((a, b) => (a.number || 0) - (b.number || 0));
+    const fn = normStr(state.activeDetailState.epFilter);
+    const vis = fn ? rawEps.filter(ep => normStr(`${ep.name} e${ep.number} episode ${ep.number} ${ep.airdate || ""}`).includes(fn)) : rawEps;
+    if (!vis.length) return `<div style="font-size:11px;color:var(--mr-muted);padding:8px 2px;">${fn ? "Is filter se koi episode match nahi hua." : "Episodes abhi announce nahi hue (TBA)."}</div>`;
+    return vis.map(ep => {
+      const code = `S${String(ep.season).padStart(2, "0")}E${String(ep.number).padStart(2, "0")}`;
+      const epUid = `ep_${item.imdbId || item.tvmazeId || normStr(item.title)}_${code}`;
+      const epSaved = isRequested(epUid), upcoming = isUpcomingDate(ep.airdate);
+      const durText = formatRuntimeMinutes(ep.runtime), rateVal = ep.rating?.average ? Number(ep.rating.average).toFixed(1) : null, rateSrc = ep.rating?.source || "IMDb";
+      const summary = stripHtml(ep.summary || "");
+      return `<div class="mr-ep-card ${item.seasonNum === ep.season && item.episodeNum === ep.number ? "highlight" : ""} ${upcoming ? "upcoming" : ""}" data-mr-ep-card>
+        <div class="mr-ep-thumb">${renderThumbImg(ep.image?.medium, code)}</div>
+        <div class="mr-ep-info">
+          <div class="mr-ep-head"><div class="mr-ep-name"><span class="mr-ep-code">${code}</span>${esc(ep.name)}</div>
+            <button type="button" class="mr-ep-req ${epSaved ? "saved" : ""}" data-mr-ep-req="${esc(epUid)}" data-ep-s="${ep.season}" data-ep-n="${ep.number}" data-ep-name="${esc(ep.name)}" data-ep-air="${esc(ep.airdate || "")}" data-ep-rt="${esc(durText || "")}" data-ep-rate="${esc(rateVal || "")}" data-ep-rsrc="${esc(rateSrc)}" data-ep-img="${esc(ep.image?.medium || "")}">${epSaved ? "Req'd" : "+ Req"}</button>
+          </div>
+          <div class="mr-ep-chips">
+            ${rateVal ? `<span class="mr-ep-chip rate">★ ${rateVal} ${esc(rateSrc)}</span>` : ""}
+            ${durText ? `<span class="mr-ep-chip">⏱ ${esc(durText)}</span>` : ""}
+            ${upcoming ? `<span class="mr-ep-chip tba">⏳ TBA${ep.airdate ? ` · ${esc(formatShortDate(ep.airdate))}` : ""}</span>` : `<span class="mr-ep-chip">${esc(formatShortDate(ep.airdate))}</span>`}
+          </div>
+          ${summary ? `<div class="mr-ep-plot">${esc(summary)}</div>` : ""}
+        </div>
+      </div>`;
+    }).join("");
+  }
+
+  function renderDetailContent(item) {
+    const body = document.querySelector("[data-mr-det-body]");
+    if (!body || !item) return;
+    const prevScroll = body.scrollTop;
+    const existingReq = getUserReqForUid(item.uid);
+    const saved = Boolean(existingReq);
+    const yearStr = formatYearDisplay(item) || "TBA";
+    const isSeriesLike = item.type === "series" || item.type === "anime" || item.type === "episode" || item.seasonsCount || item.episodesCount;
+    const st = item.statusObj || normalizeShowStatus(item.statusRaw, item);
+
+    const badges = [];
+    if (item._isTrending) badges.push(`<span class="mr-badge b-trending">🔥 Trending</span>`);
+    badges.push(`<span class="mr-badge">${esc(item.type)}</span>`);
+    if (st) badges.push(`<span class="mr-badge ${st.cls}">● ${esc(st.label)}</span>`);
+    if (item.seasonNum && item.episodeNum) badges.push(`<span class="mr-badge b-ep">S${String(item.seasonNum).padStart(2, "0")}E${String(item.episodeNum).padStart(2, "0")}</span>`);
+    if (item.runtime) badges.push(`<span class="mr-badge">⏱ ${esc(item.runtime)}</span>`);
+    if (item.imdbId) badges.push(`<span class="mr-badge b-imdb">${esc(item.imdbId)}</span>`);
+
+    const ratingLabel = item.ratingSource ? `${item.ratingSource} Rating` : "IMDb Rating";
+    const ratingText = item.rating ? `★ ${Number(item.rating).toFixed(1)} / 10` : "Unrated / TBA";
+    const ratingSub = item.ratingVotes ? formatVotes(item.ratingVotes) : (item.rating ? `${item.ratingSource || "IMDb"} Score` : "No score listed yet");
+    const ageText = item.age ? item.age.short : "Not Listed";
+    const ageSub = item.age ? `${item.age.raw}${item.age.source ? ` · ${item.age.source}` : ""}` : "No public cert found";
+    const seasonStatTitle = isSeriesLike ? "Seasons & Episodes" : "Duration / Format";
+    const seasonStatVal = isSeriesLike ? (item.seasonsCount || item.episodesCount ? `${item.seasonsCount ? `${item.seasonsCount}S` : ""}${item.seasonsCount && item.episodesCount ? " · " : ""}${item.episodesCount ? `${item.episodesCount} Eps` : ""}` : "Series Info") : (item.runtime || "Feature Film");
+    const seasonStatSub = isSeriesLike ? (item.network ? `On ${item.network}` : (st?.label || "Total count")) : (item.genres?.[0] || "Movie");
+    const retryBtn = (!item.rating || !item.age) ? `<button type="button" class="mr-retry-mini" data-mr-retry-meta="1">Retry</button>` : "";
+    const trailerHref = item.trailerUrl || `https://www.youtube.com/results?search_query=${encodeURIComponent(`${item.title} ${item.year || ""} official trailer`)}`;
+
+    const castList = item.castDetailed?.length ? item.castDetailed : (item.cast || []).map(name => ({ name, role: "", photo: null }));
+    const crewRows = [];
+    if (item.directors?.length) crewRows.push(["Director", item.directors.slice(0, 3).join(", ")]);
+    if (item.writers?.length) crewRows.push(["Writer", item.writers.slice(0, 3).join(", ")]);
+    if (item.network) crewRows.push(["Platform", item.network]);
+    if (st) crewRows.push(["Status", st.label]);
+    if (item.countries?.length) crewRows.push(["Country", item.countries.slice(0, 3).join(", ")]);
+    if (item.languages?.length) crewRows.push(["Language", item.languages.slice(0, 3).join(", ")]);
+
+    const castHtml = (castList.length || crewRows.length) ? `<div class="mr-info-block"><div class="mr-info-label"><span>Cast &amp; Crew</span>${castList.length ? `<span>${castList.length} artists</span>` : ""}</div>${castList.length ? `<div class="mr-cast-strip">${castList.map(c => `<div class="mr-cast-card"><div class="mr-cast-photo" style="background:${fallbackTone(c.name)}">${renderCastPhoto(c.photo, c.name)}</div><div class="mr-cast-meta"><div class="mr-cast-name">${esc(c.name)}</div>${c.role ? `<div class="mr-cast-role">${esc(c.role)}</div>` : ""}</div></div>`).join("")}</div>` : ""}${crewRows.length ? `<div class="mr-kv-list">${crewRows.map(([k, v]) => `<div class="mr-kv-row"><span class="mr-kv-k">${esc(k)}</span><span class="mr-kv-v">${esc(v)}</span></div>`).join("")}</div>` : ""}</div>` : "";
+
+    let seasonsHtml = "", seasonMap = null;
+    if (Array.isArray(item._episodes) && item._episodes.length) {
+      seasonMap = new Map();
+      for (const ep of item._episodes) { if (!seasonMap.has(ep.season)) seasonMap.set(ep.season, []); seasonMap.get(ep.season).push(ep); }
+      if (item.imdbId && item.seasonsCount && item.seasonsCount <= 30) for (let sn = 1; sn <= item.seasonsCount; sn++) if (!seasonMap.has(sn)) seasonMap.set(sn, []);
+      const sNums = [...seasonMap.keys()].sort((a, b) => a - b);
+      if (!state.activeDetailState.season || !seasonMap.has(state.activeDetailState.season)) state.activeDetailState.season = sNums[0];
+      const activeS = state.activeDetailState.season;
+      const sortLabel = state.activeDetailState.epSort === "asc" ? "1→N" : (state.activeDetailState.epSort === "desc" ? "N→1" : "★ Top");
+      seasonsHtml = `<div class="mr-info-block"><div class="mr-info-label"><span>Seasons &amp; Episodes</span><span>${sNums.length}S · ${item._episodes.length} Eps</span></div>
+        <div class="mr-season-tabs">${sNums.map(sn => { const se = seasonMap.get(sn); const tba = se.length === 0 || se.some(e => isUpcomingDate(e.airdate)); return `<button type="button" class="mr-season-tab ${sn === activeS ? "active" : ""}" data-mr-season="${sn}">S${sn} (${se.length || "TBA"})${tba ? `<span class="mr-tba-dot"></span>` : ""}</button>`; }).join("")}</div>
+        <div class="mr-ep-controls"><input type="search" class="mr-ep-filter" data-mr-ep-filter placeholder="Season ${activeS} episode search..." value="${esc(state.activeDetailState.epFilter)}" /><button type="button" class="mr-ep-sort" data-mr-ep-sort>Sort: ${sortLabel}</button></div>
+        <div class="mr-ep-list" data-mr-ep-list>${renderEpisodeCardsHTML(item, seasonMap)}</div></div>`;
+    }
+
+    const longPlot = (item.plot || "").length > 260;
+    const plotText = (longPlot && !state.activeDetailState.plotExpanded) ? item.plot.slice(0, 260) + "..." : item.plot;
+
+    body.innerHTML = `
+      <div class="mr-hero-box">
+        <div class="mr-hero">
+          <div class="mr-hero-poster">${renderPosterInner([...(item.posterPool || []), item.poster].filter(Boolean), item.title, item.year || item.type, 320, item.imdbId)}</div>
+          <div style="flex:1;min-width:0;">
+            <div class="mr-hero-title">${esc(item.title)}</div>
+            ${item.altTitle ? `<div class="mr-hero-alt">${esc(item.altTitle)}</div>` : ""}
+            ${item.parentShow ? `<div style="font-size:11px;color:var(--mr-cyan);font-weight:700;margin-bottom:4px;">${esc(item.parentShow)}</div>` : ""}
+            <div class="mr-badges" style="margin-bottom:5px;">${badges.join("")}</div>
+            ${item.genres?.length ? `<div style="font-size:10.5px;color:var(--mr-text-2);font-weight:600;">${esc(item.genres.join(" · "))}</div>` : ""}
+          </div>
+        </div>
+        <div class="mr-trailer-row"><a class="mr-trailer-btn" href="${esc(trailerHref)}" target="_blank" rel="noopener noreferrer">▶ Watch Trailer</a></div>
+      </div>
+      <div class="mr-stats-grid">
+        <div class="mr-stat-tile"><span class="mr-stat-k"><span>${esc(ratingLabel)}</span>${!item.rating ? retryBtn : ""}</span><span class="mr-stat-v" style="color:${item.rating ? "var(--mr-gold)" : "var(--mr-text-2)"}">${esc(ratingText)}</span><span class="mr-stat-sub">${esc(ratingSub)}</span></div>
+        <div class="mr-stat-tile"><span class="mr-stat-k"><span>Age Limit</span>${!item.age ? retryBtn : ""}</span><span class="mr-stat-v">${esc(ageText)}</span><span class="mr-stat-sub">${esc(ageSub)}</span></div>
+        <div class="mr-stat-tile"><span class="mr-stat-k">Release / Status</span><span class="mr-stat-v">${esc(yearStr)}</span><span class="mr-stat-sub">${esc(st ? st.label : (item.airDate ? `Released ${formatShortDate(item.airDate)}` : "Release timeline"))}</span></div>
+        <div class="mr-stat-tile"><span class="mr-stat-k">${esc(seasonStatTitle)}</span><span class="mr-stat-v" style="color:${isSeriesLike ? "var(--mr-cyan)" : "var(--mr-text)"}">${esc(seasonStatVal)}</span><span class="mr-stat-sub">${esc(seasonStatSub)}</span></div>
+      </div>
+      ${item.age ? `<div class="mr-age-banner ${item.age.tier}"><span class="mr-age-big">${esc(item.age.short)}</span><span>${esc(item.age.guide)}</span></div>` : ""}
+      ${existingReq && existingReq.adminMessage ? `<div class="mr-admin-msg-box ${existingReq.status || "pending"}" style="margin-bottom:8px;"><b>Admin message (${esc((existingReq.status || "pending").toUpperCase())})</b>${esc(existingReq.adminMessage)}</div>` : ""}
+      ${!saved ? `<input type="text" class="mr-note-input" data-mr-req-note placeholder="Optional note (e.g. Hindi dubbed, 720p, full season)..." maxlength="300" value="${esc(state.activeDetailState.userNote)}" />` : ""}
+      <div class="mr-sheet-actions">
+        <button type="button" class="mr-btn ${saved ? "disapprove" : "primary"}" data-mr-det-req>${saved ? "Remove Request" : "+ Request Show"}</button>
+        <button type="button" class="mr-btn" style="flex:0 0 auto;" data-mr-det-share>Share</button>
+        ${item.imdbId ? `<button type="button" class="mr-btn" style="flex:0 0 auto;" data-mr-det-copy>ID</button>` : ""}
+      </div>
+      ${item.awards ? `<div class="mr-info-block"><div class="mr-info-label"><span>Awards</span></div><div class="mr-info-text">🏆 ${esc(item.awards)}</div></div>` : ""}
+      ${item.plot ? `<div class="mr-info-block"><div class="mr-info-label"><span>Overview</span></div><div class="mr-info-text">${esc(plotText)}</div>${longPlot ? `<button type="button" class="mr-link-btn" data-mr-plot-toggle>${state.activeDetailState.plotExpanded ? "Show less" : "Read more"}</button>` : ""}</div>` : ""}
+      ${castHtml}
+      ${seasonsHtml}`;
+
+    const noteInp = body.querySelector("[data-mr-req-note]");
+    if (noteInp) noteInp.oninput = () => { state.activeDetailState.userNote = noteInp.value; };
+    body.querySelector("[data-mr-det-req]").onclick = async (e) => {
+      e.currentTarget.disabled = true;
+      if (existingReq) await deleteMovieRequest(existingReq);
+      else await submitMovieRequest(item, state.activeDetailState.userNote);
+      renderDetailContent(state.activeDetailItem);
+    };
+    body.querySelector("[data-mr-det-share]").onclick = () => {
+      const txt = formatSummaryForCopy(item);
+      if (navigator.share) navigator.share({ title: item.title, text: txt }).catch(() => copyText(txt, "Summary copied!"));
+      else copyText(txt, "Summary copied!");
+    };
+    const cp = body.querySelector("[data-mr-det-copy]"); if (cp) cp.onclick = () => copyText(item.imdbId, `Copied ${item.imdbId}`);
+    const pt = body.querySelector("[data-mr-plot-toggle]"); if (pt) pt.onclick = () => { state.activeDetailState.plotExpanded = !state.activeDetailState.plotExpanded; renderDetailContent(state.activeDetailItem); };
+    body.querySelectorAll("[data-mr-retry-meta]").forEach(btn => btn.onclick = () => {
+      if (item.imdbId) {
+        ["imdb_detail_", "cinemeta_meta_movie_", "cinemeta_meta_series_", "tmdb_pub_movie_", "tmdb_pub_series_", "omdb_i_", "wd_cert_"].forEach(p => enrichCache.delete(p + item.imdbId));
+        enrichCache.delete(`omdb_i_${item.imdbId}_full`);
+      }
+      if (item.tvmazeId) enrichCache.delete(`tvmaze_full_${item.tvmazeId}`);
+      enrichCache.delete(`itunes_meta_${normStr(item.title)}_${item.year || ""}_${item.type}`);
+      wikiInfoboxCache.delete(`wiki_box_${normStr(item.title)}_${item.year || ""}_${item.type}`);
+      openDetailSheet(item, true);
+    });
+
+    if (seasonMap) {
+      body.querySelectorAll("[data-mr-season]").forEach(btn => btn.onclick = async () => {
+        const nextS = parseInt(btn.dataset.mrSeason, 10);
+        state.activeDetailState.season = nextS;
+        state.activeDetailState.epFilter = "";
+        if (item.imdbId && !seasonImdbCache.has(`${item.imdbId}_lsn_${nextS}`)) {
+          if (state.seasonController) state.seasonController.abort();
+          state.seasonController = new AbortController();
+          const sSig = state.seasonController.signal;
+          body.querySelectorAll("[data-mr-season]").forEach(t => t.classList.toggle("active", parseInt(t.dataset.mrSeason, 10) === nextS));
+          const box = body.querySelector("[data-mr-ep-list]");
+          if (box) box.innerHTML = `<div class="mr-center-box" style="padding:14px;"><span class="mr-spin"></span><div class="mr-center-desc">Season ${nextS} loading...</div></div>`;
+          const sEps = await withCap(fetchIMDbSeasonEpisodes(item.imdbId, nextS, sSig), 4400) || [];
+          if (sSig.aborted || state.activeDetailItem?.uid !== item.uid) return;
+          if (sEps.length) {
+            state.activeDetailItem._episodes = mergeEpisodes(state.activeDetailItem._episodes, sEps);
+            const orig = state.currentResults.find(x => x.uid === item.uid); if (orig) orig._episodes = state.activeDetailItem._episodes;
+          }
+        }
+        renderDetailContent(state.activeDetailItem);
+      });
+      const epFilter = body.querySelector("[data-mr-ep-filter]");
+      const epSort = body.querySelector("[data-mr-ep-sort]");
+      const epList = body.querySelector("[data-mr-ep-list]");
+      if (epFilter && epList) epFilter.oninput = (e) => { state.activeDetailState.epFilter = e.target.value; epList.innerHTML = renderEpisodeCardsHTML(state.activeDetailItem, seasonMap); };
+      if (epSort && epList) epSort.onclick = () => {
+        state.activeDetailState.epSort = state.activeDetailState.epSort === "asc" ? "desc" : (state.activeDetailState.epSort === "desc" ? "rating" : "asc");
+        epSort.textContent = `Sort: ${state.activeDetailState.epSort === "asc" ? "1→N" : (state.activeDetailState.epSort === "desc" ? "N→1" : "★ Top")}`;
+        epList.innerHTML = renderEpisodeCardsHTML(state.activeDetailItem, seasonMap);
+      };
+      if (epList) epList.onclick = async (e) => {
+        const rb = e.target.closest("[data-mr-ep-req]");
+        if (rb) {
+          e.stopPropagation();
+          const epUid = rb.dataset.mrEpReq;
+          const ex = getUserReqForUid(epUid);
+          if (ex) { await deleteMovieRequest(ex); rb.classList.remove("saved"); rb.textContent = "+ Req"; }
+          else {
+            const ok = await submitMovieRequest({
+              uid: epUid, title: rb.dataset.epName, parentShow: item.title,
+              year: rb.dataset.epAir ? parseInt(rb.dataset.epAir.slice(0, 4), 10) : item.year,
+              airDate: rb.dataset.epAir || "", type: "episode",
+              seasonNum: parseInt(rb.dataset.epS, 10), episodeNum: parseInt(rb.dataset.epN, 10),
+              imdbId: item.imdbId, tvmazeId: item.tvmazeId, poster: rb.dataset.epImg || item.poster,
+              rating: rb.dataset.epRate ? Number(rb.dataset.epRate) : item.rating,
+              ratingSource: rb.dataset.epRate ? (rb.dataset.epRsrc || "IMDb") : item.ratingSource,
+              age: item.age, runtime: rb.dataset.epRt || ""
+            }, "");
+            if (ok) { rb.classList.add("saved"); rb.textContent = "Req'd"; }
+          }
+          return;
+        }
+        const card = e.target.closest("[data-mr-ep-card]");
+        if (card) card.classList.toggle("expanded");
+      };
+    }
+    body.scrollTop = prevScroll;
+  }
+
+  // ---------- Escape Key Handler ----------
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    const det = document.getElementById("movie-detail-sheet");
+    if (det && !det.classList.contains("hidden")) { closeDetailSheet(); return; }
+    const ov = document.getElementById("movie-portal-overlay");
+    if (ov && !ov.classList.contains("hidden")) { closePortalOverlay(); return; }
+    closeSubjectSearch();
+  });
+
+  window.MoviePortal = {
+    __ready: true,
+    openSearch: (ctx = "home") => (ctx === "subject" ? openSubjectSearch() : openHomeSearch()),
+    openRequests: () => openRequestsView(),
+    closeSearch: () => closeSubjectSearch(),
+    closeAll: () => { closeDetailSheet(); closePortalOverlay(); closeSubjectSearch(); },
+    syncFromCloud: () => syncRequestsFromCloud()
+  };
+  window.closeMovieSearchMode = closeSubjectSearch;
+})();
