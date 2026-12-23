@@ -16228,32 +16228,51 @@ function renderMonths(year) {
     <script>
     (() => {
         const MOVIE_REQ_STORAGE_KEY = 'cinespace_saved_requests_v3';
+        const MOVIE_NOTIF_STORAGE_KEY = 'cinespace_movie_notifs_v1';
+        const MOVIE_NOTIF_CHECK_KEY = 'cinespace_movie_notif_chk_v1';
         const MOVIE_REQ_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-        const ASSET_VER = '20261223-v3';
+        const ASSET_VER = '20261223-v8';
         let portalLoadPromise = null;
         let toastTimer = 0;
+        let notifCheckBusy = false;
 
-        const getSavedMovieReqCount = () => {
+        const pruneMovieItems = (raw) => {
             try {
-                const parsed = JSON.parse(localStorage.getItem(MOVIE_REQ_STORAGE_KEY) || '[]');
-                if (!Array.isArray(parsed)) return 0;
+                const parsed = JSON.parse(raw || '[]');
+                if (!Array.isArray(parsed)) return [];
                 const now = Date.now();
-                return parsed.filter(r => r && Number(r.createdAt || r.savedAt || 0) > 0 && now - Number(r.createdAt || r.savedAt || 0) < MOVIE_REQ_TTL_MS).length;
+                return parsed.filter(r => r && Number(r.createdAt || r.savedAt || 0) > 0 && now - Number(r.createdAt || r.savedAt || 0) < MOVIE_REQ_TTL_MS);
             } catch (_) {
-                return 0;
+                return [];
             }
         };
 
+        const getUnreadMovieNotifCount = () => pruneMovieItems(localStorage.getItem(MOVIE_NOTIF_STORAGE_KEY)).filter(n => !n.read).length;
+        const getSavedMovieReqCount = () => pruneMovieItems(localStorage.getItem(MOVIE_REQ_STORAGE_KEY)).length;
+
         const syncMovieReqBadges = () => {
-            const count = getSavedMovieReqCount();
+            const unread = getUnreadMovieNotifCount();
+            const count = unread > 0 ? unread : getSavedMovieReqCount();
             const label = count > 99 ? '99+' : String(count);
             document.querySelectorAll('[data-movie-req-count]').forEach(el => {
                 el.textContent = label;
                 el.hidden = count <= 0;
+                el.style.background = unread > 0 ? '#16a34a' : '';
             });
         };
 
-        const showMovieActionToast = (text) => {
+        const formatMovieNotifToast = (n) => {
+            const t = n.title || 'Show';
+            const a = n.actor || 'User';
+            if (n.eventType === 'approved') return `✅ Admin ne "${t}" approve kar diya!`;
+            if (n.eventType === 'disapproved') return `❌ Admin ne "${t}" disapprove kar diya.`;
+            if (n.eventType === 'admin_deleted') return `🗑️ Admin ne "${t}" request delete kar di.`;
+            if (n.eventType === 'user_deleted') return `🗑️ ${a} ne "${t}" request remove kar di.`;
+            if (n.eventType === 'created') return `📩 ${a} ne "${t}" request ki hai.`;
+            return `🔔 "${t}" update`;
+        };
+
+        const showMovieActionToast = (text, openReqOnTap = false) => {
             let toast = document.getElementById('movie-action-toast');
             if (!toast) {
                 toast = document.createElement('div');
@@ -16261,14 +16280,43 @@ function renderMonths(year) {
                 toast.className = 'hbw-live-toast movie-action-toast';
                 toast.setAttribute('role', 'status');
                 toast.setAttribute('aria-live', 'polite');
-                toast.addEventListener('click', () => toast.remove());
                 document.body.appendChild(toast);
             }
+            toast.onclick = () => { toast.remove(); if (openReqOnTap) window.openMovieRequests?.(); };
             toast.innerHTML = `<span class="hbw-live-toast-dot" aria-hidden="true"></span><span class="hbw-live-toast-txt"></span>`;
             const txtEl = toast.querySelector('.hbw-live-toast-txt');
             if (txtEl) txtEl.textContent = text;
             clearTimeout(toastTimer);
-            toastTimer = window.setTimeout(() => toast.remove(), 2600);
+            toastTimer = window.setTimeout(() => toast.remove(), openReqOnTap ? 4500 : 2600);
+        };
+
+        const checkMovieNotifsLight = async () => {
+            if (notifCheckBusy || !navigator.onLine || location.protocol !== 'https:') return;
+            const admin = Boolean(window.isAdmin && localStorage.getItem('admin_token'));
+            const student = admin ? '' : String(window.studentName || localStorage.getItem('tracker_student_name') || '').trim();
+            if (!admin && !student) return;
+            const lastAt = Number(localStorage.getItem(MOVIE_NOTIF_CHECK_KEY) || 0);
+            if (Date.now() - lastAt < 3 * 60 * 1000) return;
+            notifCheckBusy = true;
+            try { localStorage.setItem(MOVIE_NOTIF_CHECK_KEY, String(Date.now())); } catch (_) {}
+            try {
+                const base = String(window.WORKER_URL || 'https://ankits-cloud.minaserver8457.workers.dev/').replace(/\/+$/, '') + '/';
+                const headers = admin ? { Authorization: 'Bearer ' + localStorage.getItem('admin_token') } : { 'X-Student-Key': encodeURIComponent(student) };
+                const fetcher = window.trackerFetchWithTimeout || ((u, o) => fetch(u, o));
+                const res = await fetcher(base + '?action=movie_requests_list', { method: 'GET', headers, cache: 'no-store' }, 8000);
+                if (!res.ok) return;
+                const data = await res.json().catch(() => null);
+                if (!data || !Array.isArray(data.requests)) return;
+                const prevUnread = new Set(pruneMovieItems(localStorage.getItem(MOVIE_NOTIF_STORAGE_KEY)).filter(n => !n.read).map(n => n.id));
+                try { localStorage.setItem(MOVIE_REQ_STORAGE_KEY, JSON.stringify(data.requests)); } catch (_) {}
+                if (Array.isArray(data.notifications)) {
+                    try { localStorage.setItem(MOVIE_NOTIF_STORAGE_KEY, JSON.stringify(data.notifications)); } catch (_) {}
+                    const fresh = pruneMovieItems(JSON.stringify(data.notifications)).filter(n => !n.read && !prevUnread.has(n.id));
+                    if (fresh.length) showMovieActionToast(formatMovieNotifToast(fresh[0]), true);
+                }
+                syncMovieReqBadges();
+            } catch (_) {}
+            finally { notifCheckBusy = false; }
         };
 
         const ensureMoviePortalLoaded = () => {
@@ -16327,9 +16375,19 @@ function renderMonths(year) {
             }
         });
         window.addEventListener('storage', (event) => {
-            if (!event.key || event.key === MOVIE_REQ_STORAGE_KEY) syncMovieReqBadges();
+            if (!event.key || event.key === MOVIE_REQ_STORAGE_KEY || event.key === MOVIE_NOTIF_STORAGE_KEY) syncMovieReqBadges();
         });
         syncMovieReqBadges();
+        const scheduleMovieNotifCheck = () => {
+            const run = () => { checkMovieNotifsLight(); };
+            if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 6000 });
+            else window.setTimeout(run, 4500);
+        };
+        if (document.readyState === 'complete') window.setTimeout(scheduleMovieNotifCheck, 3500);
+        else window.addEventListener('load', () => window.setTimeout(scheduleMovieNotifCheck, 3500), { once: true });
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') checkMovieNotifsLight();
+        });
     })();
     </script>
 </body>

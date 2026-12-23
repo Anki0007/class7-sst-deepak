@@ -6,7 +6,11 @@
   if (window.MoviePortal && window.MoviePortal.__ready) return;
 
   const REQ_KEY = "cinespace_saved_requests_v3";
+  const NOTIF_KEY = "cinespace_movie_notifs_v1";
   const HIST_KEY = "cinespace_recent_searches_v1";
+  const TREND_CACHE_KEY = "cinespace_trending_v3";
+  const TREND_TTL_MS = 3 * 60 * 60 * 1000;
+  try { localStorage.removeItem("cinespace_trending_v2"); } catch {}
   const OMDB_DEFAULT_KEY = "4e1ef274";
   const MOVIE_REQ_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -36,6 +40,7 @@
     });
   };
   let savedRequests = pruneExpired(safeGetJSON(REQ_KEY, []));
+  let movieNotifs = pruneExpired(safeGetJSON(NOTIF_KEY, []));
   let recentSearches = safeGetJSON(HIST_KEY, []);
   if (!Array.isArray(recentSearches)) recentSearches = [];
   let omdbApiKey = OMDB_DEFAULT_KEY;
@@ -53,8 +58,20 @@
 
   const persistLocalRequests = () => {
     savedRequests = pruneExpired(savedRequests);
+    movieNotifs = pruneExpired(movieNotifs);
     try { localStorage.setItem(REQ_KEY, JSON.stringify(savedRequests)); } catch {}
+    try { localStorage.setItem(NOTIF_KEY, JSON.stringify(movieNotifs)); } catch {}
     window.syncMovieReqBadges?.();
+  };
+  const formatNotifLine = (n) => {
+    const title = n.title || "Show";
+    const actor = n.actor || "User";
+    if (n.eventType === "approved") return `✅ Admin ne "${title}" approve kar diya!`;
+    if (n.eventType === "disapproved") return `❌ Admin ne "${title}" disapprove kar diya.`;
+    if (n.eventType === "admin_deleted") return `🗑️ Admin ne "${title}" request delete kar di.`;
+    if (n.eventType === "user_deleted") return `🗑️ ${actor} ne "${title}" request remove kar di.`;
+    if (n.eventType === "created") return `📩 ${actor} ne "${title}" request ki hai.`;
+    return `Update: "${title}"`;
   };
 
   async function callMovieWorker(action, method = "GET", payload = null) {
@@ -125,7 +142,7 @@
   const wikiCastPhotoCache = new Map();
   const wikiInfoboxCache = new Map();
   const trendingRankMap = new Map();
-  let trendingFeed = { movies: [], series: [], loaded: false, loading: false };
+  let trendingFeed = { india: [], world: [], indiaSource: "", indiaFailed: false, loaded: false, loading: false };
 
   let imdbActive = 0;
   const imdbQueue = [];
@@ -156,6 +173,13 @@
   // ---------- Utilities ----------
   const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   const cssEsc = (s) => (window.CSS && typeof window.CSS.escape === "function") ? window.CSS.escape(String(s)) : String(s).replace(/["\\]/g, "\\$&");
+  function extractYouTubeId(raw) {
+    if (!raw) return "";
+    const s = String(raw).trim();
+    if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+    const m = s.match(/(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i);
+    return m ? m[1] : "";
+  }
   const stripHtml = (h) => String(h || "").replace(/<br\s*\/?>/gi, " ").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
   const normStr = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/&/g, " and ").replace(/['’`]/g, "").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
   const tokenize = (s) => normStr(s).split(" ").filter(Boolean);
@@ -613,39 +637,186 @@
     return [...map.values()].sort((a, b) => a.season - b.season || a.number - b.number);
   }
 
-  async function loadTrendingFeeds() {
-    if (trendingFeed.loaded || trendingFeed.loading) return;
-    trendingFeed.loading = true;
+  const TRENDING_EXPLICIT_TITLE_RE = /\b(365\s*(?:days|dni)|fifty\s*shades|sex\s*\/\s*life|sex\s+life|dark\s+desire|after\s+(?:we\s+collided|we\s+fell|ever\s+happy|everything)|gandii?\s*baat|charmsukh|palang\s*tod|kavita\s*bhabhi|ullu|alt\s*balaji|hate\s+story|grand\s+masti|great\s+grand\s+masti|kyaa?\s*kool\s*hain?\s*hum|mastizaade|jism\s*2?|ragini\s*mms|raagini\s*mms|b\.?\s*a\.?\s*pass|one\s+night\s+stand|ishq\s+junoon|wajah\s+tum\s+ho|rasbhari|kamasutra|kama\s*sutra|emmanuelle|caligula|nymphomaniac|showgirls|shortbus|the\s+voyeurs|indecent\s+proposal|bitter\s+moon|blue\s+is\s+the\s+warmest|eyes\s+wide\s+shut|basic\s+instinct|xxx|porn|hentai|erotic[a]?|softcore|hardcore|playboy|brazzers|sex\s*tape)\b/i;
+  const TRENDING_EXPLICIT_TEXT_RE = /\b(erotic[a]?|softcore|hardcore|porn|pornograph\w*|xxx|hentai|ecchi|nsfw|nudity|nude|topless|explicit\s+sex|sexual\s+(?:content|desire|obsession|encounter|affair|relationship)|steamy|sensual\s+affair|bdsm|sadomasoch\w*|sex\s+addict\w*|sex\s+slave|sex\s+scenes?|striptease|strip\s+tease|strip\s+club|escort\s+service|brothel|camgirl|onlyfans|swingers?|threesome|orgy|voyeur\w*|fetish|adult\s+(?:film|movie|web\s*series|drama)|365\s+days\s+to\s+fall|imprisons\s+a\s+woman|mafia\s+boss\s+imprisons|falls\s+in\s+love\s+with\s+her\s+captor|seduce\s+him|steamy\s+romance|unabashed\s+sex)\b/i;
+  const TRENDING_EXPLICIT_GENRE_RE = /^(?:adult|erotic[a]?|hentai|ecchi|softcore|pornography|xxx|nsfw)$/i;
+  const TRENDING_EXPLICIT_CERT_RE = /^(?:nc-?17|x|xx|xxx|rx|r18\+?|adult\s*only)$/i;
+
+  function isSafeForTrending(item) {
+    if (!item || !item.title) return false;
+    const titleStr = String(item.title || "");
+    const plotStr = String(item.plot || "");
+    if (TRENDING_EXPLICIT_TITLE_RE.test(titleStr)) return false;
+    if (item.altTitle && TRENDING_EXPLICIT_TITLE_RE.test(String(item.altTitle))) return false;
+    if (TRENDING_EXPLICIT_TEXT_RE.test(`${titleStr} ${plotStr}`)) return false;
+    if (Array.isArray(item.genres) && item.genres.some(g => TRENDING_EXPLICIT_GENRE_RE.test(String(g || "").trim()))) return false;
+    const certRaw = String(item.age?.raw || item.certification || item.contentRating || "").trim();
+    if (certRaw && TRENDING_EXPLICIT_CERT_RE.test(certRaw)) return false;
+    if (item.isAdult === true) return false;
+    return true;
+  }
+
+  function interleaveUnique(listA, listB, limit = 12) {
+    const out = [], seen = new Set();
+    const maxLen = Math.max(listA.length, listB.length);
+    for (let i = 0; i < maxLen && out.length < limit; i++) {
+      for (const arr of [listA, listB]) {
+        const it = arr[i];
+        if (!it || !it.uid || seen.has(it.uid) || !isSafeForTrending(it)) continue;
+        seen.add(it.uid);
+        out.push({ ...it, displayRank: out.length + 1 });
+        if (out.length >= limit) break;
+      }
+    }
+    return out;
+  }
+  function mapCinemetaTrending(m, type, idx, sourceName = "Cinemeta", boostRank = true) {
+    const id = m?.id && /^tt\d+/i.test(m.id) ? m.id : null;
+    if (boostRank && id && (!trendingRankMap.has(id) || idx + 1 < trendingRankMap.get(id))) trendingRankMap.set(id, idx + 1);
+    const { year, endYear } = parseYearFromReleaseInfo(m?.releaseInfo);
+    const rVal = m?.imdbRating && !isNaN(Number(m.imdbRating)) ? Number(m.imdbRating) : null;
+    return {
+      uid: id ? `imdb_${id}` : `tr_${type}_${normStr(m?.name || "")}`,
+      title: m?.name || "", year, endYear, releaseInfo: m?.releaseInfo || null, type, imdbId: id,
+      poster: m?.poster || (id ? `https://images.metahub.space/poster/medium/${id}/img` : null),
+      posterPool: m?.poster ? [m.poster] : [], rating: rVal, ratingSource: rVal ? "IMDb" : null,
+      genres: Array.isArray(m?.genres) ? m.genres : [], plot: m?.description || "",
+      certification: m?.certification || m?.contentRating || "", isAdult: m?.adult === true,
+      trendingRank: idx + 1, sources: [sourceName]
+    };
+  }
+  async function fetchIndiaTrendingFeed() {
+    // 1. Primary: IndiaStreams public Stremio catalog (Netflix/Prime/Hotstar/SonyLIV/ZEE5 India)
     try {
-      const [movRes, serRes] = await Promise.allSettled([
-        fetchJSON("https://v3-cinemeta.strem.io/catalog/movie/top.json", null, 3800),
-        fetchJSON("https://v3-cinemeta.strem.io/catalog/series/top.json", null, 3800)
-      ]);
-      const mapMeta = (m, type, idx) => {
-        const id = m.id && /^tt\d+/i.test(m.id) ? m.id : null;
-        if (id && (!trendingRankMap.has(id) || idx + 1 < trendingRankMap.get(id))) trendingRankMap.set(id, idx + 1);
-        const { year, endYear } = parseYearFromReleaseInfo(m.releaseInfo);
-        const rVal = m.imdbRating && !isNaN(Number(m.imdbRating)) ? Number(m.imdbRating) : null;
-        return {
-          uid: id ? `imdb_${id}` : `cm_${type}_${normStr(m.name)}`, title: m.name || "", year, endYear,
-          releaseInfo: m.releaseInfo || null, type, imdbId: id,
-          poster: m.poster || (id ? `https://images.metahub.space/poster/medium/${id}/img` : null),
-          posterPool: m.poster ? [m.poster] : [], rating: rVal, ratingSource: rVal ? "IMDb" : null,
-          genres: Array.isArray(m.genres) ? m.genres : [], plot: m.description || "", trendingRank: idx + 1, sources: ["Cinemeta"]
-        };
+      const base = "https://indiastreams.rdata.in";
+      const manifest = await fetchJSON(`${base}/manifest.json`, null, 3400);
+      const cats = Array.isArray(manifest?.catalogs) ? manifest.catalogs : [];
+      const scoreCat = (c) => {
+        const hay = `${c?.id || ""} ${c?.name || ""}`.toLowerCase();
+        let sc = 0;
+        if (/trending|hot|top|popular/.test(hay)) sc += 5;
+        if (/india|hindi|bollywood|ott/.test(hay)) sc += 3;
+        if (/netflix|prime|hotstar|jio|sonyliv|zee5/.test(hay)) sc += 2;
+        if (/adult|18\+|search/.test(hay)) sc -= 10;
+        return sc;
       };
-      if (movRes.status === "fulfilled" && Array.isArray(movRes.value?.metas)) {
-        trendingFeed.movies = movRes.value.metas.slice(0, 12).map((m, i) => mapMeta(m, "movie", i));
-        movRes.value.metas.slice(0, 100).forEach((m, i) => { if (m.id) trendingRankMap.set(m.id, i + 1); });
+      const pickCat = (type) => cats
+        .filter(c => c?.type === type && c?.id && !(Array.isArray(c.extra) && c.extra.some(e => e?.name === "search" && e?.isRequired)))
+        .sort((a, b) => scoreCat(b) - scoreCat(a))[0] || null;
+      const mCat = pickCat("movie");
+      const sCat = pickCat("series");
+      const reqs = [];
+      if (mCat) reqs.push(fetchJSON(`${base}/catalog/movie/${encodeURIComponent(mCat.id)}.json`, null, 3600).then(d => (Array.isArray(d?.metas) ? d.metas : []).slice(0, 35).map((m, i) => mapCinemetaTrending(m, "movie", i, "IndiaStreams"))));
+      if (sCat) reqs.push(fetchJSON(`${base}/catalog/series/${encodeURIComponent(sCat.id)}.json`, null, 3600).then(d => (Array.isArray(d?.metas) ? d.metas : []).slice(0, 35).map((m, i) => mapCinemetaTrending(m, "series", i, "IndiaStreams"))));
+      if (reqs.length) {
+        const settled = await Promise.allSettled(reqs);
+        const movs = settled[0]?.status === "fulfilled" ? settled[0].value : [];
+        const sers = settled[1]?.status === "fulfilled" ? settled[1].value : [];
+        const combined = interleaveUnique(movs.filter(x => x.title), sers.filter(x => x.title), 12);
+        if (combined.length) return { items: combined, source: "India OTT" };
       }
-      if (serRes.status === "fulfilled" && Array.isArray(serRes.value?.metas)) {
-        trendingFeed.series = serRes.value.metas.slice(0, 12).map((m, i) => mapMeta(m, "series", i));
-        serRes.value.metas.slice(0, 100).forEach((m, i) => { if (m.id && (!trendingRankMap.has(m.id) || i + 1 < trendingRankMap.get(m.id))) trendingRankMap.set(m.id, i + 1); });
+    } catch {}
+
+    // 2. Fallback: Apple iTunes India official Top Movies chart (JSON RSS)
+    try {
+      const rss = await fetchJSON("https://itunes.apple.com/in/rss/topmovies/limit=30/json", null, 3400);
+      const entries = Array.isArray(rss?.feed?.entry) ? rss.feed.entry : [];
+      const items = entries.map((e, i) => {
+        const title = e?.["im:name"]?.label || "";
+        if (!title) return null;
+        const imgs = Array.isArray(e?.["im:image"]) ? e["im:image"] : [];
+        const poster = cleanImgUrl(imgs[imgs.length - 1]?.label || imgs[0]?.label || "");
+        const rel = e?.["im:releaseDate"]?.label || "";
+        const yr = rel ? parseInt(rel.slice(0, 4), 10) : null;
+        const genre = e?.category?.attributes?.label || "";
+        const rawId = e?.id?.attributes?.["im:id"] || `${normStr(title)}_${yr || i}`;
+        return {
+          uid: `in_itunes_${rawId}`, title, year: Number.isFinite(yr) ? yr : null,
+          type: "movie", imdbId: null, poster, posterPool: poster ? [poster] : [],
+          rating: null, ratingSource: null, genres: genre ? [genre] : [],
+          plot: e?.summary?.label || "", trendingRank: i + 1, sources: ["iTunes IN"]
+        };
+      }).filter(it => it && isSafeForTrending(it)).slice(0, 12).map((it, i) => ({ ...it, displayRank: i + 1 }));
+      if (items.length) return { items, source: "iTunes India" };
+    } catch {}
+
+    return { items: [], source: "" };
+  }
+  async function loadTrendingFeeds(forceRetryIndia = false) {
+    if (trendingFeed.loading) return;
+    if (trendingFeed.loaded && !forceRetryIndia) return;
+
+    if (!forceRetryIndia) {
+      const cached = safeGetJSON(TREND_CACHE_KEY, null);
+      if (cached && Number(cached.savedAt) > 0 && Date.now() - Number(cached.savedAt) < TREND_TTL_MS && (cached.india?.length || cached.world?.length)) {
+        trendingFeed.india = (Array.isArray(cached.india) ? cached.india : []).filter(isSafeForTrending).map((it, i) => ({ ...it, displayRank: i + 1 }));
+        trendingFeed.world = (Array.isArray(cached.world) ? cached.world : []).filter(isSafeForTrending).map((it, i) => ({ ...it, displayRank: i + 1 }));
+        trendingFeed.indiaSource = cached.indiaSource || "";
+        trendingFeed.indiaFailed = trendingFeed.india.length === 0;
+        [...trendingFeed.india, ...trendingFeed.world].forEach((it, idx) => {
+          const r = it.trendingRank || idx + 1;
+          if (it.imdbId && (!trendingRankMap.has(it.imdbId) || r < trendingRankMap.get(it.imdbId))) trendingRankMap.set(it.imdbId, r);
+        });
+        trendingFeed.loaded = true;
+        if (state.searchMount && !(state.activeInput?.value || "").trim()) renderSearchHome();
+        return;
       }
-      trendingFeed.loaded = true;
+    }
+
+    trendingFeed.loading = true;
+    if (forceRetryIndia) { trendingFeed.indiaFailed = false; if (state.searchMount && !(state.activeInput?.value || "").trim()) renderSearchHome(); }
+    try {
+      const tasks = [fetchIndiaTrendingFeed()];
+      if (!forceRetryIndia || !trendingFeed.world.length) {
+        tasks.push(
+          fetchJSON("https://v3-cinemeta.strem.io/catalog/movie/top.json", null, 3800),
+          fetchJSON("https://v3-cinemeta.strem.io/catalog/series/top.json", null, 3800)
+        );
+      }
+      const res = await Promise.allSettled(tasks);
+      if (res[0]?.status === "fulfilled" && res[0].value) {
+        trendingFeed.india = res[0].value.items || [];
+        trendingFeed.indiaSource = res[0].value.source || "";
+        trendingFeed.indiaFailed = trendingFeed.india.length === 0;
+      } else {
+        trendingFeed.indiaFailed = trendingFeed.india.length === 0;
+      }
+
+      if (res.length >= 3) {
+        const movList = (res[1].status === "fulfilled" && Array.isArray(res[1].value?.metas))
+          ? res[1].value.metas.slice(0, 35).map((m, i) => mapCinemetaTrending(m, "movie", i, "Cinemeta"))
+          : [];
+        const serList = (res[2].status === "fulfilled" && Array.isArray(res[2].value?.metas))
+          ? res[2].value.metas.slice(0, 35).map((m, i) => mapCinemetaTrending(m, "series", i, "Cinemeta"))
+          : [];
+        if (res[1].status === "fulfilled" && Array.isArray(res[1].value?.metas)) {
+          res[1].value.metas.slice(0, 100).forEach((m, i) => { if (m.id) trendingRankMap.set(m.id, i + 1); });
+        }
+        if (res[2].status === "fulfilled" && Array.isArray(res[2].value?.metas)) {
+          res[2].value.metas.slice(0, 100).forEach((m, i) => { if (m.id && (!trendingRankMap.has(m.id) || i + 1 < trendingRankMap.get(m.id))) trendingRankMap.set(m.id, i + 1); });
+        }
+        const combinedWorld = interleaveUnique(movList, serList, 12);
+        if (combinedWorld.length) trendingFeed.world = combinedWorld;
+      }
+
+      trendingFeed.loaded = trendingFeed.india.length > 0 || trendingFeed.world.length > 0;
+      if (trendingFeed.loaded) {
+        const cacheStamp = (trendingFeed.india.length > 0 && trendingFeed.world.length > 0) ? Date.now() : (Date.now() - TREND_TTL_MS + 15 * 60 * 1000);
+        try {
+          localStorage.setItem(TREND_CACHE_KEY, JSON.stringify({
+            savedAt: cacheStamp,
+            india: trendingFeed.india,
+            world: trendingFeed.world,
+            indiaSource: trendingFeed.indiaSource
+          }));
+        } catch {}
+      }
       if (state.searchMount && !(state.activeInput?.value || "").trim()) renderSearchHome();
     } catch {}
-    finally { trendingFeed.loading = false; }
+    finally {
+      trendingFeed.loading = false;
+      if (state.searchMount && !(state.activeInput?.value || "").trim()) renderSearchHome();
+    }
   }
 
   async function fetchIMDb(query, signal, highPriority = false) {
@@ -790,7 +961,7 @@
         const castDetailed = Array.isArray(m.app_extras?.cast) ? m.app_extras.cast.slice(0, 14).map(c => ({ name: c?.name || "", role: c?.character || c?.role || "", photo: cleanImgUrl(c?.photo || c?.image || null) })).filter(c => c.name) : [];
         const rVal = m.imdbRating && !isNaN(Number(m.imdbRating)) ? Number(m.imdbRating) : null;
         const { year, endYear } = parseYearFromReleaseInfo(m.releaseInfo);
-        const yt = (m.trailers || []).find(tr => tr?.source);
+        const ytId = extractYouTubeId((m.trailerStreams || []).find(tr => tr?.ytId)?.ytId || (m.trailers || []).find(tr => tr?.source)?.source || "");
         let episodes = [], seasonsCount = null;
         if (Array.isArray(m.videos) && m.videos.length) {
           episodes = m.videos.filter(v => Number(v.season) > 0 && Number(v.episode || v.number) > 0).map(v => ({
@@ -808,7 +979,7 @@
           castDetailed, directors: Array.isArray(m.director) ? m.director : (typeof m.director === "string" ? [m.director] : []),
           writers: Array.isArray(m.writer) ? m.writer : [], countries: m.country ? String(m.country).split(",").map(s => s.trim()).filter(Boolean) : [],
           languages: m.language ? String(m.language).split(",").map(s => s.trim()).filter(Boolean) : [],
-          trailerUrl: yt?.source ? `https://www.youtube.com/watch?v=${yt.source}` : null, statusRaw: m.status || null, seasonsCount, episodesCount: episodes.length || null, episodes, sources: ["TMDB-Pub"]
+          trailerUrl: ytId ? `https://www.youtube.com/watch?v=${ytId}` : null, trailerYtId: ytId || null, statusRaw: m.status || null, seasonsCount, episodesCount: episodes.length || null, episodes, sources: ["TMDB-Pub"]
         };
         enrichCache.set(key, res);
         return res;
@@ -829,7 +1000,8 @@
         const rVal = m.imdbRating && !isNaN(Number(m.imdbRating)) ? Number(m.imdbRating) : null;
         const { year, endYear } = parseYearFromReleaseInfo(m.releaseInfo);
         const trailers = Array.isArray(m.trailers) ? m.trailers : [];
-        const yt = trailers.find(tr => tr?.source && tr?.type === "Trailer") || trailers[0];
+        const streams = Array.isArray(m.trailerStreams) ? m.trailerStreams : [];
+        const ytId = extractYouTubeId(trailers.find(tr => tr?.source && tr?.type === "Trailer")?.source || streams.find(tr => tr?.ytId)?.ytId || trailers[0]?.source || "");
         let episodes = [], seasonsCount = null;
         if (Array.isArray(m.videos) && m.videos.length) {
           episodes = m.videos.filter(v => Number(v.season) > 0 && Number(v.episode || v.number) > 0).map(v => ({
@@ -848,7 +1020,7 @@
           writers: Array.isArray(m.writer) ? m.writer : [], awards: m.awards || null,
           countries: m.country ? String(m.country).split(",").map(s => s.trim()).filter(Boolean) : [],
           languages: m.language ? String(m.language).split(",").map(s => s.trim()).filter(Boolean) : [],
-          trailerUrl: yt?.source ? `https://www.youtube.com/watch?v=${yt.source}` : null, statusRaw: m.status || null, seasonsCount, episodesCount: episodes.length || null, episodes, sources: ["Cinemeta"]
+          trailerUrl: ytId ? `https://www.youtube.com/watch?v=${ytId}` : null, trailerYtId: ytId || null, statusRaw: m.status || null, seasonsCount, episodesCount: episodes.length || null, episodes, sources: ["Cinemeta"]
         };
         enrichCache.set(key, res);
         return res;
@@ -1131,7 +1303,14 @@
     if (data.countries?.length && !item.countries?.length) item.countries = data.countries;
     if (data.languages?.length && !item.languages?.length) item.languages = data.languages;
     if (data.awards && !item.awards) item.awards = data.awards;
-    if (data.trailerUrl && !item.trailerUrl) item.trailerUrl = data.trailerUrl;
+    const incYt = data.trailerYtId || extractYouTubeId(data.trailerUrl);
+    const curYt = item.trailerYtId || extractYouTubeId(item.trailerUrl);
+    if (incYt && !curYt) {
+      item.trailerYtId = incYt;
+      item.trailerUrl = `https://www.youtube.com/watch?v=${incYt}`;
+    } else if (data.trailerUrl && !item.trailerUrl) {
+      item.trailerUrl = data.trailerUrl;
+    }
     if (data.airDate && !item.airDate) item.airDate = data.airDate;
     if (data.runtime && !item.runtime) item.runtime = data.runtime;
     if (data.plot && data.plot.length > (item.plot || "").length) item.plot = data.plot;
@@ -1350,7 +1529,7 @@
     reqSyncStatus: "idle", // 'synced' | 'offline' | 'error'
     reqSyncNote: "",
     activeDetailItem: null,
-    activeDetailState: { season: null, epFilter: "", epSort: "asc", plotExpanded: false, userNote: "" }
+    activeDetailState: { season: null, epFilter: "", epSort: "asc", plotExpanded: false, userNote: "", trailerOpen: false }
   };
 
   // ---------- SVG Icons ----------
@@ -1453,28 +1632,41 @@
   }
   const sEl = (sel) => state.searchMount?.querySelector(sel) || null;
 
+  function renderTrendStripCards(items) {
+    return items.map((it, idx) => `
+      <div class="mr-trend-card" data-mr-trend="${esc(it.uid)}">
+        <div class="mr-trend-poster">
+          <span class="mr-trend-rank">#${it.displayRank || idx + 1}</span>
+          ${renderPosterInner(it.posterPool || it.poster, it.title, it.year || "", 220, it.imdbId)}
+          ${it.rating ? `<span class="mr-poster-rating">★ ${Number(it.rating).toFixed(1)}</span>` : ""}
+        </div>
+        <div class="mr-trend-title">${esc(it.title)}</div>
+        <div class="mr-trend-sub">${esc([it.year, it.type === "series" ? "Series" : "Movie"].filter(Boolean).join(" · "))}</div>
+      </div>`).join("");
+  }
   function renderSearchHome() {
     const home = sEl("[data-mr-home]"); if (!home) return;
-    const trendItems = [...trendingFeed.movies.slice(0, 7), ...trendingFeed.series.slice(0, 7)]
-      .sort((a, b) => (a.trendingRank || 99) - (b.trendingRank || 99)).slice(0, 12);
-    const trendHtml = trendItems.length ? `<div class="mr-section">
-      <div class="mr-sec-head"><span>🔥 Trending Now</span><span style="font-size:9.5px;color:var(--mr-muted);text-transform:none;letter-spacing:0;">Tap for details</span></div>
-      <div class="mr-trend-strip">${trendItems.map(it => `
-        <div class="mr-trend-card" data-mr-trend="${esc(it.uid)}">
-          <div class="mr-trend-poster">
-            ${it.trendingRank ? `<span class="mr-trend-rank">#${it.trendingRank}</span>` : ""}
-            ${renderPosterInner(it.posterPool || it.poster, it.title, it.year || "", 220, it.imdbId)}
-            ${it.rating ? `<span class="mr-poster-rating">★ ${Number(it.rating).toFixed(1)}</span>` : ""}
-          </div>
-          <div class="mr-trend-title">${esc(it.title)}</div>
-          <div class="mr-trend-sub">${esc([it.year, it.type === "series" ? "Series" : "Movie"].filter(Boolean).join(" · "))}</div>
-        </div>`).join("")}</div>
-    </div>` : "";
+    const indiaHtml = trendingFeed.india.length
+      ? `<div class="mr-section">
+          <div class="mr-sec-head"><span>🇮🇳 Trending in India</span><span class="mr-sec-sub">${esc(trendingFeed.indiaSource || "Tap for details")}</span></div>
+          <div class="mr-trend-strip">${renderTrendStripCards(trendingFeed.india)}</div>
+        </div>`
+      : (trendingFeed.loading
+        ? `<div class="mr-section"><div class="mr-sec-head"><span>🇮🇳 Trending in India</span><span class="mr-sec-sub">Loading...</span></div><div class="mr-trend-empty"><span class="mr-spin" style="width:12px;height:12px;flex-basis:12px;"></span><span>India trending load ho raha hai...</span></div></div>`
+        : (trendingFeed.indiaFailed
+          ? `<div class="mr-section"><div class="mr-sec-head"><span>🇮🇳 Trending in India</span><button type="button" class="mr-link-btn" data-mr-retry-india>Retry</button></div><div class="mr-trend-empty"><span>India trending abhi load nahi hua.</span></div></div>`
+          : ""));
+    const worldHtml = trendingFeed.world.length
+      ? `<div class="mr-section">
+          <div class="mr-sec-head"><span>🌍 Trending in World</span><span class="mr-sec-sub">Tap for details</span></div>
+          <div class="mr-trend-strip">${renderTrendStripCards(trendingFeed.world)}</div>
+        </div>`
+      : "";
     const recentHtml = recentSearches.length ? `<div class="mr-section">
       <div class="mr-sec-head"><span>Recent Searches</span><button type="button" class="mr-link-btn danger" data-mr-clear-recent>Clear</button></div>
       <div class="mr-chip-wrap">${recentSearches.map(r => `<button type="button" class="mr-quick-chip" data-mr-quick="${esc(r)}">${esc(r)}</button>`).join("")}</div>
     </div>` : "";
-    home.innerHTML = (trendHtml || recentHtml) ? `${trendHtml}${recentHtml}` : `<div class="mr-center-box"><div class="mr-center-title">Type karke search karein</div><div class="mr-center-desc">Sirf 1 letter se hi movie, web series, anime, S01E05 ya IMDb ID search start ho jayega!</div></div>`;
+    home.innerHTML = (indiaHtml || worldHtml || recentHtml) ? `${indiaHtml}${worldHtml}${recentHtml}` : `<div class="mr-center-box"><div class="mr-center-title">Type karke search karein</div><div class="mr-center-desc">Sirf 1 letter se hi movie, web series, anime, S01E05 ya IMDb ID search start ho jayega!</div></div>`;
     home.classList.remove("hidden");
   }
   function renderParsedChips(p) {
@@ -1808,6 +2000,12 @@
     if (res.ok && Array.isArray(res.data?.requests)) {
       const localPending = savedRequests.filter(r => r._pendingSync && !res.data.requests.some(sr => sr.uid === r.uid && sr.requesterKey === r.requesterKey));
       savedRequests = [...localPending, ...res.data.requests];
+      if (Array.isArray(res.data.notifications)) {
+        const prevUnreadIds = new Set(movieNotifs.filter(n => !n.read).map(n => n.id));
+        movieNotifs = pruneExpired(res.data.notifications);
+        const freshUnread = movieNotifs.filter(n => !n.read && !prevUnreadIds.has(n.id));
+        if (freshUnread.length && state.mode !== "requests") showToast(formatNotifLine(freshUnread[0]));
+      }
       state.reqSyncStatus = "synced";
       state.reqSyncNote = isAdminNow() ? `All users · 7-day auto-clear` : `Synced · 7-day auto-clear`;
       persistLocalRequests();
@@ -1864,6 +2062,14 @@
     showToast(admin ? "Admin & User dono se delete ho gaya!" : `"${reqObj.title}" removed.`);
   }
 
+  async function clearMovieNotifs(mode = "read", id = "") {
+    if (mode === "read") movieNotifs = movieNotifs.map(n => (!id || n.id === id) ? { ...n, read: true } : n);
+    else movieNotifs = id ? movieNotifs.filter(n => n.id !== id) : [];
+    persistLocalRequests();
+    if (state.mode === "requests") renderRequestsContent();
+    await callMovieWorker("movie_notif_clear", "POST", { mode, ...(id ? { id } : {}) });
+  }
+
   async function deleteAllMovieRequestsAdmin() {
     if (!isAdminNow() || !savedRequests.length) return;
     if (!confirm("Saari requests admin aur sabhi users ke account se delete karein?")) return;
@@ -1905,8 +2111,12 @@
     panelEl.onclick = (e) => {
       const trend = e.target.closest("[data-mr-trend]");
       if (trend) {
-        const f = [...trendingFeed.movies, ...trendingFeed.series].find(x => x.uid === trend.dataset.mrTrend);
+        const f = [...trendingFeed.india, ...trendingFeed.world].find(x => x.uid === trend.dataset.mrTrend);
         if (f) openDetailSheet(f);
+        return;
+      }
+      if (e.target.closest("[data-mr-retry-india]")) {
+        loadTrendingFeeds(true);
         return;
       }
       const quick = e.target.closest("[data-mr-quick]");
@@ -2178,6 +2388,29 @@
       }).join("") : `<div class="mr-center-box"><div class="mr-center-title">${baseList.length ? "Is filter mein koi request nahi" : "Abhi koi active request nahi hai"}</div><div class="mr-center-desc">${admin ? "Jab koi student movie/show request karega, wo yahan dikhega." : "Search button se koi bhi movie, series ya episode request karein."}</div></div>`;
     };
 
+    const unreadNotifCount = movieNotifs.filter(n => !n.read).length;
+    const notifHtml = movieNotifs.length ? `
+      <div class="mr-notif-box">
+        <div class="mr-notif-head">
+          <span>🔔 Updates ${unreadNotifCount ? `<b class="mr-notif-pill">${unreadNotifCount} NEW</b>` : ""}</span>
+          <span class="mr-sync-actions">
+            ${unreadNotifCount ? `<button type="button" class="mr-link-btn" data-mr-notif-read-all>Mark Read</button>` : ""}
+            <button type="button" class="mr-link-btn danger" data-mr-notif-clear-all>Clear</button>
+          </span>
+        </div>
+        <div class="mr-notif-list">
+          ${movieNotifs.slice(0, 12).map(n => `
+            <div class="mr-notif-item ev-${esc(n.eventType || "info")}${n.read ? "" : " is-unread"}">
+              <div class="mr-notif-main">
+                <div class="mr-notif-txt">${esc(formatNotifLine(n))}</div>
+                ${n.message ? `<div class="mr-notif-msg">${esc(n.message)}</div>` : ""}
+                <div class="mr-notif-time">${esc(formatReqTime(n.createdAt))} · ${esc(formatExpiryLeft(n.expiresAt, n.createdAt))}</div>
+              </div>
+              <button type="button" class="mr-notif-x" data-mr-notif-del="${esc(n.id)}" aria-label="Dismiss notification">×</button>
+            </div>`).join("")}
+        </div>
+      </div>` : "";
+
     panel.innerHTML = `
       <div class="mr-sync-bar" style="margin-top:6px;">
         <span class="mr-sync-left"><span class="mr-sync-dot ${dotCls}"></span><span>${esc(syncText)}</span></span>
@@ -2186,6 +2419,7 @@
           ${admin && baseList.length ? `<button type="button" class="mr-link-btn danger" data-mr-del-all>Delete All</button>` : ""}
         </span>
       </div>
+      ${notifHtml}
       <div class="mr-chip-strip" style="margin-bottom:6px;">
         <button type="button" class="mr-pill-btn ${state.activeReqFilter === "all" ? "active" : ""}" data-mr-req-filter="all">All (${counts.total})</button>
         <button type="button" class="mr-pill-btn ${state.activeReqFilter === "pending" ? "active" : ""}" data-mr-req-filter="pending">Pending (${counts.pending})</button>
@@ -2205,6 +2439,10 @@
     }
 
     panel.onclick = async (e) => {
+      if (e.target.closest("[data-mr-notif-read-all]")) { clearMovieNotifs("read"); return; }
+      if (e.target.closest("[data-mr-notif-clear-all]")) { clearMovieNotifs("clear"); return; }
+      const nDel = e.target.closest("[data-mr-notif-del]");
+      if (nDel) { clearMovieNotifs("clear", nDel.dataset.mrNotifDel); return; }
       const fBtn = e.target.closest("[data-mr-req-filter]");
       if (fBtn) { state.activeReqFilter = fBtn.dataset.mrReqFilter; renderRequestsContent(); return; }
       if (e.target.closest("[data-mr-copy-all]")) { copyText(baseList.map((it, i) => `${i + 1}. ${formatSummaryForCopy(it)}`).join("\n\n"), `${baseList.length} requests copied!`); return; }
@@ -2252,7 +2490,11 @@
     if (state.detailController) { state.detailController.abort(); state.detailController = null; }
     if (state.seasonController) { state.seasonController.abort(); state.seasonController = null; }
     state.activeDetailItem = null;
-    document.getElementById("movie-detail-sheet")?.classList.add("hidden");
+    state.activeDetailState.trailerOpen = false;
+    const sh = document.getElementById("movie-detail-sheet");
+    const trSlot = sh?.querySelector("[data-mr-trailer-slot]");
+    if (trSlot) trSlot.innerHTML = "";
+    sh?.classList.add("hidden");
     window.SceneActivity?.refresh?.();
   }
 
@@ -2269,7 +2511,7 @@
     body.scrollTop = 0;
 
     state.activeDetailItem = { ...item };
-    state.activeDetailState = { season: item.matchedSeasonNum || item.seasonNum || null, epFilter: "", epSort: "asc", plotExpanded: false, userNote: item.userNote || "" };
+    state.activeDetailState = { season: item.matchedSeasonNum || item.seasonNum || null, epFilter: "", epSort: "asc", plotExpanded: false, userNote: item.userNote || "", trailerOpen: false };
     sh.classList.remove("hidden");
     window.SceneActivity?.refresh?.();
 
@@ -2343,7 +2585,10 @@
     const seasonStatVal = isSeriesLike ? (item.seasonsCount || item.episodesCount ? `${item.seasonsCount ? `${item.seasonsCount}S` : ""}${item.seasonsCount && item.episodesCount ? " · " : ""}${item.episodesCount ? `${item.episodesCount} Eps` : ""}` : "Series Info") : (item.runtime || "Feature Film");
     const seasonStatSub = isSeriesLike ? (item.network ? `On ${item.network}` : (st?.label || "Total count")) : (item.genres?.[0] || "Movie");
     const retryBtn = (!item.rating || !item.age) ? `<button type="button" class="mr-retry-mini" data-mr-retry-meta="1">Retry</button>` : "";
-    const trailerHref = item.trailerUrl || `https://www.youtube.com/results?search_query=${encodeURIComponent(`${item.title} ${item.year || ""} official trailer`)}`;
+    const ytTrailerId = item.trailerYtId || extractYouTubeId(item.trailerUrl);
+    const trailerSearchHref = `https://www.youtube.com/results?search_query=${encodeURIComponent(`${item.title} ${item.year || ""} official trailer`)}`;
+    const existingTrailerSlot = body.querySelector("[data-mr-trailer-slot]");
+    const keepTrailerNode = (state.activeDetailState.trailerOpen && existingTrailerSlot && existingTrailerSlot.firstElementChild) ? existingTrailerSlot.firstElementChild : null;
 
     const castList = item.castDetailed?.length ? item.castDetailed : (item.cast || []).map(name => ({ name, role: "", photo: null }));
     const crewRows = [];
@@ -2378,15 +2623,20 @@
       <div class="mr-hero-box">
         <div class="mr-hero">
           <div class="mr-hero-poster">${renderPosterInner([...(item.posterPool || []), item.poster].filter(Boolean), item.title, item.year || item.type, 320, item.imdbId)}</div>
-          <div style="flex:1;min-width:0;">
-            <div class="mr-hero-title">${esc(item.title)}</div>
-            ${item.altTitle ? `<div class="mr-hero-alt">${esc(item.altTitle)}</div>` : ""}
-            ${item.parentShow ? `<div style="font-size:11px;color:var(--mr-cyan);font-weight:700;margin-bottom:4px;">${esc(item.parentShow)}</div>` : ""}
-            <div class="mr-badges" style="margin-bottom:5px;">${badges.join("")}</div>
-            ${item.genres?.length ? `<div style="font-size:10.5px;color:var(--mr-text-2);font-weight:600;">${esc(item.genres.join(" · "))}</div>` : ""}
+          <div class="mr-hero-info">
+            <div class="mr-hero-top">
+              <div class="mr-hero-title">${esc(item.title)}</div>
+              ${item.altTitle ? `<div class="mr-hero-alt">${esc(item.altTitle)}</div>` : ""}
+              ${item.parentShow ? `<div class="mr-hero-parent">${esc(item.parentShow)}</div>` : ""}
+              <div class="mr-badges mr-hero-badges">${badges.join("")}</div>
+            </div>
+            <div class="mr-hero-foot">
+              <span class="mr-hero-genre">${esc(item.genres?.length ? item.genres.slice(0, 3).join(" · ") : (yearStr !== "TBA" ? yearStr : ""))}</span>
+              <button type="button" class="mr-trailer-btn${state.activeDetailState.trailerOpen ? " is-open" : ""}" data-mr-trailer-btn aria-expanded="${state.activeDetailState.trailerOpen ? "true" : "false"}">${state.activeDetailState.trailerOpen ? "■ Hide" : "▶ Trailer"}</button>
+            </div>
           </div>
         </div>
-        <div class="mr-trailer-row"><a class="mr-trailer-btn" href="${esc(trailerHref)}" target="_blank" rel="noopener noreferrer">▶ Watch Trailer</a></div>
+        <div class="mr-trailer-slot" data-mr-trailer-slot></div>
       </div>
       <div class="mr-stats-grid">
         <div class="mr-stat-tile"><span class="mr-stat-k"><span>${esc(ratingLabel)}</span>${!item.rating ? retryBtn : ""}</span><span class="mr-stat-v" style="color:${item.rating ? "var(--mr-gold)" : "var(--mr-text-2)"}">${esc(ratingText)}</span><span class="mr-stat-sub">${esc(ratingSub)}</span></div>
@@ -2406,6 +2656,59 @@
       ${item.plot ? `<div class="mr-info-block"><div class="mr-info-label"><span>Overview</span></div><div class="mr-info-text">${esc(plotText)}</div>${longPlot ? `<button type="button" class="mr-link-btn" data-mr-plot-toggle>${state.activeDetailState.plotExpanded ? "Show less" : "Read more"}</button>` : ""}</div>` : ""}
       ${castHtml}
       ${seasonsHtml}`;
+
+    const trSlot = body.querySelector("[data-mr-trailer-slot]");
+    const trBtn = body.querySelector("[data-mr-trailer-btn]");
+    const syncTrailerBtn = (isOpen) => {
+      if (!trBtn) return;
+      trBtn.classList.toggle("is-open", isOpen);
+      trBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+      trBtn.textContent = isOpen ? "■ Hide" : "▶ Trailer";
+    };
+    const closeInlineTrailer = () => {
+      state.activeDetailState.trailerOpen = false;
+      if (trSlot) trSlot.innerHTML = "";
+      syncTrailerBtn(false);
+    };
+    const mountInlineTrailerFrame = (ytId) => {
+      if (!trSlot) return;
+      if (ytId) {
+        const watchHref = `https://www.youtube.com/watch?v=${encodeURIComponent(ytId)}`;
+        trSlot.innerHTML = `<div class="mr-trailer-card"><div class="mr-trailer-bar"><span>▶ Official Trailer</span><span class="mr-trailer-bar-actions"><a href="${esc(watchHref)}" target="_blank" rel="noopener noreferrer" class="mr-trailer-ext" title="Open on YouTube if blocked">YT ↗</a><button type="button" class="mr-trailer-x" data-mr-trailer-close aria-label="Close trailer">×</button></span></div><div class="mr-trailer-stage"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?autoplay=1&rel=0&modestbranding=1&playsinline=1" title="${esc(item.title)} Trailer" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div></div>`;
+      } else {
+        trSlot.innerHTML = `<div class="mr-trailer-card"><div class="mr-trailer-bar"><span>Trailer unavailable inline</span><button type="button" class="mr-trailer-x" data-mr-trailer-close aria-label="Close trailer">×</button></div><div class="mr-trailer-empty"><span>Is title ka embed YouTube trailer ID nahi mila.</span><a href="${esc(trailerSearchHref)}" target="_blank" rel="noopener noreferrer" class="mr-trailer-fallback-link">Search on YouTube ↗</a></div></div>`;
+      }
+      trSlot.querySelector("[data-mr-trailer-close]")?.addEventListener("click", closeInlineTrailer);
+    };
+    if (keepTrailerNode && trSlot) {
+      trSlot.appendChild(keepTrailerNode);
+      trSlot.querySelector("[data-mr-trailer-close]")?.addEventListener("click", closeInlineTrailer);
+    }
+    if (trBtn) trBtn.onclick = async () => {
+      if (state.activeDetailState.trailerOpen) { closeInlineTrailer(); return; }
+      state.activeDetailState.trailerOpen = true;
+      syncTrailerBtn(true);
+      let id = item.trailerYtId || extractYouTubeId(item.trailerUrl) || ytTrailerId;
+      if (!id && item.imdbId && trSlot) {
+        trSlot.innerHTML = `<div class="mr-trailer-card"><div class="mr-trailer-bar"><span style="display:inline-flex;align-items:center;gap:6px;"><span class="mr-spin" style="width:12px;height:12px;flex-basis:12px;"></span>Finding trailer...</span><button type="button" class="mr-trailer-x" data-mr-trailer-close aria-label="Close trailer">×</button></div></div>`;
+        trSlot.querySelector("[data-mr-trailer-close]")?.addEventListener("click", closeInlineTrailer);
+        const sig = state.detailController?.signal || null;
+        const [cm, tm] = await withCap(Promise.allSettled([
+          fetchCinemetaMeta(item.imdbId, item.type, sig),
+          fetchTMDBAddonMeta(item.imdbId, item.type, sig)
+        ]), 3600) || [];
+        if (!state.activeDetailState.trailerOpen || state.activeDetailItem?.uid !== item.uid) return;
+        const found = extractYouTubeId(cm?.value?.trailerYtId || cm?.value?.trailerUrl || tm?.value?.trailerYtId || tm?.value?.trailerUrl);
+        if (found) {
+          id = found;
+          item.trailerYtId = found;
+          item.trailerUrl = `https://www.youtube.com/watch?v=${found}`;
+          if (state.activeDetailItem) { state.activeDetailItem.trailerYtId = found; state.activeDetailItem.trailerUrl = item.trailerUrl; }
+        }
+      }
+      if (!state.activeDetailState.trailerOpen || state.activeDetailItem?.uid !== item.uid) return;
+      mountInlineTrailerFrame(id);
+    };
 
     const noteInp = body.querySelector("[data-mr-req-note]");
     if (noteInp) noteInp.oninput = () => { state.activeDetailState.userNote = noteInp.value; };

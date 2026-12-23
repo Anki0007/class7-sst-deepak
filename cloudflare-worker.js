@@ -4,6 +4,7 @@ const NOTES_SESSION_STALE_MS = 2 * 60 * 1000;
 const MOVIE_REQ_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const MOVIE_REQ_MAX_GLOBAL = 500;
 const MOVIE_REQ_MAX_PER_USER = 30;
+const MOVIE_NOTIF_MAX_GLOBAL = 180;
 const MOVIE_REQ_STATUSES = new Set(["pending", "approved", "disapproved"]);
 
 function cleanMovieReqText(value, maxLen = 200) {
@@ -272,7 +273,7 @@ export default {
 
     const url = new URL(request.url);
     const action = url.searchParams.get("action");
-    if (["student_activity", "student_session_check", "delete_student_events", "hide_student_events", "force_student_logout", "hide_student_name", "movie_request_create", "movie_request_review", "movie_request_delete"].includes(action) && request.method !== "GET" && request.headers.get("Origin") !== env.ALLOWED_ORIGIN) return json({ error: "Origin not allowed" }, 403, cors);
+    if (["student_activity", "student_session_check", "delete_student_events", "hide_student_events", "force_student_logout", "hide_student_name", "movie_request_create", "movie_request_review", "movie_request_delete", "movie_notif_clear"].includes(action) && request.method !== "GET" && request.headers.get("Origin") !== env.ALLOWED_ORIGIN) return json({ error: "Origin not allowed" }, 403, cors);
     const method = request.method;
 
     try {
@@ -568,6 +569,23 @@ export default {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ admin, student, id: body.id, ids: body.ids, all: body.all === true })
+        });
+        return json(await res.json(), res.status, cors);
+      }
+
+      if (action === "movie_notif_clear") {
+        if (method !== "POST") return json({ error: "Use POST" }, 405, cors);
+        if (!env.ADMIN_LOCK) return json({ error: "ADMIN_LOCK binding required" }, 503, cors);
+        const admin = await isAdmin(request, url, env);
+        if (!admin && tokenFrom(request, url)) return json({ error: "Admin session expired" }, 401, cors);
+        const student = admin ? "Admin" : studentCredentialFrom(request);
+        if (!admin && (!validStudentName(student) || !hasStudentCredential(request, student))) return json({ error: "Login required" }, 401, cors);
+        const body = await readJson(request, 4096);
+        const stub = env.ADMIN_LOCK.get(env.ADMIN_LOCK.idFromName("movie-requests-v1"));
+        const res = await stub.fetch("https://movie-requests/movie-requests/notifs-clear", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ admin, student, mode: body.mode === "read" ? "read" : "clear", id: cleanMovieReqText(body.id, 64).replace(/[^A-Za-z0-9_-]/g, "") })
         });
         return json(await res.json(), res.status, cors);
       }
@@ -1008,18 +1026,18 @@ export class AdminSessionLock {
     if (path.startsWith("/movie-requests/")) {
       const now = Date.now();
       const cutoff = now - MOVIE_REQ_TTL_MS;
-      const listAllReqs = async () => {
+      const listByPrefix = async (prefix) => {
         const rows = [];
         let startAfter;
         do {
-          const page = await this.state.storage.list({ prefix: "mreq:", limit: 1000, ...(startAfter ? { startAfter } : {}) });
+          const page = await this.state.storage.list({ prefix, limit: 1000, ...(startAfter ? { startAfter } : {}) });
           rows.push(...page.entries());
           if (page.size < 1000) break;
           startAfter = [...page.keys()].at(-1);
         } while (startAfter);
         return rows;
       };
-      const allRows = await listAllReqs();
+      const allRows = await listByPrefix("mreq:");
       const expiredKeys = [];
       const active = new Map();
       for (const [k, val] of allRows) {
@@ -1030,9 +1048,46 @@ export class AdminSessionLock {
         }
         active.set(k, { ...val, expiresAt: createdAt + MOVIE_REQ_TTL_MS });
       }
+      const allNotifRows = await listByPrefix("mnotif:");
+      const activeNotifs = new Map();
+      for (const [k, val] of allNotifRows) {
+        const createdAt = Number(val?.createdAt || 0);
+        if (!val || !Number.isFinite(createdAt) || createdAt < cutoff) {
+          expiredKeys.push(k);
+          continue;
+        }
+        activeNotifs.set(k, { ...val, expiresAt: createdAt + MOVIE_REQ_TTL_MS });
+      }
       for (let i = 0; i < expiredKeys.length; i += 100) {
         await this.state.storage.delete(expiredKeys.slice(i, i + 100));
       }
+      const pushNotif = async ({ targetRole, targetKey, eventType, title, actor, message = "" }) => {
+        if (!targetRole || !targetKey || !eventType || !title) return null;
+        if (activeNotifs.size >= MOVIE_NOTIF_MAX_GLOBAL) {
+          const oldest = [...activeNotifs.entries()].sort((a, b) => Number(a[1].createdAt || 0) - Number(b[1].createdAt || 0)).slice(0, activeNotifs.size - MOVIE_NOTIF_MAX_GLOBAL + 1);
+          for (const [ok] of oldest) { activeNotifs.delete(ok); await this.state.storage.delete(ok); }
+        }
+        const nid = "mn_" + crypto.randomUUID().replaceAll("-", "");
+        const recN = {
+          id: nid,
+          targetRole,
+          targetKey,
+          eventType,
+          title: cleanMovieReqText(title, 180),
+          actor: cleanMovieReqText(actor || (targetRole === "student" ? "Admin" : "User"), 120),
+          message: cleanMovieReqText(message, 600),
+          read: false,
+          createdAt: now,
+          expiresAt: now + MOVIE_REQ_TTL_MS
+        };
+        activeNotifs.set("mnotif:" + nid, recN);
+        await this.state.storage.put("mnotif:" + nid, recN);
+        return recN;
+      };
+      const getVisibleNotifs = (isAdm, ownerKey) => [...activeNotifs.values()]
+        .filter(n => (isAdm && n.targetRole === "admin") || (!isAdm && n.targetRole === "student" && n.targetKey === ownerKey))
+        .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
+        .slice(0, 40);
       const makeCounts = (list) => {
         const c = { total: list.length, pending: 0, approved: 0, disapproved: 0 };
         for (const r of list) {
@@ -1049,7 +1104,9 @@ export class AdminSessionLock {
         const items = [...active.values()]
           .filter(r => isAdm || r.requesterKey === ownerKey)
           .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
-        return json({ success: true, requests: items, counts: makeCounts(items), role: isAdm ? "admin" : "student", ttlMs: MOVIE_REQ_TTL_MS, refreshedAt: now });
+        const notifications = getVisibleNotifs(isAdm, ownerKey);
+        const unreadNotifCount = notifications.filter(n => !n.read).length;
+        return json({ success: true, requests: items, notifications, unreadNotifCount, counts: makeCounts(items), role: isAdm ? "admin" : "student", ttlMs: MOVIE_REQ_TTL_MS, refreshedAt: now });
       }
 
       if (path === "/movie-requests/create" && request.method === "POST") {
@@ -1076,6 +1133,9 @@ export class AdminSessionLock {
           return json({ error: "Request queue is full. Please try later." }, 507);
         }
         await this.state.storage.put("mreq:" + rec.id, rec);
+        if (!body.admin) {
+          await pushNotif({ targetRole: "admin", targetKey: "admin", eventType: "created", title: rec.title, actor: rec.requester, message: rec.userNote || "" });
+        }
         return json({ success: true, duplicate: false, request: rec, ttlMs: MOVIE_REQ_TTL_MS });
       }
 
@@ -1084,15 +1144,27 @@ export class AdminSessionLock {
         const key = "mreq:" + id;
         const existing = active.get(key);
         if (!existing) return json({ error: "Request not found or expired" }, 404);
+        const nextStatus = MOVIE_REQ_STATUSES.has(body.status) ? body.status : existing.status;
+        const nextMsg = String(body.message || "").slice(0, 600);
         const next = {
           ...existing,
-          status: MOVIE_REQ_STATUSES.has(body.status) ? body.status : existing.status,
-          adminMessage: String(body.message || "").slice(0, 600),
+          status: nextStatus,
+          adminMessage: nextMsg,
           reviewedAt: now,
           reviewedBy: "Admin",
           updatedAt: now
         };
         await this.state.storage.put(key, next);
+        if (!existing.isAdminRequester && existing.requesterKey && existing.requesterKey !== "admin" && (nextStatus === "approved" || nextStatus === "disapproved")) {
+          await pushNotif({
+            targetRole: "student",
+            targetKey: existing.requesterKey,
+            eventType: nextStatus,
+            title: existing.title,
+            actor: "Admin",
+            message: nextMsg
+          });
+        }
         return json({ success: true, request: next });
       }
 
@@ -1101,9 +1173,15 @@ export class AdminSessionLock {
         const ownerKey = nameKey(body.student || "");
         if (body.all === true) {
           if (!isAdm) return json({ error: "Only admin can delete all requests" }, 403);
-          const allKeys = [...active.keys()];
+          const entries = [...active.entries()];
+          const allKeys = entries.map(([k]) => k);
           for (let i = 0; i < allKeys.length; i += 100) {
             await this.state.storage.delete(allKeys.slice(i, i + 100));
+          }
+          for (const [, existing] of entries.slice(0, 30)) {
+            if (!existing.isAdminRequester && existing.requesterKey && existing.requesterKey !== "admin") {
+              await pushNotif({ targetRole: "student", targetKey: existing.requesterKey, eventType: "admin_deleted", title: existing.title, actor: "Admin" });
+            }
           }
           return json({ success: true, deleted: allKeys.length });
         }
@@ -1119,8 +1197,33 @@ export class AdminSessionLock {
           if (!isAdm && existing.requesterKey !== ownerKey) continue;
           await this.state.storage.delete(key);
           deleted++;
+          if (!isAdm) {
+            await pushNotif({ targetRole: "admin", targetKey: "admin", eventType: "user_deleted", title: existing.title, actor: existing.requester || body.student || "User" });
+          } else if (!existing.isAdminRequester && existing.requesterKey && existing.requesterKey !== "admin") {
+            await pushNotif({ targetRole: "student", targetKey: existing.requesterKey, eventType: "admin_deleted", title: existing.title, actor: "Admin" });
+          }
         }
         return json({ success: true, deleted });
+      }
+
+      if (path === "/movie-requests/notifs-clear" && request.method === "POST") {
+        const isAdm = body.admin === true;
+        const ownerKey = nameKey(body.student || "");
+        const mode = body.mode === "read" ? "read" : "clear";
+        const singleId = String(body.id || "").replace(/[^A-Za-z0-9_-]/g, "");
+        const mine = [...activeNotifs.entries()].filter(([, n]) =>
+          ((isAdm && n.targetRole === "admin") || (!isAdm && n.targetRole === "student" && n.targetKey === ownerKey)) &&
+          (!singleId || n.id === singleId)
+        );
+        if (mode === "read") {
+          for (const [k, n] of mine) {
+            if (!n.read) await this.state.storage.put(k, { ...n, read: true });
+          }
+        } else {
+          const keys = mine.map(([k]) => k);
+          for (let i = 0; i < keys.length; i += 100) await this.state.storage.delete(keys.slice(i, i + 100));
+        }
+        return json({ success: true, affected: mine.length });
       }
 
       return json({ error: "Not found" }, 404);
