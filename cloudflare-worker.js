@@ -3,9 +3,57 @@ const ACTIVITY_TTL_SECONDS = 48 * 60 * 60;
 const NOTES_SESSION_STALE_MS = 2 * 60 * 1000;
 const MOVIE_REQ_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const MOVIE_REQ_MAX_GLOBAL = 500;
-const MOVIE_REQ_MAX_PER_USER = 30;
+const MOVIE_REQ_MAX_PER_USER = 35;
+const MOVIE_REQ_QUOTA_WINDOW_MS = 24 * 60 * 60 * 1000;
+const MOVIE_REQ_DISAPPROVE_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+const MOVIE_REQ_MAX_PER_USER_24H = 5;
+const MOVIE_REQ_MAX_PER_DEVICE_24H = 3;
 const MOVIE_NOTIF_MAX_GLOBAL = 180;
 const MOVIE_REQ_STATUSES = new Set(["pending", "approved", "disapproved"]);
+
+async function sha256Hex(value) {
+  const bytes = new TextEncoder().encode(String(value || ""));
+  const buf = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+function normalizeDeviceId(value) {
+  const clean = cleanMovieReqText(value, 80).replace(/[^A-Za-z0-9_-]/g, "");
+  return clean.length >= 12 ? clean : "";
+}
+function normalizeDeviceFp(value) {
+  const clean = cleanMovieReqText(value, 128).replace(/[^a-f0-9]/gi, "").toLowerCase();
+  return clean.length >= 16 ? clean : "";
+}
+function normalizeDeviceShape(value) {
+  const clean = cleanMovieReqText(value, 80).replace(/[^A-Za-z0-9x|._\/:-]/g, "");
+  const m = clean.match(/^(\d{2,5}x\d{2,5}x\d+(?:\.\d+)?\|\d{1,3})/);
+  return m ? m[1] : "";
+}
+function extractUaOsFamily(ua) {
+  const s = String(ua || "");
+  const androidM = s.match(/Android\s*(\d+(?:\.\d+)?)/i);
+  if (androidM) return `android_${androidM[1].split(".")[0]}`;
+  if (/iPhone|iPad|iPod/i.test(s)) return "ios";
+  if (/Windows/i.test(s)) return "windows";
+  if (/Macintosh|Mac OS X/i.test(s)) return "macos";
+  if (/Linux/i.test(s)) return "linux";
+  return "other";
+}
+function formatWaitHoursText(ms) {
+  const totalSecs = Math.max(1, Math.ceil(Math.max(0, Number(ms || 0)) / 1000));
+  const hrs = Math.floor(totalSecs / 3600);
+  const mins = Math.floor((totalSecs % 3600) / 60);
+  const secs = totalSecs % 60;
+  if (hrs > 0 && mins > 0) return `${hrs} ghante ${mins} minute`;
+  if (hrs > 0) return `${hrs} ghante`;
+  if (mins > 0 && secs > 0) return `${mins} minute ${secs} second`;
+  if (mins > 0) return `${mins} minute`;
+  return `${secs} second`;
+}
+function normMediaTitle(value) {
+  return String(value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/&/g, " and ").replace(/['’`]/g, "").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+}
 
 function cleanMovieReqText(value, maxLen = 200) {
   return String(value ?? "").normalize("NFKC").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim().slice(0, maxLen);
@@ -151,7 +199,7 @@ function corsHeaders(request, env) {
   const configured = env.ALLOWED_ORIGIN;
   const headers = {
     "Access-Control-Allow-Methods": "GET, HEAD, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Student-Key, Range, If-Range",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Student-Key, X-Device-Id, X-Device-Fp, X-Device-Shape, Range, If-Range",
     "Access-Control-Expose-Headers": "Accept-Ranges, Content-Length, Content-Range, Content-Disposition, Content-Type, ETag",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin",
@@ -510,11 +558,22 @@ export default {
         if (!admin && tokenFrom(request, url)) return json({ error: "Admin session expired" }, 401, cors);
         const student = admin ? "Admin" : studentCredentialFrom(request);
         if (!admin && (!validStudentName(student) || !hasStudentCredential(request, student))) return json({ error: "Login required to view requests" }, 401, cors);
+        const devId = normalizeDeviceId(url.searchParams.get("did") || request.headers.get("X-Device-Id"));
+        const devFp = normalizeDeviceFp(url.searchParams.get("fp") || request.headers.get("X-Device-Fp"));
+        const devShape = normalizeDeviceShape(url.searchParams.get("ds") || request.headers.get("X-Device-Shape"));
+        const clientIp = (request.headers.get("CF-Connecting-IP") || "").trim();
+        const uaOs = extractUaOsFamily(request.headers.get("User-Agent"));
+        const quotaKeys = !admin ? {
+          userKey: nameKey(student),
+          didHash: devId ? await sha256Hex("did:" + devId) : "",
+          fpHash: devFp ? await sha256Hex("fp:" + devFp) : "",
+          ipShapeHash: clientIp ? await sha256Hex(`ip:${clientIp}|${uaOs}|${devShape || "na"}`) : ""
+        } : null;
         const stub = env.ADMIN_LOCK.get(env.ADMIN_LOCK.idFromName("movie-requests-v1"));
         const res = await stub.fetch("https://movie-requests/movie-requests/list", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ admin, student })
+          body: JSON.stringify({ admin, student, quotaKeys })
         });
         return json(await res.json(), res.status, cors);
       }
@@ -527,13 +586,27 @@ export default {
         const body = await readJson(request, 24 * 1024);
         const student = admin ? "Admin" : (studentCredentialFrom(request) || cleanMovieReqText(body.student, 120));
         if (!admin && (!validStudentName(student) || !hasStudentCredential(request, student))) return json({ error: "Login required to submit a request" }, 401, cors);
+        const devId = normalizeDeviceId(body.deviceId || request.headers.get("X-Device-Id"));
+        const devFp = normalizeDeviceFp(body.deviceFp || request.headers.get("X-Device-Fp"));
+        const devShape = normalizeDeviceShape(body.deviceShape || request.headers.get("X-Device-Shape"));
+        if (!admin && (!devId || !devFp)) {
+          return json({ error: "Device verification required. Page reload karke retry karein." }, 400, cors);
+        }
         const sanitized = sanitizeMovieRequestPayload(body.item || body, student, admin);
         if (!sanitized) return json({ error: "Invalid movie/show request data" }, 400, cors);
+        const clientIp = (request.headers.get("CF-Connecting-IP") || "").trim();
+        const uaOs = extractUaOsFamily(request.headers.get("User-Agent"));
+        const quotaKeys = !admin ? {
+          userKey: sanitized.requesterKey,
+          didHash: await sha256Hex("did:" + devId),
+          fpHash: await sha256Hex("fp:" + devFp),
+          ipShapeHash: clientIp ? await sha256Hex(`ip:${clientIp}|${uaOs}|${devShape || "na"}`) : ""
+        } : null;
         const stub = env.ADMIN_LOCK.get(env.ADMIN_LOCK.idFromName("movie-requests-v1"));
         const res = await stub.fetch("https://movie-requests/movie-requests/create", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ record: sanitized, admin })
+          body: JSON.stringify({ record: sanitized, admin, quotaKeys })
         });
         return json(await res.json(), res.status, cors);
       }
@@ -642,17 +715,38 @@ export default {
 
       if (action === "cert_lookup") {
         if (method !== "GET") return json({ error: "Use GET" }, 405, cors);
-        const imdbId = cleanMovieReqText(url.searchParams.get("id") || "", 20).toLowerCase();
-        if (!/^tt\d{6,10}$/.test(imdbId)) return json({ error: "Valid IMDb ID required" }, 400, cors);
+        const rawId = cleanMovieReqText(url.searchParams.get("id") || "", 20).toLowerCase();
+        const imdbId = /^tt\d{6,10}$/.test(rawId) ? rawId : "";
+        const titleQ = cleanMovieReqText(url.searchParams.get("q") || "", 120);
+        const yearNum = parseInt(url.searchParams.get("y") || "", 10);
+        const yearVal = Number.isFinite(yearNum) && yearNum >= 1880 && yearNum <= 2100 ? yearNum : null;
+        const typeParam = cleanMovieReqText(url.searchParams.get("t") || "", 16).toLowerCase();
+        if (!imdbId && titleQ.length < 2) return json({ error: "Valid IMDb ID or title required" }, 400, cors);
+
+        const edgeCacheKey = new Request(`https://cert-cache.internal/v2?id=${encodeURIComponent(imdbId)}&q=${encodeURIComponent(normMediaTitle(titleQ))}&y=${yearVal || ""}&t=${encodeURIComponent(typeParam)}`);
+        const edgeCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
+        if (edgeCache) {
+          const cachedRes = await edgeCache.match(edgeCacheKey).catch(() => null);
+          if (cachedRes) {
+            const out = new Response(cachedRes.body, cachedRes);
+            for (const [k, v] of Object.entries(cors)) out.headers.set(k, v);
+            return out;
+          }
+        }
+
         const hdrs = {
           "User-Agent": "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36",
           "Accept-Language": "en-US,en;q=0.9"
         };
         const certs = [];
         const seenCert = new Set();
+        let resolvedSource = "";
+        let imdbAttempted = false;
+        let imdbSucceeded = false;
+
         const addCert = (country, rating) => {
           const r = String(rating || "").replace(/&amp;/g, "&").replace(/&#x2F;/gi, "/").replace(/\s+/g, " ").trim().slice(0, 32);
-          if (!r || /^(not rated|unrated|nr|none|tbd|tba)$/i.test(r)) return;
+          if (!r || /^(not rated|unrated|nr|none|tbd|tba|n\/a|na|unknown)$/i.test(r)) return;
           const k = `${country}:${r}`.toLowerCase();
           if (seenCert.has(k)) return;
           seenCert.add(k);
@@ -662,7 +756,7 @@ export default {
           const ldMatch = html.match(/"contentRating"\s*:\s*"([^"]{1,32})"/i);
           if (ldMatch) addCert("", ldMatch[1]);
           for (const m of html.matchAll(/href="[^"]*certificates=(IN|US|GB|AU|CA):([^"&]+)[^"]*"[^>]*>([^<]{1,28})</gi)) {
-            addCert(m[1].toUpperCase(), decodeURIComponent(m[2]).replace(/\+/g, " "));
+            addCert(m[1].toUpperCase(), decodeURIComponent(m[2].replace(/\+/g, " ")));
           }
           for (const m of html.matchAll(/"country":\{"id":"(IN|US|GB|AU|CA)"[^}]*\}[\s\S]{0,160}"rating":"([^"]{1,28})"/gi)) {
             addCert(m[1].toUpperCase(), m[2]);
@@ -672,21 +766,146 @@ export default {
             addCert(c, m[2]);
           }
         };
-        try {
-          const pgRes = await fetch(`https://www.imdb.com/title/${imdbId}/parentalguide/`, { headers: hdrs, cf: { cacheTtl: 86400, cacheEverything: true } });
-          if (pgRes.ok) scrapeHtml(await pgRes.text());
-        } catch {}
-        if (!certs.length) {
+
+        // 1. Prioritize IMDb directly; switch automatically if WAF returns 202/empty or no certs
+        if (imdbId) {
+          imdbAttempted = true;
           try {
-            const mainRes = await fetch(`https://www.imdb.com/title/${imdbId}/`, { headers: hdrs, cf: { cacheTtl: 86400, cacheEverything: true } });
-            if (mainRes.ok) scrapeHtml(await mainRes.text());
+            const pgRes = await fetch(`https://www.imdb.com/title/${imdbId}/parentalguide/`, { headers: hdrs, cf: { cacheTtl: 86400, cacheEverything: true } });
+            if (pgRes.status === 200) {
+              const html = await pgRes.text();
+              if (html && html.length > 500) scrapeHtml(html);
+            }
+          } catch {}
+          if (!certs.length) {
+            try {
+              const mainRes = await fetch(`https://www.imdb.com/title/${imdbId}/`, { headers: hdrs, cf: { cacheTtl: 86400, cacheEverything: true } });
+              if (mainRes.status === 200) {
+                const html = await mainRes.text();
+                if (html && html.length > 500) scrapeHtml(html);
+              }
+            } catch {}
+          }
+          if (certs.length) {
+            imdbSucceeded = true;
+            resolvedSource = "IMDb";
+          }
+        }
+
+        // 2. Auto-switch -> Official TMDB API (if configured via Worker secret TMDB_API_KEY)
+        const tmdbKey = String(env.TMDB_API_KEY || "").trim();
+        if (!certs.length && imdbId && tmdbKey) {
+          try {
+            const findRes = await fetch(`https://api.themoviedb.org/3/find/${imdbId}?external_source=imdb_id&api_key=${encodeURIComponent(tmdbKey)}`);
+            if (findRes.ok) {
+              const fData = await findRes.json().catch(() => null);
+              const mov = fData?.movie_results?.[0];
+              const tv = fData?.tv_results?.[0];
+              if (mov?.id) {
+                const rdRes = await fetch(`https://api.themoviedb.org/3/movie/${mov.id}/release_dates?api_key=${encodeURIComponent(tmdbKey)}`);
+                if (rdRes.ok) {
+                  const rdData = await rdRes.json().catch(() => null);
+                  const wanted = ["IN", "US", "GB", "AU", "CA"];
+                  for (const cc of wanted) {
+                    const row = (rdData?.results || []).find(r => r.iso_3166_1 === cc);
+                    const cert = (row?.release_dates || []).map(x => x?.certification).find(Boolean);
+                    if (cert) addCert(cc, cert);
+                  }
+                }
+              } else if (tv?.id) {
+                const crRes = await fetch(`https://api.themoviedb.org/3/tv/${tv.id}/content_ratings?api_key=${encodeURIComponent(tmdbKey)}`);
+                if (crRes.ok) {
+                  const crData = await crRes.json().catch(() => null);
+                  const wanted = ["IN", "US", "GB", "AU", "CA"];
+                  for (const cc of wanted) {
+                    const row = (crData?.results || []).find(r => r.iso_3166_1 === cc);
+                    if (row?.rating) addCert(cc, row.rating);
+                  }
+                }
+              }
+              if (certs.length) resolvedSource = "TMDB";
+            }
           } catch {}
         }
+
+        // 3. Auto-switch -> JustWatch GraphQL (official Indian CBFC & US OTT ageCertification)
+        if (!certs.length && titleQ) {
+          const jwSearchQueries = [titleQ];
+          const baseTitleQ = titleQ.replace(/\s*[:\-–—]\s+.*$/, "").trim();
+          if (baseTitleQ.length >= 2 && baseTitleQ.toLowerCase() !== titleQ.toLowerCase()) jwSearchQueries.push(baseTitleQ);
+          const nTarget = normMediaTitle(titleQ);
+          const wantsSeries = typeParam === "series" || typeParam === "anime" || typeParam === "episode";
+          const queryJustWatchCountry = async (countryCode) => {
+            for (const qStr of jwSearchQueries) {
+              try {
+                const jwRes = await fetch("https://apis.justwatch.com/graphql", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json", "User-Agent": hdrs["User-Agent"] },
+                  body: JSON.stringify({
+                    operationName: "GetSuggestedTitles",
+                    variables: { country: countryCode, language: "en", first: 6, filter: { searchQuery: qStr } },
+                    query: "query GetSuggestedTitles($country: Country!, $language: Language!, $first: Int!, $filter: TitleFilter) { popularTitles(country: $country, first: $first, filter: $filter) { edges { node { objectType content(country: $country, language: $language) { title originalReleaseYear ageCertification externalIds { imdbId } } } } } }"
+                  }),
+                  cf: { cacheTtl: 86400, cacheEverything: true }
+                });
+                if (!jwRes.ok) continue;
+                const jwJson = await jwRes.json().catch(() => null);
+                const edges = Array.isArray(jwJson?.data?.popularTitles?.edges) ? jwJson.data.popularTitles.edges : [];
+                if (!edges.length) continue;
+                if (imdbId) {
+                  const idHit = edges.find(e => String(e?.node?.content?.externalIds?.imdbId || "").toLowerCase() === imdbId && e?.node?.content?.ageCertification);
+                  if (idHit) {
+                    addCert(countryCode, idHit.node.content.ageCertification);
+                    return true;
+                  }
+                }
+                const strictHit = edges.find(e => {
+                  const c = e?.node?.content;
+                  if (!c?.ageCertification) return false;
+                  const cImdb = String(c.externalIds?.imdbId || "").toLowerCase();
+                  if (imdbId && cImdb && cImdb !== imdbId) return false;
+                  const nt = normMediaTitle(c.title);
+                  if (!nt || (nt !== nTarget && nt !== normMediaTitle(qStr))) return false;
+                  if (yearVal && c.originalReleaseYear && Math.abs(Number(c.originalReleaseYear) - yearVal) > 2) return false;
+                  const objT = String(e?.node?.objectType || "").toUpperCase();
+                  if (typeParam && ((wantsSeries && objT === "MOVIE") || (!wantsSeries && typeParam === "movie" && objT === "SHOW"))) return false;
+                  return true;
+                });
+                if (strictHit) {
+                  addCert(countryCode, strictHit.node.content.ageCertification);
+                  return true;
+                }
+              } catch {}
+            }
+            return false;
+          };
+          const gotIn = await queryJustWatchCountry("IN");
+          if (gotIn) {
+            resolvedSource = "JustWatch IN";
+          } else if (await queryJustWatchCountry("US")) {
+            resolvedSource = "JustWatch US";
+          }
+        }
+
         const rank = c => c.country === "IN" ? 0 : (c.country === "US" ? 1 : (c.country === "GB" ? 2 : 3));
         certs.sort((a, b) => rank(a) - rank(b));
-        return new Response(JSON.stringify({ success: true, certs: certs.slice(0, 12) }), {
+        const ttl = certs.length > 0 ? 86400 : 600;
+        const payload = {
+          success: true,
+          checked: true,
+          source: resolvedSource || "",
+          imdbAttempted,
+          imdbSucceeded,
+          certs: certs.slice(0, 12)
+        };
+        const respToCache = new Response(JSON.stringify(payload), {
           status: 200,
-          headers: { ...JSON_HEADERS, ...cors, "Cache-Control": "public, max-age=86400" }
+          headers: { ...JSON_HEADERS, "Cache-Control": `public, max-age=${ttl}` }
+        });
+        if (edgeCache) await edgeCache.put(edgeCacheKey, respToCache.clone()).catch(() => {});
+        return new Response(respToCache.body, {
+          status: 200,
+          headers: { ...JSON_HEADERS, ...cors, "Cache-Control": `public, max-age=${ttl}` }
         });
       }
 
@@ -1198,6 +1417,83 @@ export class AdminSessionLock {
         return c;
       };
 
+      const pruneQuotaTs = (arr) => {
+        const qCutoff = now - MOVIE_REQ_QUOTA_WINDOW_MS;
+        return (Array.isArray(arr) ? arr : [])
+          .map(Number)
+          .filter(t => Number.isFinite(t) && t > qCutoff && t <= now + 60000)
+          .sort((a, b) => a - b);
+      };
+      const buildQuotaStoreKeys = (qk) => {
+        const out = { userKey: "", devKeys: [] };
+        if (!qk || typeof qk !== "object") return out;
+        if (qk.userKey) out.userKey = `mqu:${qk.userKey}`;
+        if (qk.didHash) out.devKeys.push(`mqd:did:${qk.didHash}`);
+        if (qk.fpHash) out.devKeys.push(`mqd:fp:${qk.fpHash}`);
+        if (qk.ipShapeHash) out.devKeys.push(`mqd:ip:${qk.ipShapeHash}`);
+        return out;
+      };
+      const evaluateQuota = async (storageOrTxn, qk, isAdm) => {
+        if (isAdm) {
+          return {
+            unlimited: true,
+            userLimit: MOVIE_REQ_MAX_PER_USER_24H, userUsed: 0, userRemaining: 99, userNextUnlockAt: null,
+            deviceLimit: MOVIE_REQ_MAX_PER_DEVICE_24H, deviceUsed: 0, deviceRemaining: 99, deviceNextUnlockAt: null,
+            effectiveRemaining: 99, blockedBy: null, nextUnlockAt: null, retryAfterMs: 0, serverNow: now
+          };
+        }
+        const { userKey, devKeys } = buildQuotaStoreKeys(qk);
+        const uRaw = userKey ? await storageOrTxn.get(userKey) : [];
+        const uArr = pruneQuotaTs(uRaw);
+        let dMaxCount = 0;
+        let dWaitUntil = 0;
+        const devArrays = new Map();
+        for (const dk of devKeys) {
+          const dArr = pruneQuotaTs(await storageOrTxn.get(dk));
+          devArrays.set(dk, dArr);
+          if (dArr.length > dMaxCount) dMaxCount = dArr.length;
+          if (dArr.length >= MOVIE_REQ_MAX_PER_DEVICE_24H) {
+            const oldestCounting = dArr[dArr.length - MOVIE_REQ_MAX_PER_DEVICE_24H];
+            const unlock = oldestCounting + MOVIE_REQ_QUOTA_WINDOW_MS;
+            if (unlock > dWaitUntil) dWaitUntil = unlock;
+          }
+        }
+        const userUsed = uArr.length;
+        const userRemaining = Math.max(0, MOVIE_REQ_MAX_PER_USER_24H - userUsed);
+        const userWaitUntil = userUsed >= MOVIE_REQ_MAX_PER_USER_24H ? (uArr[userUsed - MOVIE_REQ_MAX_PER_USER_24H] + MOVIE_REQ_QUOTA_WINDOW_MS) : 0;
+        const deviceUsed = dMaxCount;
+        const deviceRemaining = Math.max(0, MOVIE_REQ_MAX_PER_DEVICE_24H - deviceUsed);
+        const deviceNextUnlockAt = dWaitUntil > now ? dWaitUntil : null;
+        const userNextUnlockAt = userWaitUntil > now ? userWaitUntil : null;
+        const blockedBy = deviceRemaining <= 0 ? "device" : (userRemaining <= 0 ? "user" : null);
+        const nextUnlockAt = blockedBy === "device" ? deviceNextUnlockAt : (blockedBy === "user" ? userNextUnlockAt : (deviceNextUnlockAt || userNextUnlockAt || null));
+        const retryAfterMs = blockedBy && nextUnlockAt ? Math.max(1000, nextUnlockAt - now) : 0;
+        return {
+          unlimited: false,
+          userLimit: MOVIE_REQ_MAX_PER_USER_24H,
+          userUsed,
+          userRemaining,
+          userNextUnlockAt,
+          deviceLimit: MOVIE_REQ_MAX_PER_DEVICE_24H,
+          deviceUsed,
+          deviceRemaining,
+          deviceNextUnlockAt,
+          effectiveRemaining: Math.min(userRemaining, deviceRemaining),
+          blockedBy,
+          nextUnlockAt,
+          retryAfterMs,
+          serverNow: now,
+          _userStoreKey: userKey,
+          _uArr: uArr,
+          _devArrays: devArrays
+        };
+      };
+      const stripQuotaInternal = (q) => {
+        if (!q) return null;
+        const { _userStoreKey, _uArr, _devArrays, ...pub } = q;
+        return pub;
+      };
+
       if (path === "/movie-requests/list" && request.method === "POST") {
         const isAdm = body.admin === true;
         const ownerKey = nameKey(body.student || "");
@@ -1206,14 +1502,73 @@ export class AdminSessionLock {
           .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
         const notifications = getVisibleNotifs(isAdm, ownerKey);
         const unreadNotifCount = notifications.filter(n => !n.read).length;
-        return json({ success: true, requests: items, notifications, unreadNotifCount, counts: makeCounts(items), role: isAdm ? "admin" : "student", ttlMs: MOVIE_REQ_TTL_MS, refreshedAt: now });
+        const quota = await evaluateQuota(this.state.storage, body.quotaKeys, isAdm);
+        // Cleanly prune stale >24h quota & disapprove cooldown keys, and return active cooldowns for user
+        const staleQuotaKeys = [];
+        for (const prefix of ["mqu:", "mqd:"]) {
+          const qRows = await listByPrefix(prefix);
+          for (const [qk, qv] of qRows) {
+            if (!pruneQuotaTs(qv).length) staleQuotaKeys.push(qk);
+          }
+        }
+        const disapproveCooldowns = {};
+        const disRows = await listByPrefix("mdis:");
+        for (const [dk, dv] of disRows) {
+          const uAt = Number(dv?.unlockAt || 0);
+          if (!uAt || uAt <= now) {
+            staleQuotaKeys.push(dk);
+            continue;
+          }
+          if (!isAdm && ownerKey && dk.startsWith(`mdis:${ownerKey}:`)) {
+            const uidPart = dk.slice(`mdis:${ownerKey}:`.length);
+            if (uidPart) disapproveCooldowns[uidPart] = uAt;
+          }
+        }
+        if (!isAdm) {
+          for (const it of items) {
+            if (it.status === "disapproved" && it.uid) {
+              const disAt = Number(it.reviewedAt || it.updatedAt || it.createdAt || 0);
+              const uAt = disAt > 0 ? disAt + MOVIE_REQ_DISAPPROVE_COOLDOWN_MS : 0;
+              if (uAt > now && (!disapproveCooldowns[it.uid] || uAt > disapproveCooldowns[it.uid])) {
+                disapproveCooldowns[it.uid] = uAt;
+              }
+            }
+          }
+        }
+        for (let i = 0; i < staleQuotaKeys.length; i += 100) {
+          await this.state.storage.delete(staleQuotaKeys.slice(i, i + 100));
+        }
+        return json({ success: true, requests: items, notifications, unreadNotifCount, counts: makeCounts(items), quota: stripQuotaInternal(quota), disapproveCooldowns, role: isAdm ? "admin" : "student", ttlMs: MOVIE_REQ_TTL_MS, refreshedAt: now });
       }
 
       if (path === "/movie-requests/create" && request.method === "POST") {
         const rec = body.record;
         if (!rec || !rec.id || !rec.uid || !rec.requesterKey) return json({ error: "Invalid request record" }, 400);
+        const isAdm = body.admin === true;
+        const qk = body.quotaKeys;
+        if (!isAdm && (!qk || !qk.didHash || !qk.fpHash)) {
+          return json({ error: "Device verification required. Page reload karke retry karein." }, 400);
+        }
+        const mdisKey = `mdis:${rec.requesterKey}:${rec.uid}`;
+        const mdisRec = !isAdm ? await this.state.storage.get(mdisKey) : null;
         const dup = [...active.values()].find(r => r.requesterKey === rec.requesterKey && r.uid === rec.uid);
-        if (dup) {
+        const disReviewedAt = dup?.status === "disapproved" ? Number(dup.reviewedAt || dup.updatedAt || dup.createdAt || 0) : 0;
+        const disUnlockAt = Math.max(
+          Number(mdisRec?.unlockAt || 0),
+          disReviewedAt > 0 ? disReviewedAt + MOVIE_REQ_DISAPPROVE_COOLDOWN_MS : 0
+        );
+        if (!isAdm && disUnlockAt > now) {
+          const remainingMs = disUnlockAt - now;
+          return json({
+            error: `Ye show disapprove kiya gaya tha. Exact 24 hours ke baad (${formatWaitHoursText(remainingMs)} mein) dobara request kar sakte hain.`,
+            code: "DISAPPROVED_COOLDOWN",
+            uid: rec.uid,
+            unlockAt: disUnlockAt,
+            retryAfterMs: remainingMs,
+            serverNow: now
+          }, 429);
+        }
+        if (dup && dup.status !== "disapproved") {
           const merged = {
             ...dup,
             userNote: rec.userNote !== undefined && rec.userNote !== "" ? rec.userNote : dup.userNote,
@@ -1223,20 +1578,52 @@ export class AdminSessionLock {
             updatedAt: now
           };
           await this.state.storage.put("mreq:" + dup.id, merged);
-          return json({ success: true, duplicate: true, request: merged, ttlMs: MOVIE_REQ_TTL_MS });
-        }
-        const userCount = [...active.values()].filter(r => r.requesterKey === rec.requesterKey).length;
-        if (!body.admin && userCount >= MOVIE_REQ_MAX_PER_USER) {
-          return json({ error: `Limit reached: max ${MOVIE_REQ_MAX_PER_USER} active requests in 7 days.` }, 429);
+          const curQuota = await evaluateQuota(this.state.storage, qk, isAdm);
+          return json({ success: true, duplicate: true, request: merged, quota: stripQuotaInternal(curQuota), ttlMs: MOVIE_REQ_TTL_MS });
         }
         if (active.size >= MOVIE_REQ_MAX_GLOBAL) {
           return json({ error: "Request queue is full. Please try later." }, 507);
         }
-        await this.state.storage.put("mreq:" + rec.id, rec);
-        if (!body.admin) {
+        const userCount = [...active.values()].filter(r => r.requesterKey === rec.requesterKey && (!dup || r.id !== dup.id)).length;
+        if (!isAdm && userCount >= MOVIE_REQ_MAX_PER_USER) {
+          return json({ error: `Limit reached: max ${MOVIE_REQ_MAX_PER_USER} active requests in 7 days.` }, 429);
+        }
+
+        const wasReRequest = Boolean((dup && dup.status === "disapproved") || mdisRec);
+        let txResult = null;
+        await this.state.storage.transaction(async txn => {
+          const qState = await evaluateQuota(txn, qk, isAdm);
+          if (!isAdm && qState.blockedBy) {
+            txResult = { blocked: true, quota: stripQuotaInternal(qState) };
+            return;
+          }
+          if (!isAdm) {
+            const nextUserArr = [...qState._uArr, now].slice(-MOVIE_REQ_MAX_PER_USER_24H);
+            if (qState._userStoreKey) await txn.put(qState._userStoreKey, nextUserArr);
+            for (const [dk, dArr] of qState._devArrays.entries()) {
+              await txn.put(dk, [...dArr, now].slice(-MOVIE_REQ_MAX_PER_DEVICE_24H));
+            }
+          }
+          if (dup && dup.status === "disapproved") await txn.delete("mreq:" + dup.id);
+          await txn.delete(mdisKey);
+          await txn.put("mreq:" + rec.id, rec);
+          const afterQ = await evaluateQuota(txn, qk, isAdm);
+          txResult = { blocked: false, quota: stripQuotaInternal(afterQ) };
+        });
+
+        if (txResult?.blocked) {
+          const qPub = txResult.quota;
+          const waitStr = formatWaitHoursText(qPub.retryAfterMs);
+          const errMsg = qPub.blockedBy === "device"
+            ? `Device limit poori (max ${MOVIE_REQ_MAX_PER_DEVICE_24H}/24h). Agli request ${waitStr} baad bhej sakte hain.`
+            : `24h account limit poori (max ${MOVIE_REQ_MAX_PER_USER_24H}/24h). Agli request ${waitStr} baad bhej sakte hain.`;
+          return json({ error: errMsg, code: qPub.blockedBy === "device" ? "DEVICE_QUOTA_FULL" : "USER_QUOTA_FULL", quota: qPub }, 429);
+        }
+
+        if (!isAdm) {
           await pushNotif({ targetRole: "admin", targetKey: "admin", eventType: "created", title: rec.title, actor: rec.requester, message: rec.userNote || "" });
         }
-        return json({ success: true, duplicate: false, request: rec, ttlMs: MOVIE_REQ_TTL_MS });
+        return json({ success: true, duplicate: false, rerequested: wasReRequest, replacedId: dup?.status === "disapproved" ? dup.id : "", clearedCooldownUid: rec.uid, request: rec, quota: txResult?.quota || null, ttlMs: MOVIE_REQ_TTL_MS });
       }
 
       if (path === "/movie-requests/review" && request.method === "POST") {
@@ -1255,6 +1642,12 @@ export class AdminSessionLock {
           updatedAt: now
         };
         await this.state.storage.put(key, next);
+        const mdisKey = `mdis:${existing.requesterKey}:${existing.uid}`;
+        if (nextStatus === "disapproved") {
+          await this.state.storage.put(mdisKey, { reviewedAt: now, unlockAt: now + MOVIE_REQ_DISAPPROVE_COOLDOWN_MS, title: existing.title });
+        } else if (nextStatus === "approved") {
+          await this.state.storage.delete(mdisKey);
+        }
         if (!existing.isAdminRequester && existing.requesterKey && existing.requesterKey !== "admin" && (nextStatus === "approved" || nextStatus === "disapproved")) {
           await pushNotif({
             targetRole: "student",
@@ -1278,6 +1671,11 @@ export class AdminSessionLock {
           for (let i = 0; i < allKeys.length; i += 100) {
             await this.state.storage.delete(allKeys.slice(i, i + 100));
           }
+          const disRows = await listByPrefix("mdis:");
+          const disKeys = disRows.map(([k]) => k);
+          for (let i = 0; i < disKeys.length; i += 100) {
+            await this.state.storage.delete(disKeys.slice(i, i + 100));
+          }
           for (const [, existing] of entries.slice(0, 30)) {
             if (!existing.isAdminRequester && existing.requesterKey && existing.requesterKey !== "admin") {
               await pushNotif({ targetRole: "student", targetKey: existing.requesterKey, eventType: "admin_deleted", title: existing.title, actor: "Admin" });
@@ -1296,6 +1694,7 @@ export class AdminSessionLock {
           if (!existing) continue;
           if (!isAdm && existing.requesterKey !== ownerKey) continue;
           await this.state.storage.delete(key);
+          if (isAdm) await this.state.storage.delete(`mdis:${existing.requesterKey}:${existing.uid}`);
           deleted++;
           if (!isAdm) {
             await pushNotif({ targetRole: "admin", targetKey: "admin", eventType: "user_deleted", title: existing.title, actor: existing.requester || body.student || "User" });

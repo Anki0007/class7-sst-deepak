@@ -9,10 +9,15 @@
   const NOTIF_KEY = "cinespace_movie_notifs_v1";
   const HIST_KEY = "cinespace_recent_searches_v1";
   const TREND_CACHE_KEY = "cinespace_trending_v3";
+  const DEV_ID_KEY = "cinespace_dev_id_v1";
+  const QUOTA_KEY = "cinespace_req_quota_v1";
   const TREND_TTL_MS = 3 * 60 * 60 * 1000;
   try { localStorage.removeItem("cinespace_trending_v2"); } catch {}
   const OMDB_DEFAULT_KEY = "4e1ef274";
   const MOVIE_REQ_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+  const QUOTA_WINDOW_MS = 24 * 60 * 60 * 1000;
+  const QUOTA_USER_LIMIT = 5;
+  const QUOTA_DEVICE_LIMIT = 3;
 
   window.__movieImgFallback = function (img) {
     const raw = img.getAttribute("data-fallbacks");
@@ -74,6 +79,278 @@
     return `Update: "${title}"`;
   };
 
+  // ---------- Device Identity & 24h Quota Mirror (Minimizes Cloudflare Load) ----------
+  let cachedDevId = "";
+  let cachedDevFp = "";
+  const idbMetaOp = (mode, key, val) => new Promise((resolve) => {
+    try {
+      if (!window.indexedDB) { resolve(null); return; }
+      const req = indexedDB.open("cinespace_meta_db", 1);
+      req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains("kv")) req.result.createObjectStore("kv"); };
+      req.onerror = () => resolve(null);
+      req.onsuccess = () => {
+        try {
+          const db = req.result;
+          const tx = db.transaction("kv", mode === "set" ? "readwrite" : "readonly");
+          const store = tx.objectStore("kv");
+          const op = mode === "set" ? store.put(val, key) : store.get(key);
+          op.onsuccess = () => { resolve(mode === "set" ? true : (op.result ?? null)); try { db.close(); } catch {} };
+          op.onerror = () => { resolve(null); try { db.close(); } catch {} };
+        } catch { resolve(null); }
+      };
+    } catch { resolve(null); }
+  });
+  const readDevCookie = () => {
+    try {
+      const m = document.cookie.match(/(?:^|;\s*)cs_dev_id=([A-Za-z0-9_-]{12,64})/);
+      return m ? m[1] : "";
+    } catch { return ""; }
+  };
+  const writeDevCookie = (id) => {
+    try {
+      const secure = location.protocol === "https:" ? "; Secure" : "";
+      document.cookie = `cs_dev_id=${id}; Max-Age=31536000; Path=/; SameSite=Lax${secure}`;
+    } catch {}
+  };
+  async function ensureDeviceId() {
+    if (cachedDevId) return cachedDevId;
+    let id = "";
+    try { id = String(localStorage.getItem(DEV_ID_KEY) || ""); } catch {}
+    if (!/^[A-Za-z0-9_-]{12,64}$/.test(id)) id = readDevCookie();
+    if (!/^[A-Za-z0-9_-]{12,64}$/.test(id)) {
+      const fromIdb = await idbMetaOp("get", "dev_id");
+      if (typeof fromIdb === "string" && /^[A-Za-z0-9_-]{12,64}$/.test(fromIdb)) id = fromIdb;
+    }
+    if (!/^[A-Za-z0-9_-]{12,64}$/.test(id)) {
+      id = "dv_" + (crypto?.randomUUID ? crypto.randomUUID().replaceAll("-", "") : (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2))).slice(0, 32);
+    }
+    cachedDevId = id;
+    try { localStorage.setItem(DEV_ID_KEY, id); } catch {}
+    writeDevCookie(id);
+    idbMetaOp("set", "dev_id", id);
+    return id;
+  }
+  function fallbackHash64Hex(str) {
+    let h1 = 0x811c9dc5, h2 = 0x9e3779b1, h3 = 0x85ebca6b, h4 = 0xc2b2ae35;
+    for (let i = 0; i < str.length; i++) {
+      const c = str.charCodeAt(i);
+      h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+      h2 = Math.imul(h2 ^ (c + i), 0x85ebca6b) >>> 0;
+      h3 = Math.imul(h3 ^ (c << 3), 0xc2b2ae35) >>> 0;
+      h4 = Math.imul(h4 ^ (c * 31), 0x27d4eb2f) >>> 0;
+    }
+    const hex = n => n.toString(16).padStart(8, "0");
+    return (hex(h1) + hex(h2) + hex(h3) + hex(h4)).repeat(2);
+  }
+  function getDeviceShape() {
+    const sw = Math.min(screen?.width || 0, screen?.height || 0) || 360;
+    const sh = Math.max(screen?.width || 0, screen?.height || 0) || 800;
+    const dpr = Number(window.devicePixelRatio || 1).toFixed(2).replace(/\.00$/, "");
+    const cores = Number(navigator.hardwareConcurrency || 0) || 4;
+    return `${sw}x${sh}x${dpr}|${cores}`;
+  }
+  async function getDeviceFingerprint() {
+    if (cachedDevFp) return cachedDevFp;
+    let canvasSig = "";
+    try {
+      const cv = document.createElement("canvas");
+      cv.width = 120; cv.height = 26;
+      const ctx = cv.getContext("2d");
+      if (ctx) {
+        ctx.textBaseline = "top";
+        ctx.font = "14px Arial, sans-serif";
+        ctx.fillStyle = "#f60";
+        ctx.fillRect(10, 2, 42, 16);
+        ctx.fillStyle = "#069";
+        ctx.fillText("CineDev#9", 4, 4);
+        canvasSig = cv.toDataURL().slice(-48);
+      }
+    } catch {}
+    let glRenderer = "";
+    try {
+      const glCv = document.createElement("canvas");
+      const gl = glCv.getContext("webgl") || glCv.getContext("experimental-webgl");
+      if (gl) {
+        const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+        if (dbg) glRenderer = String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "").slice(0, 64);
+      }
+    } catch {}
+    let tz = "";
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch {}
+    const raw = [
+      screen?.width || 0, screen?.height || 0, screen?.colorDepth || 0,
+      Number(window.devicePixelRatio || 1).toFixed(2),
+      navigator.hardwareConcurrency || 0, navigator.deviceMemory || 0,
+      navigator.maxTouchPoints || 0, navigator.platform || "",
+      tz, glRenderer, canvasSig
+    ].join("|");
+    try {
+      if (window.crypto?.subtle) {
+        const dig = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
+        cachedDevFp = [...new Uint8Array(dig)].map(b => b.toString(16).padStart(2, "0")).join("");
+      }
+    } catch {}
+    if (!cachedDevFp || cachedDevFp.length < 32) cachedDevFp = fallbackHash64Hex(raw);
+    return cachedDevFp;
+  }
+  async function getDeviceContext() {
+    const [deviceId, deviceFp] = await Promise.all([ensureDeviceId(), getDeviceFingerprint()]);
+    return { deviceId, deviceFp, deviceShape: getDeviceShape() };
+  }
+
+  let quotaCache = safeGetJSON(QUOTA_KEY, null);
+  (async () => {
+    if (!quotaCache) {
+      const fromIdb = await idbMetaOp("get", "quota");
+      if (fromIdb && typeof fromIdb === "object") {
+        quotaCache = fromIdb;
+        try { localStorage.setItem(QUOTA_KEY, JSON.stringify(quotaCache)); } catch {}
+      }
+    }
+  })();
+  function saveQuotaState(nextObj) {
+    if (!nextObj || typeof nextObj !== "object") return;
+    quotaCache = nextObj;
+    try { localStorage.setItem(QUOTA_KEY, JSON.stringify(nextObj)); } catch {}
+    idbMetaOp("set", "quota", nextObj);
+  }
+  function formatHoursMinutesLeft(ms) {
+    const totalMins = Math.max(1, Math.ceil(Math.max(0, Number(ms || 0)) / 60000));
+    const hrs = Math.floor(totalMins / 60);
+    const mins = totalMins % 60;
+    if (hrs > 0 && mins > 0) return `${hrs} ghante ${mins} minute`;
+    if (hrs > 0) return `${hrs} ghante`;
+    return `${mins} minute`;
+  }
+  function pruneQuotaArr(arr, refNow) {
+    const cutoff = refNow - QUOTA_WINDOW_MS;
+    return (Array.isArray(arr) ? arr : []).map(Number).filter(t => Number.isFinite(t) && t > cutoff && t <= refNow + 60000).sort((a, b) => a - b);
+  }
+  function syncQuotaFromServer(serverQuota, ownerKey = "") {
+    if (!serverQuota || typeof serverQuota !== "object" || serverQuota.unlimited) return null;
+    const sNow = Number(serverQuota.serverNow || Date.now());
+    const localNow = Date.now();
+    const prev = (quotaCache && typeof quotaCache === "object") ? quotaCache : {};
+    const prevUsers = (prev.users && typeof prev.users === "object") ? { ...prev.users } : {};
+    const uk = ownerKey || currentStudentName().normalize("NFKC").replace(/\s+/g, "").toLowerCase();
+    if (uk) {
+      prevUsers[uk] = {
+        limit: Number(serverQuota.userLimit || QUOTA_USER_LIMIT),
+        used: Number(serverQuota.userUsed || 0),
+        remaining: Number(serverQuota.userRemaining ?? QUOTA_USER_LIMIT),
+        nextUnlockAt: serverQuota.userNextUnlockAt || null,
+        localAddedTs: []
+      };
+    }
+    const merged = {
+      clockOffsetMs: sNow - localNow,
+      lastClientAt: localNow,
+      serverNow: sNow,
+      device: {
+        limit: Number(serverQuota.deviceLimit || QUOTA_DEVICE_LIMIT),
+        used: Number(serverQuota.deviceUsed || 0),
+        remaining: Number(serverQuota.deviceRemaining ?? QUOTA_DEVICE_LIMIT),
+        nextUnlockAt: serverQuota.deviceNextUnlockAt || null,
+        localAddedTs: []
+      },
+      users: prevUsers
+    };
+    saveQuotaState(merged);
+    return getClientQuotaSnapshot(uk);
+  }
+  function recordOfflineQuotaHit(ownerKey = "") {
+    const nowLocal = Date.now();
+    const prev = (quotaCache && typeof quotaCache === "object") ? quotaCache : { clockOffsetMs: 0, lastClientAt: nowLocal, users: {}, device: { localAddedTs: [] } };
+    const estNow = nowLocal + Number(prev.clockOffsetMs || 0);
+    const uk = ownerKey || currentStudentName().normalize("NFKC").replace(/\s+/g, "").toLowerCase();
+    const users = { ...(prev.users || {}) };
+    if (uk) {
+      const u = users[uk] || { used: 0, remaining: QUOTA_USER_LIMIT, localAddedTs: [] };
+      const uTs = pruneQuotaArr([...(u.localAddedTs || []), estNow], estNow);
+      users[uk] = { ...u, localAddedTs: uTs };
+    }
+    const dev = prev.device || { used: 0, remaining: QUOTA_DEVICE_LIMIT, localAddedTs: [] };
+    const dTs = pruneQuotaArr([...(dev.localAddedTs || []), estNow], estNow);
+    saveQuotaState({ ...prev, lastClientAt: nowLocal, users, device: { ...dev, localAddedTs: dTs } });
+  }
+  function getClientQuotaSnapshot(ownerKey = "") {
+    if (isAdminNow()) return { unlimited: true, userRemaining: 99, deviceRemaining: 99, effectiveRemaining: 99 };
+    const q = quotaCache;
+    if (!q || typeof q !== "object") {
+      return { known: false, userLimit: QUOTA_USER_LIMIT, userRemaining: QUOTA_USER_LIMIT, deviceLimit: QUOTA_DEVICE_LIMIT, deviceRemaining: QUOTA_DEVICE_LIMIT, effectiveRemaining: QUOTA_DEVICE_LIMIT, suspiciousClock: false };
+    }
+    const nowLocal = Date.now();
+    const estNow = (nowLocal + 60000 < Number(q.lastClientAt || 0))
+      ? Math.max(nowLocal + Number(q.clockOffsetMs || 0), Number(q.serverNow || 0))
+      : (nowLocal + Number(q.clockOffsetMs || 0));
+    const uk = ownerKey || currentStudentName().normalize("NFKC").replace(/\s+/g, "").toLowerCase();
+    const dev = q.device || {};
+    const devLocal = pruneQuotaArr(dev.localAddedTs, estNow);
+    let devBaseUsed = Number(dev.used || 0);
+    if (dev.nextUnlockAt && estNow >= Number(dev.nextUnlockAt)) devBaseUsed = Math.max(0, devBaseUsed - 1);
+    const devUsed = Math.min(QUOTA_DEVICE_LIMIT, devBaseUsed + devLocal.length);
+    const devRem = Math.max(0, QUOTA_DEVICE_LIMIT - devUsed);
+    const devUnlock = dev.nextUnlockAt && estNow < Number(dev.nextUnlockAt)
+      ? Number(dev.nextUnlockAt)
+      : (devRem <= 0 && devLocal.length ? devLocal[0] + QUOTA_WINDOW_MS : null);
+
+    const u = uk && q.users ? (q.users[uk] || {}) : {};
+    const uLocal = pruneQuotaArr(u.localAddedTs, estNow);
+    let uBaseUsed = Number(u.used || 0);
+    if (u.nextUnlockAt && estNow >= Number(u.nextUnlockAt)) uBaseUsed = Math.max(0, uBaseUsed - 1);
+    const uUsed = Math.min(QUOTA_USER_LIMIT, uBaseUsed + uLocal.length);
+    const uRem = Math.max(0, QUOTA_USER_LIMIT - uUsed);
+    const uUnlock = u.nextUnlockAt && estNow < Number(u.nextUnlockAt)
+      ? Number(u.nextUnlockAt)
+      : (uRem <= 0 && uLocal.length ? uLocal[0] + QUOTA_WINDOW_MS : null);
+
+    const blockedBy = devRem <= 0 && devUnlock && estNow < devUnlock ? "device"
+      : (uRem <= 0 && uUnlock && estNow < uUnlock ? "user" : null);
+    const nextUnlockAt = blockedBy === "device" ? devUnlock : (blockedBy === "user" ? uUnlock : (devUnlock || uUnlock || null));
+    const retryAfterMs = blockedBy && nextUnlockAt ? Math.max(1000, nextUnlockAt - estNow) : 0;
+    return {
+      known: true,
+      unlimited: false,
+      userLimit: QUOTA_USER_LIMIT,
+      userUsed: uUsed,
+      userRemaining: uRem,
+      userNextUnlockAt: uUnlock,
+      deviceLimit: QUOTA_DEVICE_LIMIT,
+      deviceUsed: devUsed,
+      deviceRemaining: devRem,
+      deviceNextUnlockAt: devUnlock,
+      effectiveRemaining: Math.min(uRem, devRem),
+      blockedBy,
+      nextUnlockAt,
+      retryAfterMs,
+      serverNow: estNow
+    };
+  }
+  function formatQuotaBlockedMsg(q) {
+    const wait = formatHoursMinutesLeft(q?.retryAfterMs || QUOTA_WINDOW_MS);
+    if (q?.blockedBy === "device") {
+      return `⏳ Is device se 24 ghante ki 3-request limit poori ho gayi hai. Ab aap agli request ${wait} baad bhej sakte hain.`;
+    }
+    return `⏳ Aapki 24 ghante ki 5-request limit poori ho gayi hai. Ab aap agli request ${wait} baad bhej sakte hain.`;
+  }
+  function formatQuotaSuccessMsg(title, quota, duplicate = false) {
+    if (duplicate) return `"${title}" pehle se request list mein hai.`;
+    if (!quota || quota.unlimited) return `"${title}" Admin ko bhej diya gaya!`;
+    const uRem = Number(quota.userRemaining ?? 0);
+    const uLim = Number(quota.userLimit || QUOTA_USER_LIMIT);
+    const dRem = Number(quota.deviceRemaining ?? 0);
+    const dLim = Number(quota.deviceLimit || QUOTA_DEVICE_LIMIT);
+    if (dRem <= 0) {
+      const wait = formatHoursMinutesLeft((quota.deviceNextUnlockAt || 0) - (quota.serverNow || Date.now()));
+      return `✅ "${title}" requested! Is device ka aaj ka quota (${dLim}/${dLim}) full ho gaya — next request ${wait} baad hogi (Account: ${uRem}/${uLim} bache).`;
+    }
+    if (uRem <= 0) {
+      const wait = formatHoursMinutesLeft((quota.userNextUnlockAt || 0) - (quota.serverNow || Date.now()));
+      return `✅ "${title}" requested! Aapka aaj ka account quota (${uLim}/${uLim}) full ho gaya — next request ${wait} baad hogi.`;
+    }
+    return `✅ "${title}" requested! Aaj aapke ${uRem}/${uLim} account aur is device par ${dRem}/${dLim} requests bache hain.`;
+  }
+
   async function callMovieWorker(action, method = "GET", payload = null) {
     if (!navigator.onLine) return { ok: false, offline: true, error: "Offline — internet connect karein." };
     const admin = isAdminNow();
@@ -81,43 +358,48 @@
     const student = admin ? "" : currentStudentName();
     if (!admin && !student) return { ok: false, authError: true, error: "Please login first to sync requests." };
 
-    if (method === "POST" && typeof window.postTrackerJson === "function") {
-      try {
-        const data = await window.postTrackerJson(action, payload || {}, admin ? { token } : { studentKey: student });
-        return { ok: true, data };
-      } catch (err) {
-        if (err?.status === 401 && admin) window.expireAdminSession?.();
-        return { ok: false, status: err?.status || 0, error: err?.message || "Cloud sync failed." };
-      }
-    }
-
     const headers = {};
     if (method === "POST") headers["Content-Type"] = "application/json";
     if (token) headers.Authorization = "Bearer " + token;
     else if (student) headers["X-Student-Key"] = encodeURIComponent(student);
 
+    let reqUrl = getWorkerBase() + "?action=" + encodeURIComponent(action);
+    let bodyObj = payload ? { ...payload } : {};
+    if (!admin && (action === "movie_requests_list" || action === "movie_request_create")) {
+      const devCtx = await getDeviceContext().catch(() => null);
+      if (devCtx) {
+        if (method === "GET") {
+          reqUrl += `&did=${encodeURIComponent(devCtx.deviceId)}&fp=${encodeURIComponent(devCtx.deviceFp)}&ds=${encodeURIComponent(devCtx.deviceShape)}`;
+        } else {
+          bodyObj.deviceId = devCtx.deviceId;
+          bodyObj.deviceFp = devCtx.deviceFp;
+          bodyObj.deviceShape = devCtx.deviceShape;
+        }
+      }
+    }
+
     try {
       const fetcher = window.trackerFetchWithTimeout || ((u, o) => fetch(u, o));
-      const res = await fetcher(getWorkerBase() + "?action=" + encodeURIComponent(action), {
+      const res = await fetcher(reqUrl, {
         method,
         headers,
-        body: method === "POST" ? JSON.stringify(payload || {}) : undefined,
+        body: method === "POST" ? JSON.stringify(bodyObj) : undefined,
         cache: "no-store"
       }, 10000);
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (res.status === 401 && admin) window.expireAdminSession?.();
-        return { ok: false, status: res.status, error: data?.error || ("Cloud error (" + res.status + ")") };
+        return { ok: false, status: res.status, data, error: data?.error || ("Cloud error (" + res.status + ")") };
       }
       return { ok: true, data };
     } catch (err) {
-      return { ok: false, error: err?.message || "Cloud unreachable (check origin/network)." };
+      return { ok: false, networkErr: true, error: err?.message || "Cloud unreachable (check origin/network)." };
     }
   }
 
   // ---------- Toast ----------
   let toastTimer = 0;
-  function showToast(text) {
+  function showToast(text, durationMs = 3200) {
     let el = document.getElementById("movie-action-toast");
     if (!el) {
       el = document.createElement("div");
@@ -132,7 +414,7 @@
     const txt = el.querySelector(".hbw-live-toast-txt");
     if (txt) txt.textContent = text;
     clearTimeout(toastTimer);
-    toastTimer = window.setTimeout(() => el.remove(), 2900);
+    toastTimer = window.setTimeout(() => el.remove(), durationMs);
   }
 
   // ---------- Caches & Queues ----------
@@ -375,59 +657,72 @@
   let ageCountdownTimer = 0;
   const clearAgeCountdownTimer = () => { if (ageCountdownTimer) { clearInterval(ageCountdownTimer); ageCountdownTimer = 0; } };
 
-  function normalizeAge(raw) {
+  function agePriorityFromSource(src) {
+    const s = String(src || "").trim();
+    if (/imdb\s*in\b/i.test(s)) return 110;
+    if (/imdb/i.test(s)) return 100;
+    if (/justwatch\s*in|cbfc\s*\(?in\)?/i.test(s)) return 85;
+    if (/justwatch/i.test(s)) return 80;
+    if (/omdb/i.test(s)) return 70;
+    if (/tmdb|cinemeta/i.test(s)) return 60;
+    if (/mpa|bbfc|fsk|ifco|kijk|kavi|wikidata/i.test(s)) return 50;
+    return 40;
+  }
+  function normalizeAge(raw, src = "") {
     if (!raw) return null;
     const s = String(raw).trim();
     if (!s) return null;
     const clean = s
-      .replace(/^(?:india|in|usa|us|united states|uk|gb|united kingdom|canada|ca|australia|au|germany|de|france|fr|japan|jp|cbfc|mpa|mpaa|bbfc|fsk|cert(?:ificate)?|rated)\s*[:\-–]\s*/i, "")
+      .replace(/^(?:india|in|usa|us|united states|uk|gb|united kingdom|canada|ca|australia|au|germany|de|france|fr|japan|jp|ireland|ie|cbfc|mpa|mpaa|bbfc|fsk|ifco|cert(?:ificate)?|rated)\s*[:\-–]\s*/i, "")
       .replace(/^rated\s+/i, "")
-      .replace(/\s*\([^)]*(?:violence|language|nudity|profanity|sex|drugs|mild|moderate|strong|gore|thematic|tv|film|re-rated|edited|extended)[^)]*\)\s*/gi, " ")
+      .replace(/\s*\([^)]*(?:violence|language|nudity|profanity|sex|drugs|mild|moderate|strong|gore|thematic|tv|film|re-rated|edited|extended|certificate)[^)]*\)\s*/gi, " ")
       .replace(/\s+/g, " ").trim();
     const u = clean.toUpperCase().replace(/\s+/g, " ");
     if (!u || /^(N\/A|NA|NOT RATED|UNRATED|NR|UNKNOWN|NONE|TBC|TBA|UNCLASSIFIED|EXEMPT|PENDING|NOT APPLICABLE|TV-NR|E|CLEAN|EXPLICIT|UNSPECIFIED|-|—)$/i.test(u)) return null;
+    const prio = agePriorityFromSource(src);
+    const makeAge = (short, minAge, tier, meaning, guide) => ({ short, minAge, tier, meaning, guide, prio, src: src || "" });
     if (u.includes("RX") || u.includes("NC-17") || u.includes("NC17") || u.includes("TV-MA") || u === "TVMA" || u.includes("R-17") || u.includes("R18") || u.includes("18+") || u === "18" || u === "18A" || u === "R" || u === "A" || u === "X" || u === "M18" || u === "R21" || u.includes("FSK 18") || u.includes("U/A 18") || u.includes("UA 18") || u.includes("UA18") || u.includes("17+") || u.includes("ADULT") || u === "S" || u.startsWith("R -") || u.startsWith("R+") || u === "BBFC 18" || u === "MA17") {
       if (u === "A" || u.includes("U/A 18") || u.includes("UA 18") || u.includes("UA18")) {
-        return { short: "A (18+)", minAge: 18, tier: "adult", meaning: "Adults Only — 18+ ke liye", guide: "Sirf Adults (18+ viewers) ke liye suitable hai." };
+        return makeAge("A (18+)", 18, "adult", "Adults Only — 18+ ke liye", "Sirf Adults (18+ viewers) ke liye suitable hai.");
       }
       if (u.includes("R-17") || u.includes("17+") || u.startsWith("R -") || u === "MA17") {
-        return { short: "17+", minAge: 17, tier: "adult", meaning: "Mature — 17+ viewers ke liye", guide: "17 saal ya usse bade viewers ke liye suitable hai." };
+        return makeAge("17+", 17, "adult", "Mature — 17+ viewers ke liye", "17 saal ya usse bade viewers ke liye suitable hai.");
       }
-      return { short: "18+", minAge: 18, tier: "adult", meaning: "Adults Only — Mature content", guide: "Sirf Adults (18+ viewers) ke liye suitable hai." };
+      return makeAge("18+", 18, "adult", "Adults Only — Mature content", "Sirf Adults (18+ viewers) ke liye suitable hai.");
     }
     if (u.includes("U/A 16") || u.includes("UA 16") || u.includes("UA16") || u.includes("U/A16") || u.includes("U/A-16") || u === "16" || u === "16+" || u === "15" || u === "15+" || u === "15A" || u.includes("MA15") || u.includes("MA 15") || u.includes("R15") || u.includes("R16") || u.includes("FSK 16") || u === "BBFC 15" || u === "VM14") {
       const is15 = u.includes("15") && !u.includes("16");
       const code = (u.includes("UA") || u.includes("U/A")) ? "U/A 16+" : (is15 ? "15+" : "16+");
       const minAge = is15 ? 15 : 16;
-      return { short: code, minAge, tier: "teen", meaning: `${minAge}+ Teens & Adults ke liye`, guide: `${minAge} saal aur usse bade viewers dekh sakte hain.` };
+      return makeAge(code, minAge, "teen", `${minAge}+ Teens & Adults ke liye`, `${minAge} saal aur usse bade viewers dekh sakte hain.`);
     }
-    if (u.includes("PG-13") || u === "PG13" || u.includes("TV-14") || u === "TV14" || u.includes("TV-13") || u.includes("U/A 13") || u.includes("UA 13") || u.includes("UA13") || u.includes("U/A13") || u.includes("U/A-13") || u === "UA" || u === "U/A" || u === "12" || u === "12A" || u === "12+" || u === "13" || u === "13+" || u === "14" || u === "14+" || u === "14A" || u.includes("PG-12") || u === "PG12" || u === "M" || u === "M/PG" || u.includes("FSK 12") || u.includes("TEENS 13") || u.includes("BBFC 12") || u === "R13" || u === "10+" || u === "11+") {
+    if (u.includes("PG-13") || u === "PG13" || u.includes("TV-14") || u === "TV14" || u.includes("TV-13") || u.includes("U/A 13") || u.includes("UA 13") || u.includes("UA13") || u.includes("U/A13") || u.includes("U/A-13") || u.includes("U/A 12") || u.includes("UA12") || u === "UA" || u === "U/A" || u === "12" || u === "12A" || u === "12+" || u === "13" || u === "13+" || u === "14" || u === "14+" || u === "14A" || u.includes("PG-12") || u === "PG12" || u === "M" || u === "M/PG" || u.includes("FSK 12") || u.includes("TEENS 13") || u.includes("BBFC 12") || u === "R13" || u === "10+" || u === "11+") {
       if (u.includes("TV-14") || u === "TV14" || u === "14+" || u === "14A" || u === "14") {
-        return { short: "14+", minAge: 14, tier: "teen", meaning: "14+ Teens — Parental guidance", guide: "14 saal aur usse bade viewers dekh sakte hain (guidance advised)." };
+        return makeAge("14+", 14, "teen", "14+ Teens — Parental guidance", "14 saal aur usse bade viewers dekh sakte hain (guidance advised).");
       }
-      if (u === "UA" || u === "U/A" || u.includes("U/A 13") || u.includes("UA 13") || u.includes("UA13") || u.includes("U/A13") || u.includes("U/A-13")) {
-        return { short: u === "UA" || u === "U/A" ? "U/A" : "U/A 13+", minAge: 13, tier: "teen", meaning: "Parental Guidance — 13+ suitable", guide: "13+ bacche parents ke guidance me dekh sakte hain." };
+      if (u === "UA" || u === "U/A" || u.includes("U/A 13") || u.includes("UA 13") || u.includes("UA13") || u.includes("U/A13") || u.includes("U/A-13") || u.includes("U/A 12") || u.includes("UA12")) {
+        return makeAge(u === "UA" || u === "U/A" ? "U/A" : "U/A 13+", 13, "teen", "Parental Guidance — 13+ suitable", "13+ bacche parents ke guidance me dekh sakte hain.");
       }
       if (u === "12A" || u === "12" || u === "12+" || u.includes("PG-12") || u === "PG12" || u.includes("FSK 12") || u === "BBFC 12") {
-        return { short: "12+", minAge: 12, tier: "teen", meaning: "12+ Pre-teens — Guidance advised", guide: "12 saal aur usse bade viewers dekh sakte hain." };
+        return makeAge("12+", 12, "teen", "12+ Pre-teens — Guidance advised", "12 saal aur usse bade viewers dekh sakte hain.");
       }
-      return { short: "13+", minAge: 13, tier: "teen", meaning: "13+ Teens — Parental guidance", guide: "13+ teens aur adults dekh sakte hain (parental guidance advised)." };
+      return makeAge("13+", 13, "teen", "13+ Teens — Parental guidance", "13+ teens aur adults dekh sakte hain (parental guidance advised).");
     }
     if (u.includes("U/A 7") || u.includes("UA 7") || u.includes("UA7") || u.includes("U/A7") || u.includes("U/A-7") || u.includes("TV-Y7") || u === "TVY7" || u.includes("TV-PG") || u === "TVPG" || u === "PG" || u.startsWith("PG -") || u === "PG-8" || u === "7+" || u === "7" || u === "6" || u.includes("FSK 6") || u === "U/PG") {
       const code = (u.includes("U/A") || u.includes("UA")) ? "U/A 7+" : (u.includes("PG") ? "PG (7+)" : "7+");
-      return { short: code, minAge: 7, tier: "all", meaning: "Family Friendly — 7+ safe", guide: "7+ bachche family ke saath aaram se dekh sakte hain." };
+      return makeAge(code, 7, "all", "Family Friendly — 7+ safe", "7+ bachche family ke saath aaram se dekh sakte hain.");
     }
     if (u === "G" || u === "U" || u.includes("TV-G") || u === "TVG" || u.includes("TV-Y") || u === "TVY" || u.includes("ALL AGES") || u.includes("FSK 0") || u === "AL" || u === "APPROVED" || u === "PASSED" || u === "GP" || u === "0+" || u === "0" || u === "L") {
-      return { short: u === "U" ? "U (All Ages)" : "All Ages", minAge: 0, tier: "all", meaning: "Universal — Sabhi age ke liye", guide: "Sabhi age ke log (kids & family) bina dikkat dekh sakte hain." };
+      return makeAge(u === "U" ? "U (All Ages)" : "All Ages", 0, "all", "Universal — Sabhi age ke liye", "Sabhi age ke log (kids & family) bina dikkat dekh sakte hain.");
     }
-    return { short: clean.slice(0, 12), minAge: 13, tier: "teen", meaning: `Certificate: ${clean.slice(0, 16)}`, guide: `Ye title ${clean} category me listed hai.` };
+    return makeAge(clean.slice(0, 12), 13, "teen", `Certificate: ${clean.slice(0, 16)}`, `Ye title ${clean} category me listed hai.`);
   }
   function sanitizeAgeDisplay(age) {
     if (!age) return null;
     if (typeof age === "string") return normalizeAge(age);
     const cleanedShort = String(age.short || "").replace(/\s*\((?:TV-MA|TV-14|TV-PG|TV-Y7|TV-G|PG-13|NC-17|R|PG)\)/gi, "").trim();
-    if (/TV-MA|OMDb|TMDB|IMDb|Cinemeta|Wikidata/i.test(`${age.short || ""} ${age.meaning || ""} ${age.guide || ""}`) || typeof age.minAge !== "number") {
-      const reparsed = normalizeAge(age.raw || cleanedShort || age.short);
+    if (/TV-MA|OMDb|TMDB|IMDb|Cinemeta|Wikidata|JustWatch/i.test(`${age.short || ""} ${age.meaning || ""} ${age.guide || ""}`) || typeof age.minAge !== "number") {
+      const reparsed = normalizeAge(age.raw || cleanedShort || age.short, age.src || "");
       if (reparsed) return reparsed;
     }
     return {
@@ -435,7 +730,9 @@
       minAge: typeof age.minAge === "number" ? age.minAge : 0,
       tier: age.tier || "teen",
       meaning: age.meaning || age.guide || "",
-      guide: age.guide || age.meaning || ""
+      guide: age.guide || age.meaning || "",
+      prio: typeof age.prio === "number" ? age.prio : agePriorityFromSource(age.src || ""),
+      src: age.src || ""
     };
   }
   function formatAgeCountdownText(nowDate, unlockDate) {
@@ -1059,13 +1356,13 @@
       }).filter(x => x.title);
     } catch { return []; }
   }
-  async function fetchTMDBAddonMeta(imdbId, itemType, signal) {
+  async function fetchTMDBAddonMeta(imdbId, itemType, signal, timeoutMs = 3400) {
     if (!imdbId || !/^tt\d+/i.test(imdbId)) return null;
     const types = (itemType === "series" || itemType === "anime") ? ["series", "movie"] : ["movie", "series"];
     for (const t of types) {
       const key = `tmdb_pub_${t}_${imdbId}`; if (enrichCache.has(key)) return enrichCache.get(key);
       try {
-        const data = await fetchJSON(`https://94c8cb9f702d-tmdb-addon.baby-beamup.club/meta/${t}/${encodeURIComponent(imdbId)}.json`, signal, 3400);
+        const data = await fetchJSON(`https://94c8cb9f702d-tmdb-addon.baby-beamup.club/meta/${t}/${encodeURIComponent(imdbId)}.json`, signal, timeoutMs);
         const m = data?.meta; if (!m?.name) continue;
         const certCands = [
           { val: m.certification, src: "TMDB-Pub" }, { val: m.ageRating, src: "TMDB-Pub" },
@@ -1275,18 +1572,21 @@
       return res;
     } catch { return null; }
   }
-  async function fetchWikidataCerts(imdbId, signal) {
+  async function fetchWikidataCerts(imdbId, signal, timeoutMs = 3400) {
     if (!imdbId || !/^tt\d{6,10}$/i.test(imdbId)) return null;
     const key = `wd_cert_${imdbId}`; if (enrichCache.has(key)) return enrichCache.get(key);
-    const sparql = `SELECT ?cbfcLabel ?mpaaLabel ?bbfcLabel ?fskLabel WHERE { ?item wdt:P345 "${imdbId}". OPTIONAL { ?item wdt:P6452 ?cbfc. } OPTIONAL { ?item wdt:P1657 ?mpaa. } OPTIONAL { ?item wdt:P2629 ?bbfc. } OPTIONAL { ?item wdt:P1981 ?fsk. } SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } LIMIT 3`;
+    const sparql = `SELECT ?cbfcLabel ?mpaaLabel ?bbfcLabel ?fskLabel ?ifcoLabel ?kijkLabel ?kaviLabel WHERE { ?item wdt:P345 "${imdbId}". OPTIONAL { ?item wdt:P6452 ?cbfc. } OPTIONAL { ?item wdt:P1657 ?mpaa. } OPTIONAL { ?item wdt:P2629 ?bbfc. } OPTIONAL { ?item wdt:P1981 ?fsk. } OPTIONAL { ?item wdt:P7573 ?ifco. } OPTIONAL { ?item wdt:P2684 ?kijk. } OPTIONAL { ?item wdt:P5152 ?kavi. } SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } LIMIT 3`;
     try {
-      const data = await fetchJSON(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(sparql)}`, signal, 3200, { headers: { Accept: "application/sparql-results+json" } });
+      const data = await fetchJSON(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(sparql)}`, signal, timeoutMs, { headers: { Accept: "application/sparql-results+json" } });
       const cands = [];
       for (const r of (data?.results?.bindings || [])) {
         if (r.cbfcLabel?.value) cands.push({ val: r.cbfcLabel.value, src: "CBFC (IN)" });
         if (r.mpaaLabel?.value) cands.push({ val: r.mpaaLabel.value, src: "MPA (US)" });
         if (r.bbfcLabel?.value) cands.push({ val: r.bbfcLabel.value, src: "BBFC (UK)" });
         if (r.fskLabel?.value) cands.push({ val: r.fskLabel.value, src: "FSK (DE)" });
+        if (r.ifcoLabel?.value) cands.push({ val: r.ifcoLabel.value, src: "IFCO (IE)" });
+        if (r.kijkLabel?.value) cands.push({ val: r.kijkLabel.value, src: "Kijkwijzer" });
+        if (r.kaviLabel?.value) cands.push({ val: r.kaviLabel.value, src: "KAVI" });
       }
       const age = pickFirstValidAge(cands, "Wikidata");
       if (age) enrichCache.set(key, { age });
@@ -1405,7 +1705,11 @@
     if (data.title && !item.title) item.title = data.title;
     if (data.rating && (!item.rating || (data.ratingSource === "IMDb" && item.ratingSource !== "IMDb"))) { item.rating = data.rating; item.ratingSource = data.ratingSource || "IMDb"; }
     if (data.ratingVotes && (!item.ratingVotes || data.ratingVotes > item.ratingVotes)) item.ratingVotes = data.ratingVotes;
-    if (data.age && !item.age) item.age = data.age;
+    if (data.age) {
+      const incPrio = Number(data.age.prio || 0);
+      const curPrio = Number(item.age?.prio || -1);
+      if (!item.age || incPrio > curPrio) item.age = data.age;
+    }
     if (data.year && !item.year) item.year = data.year;
     if (data.endYear && !item.endYear) item.endYear = data.endYear;
     if (data.releaseInfo && !item.releaseInfo) item.releaseInfo = data.releaseInfo;
@@ -1601,16 +1905,36 @@
       return ids;
     } catch { return []; }
   }
-  async function fetchWorkerCerts(imdbId, signal) {
-    if (!imdbId || !/^tt\d{6,10}$/i.test(imdbId) || !navigator.onLine) return null;
-    const k = `w_cert_${imdbId}`;
+  async function fetchWorkerCerts(itemOrId, signal, timeoutMs = 4500) {
+    if (!navigator.onLine) return null;
+    const isObj = itemOrId && typeof itemOrId === "object";
+    const imdbId = isObj ? String(itemOrId.imdbId || "").trim() : String(itemOrId || "").trim();
+    const validId = /^tt\d{6,10}$/i.test(imdbId) ? imdbId.toLowerCase() : "";
+    const titleQ = isObj ? String(itemOrId.title || "").trim() : "";
+    const yearQ = isObj && itemOrId.year ? String(itemOrId.year).trim() : "";
+    const typeQ = isObj && itemOrId.type ? String(itemOrId.type).trim() : "";
+    if (!validId && titleQ.length < 2) return null;
+    const k = `w_cert_${validId || normStr(titleQ)}_${yearQ}_${typeQ}`;
     if (enrichCache.has(k)) return enrichCache.get(k);
     try {
-      const data = await fetchJSON(`${getWorkerBase()}?action=cert_lookup&id=${encodeURIComponent(imdbId)}`, signal, 4200);
+      const qs = new URLSearchParams({ action: "cert_lookup" });
+      if (validId) qs.set("id", validId);
+      if (titleQ) qs.set("q", titleQ);
+      if (yearQ) qs.set("y", yearQ);
+      if (typeQ) qs.set("t", typeQ);
+      const data = await fetchJSON(`${getWorkerBase()}?${qs.toString()}`, signal, timeoutMs);
+      if (isObj && data?.checked) itemOrId._workerCertChecked = true;
       const certs = Array.isArray(data?.certs) ? data.certs : [];
-      const age = pickFirstValidAge(certs.map(c => c?.rating).filter(Boolean));
+      const baseSrc = data?.source || "Cert";
+      const age = pickFirstValidAge(
+        certs.filter(c => c?.rating).map(c => ({
+          val: c.rating,
+          src: c.country ? `${baseSrc} ${c.country}` : baseSrc
+        })),
+        baseSrc
+      );
       if (age) {
-        const res = { age, sources: ["Cert"] };
+        const res = { age, sources: [baseSrc || "Cert"] };
         enrichCache.set(k, res);
         return res;
       }
@@ -1632,9 +1956,10 @@
     }
     const jobs = [];
     if (item.imdbId) {
+      // IMDb prioritized first; fallback sources run alongside so failure auto-switches instantly
+      jobs.push(fetchIMDbDetails(item.imdbId, signal, true).then(d => applyEnrichmentToItem(item, d)));
       jobs.push(fetchCinemetaMeta(item.imdbId, item.type, signal).then(d => applyEnrichmentToItem(item, d)));
       jobs.push(fetchTMDBAddonMeta(item.imdbId, item.type, signal).then(d => applyEnrichmentToItem(item, d)));
-      jobs.push(fetchIMDbDetails(item.imdbId, signal, true).then(d => applyEnrichmentToItem(item, d)));
       jobs.push(fetchWikidataCerts(item.imdbId, signal).then(d => applyEnrichmentToItem(item, d)));
     }
     if (item.tvmazeId) jobs.push(fetchTVMazeFull(item.tvmazeId, signal).then(d => applyEnrichmentToItem(item, d)));
@@ -1647,9 +1972,9 @@
     if ((!item.age || !item.poster) && item.type !== "episode") jobs.push(fetchItunesMetadataForItem(item, signal).then(d => applyEnrichmentToItem(item, d)));
     if (omdbApiKey && item.imdbId) jobs.push(fetchOMDbById(item.imdbId, signal, true).then(d => { if (d) applyEnrichmentToItem(item, d); }));
     await withCap(Promise.allSettled(jobs), 4200);
-    if (!item.age && item.imdbId) {
-      const wc = await withCap(fetchWorkerCerts(item.imdbId, signal), 4000);
-      if (wc?.age) item.age = wc.age;
+    if (!item.age && (item.imdbId || item.title) && !signal?.aborted) {
+      const wc = await withCap(fetchWorkerCerts(item, signal, 4400), 4600);
+      if (wc) applyEnrichmentToItem(item, wc);
     }
 
     if (!item.castDetailed?.length && item.cast?.length) item.castDetailed = item.cast.slice(0, 14).map(name => ({ name, role: "", photo: null }));
@@ -2127,6 +2452,14 @@
       showToast("Request karne ke liye pehle login karein.");
       return false;
     }
+    const requesterKey = admin ? "admin" : requester.normalize("NFKC").replace(/\s+/g, "").toLowerCase();
+    if (!admin) {
+      const qSnap = getClientQuotaSnapshot(requesterKey);
+      if (qSnap.blockedBy) {
+        showToast(formatQuotaBlockedMsg(qSnap), 5200);
+        return false;
+      }
+    }
 
     const now = Date.now();
     const payload = {
@@ -2163,24 +2496,37 @@
     if (res.ok && res.data?.request) {
       const savedRec = res.data.request;
       savedRequests = [savedRec, ...savedRequests.filter(r => r.id !== savedRec.id && !(r.uid === savedRec.uid && r.requesterKey === savedRec.requesterKey))];
+      if (res.data.quota) syncQuotaFromServer(res.data.quota, requesterKey);
       persistLocalRequests();
       refreshSearchToggleButtons();
       if (state.mode === "requests") renderRequestsContent();
-      showToast(res.data.duplicate ? `"${item.title}" already requested.` : `"${item.title}" Admin ko bhej diya gaya!`);
+      const toastMsg = formatQuotaSuccessMsg(item.title, res.data.quota, Boolean(res.data.duplicate));
+      showToast(toastMsg, res.data.quota && !res.data.duplicate ? 5200 : 3200);
       return true;
     }
 
-    if (res.status === 429 || res.status === 400 || res.status === 401 || res.status === 507) {
-      showToast(res.error || "Request submit nahi hui.");
+    if (res.data?.quota) syncQuotaFromServer(res.data.quota, requesterKey);
+    if (res.status === 429 || res.status === 400 || res.status === 401 || res.status === 403 || res.status === 507 || res.authError) {
+      if (state.mode === "requests") renderRequestsContent();
+      showToast(res.error || "Request submit nahi hui.", res.status === 429 ? 5400 : 3400);
       return false;
     }
 
-    // Offline / local origin fallback (keeps user UX smooth, retries when online on hosted site)
+    // Offline / network unreachable fallback ONLY (respects local device/user quota!)
+    if (!admin) {
+      const qOffline = getClientQuotaSnapshot(requesterKey);
+      if (qOffline.blockedBy) {
+        showToast(formatQuotaBlockedMsg(qOffline), 5200);
+        return false;
+      }
+      recordOfflineQuotaHit(requesterKey);
+    }
+    const afterOffQ = !admin ? getClientQuotaSnapshot(requesterKey) : null;
     const fallbackRec = {
       ...payload,
       id: "loc_" + now + "_" + Math.random().toString(36).slice(2, 8),
       requester,
-      requesterKey: requester.normalize("NFKC").replace(/\s+/g, "").toLowerCase(),
+      requesterKey,
       status: "pending",
       adminMessage: "",
       reviewedAt: null,
@@ -2191,7 +2537,10 @@
     savedRequests.unshift(fallbackRec);
     persistLocalRequests();
     refreshSearchToggleButtons();
-    showToast(`Local save hua — online/hosted site par Admin ko sync hoga.`);
+    if (state.mode === "requests") renderRequestsContent();
+    showToast(afterOffQ
+      ? `Offline save hua (online par sync hoga) · Device: ${afterOffQ.deviceRemaining}/${afterOffQ.deviceLimit} · Account: ${afterOffQ.userRemaining}/${afterOffQ.userLimit} bache.`
+      : `Local save hua — online par Admin ko sync hoga.`, 4600);
     return true;
   }
 
@@ -2208,7 +2557,12 @@
       if (up.ok && up.data?.request) {
         p._pendingSync = false;
         p.id = up.data.request.id;
-      } else if (up.offline || up.status === 403 || up.authError) {
+        if (up.data.quota) syncQuotaFromServer(up.data.quota, p.requesterKey);
+      } else if (up.status === 429 || up.status === 400) {
+        if (up.data?.quota) syncQuotaFromServer(up.data.quota, p.requesterKey);
+        savedRequests = savedRequests.filter(x => x.id !== p.id);
+        if (up.status === 429) break;
+      } else if (up.offline || up.networkErr || up.status === 403 || up.authError) {
         break;
       }
     }
@@ -2218,6 +2572,7 @@
     if (res.ok && Array.isArray(res.data?.requests)) {
       const localPending = savedRequests.filter(r => r._pendingSync && !res.data.requests.some(sr => sr.uid === r.uid && sr.requesterKey === r.requesterKey));
       savedRequests = [...localPending, ...res.data.requests];
+      if (res.data.quota) syncQuotaFromServer(res.data.quota);
       if (Array.isArray(res.data.notifications)) {
         const prevUnreadIds = new Set(movieNotifs.filter(n => !n.read).map(n => n.id));
         movieNotifs = pruneExpired(res.data.notifications);
@@ -2643,6 +2998,13 @@
         </div>
       </div>` : "";
 
+    const qSnap = !admin ? getClientQuotaSnapshot(myKey) : null;
+    const quotaHtml = qSnap ? (
+      qSnap.blockedBy
+        ? `<div class="mr-quota-banner is-full"><span>🔒 ${qSnap.blockedBy === "device" ? `Device limit (3/3) full · Next in ${esc(formatHoursMinutesLeft(qSnap.retryAfterMs))}` : `24h account limit (5/5) full · Next in ${esc(formatHoursMinutesLeft(qSnap.retryAfterMs))}`}</span><b>${qSnap.userRemaining}/${qSnap.userLimit} Acc · ${qSnap.deviceRemaining}/${qSnap.deviceLimit} Dev</b></div>`
+        : `<div class="mr-quota-banner"><span>24h Quota: <b>${qSnap.userRemaining}/${qSnap.userLimit}</b> Account bache · <b>${qSnap.deviceRemaining}/${qSnap.deviceLimit}</b> Device bache</span></div>`
+    ) : "";
+
     panel.innerHTML = `
       <div class="mr-sync-bar" style="margin-top:6px;">
         <span class="mr-sync-left"><span class="mr-sync-dot ${dotCls}"></span><span>${esc(syncText)}</span></span>
@@ -2651,6 +3013,7 @@
           ${admin && baseList.length ? `<button type="button" class="mr-link-btn danger" data-mr-del-all>Delete All</button>` : ""}
         </span>
       </div>
+      ${quotaHtml}
       ${notifHtml}
       <div class="mr-kpi-grid">
         <button type="button" class="mr-kpi-card${state.activeReqFilter === "all" ? " active" : ""}" data-mr-req-filter="all"><b>${counts.total}</b><span>All</span></button>
@@ -3003,8 +3366,178 @@
     tryNext();
   }
 
+  let ageRetryTimer = 0;
+  const clearAgeRetryTimer = () => { if (ageRetryTimer) { clearTimeout(ageRetryTimer); ageRetryTimer = 0; } };
+
+  function buildAgeCellInnerHTML(cleanAge, retrying = false) {
+    if (cleanAge) {
+      return `<span class="mr-score-k">Age</span><span class="mr-score-v">${esc(cleanAge.short)}</span><span class="mr-score-sub">${esc(cleanAge.meaning || cleanAge.guide)}</span>`;
+    }
+    if (retrying) {
+      return `<span class="mr-score-k">Age</span><span class="mr-score-v mr-age-checking"><span class="mr-spin" style="width:10px;height:10px;flex-basis:10px;"></span>Checking...</span><span class="mr-score-sub">Cert verify ho raha hai</span>`;
+    }
+    return `<span class="mr-score-k">Age</span><span class="mr-score-v">Not Listed</span><span class="mr-score-sub">Certificate abhi available nahi hai</span>`;
+  }
+
+  function startAgeCountdown(item, body) {
+    clearAgeCountdownTimer();
+    if (!item || !body) return;
+    const saved = Boolean(getUserReqForUid(item.uid));
+    const gate = saved ? { state: "allowed", minAge: 0, text: "" } : getAgeGateInfo(item);
+    if (saved || gate.state === "allowed") return;
+    ageCountdownTimer = window.setInterval(() => {
+      const cdEl = body.querySelector("[data-mr-age-cd]");
+      if (!cdEl || !state.activeDetailItem || state.activeDetailItem.uid !== item.uid) { clearAgeCountdownTimer(); return; }
+      const fresh = getAgeGateInfo(item);
+      if (fresh.state === "allowed" || (fresh.state === "force" && gate.state !== "force")) {
+        clearAgeCountdownTimer();
+        patchDetailAgeUI(state.activeDetailItem, body, Boolean(state.activeDetailItem._ageRetrying));
+        return;
+      }
+      cdEl.textContent = fresh.text;
+    }, 1000);
+  }
+
+  function patchDetailAgeUI(item, body, retrying = false) {
+    if (!body || !item || !state.activeDetailItem || state.activeDetailItem.uid !== item.uid) return;
+    const cleanAge = sanitizeAgeDisplay(item.age);
+    if (cleanAge) item.age = cleanAge;
+    item._ageRetrying = Boolean(!cleanAge && retrying);
+
+    const ageCell = body.querySelector("[data-mr-age-cell]");
+    if (ageCell) ageCell.innerHTML = buildAgeCellInnerHTML(cleanAge, item._ageRetrying);
+
+    const heroSlot = body.querySelector("[data-mr-hero-age-slot]");
+    if (heroSlot) heroSlot.innerHTML = cleanAge ? `<span class="mr-age-chip ${cleanAge.tier}">${esc(cleanAge.short)}</span>` : "";
+
+    const bannerSlot = body.querySelector("[data-mr-age-banner-slot]");
+    if (bannerSlot) bannerSlot.innerHTML = cleanAge ? `<div class="mr-age-banner ${cleanAge.tier}"><span class="mr-age-big">${esc(cleanAge.short)}</span><span>${esc(cleanAge.guide || cleanAge.meaning)}</span></div>` : "";
+
+    const existingReq = getUserReqForUid(item.uid);
+    const saved = Boolean(existingReq);
+    const gate = saved ? { state: "allowed", minAge: 0, text: "" } : getAgeGateInfo(item);
+    const gateSlot = body.querySelector("[data-mr-age-gate-slot]");
+    if (gateSlot) {
+      if (!saved && gate.state !== "allowed") {
+        gateSlot.style.cssText = "position:relative;z-index:3;margin-top:9px;";
+        gateSlot.innerHTML = `<div class="mr-age-gate-box${gate.state === "force" ? " is-close" : ""}"><div class="mr-age-gate-title">${gate.state === "force" ? `Almost Eligible (${gate.minAge}+) · Force Request Available` : `Age Restricted (${gate.minAge}+)`}</div><div class="mr-age-gate-cd" data-mr-age-cd>${esc(gate.text)}</div></div>`;
+      } else {
+        gateSlot.style.cssText = "display:none;";
+        gateSlot.innerHTML = "";
+      }
+    }
+
+    const reqBtn = body.querySelector("[data-mr-det-req]");
+    if (reqBtn) {
+      const reqBtnCls = saved ? "disapprove" : (gate.state === "locked" ? "locked" : (gate.state === "force" ? "force" : "primary"));
+      const reqBtnText = saved ? "Remove Request" : (gate.state === "locked" ? `🔒 Locked (${gate.minAge}+)` : (gate.state === "force" ? "⚡ Force Request Now" : "+ Request Now"));
+      reqBtn.className = `mr-btn mr-cta-req ${reqBtnCls}`;
+      reqBtn.textContent = reqBtnText;
+    }
+
+    body.querySelectorAll("[data-mr-ep-req]").forEach(rb => {
+      if (rb.classList.contains("saved")) return;
+      rb.classList.remove("locked", "force");
+      if (gate.state === "locked") { rb.classList.add("locked"); rb.textContent = "🔒"; }
+      else if (gate.state === "force") { rb.classList.add("force"); rb.textContent = "Force"; }
+      else rb.textContent = "+ Req";
+    });
+    startAgeCountdown(item, body);
+  }
+
+  function syncResolvedAgeToLists(item, age) {
+    if (!item || !age) return;
+    const orig = state.currentResults.find(x => x.uid === item.uid);
+    if (orig) {
+      orig.age = age;
+      revealCardBodyInPlace(orig);
+    }
+    for (const arr of [trendingFeed.india, trendingFeed.world]) {
+      const hit = Array.isArray(arr) ? arr.find(x => x.uid === item.uid) : null;
+      if (hit) hit.age = age;
+    }
+    for (const cached of searchCache.values()) {
+      const hit = Array.isArray(cached?.ranked) ? cached.ranked.find(x => x.uid === item.uid) : null;
+      if (hit) hit.age = age;
+    }
+  }
+
+  function scheduleBackgroundAgeRetry(item, body, signal) {
+    clearAgeRetryTimer();
+    if (!item || !body || !signal || signal.aborted || !navigator.onLine) {
+      patchDetailAgeUI(item, body, false);
+      return;
+    }
+    const targetUid = item.uid;
+    const stillActive = () => !signal.aborted && state.activeDetailItem && state.activeDetailItem.uid === targetUid && body.isConnected;
+    const handleResolved = (incoming) => {
+      if (!stillActive() || !incoming?.age) return;
+      const beforePrio = Number(item.age?.prio || -1);
+      applyEnrichmentToItem(item, incoming);
+      const afterAge = sanitizeAgeDisplay(item.age);
+      if (afterAge && Number(afterAge.prio || 0) >= beforePrio) {
+        item.age = afterAge;
+        item._ageRetrying = false;
+        syncResolvedAgeToLists(item, afterAge);
+        patchDetailAgeUI(item, body, false);
+      }
+    };
+
+    const runRound = async (round) => {
+      if (!stillActive()) return;
+      if (!item.imdbId && item.type !== "episode") {
+        const bareTitle = String(item.title || "").replace(/\s*[:\-–—]\s+.*$/, "").trim();
+        const tryQ = (round === 2 && bareTitle.length >= 2) ? bareTitle : item.title;
+        const [imH, cmH] = await withCap(Promise.allSettled([
+          fetchIMDb(item.year ? `${tryQ} ${item.year}` : tryQ, signal, true),
+          fetchCinemetaSearch(tryQ, (item.type === "series" || item.type === "anime") ? "series" : "movie", signal)
+        ]), 3600) || [];
+        if (!stillActive()) return;
+        const hits = [...(imH?.value || []), ...(cmH?.value || [])];
+        const match = hits.find(h => h.imdbId && stringSimilarity(normStr(tryQ), normStr(h.title)) >= 0.72);
+        if (match) handleResolved(match);
+      }
+
+      const probes = [];
+      if (item.imdbId) {
+        // Always re-try IMDb first on background retry, while backup sources switch automatically
+        probes.push(fetchIMDbDetails(item.imdbId, signal, true).then(handleResolved));
+        probes.push(fetchTMDBAddonMeta(item.imdbId, item.type, signal, 6400).then(handleResolved));
+        probes.push(fetchWikidataCerts(item.imdbId, signal, 5800).then(handleResolved));
+        if (omdbApiKey && round === 1) probes.push(fetchOMDbById(item.imdbId, signal, true).then(handleResolved));
+      } else if (omdbApiKey && item.title) {
+        probes.push(fetchOMDb(item.title, { year: item.year }, signal).then(arr => {
+          const hit = (arr || []).find(x => x?.age);
+          if (hit) handleResolved(hit);
+        }));
+      }
+      if (!item._workerCertChecked && (item.imdbId || item.title)) {
+        probes.push(fetchWorkerCerts(item, signal, 5800).then(handleResolved));
+      }
+      if (probes.length) await withCap(Promise.allSettled(probes), 6800);
+    };
+
+    ageRetryTimer = window.setTimeout(async () => {
+      if (!stillActive() || sanitizeAgeDisplay(item.age)) return;
+      await runRound(1);
+      if (!stillActive() || sanitizeAgeDisplay(item.age)) {
+        if (stillActive()) patchDetailAgeUI(item, body, false);
+        return;
+      }
+      ageRetryTimer = window.setTimeout(async () => {
+        if (!stillActive() || sanitizeAgeDisplay(item.age)) return;
+        await runRound(2);
+        if (stillActive()) {
+          item._ageRetrying = false;
+          patchDetailAgeUI(item, body, false);
+        }
+      }, 3600);
+    }, 650);
+  }
+
   function closeDetailSheet() {
     clearAgeCountdownTimer();
+    clearAgeRetryTimer();
     clearHeroSlideTimer();
     if (state.detailController) { state.detailController.abort(); state.detailController = null; }
     if (state.seasonController) { state.seasonController.abort(); state.seasonController = null; }
@@ -3021,6 +3554,7 @@
 
   async function openDetailSheet(item, forceFresh = false) {
     clearAgeCountdownTimer();
+    clearAgeRetryTimer();
     if (state.enrichController) { state.enrichController.abort(); state.enrichController = null; }
     if (state.detailController) state.detailController.abort();
     if (state.seasonController) state.seasonController.abort();
@@ -3054,7 +3588,10 @@
       const orig = state.currentResults.find(x => x.uid === targetUid);
       if (orig) { Object.assign(orig, state.activeDetailItem); revealCardBodyInPlace(orig); }
     }
+    const needBgAgeRetry = !sanitizeAgeDisplay(state.activeDetailItem.age) && navigator.onLine;
+    state.activeDetailItem._ageRetrying = needBgAgeRetry;
     renderDetailContent(state.activeDetailItem);
+    if (needBgAgeRetry) scheduleBackgroundAgeRetry(state.activeDetailItem, body, signal);
   }
 
   function renderEpisodeCardsHTML(item, seasonMap) {
@@ -3152,12 +3689,9 @@
       ? `<span style="color:#f5c518;">★</span><span>${Number(item.rating).toFixed(1)}</span><small style="font-size:10px;color:var(--mr-muted);font-weight:700;">/10</small>`
       : `<span style="color:var(--mr-text-2);font-size:12.5px;">Unrated</span>`;
     const ratingSub = item.ratingVotes ? formatVotes(item.ratingVotes) : (item.rating ? (isImdbRating ? "Official Score" : `${item.ratingSource} Score`) : "No score yet");
-    const ageText = cleanAge ? cleanAge.short : "Not Listed";
-    const ageSub = cleanAge ? (cleanAge.meaning || cleanAge.guide) : "Certificate abhi available nahi hai";
     const seasonStatTitle = isSeriesLike ? "Seasons & Episodes" : "Duration / Format";
     const seasonStatVal = isSeriesLike ? (item.seasonsCount || item.episodesCount ? `${item.seasonsCount ? `${item.seasonsCount}S` : ""}${item.seasonsCount && item.episodesCount ? " · " : ""}${item.episodesCount ? `${item.episodesCount} Eps` : ""}` : "Series Info") : (item.runtime || "Feature Film");
     const seasonStatSub = isSeriesLike ? (item.network ? `On ${item.network}` : (st?.label || "Total count")) : (item.genres?.[0] || "Movie");
-    const retryBtn = (!item.rating || !cleanAge) ? `<button type="button" class="mr-retry-mini" data-mr-retry-meta="1">Retry</button>` : "";
     const ytTrailerId = item.trailerYtId || extractYouTubeId(item.trailerUrl);
     const imdbEmbedUrl = /imdb\.com\/video\//i.test(String(item.trailerUrl || "")) && /\/embed/i.test(String(item.trailerUrl || "")) ? item.trailerUrl : "";
     const existingTrailerSlot = body.querySelector("[data-mr-trailer-slot]");
@@ -3226,14 +3760,14 @@
             ${item.parentShow ? `<div class="mr-hero-parent">${esc(item.parentShow)}</div>` : ""}
             <div class="mr-hero-rating-row">${renderImdbBadgeInline(item.rating, item.ratingSource, item.ratingVotes, true)}</div>
             <div class="mr-hero-meta-pills">
-              ${cleanAge ? `<span class="mr-age-chip ${cleanAge.tier}">${esc(cleanAge.short)}</span>` : ""}
+              <span data-mr-hero-age-slot>${cleanAge ? `<span class="mr-age-chip ${cleanAge.tier}">${esc(cleanAge.short)}</span>` : ""}</span>
               ${item._isTrending ? `<span class="mr-badge b-trending">🔥 Trending</span>` : ""}
               ${item.imdbId ? `<span class="mr-badge b-imdb">${esc(item.imdbId)}</span>` : ""}
             </div>
           </div>
         </div>
         ${item.genres?.length ? `<div class="mr-genre-row">${item.genres.slice(0, 4).map(g => `<span class="mr-genre-pill">${esc(g)}</span>`).join("")}</div>` : ""}
-        ${ageGateBanner ? `<div style="position:relative;z-index:3;margin-top:9px;">${ageGateBanner}</div>` : ""}
+        <div data-mr-age-gate-slot style="${ageGateBanner ? "position:relative;z-index:3;margin-top:9px;" : "display:none;"}">${ageGateBanner}</div>
         <div class="mr-cta-row">
           <button type="button" class="mr-trailer-btn${state.activeDetailState.trailerOpen ? " is-open" : ""}" data-mr-trailer-btn aria-expanded="${state.activeDetailState.trailerOpen ? "true" : "false"}">${state.activeDetailState.trailerOpen ? "■ Hide Trailer" : "▶ Watch Trailer"}</button>
           <button type="button" class="mr-btn mr-cta-req ${reqBtnCls}" data-mr-det-req>${reqBtnText}</button>
@@ -3249,11 +3783,7 @@
             <span class="mr-score-v">${ratingValHtml}</span>
             <span class="mr-score-sub">${esc(ratingSub)}</span>
           </div>
-          <div class="mr-score-cell">
-            <span class="mr-score-k">Age${!cleanAge ? ` ${retryBtn}` : ""}</span>
-            <span class="mr-score-v">${esc(ageText)}</span>
-            <span class="mr-score-sub">${esc(ageSub)}</span>
-          </div>
+          <div class="mr-score-cell" data-mr-age-cell>${buildAgeCellInnerHTML(cleanAge, Boolean(!cleanAge && item._ageRetrying))}</div>
           <div class="mr-score-cell">
             <span class="mr-score-k">Release</span>
             <span class="mr-score-v">${esc(yearStr)}</span>
@@ -3265,7 +3795,7 @@
             <span class="mr-score-sub">${esc(seasonStatSub)}</span>
           </div>
         </div>
-        ${cleanAge ? `<div class="mr-age-banner ${cleanAge.tier}"><span class="mr-age-big">${esc(cleanAge.short)}</span><span>${esc(cleanAge.guide || cleanAge.meaning)}</span></div>` : ""}
+        <div data-mr-age-banner-slot>${cleanAge ? `<div class="mr-age-banner ${cleanAge.tier}"><span class="mr-age-big">${esc(cleanAge.short)}</span><span>${esc(cleanAge.guide || cleanAge.meaning)}</span></div>` : ""}</div>
         ${existingReq && existingReq.adminMessage ? `<div class="mr-admin-msg-box ${existingReq.status || "pending"}" style="margin-bottom:10px;"><b>Admin message (${esc((existingReq.status || "pending").toUpperCase())})</b>${esc(existingReq.adminMessage)}</div>` : ""}
         ${item.awards ? `<div class="mr-award-ribbon"><span>🏆</span><span>${esc(item.awards)}</span></div>` : ""}
         ${item.plot ? `<div class="mr-ed-section"><div class="mr-ed-head"><span class="mr-ed-title">Storyline</span></div><div class="mr-info-text">${esc(plotText)}</div>${longPlot ? `<button type="button" class="mr-link-btn" style="padding-left:0;margin-top:4px;" data-mr-plot-toggle>${state.activeDetailState.plotExpanded ? "Show less" : "Read more"}</button>` : ""}</div>` : ""}
@@ -3306,16 +3836,7 @@
       }
     }
 
-    if (!saved && gate.state !== "allowed") {
-      ageCountdownTimer = window.setInterval(() => {
-        const cdEl = body.querySelector("[data-mr-age-cd]");
-        if (!cdEl || !state.activeDetailItem || state.activeDetailItem.uid !== item.uid) { clearAgeCountdownTimer(); return; }
-        const fresh = getAgeGateInfo(item);
-        if (fresh.state === "allowed") { clearAgeCountdownTimer(); renderDetailContent(state.activeDetailItem); return; }
-        cdEl.textContent = fresh.text;
-        if (fresh.state === "force" && gate.state !== "force") { clearAgeCountdownTimer(); renderDetailContent(state.activeDetailItem); }
-      }, 1000);
-    }
+    startAgeCountdown(item, body);
 
     const trSlot = body.querySelector("[data-mr-trailer-slot]");
     const trBtn = body.querySelector("[data-mr-trailer-btn]");
@@ -3389,14 +3910,18 @@
     };
 
     body.querySelector("[data-mr-det-req]").onclick = async (e) => {
-      if (!existingReq && gate.state === "locked") {
-        showToast(getAgeGateInfo(item).text);
+      const curExisting = getUserReqForUid(item.uid);
+      const curGate = curExisting ? { state: "allowed", text: "" } : getAgeGateInfo(item);
+      if (!curExisting && curGate.state === "locked") {
+        showToast(curGate.text || getAgeGateInfo(item).text);
         return;
       }
-      e.currentTarget.disabled = true;
-      if (existingReq) await deleteMovieRequest(existingReq);
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      if (curExisting) await deleteMovieRequest(curExisting);
       else await submitMovieRequest(item, "");
-      renderDetailContent(state.activeDetailItem);
+      btn.disabled = false;
+      patchDetailAgeUI(state.activeDetailItem, body, Boolean(state.activeDetailItem?._ageRetrying));
     };
     body.querySelector("[data-mr-det-share]").onclick = () => {
       const txt = formatSummaryForCopy(item);
@@ -3405,16 +3930,6 @@
     };
     const cp = body.querySelector("[data-mr-det-copy]"); if (cp) cp.onclick = () => copyText(item.imdbId, `Copied ${item.imdbId}`);
     const pt = body.querySelector("[data-mr-plot-toggle]"); if (pt) pt.onclick = () => { state.activeDetailState.plotExpanded = !state.activeDetailState.plotExpanded; renderDetailContent(state.activeDetailItem); };
-    body.querySelectorAll("[data-mr-retry-meta]").forEach(btn => btn.onclick = () => {
-      if (item.imdbId) {
-        ["imdb_detail_", "cinemeta_meta_movie_", "cinemeta_meta_series_", "tmdb_pub_movie_", "tmdb_pub_series_", "omdb_i_", "wd_cert_", "w_cert_"].forEach(p => enrichCache.delete(p + item.imdbId));
-        enrichCache.delete(`omdb_i_${item.imdbId}_full`);
-      }
-      if (item.tvmazeId) enrichCache.delete(`tvmaze_full_${item.tvmazeId}`);
-      enrichCache.delete(`itunes_meta_${normStr(item.title)}_${item.year || ""}_${item.type}`);
-      wikiInfoboxCache.delete(`wiki_box_${normStr(item.title)}_${item.year || ""}_${item.type}`);
-      openDetailSheet(item, true);
-    });
 
     if (seasonMap) {
       body.querySelectorAll("[data-mr-season]").forEach(btn => btn.onclick = async () => {
