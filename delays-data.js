@@ -18,15 +18,6 @@
  */
 
 const delayData = [
-     {
-        date: '23 December 2026',
-        day: 'Wednesday',
-        subject: 'Maths',
-        targetChapter: 'Ch 4: Another Peek Beyond the Point',
-        days: 1,
-        classHeld: 'sst',
-        reason: '<mark>Same Reason As 23 December 2026, Tuesday</mark>.👈Please read the reason here.'
-    },
     {
         date: '22 December 2026',
         day: 'Tuesday',

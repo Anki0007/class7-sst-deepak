@@ -39,9 +39,9 @@ function sanitizeMovieRequestPayload(raw, requester, isAdminUser) {
   const ageObj = raw.age && typeof raw.age === "object" && cleanMovieReqText(raw.age.short, 32)
     ? {
         short: cleanMovieReqText(raw.age.short, 32),
-        raw: cleanMovieReqText(raw.age.raw, 64),
+        minAge: intOrNull(raw.age.minAge, 0, 21),
         tier: ["adult", "teen", "all"].includes(raw.age.tier) ? raw.age.tier : "teen",
-        source: cleanMovieReqText(raw.age.source, 32),
+        meaning: cleanMovieReqText(raw.age.meaning, 120),
         guide: cleanMovieReqText(raw.age.guide, 160)
       }
     : null;
@@ -588,6 +588,106 @@ export default {
           body: JSON.stringify({ admin, student, mode: body.mode === "read" ? "read" : "clear", id: cleanMovieReqText(body.id, 64).replace(/[^A-Za-z0-9_-]/g, "") })
         });
         return json(await res.json(), res.status, cors);
+      }
+
+      if (action === "trailer_search") {
+        if (method !== "GET") return json({ error: "Use GET" }, 405, cors);
+        const q = cleanMovieReqText(url.searchParams.get("q") || "", 120);
+        if (!q || q.length < 2) return json({ error: "Query required" }, 400, cors);
+        const ytUrl = "https://www.youtube.com/results?hl=en&search_query=" + encodeURIComponent(q);
+        const up = await fetch(ytUrl, {
+          headers: {
+            "User-Agent": "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36",
+            "Accept-Language": "en-US,en;q=0.9"
+          },
+          cf: { cacheTtl: 86400, cacheEverything: true }
+        });
+        if (!up.ok) return json({ success: false, ytIds: [] }, 200, cors);
+        const html = await up.text();
+        const found = [];
+        const seen = new Set();
+        const scored = [];
+        for (const m of html.matchAll(/"videoRenderer":\{"videoId":"([A-Za-z0-9_-]{11})"([\s\S]{0,520})/g)) {
+          const id = m[1];
+          if (seen.has(id)) continue;
+          seen.add(id);
+          const chunk = m[2] || "";
+          const tMatch = chunk.match(/"title":\{"runs":\[\{"text":"([^"]{1,140})"/);
+          const vTitle = tMatch ? tMatch[1] : "";
+          if (/#shorts/i.test(vTitle)) continue;
+          let score = 0;
+          if (/official\s+(?:trailer|teaser)/i.test(vTitle)) score += 6;
+          else if (/trailer/i.test(vTitle)) score += 4;
+          else if (/teaser/i.test(vTitle)) score += 2;
+          if (/hindi|india/i.test(vTitle)) score += 1;
+          if (/reaction|review|explained|ending|breakdown|interview/i.test(vTitle)) score -= 5;
+          scored.push({ id, title: vTitle, score });
+          if (scored.length >= 12) break;
+        }
+        scored.sort((a, b) => b.score - a.score);
+        for (const item of scored) {
+          if (item.score >= -1 && found.length < 5) found.push(item.id);
+        }
+        if (!found.length) {
+          for (const m of html.matchAll(/"videoId":"([A-Za-z0-9_-]{11})"/g)) {
+            if (!found.includes(m[1])) found.push(m[1]);
+            if (found.length >= 4) break;
+          }
+        }
+        return new Response(JSON.stringify({ success: true, ytIds: found }), {
+          status: 200,
+          headers: { ...JSON_HEADERS, ...cors, "Cache-Control": "public, max-age=86400" }
+        });
+      }
+
+      if (action === "cert_lookup") {
+        if (method !== "GET") return json({ error: "Use GET" }, 405, cors);
+        const imdbId = cleanMovieReqText(url.searchParams.get("id") || "", 20).toLowerCase();
+        if (!/^tt\d{6,10}$/.test(imdbId)) return json({ error: "Valid IMDb ID required" }, 400, cors);
+        const hdrs = {
+          "User-Agent": "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36",
+          "Accept-Language": "en-US,en;q=0.9"
+        };
+        const certs = [];
+        const seenCert = new Set();
+        const addCert = (country, rating) => {
+          const r = String(rating || "").replace(/&amp;/g, "&").replace(/&#x2F;/gi, "/").replace(/\s+/g, " ").trim().slice(0, 32);
+          if (!r || /^(not rated|unrated|nr|none|tbd|tba)$/i.test(r)) return;
+          const k = `${country}:${r}`.toLowerCase();
+          if (seenCert.has(k)) return;
+          seenCert.add(k);
+          certs.push({ country: country || "", rating: r });
+        };
+        const scrapeHtml = (html) => {
+          const ldMatch = html.match(/"contentRating"\s*:\s*"([^"]{1,32})"/i);
+          if (ldMatch) addCert("", ldMatch[1]);
+          for (const m of html.matchAll(/href="[^"]*certificates=(IN|US|GB|AU|CA):([^"&]+)[^"]*"[^>]*>([^<]{1,28})</gi)) {
+            addCert(m[1].toUpperCase(), decodeURIComponent(m[2]).replace(/\+/g, " "));
+          }
+          for (const m of html.matchAll(/"country":\{"id":"(IN|US|GB|AU|CA)"[^}]*\}[\s\S]{0,160}"rating":"([^"]{1,28})"/gi)) {
+            addCert(m[1].toUpperCase(), m[2]);
+          }
+          for (const m of html.matchAll(/(India|United States|United Kingdom)\s*:\s*(U\/A\s*\d*\+?|UA\s*\d*\+?|U|A|S|PG-13|TV-MA|TV-14|TV-PG|TV-Y7|TV-G|PG|G|R|NC-17|12A|15|18)\b/gi)) {
+            const c = /india/i.test(m[1]) ? "IN" : (/kingdom/i.test(m[1]) ? "GB" : "US");
+            addCert(c, m[2]);
+          }
+        };
+        try {
+          const pgRes = await fetch(`https://www.imdb.com/title/${imdbId}/parentalguide/`, { headers: hdrs, cf: { cacheTtl: 86400, cacheEverything: true } });
+          if (pgRes.ok) scrapeHtml(await pgRes.text());
+        } catch {}
+        if (!certs.length) {
+          try {
+            const mainRes = await fetch(`https://www.imdb.com/title/${imdbId}/`, { headers: hdrs, cf: { cacheTtl: 86400, cacheEverything: true } });
+            if (mainRes.ok) scrapeHtml(await mainRes.text());
+          } catch {}
+        }
+        const rank = c => c.country === "IN" ? 0 : (c.country === "US" ? 1 : (c.country === "GB" ? 2 : 3));
+        certs.sort((a, b) => rank(a) - rank(b));
+        return new Response(JSON.stringify({ success: true, certs: certs.slice(0, 12) }), {
+          status: 200,
+          headers: { ...JSON_HEADERS, ...cors, "Cache-Control": "public, max-age=86400" }
+        });
       }
 
       if (action === "fetch_notes") {

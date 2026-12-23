@@ -141,6 +141,7 @@
   const seasonImdbCache = new Map();
   const wikiCastPhotoCache = new Map();
   const wikiInfoboxCache = new Map();
+  const posterHueCache = new Map();
   const trendingRankMap = new Map();
   let trendingFeed = { india: [], world: [], indiaSource: "", indiaFailed: false, loaded: false, loading: false };
 
@@ -212,13 +213,37 @@
     for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360;
     return `linear-gradient(155deg, hsl(${h}, 32%, 28%), hsl(${(h + 28) % 360}, 28%, 16%))`;
   }
-  function renderPosterInner(rawUrls, fallbackText, subText = "", targetWidth = 240, imdbId = null) {
+  let heroSlideTimer = 0;
+  const clearHeroSlideTimer = () => { if (heroSlideTimer) { clearInterval(heroSlideTimer); heroSlideTimer = 0; } };
+
+  function isExplicitMediaText(text) {
+    return Boolean(text && TRENDING_EXPLICIT_TEXT_RE.test(String(text)));
+  }
+  function getAdultBlurState(item) {
+    if (!item || typeof item !== "object") return { blur: false, strict: false };
+    const titleStr = String(item.title || "");
+    const plotStr = String(item.plot || "");
+    const explicitHit = item.isAdult === true
+      || TRENDING_EXPLICIT_TITLE_RE.test(titleStr)
+      || (item.altTitle && TRENDING_EXPLICIT_TITLE_RE.test(String(item.altTitle)))
+      || isExplicitMediaText(`${titleStr} ${plotStr}`)
+      || (Array.isArray(item.genres) && item.genres.some(g => TRENDING_EXPLICIT_GENRE_RE.test(String(g || "").trim())))
+      || TRENDING_EXPLICIT_CERT_RE.test(String(item.age?.raw || item.certification || item.contentRating || "").trim());
+    return { blur: explicitHit, strict: explicitHit };
+  }
+  function getEpisodeBlurState(ep, showItem) {
+    if (showItem && getAdultBlurState(showItem).blur) return true;
+    if (!ep) return false;
+    return isExplicitMediaText(`${ep.name || ""} ${ep.summary || ""}`);
+  }
+  function renderPosterInner(rawUrls, fallbackText, subText = "", targetWidth = 240, imdbId = null, adultItem = null) {
     const init = (String(fallbackText || "?").trim()[0] || "?").toUpperCase();
     const fb = `<div class="mr-poster-fb" style="background:${fallbackTone(fallbackText)}"><b>${esc(init)}</b>${subText ? `<span>${esc(subText)}</span>` : ""}</div>`;
     const cands = buildImageCandidates(rawUrls, targetWidth, imdbId);
+    const ad = adultItem ? getAdultBlurState(adultItem) : { blur: false };
     if (!cands.length) return fb;
     const rest = cands.slice(1);
-    return `${fb}<img src="${esc(cands[0])}"${rest.length ? ` data-fallbacks="${esc(rest.join("||"))}"` : ""} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="window.__movieImgFallback(this)" />`;
+    return `${fb}<img src="${esc(cands[0])}"${rest.length ? ` data-fallbacks="${esc(rest.join("||"))}"` : ""} class="${ad.blur ? "mr-adult-blur" : ""}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="window.__movieImgFallback(this)" />`;
   }
   function renderCastPhoto(rawUrl, name) {
     const init = esc((String(name || "?").trim()[0] || "?").toUpperCase());
@@ -228,12 +253,12 @@
     const rest = cands.slice(1);
     return `${base}<img src="${esc(cands[0])}"${rest.length ? ` data-fallbacks="${esc(rest.join("||"))}"` : ""} alt="${esc(name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="window.__movieImgFallback(this)" />`;
   }
-  function renderThumbImg(rawUrl, code) {
+  function renderThumbImg(rawUrl, code, blurAdult = false) {
     const base = `<span>${esc(code)}</span>`;
     const cands = buildImageCandidates(rawUrl, 200, null);
     if (!cands.length) return base;
     const rest = cands.slice(1);
-    return `${base}<img src="${esc(cands[0])}"${rest.length ? ` data-fallbacks="${esc(rest.join("||"))}"` : ""} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="window.__movieImgFallback(this)" />`;
+    return `${base}<img src="${esc(cands[0])}"${rest.length ? ` data-fallbacks="${esc(rest.join("||"))}"` : ""} class="${blurAdult ? "mr-adult-blur" : ""}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="window.__movieImgFallback(this)" />`;
   }
 
   function formatVotes(n) {
@@ -345,7 +370,12 @@
     return null;
   }
 
-  function normalizeAge(raw, sourceLabel = "") {
+  const USER_DOB = { year: 2012, month: 6, day: 30 }; // 30 July 2012
+  const FORCE_CLOSE_MS = 365 * 24 * 60 * 60 * 1000;
+  let ageCountdownTimer = 0;
+  const clearAgeCountdownTimer = () => { if (ageCountdownTimer) { clearInterval(ageCountdownTimer); ageCountdownTimer = 0; } };
+
+  function normalizeAge(raw) {
     if (!raw) return null;
     const s = String(raw).trim();
     if (!s) return null;
@@ -354,40 +384,116 @@
       .replace(/^rated\s+/i, "")
       .replace(/\s*\([^)]*(?:violence|language|nudity|profanity|sex|drugs|mild|moderate|strong|gore|thematic|tv|film|re-rated|edited|extended)[^)]*\)\s*/gi, " ")
       .replace(/\s+/g, " ").trim();
-    const u = clean.toUpperCase();
+    const u = clean.toUpperCase().replace(/\s+/g, " ");
     if (!u || /^(N\/A|NA|NOT RATED|UNRATED|NR|UNKNOWN|NONE|TBC|TBA|UNCLASSIFIED|EXEMPT|PENDING|NOT APPLICABLE|TV-NR|E|CLEAN|EXPLICIT|UNSPECIFIED|-|—)$/i.test(u)) return null;
-    const ws = (obj) => sourceLabel ? { ...obj, source: sourceLabel } : obj;
     if (u.includes("RX") || u.includes("NC-17") || u.includes("NC17") || u.includes("TV-MA") || u === "TVMA" || u.includes("R-17") || u.includes("R18") || u.includes("18+") || u === "18" || u === "18A" || u === "R" || u === "A" || u === "X" || u === "M18" || u === "R21" || u.includes("FSK 18") || u.includes("U/A 18") || u.includes("UA 18") || u.includes("UA18") || u.includes("17+") || u.includes("ADULT") || u === "S" || u.startsWith("R -") || u.startsWith("R+") || u === "BBFC 18" || u === "MA17") {
-      let code = "18+";
-      if (u.includes("TV-MA") || u === "TVMA") code = "18+ (TV-MA)";
-      else if (u.includes("R-17") || u.includes("17+") || u.startsWith("R -")) code = "17+ (R)";
-      else if (u === "R" || u === "R18" || u === "R18+") code = "18+ (R)";
-      else if (u === "A") code = "18+ (A)";
-      else if (u.includes("NC-17") || u.includes("NC17")) code = "18+ (NC-17)";
-      return ws({ short: code, raw: s, tier: "adult", guide: "Sirf Adults (18+ / Mature viewers) ke liye suitable hai." });
+      if (u === "A" || u.includes("U/A 18") || u.includes("UA 18") || u.includes("UA18")) {
+        return { short: "A (18+)", minAge: 18, tier: "adult", meaning: "Adults Only — 18+ ke liye", guide: "Sirf Adults (18+ viewers) ke liye suitable hai." };
+      }
+      if (u.includes("R-17") || u.includes("17+") || u.startsWith("R -") || u === "MA17") {
+        return { short: "17+", minAge: 17, tier: "adult", meaning: "Mature — 17+ viewers ke liye", guide: "17 saal ya usse bade viewers ke liye suitable hai." };
+      }
+      return { short: "18+", minAge: 18, tier: "adult", meaning: "Adults Only — Mature content", guide: "Sirf Adults (18+ viewers) ke liye suitable hai." };
     }
     if (u.includes("U/A 16") || u.includes("UA 16") || u.includes("UA16") || u.includes("U/A16") || u.includes("U/A-16") || u === "16" || u === "16+" || u === "15" || u === "15+" || u === "15A" || u.includes("MA15") || u.includes("MA 15") || u.includes("R15") || u.includes("R16") || u.includes("FSK 16") || u === "BBFC 15" || u === "VM14") {
-      const code = (u.includes("UA") || u.includes("U/A")) ? "16+ (U/A 16+)" : (u.includes("15") ? "15+" : "16+");
-      return ws({ short: code, raw: s, tier: "teen", guide: "15–16 saal aur usse bade viewers dekh sakte hain." });
+      const is15 = u.includes("15") && !u.includes("16");
+      const code = (u.includes("UA") || u.includes("U/A")) ? "U/A 16+" : (is15 ? "15+" : "16+");
+      const minAge = is15 ? 15 : 16;
+      return { short: code, minAge, tier: "teen", meaning: `${minAge}+ Teens & Adults ke liye`, guide: `${minAge} saal aur usse bade viewers dekh sakte hain.` };
     }
     if (u.includes("PG-13") || u === "PG13" || u.includes("TV-14") || u === "TV14" || u.includes("TV-13") || u.includes("U/A 13") || u.includes("UA 13") || u.includes("UA13") || u.includes("U/A13") || u.includes("U/A-13") || u === "UA" || u === "U/A" || u === "12" || u === "12A" || u === "12+" || u === "13" || u === "13+" || u === "14" || u === "14+" || u === "14A" || u.includes("PG-12") || u === "PG12" || u === "M" || u === "M/PG" || u.includes("FSK 12") || u.includes("TEENS 13") || u.includes("BBFC 12") || u === "R13" || u === "10+" || u === "11+") {
-      let code = "13+ (U/A)";
-      if (u.includes("TV-14") || u === "TV14" || u === "14+" || u === "14A" || u === "14") code = "14+ (TV-14)";
-      else if (u.includes("PG-13") || u === "PG13") code = "13+ (PG-13)";
-      else if (u === "12A" || u === "12" || u === "12+" || u.includes("FSK 12")) code = "12+";
-      return ws({ short: code, raw: s, tier: "teen", guide: "13+ Teens aur adults dekh sakte hain (parental guidance advised)." });
+      if (u.includes("TV-14") || u === "TV14" || u === "14+" || u === "14A" || u === "14") {
+        return { short: "14+", minAge: 14, tier: "teen", meaning: "14+ Teens — Parental guidance", guide: "14 saal aur usse bade viewers dekh sakte hain (guidance advised)." };
+      }
+      if (u === "UA" || u === "U/A" || u.includes("U/A 13") || u.includes("UA 13") || u.includes("UA13") || u.includes("U/A13") || u.includes("U/A-13")) {
+        return { short: u === "UA" || u === "U/A" ? "U/A" : "U/A 13+", minAge: 13, tier: "teen", meaning: "Parental Guidance — 13+ suitable", guide: "13+ bacche parents ke guidance me dekh sakte hain." };
+      }
+      if (u === "12A" || u === "12" || u === "12+" || u.includes("PG-12") || u === "PG12" || u.includes("FSK 12") || u === "BBFC 12") {
+        return { short: "12+", minAge: 12, tier: "teen", meaning: "12+ Pre-teens — Guidance advised", guide: "12 saal aur usse bade viewers dekh sakte hain." };
+      }
+      return { short: "13+", minAge: 13, tier: "teen", meaning: "13+ Teens — Parental guidance", guide: "13+ teens aur adults dekh sakte hain (parental guidance advised)." };
     }
     if (u.includes("U/A 7") || u.includes("UA 7") || u.includes("UA7") || u.includes("U/A7") || u.includes("U/A-7") || u.includes("TV-Y7") || u === "TVY7" || u.includes("TV-PG") || u === "TVPG" || u === "PG" || u.startsWith("PG -") || u === "PG-8" || u === "7+" || u === "7" || u === "6" || u.includes("FSK 6") || u === "U/PG") {
-      let code = "7+ (PG)";
-      if (u.includes("U/A") || u.includes("UA")) code = "7+ (U/A 7+)";
-      else if (u.includes("TV-Y7") || u === "TVY7") code = "7+ (TV-Y7)";
-      else if (u === "TV-PG" || u === "TVPG") code = "7+ (TV-PG)";
-      return ws({ short: code, raw: s, tier: "all", guide: "Family friendly (7+ bachche parivaar ke saath dekh sakte hain)." });
+      const code = (u.includes("U/A") || u.includes("UA")) ? "U/A 7+" : (u.includes("PG") ? "PG (7+)" : "7+");
+      return { short: code, minAge: 7, tier: "all", meaning: "Family Friendly — 7+ safe", guide: "7+ bachche family ke saath aaram se dekh sakte hain." };
     }
     if (u === "G" || u === "U" || u.includes("TV-G") || u === "TVG" || u.includes("TV-Y") || u === "TVY" || u.includes("ALL AGES") || u.includes("FSK 0") || u === "AL" || u === "APPROVED" || u === "PASSED" || u === "GP" || u === "0+" || u === "0" || u === "L") {
-      return ws({ short: u === "U" ? "All Ages (U)" : "All Ages", raw: s, tier: "all", guide: "Sabhi age ke log (kids & family) bina dikkat dekh sakte hain." });
+      return { short: u === "U" ? "U (All Ages)" : "All Ages", minAge: 0, tier: "all", meaning: "Universal — Sabhi age ke liye", guide: "Sabhi age ke log (kids & family) bina dikkat dekh sakte hain." };
     }
-    return ws({ short: clean.slice(0, 14), raw: s, tier: "teen", guide: `Certified ${clean} viewers ke liye.` });
+    return { short: clean.slice(0, 12), minAge: 13, tier: "teen", meaning: `Certificate: ${clean.slice(0, 16)}`, guide: `Ye title ${clean} category me listed hai.` };
+  }
+  function sanitizeAgeDisplay(age) {
+    if (!age) return null;
+    if (typeof age === "string") return normalizeAge(age);
+    const cleanedShort = String(age.short || "").replace(/\s*\((?:TV-MA|TV-14|TV-PG|TV-Y7|TV-G|PG-13|NC-17|R|PG)\)/gi, "").trim();
+    if (/TV-MA|OMDb|TMDB|IMDb|Cinemeta|Wikidata/i.test(`${age.short || ""} ${age.meaning || ""} ${age.guide || ""}`) || typeof age.minAge !== "number") {
+      const reparsed = normalizeAge(age.raw || cleanedShort || age.short);
+      if (reparsed) return reparsed;
+    }
+    return {
+      short: cleanedShort || age.short || "U/A",
+      minAge: typeof age.minAge === "number" ? age.minAge : 0,
+      tier: age.tier || "teen",
+      meaning: age.meaning || age.guide || "",
+      guide: age.guide || age.meaning || ""
+    };
+  }
+  function formatAgeCountdownText(nowDate, unlockDate) {
+    if (nowDate >= unlockDate) return "";
+    let years = unlockDate.getFullYear() - nowDate.getFullYear();
+    let months = unlockDate.getMonth() - nowDate.getMonth();
+    let test = new Date(nowDate.getFullYear() + years, nowDate.getMonth() + months, nowDate.getDate(), nowDate.getHours(), nowDate.getMinutes(), nowDate.getSeconds());
+    if (test > unlockDate) {
+      months -= 1;
+      if (months < 0) { years -= 1; months += 12; }
+      test = new Date(nowDate.getFullYear() + years, nowDate.getMonth() + months, nowDate.getDate(), nowDate.getHours(), nowDate.getMinutes(), nowDate.getSeconds());
+    }
+    if (months < 0) { years -= 1; months += 12; }
+    let remMs = Math.max(0, unlockDate.getTime() - test.getTime());
+    const secTotal = Math.floor(remMs / 1000);
+    const weeks = Math.floor(secTotal / (7 * 86400));
+    let r = secTotal % (7 * 86400);
+    const days = Math.floor(r / 86400); r %= 86400;
+    const hours = Math.floor(r / 3600); r %= 3600;
+    const minutes = Math.floor(r / 60);
+    const seconds = r % 60;
+    const parts = [];
+    const push = (n, s, p) => { if (n > 0) parts.push(`${n} ${n === 1 ? s : p}`); };
+    push(years, "year", "years");
+    push(months, "month", "months");
+    push(weeks, "week", "weeks");
+    push(days, "day", "days");
+    push(hours, "hour", "hours");
+    push(minutes, "minute", "minutes");
+    parts.push(`${seconds} ${seconds === 1 ? "second" : "seconds"}`);
+    return `You can request this show in ${parts.join(" ")}`;
+  }
+  function getAgeGateInfo(item) {
+    if (!item || isAdminNow()) return { state: "allowed", minAge: 0, text: "" };
+    const age = sanitizeAgeDisplay(item.age);
+    const minAge = age ? Number(age.minAge || 0) : 0;
+    if (!minAge || minAge <= 0) return { state: "allowed", minAge: 0, text: "" };
+    const unlockDate = new Date(USER_DOB.year + minAge, USER_DOB.month, USER_DOB.day, 0, 0, 0);
+    const now = new Date();
+    const diffMs = unlockDate.getTime() - now.getTime();
+    if (diffMs <= 0) return { state: "allowed", minAge, text: "" };
+    return {
+      state: diffMs <= FORCE_CLOSE_MS ? "force" : "locked",
+      minAge,
+      unlockDate,
+      diffMs,
+      text: formatAgeCountdownText(now, unlockDate)
+    };
+  }
+  function renderImdbBadgeInline(rating, source, votes = null, large = false) {
+    const isImdb = !source || /imdb/i.test(source);
+    const score = rating ? Number(rating).toFixed(1) : "";
+    const logo = isImdb
+      ? `<span class="mr-imdb-logo${large ? " lg" : ""}">IMDb</span>`
+      : `<span class="mr-src-pill">${esc(source)}</span>`;
+    if (!score) return `${logo}<span class="mr-hero-votes">Unrated</span>`;
+    const vStr = votes ? formatVotes(votes) : "";
+    return `${logo}<span class="mr-hero-score"><span class="mr-star">★</span>${score}<small>/10</small></span>${vStr ? `<span class="mr-hero-votes">(${esc(vStr)})</span>` : ""}`;
   }
   function pickFirstValidAge(cands, src = "") {
     for (const c of cands) {
@@ -867,6 +973,15 @@
       const castDetailed = Array.isArray(castEdges) ? castEdges.slice(0, 14).map(e => ({
         name: e?.node?.name?.nameText?.text || "", role: e?.node?.characters?.[0]?.name || "", photo: e?.node?.name?.primaryImage?.url || null
       })).filter(c => c.name) : [];
+      const gallery = [];
+      for (const edges of [main?.titleMainImages?.edges, top?.titleMainImages?.edges, data?.images?.edges]) {
+        if (Array.isArray(edges)) {
+          for (const e of edges) {
+            const u = cleanImgUrl(e?.node?.url || e?.url || "");
+            if (u && !gallery.includes(u)) gallery.push(u);
+          }
+        }
+      }
       const res = {
         rating: ratingVal ? Number(ratingVal) : null, ratingSource: ratingVal ? "IMDb" : null, ratingVotes: ratingVotes ? Number(ratingVotes) : null, age,
         year: Number(top?.releaseYear?.year || alt?.year || (s?.datePublished ? String(s.datePublished).slice(0, 4) : 0)) || null,
@@ -881,6 +996,7 @@
         runtime: (top?.runtime?.seconds || main?.runtime?.seconds) ? formatRuntimeMinutes(Math.round((top?.runtime?.seconds || main?.runtime?.seconds) / 60)) : formatRuntimeMinutes(s?.duration),
         plot: stripHtml(top?.plot?.plotText?.plainText || s?.description || alt?.plot || ""),
         poster: s?.image || top?.primaryImage?.url || main?.primaryImage?.url || fake?.["#IMG_POSTER"] || alt?.poster || null,
+        gallery,
         trailerUrl: s?.trailer?.url || s?.trailer?.embedUrl || null,
         countries: Array.isArray(top?.countriesOfOrigin?.countries) ? top.countriesOfOrigin.countries.map(c => c?.text || c?.id).filter(Boolean) : [],
         languages: Array.isArray(top?.spokenLanguages?.spokenLanguages) ? top.spokenLanguages.spokenLanguages.map(l => l?.text || l?.id).filter(Boolean) : [],
@@ -974,7 +1090,7 @@
         }
         const res = {
           title: m.name, rating: rVal, ratingSource: rVal ? "IMDb" : null, age, year, endYear, releaseInfo: m.releaseInfo || null,
-          type: t, poster: m.poster || null, plot: stripHtml(m.description || ""), genres: Array.isArray(m.genres) ? m.genres : [],
+          type: t, poster: m.poster || null, background: cleanImgUrl(m.background) || null, plot: stripHtml(m.description || ""), genres: Array.isArray(m.genres) ? m.genres : [],
           runtime: formatRuntimeMinutes(m.runtime), cast: castDetailed.length ? castDetailed.map(c => c.name) : (Array.isArray(m.cast) ? m.cast : []),
           castDetailed, directors: Array.isArray(m.director) ? m.director : (typeof m.director === "string" ? [m.director] : []),
           writers: Array.isArray(m.writer) ? m.writer : [], countries: m.country ? String(m.country).split(",").map(s => s.trim()).filter(Boolean) : [],
@@ -1015,6 +1131,7 @@
         const res = {
           title: m.name, rating: rVal, ratingSource: rVal ? "IMDb" : null, age: pickFirstValidAge([m.certification, m.contentRating, m.rated], "Cinemeta"),
           year, endYear, releaseInfo: m.releaseInfo || null, type: t, poster: m.poster || `https://images.metahub.space/poster/medium/${imdbId}/img`,
+          background: cleanImgUrl(m.background) || `https://images.metahub.space/background/medium/${imdbId}/img`,
           plot: stripHtml(m.description || ""), genres: Array.isArray(m.genres) ? m.genres : [], runtime: formatRuntimeMinutes(m.runtime),
           cast: Array.isArray(m.cast) ? m.cast : [], directors: Array.isArray(m.director) ? m.director : (typeof m.director === "string" ? [m.director] : []),
           writers: Array.isArray(m.writer) ? m.writer : [], awards: m.awards || null,
@@ -1136,16 +1253,21 @@
     if (!tvmazeId) return null;
     const key = `tvmaze_full_${tvmazeId}`; if (enrichCache.has(key)) return enrichCache.get(key);
     try {
-      const data = await fetchJSON(`https://api.tvmaze.com/shows/${tvmazeId}?embed[]=cast&embed[]=seasons&embed[]=episodes`, signal, 3600);
+      const data = await fetchJSON(`https://api.tvmaze.com/shows/${tvmazeId}?embed[]=cast&embed[]=seasons&embed[]=episodes&embed[]=images`, signal, 3600);
       const emb = data?._embedded || {};
       const seasons = Array.isArray(emb.seasons) ? emb.seasons : [];
       const episodes = Array.isArray(emb.episodes) ? emb.episodes.map(e => ({ ...e, rating: e.rating?.average ? { average: Number(e.rating.average), source: "TVMaze" } : null })) : [];
       const castDetailed = Array.isArray(emb.cast) ? emb.cast.slice(0, 16).map(c => ({ name: c?.person?.name || "", role: c?.character?.name || "", photo: c?.person?.image?.medium || c?.person?.image?.original || null })).filter(c => c.name) : [];
+      const tvImages = Array.isArray(emb.images) ? emb.images
+        .filter(im => im?.type !== "typography")
+        .map(im => cleanImgUrl(im?.resolutions?.medium?.url || im?.resolutions?.original?.url || ""))
+        .filter(Boolean) : [];
       const rVal = data?.rating?.average ? Number(data.rating.average) : null;
       const res = {
         tvmazeId, seasonsCount: seasons.length || (episodes.length ? new Set(episodes.map(e => e.season)).size : null),
         episodesCount: episodes.length || null, episodes, castDetailed, cast: castDetailed.map(c => c.name),
         rating: rVal, ratingSource: rVal ? "TVMaze" : null, imdbId: data?.externals?.imdb || null, poster: data?.image?.medium || data?.image?.original || null,
+        gallery: tvImages,
         network: data?.network?.name || data?.webChannel?.name || null, statusRaw: data?.status || null,
         languages: data?.language ? [data.language] : [], countries: data?.network?.country?.name ? [data.network.country.name] : [], tvmazeWeight: data?.weight || 0, sources: ["TVMaze"]
       };
@@ -1315,6 +1437,20 @@
     if (data.runtime && !item.runtime) item.runtime = data.runtime;
     if (data.plot && data.plot.length > (item.plot || "").length) item.plot = data.plot;
     if (data.poster) mergePosterPools(item, { poster: data.poster, posterPool: data.posterPool });
+    if (data.background) {
+      const bg = cleanImgUrl(data.background);
+      if (bg) {
+        item.backgrounds = Array.isArray(item.backgrounds) ? item.backgrounds : [];
+        if (!item.backgrounds.includes(bg)) item.backgrounds.push(bg);
+      }
+    }
+    if (Array.isArray(data.gallery) && data.gallery.length) {
+      item.gallery = Array.isArray(item.gallery) ? item.gallery : [];
+      for (const raw of data.gallery) {
+        const u = cleanImgUrl(raw);
+        if (u && !item.gallery.includes(u)) item.gallery.push(u);
+      }
+    }
     if (data.imdbId && !item.imdbId) item.imdbId = data.imdbId;
     if (data.tvmazeId && !item.tvmazeId) item.tvmazeId = data.tvmazeId;
     if (data.tmdbId && !item.tmdbId) item.tmdbId = data.tmdbId;
@@ -1454,6 +1590,34 @@
     item._infoReady = true;
     return item;
   }
+  async function fetchWorkerTrailerIds(query, signal) {
+    if (!query || !navigator.onLine) return [];
+    const k = `w_tr_${normStr(query)}`;
+    if (enrichCache.has(k)) return enrichCache.get(k);
+    try {
+      const data = await fetchJSON(`${getWorkerBase()}?action=trailer_search&q=${encodeURIComponent(query)}`, signal, 4500);
+      const ids = Array.isArray(data?.ytIds) ? data.ytIds.map(extractYouTubeId).filter(Boolean) : [];
+      if (ids.length) enrichCache.set(k, ids);
+      return ids;
+    } catch { return []; }
+  }
+  async function fetchWorkerCerts(imdbId, signal) {
+    if (!imdbId || !/^tt\d{6,10}$/i.test(imdbId) || !navigator.onLine) return null;
+    const k = `w_cert_${imdbId}`;
+    if (enrichCache.has(k)) return enrichCache.get(k);
+    try {
+      const data = await fetchJSON(`${getWorkerBase()}?action=cert_lookup&id=${encodeURIComponent(imdbId)}`, signal, 4200);
+      const certs = Array.isArray(data?.certs) ? data.certs : [];
+      const age = pickFirstValidAge(certs.map(c => c?.rating).filter(Boolean));
+      if (age) {
+        const res = { age, sources: ["Cert"] };
+        enrichCache.set(k, res);
+        return res;
+      }
+      return null;
+    } catch { return null; }
+  }
+
   async function enrichDetailFull(item, signal, targetSeason = null) {
     if (!item.imdbId && item.type !== "episode") {
       const cmType = (item.type === "series" || item.type === "anime") ? "series" : "movie";
@@ -1483,6 +1647,10 @@
     if ((!item.age || !item.poster) && item.type !== "episode") jobs.push(fetchItunesMetadataForItem(item, signal).then(d => applyEnrichmentToItem(item, d)));
     if (omdbApiKey && item.imdbId) jobs.push(fetchOMDbById(item.imdbId, signal, true).then(d => { if (d) applyEnrichmentToItem(item, d); }));
     await withCap(Promise.allSettled(jobs), 4200);
+    if (!item.age && item.imdbId) {
+      const wc = await withCap(fetchWorkerCerts(item.imdbId, signal), 4000);
+      if (wc?.age) item.age = wc.age;
+    }
 
     if (!item.castDetailed?.length && item.cast?.length) item.castDetailed = item.cast.slice(0, 14).map(name => ({ name, role: "", photo: null }));
     else if (item.cast?.length) item.castDetailed = mergeCastDetailed(item.castDetailed, item.cast.slice(0, 14).map(name => ({ name, role: "", photo: null })));
@@ -1529,12 +1697,14 @@
     reqSyncStatus: "idle", // 'synced' | 'offline' | 'error'
     reqSyncNote: "",
     activeDetailItem: null,
-    activeDetailState: { season: null, epFilter: "", epSort: "asc", plotExpanded: false, userNote: "", trailerOpen: false }
+    activeDetailState: { season: null, epFilter: "", epSort: "asc", plotExpanded: false, trailerOpen: false, trailerIds: [], trailerIdx: 0 }
   };
 
   // ---------- SVG Icons ----------
   const ICON_SEARCH = `<svg class="mr-pill-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.2"/><polygon points="9.2,7.9 13.4,10.5 9.2,13.1" fill="currentColor" stroke="none"/><path d="m20 20-4.8-4.8"/></svg>`;
   const ICON_PLUS = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`;
+  const ICON_LOCK = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`;
+  const ICON_LIST = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 6.5h9.5M9.5 12h9.5M9.5 17.5h9.5"/><circle cx="5.2" cy="6.5" r="1.25" fill="currentColor" stroke="none"/><circle cx="5.2" cy="12" r="1.25" fill="currentColor" stroke="none"/><circle cx="5.2" cy="17.5" r="1.25" fill="currentColor" stroke="none"/></svg>`;
   const ICON_CHECK = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M20 6 9 17l-5-5"/></svg>`;
   const ICON_TRASH = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2m-9 4v8m4-8v8m4-8v8M5 6l1 14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-14"/></svg>`;
   const ICON_REFRESH = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>`;
@@ -1567,8 +1737,9 @@
     if (isEp && item.seasonNum && item.episodeNum) badges.push(`<span class="mr-badge b-ep">S${String(item.seasonNum).padStart(2, "0")}E${String(item.episodeNum).padStart(2, "0")}</span>`);
     else badges.push(`<span class="mr-badge">${esc(item.type)}</span>`);
     if (st) badges.push(`<span class="mr-badge ${st.cls}">● ${esc(st.label)}</span>`);
-    if (item.rating) badges.push(`<span class="mr-badge b-rating">★ ${Number(item.rating).toFixed(1)}</span>`);
-    if (item.age) badges.push(`<span class="mr-badge b-age-${item.age.tier}">${esc(item.age.short)}</span>`);
+    if (item.rating) badges.push(`<span class="mr-badge b-rating">${(!item.ratingSource || /imdb/i.test(item.ratingSource)) ? `<span class="mr-imdb-logo" style="font-size:7.5px;padding:0 3px;margin-right:3px;">IMDb</span>` : "★ "}${Number(item.rating).toFixed(1)}</span>`);
+    const cleanAge = sanitizeAgeDisplay(item.age);
+    if (cleanAge) badges.push(`<span class="mr-badge b-age-${cleanAge.tier}">${esc(cleanAge.short)}</span>`);
     if (item.matchedSeasonInfo) badges.push(`<span class="mr-badge b-ep">${esc(item.matchedSeasonInfo)}</span>`);
     else if (seStr) badges.push(`<span class="mr-badge b-seasons">${esc(seStr)}</span>`);
     if (item.imdbId) badges.push(`<span class="mr-badge b-imdb">${esc(item.imdbId)}</span>`);
@@ -1582,10 +1753,14 @@
     if (item.airDate && isEp) subParts.push(isUpcomingDate(item.airDate) ? `TBA · ${formatShortDate(item.airDate)}` : formatShortDate(item.airDate));
     const castNames = item.cast?.length ? item.cast.slice(0, 3).join(", ") : "";
 
+    const gate = saved ? { state: "allowed" } : getAgeGateInfo(item);
+    const btnCls = saved ? "saved" : (gate.state === "locked" ? "locked" : (gate.state === "force" ? "force" : ""));
+    const btnIcon = saved ? ICON_CHECK : (gate.state === "locked" ? ICON_LOCK : (gate.state === "force" ? "⚡" : ICON_PLUS));
+    const btnLabel = saved ? "Requested" : (gate.state === "locked" ? "Age restricted" : (gate.state === "force" ? "Force Request Now" : "Request Now"));
     return `
       <div class="mr-card-top">
         <div class="mr-card-title">${esc(item.title)} ${yearStr ? `<span class="mr-card-year">(${esc(yearStr)})</span>` : ""}</div>
-        <button type="button" class="mr-req-btn ${saved ? "saved" : ""}" data-mr-toggle="${esc(item.uid)}" aria-label="${saved ? "Requested" : "Request"}">${saved ? ICON_CHECK : ICON_PLUS}</button>
+        <button type="button" class="mr-req-btn ${btnCls}" data-mr-toggle="${esc(item.uid)}" aria-label="${btnLabel}">${btnIcon}</button>
       </div>
       <div class="mr-badges">${badges.join("")}</div>
       ${subParts.length ? `<div class="mr-card-meta">${esc(subParts.join(" · "))}</div>` : ""}
@@ -1596,7 +1771,7 @@
     const isEp = item.type === "episode", showLoad = forceLoading || !item._infoReady;
     return `<article class="mr-card ${item.isExactEpisodeHit ? "is-ep-hit" : ""}" data-mr-uid="${esc(item.uid)}">
       <div class="mr-poster ${isEp ? "wide" : ""}">
-        ${renderPosterInner([...(item.posterPool || []), item.poster].filter(Boolean), item.title, item.year || item.type, 240, item.imdbId)}
+        ${renderPosterInner([...(item.posterPool || []), item.poster].filter(Boolean), item.title, item.year || item.type, 240, item.imdbId, item)}
         ${!showLoad && item.rating ? `<span class="mr-poster-rating">★ ${Number(item.rating).toFixed(1)}</span>` : ""}
       </div>
       <div class="mr-card-body" data-mr-body>${showLoad ? buildCardLoadingHTML() : buildCardBodyHTML(item)}</div>
@@ -1633,40 +1808,66 @@
   const sEl = (sel) => state.searchMount?.querySelector(sel) || null;
 
   function renderTrendStripCards(items) {
-    return items.map((it, idx) => `
+    return items.map((it, idx) => {
+      const rank = it.displayRank || idx + 1;
+      const rankCls = rank === 1 ? " is-r1" : (rank === 2 ? " is-r2" : (rank === 3 ? " is-r3" : ""));
+      return `
       <div class="mr-trend-card" data-mr-trend="${esc(it.uid)}">
         <div class="mr-trend-poster">
-          <span class="mr-trend-rank">#${it.displayRank || idx + 1}</span>
-          ${renderPosterInner(it.posterPool || it.poster, it.title, it.year || "", 220, it.imdbId)}
+          <span class="mr-trend-rank${rankCls}">#${rank}</span>
+          ${renderPosterInner(it.posterPool || it.poster, it.title, it.year || "", 220, it.imdbId, it)}
           ${it.rating ? `<span class="mr-poster-rating">★ ${Number(it.rating).toFixed(1)}</span>` : ""}
         </div>
         <div class="mr-trend-title">${esc(it.title)}</div>
         <div class="mr-trend-sub">${esc([it.year, it.type === "series" ? "Series" : "Movie"].filter(Boolean).join(" · "))}</div>
-      </div>`).join("");
+      </div>`;
+    }).join("");
   }
   function renderSearchHome() {
     const home = sEl("[data-mr-home]"); if (!home) return;
+    const spot = trendingFeed.india[0] || trendingFeed.world[0] || null;
+    const spotHtml = spot ? `
+      <div class="mr-spot-card" data-mr-trend="${esc(spot.uid)}">
+        <div class="mr-spot-poster">${renderPosterInner(spot.posterPool || spot.poster, spot.title, spot.year || "", 240, spot.imdbId, spot)}</div>
+        <div class="mr-spot-info">
+          <div class="mr-spot-eyebrow"><span class="mr-tricolor-bar" aria-hidden="true"></span><span>${trendingFeed.india[0] ? "#1 TRENDING IN INDIA" : "#1 TRENDING GLOBAL"}</span></div>
+          <div class="mr-spot-title">${esc(spot.title)}</div>
+          <div class="mr-spot-meta">
+            ${spot.rating ? `<span class="mr-imdb-logo" style="font-size:8px;padding:1px 4px;">IMDb</span><b style="color:#f5c518;font-size:11px;">★ ${Number(spot.rating).toFixed(1)}</b>` : ""}
+            <span>${esc([spot.year, spot.type === "series" ? "Series" : "Movie"].filter(Boolean).join(" · "))}</span>
+          </div>
+          <span class="mr-spot-cta">View Details &amp; Trailer →</span>
+        </div>
+      </div>` : "";
     const indiaHtml = trendingFeed.india.length
       ? `<div class="mr-section">
-          <div class="mr-sec-head"><span>🇮🇳 Trending in India</span><span class="mr-sec-sub">${esc(trendingFeed.indiaSource || "Tap for details")}</span></div>
+          <div class="mr-ed-head" style="margin-bottom:7px;">
+            <span class="mr-ed-title">Trending in India</span>
+            <span class="mr-sec-badge is-in"><span class="mr-tricolor-bar" aria-hidden="true"></span>${esc(trendingFeed.indiaSource || "INDIA OTT")}</span>
+          </div>
           <div class="mr-trend-strip">${renderTrendStripCards(trendingFeed.india)}</div>
         </div>`
       : (trendingFeed.loading
-        ? `<div class="mr-section"><div class="mr-sec-head"><span>🇮🇳 Trending in India</span><span class="mr-sec-sub">Loading...</span></div><div class="mr-trend-empty"><span class="mr-spin" style="width:12px;height:12px;flex-basis:12px;"></span><span>India trending load ho raha hai...</span></div></div>`
+        ? `<div class="mr-section"><div class="mr-ed-head"><span class="mr-ed-title">Trending in India</span><span class="mr-ed-meta">Loading...</span></div><div class="mr-trend-empty"><span class="mr-spin" style="width:12px;height:12px;flex-basis:12px;"></span><span>India trending load ho raha hai...</span></div></div>`
         : (trendingFeed.indiaFailed
-          ? `<div class="mr-section"><div class="mr-sec-head"><span>🇮🇳 Trending in India</span><button type="button" class="mr-link-btn" data-mr-retry-india>Retry</button></div><div class="mr-trend-empty"><span>India trending abhi load nahi hua.</span></div></div>`
+          ? `<div class="mr-section"><div class="mr-ed-head"><span class="mr-ed-title">Trending in India</span><button type="button" class="mr-link-btn" data-mr-retry-india>Retry</button></div><div class="mr-trend-empty"><span>India trending abhi load nahi hua.</span></div></div>`
           : ""));
     const worldHtml = trendingFeed.world.length
       ? `<div class="mr-section">
-          <div class="mr-sec-head"><span>🌍 Trending in World</span><span class="mr-sec-sub">Tap for details</span></div>
+          <div class="mr-ed-head" style="margin-bottom:7px;">
+            <span class="mr-ed-title">Trending in World</span>
+            <span class="mr-sec-badge">GLOBAL</span>
+          </div>
           <div class="mr-trend-strip">${renderTrendStripCards(trendingFeed.world)}</div>
         </div>`
       : "";
     const recentHtml = recentSearches.length ? `<div class="mr-section">
-      <div class="mr-sec-head"><span>Recent Searches</span><button type="button" class="mr-link-btn danger" data-mr-clear-recent>Clear</button></div>
-      <div class="mr-chip-wrap">${recentSearches.map(r => `<button type="button" class="mr-quick-chip" data-mr-quick="${esc(r)}">${esc(r)}</button>`).join("")}</div>
+      <div class="mr-ed-head" style="margin-bottom:6px;"><span class="mr-ed-title">Recent Searches</span><button type="button" class="mr-link-btn danger" data-mr-clear-recent>Clear</button></div>
+      <div class="mr-chip-wrap">${recentSearches.map(r => `<button type="button" class="mr-quick-chip" data-mr-quick="${esc(r)}">↺ ${esc(r)}</button>`).join("")}</div>
     </div>` : "";
-    home.innerHTML = (indiaHtml || worldHtml || recentHtml) ? `${indiaHtml}${worldHtml}${recentHtml}` : `<div class="mr-center-box"><div class="mr-center-title">Type karke search karein</div><div class="mr-center-desc">Sirf 1 letter se hi movie, web series, anime, S01E05 ya IMDb ID search start ho jayega!</div></div>`;
+    home.innerHTML = (spotHtml || indiaHtml || worldHtml || recentHtml)
+      ? `${spotHtml}${indiaHtml}${worldHtml}${recentHtml}`
+      : `<div class="mr-empty-hero"><div class="mr-empty-ico">${ICON_SEARCH}</div><div class="mr-center-title">Discover Movies &amp; Shows</div><div class="mr-center-desc">Sirf 1 letter type karein — posters, ratings, trailer aur episodes turant khul jayenge!</div></div>`;
     home.classList.remove("hidden");
   }
   function renderParsedChips(p) {
@@ -1711,6 +1912,10 @@
       tag.className = "mr-poster-rating";
       tag.textContent = `★ ${Number(item.rating).toFixed(1)}`;
       poster.appendChild(tag);
+    }
+    if (poster) {
+      const ad = getAdultBlurState(item);
+      poster.querySelector("img")?.classList.toggle("mr-adult-blur", ad.blur);
     }
   }
   function renderResultsList(items, ms, loadingMode = false) {
@@ -1888,20 +2093,33 @@
       const uid = card.getAttribute("data-mr-uid");
       const btn = card.querySelector("[data-mr-toggle]");
       if (!btn || !uid) return;
+      const item = state.currentResults.find(x => x.uid === uid);
       const saved = isRequested(uid);
+      const gate = saved || !item ? { state: "allowed" } : getAgeGateInfo(item);
       btn.classList.toggle("saved", saved);
-      btn.innerHTML = saved ? ICON_CHECK : ICON_PLUS;
-      btn.setAttribute("aria-label", saved ? "Requested" : "Request");
+      btn.classList.toggle("locked", !saved && gate.state === "locked");
+      btn.classList.toggle("force", !saved && gate.state === "force");
+      btn.innerHTML = saved ? ICON_CHECK : (gate.state === "locked" ? ICON_LOCK : (gate.state === "force" ? "⚡" : ICON_PLUS));
+      btn.setAttribute("aria-label", saved ? "Requested" : (gate.state === "locked" ? "Age restricted" : (gate.state === "force" ? "Force Request Now" : "Request Now")));
     });
   }
 
   // ---------- Cloud Request Actions ----------
-  async function submitMovieRequest(item, userNote = "") {
+  async function submitMovieRequest(item, userNote = "", options = {}) {
     if (!item || !item.title) return false;
     const existing = getUserReqForUid(item.uid);
     if (existing) {
       showToast(`"${item.title}" pehle se request list mein hai.`);
       return true;
+    }
+    const gate = getAgeGateInfo(item);
+    if (gate.state === "locked") {
+      showToast(gate.text);
+      return false;
+    }
+    if (gate.state === "force" && !options.confirmedForce) {
+      const okForce = confirm(`${gate.text}\n\nAap is age (${gate.minAge}+) ke close ho. Kya aap Force Request Now karna chahte hain?`);
+      if (!okForce) return false;
     }
     const admin = isAdminNow();
     const requester = admin ? "Admin" : currentStudentName();
@@ -2144,7 +2362,10 @@
         const uid = tog.dataset.mrToggle;
         const existing = getUserReqForUid(uid);
         if (existing) deleteMovieRequest(existing);
-        else { const f = state.currentResults.find(x => x.uid === uid); if (f) submitMovieRequest(f, ""); }
+        else {
+          const f = state.currentResults.find(x => x.uid === uid);
+          if (f) submitMovieRequest(f, "");
+        }
         return;
       }
       const card = e.target.closest(".mr-card[data-mr-uid]");
@@ -2326,7 +2547,12 @@
     const counts = { total: baseList.length, pending: 0, approved: 0, disapproved: 0 };
     baseList.forEach(r => { if (r.status === "approved") counts.approved++; else if (r.status === "disapproved") counts.disapproved++; else counts.pending++; });
     const dotCls = state.reqSyncStatus === "synced" ? "" : ((state.reqSyncStatus === "offline" || state.reqSyncStatus === "idle" || state.reqLoading) ? "warn" : "err");
-    const syncText = state.reqLoading ? "Syncing Cloudflare..." : (state.reqSyncNote || "7-day auto-clear");
+    const rawNote = state.reqSyncNote || "7-day auto-clear";
+    const syncText = state.reqLoading
+      ? "Syncing Cloudflare..."
+      : (/failed to fetch|load failed|networkerror/i.test(rawNote)
+        ? "Cloud offline — check net or deploy Worker"
+        : rawNote);
 
     const buildCardsHtml = () => {
       const nameFilter = state.adminNameFilter.trim().toLowerCase();
@@ -2342,7 +2568,8 @@
         if (req.seasonNum && req.episodeNum) meta.push(`S${String(req.seasonNum).padStart(2, "0")}E${String(req.episodeNum).padStart(2, "0")}`);
         if (req.year) meta.push(formatYearDisplay(req));
         if (req.rating) meta.push(`★ ${Number(req.rating).toFixed(1)}`);
-        if (req.age?.short) meta.push(req.age.short);
+        const cleanReqAge = sanitizeAgeDisplay(req.age);
+        if (cleanReqAge?.short) meta.push(cleanReqAge.short);
 
         const adminMsgBlock = req.adminMessage
           ? `<div class="mr-admin-msg-box ${st}"><b>${admin ? "Message sent to user" : "Admin message"}</b>${esc(req.adminMessage)}</div>`
@@ -2370,7 +2597,7 @@
           <span class="mr-req-exp">${esc(formatExpiryLeft(req.expiresAt, req.createdAt))}</span>
         </div>
         <div class="mr-req-main" data-mr-open-req="${esc(req.id)}">
-          <div class="mr-poster ${req.type === "episode" ? "wide" : ""}">${renderPosterInner(req.poster, req.title, req.year || req.type, 200, req.imdbId)}</div>
+          <div class="mr-poster ${req.type === "episode" ? "wide" : ""}">${renderPosterInner(req.poster, req.title, req.year || req.type, 200, req.imdbId, req)}</div>
           <div class="mr-card-body">
             <div class="mr-card-top">
               <div class="mr-card-title">${esc(req.title)}</div>
@@ -2385,7 +2612,12 @@
         ${adminMsgBlock}
         ${adminCtrl}
       </article>`;
-      }).join("") : `<div class="mr-center-box"><div class="mr-center-title">${baseList.length ? "Is filter mein koi request nahi" : "Abhi koi active request nahi hai"}</div><div class="mr-center-desc">${admin ? "Jab koi student movie/show request karega, wo yahan dikhega." : "Search button se koi bhi movie, series ya episode request karein."}</div></div>`;
+      }).join("") : `<div class="mr-empty-hero">
+        <div class="mr-empty-ico is-ticket">${ICON_LIST}</div>
+        <div class="mr-center-title">${baseList.length ? "Is status mein koi request nahi" : "Abhi koi active request nahi hai"}</div>
+        <div class="mr-center-desc">${admin ? "Jab koi student movie, series ya anime request karega, uska naam aur details yahan turant dikhengi." : "Apni pasand ki movie, web series ya anime dhoondhein aur + Request Now dabayein."}</div>
+        ${!baseList.length ? `<button type="button" class="mr-btn mr-cta-req primary" style="margin-top:6px;flex:0 0 auto;padding:0 18px;height:36px;" data-mr-empty-discover>Discover Shows</button>` : ""}
+      </div>`;
     };
 
     const unreadNotifCount = movieNotifs.filter(n => !n.read).length;
@@ -2420,11 +2652,11 @@
         </span>
       </div>
       ${notifHtml}
-      <div class="mr-chip-strip" style="margin-bottom:6px;">
-        <button type="button" class="mr-pill-btn ${state.activeReqFilter === "all" ? "active" : ""}" data-mr-req-filter="all">All (${counts.total})</button>
-        <button type="button" class="mr-pill-btn ${state.activeReqFilter === "pending" ? "active" : ""}" data-mr-req-filter="pending">Pending (${counts.pending})</button>
-        <button type="button" class="mr-pill-btn ${state.activeReqFilter === "approved" ? "active" : ""}" data-mr-req-filter="approved">Approved (${counts.approved})</button>
-        <button type="button" class="mr-pill-btn ${state.activeReqFilter === "disapproved" ? "active" : ""}" data-mr-req-filter="disapproved">Disapproved (${counts.disapproved})</button>
+      <div class="mr-kpi-grid">
+        <button type="button" class="mr-kpi-card${state.activeReqFilter === "all" ? " active" : ""}" data-mr-req-filter="all"><b>${counts.total}</b><span>All</span></button>
+        <button type="button" class="mr-kpi-card is-pend${state.activeReqFilter === "pending" ? " active" : ""}" data-mr-req-filter="pending"><b>${counts.pending}</b><span>Pending</span></button>
+        <button type="button" class="mr-kpi-card is-ok${state.activeReqFilter === "approved" ? " active" : ""}" data-mr-req-filter="approved"><b>${counts.approved}</b><span>Approved</span></button>
+        <button type="button" class="mr-kpi-card is-no${state.activeReqFilter === "disapproved" ? " active" : ""}" data-mr-req-filter="disapproved"><b>${counts.disapproved}</b><span>Rejected</span></button>
       </div>
       ${admin && baseList.length > 0 ? `<input type="search" class="mr-admin-search" data-mr-admin-search placeholder="User name ya show filter karein..." value="${esc(state.adminNameFilter)}" />` : ""}
       <div class="mr-scroll" data-mr-req-list>${buildCardsHtml()}</div>`;
@@ -2439,6 +2671,11 @@
     }
 
     panel.onclick = async (e) => {
+      if (e.target.closest("[data-mr-empty-discover]")) {
+        if (isSubjectPopupActive()) { closePortalOverlay(); openSubjectSearch(); }
+        else openHomeSearch();
+        return;
+      }
       if (e.target.closest("[data-mr-notif-read-all]")) { clearMovieNotifs("read"); return; }
       if (e.target.closest("[data-mr-notif-clear-all]")) { clearMovieNotifs("clear"); return; }
       const nDel = e.target.closest("[data-mr-notif-del]");
@@ -2481,17 +2718,301 @@
     sh.setAttribute("role", "dialog");
     sh.setAttribute("aria-modal", "true");
     sh.setAttribute("data-ui-overlay", "true");
-    sh.innerHTML = `<div class="mr-detail-head-wrap"><div class="mr-overlay-pill"><div class="mr-pill-title-wrap"><span class="mr-dot is-search" aria-hidden="true"></span><h3 class="mr-pill-heading" data-mr-det-title>DETAILS</h3></div><button type="button" class="mr-circle-btn is-close" data-mr-det-close aria-label="Close details">×</button></div></div><div class="mr-detail-scroll" data-mr-det-body></div>`;
+    sh.innerHTML = `<div class="mr-detail-head-wrap"><div class="mr-overlay-pill is-movie-search-open"><div class="mr-pill-search-wrap">${ICON_SEARCH}<input type="search" class="mr-pill-input" data-mr-det-search placeholder="Search movie, series, anime..." autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" /><button type="button" class="mr-pill-clear" data-mr-det-clear aria-label="Clear">×</button><button type="button" class="mr-pill-go" data-mr-det-go>Go</button></div><button type="button" class="mr-circle-btn is-amber" data-mr-det-reqs aria-label="Request List" title="Request List">${ICON_LIST}<span class="mr-det-req-badge" data-movie-req-count hidden>0</span></button><button type="button" class="mr-circle-btn is-close" data-mr-det-close aria-label="Close details">×</button></div></div><div class="mr-det-suggest-wrap hidden" data-mr-det-suggest-wrap><div class="mr-det-suggest-box" data-mr-det-suggest-list></div></div><div class="mr-detail-scroll" data-mr-det-body></div>`;
     sh.querySelector("[data-mr-det-close]").onclick = closeDetailSheet;
+    sh.querySelector("[data-mr-det-reqs]").onclick = () => { closeDetailSheet(); openRequestsView(); };
+    const detInp = sh.querySelector("[data-mr-det-search]");
+    const detClr = sh.querySelector("[data-mr-det-clear]");
+    const detGo = sh.querySelector("[data-mr-det-go]");
+    const sugWrap = sh.querySelector("[data-mr-det-suggest-wrap]");
+    const sugList = sh.querySelector("[data-mr-det-suggest-list]");
+    let detSugTimer = 0, detSugCtrl = null, detSugId = 0, detSugItems = [];
+
+    const hideDetailSuggestions = () => {
+      clearTimeout(detSugTimer);
+      if (detSugCtrl) { detSugCtrl.abort(); detSugCtrl = null; }
+      sugWrap?.classList.add("hidden");
+      if (sugList) sugList.innerHTML = "";
+    };
+    const renderDetailSuggestions = (items, loadingMore = false) => {
+      detSugItems = items;
+      if (!sugWrap || !sugList) return;
+      if (!detInp.value.trim()) { hideDetailSuggestions(); return; }
+      if (!items.length) {
+        sugList.innerHTML = loadingMore
+          ? `<div class="mr-det-sug-status"><span class="mr-spin" style="width:12px;height:12px;flex-basis:12px;"></span><span>Searching shows...</span></div>`
+          : `<div class="mr-det-sug-status"><span>Koi match nahi mila — Go dabayein full search ke liye</span></div>`;
+        sugWrap.classList.remove("hidden");
+        return;
+      }
+      const rows = items.slice(0, 8).map(it => {
+        const saved = isRequested(it.uid);
+        const gate = saved ? { state: "allowed" } : getAgeGateInfo(it);
+        const bCls = saved ? "saved" : (gate.state === "locked" ? "locked" : (gate.state === "force" ? "force" : ""));
+        const bTxt = saved ? ICON_CHECK : (gate.state === "locked" ? ICON_LOCK : (gate.state === "force" ? "⚡" : ICON_PLUS));
+        const yr = formatYearDisplay(it);
+        const rateHtml = it.rating ? `<span class="mr-imdb-logo" style="font-size:7.5px;padding:0 3px;">IMDb</span><b style="color:#f5c518;">★ ${Number(it.rating).toFixed(1)}</b>` : "";
+        return `<div class="mr-det-sug-row" data-mr-sug-uid="${esc(it.uid)}">
+          <div class="mr-det-sug-poster">${renderPosterInner([...(it.posterPool || []), it.poster].filter(Boolean), it.title, yr || it.type, 160, it.imdbId, it)}</div>
+          <div class="mr-det-sug-info">
+            <div class="mr-det-sug-title">${esc(it.title)}</div>
+            <div class="mr-det-sug-meta">${rateHtml}${rateHtml ? " · " : ""}${esc([yr, it.type].filter(Boolean).join(" · "))}</div>
+          </div>
+          <button type="button" class="mr-req-btn ${bCls}" data-mr-sug-req="${esc(it.uid)}" aria-label="Request">${bTxt}</button>
+        </div>`;
+      }).join("");
+      const foot = `<div class="mr-det-sug-foot">${loadingMore ? `<span class="mr-spin" style="width:10px;height:10px;flex-basis:10px;"></span>` : ""}<span>${loadingMore ? "Updating..." : `${items.length} matches`}</span><button type="button" class="mr-link-btn" data-mr-sug-all>See all results →</button></div>`;
+      sugList.innerHTML = rows + foot;
+      sugWrap.classList.remove("hidden");
+    };
+    const runDetailSuggestions = async (rawQ) => {
+      const q = String(rawQ || "").trim();
+      if (!q) { hideDetailSuggestions(); return; }
+      const parsed = parseSmartQuery(q);
+      const idNow = ++detSugId;
+      if (detSugCtrl) detSugCtrl.abort();
+      detSugCtrl = new AbortController();
+      const sig = detSugCtrl.signal;
+
+      // 0ms instant local suggestions from caches + trending
+      const localPool = [...trendingFeed.india, ...trendingFeed.world];
+      for (const c of searchCache.values()) if (Array.isArray(c?.ranked)) localPool.push(...c.ranked);
+      const cacheHit = searchCache.get(q.toLowerCase());
+      if (cacheHit?.ranked?.length) { renderDetailSuggestions(cacheHit.ranked, false); return; }
+      const instant = scoreAndFilter(mergeItems(localPool), parsed, null);
+      renderDetailSuggestions(instant, true);
+
+      const searchTerm = parsed.imdbId || parsed.baseTitle;
+      if (!searchTerm) return;
+      const bag = [...localPool];
+      const pushAndPaint = (arr) => {
+        if (sig.aborted || idNow !== detSugId || !arr?.length) return;
+        bag.push(...arr);
+        const ranked = scoreAndFilter(mergeItems(bag), parsed, null);
+        if (ranked.length) renderDetailSuggestions(ranked, true);
+      };
+      await withCap(Promise.allSettled([
+        fetchCinemetaSearch(searchTerm, "movie", sig).then(pushAndPaint),
+        fetchCinemetaSearch(searchTerm, "series", sig).then(pushAndPaint),
+        fetchIMDb(searchTerm, sig, true).then(pushAndPaint),
+        fetchTVMaze(searchTerm, parsed, sig).then(pushAndPaint),
+        fetchAniList(searchTerm, sig).then(pushAndPaint)
+      ]), 2800);
+      if (sig.aborted || idNow !== detSugId) return;
+      renderDetailSuggestions(scoreAndFilter(mergeItems(bag), parsed, null), false);
+    };
+
+    const jumpFromDetailSearch = () => {
+      const q = (detInp?.value || "").trim();
+      hideDetailSuggestions();
+      closeDetailSheet();
+      state.lastQuery = q;
+      if (isSubjectPopupActive()) openSubjectSearch();
+      else openHomeSearch();
+      if (q && state.activeInput) {
+        state.activeInput.value = q;
+        state.activeClearBtn?.classList.add("visible");
+        runSearch(q, true);
+      }
+    };
+    detInp.oninput = () => {
+      const v = detInp.value;
+      detClr.classList.toggle("visible", v.length > 0);
+      clearTimeout(detSugTimer);
+      if (!v.trim()) { hideDetailSuggestions(); return; }
+      detSugTimer = setTimeout(() => runDetailSuggestions(v), 200);
+    };
+    detInp.onfocus = () => { if (detInp.value.trim() && detSugItems.length) sugWrap?.classList.remove("hidden"); };
+    detInp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); detInp.blur(); jumpFromDetailSearch(); } };
+    detGo.onclick = () => { detInp.blur(); jumpFromDetailSearch(); };
+    detClr.onclick = () => { detInp.value = ""; detClr.classList.remove("visible"); hideDetailSuggestions(); detInp.focus(); };
+    sugWrap.onclick = async (e) => {
+      if (e.target === sugWrap) { hideDetailSuggestions(); return; }
+      if (e.target.closest("[data-mr-sug-all]")) { jumpFromDetailSearch(); return; }
+      const rq = e.target.closest("[data-mr-sug-req]");
+      if (rq) {
+        e.stopPropagation();
+        const uid = rq.dataset.mrSugReq;
+        const found = detSugItems.find(x => x.uid === uid);
+        const ex = getUserReqForUid(uid);
+        if (ex) await deleteMovieRequest(ex);
+        else if (found) await submitMovieRequest(found, "");
+        renderDetailSuggestions(detSugItems, false);
+        return;
+      }
+      const row = e.target.closest("[data-mr-sug-uid]");
+      if (row) {
+        const picked = detSugItems.find(x => x.uid === row.dataset.mrSugUid);
+        if (picked) {
+          detInp.value = "";
+          detClr.classList.remove("visible");
+          hideDetailSuggestions();
+          openDetailSheet(picked);
+        }
+      }
+    };
+    sh._hideSuggestions = hideDetailSuggestions;
     document.body.appendChild(sh);
+    window.syncMovieReqBadges?.();
     return sh;
   }
+  function fallbackShowHue(item) {
+    const g = Array.isArray(item?.genres) ? item.genres.join(" ").toLowerCase() : "";
+    if (/myth|fantasy|epic|magic|adventure/.test(g)) return { h: 28, s: 66 };
+    if (/horror|thriller|slasher|vampire/.test(g)) return { h: 356, s: 62 };
+    if (/sci-?fi|cyber|space|future/.test(g)) return { h: 196, s: 68 };
+    if (/romance|love|musical/.test(g)) return { h: 332, s: 58 };
+    if (/comedy|sitcom|family|animation/.test(g)) return { h: 162, s: 58 };
+    if (/crime|mystery|noir|action|war/.test(g)) return { h: 218, s: 62 };
+    const s = String(item?.title || "Show");
+    let hash = 0;
+    for (let i = 0; i < s.length; i++) hash = (hash * 31 + s.charCodeAt(i)) % 360;
+    return { h: hash, s: 58 };
+  }
+  function rgbToHsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    let h = 0, s = 0, l = (max + min) / 2;
+    if (max !== min) {
+      const d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+      else if (max === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h *= 60;
+    }
+    return { h, s: s * 100, l: l * 100 };
+  }
+  function setSheetThemeVars(sh, h1, s1 = 64, h2 = null, s2 = null) {
+    if (!sh) return;
+    const hue1 = Math.round(((h1 % 360) + 360) % 360);
+    const sat1 = Math.max(48, Math.min(82, Math.round(s1)));
+    const hue2 = h2 != null ? Math.round(((h2 % 360) + 360) % 360) : ((hue1 + 28) % 360);
+    const sat2 = s2 != null ? Math.max(48, Math.min(84, Math.round(s2))) : sat1;
+    sh.style.setProperty("--mr-show-h", String(hue1));
+    sh.style.setProperty("--mr-show-s", `${sat1}%`);
+    sh.style.setProperty("--mr-show-h2", String(hue2));
+    sh.style.setProperty("--mr-show-s2", `${sat2}%`);
+    sh.classList.add("has-show-theme");
+  }
+  function clearShowThemeColor(sh) {
+    if (!sh) return;
+    sh.classList.remove("has-show-theme");
+    sh.style.removeProperty("--mr-show-h");
+    sh.style.removeProperty("--mr-show-s");
+    sh.style.removeProperty("--mr-show-h2");
+    sh.style.removeProperty("--mr-show-s2");
+  }
+  function extractPosterHistogram(cvData) {
+    const bins = new Float32Array(36);
+    const satBins = new Float32Array(36);
+    let totalW = 0;
+    for (let i = 0; i < cvData.length; i += 4) {
+      if (cvData[i + 3] < 120) continue;
+      const { h, s, l } = rgbToHsl(cvData[i], cvData[i + 1], cvData[i + 2]);
+      if (l < 14 || l > 88 || s < 20) continue;
+      const bin = Math.floor((((h % 360) + 360) % 360) / 10) % 36;
+      const w = Math.pow(s / 100, 1.35) * (1 - Math.abs(l - 50) / 52);
+      bins[bin] += w;
+      satBins[bin] += s * w;
+      totalW += w;
+    }
+    if (totalW <= 0.15) return null;
+    let bestBin = 0, bestScore = -1;
+    for (let b = 0; b < 36; b++) {
+      const smooth = bins[b] + 0.35 * (bins[(b + 35) % 36] + bins[(b + 1) % 36]);
+      if (smooth > bestScore) { bestScore = smooth; bestBin = b; }
+    }
+    let secondBin = -1, secondScore = 0;
+    for (let b = 0; b < 36; b++) {
+      const dist = Math.min(Math.abs(b - bestBin), 36 - Math.abs(b - bestBin)) * 10;
+      if (dist < 40) continue;
+      const smooth = bins[b] + 0.35 * (bins[(b + 35) % 36] + bins[(b + 1) % 36]);
+      if (smooth > secondScore) { secondScore = smooth; secondBin = b; }
+    }
+    const avgSat = (b) => bins[b] > 0 ? satBins[b] / bins[b] : 64;
+    const hasSecond = secondBin >= 0 && secondScore >= bestScore * 0.22;
+    return {
+      h1: bestBin * 10 + 5,
+      s1: Math.max(52, Math.min(82, avgSat(bestBin))),
+      h2: hasSecond ? secondBin * 10 + 5 : null,
+      s2: hasSecond ? Math.max(52, Math.min(84, avgSat(secondBin))) : null
+    };
+  }
+  function applyShowThemeColor(item, sh) {
+    if (!sh || !item) return;
+    const fb = fallbackShowHue(item);
+    const cacheKey = item.imdbId || cleanImgUrl(item.poster) || normStr(item.title);
+    if (posterHueCache.has(cacheKey)) {
+      const c = posterHueCache.get(cacheKey);
+      if (c) setSheetThemeVars(sh, c.h1, c.s1, c.h2, c.s2);
+      else setSheetThemeVars(sh, fb.h, fb.s);
+      return;
+    }
+    setSheetThemeVars(sh, fb.h, fb.s);
+
+    // Build CORS-safe probe list (Metahub sends ACAO: * whereas Amazon media URLs block CORS!)
+    const probes = [];
+    const addProbe = (u) => { const c = cleanImgUrl(u); if (c && !probes.includes(c)) probes.push(c); };
+    if (item.imdbId && /^tt\d{6,10}$/i.test(item.imdbId)) {
+      addProbe(`https://images.metahub.space/poster/small/${item.imdbId}/img`);
+    }
+    const posterRaw = cleanImgUrl(item.poster || "");
+    if (posterRaw && !/media-amazon\.com/i.test(posterRaw)) addProbe(posterRaw);
+    if (Array.isArray(item.posterPool)) item.posterPool.forEach(u => { if (!/media-amazon\.com/i.test(u)) addProbe(u); });
+    if (posterRaw) {
+      addProbe(/media-amazon\.com\/images\/M\//i.test(posterRaw) ? posterRaw.replace(/\._V1_.*?\.(jpg|jpeg|png|webp)$/i, "._V1_QL60_UX64_.$1") : posterRaw);
+    }
+    if (!probes.length) return;
+
+    const targetUid = item.uid;
+    let idx = 0;
+    const tryNext = () => {
+      if (idx >= probes.length || !state.activeDetailItem || state.activeDetailItem.uid !== targetUid) return;
+      const srcUrl = probes[idx++];
+      try {
+        const im = new Image();
+        im.crossOrigin = "anonymous";
+        im.referrerPolicy = "no-referrer";
+        im.onload = () => {
+          if (!state.activeDetailItem || state.activeDetailItem.uid !== targetUid) return;
+          try {
+            const cv = document.createElement("canvas");
+            cv.width = 24; cv.height = 24;
+            const ctx = cv.getContext("2d", { willReadFrequently: true });
+            if (!ctx) return;
+            ctx.drawImage(im, 0, 0, 24, 24);
+            const palette = extractPosterHistogram(ctx.getImageData(0, 0, 24, 24).data);
+            if (palette) {
+              posterHueCache.set(cacheKey, palette);
+              if (posterHueCache.size > 40) posterHueCache.delete(posterHueCache.keys().next().value);
+              setSheetThemeVars(sh, palette.h1, palette.s1, palette.h2, palette.s2);
+            } else {
+              tryNext();
+            }
+          } catch {
+            tryNext();
+          }
+        };
+        im.onerror = tryNext;
+        im.src = srcUrl;
+      } catch {
+        tryNext();
+      }
+    };
+    tryNext();
+  }
+
   function closeDetailSheet() {
+    clearAgeCountdownTimer();
+    clearHeroSlideTimer();
     if (state.detailController) { state.detailController.abort(); state.detailController = null; }
     if (state.seasonController) { state.seasonController.abort(); state.seasonController = null; }
     state.activeDetailItem = null;
     state.activeDetailState.trailerOpen = false;
     const sh = document.getElementById("movie-detail-sheet");
+    sh?._hideSuggestions?.();
+    clearShowThemeColor(sh);
     const trSlot = sh?.querySelector("[data-mr-trailer-slot]");
     if (trSlot) trSlot.innerHTML = "";
     sh?.classList.add("hidden");
@@ -2499,6 +3020,7 @@
   }
 
   async function openDetailSheet(item, forceFresh = false) {
+    clearAgeCountdownTimer();
     if (state.enrichController) { state.enrichController.abort(); state.enrichController = null; }
     if (state.detailController) state.detailController.abort();
     if (state.seasonController) state.seasonController.abort();
@@ -2506,18 +3028,26 @@
     const signal = state.detailController.signal;
 
     const sh = ensureDetailSheet();
-    sh.querySelector("[data-mr-det-title]").textContent = item.title || "Details";
+    const detInp = sh.querySelector("[data-mr-det-search]");
+    const detClr = sh.querySelector("[data-mr-det-clear]");
+    sh._hideSuggestions?.();
+    if (detInp) {
+      detInp.value = "";
+      detClr?.classList.remove("visible");
+    }
+    window.syncMovieReqBadges?.();
     const body = sh.querySelector("[data-mr-det-body]");
     body.scrollTop = 0;
 
     state.activeDetailItem = { ...item };
-    state.activeDetailState = { season: item.matchedSeasonNum || item.seasonNum || null, epFilter: "", epSort: "asc", plotExpanded: false, userNote: item.userNote || "", trailerOpen: false };
+    state.activeDetailState = { season: item.matchedSeasonNum || item.seasonNum || null, epFilter: "", epSort: "asc", plotExpanded: false, trailerOpen: false, trailerIds: [], trailerIdx: 0 };
+    applyShowThemeColor(item, sh);
     sh.classList.remove("hidden");
     window.SceneActivity?.refresh?.();
 
     const hasFull = !forceFresh && item._detailLoaded && item.castDetailed?.some(c => c.photo);
     if (!hasFull) {
-      body.innerHTML = `<div class="mr-hero-box"><div class="mr-hero"><div class="mr-hero-poster">${renderPosterInner([...(item.posterPool || []), item.poster].filter(Boolean), item.title, item.year || "", 320, item.imdbId)}</div><div class="mr-load-panel" style="flex:1;min-width:0;"><div class="mr-load-row"><span class="mr-spin"></span><span>Loading full details...</span></div><div class="mr-skel w70"></div><div class="mr-skel w50"></div><div class="mr-skel w85"></div></div></div></div><div class="mr-center-box"><div class="mr-center-desc">Cast &amp; crew photos, age limit, ratings aur episodes load ho rahe hain...</div></div>`;
+      body.innerHTML = `<div class="mr-cinema-hero"><div class="mr-cinema-bg-tint" aria-hidden="true"></div><div class="mr-cinema-row"><div class="mr-hero-poster">${renderPosterInner([...(item.posterPool || []), item.poster].filter(Boolean), item.title, item.year || "", 360, item.imdbId, item)}</div><div class="mr-load-panel" style="flex:1;min-width:0;padding-bottom:12px;"><div class="mr-load-row"><span class="mr-spin"></span><span>Loading show...</span></div><div class="mr-skel w85"></div><div class="mr-skel w70"></div><div class="mr-skel w50"></div></div></div></div><div class="mr-det-body-pad"><div class="mr-center-box"><div class="mr-center-desc">Cast photos, age limit, IMDb rating &amp; episodes load ho rahe hain...</div></div></div>`;
       const targetUid = item.uid;
       await enrichDetailFull(state.activeDetailItem, signal, state.activeDetailState.season);
       if (signal.aborted || !state.activeDetailItem || state.activeDetailItem.uid !== targetUid) return;
@@ -2539,13 +3069,16 @@
       const code = `S${String(ep.season).padStart(2, "0")}E${String(ep.number).padStart(2, "0")}`;
       const epUid = `ep_${item.imdbId || item.tvmazeId || normStr(item.title)}_${code}`;
       const epSaved = isRequested(epUid), upcoming = isUpcomingDate(ep.airdate);
+      const epGate = epSaved ? { state: "allowed" } : getAgeGateInfo(item);
+      const epBtnCls = epSaved ? "saved" : (epGate.state === "locked" ? "locked" : (epGate.state === "force" ? "force" : ""));
+      const epBtnTxt = epSaved ? "Req'd" : (epGate.state === "locked" ? "🔒" : (epGate.state === "force" ? "Force" : "+ Req"));
       const durText = formatRuntimeMinutes(ep.runtime), rateVal = ep.rating?.average ? Number(ep.rating.average).toFixed(1) : null, rateSrc = ep.rating?.source || "IMDb";
       const summary = stripHtml(ep.summary || "");
       return `<div class="mr-ep-card ${item.seasonNum === ep.season && item.episodeNum === ep.number ? "highlight" : ""} ${upcoming ? "upcoming" : ""}" data-mr-ep-card>
-        <div class="mr-ep-thumb">${renderThumbImg(ep.image?.medium, code)}</div>
+        <div class="mr-ep-thumb">${renderThumbImg(ep.image?.medium, code, getEpisodeBlurState(ep, item))}</div>
         <div class="mr-ep-info">
           <div class="mr-ep-head"><div class="mr-ep-name"><span class="mr-ep-code">${code}</span>${esc(ep.name)}</div>
-            <button type="button" class="mr-ep-req ${epSaved ? "saved" : ""}" data-mr-ep-req="${esc(epUid)}" data-ep-s="${ep.season}" data-ep-n="${ep.number}" data-ep-name="${esc(ep.name)}" data-ep-air="${esc(ep.airdate || "")}" data-ep-rt="${esc(durText || "")}" data-ep-rate="${esc(rateVal || "")}" data-ep-rsrc="${esc(rateSrc)}" data-ep-img="${esc(ep.image?.medium || "")}">${epSaved ? "Req'd" : "+ Req"}</button>
+            <button type="button" class="mr-ep-req ${epBtnCls}" data-mr-ep-req="${esc(epUid)}" data-ep-s="${ep.season}" data-ep-n="${ep.number}" data-ep-name="${esc(ep.name)}" data-ep-air="${esc(ep.airdate || "")}" data-ep-rt="${esc(durText || "")}" data-ep-rate="${esc(rateVal || "")}" data-ep-rsrc="${esc(rateSrc)}" data-ep-img="${esc(ep.image?.medium || "")}">${epBtnTxt}</button>
           </div>
           <div class="mr-ep-chips">
             ${rateVal ? `<span class="mr-ep-chip rate">★ ${rateVal} ${esc(rateSrc)}</span>` : ""}
@@ -2558,7 +3091,41 @@
     }).join("");
   }
 
+  function collectHeroSlides(item) {
+    const urls = [];
+    const seen = new Set();
+    const normKey = (u) => {
+      if (/media-amazon\.com\/images\/M\//i.test(u)) return u.replace(/\._V1_.*\.(jpg|jpeg|png|webp)$/i, "");
+      return u.split("?")[0].toLowerCase();
+    };
+    const push = (raw) => {
+      const u = cleanImgUrl(raw);
+      if (!u) return;
+      const finalUrl = /media-amazon\.com\/images\/M\//i.test(u)
+        ? u.replace(/\._V1_.*?\.(jpg|jpeg|png|webp)$/i, "._V1_QL75_UX480_.$1")
+        : u;
+      const k = normKey(finalUrl);
+      if (seen.has(k)) return;
+      seen.add(k);
+      urls.push(finalUrl);
+    };
+    // Strictly exact-ID verified sources only (no random posterPool/wiki fallback)
+    if (Array.isArray(item.backgrounds)) item.backgrounds.forEach(push);
+    if (Array.isArray(item.gallery)) item.gallery.forEach(push);
+    if (item.imdbId && /^tt\d{6,10}$/i.test(item.imdbId)) {
+      push(`https://images.metahub.space/background/medium/${item.imdbId}/img`);
+    }
+    if (Array.isArray(item._episodes) && item._episodes.length) {
+      for (const ep of item._episodes) {
+        if (ep?.image?.medium && !getEpisodeBlurState(ep, item)) push(ep.image.medium);
+      }
+    }
+    return urls;
+  }
+
   function renderDetailContent(item) {
+    clearAgeCountdownTimer();
+    clearHeroSlideTimer();
     const body = document.querySelector("[data-mr-det-body]");
     if (!body || !item) return;
     const prevScroll = body.scrollTop;
@@ -2567,6 +3134,9 @@
     const yearStr = formatYearDisplay(item) || "TBA";
     const isSeriesLike = item.type === "series" || item.type === "anime" || item.type === "episode" || item.seasonsCount || item.episodesCount;
     const st = item.statusObj || normalizeShowStatus(item.statusRaw, item);
+    const cleanAge = sanitizeAgeDisplay(item.age);
+    if (cleanAge) item.age = cleanAge;
+    const gate = saved ? { state: "allowed", minAge: 0, text: "" } : getAgeGateInfo(item);
 
     const badges = [];
     if (item._isTrending) badges.push(`<span class="mr-badge b-trending">🔥 Trending</span>`);
@@ -2576,19 +3146,28 @@
     if (item.runtime) badges.push(`<span class="mr-badge">⏱ ${esc(item.runtime)}</span>`);
     if (item.imdbId) badges.push(`<span class="mr-badge b-imdb">${esc(item.imdbId)}</span>`);
 
-    const ratingLabel = item.ratingSource ? `${item.ratingSource} Rating` : "IMDb Rating";
-    const ratingText = item.rating ? `★ ${Number(item.rating).toFixed(1)} / 10` : "Unrated / TBA";
-    const ratingSub = item.ratingVotes ? formatVotes(item.ratingVotes) : (item.rating ? `${item.ratingSource || "IMDb"} Score` : "No score listed yet");
-    const ageText = item.age ? item.age.short : "Not Listed";
-    const ageSub = item.age ? `${item.age.raw}${item.age.source ? ` · ${item.age.source}` : ""}` : "No public cert found";
+    const isImdbRating = !item.ratingSource || /imdb/i.test(item.ratingSource);
+    const ratingHeadHtml = isImdbRating ? `<span class="mr-imdb-logo">IMDb</span>` : `<span>${esc(item.ratingSource)} Rating</span>`;
+    const ratingValHtml = item.rating
+      ? `<span style="color:#f5c518;">★</span><span>${Number(item.rating).toFixed(1)}</span><small style="font-size:10px;color:var(--mr-muted);font-weight:700;">/10</small>`
+      : `<span style="color:var(--mr-text-2);font-size:12.5px;">Unrated</span>`;
+    const ratingSub = item.ratingVotes ? formatVotes(item.ratingVotes) : (item.rating ? (isImdbRating ? "Official Score" : `${item.ratingSource} Score`) : "No score yet");
+    const ageText = cleanAge ? cleanAge.short : "Not Listed";
+    const ageSub = cleanAge ? (cleanAge.meaning || cleanAge.guide) : "Certificate abhi available nahi hai";
     const seasonStatTitle = isSeriesLike ? "Seasons & Episodes" : "Duration / Format";
     const seasonStatVal = isSeriesLike ? (item.seasonsCount || item.episodesCount ? `${item.seasonsCount ? `${item.seasonsCount}S` : ""}${item.seasonsCount && item.episodesCount ? " · " : ""}${item.episodesCount ? `${item.episodesCount} Eps` : ""}` : "Series Info") : (item.runtime || "Feature Film");
     const seasonStatSub = isSeriesLike ? (item.network ? `On ${item.network}` : (st?.label || "Total count")) : (item.genres?.[0] || "Movie");
-    const retryBtn = (!item.rating || !item.age) ? `<button type="button" class="mr-retry-mini" data-mr-retry-meta="1">Retry</button>` : "";
+    const retryBtn = (!item.rating || !cleanAge) ? `<button type="button" class="mr-retry-mini" data-mr-retry-meta="1">Retry</button>` : "";
     const ytTrailerId = item.trailerYtId || extractYouTubeId(item.trailerUrl);
-    const trailerSearchHref = `https://www.youtube.com/results?search_query=${encodeURIComponent(`${item.title} ${item.year || ""} official trailer`)}`;
+    const imdbEmbedUrl = /imdb\.com\/video\//i.test(String(item.trailerUrl || "")) && /\/embed/i.test(String(item.trailerUrl || "")) ? item.trailerUrl : "";
     const existingTrailerSlot = body.querySelector("[data-mr-trailer-slot]");
     const keepTrailerNode = (state.activeDetailState.trailerOpen && existingTrailerSlot && existingTrailerSlot.firstElementChild) ? existingTrailerSlot.firstElementChild : null;
+
+    const reqBtnCls = saved ? "disapprove" : (gate.state === "locked" ? "locked" : (gate.state === "force" ? "force" : "primary"));
+    const reqBtnText = saved ? "Remove Request" : (gate.state === "locked" ? `🔒 Locked (${gate.minAge}+)` : (gate.state === "force" ? "⚡ Force Request Now" : "+ Request Now"));
+    const ageGateBanner = (!saved && gate.state !== "allowed")
+      ? `<div class="mr-age-gate-box${gate.state === "force" ? " is-close" : ""}"><div class="mr-age-gate-title">${gate.state === "force" ? `Almost Eligible (${gate.minAge}+) · Force Request Available` : `Age Restricted (${gate.minAge}+)`}</div><div class="mr-age-gate-cd" data-mr-age-cd>${esc(gate.text)}</div></div>`
+      : "";
 
     const castList = item.castDetailed?.length ? item.castDetailed : (item.cast || []).map(name => ({ name, role: "", photo: null }));
     const crewRows = [];
@@ -2599,7 +3178,7 @@
     if (item.countries?.length) crewRows.push(["Country", item.countries.slice(0, 3).join(", ")]);
     if (item.languages?.length) crewRows.push(["Language", item.languages.slice(0, 3).join(", ")]);
 
-    const castHtml = (castList.length || crewRows.length) ? `<div class="mr-info-block"><div class="mr-info-label"><span>Cast &amp; Crew</span>${castList.length ? `<span>${castList.length} artists</span>` : ""}</div>${castList.length ? `<div class="mr-cast-strip">${castList.map(c => `<div class="mr-cast-card"><div class="mr-cast-photo" style="background:${fallbackTone(c.name)}">${renderCastPhoto(c.photo, c.name)}</div><div class="mr-cast-meta"><div class="mr-cast-name">${esc(c.name)}</div>${c.role ? `<div class="mr-cast-role">${esc(c.role)}</div>` : ""}</div></div>`).join("")}</div>` : ""}${crewRows.length ? `<div class="mr-kv-list">${crewRows.map(([k, v]) => `<div class="mr-kv-row"><span class="mr-kv-k">${esc(k)}</span><span class="mr-kv-v">${esc(v)}</span></div>`).join("")}</div>` : ""}</div>` : "";
+    const castHtml = (castList.length || crewRows.length) ? `<div class="mr-ed-section"><div class="mr-ed-head"><span class="mr-ed-title">Cast &amp; Crew</span>${castList.length ? `<span class="mr-ed-meta">${castList.length} artists</span>` : ""}</div>${castList.length ? `<div class="mr-cast-strip">${castList.map(c => `<div class="mr-cast-card"><div class="mr-cast-photo" style="background:${fallbackTone(c.name)}">${renderCastPhoto(c.photo, c.name)}</div><div class="mr-cast-meta"><div class="mr-cast-name">${esc(c.name)}</div>${c.role ? `<div class="mr-cast-role">${esc(c.role)}</div>` : ""}</div></div>`).join("")}</div>` : ""}${crewRows.length ? `<div class="mr-crew-chips">${crewRows.map(([k, v]) => `<div class="mr-crew-chip"><b>${esc(k)}</b><span>${esc(v)}</span></div>`).join("")}</div>` : ""}</div>` : "";
 
     let seasonsHtml = "", seasonMap = null;
     if (Array.isArray(item._episodes) && item._episodes.length) {
@@ -2610,7 +3189,7 @@
       if (!state.activeDetailState.season || !seasonMap.has(state.activeDetailState.season)) state.activeDetailState.season = sNums[0];
       const activeS = state.activeDetailState.season;
       const sortLabel = state.activeDetailState.epSort === "asc" ? "1→N" : (state.activeDetailState.epSort === "desc" ? "N→1" : "★ Top");
-      seasonsHtml = `<div class="mr-info-block"><div class="mr-info-label"><span>Seasons &amp; Episodes</span><span>${sNums.length}S · ${item._episodes.length} Eps</span></div>
+      seasonsHtml = `<div class="mr-ed-section"><div class="mr-ed-head"><span class="mr-ed-title">Seasons &amp; Episodes</span><span class="mr-ed-meta">${sNums.length}S · ${item._episodes.length} Eps</span></div>
         <div class="mr-season-tabs">${sNums.map(sn => { const se = seasonMap.get(sn); const tba = se.length === 0 || se.some(e => isUpcomingDate(e.airdate)); return `<button type="button" class="mr-season-tab ${sn === activeS ? "active" : ""}" data-mr-season="${sn}">S${sn} (${se.length || "TBA"})${tba ? `<span class="mr-tba-dot"></span>` : ""}</button>`; }).join("")}</div>
         <div class="mr-ep-controls"><input type="search" class="mr-ep-filter" data-mr-ep-filter placeholder="Season ${activeS} episode search..." value="${esc(state.activeDetailState.epFilter)}" /><button type="button" class="mr-ep-sort" data-mr-ep-sort>Sort: ${sortLabel}</button></div>
         <div class="mr-ep-list" data-mr-ep-list>${renderEpisodeCardsHTML(item, seasonMap)}</div></div>`;
@@ -2618,44 +3197,125 @@
 
     const longPlot = (item.plot || "").length > 260;
     const plotText = (longPlot && !state.activeDetailState.plotExpanded) ? item.plot.slice(0, 260) + "..." : item.plot;
+    const adultInfo = getAdultBlurState(item);
+    applyShowThemeColor(item, document.getElementById("movie-detail-sheet"));
+    const heroSlides = collectHeroSlides(item);
+    const heroBgHtml = heroSlides.length
+      ? `<img class="mr-cinema-bg-img${adultInfo.blur ? " mr-adult-blur" : ""}" data-mr-hero-bg-img src="${esc(heroSlides[0])}" alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" style="opacity:0;" />`
+      : "";
+    const eyebrowParts = [esc(String(item.type || "movie").toUpperCase())];
+    if (item.seasonNum && item.episodeNum) eyebrowParts.push(`S${String(item.seasonNum).padStart(2, "0")}E${String(item.episodeNum).padStart(2, "0")}`);
+    if (item.runtime) eyebrowParts.push(esc(item.runtime));
 
     body.innerHTML = `
-      <div class="mr-hero-box">
-        <div class="mr-hero">
-          <div class="mr-hero-poster">${renderPosterInner([...(item.posterPool || []), item.poster].filter(Boolean), item.title, item.year || item.type, 320, item.imdbId)}</div>
+      <div class="mr-cinema-hero">
+        ${heroBgHtml}
+        <div class="mr-cinema-bg-scrim" aria-hidden="true"></div>
+        <div class="mr-cinema-bg-tint" aria-hidden="true"></div>
+        <div class="mr-cinema-row">
+          <div class="mr-hero-poster" data-mr-hero-poster>
+            ${renderPosterInner([...(item.posterPool || []), item.poster].filter(Boolean), item.title, item.year || item.type, 400, item.imdbId, item)}
+          </div>
           <div class="mr-hero-info">
-            <div class="mr-hero-top">
-              <div class="mr-hero-title">${esc(item.title)}</div>
-              ${item.altTitle ? `<div class="mr-hero-alt">${esc(item.altTitle)}</div>` : ""}
-              ${item.parentShow ? `<div class="mr-hero-parent">${esc(item.parentShow)}</div>` : ""}
-              <div class="mr-badges mr-hero-badges">${badges.join("")}</div>
+            <div class="mr-hero-eyebrow">
+              <span>${eyebrowParts.join(" · ")}</span>
+              ${st ? `<span class="mr-status-dot ${st.cls}">● ${esc(st.label)}</span>` : ""}
             </div>
-            <div class="mr-hero-foot">
-              <span class="mr-hero-genre">${esc(item.genres?.length ? item.genres.slice(0, 3).join(" · ") : (yearStr !== "TBA" ? yearStr : ""))}</span>
-              <button type="button" class="mr-trailer-btn${state.activeDetailState.trailerOpen ? " is-open" : ""}" data-mr-trailer-btn aria-expanded="${state.activeDetailState.trailerOpen ? "true" : "false"}">${state.activeDetailState.trailerOpen ? "■ Hide" : "▶ Trailer"}</button>
+            <h2 class="mr-hero-title">${esc(item.title)}</h2>
+            ${item.altTitle ? `<div class="mr-hero-alt">${esc(item.altTitle)}</div>` : ""}
+            ${item.parentShow ? `<div class="mr-hero-parent">${esc(item.parentShow)}</div>` : ""}
+            <div class="mr-hero-rating-row">${renderImdbBadgeInline(item.rating, item.ratingSource, item.ratingVotes, true)}</div>
+            <div class="mr-hero-meta-pills">
+              ${cleanAge ? `<span class="mr-age-chip ${cleanAge.tier}">${esc(cleanAge.short)}</span>` : ""}
+              ${item._isTrending ? `<span class="mr-badge b-trending">🔥 Trending</span>` : ""}
+              ${item.imdbId ? `<span class="mr-badge b-imdb">${esc(item.imdbId)}</span>` : ""}
             </div>
           </div>
         </div>
-        <div class="mr-trailer-slot" data-mr-trailer-slot></div>
+        ${item.genres?.length ? `<div class="mr-genre-row">${item.genres.slice(0, 4).map(g => `<span class="mr-genre-pill">${esc(g)}</span>`).join("")}</div>` : ""}
+        ${ageGateBanner ? `<div style="position:relative;z-index:3;margin-top:9px;">${ageGateBanner}</div>` : ""}
+        <div class="mr-cta-row">
+          <button type="button" class="mr-trailer-btn${state.activeDetailState.trailerOpen ? " is-open" : ""}" data-mr-trailer-btn aria-expanded="${state.activeDetailState.trailerOpen ? "true" : "false"}">${state.activeDetailState.trailerOpen ? "■ Hide Trailer" : "▶ Watch Trailer"}</button>
+          <button type="button" class="mr-btn mr-cta-req ${reqBtnCls}" data-mr-det-req>${reqBtnText}</button>
+          <button type="button" class="mr-btn mr-cta-icon" data-mr-det-share aria-label="Share" title="Share">⤴</button>
+          ${item.imdbId ? `<button type="button" class="mr-btn mr-cta-icon" data-mr-det-copy aria-label="Copy ID" title="Copy IMDb ID">ID</button>` : ""}
+        </div>
+        <div class="mr-trailer-slot" style="position:relative;z-index:3;" data-mr-trailer-slot></div>
       </div>
-      <div class="mr-stats-grid">
-        <div class="mr-stat-tile"><span class="mr-stat-k"><span>${esc(ratingLabel)}</span>${!item.rating ? retryBtn : ""}</span><span class="mr-stat-v" style="color:${item.rating ? "var(--mr-gold)" : "var(--mr-text-2)"}">${esc(ratingText)}</span><span class="mr-stat-sub">${esc(ratingSub)}</span></div>
-        <div class="mr-stat-tile"><span class="mr-stat-k"><span>Age Limit</span>${!item.age ? retryBtn : ""}</span><span class="mr-stat-v">${esc(ageText)}</span><span class="mr-stat-sub">${esc(ageSub)}</span></div>
-        <div class="mr-stat-tile"><span class="mr-stat-k">Release / Status</span><span class="mr-stat-v">${esc(yearStr)}</span><span class="mr-stat-sub">${esc(st ? st.label : (item.airDate ? `Released ${formatShortDate(item.airDate)}` : "Release timeline"))}</span></div>
-        <div class="mr-stat-tile"><span class="mr-stat-k">${esc(seasonStatTitle)}</span><span class="mr-stat-v" style="color:${isSeriesLike ? "var(--mr-cyan)" : "var(--mr-text)"}">${esc(seasonStatVal)}</span><span class="mr-stat-sub">${esc(seasonStatSub)}</span></div>
-      </div>
-      ${item.age ? `<div class="mr-age-banner ${item.age.tier}"><span class="mr-age-big">${esc(item.age.short)}</span><span>${esc(item.age.guide)}</span></div>` : ""}
-      ${existingReq && existingReq.adminMessage ? `<div class="mr-admin-msg-box ${existingReq.status || "pending"}" style="margin-bottom:8px;"><b>Admin message (${esc((existingReq.status || "pending").toUpperCase())})</b>${esc(existingReq.adminMessage)}</div>` : ""}
-      ${!saved ? `<input type="text" class="mr-note-input" data-mr-req-note placeholder="Optional note (e.g. Hindi dubbed, 720p, full season)..." maxlength="300" value="${esc(state.activeDetailState.userNote)}" />` : ""}
-      <div class="mr-sheet-actions">
-        <button type="button" class="mr-btn ${saved ? "disapprove" : "primary"}" data-mr-det-req>${saved ? "Remove Request" : "+ Request Show"}</button>
-        <button type="button" class="mr-btn" style="flex:0 0 auto;" data-mr-det-share>Share</button>
-        ${item.imdbId ? `<button type="button" class="mr-btn" style="flex:0 0 auto;" data-mr-det-copy>ID</button>` : ""}
-      </div>
-      ${item.awards ? `<div class="mr-info-block"><div class="mr-info-label"><span>Awards</span></div><div class="mr-info-text">🏆 ${esc(item.awards)}</div></div>` : ""}
-      ${item.plot ? `<div class="mr-info-block"><div class="mr-info-label"><span>Overview</span></div><div class="mr-info-text">${esc(plotText)}</div>${longPlot ? `<button type="button" class="mr-link-btn" data-mr-plot-toggle>${state.activeDetailState.plotExpanded ? "Show less" : "Read more"}</button>` : ""}</div>` : ""}
-      ${castHtml}
-      ${seasonsHtml}`;
+      <div class="mr-det-body-pad">
+        <div class="mr-score-ribbon">
+          <div class="mr-score-cell">
+            <span class="mr-score-k">${ratingHeadHtml}</span>
+            <span class="mr-score-v">${ratingValHtml}</span>
+            <span class="mr-score-sub">${esc(ratingSub)}</span>
+          </div>
+          <div class="mr-score-cell">
+            <span class="mr-score-k">Age${!cleanAge ? ` ${retryBtn}` : ""}</span>
+            <span class="mr-score-v">${esc(ageText)}</span>
+            <span class="mr-score-sub">${esc(ageSub)}</span>
+          </div>
+          <div class="mr-score-cell">
+            <span class="mr-score-k">Release</span>
+            <span class="mr-score-v">${esc(yearStr)}</span>
+            <span class="mr-score-sub">${esc(st ? st.label : (item.airDate ? formatShortDate(item.airDate) : "Timeline"))}</span>
+          </div>
+          <div class="mr-score-cell">
+            <span class="mr-score-k">${isSeriesLike ? "Episodes" : "Length"}</span>
+            <span class="mr-score-v" style="color:${isSeriesLike ? "var(--mr-cyan)" : "var(--mr-text)"}">${esc(seasonStatVal)}</span>
+            <span class="mr-score-sub">${esc(seasonStatSub)}</span>
+          </div>
+        </div>
+        ${cleanAge ? `<div class="mr-age-banner ${cleanAge.tier}"><span class="mr-age-big">${esc(cleanAge.short)}</span><span>${esc(cleanAge.guide || cleanAge.meaning)}</span></div>` : ""}
+        ${existingReq && existingReq.adminMessage ? `<div class="mr-admin-msg-box ${existingReq.status || "pending"}" style="margin-bottom:10px;"><b>Admin message (${esc((existingReq.status || "pending").toUpperCase())})</b>${esc(existingReq.adminMessage)}</div>` : ""}
+        ${item.awards ? `<div class="mr-award-ribbon"><span>🏆</span><span>${esc(item.awards)}</span></div>` : ""}
+        ${item.plot ? `<div class="mr-ed-section"><div class="mr-ed-head"><span class="mr-ed-title">Storyline</span></div><div class="mr-info-text">${esc(plotText)}</div>${longPlot ? `<button type="button" class="mr-link-btn" style="padding-left:0;margin-top:4px;" data-mr-plot-toggle>${state.activeDetailState.plotExpanded ? "Show less" : "Read more"}</button>` : ""}</div>` : ""}
+        ${castHtml}
+        ${seasonsHtml}
+      </div>`;
+
+    // Full-bleed atmospheric background slideshow (high-contrast scrim guarantees crisp readability)
+    const bgImgEl = body.querySelector("[data-mr-hero-bg-img]");
+    if (bgImgEl && heroSlides.length) {
+      let sIdx = 0;
+      const validSlides = [...heroSlides];
+      const showBg = (nextIdx) => {
+        if (!validSlides.length) { bgImgEl.style.opacity = "0"; clearHeroSlideTimer(); return; }
+        sIdx = (nextIdx + validSlides.length) % validSlides.length;
+        bgImgEl.src = validSlides[sIdx];
+      };
+      bgImgEl.onload = () => {
+        if (!bgImgEl.naturalWidth || bgImgEl.naturalWidth < 20) {
+          validSlides.splice(sIdx, 1);
+          showBg(sIdx);
+          return;
+        }
+        bgImgEl.classList.add("is-loaded");
+        bgImgEl.style.opacity = "";
+      };
+      bgImgEl.onerror = () => {
+        validSlides.splice(sIdx, 1);
+        if (!validSlides.length) { bgImgEl.style.opacity = "0"; bgImgEl.remove(); clearHeroSlideTimer(); return; }
+        showBg(sIdx % validSlides.length);
+      };
+      if (validSlides.length > 1) {
+        heroSlideTimer = window.setInterval(() => {
+          if (!bgImgEl.isConnected || !state.activeDetailItem || state.activeDetailItem.uid !== item.uid) { clearHeroSlideTimer(); return; }
+          if (state.activeDetailState.trailerOpen) return;
+          showBg(sIdx + 1);
+        }, 3800);
+      }
+    }
+
+    if (!saved && gate.state !== "allowed") {
+      ageCountdownTimer = window.setInterval(() => {
+        const cdEl = body.querySelector("[data-mr-age-cd]");
+        if (!cdEl || !state.activeDetailItem || state.activeDetailItem.uid !== item.uid) { clearAgeCountdownTimer(); return; }
+        const fresh = getAgeGateInfo(item);
+        if (fresh.state === "allowed") { clearAgeCountdownTimer(); renderDetailContent(state.activeDetailItem); return; }
+        cdEl.textContent = fresh.text;
+        if (fresh.state === "force" && gate.state !== "force") { clearAgeCountdownTimer(); renderDetailContent(state.activeDetailItem); }
+      }, 1000);
+    }
 
     const trSlot = body.querySelector("[data-mr-trailer-slot]");
     const trBtn = body.querySelector("[data-mr-trailer-btn]");
@@ -2663,20 +3323,31 @@
       if (!trBtn) return;
       trBtn.classList.toggle("is-open", isOpen);
       trBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
-      trBtn.textContent = isOpen ? "■ Hide" : "▶ Trailer";
+      trBtn.textContent = isOpen ? "■ Hide Trailer" : "▶ Watch Trailer";
     };
     const closeInlineTrailer = () => {
       state.activeDetailState.trailerOpen = false;
       if (trSlot) trSlot.innerHTML = "";
       syncTrailerBtn(false);
     };
-    const mountInlineTrailerFrame = (ytId) => {
+    const mountInlineTrailerFrame = (idsList, idx = 0) => {
       if (!trSlot) return;
-      if (ytId) {
-        const watchHref = `https://www.youtube.com/watch?v=${encodeURIComponent(ytId)}`;
-        trSlot.innerHTML = `<div class="mr-trailer-card"><div class="mr-trailer-bar"><span>▶ Official Trailer</span><span class="mr-trailer-bar-actions"><a href="${esc(watchHref)}" target="_blank" rel="noopener noreferrer" class="mr-trailer-ext" title="Open on YouTube if blocked">YT ↗</a><button type="button" class="mr-trailer-x" data-mr-trailer-close aria-label="Close trailer">×</button></span></div><div class="mr-trailer-stage"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?autoplay=1&rel=0&modestbranding=1&playsinline=1" title="${esc(item.title)} Trailer" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div></div>`;
+      const list = Array.isArray(idsList) ? idsList.filter(Boolean) : [];
+      if (list.length) {
+        const curIdx = idx % list.length;
+        const ytId = list[curIdx];
+        const originParam = /^https?:$/.test(location.protocol) ? `&origin=${encodeURIComponent(location.origin)}` : "";
+        const embedSrc = `https://www.youtube.com/embed/${encodeURIComponent(ytId)}?autoplay=1&playsinline=1&rel=0&modestbranding=1${originParam}`;
+        const nextBtn = list.length > 1 ? `<button type="button" class="mr-trailer-ext" data-mr-trailer-next>Next ▸</button>` : "";
+        trSlot.innerHTML = `<div class="mr-trailer-card"><div class="mr-trailer-bar"><span>▶ Trailer ${list.length > 1 ? `(${curIdx + 1}/${list.length})` : ""}</span><span class="mr-trailer-bar-actions">${nextBtn}<button type="button" class="mr-trailer-x" data-mr-trailer-close aria-label="Close trailer">×</button></span></div><div class="mr-trailer-stage"><iframe src="${esc(embedSrc)}" title="${esc(item.title)} Trailer" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div></div>`;
+        trSlot.querySelector("[data-mr-trailer-next]")?.addEventListener("click", () => {
+          state.activeDetailState.trailerIdx = (curIdx + 1) % list.length;
+          mountInlineTrailerFrame(list, state.activeDetailState.trailerIdx);
+        });
+      } else if (imdbEmbedUrl) {
+        trSlot.innerHTML = `<div class="mr-trailer-card"><div class="mr-trailer-bar"><span>▶ Trailer</span><button type="button" class="mr-trailer-x" data-mr-trailer-close aria-label="Close trailer">×</button></div><div class="mr-trailer-stage"><iframe src="${esc(imdbEmbedUrl)}" title="${esc(item.title)} Trailer" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div></div>`;
       } else {
-        trSlot.innerHTML = `<div class="mr-trailer-card"><div class="mr-trailer-bar"><span>Trailer unavailable inline</span><button type="button" class="mr-trailer-x" data-mr-trailer-close aria-label="Close trailer">×</button></div><div class="mr-trailer-empty"><span>Is title ka embed YouTube trailer ID nahi mila.</span><a href="${esc(trailerSearchHref)}" target="_blank" rel="noopener noreferrer" class="mr-trailer-fallback-link">Search on YouTube ↗</a></div></div>`;
+        trSlot.innerHTML = `<div class="mr-trailer-card"><div class="mr-trailer-bar"><span>Trailer unavailable</span><button type="button" class="mr-trailer-x" data-mr-trailer-close aria-label="Close trailer">×</button></div><div class="mr-trailer-empty"><span>Is title ka trailer abhi nahi mila. Cloudflare Worker deploy hone ke baad har show ka trailer yahi play hoga.</span></div></div>`;
       }
       trSlot.querySelector("[data-mr-trailer-close]")?.addEventListener("click", closeInlineTrailer);
     };
@@ -2688,34 +3359,43 @@
       if (state.activeDetailState.trailerOpen) { closeInlineTrailer(); return; }
       state.activeDetailState.trailerOpen = true;
       syncTrailerBtn(true);
-      let id = item.trailerYtId || extractYouTubeId(item.trailerUrl) || ytTrailerId;
-      if (!id && item.imdbId && trSlot) {
-        trSlot.innerHTML = `<div class="mr-trailer-card"><div class="mr-trailer-bar"><span style="display:inline-flex;align-items:center;gap:6px;"><span class="mr-spin" style="width:12px;height:12px;flex-basis:12px;"></span>Finding trailer...</span><button type="button" class="mr-trailer-x" data-mr-trailer-close aria-label="Close trailer">×</button></div></div>`;
+      const idPool = [];
+      const addId = (raw) => { const x = extractYouTubeId(raw); if (x && !idPool.includes(x)) idPool.push(x); };
+      addId(item.trailerYtId || ytTrailerId);
+      addId(item.trailerUrl);
+      if (trSlot) {
+        trSlot.innerHTML = `<div class="mr-trailer-card"><div class="mr-trailer-bar"><span style="display:inline-flex;align-items:center;gap:6px;"><span class="mr-spin" style="width:12px;height:12px;flex-basis:12px;"></span>Loading trailer...</span><button type="button" class="mr-trailer-x" data-mr-trailer-close aria-label="Close trailer">×</button></div></div>`;
         trSlot.querySelector("[data-mr-trailer-close]")?.addEventListener("click", closeInlineTrailer);
-        const sig = state.detailController?.signal || null;
-        const [cm, tm] = await withCap(Promise.allSettled([
-          fetchCinemetaMeta(item.imdbId, item.type, sig),
-          fetchTMDBAddonMeta(item.imdbId, item.type, sig)
-        ]), 3600) || [];
-        if (!state.activeDetailState.trailerOpen || state.activeDetailItem?.uid !== item.uid) return;
-        const found = extractYouTubeId(cm?.value?.trailerYtId || cm?.value?.trailerUrl || tm?.value?.trailerYtId || tm?.value?.trailerUrl);
-        if (found) {
-          id = found;
-          item.trailerYtId = found;
-          item.trailerUrl = `https://www.youtube.com/watch?v=${found}`;
-          if (state.activeDetailItem) { state.activeDetailItem.trailerYtId = found; state.activeDetailItem.trailerUrl = item.trailerUrl; }
-        }
       }
+      const sig = state.detailController?.signal || null;
+      const trTasks = [fetchWorkerTrailerIds(`${item.title} ${item.year || ""} official trailer`, sig)];
+      if (!idPool.length && item.imdbId) {
+        trTasks.push(
+          fetchCinemetaMeta(item.imdbId, item.type, sig).then(d => { if (d) addId(d.trailerYtId || d.trailerUrl); }),
+          fetchTMDBAddonMeta(item.imdbId, item.type, sig).then(d => { if (d) addId(d.trailerYtId || d.trailerUrl); })
+        );
+      }
+      const settled = await withCap(Promise.allSettled(trTasks), 4800) || [];
       if (!state.activeDetailState.trailerOpen || state.activeDetailItem?.uid !== item.uid) return;
-      mountInlineTrailerFrame(id);
+      if (settled[0]?.status === "fulfilled" && Array.isArray(settled[0].value)) settled[0].value.forEach(addId);
+      if (idPool.length) {
+        item.trailerYtId = idPool[0];
+        item.trailerUrl = `https://www.youtube.com/watch?v=${idPool[0]}`;
+        if (state.activeDetailItem) { state.activeDetailItem.trailerYtId = idPool[0]; state.activeDetailItem.trailerUrl = item.trailerUrl; }
+      }
+      state.activeDetailState.trailerIds = idPool;
+      state.activeDetailState.trailerIdx = 0;
+      mountInlineTrailerFrame(idPool, 0);
     };
 
-    const noteInp = body.querySelector("[data-mr-req-note]");
-    if (noteInp) noteInp.oninput = () => { state.activeDetailState.userNote = noteInp.value; };
     body.querySelector("[data-mr-det-req]").onclick = async (e) => {
+      if (!existingReq && gate.state === "locked") {
+        showToast(getAgeGateInfo(item).text);
+        return;
+      }
       e.currentTarget.disabled = true;
       if (existingReq) await deleteMovieRequest(existingReq);
-      else await submitMovieRequest(item, state.activeDetailState.userNote);
+      else await submitMovieRequest(item, "");
       renderDetailContent(state.activeDetailItem);
     };
     body.querySelector("[data-mr-det-share]").onclick = () => {
@@ -2727,7 +3407,7 @@
     const pt = body.querySelector("[data-mr-plot-toggle]"); if (pt) pt.onclick = () => { state.activeDetailState.plotExpanded = !state.activeDetailState.plotExpanded; renderDetailContent(state.activeDetailItem); };
     body.querySelectorAll("[data-mr-retry-meta]").forEach(btn => btn.onclick = () => {
       if (item.imdbId) {
-        ["imdb_detail_", "cinemeta_meta_movie_", "cinemeta_meta_series_", "tmdb_pub_movie_", "tmdb_pub_series_", "omdb_i_", "wd_cert_"].forEach(p => enrichCache.delete(p + item.imdbId));
+        ["imdb_detail_", "cinemeta_meta_movie_", "cinemeta_meta_series_", "tmdb_pub_movie_", "tmdb_pub_series_", "omdb_i_", "wd_cert_", "w_cert_"].forEach(p => enrichCache.delete(p + item.imdbId));
         enrichCache.delete(`omdb_i_${item.imdbId}_full`);
       }
       if (item.tvmazeId) enrichCache.delete(`tvmaze_full_${item.tvmazeId}`);
@@ -2772,9 +3452,16 @@
           e.stopPropagation();
           const epUid = rb.dataset.mrEpReq;
           const ex = getUserReqForUid(epUid);
-          if (ex) { await deleteMovieRequest(ex); rb.classList.remove("saved"); rb.textContent = "+ Req"; }
+          if (ex) {
+            await deleteMovieRequest(ex);
+            const gAfter = getAgeGateInfo(item);
+            rb.classList.remove("saved", "force", "locked");
+            if (gAfter.state === "locked") { rb.classList.add("locked"); rb.textContent = "🔒"; }
+            else if (gAfter.state === "force") { rb.classList.add("force"); rb.textContent = "Force"; }
+            else rb.textContent = "+ Req";
+          }
           else {
-            const ok = await submitMovieRequest({
+            const epItem = {
               uid: epUid, title: rb.dataset.epName, parentShow: item.title,
               year: rb.dataset.epAir ? parseInt(rb.dataset.epAir.slice(0, 4), 10) : item.year,
               airDate: rb.dataset.epAir || "", type: "episode",
@@ -2782,9 +3469,10 @@
               imdbId: item.imdbId, tvmazeId: item.tvmazeId, poster: rb.dataset.epImg || item.poster,
               rating: rb.dataset.epRate ? Number(rb.dataset.epRate) : item.rating,
               ratingSource: rb.dataset.epRate ? (rb.dataset.epRsrc || "IMDb") : item.ratingSource,
-              age: item.age, runtime: rb.dataset.epRt || ""
-            }, "");
-            if (ok) { rb.classList.add("saved"); rb.textContent = "Req'd"; }
+              age: cleanAge || item.age, runtime: rb.dataset.epRt || ""
+            };
+            const ok = await submitMovieRequest(epItem, "");
+            if (ok) { rb.classList.remove("force", "locked"); rb.classList.add("saved"); rb.textContent = "Req'd"; }
           }
           return;
         }
@@ -2799,7 +3487,11 @@
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
     const det = document.getElementById("movie-detail-sheet");
-    if (det && !det.classList.contains("hidden")) { closeDetailSheet(); return; }
+    if (det && !det.classList.contains("hidden")) {
+      const sug = det.querySelector("[data-mr-det-suggest-wrap]");
+      if (sug && !sug.classList.contains("hidden")) { det._hideSuggestions?.(); return; }
+      closeDetailSheet(); return;
+    }
     const ov = document.getElementById("movie-portal-overlay");
     if (ov && !ov.classList.contains("hidden")) { closePortalOverlay(); return; }
     closeSubjectSearch();
