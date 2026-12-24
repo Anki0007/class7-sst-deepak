@@ -713,6 +713,258 @@ export default {
         });
       }
 
+      if (action === "olamovies_media") {
+        if (method !== "GET") return json({ error: "Use GET" }, 405, cors);
+        const rawId = cleanMovieReqText(url.searchParams.get("id") || "", 20).toLowerCase();
+        const imdbId = /^tt\d{6,10}$/.test(rawId) ? rawId : "";
+        const titleQ = cleanMovieReqText(url.searchParams.get("q") || "", 120);
+        const yearNum = parseInt(url.searchParams.get("y") || "", 10);
+        const yearVal = Number.isFinite(yearNum) && yearNum >= 1880 && yearNum <= 2100 ? yearNum : null;
+        const typeParam = cleanMovieReqText(url.searchParams.get("t") || "", 16).toLowerCase();
+        if (!imdbId && titleQ.length < 1) return json({ error: "Valid IMDb ID or title required" }, 400, cors);
+
+        const edgeCacheKey = new Request(`https://ola-media-cache.internal/v1?id=${encodeURIComponent(imdbId)}&q=${encodeURIComponent(normMediaTitle(titleQ))}&y=${yearVal || ""}&t=${encodeURIComponent(typeParam)}`);
+        const edgeCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
+        if (edgeCache) {
+          const cachedRes = await edgeCache.match(edgeCacheKey).catch(() => null);
+          if (cachedRes) {
+            const out = new Response(cachedRes.body, cachedRes);
+            for (const [k, v] of Object.entries(cors)) out.headers.set(k, v);
+            return out;
+          }
+        }
+
+        const olaHeaders = {
+          "User-Agent": "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36",
+          "Accept": "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8",
+          "Accept-Language": "en-US,en;q=0.9"
+        };
+        const cleanOlaReleaseTitle = (rawTitle) => {
+          let t = String(rawTitle || "");
+          t = t.replace(/^\s*(?:\[[^\]]{1,40}\]\s*)+/g, "");
+          t = t.replace(/\(\s*(?:19|20)\d{2}(?:\s*[-–]\s*(?:\d{4})?)?\s*\)[\s\S]*$/i, "");
+          t = t.replace(/\b(?:Season\s*\d+|S\d{1,2}(?:-S\d{1,2})?|480p|720p|1080p|2160p|4K|WEB-DL|BluRay|HDRip|UNCENSORED|REMASTERED|HYBRID|IMAX)\b[\s\S]*$/i, "");
+          return t.trim();
+        };
+        const decodeOlaText = (s) => decodeHtmlAttribute(
+          String(s || "")
+            .replace(/\\u0026/gi, "&").replace(/\\u0027/gi, "'").replace(/\\u0022/gi, '"')
+            .replace(/\\u201[89]/gi, "'").replace(/\\u201[cd]/gi, '"')
+            .replace(/\\'/g, "'").replace(/\\"/g, '"')
+            .replace(/&nbsp;/gi, " ").replace(/&rsquo;|&lsquo;/gi, "'")
+            .replace(/&rdquo;|&ldquo;/gi, '"').replace(/&mdash;/gi, "—")
+            .replace(/&ndash;/gi, "–").replace(/&hellip;/gi, "...")
+            .replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
+        ).replace(/\s+/g, " ").trim();
+
+        let matchedPost = null;
+        let trailerYtId = "";
+        let tagline = "";
+        let backdrops = [];
+        let coverImage = "";
+        let sourceUsed = "OlaMovies";
+
+        const wantsSeries = typeParam === "series" || typeParam === "anime" || typeParam === "episode";
+        const searchQueries = [];
+        if (titleQ) {
+          searchQueries.push(titleQ);
+          const noColon = titleQ.replace(/\s*[:\-–—]\s+.*$/, "").trim();
+          if (noColon.length >= 2 && noColon.toLowerCase() !== titleQ.toLowerCase()) searchQueries.push(noColon);
+          const alphaOnly = titleQ.replace(/[^\p{L}\p{N}\s]+/gu, " ").replace(/\s+/g, " ").trim();
+          if (alphaOnly.length >= 2 && !searchQueries.includes(alphaOnly)) searchQueries.push(alphaOnly);
+        } else if (imdbId) {
+          searchQueries.push(imdbId);
+        }
+
+        const nTarget = normMediaTitle(titleQ);
+        const targetWords = nTarget ? nTarget.split(" ").filter(Boolean) : [];
+        let bestCandidate = null;
+        let bestScore = -1e9;
+
+        for (const qStr of searchQueries) {
+          try {
+            const sRes = await fetch(`https://v8.olamovies.mov/api/search?q=${encodeURIComponent(qStr)}&limit=12`, {
+              headers: { ...olaHeaders, "Accept": "application/json" },
+              cf: { cacheTtl: 86400, cacheEverything: true }
+            });
+            if (!sRes.ok) continue;
+            const sJson = await sRes.json().catch(() => null);
+            const items = Array.isArray(sJson?.items) ? sJson.items : [];
+            for (const c of items) {
+              if (!c || typeof c.url !== "string" || !c.url.startsWith("/")) continue;
+              const postImdb = String(c.poster || "").match(/\/posters\/(tt\d{6,10})\//i)?.[1]?.toLowerCase() || "";
+              if (imdbId && postImdb && postImdb !== imdbId) continue;
+
+              const rawTitle = String(c.title || "");
+              const isCollection = /\b(?:collection|all movies|trilogy|quadrilogy|complete saga)\b/i.test(rawTitle) || /^\/collections?\//i.test(c.url);
+              const isTvUrl = /^\/(?:tv-series|tv-shows)\//i.test(c.url) || /tv\s*(?:series|shows)/i.test(String(c.category || ""));
+              const candYearStr = rawTitle.match(/\(\s*((?:19|20)\d{2})\b/)?.[1] || String(c.slug || "").match(/(?:^|-)((?:19|20)\d{2})(?:-|$)/)?.[1] || "";
+              const candYear = candYearStr ? parseInt(candYearStr, 10) : null;
+              const cleanCandTitle = cleanOlaReleaseTitle(rawTitle);
+              const nCand = normMediaTitle(cleanCandTitle);
+
+              let score = 0;
+              if (imdbId && postImdb === imdbId) score += 2000;
+              if (isCollection) score -= 900;
+              if (nTarget && nCand) {
+                if (nCand === nTarget) score += 360;
+                else if (nCand.startsWith(nTarget + " ") || nTarget.startsWith(nCand + " ")) score += 190;
+                else if (targetWords.length) {
+                  const candSet = new Set(nCand.split(" ").filter(Boolean));
+                  const hits = targetWords.filter(w => candSet.has(w)).length;
+                  const ratio = hits / Math.max(targetWords.length, candSet.size);
+                  if (hits === 0) score -= 500;
+                  else score += Math.round(ratio * 160);
+                }
+              }
+              if (yearVal && candYear) {
+                const diff = Math.abs(yearVal - candYear);
+                if (diff === 0) score += 130;
+                else if (diff === 1) score += 75;
+                else if (diff > 2 && postImdb !== imdbId) score -= 180;
+              }
+              if (typeParam) {
+                const urlIsMovie = /^\/movies\//i.test(c.url);
+                if ((wantsSeries && isTvUrl) || (!wantsSeries && urlIsMovie)) score += 90;
+                else if ((wantsSeries && urlIsMovie) || (!wantsSeries && isTvUrl)) score -= 220;
+              }
+              if (score > bestScore) {
+                bestScore = score;
+                bestCandidate = { ...c, _candImdb: postImdb };
+              }
+            }
+            if (bestCandidate && (bestCandidate._candImdb === imdbId || bestScore >= 420)) break;
+          } catch {}
+        }
+
+        if (bestCandidate && (bestScore >= 140 || (imdbId && bestCandidate._candImdb === imdbId))) {
+          matchedPost = {
+            id: bestCandidate.id || null,
+            url: `https://v8.olamovies.mov${bestCandidate.url}`,
+            imdbId: bestCandidate._candImdb || imdbId || ""
+          };
+          if (typeof bestCandidate.image === "string" && /^https:\/\/[^"'<>\s]+$/i.test(bestCandidate.image)) {
+            coverImage = bestCandidate.image;
+          }
+          try {
+            const pRes = await fetch(matchedPost.url, {
+              headers: olaHeaders,
+              cf: { cacheTtl: 86400, cacheEverything: true }
+            });
+            if (pRes.ok) {
+              const html = await pRes.text();
+              const trM = html.match(/(?:\\?"trailerKey\\?"\s*:\s*\\?")([A-Za-z0-9_-]{11})(?:\\?")/);
+              if (trM?.[1]) trailerYtId = trM[1];
+
+              const tagHtmlM = html.match(/<p[^>]*data-hero-fade[^>]*>(?:\s|<!--[\s\S]*?-->|<span[^>]*data-hero-text[^>]*>)+([^<]{2,220})<\/span>(?:\s|<!--[\s\S]*?-->)*<\/p>/i);
+              const tagRscM = !tagHtmlM ? html.match(/\\"data-hero-fade\\":\\"\\"[\s\S]{0,160}?\\"data-hero-text\\":\\"\\",\\"children\\":\\"([^"\\]{2,220})\\"/) : null;
+              const rawTag = decodeOlaText(tagHtmlM?.[1] || tagRscM?.[1] || "");
+              if (rawTag && !/^\d+\s+releases\b/i.test(rawTag) && !/^\d+(?:\.\d+)?\s*(?:MB|GB|TB)$/i.test(rawTag)) {
+                tagline = rawTag.slice(0, 220);
+              }
+
+              const seenPaths = new Set();
+              const addTmdbPath = (p) => {
+                const cleanP = String(p || "").trim();
+                if (!/^\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$/i.test(cleanP) || seenPaths.has(cleanP)) return;
+                seenPaths.add(cleanP);
+                backdrops.push(`https://image.tmdb.org/t/p/w780${cleanP}`);
+              };
+
+              for (const m of html.matchAll(/https:\/\/image\.tmdb\.org\/t\/p\/w1280(\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp))/gi)) {
+                addTmdbPath(m[1]);
+              }
+
+              const moreM = html.match(/(?:\\?"more\\?"\s*:\s*\\?")(\/api\/posts\/\d+\/backdrops(?:\?[^"\\]+)?)(?:\\?")/);
+              if (moreM?.[1]) {
+                try {
+                  const mRes = await fetch(`https://v8.olamovies.mov${moreM[1].replace(/&amp;/g, "&")}`, {
+                    headers: { ...olaHeaders, "Accept": "application/json" },
+                    cf: { cacheTtl: 86400, cacheEverything: true }
+                  });
+                  if (mRes.ok) {
+                    const mJson = await mRes.json().catch(() => null);
+                    if (Array.isArray(mJson?.backdrops)) mJson.backdrops.forEach(addTmdbPath);
+                  }
+                } catch {}
+              }
+            }
+          } catch {}
+        }
+
+        // Optional TMDB API fallback when TMDB_API_KEY is configured and OlaMovies lacked fields
+        const tmdbKey = String(env.TMDB_API_KEY || "").trim();
+        if (tmdbKey && (!backdrops.length || !trailerYtId || !tagline) && (imdbId || titleQ)) {
+          try {
+            let tmdbType = wantsSeries ? "tv" : "movie";
+            let tmdbId = null;
+            if (imdbId) {
+              const fRes = await fetch(`https://api.themoviedb.org/3/find/${encodeURIComponent(imdbId)}?external_source=imdb_id&api_key=${encodeURIComponent(tmdbKey)}`, {
+                cf: { cacheTtl: 86400, cacheEverything: true }
+              });
+              const fJson = fRes.ok ? await fRes.json().catch(() => null) : null;
+              const mov = fJson?.movie_results?.[0];
+              const tv = fJson?.tv_results?.[0];
+              if (wantsSeries && tv?.id) { tmdbType = "tv"; tmdbId = tv.id; }
+              else if (!wantsSeries && mov?.id) { tmdbType = "movie"; tmdbId = mov.id; }
+              else if (tv?.id) { tmdbType = "tv"; tmdbId = tv.id; }
+              else if (mov?.id) { tmdbType = "movie"; tmdbId = mov.id; }
+            }
+            if (tmdbId) {
+              const dRes = await fetch(`https://api.themoviedb.org/3/${tmdbType}/${tmdbId}?append_to_response=images,videos&api_key=${encodeURIComponent(tmdbKey)}`, {
+                cf: { cacheTtl: 86400, cacheEverything: true }
+              });
+              if (dRes.ok) {
+                const dJson = await dRes.json().catch(() => null);
+                if (!tagline && dJson?.tagline) tagline = decodeOlaText(dJson.tagline).slice(0, 220);
+                if (!trailerYtId && Array.isArray(dJson?.videos?.results)) {
+                  const vids = dJson.videos.results.filter(v => v?.site === "YouTube" && /^[A-Za-z0-9_-]{11}$/.test(v?.key || ""));
+                  const pick = vids.find(v => v.type === "Trailer" && v.official) || vids.find(v => v.type === "Trailer") || vids[0];
+                  if (pick?.key) trailerYtId = pick.key;
+                }
+                if (!backdrops.length) {
+                  const bds = Array.isArray(dJson?.images?.backdrops) ? dJson.images.backdrops : (dJson?.backdrop_path ? [{ file_path: dJson.backdrop_path }] : []);
+                  for (const b of bds.slice(0, 28)) {
+                    if (b?.file_path && /^\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$/i.test(b.file_path)) {
+                      const u = `https://image.tmdb.org/t/p/w780${b.file_path}`;
+                      if (!backdrops.includes(u)) backdrops.push(u);
+                    }
+                  }
+                }
+                if (!matchedPost) sourceUsed = "TMDB";
+              }
+            }
+          } catch {}
+        }
+
+        if (!backdrops.length && coverImage) backdrops.push(coverImage);
+        backdrops = backdrops.slice(0, 28);
+
+        const foundAny = Boolean(matchedPost || backdrops.length || trailerYtId || tagline);
+        const ttl = foundAny ? 86400 : 600;
+        const payload = {
+          success: true,
+          found: foundAny,
+          source: foundAny ? sourceUsed : "",
+          postId: matchedPost?.id || null,
+          matchedUrl: matchedPost?.url || "",
+          imdbId: matchedPost?.imdbId || imdbId || "",
+          trailerYtId: trailerYtId || "",
+          tagline: tagline || "",
+          backdrops,
+          coverImage
+        };
+        const respToCache = new Response(JSON.stringify(payload), {
+          status: 200,
+          headers: { ...JSON_HEADERS, "Cache-Control": `public, max-age=${ttl}` }
+        });
+        if (edgeCache) await edgeCache.put(edgeCacheKey, respToCache.clone()).catch(() => {});
+        return new Response(respToCache.body, {
+          status: 200,
+          headers: { ...JSON_HEADERS, ...cors, "Cache-Control": `public, max-age=${ttl}` }
+        });
+      }
+
       if (action === "cert_lookup") {
         if (method !== "GET") return json({ error: "Use GET" }, 405, cors);
         const rawId = cleanMovieReqText(url.searchParams.get("id") || "", 20).toLowerCase();

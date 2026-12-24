@@ -1971,6 +1971,25 @@
     if (data.countries?.length && !item.countries?.length) item.countries = data.countries;
     if (data.languages?.length && !item.languages?.length) item.languages = data.languages;
     if (data.awards && !item.awards) item.awards = data.awards;
+    if (data.tagline) {
+      const cleanTag = String(data.tagline).trim();
+      if (cleanTag && (!item.tagline || data.fromOlaMovies)) item.tagline = cleanTag;
+    }
+    if (Array.isArray(data.olaBackdrops) && data.olaBackdrops.length) {
+      item.olaBackdrops = Array.isArray(item.olaBackdrops) ? item.olaBackdrops : [];
+      for (const raw of data.olaBackdrops) {
+        const u = cleanImgUrl(raw);
+        if (u && !item.olaBackdrops.includes(u) && item.olaBackdrops.length < 28) item.olaBackdrops.push(u);
+      }
+    }
+    if (data.olaTrailerYtId) {
+      const olaYt = extractYouTubeId(data.olaTrailerYtId);
+      if (olaYt) {
+        item.olaTrailerYtId = olaYt;
+        item.trailerYtId = olaYt;
+        item.trailerUrl = `https://www.youtube.com/watch?v=${olaYt}`;
+      }
+    }
     const incYt = data.trailerYtId || extractYouTubeId(data.trailerUrl);
     const curYt = item.trailerYtId || extractYouTubeId(item.trailerUrl);
     if (incYt && !curYt) {
@@ -2143,6 +2162,55 @@
     item._infoReady = true;
     return item;
   }
+  async function fetchOlaMoviesMedia(itemOrId, signal, timeoutMs = 5200) {
+    if (!navigator.onLine) return null;
+    const isObj = itemOrId && typeof itemOrId === "object";
+    const imdbId = isObj ? String(itemOrId.imdbId || "").trim() : String(itemOrId || "").trim();
+    const validId = /^tt\d{6,10}$/i.test(imdbId) ? imdbId.toLowerCase() : "";
+    const titleQ = isObj ? String(itemOrId.title || "").trim() : "";
+    const yearQ = isObj && itemOrId.year ? String(itemOrId.year).trim() : "";
+    const typeQ = isObj && itemOrId.type ? String(itemOrId.type).trim() : "";
+    if (!validId && titleQ.length < 1) return null;
+    const k = `ola_media_${validId || normStr(titleQ)}_${yearQ}_${typeQ}`;
+    if (enrichCache.has(k)) {
+      const cached = enrichCache.get(k);
+      if (isObj) { itemOrId._olaChecked = true; itemOrId._olaUnknownAction = false; }
+      return cached;
+    }
+    try {
+      const qs = new URLSearchParams({ action: "olamovies_media" });
+      if (validId) qs.set("id", validId);
+      if (titleQ) qs.set("q", titleQ);
+      if (yearQ) qs.set("y", yearQ);
+      if (typeQ) qs.set("t", typeQ);
+      const data = await fetchJSON(`${getWorkerBase()}?${qs.toString()}`, signal, timeoutMs);
+      if (data?.error === "Unknown action") {
+        if (isObj) { itemOrId._olaChecked = true; itemOrId._olaUnknownAction = true; }
+        return null;
+      }
+      if (isObj) { itemOrId._olaChecked = true; itemOrId._olaUnknownAction = false; }
+      const rawDrops = Array.isArray(data?.backdrops) ? data.backdrops : [];
+      const olaBackdrops = [];
+      for (const raw of rawDrops) {
+        const u = cleanImgUrl(raw);
+        if (u && !olaBackdrops.includes(u) && olaBackdrops.length < 28) olaBackdrops.push(u);
+      }
+      const olaYt = extractYouTubeId(data?.trailerYtId || "");
+      const tagline = data?.tagline ? String(data.tagline).trim() : "";
+      if (!olaBackdrops.length && !olaYt && !tagline) return null;
+      const res = {
+        fromOlaMovies: true,
+        olaBackdrops,
+        olaTrailerYtId: olaYt || null,
+        trailerYtId: olaYt || null,
+        trailerUrl: olaYt ? `https://www.youtube.com/watch?v=${olaYt}` : null,
+        tagline: tagline || null,
+        sources: [data?.source || "OlaMovies"]
+      };
+      enrichCache.set(k, res);
+      return res;
+    } catch { return null; }
+  }
   async function fetchWorkerTrailerIds(query, signal) {
     if (!query || !navigator.onLine) return [];
     const k = `w_tr_${normStr(query)}`;
@@ -2218,6 +2286,9 @@
       jobs.push(fetchCinemetaMeta(item.imdbId, item.type, signal).then(d => applyEnrichmentToItem(item, d)));
       jobs.push(fetchTMDBAddonMeta(item.imdbId, item.type, signal).then(d => applyEnrichmentToItem(item, d)));
       jobs.push(fetchWikidataCerts(item.imdbId, signal).then(d => applyEnrichmentToItem(item, d)));
+    }
+    if (item.imdbId || item.title) {
+      jobs.push(fetchOlaMoviesMedia(item, signal).then(d => { if (d) applyEnrichmentToItem(item, d); }));
     }
     if (item.tvmazeId) jobs.push(fetchTVMazeFull(item.tvmazeId, signal).then(d => applyEnrichmentToItem(item, d)));
     else if ((item.type === "series" || item.type === "anime") && item.imdbId) {
@@ -4153,7 +4224,7 @@
 
     const targetUid = item.uid;
     let themePromise = extractShowSpatialTheme(state.activeDetailItem, signal, 1500);
-    const hasFull = !forceFresh && item._detailLoaded && item.castDetailed?.some(c => c.photo);
+    const hasFull = !forceFresh && item._detailLoaded && item._olaChecked && item.castDetailed?.some(c => c.photo);
     const loadingMarkup = `<div class="mr-cinema-hero"><div class="mr-cinema-row"><div class="mr-hero-poster">${renderPosterInner([...(item.posterPool || []), item.poster].filter(Boolean), item.title, item.year || "", 360, item.imdbId, item)}</div><div class="mr-load-panel" style="flex:1;min-width:0;padding-bottom:12px;"><div class="mr-load-row"><span class="mr-spin"></span><span>Loading show...</span></div><div class="mr-skel w85"></div><div class="mr-skel w70"></div><div class="mr-skel w50"></div></div></div></div><div class="mr-det-body-pad"><div class="mr-center-box"><div class="mr-center-desc">Cast photos, age limit, IMDb rating &amp; episodes load ho rahe hain...</div></div></div>`;
 
     if (!hasFull) {
@@ -4250,35 +4321,17 @@
   function collectHeroSlides(item) {
     const urls = [];
     const seen = new Set();
-    const normKey = (u) => {
-      if (/media-amazon\.com\/images\/M\//i.test(u)) return u.replace(/\._V1_.*\.(jpg|jpeg|png|webp)$/i, "");
-      return u.split("?")[0].toLowerCase();
-    };
     const push = (raw) => {
-      if (urls.length >= 12) return;
+      if (urls.length >= 28) return;
       const u = cleanImgUrl(raw);
       if (!u) return;
-      const finalUrl = /media-amazon\.com\/images\/M\//i.test(u)
-        ? u.replace(/\._V1_.*?\.(jpg|jpeg|png|webp)$/i, "._V1_QL75_UX480_.$1")
-        : u;
-      const k = normKey(finalUrl);
+      const k = u.split("?")[0].toLowerCase();
       if (seen.has(k)) return;
       seen.add(k);
-      urls.push(finalUrl);
+      urls.push(u);
     };
-    // Strictly exact-ID verified sources only (no random posterPool/wiki fallback)
-    if (Array.isArray(item.backgrounds)) for (const u of item.backgrounds) { push(u); if (urls.length >= 12) break; }
-    if (urls.length < 12 && Array.isArray(item.gallery)) for (const u of item.gallery) { push(u); if (urls.length >= 12) break; }
-    if (urls.length < 12 && item.imdbId && /^tt\d{6,10}$/i.test(item.imdbId)) {
-      push(`https://images.metahub.space/background/medium/${item.imdbId}/img`);
-    }
-    if (urls.length < 12 && Array.isArray(item._episodes) && item._episodes.length) {
-      for (const ep of item._episodes) {
-        if (ep?.image?.medium && !getEpisodeBlurState(ep, item)) {
-          push(ep.image.medium);
-          if (urls.length >= 12) break;
-        }
-      }
+    if (Array.isArray(item?.olaBackdrops)) {
+      for (const u of item.olaBackdrops) { push(u); if (urls.length >= 28) break; }
     }
     return urls;
   }
@@ -4316,8 +4369,6 @@
     const seasonStatTitle = isSeriesLike ? "Seasons & Episodes" : "Duration / Format";
     const seasonStatVal = isSeriesLike ? (item.seasonsCount || item.episodesCount ? `${item.seasonsCount ? `${item.seasonsCount}S` : ""}${item.seasonsCount && item.episodesCount ? " · " : ""}${item.episodesCount ? `${item.episodesCount} Eps` : ""}` : "Series Info") : (item.runtime || "Feature Film");
     const seasonStatSub = isSeriesLike ? (item.network ? `On ${item.network}` : (st?.label || "Total count")) : (item.genres?.[0] || "Movie");
-    const ytTrailerId = item.trailerYtId || extractYouTubeId(item.trailerUrl);
-    const imdbEmbedUrl = /imdb\.com\/video\//i.test(String(item.trailerUrl || "")) && /\/embed/i.test(String(item.trailerUrl || "")) ? item.trailerUrl : "";
     const existingTrailerSlot = body.querySelector("[data-mr-trailer-slot]");
     const keepTrailerNode = (state.activeDetailState.trailerOpen && existingTrailerSlot && existingTrailerSlot.firstElementChild) ? existingTrailerSlot.firstElementChild : null;
 
@@ -4377,6 +4428,7 @@
               ${st ? `<span class="mr-status-dot ${st.cls}">● ${esc(st.label)}</span>` : ""}
             </div>
             <h2 class="mr-hero-title">${esc(item.title)}</h2>
+            ${item.tagline ? `<p class="mr-hero-tagline" data-mr-hero-tagline>${esc(item.tagline)}</p>` : ""}
             ${item.altTitle ? `<div class="mr-hero-alt">${esc(item.altTitle)}</div>` : ""}
             ${item.parentShow ? `<div class="mr-hero-parent">${esc(item.parentShow)}</div>` : ""}
             <div class="mr-hero-rating-row">${renderImdbBadgeInline(item.rating, item.ratingSource, item.ratingVotes, true)}</div>
@@ -4423,15 +4475,33 @@
         ${seasonsHtml}
       </div>`;
 
-    // Full-bleed atmospheric background slideshow (high-contrast scrim guarantees crisp readability)
+    // Full-bleed stretched backdrop slideshow (low-end safe single <img> + preloader avoids flicker & keeps RAM tiny)
     const bgImgEl = body.querySelector("[data-mr-hero-bg-img]");
     if (bgImgEl && heroSlides.length) {
       let sIdx = 0;
       const validSlides = [...heroSlides];
+      let preloadImg = null;
       const showBg = (nextIdx) => {
-        if (!validSlides.length) { bgImgEl.style.opacity = "0"; clearHeroSlideTimer(); return; }
+        if (!validSlides.length || !bgImgEl.isConnected) { bgImgEl.style.opacity = "0"; clearHeroSlideTimer(); return; }
         sIdx = (nextIdx + validSlides.length) % validSlides.length;
-        bgImgEl.src = validSlides[sIdx];
+        const targetUrl = validSlides[sIdx];
+        if (!bgImgEl.classList.contains("is-loaded")) {
+          bgImgEl.src = targetUrl;
+          return;
+        }
+        preloadImg = new Image();
+        preloadImg.referrerPolicy = "no-referrer";
+        preloadImg.onload = () => {
+          if (!bgImgEl.isConnected || !state.activeDetailItem || state.activeDetailItem.uid !== item.uid) return;
+          if (preloadImg && preloadImg.naturalWidth >= 20) bgImgEl.src = targetUrl;
+          preloadImg = null;
+        };
+        preloadImg.onerror = () => {
+          preloadImg = null;
+          validSlides.splice(sIdx, 1);
+          if (validSlides.length) showBg(sIdx % validSlides.length);
+        };
+        preloadImg.src = targetUrl;
       };
       bgImgEl.onload = () => {
         if (!bgImgEl.naturalWidth || bgImgEl.naturalWidth < 20) {
@@ -4487,10 +4557,11 @@
           state.activeDetailState.trailerIdx = (curIdx + 1) % list.length;
           mountInlineTrailerFrame(list, state.activeDetailState.trailerIdx);
         });
-      } else if (imdbEmbedUrl) {
-        trSlot.innerHTML = `<div class="mr-trailer-card"><div class="mr-trailer-bar"><span>▶ Trailer</span><button type="button" class="mr-trailer-x" data-mr-trailer-close aria-label="Close trailer">×</button></div><div class="mr-trailer-stage"><iframe src="${esc(imdbEmbedUrl)}" title="${esc(item.title)} Trailer" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div></div>`;
       } else {
-        trSlot.innerHTML = `<div class="mr-trailer-card"><div class="mr-trailer-bar"><span>Trailer unavailable</span><button type="button" class="mr-trailer-x" data-mr-trailer-close aria-label="Close trailer">×</button></div><div class="mr-trailer-empty"><span>Is title ka trailer abhi nahi mila. Cloudflare Worker deploy hone ke baad har show ka trailer yahi play hoga.</span></div></div>`;
+        const emptyMsg = item._olaUnknownAction
+          ? "Worker par naya OlaMovies endpoint deploy hone ke baad trailer yahi play hoga."
+          : "Is title ka trailer abhi OlaMovies source par nahi mila.";
+        trSlot.innerHTML = `<div class="mr-trailer-card"><div class="mr-trailer-bar"><span>Trailer unavailable</span><button type="button" class="mr-trailer-x" data-mr-trailer-close aria-label="Close trailer">×</button></div><div class="mr-trailer-empty"><span>${emptyMsg}</span></div></div>`;
       }
       trSlot.querySelector("[data-mr-trailer-close]")?.addEventListener("click", closeInlineTrailer);
     };
@@ -4504,27 +4575,33 @@
       syncTrailerBtn(true);
       const idPool = [];
       const addId = (raw) => { const x = extractYouTubeId(raw); if (x && !idPool.includes(x)) idPool.push(x); };
-      addId(item.trailerYtId || ytTrailerId);
-      addId(item.trailerUrl);
+      addId(item.olaTrailerYtId);
+      if (idPool.length) {
+        state.activeDetailState.trailerIds = idPool;
+        state.activeDetailState.trailerIdx = 0;
+        mountInlineTrailerFrame(idPool, 0);
+        return;
+      }
       if (trSlot) {
         trSlot.innerHTML = `<div class="mr-trailer-card"><div class="mr-trailer-bar"><span style="display:inline-flex;align-items:center;gap:6px;"><span class="mr-spin" style="width:12px;height:12px;flex-basis:12px;"></span>Loading trailer...</span><button type="button" class="mr-trailer-x" data-mr-trailer-close aria-label="Close trailer">×</button></div></div>`;
         trSlot.querySelector("[data-mr-trailer-close]")?.addEventListener("click", closeInlineTrailer);
       }
       const sig = state.detailController?.signal || null;
-      const trTasks = [fetchWorkerTrailerIds(`${item.title} ${item.year || ""} official trailer`, sig)];
-      if (!idPool.length && item.imdbId) {
-        trTasks.push(
-          fetchCinemetaMeta(item.imdbId, item.type, sig).then(d => { if (d) addId(d.trailerYtId || d.trailerUrl); }),
-          fetchTMDBAddonMeta(item.imdbId, item.type, sig).then(d => { if (d) addId(d.trailerYtId || d.trailerUrl); })
-        );
-      }
-      const settled = await withCap(Promise.allSettled(trTasks), 4800) || [];
+      const olaRes = await withCap(fetchOlaMoviesMedia(item, sig, 5200), 5400).catch(() => null);
       if (!state.activeDetailState.trailerOpen || state.activeDetailItem?.uid !== item.uid) return;
-      if (settled[0]?.status === "fulfilled" && Array.isArray(settled[0].value)) settled[0].value.forEach(addId);
+      if (olaRes) {
+        applyEnrichmentToItem(item, olaRes);
+        addId(olaRes.olaTrailerYtId || olaRes.trailerYtId);
+      }
       if (idPool.length) {
+        item.olaTrailerYtId = idPool[0];
         item.trailerYtId = idPool[0];
         item.trailerUrl = `https://www.youtube.com/watch?v=${idPool[0]}`;
-        if (state.activeDetailItem) { state.activeDetailItem.trailerYtId = idPool[0]; state.activeDetailItem.trailerUrl = item.trailerUrl; }
+        if (state.activeDetailItem) {
+          state.activeDetailItem.olaTrailerYtId = idPool[0];
+          state.activeDetailItem.trailerYtId = idPool[0];
+          state.activeDetailItem.trailerUrl = item.trailerUrl;
+        }
       }
       state.activeDetailState.trailerIds = idPool;
       state.activeDetailState.trailerIdx = 0;

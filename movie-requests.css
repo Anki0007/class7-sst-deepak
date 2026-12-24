@@ -1843,8 +1843,7 @@ html.day-theme-active .mr-det-suggest-wrap {
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: center 22%;
+  object-fit: fill;
   opacity: 0;
   z-index: 0;
   pointer-events: none;
@@ -1883,6 +1882,7 @@ html.day-theme-active .mr-cinema-bg-scrim {
   z-index: 3;
 }
 .mr-cinema-hero .mr-hero-title,
+.mr-cinema-hero .mr-hero-tagline,
 .mr-cinema-hero .mr-hero-eyebrow,
 .mr-cinema-hero .mr-hero-alt,
 .mr-cinema-hero .mr-hero-parent,
@@ -1891,6 +1891,7 @@ html.day-theme-active .mr-cinema-bg-scrim {
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.92), 0 0 10px rgba(0, 0, 0, 0.55);
 }
 html.day-theme-active .mr-cinema-hero .mr-hero-title,
+html.day-theme-active .mr-cinema-hero .mr-hero-tagline,
 html.day-theme-active .mr-cinema-hero .mr-hero-eyebrow,
 html.day-theme-active .mr-cinema-hero .mr-hero-alt,
 html.day-theme-active .mr-cinema-hero .mr-hero-parent,
@@ -2006,6 +2007,21 @@ html.day-theme-active .mr-hero-poster {
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
+}
+.mr-hero-tagline {
+  font-size: 12.5px;
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1.32;
+  color: rgba(244, 241, 249, 0.9);
+  margin: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+html.day-theme-active .mr-cinema-hero .mr-hero-tagline {
+  color: #1e293b;
 }
 .mr-hero-alt {
   font-size: 10px;
