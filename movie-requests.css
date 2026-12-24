@@ -1483,7 +1483,11 @@ html.day-theme-active #movie-detail-sheet {
   min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   overscroll-behavior: contain;
+  position: relative;
+  z-index: 1;
+  contain: layout style;
   width: 100%;
   max-width: 424px;
   margin: 0 auto;
@@ -1533,6 +1537,16 @@ html.day-theme-active #movie-detail-sheet {
   --mr-muted: #cfd9e8;
   --mr-cyan: var(--mr-acc-text);
   --mr-cyan-bg: hsla(var(--mr-show-h2), 78%, 52%, 0.22);
+  background: var(--mr-mid-base);
+}
+#movie-detail-sheet.has-show-theme::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  contain: strict;
+  transform: translateZ(0);
   background:
     radial-gradient(ellipse 86% 42% at 6% 10%, var(--mr-tl) 0%, transparent 70%),
     radial-gradient(ellipse 86% 42% at 94% 12%, var(--mr-tr) 0%, transparent 70%),
@@ -1578,6 +1592,9 @@ html.day-theme-active #movie-detail-sheet.has-show-theme {
   --mr-muted: #1e2d44;
   --mr-cyan: var(--mr-acc-text);
   --mr-cyan-bg: hsla(var(--mr-show-h2), 74%, 45%, 0.16);
+  background: var(--mr-mid-base) !important;
+}
+html.day-theme-active #movie-detail-sheet.has-show-theme::before {
   background:
     radial-gradient(ellipse 88% 44% at 6% 10%, var(--mr-tl) 0%, transparent 72%),
     radial-gradient(ellipse 88% 44% at 94% 12%, var(--mr-tr) 0%, transparent 72%),
@@ -2275,6 +2292,11 @@ html.day-theme-active .mr-genre-pill {
   .mr-score-cell:nth-child(2) { border-bottom: 1px solid var(--mr-border); }
   #movie-detail-sheet .mr-circle-btn { width: 30px; height: 30px; flex-basis: 30px; }
 }
+.mr-cinema-hero.has-trailer-open .mr-cinema-bg-img {
+  display: none !important;
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+}
 .mr-trailer-slot:empty {
   display: none;
 }
@@ -2284,6 +2306,7 @@ html.day-theme-active .mr-genre-pill {
   overflow: hidden;
   border: 1px solid var(--mr-border);
   background: #000000;
+  contain: layout style paint;
 }
 .mr-trailer-bar {
   display: flex;
@@ -2336,6 +2359,8 @@ html.day-theme-active .mr-genre-pill {
   height: 0;
   padding-top: 56.25%;
   background: #000000;
+  contain: layout paint;
+  transform: translateZ(0);
 }
 .mr-trailer-stage iframe {
   position: absolute;
@@ -2345,6 +2370,20 @@ html.day-theme-active .mr-genre-pill {
   border: 0;
   display: block;
 }
+.mr-ep-more-btn {
+  width: 100%;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--mr-border-hi);
+  background: var(--mr-cyan-bg);
+  color: var(--mr-cyan);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.mr-ep-more-btn:active { transform: scale(0.98); }
 .mr-trailer-empty {
   display: flex;
   align-items: center;
@@ -2714,6 +2753,9 @@ html.day-theme-active .mr-stat-tile.is-imdb {
   background: var(--mr-surface-2);
   border: 1px solid var(--mr-border);
   cursor: pointer;
+  contain: layout style;
+  content-visibility: auto;
+  contain-intrinsic-size: 68px;
 }
 .mr-ep-card.highlight { border-color: var(--mr-border-hi); }
 .mr-ep-card.upcoming { border-color: var(--mr-gold-bd); }

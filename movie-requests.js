@@ -692,9 +692,13 @@
       if (item.releaseInfo && /[–-]\s*$/.test(item.releaseInfo)) return { key: "ongoing", label: "Ongoing", cls: "st-ongoing" };
       if (item.releaseInfo && /\d{4}\s*[–-]\s*\d{4}/.test(item.releaseInfo)) {
         const m = item.releaseInfo.match(/[–-]\s*(\d{4})/);
-        if (m && parseInt(m[1], 10) < curYr) return { key: "ended", label: "Ended", cls: "st-ended" };
+        if (m) {
+          const ey = parseInt(m[1], 10);
+          const hasFuture = Array.isArray(item._episodes) && item._episodes.some(ep => ep?.airdate && isUpcomingDate(ep.airdate));
+          if (ey < curYr || (ey === curYr && !hasFuture)) return { key: "ended", label: "Ended", cls: "st-ended" };
+        }
       }
-      if (Array.isArray(item._episodes) && item._episodes.some(ep => isUpcomingDate(ep.airdate))) return { key: "ongoing", label: "Ongoing", cls: "st-ongoing" };
+      if (Array.isArray(item._episodes) && item._episodes.some(ep => ep?.airdate && isUpcomingDate(ep.airdate))) return { key: "ongoing", label: "Ongoing", cls: "st-ongoing" };
     }
     if (item && item.type === "movie") {
       const curYr = new Date().getFullYear();
@@ -977,14 +981,18 @@
       if (!pick) return null;
       const parsed = await fetchJSON(`https://en.wikipedia.org/w/api.php?action=parse&page=${encodeURIComponent(pick.title)}&prop=wikitext&section=0&redirects=1&format=json&origin=*`, signal, 3200);
       const wt = parsed?.parse?.wikitext?.["*"] || ""; if (!wt) return null;
+      const hasFilmBox = /\{\{\s*Infobox\s+film\b/i.test(wt);
+      const hasTvBox = /\{\{\s*Infobox\s+(?:television|animanga|anime)\b/i.test(wt);
+      if (isTV && hasFilmBox && !hasTvBox) return null;
+      if (!isTV && type === "movie" && hasTvBox && !hasFilmBox) return null;
       const cast = splitWikiList(extractWikiField(wt, ["starring", "voices"]));
       const directors = splitWikiList(extractWikiField(wt, ["director", "directors", "directed by"])).slice(0, 4);
       const writers = splitWikiList(extractWikiField(wt, ["writer", "writers", "creator", "created by", "screenplay", "written by"])).slice(0, 4);
       const networkClean = cleanWikiValue(extractWikiField(wt, ["network", "channel", "distributor", "released by"])).split(",")[0] || null;
       const countries = splitWikiList(extractWikiField(wt, ["country", "countries"])).slice(0, 3);
       const languages = splitWikiList(extractWikiField(wt, ["language", "languages"])).slice(0, 3);
-      const sNum = (cleanWikiValue(extractWikiField(wt, ["num_seasons", "seasons"])).match(/\d+/) || [])[0];
-      const eNum = (cleanWikiValue(extractWikiField(wt, ["num_episodes", "episodes"])).match(/\d+/) || [])[0];
+      const sNum = (!isTV && type === "movie") ? null : (cleanWikiValue(extractWikiField(wt, ["num_seasons", "seasons"])).replace(/,/g, "").match(/\d+/) || [])[0];
+      const eNum = (!isTV && type === "movie") ? null : (cleanWikiValue(extractWikiField(wt, ["num_episodes", "episodes"])).replace(/,/g, "").match(/\d+/) || [])[0];
       const rtClean = formatRuntimeMinutes(cleanWikiValue(extractWikiField(wt, ["runtime", "running time"])));
       const certRaw = extractWikiField(wt, ["rating", "certificate", "content_rating", "age_rating"]);
       const ageFromBox = certRaw ? normalizeAge(cleanWikiValue(certRaw), "Wikipedia") : null;
@@ -999,7 +1007,7 @@
         network: networkClean && networkClean.length <= 36 ? networkClean : null, countries, languages,
         runtime: rtClean && rtClean.length <= 24 ? rtClean : null,
         seasonsCount: sNum ? parseInt(sNum, 10) : null, episodesCount: eNum ? parseInt(eNum, 10) : null,
-        age: ageFromBox || ageFromText, sources: ["Wiki"]
+        countPrio: 10, age: ageFromBox || ageFromText, sources: ["Wiki"]
       };
       wikiInfoboxCache.set(key, res);
       return res;
@@ -1060,37 +1068,148 @@
     add(existing); add(incoming);
     return [...map.values()].sort((a, b) => (b.photo ? 1 : 0) - (a.photo ? 1 : 0)).slice(0, 16);
   }
-  function mergeEpisodes(existingArr, incomingArr) {
-    const map = new Map();
-    const put = (ep) => {
-      if (!ep) return;
-      const sn = Number(ep.season), en = Number(ep.number);
-      if (!Number.isFinite(sn) || !Number.isFinite(en) || sn <= 0 || en <= 0) return;
-      const key = `${sn}_${en}`, prev = map.get(key);
-      const rVal = ep.rating?.average ? Number(ep.rating.average) : null;
-      const rSrc = ep.ratingSource || ep.rating?.source || null;
-      const dur = parseDurationToMinutes(ep.runtime);
-      if (!prev) {
-        map.set(key, {
-          id: ep.id || `ep_${key}`, season: sn, number: en, name: ep.name || `Episode ${en}`,
-          airdate: ep.airdate || null, runtime: dur || null,
-          rating: rVal ? { average: rVal, source: rSrc || "TVMaze" } : null,
-          summary: stripHtml(ep.summary || ""), image: ep.image?.medium ? { medium: ep.image.medium } : null, imdbId: ep.imdbId || null
-        });
-      } else {
-        const isGen = n => !n || /^episode\s*\d+$/i.test(String(n).trim()) || /^tba$/i.test(String(n).trim());
-        if (isGen(prev.name) && !isGen(ep.name)) prev.name = ep.name;
-        if (!prev.airdate && ep.airdate) prev.airdate = ep.airdate;
-        if (!prev.runtime && dur) prev.runtime = dur;
-        if (!prev.image?.medium && ep.image?.medium) prev.image = { medium: ep.image.medium };
-        if (!prev.imdbId && ep.imdbId) prev.imdbId = ep.imdbId;
-        if (stripHtml(ep.summary || "").length > (prev.summary || "").length) prev.summary = stripHtml(ep.summary);
-        if (rVal && (!prev.rating?.average || (rSrc === "IMDb" && prev.rating?.source !== "IMDb"))) prev.rating = { average: rVal, source: rSrc || prev.rating?.source || "TVMaze" };
-      }
+  function classifyEpisodeScheme(arr) {
+    if (!Array.isArray(arr) || !arr.length) return { kind: "empty", seasons: 0, count: 0, yearSeasons: 0 };
+    const sSet = new Set();
+    let count = 0;
+    for (const ep of arr) {
+      const sn = Number(ep?.season), en = Number(ep?.number);
+      if (Number.isFinite(sn) && Number.isFinite(en) && sn > 0 && en > 0) { sSet.add(sn); count++; }
+    }
+    if (!sSet.size) return { kind: "empty", seasons: 0, count: 0, yearSeasons: 0 };
+    let yearSeasons = 0;
+    for (const sn of sSet) if (sn >= 1950 && sn <= 2050) yearSeasons++;
+    const isYear = yearSeasons >= Math.max(1, Math.ceil(sSet.size * 0.6));
+    const kind = isYear ? "year" : (sSet.size === 1 ? "single" : "multi");
+    return { kind, seasons: sSet.size, count, yearSeasons };
+  }
+  function normalizeEpRecord(ep) {
+    const sn = Number(ep?.season), en = Number(ep?.number);
+    if (!Number.isFinite(sn) || !Number.isFinite(en) || sn <= 0 || en <= 0) return null;
+    const key = `${sn}_${en}`;
+    const rVal = ep.rating?.average ? Number(ep.rating.average) : null;
+    const rSrc = ep.ratingSource || ep.rating?.source || null;
+    const dur = parseDurationToMinutes(ep.runtime);
+    return {
+      id: ep.id || `ep_${key}`, season: sn, number: en, name: ep.name || `Episode ${en}`,
+      airdate: ep.airdate || null, runtime: dur || null,
+      rating: rVal ? { average: rVal, source: rSrc || "TVMaze" } : null,
+      summary: stripHtml(ep.summary || ""), image: ep.image?.medium ? { medium: ep.image.medium } : null, imdbId: ep.imdbId || null
     };
-    if (Array.isArray(existingArr)) existingArr.forEach(put);
-    if (Array.isArray(incomingArr)) incomingArr.forEach(put);
-    return [...map.values()].sort((a, b) => a.season - b.season || a.number - b.number);
+  }
+  function mergeEpFields(prev, inc) {
+    const isGen = n => !n || /^episode\s*\d+$/i.test(String(n).trim()) || /^tba$/i.test(String(n).trim());
+    if (isGen(prev.name) && !isGen(inc.name)) prev.name = inc.name;
+    if (!prev.airdate && inc.airdate) prev.airdate = inc.airdate;
+    if (!prev.runtime && inc.runtime) prev.runtime = inc.runtime;
+    if (!prev.image?.medium && inc.image?.medium) prev.image = { medium: inc.image.medium };
+    if (!prev.imdbId && inc.imdbId) prev.imdbId = inc.imdbId;
+    if ((inc.summary || "").length > (prev.summary || "").length) prev.summary = inc.summary;
+    const rVal = inc.rating?.average ? Number(inc.rating.average) : null;
+    const rSrc = inc.rating?.source || null;
+    if (rVal && (!prev.rating?.average || (rSrc === "IMDb" && prev.rating?.source !== "IMDb"))) prev.rating = { average: rVal, source: rSrc || prev.rating?.source || "TVMaze" };
+  }
+  function enrichByTitleOrAirdate(canonicalArr, suppArr) {
+    const byDate = new Map(), byName = new Map();
+    for (const c of canonicalArr) {
+      if (c.airdate) {
+        const list = byDate.get(c.airdate) || [];
+        list.push(c);
+        byDate.set(c.airdate, list);
+      }
+      const nn = normStr(c.name);
+      if (nn && nn.length >= 4 && !/^episode\s*\d+$/.test(nn) && !byName.has(nn)) byName.set(nn, c);
+    }
+    for (const raw of suppArr) {
+      const inc = normalizeEpRecord(raw); if (!inc) continue;
+      let target = null;
+      if (inc.airdate && byDate.has(inc.airdate)) {
+        const cands = byDate.get(inc.airdate);
+        if (cands.length === 1) target = cands[0];
+        else {
+          const nn = normStr(inc.name);
+          target = cands.find(x => normStr(x.name) === nn) || cands[0];
+        }
+      }
+      if (!target) {
+        const nn = normStr(inc.name);
+        if (nn && byName.has(nn)) target = byName.get(nn);
+      }
+      if (target) mergeEpFields(target, inc);
+    }
+    return canonicalArr;
+  }
+  function countEpisodeOverlap(aArr, bArr) {
+    const bDates = new Set(), bNames = new Set();
+    for (const b of bArr) {
+      if (b.airdate) bDates.add(String(b.airdate).slice(0, 10));
+      const nn = normStr(b.name);
+      if (nn && nn.length >= 5 && !/^episode\s*\d+$/.test(nn)) bNames.add(nn);
+    }
+    let hits = 0, tested = 0;
+    const step = Math.max(1, Math.floor(aArr.length / 60));
+    for (let i = 0; i < aArr.length; i += step) {
+      const a = aArr[i]; tested++;
+      const d = a.airdate ? String(a.airdate).slice(0, 10) : "";
+      const nn = normStr(a.name);
+      if ((d && bDates.has(d)) || (nn && bNames.has(nn))) hits++;
+    }
+    return tested ? hits / tested : 0;
+  }
+  function mergeEpisodes(existingArr, incomingArr) {
+    const exClean = [];
+    const exMap = new Map();
+    if (Array.isArray(existingArr)) {
+      for (const raw of existingArr) {
+        const n = normalizeEpRecord(raw); if (!n) continue;
+        const k = `${n.season}_${n.number}`;
+        const prev = exMap.get(k);
+        if (prev) mergeEpFields(prev, n);
+        else { exMap.set(k, n); exClean.push(n); }
+      }
+    }
+    const incClean = [];
+    const incMap = new Map();
+    if (Array.isArray(incomingArr)) {
+      for (const raw of incomingArr) {
+        const n = normalizeEpRecord(raw); if (!n) continue;
+        const k = `${n.season}_${n.number}`;
+        const prev = incMap.get(k);
+        if (prev) mergeEpFields(prev, n);
+        else { incMap.set(k, n); incClean.push(n); }
+      }
+    }
+    if (!exClean.length) return incClean.sort((a, b) => a.season - b.season || a.number - b.number);
+    if (!incClean.length) return exClean.sort((a, b) => a.season - b.season || a.number - b.number);
+
+    const exSch = classifyEpisodeScheme(exClean), incSch = classifyEpisodeScheme(incClean);
+    // Case 1: Year-numbered seasons (1999..2026) vs sequential seasons (1..23) -> NEVER mix both! Prefer sequential!
+    if (exSch.kind === "year" && incSch.kind !== "year") {
+      return enrichByTitleOrAirdate(incClean, exClean).sort((a, b) => a.season - b.season || a.number - b.number);
+    }
+    if (incSch.kind === "year" && exSch.kind !== "year") {
+      return enrichByTitleOrAirdate(exClean, incClean).sort((a, b) => a.season - b.season || a.number - b.number);
+    }
+    // Case 2: Continuous single-season absolute list (>35 eps) vs multi-season split (>=3 seasons, >=40 eps) -> prefer multi-season & enrich!
+    if (exSch.kind === "single" && exSch.count > 35 && incSch.kind === "multi" && incSch.seasons >= 3 && incSch.count >= 40) {
+      if (countEpisodeOverlap(incClean, exClean) >= 0.12) {
+        return enrichByTitleOrAirdate(incClean, exClean).sort((a, b) => a.season - b.season || a.number - b.number);
+      }
+    }
+    if (incSch.kind === "single" && incSch.count > 35 && exSch.kind === "multi" && exSch.seasons >= 3 && exSch.count >= 40) {
+      if (countEpisodeOverlap(exClean, incClean) >= 0.12) {
+        return enrichByTitleOrAirdate(exClean, incClean).sort((a, b) => a.season - b.season || a.number - b.number);
+      }
+    }
+
+    // Compatible schemes -> standard season_episode merge
+    for (const n of incClean) {
+      const k = `${n.season}_${n.number}`;
+      const prev = exMap.get(k);
+      if (prev) mergeEpFields(prev, n);
+      else { exMap.set(k, n); exClean.push(n); }
+    }
+    return exClean.sort((a, b) => a.season - b.season || a.number - b.number);
   }
 
   const TRENDING_EXPLICIT_TITLE_RE = /\b(365\s*(?:days|dni)|fifty\s*shades|sex\s*\/\s*life|sex\s+life|dark\s+desire|after\s+(?:we\s+collided|we\s+fell|ever\s+happy|everything)|gandii?\s*baat|charmsukh|palang\s*tod|kavita\s*bhabhi|ullu|alt\s*balaji|hate\s+story|grand\s+masti|great\s+grand\s+masti|kyaa?\s*kool\s*hain?\s*hum|mastizaade|jism\s*2?|ragini\s*mms|raagini\s*mms|b\.?\s*a\.?\s*pass|one\s+night\s+stand|ishq\s+junoon|wajah\s+tum\s+ho|rasbhari|kamasutra|kama\s*sutra|emmanuelle|caligula|nymphomaniac|showgirls|shortbus|the\s+voyeurs|indecent\s+proposal|bitter\s+moon|blue\s+is\s+the\s+warmest|eyes\s+wide\s+shut|basic\s+instinct|xxx|porn|hentai|erotic[a]?|softcore|hardcore|playboy|brazzers|sex\s*tape)\b/i;
@@ -1318,7 +1437,21 @@
       const age = pickFirstValidAge(certCands, "IMDb") || pickFirstValidAge(deepScanCertificates(data), "IMDb");
       const typeStr = String(s?.["@type"] || top?.titleType?.id || alt?.type || "").toLowerCase();
       const isSeries = typeStr.includes("series") || typeStr.includes("tv");
-      const seasonsArr = main?.episodes?.seasons || top?.episodes?.seasons || [];
+      const rawSeasonsArr = main?.episodes?.seasons || top?.episodes?.seasons || [];
+      const cleanSeasonsArr = Array.isArray(rawSeasonsArr)
+        ? rawSeasonsArr.filter(snObj => {
+            const rawN = String(snObj?.number ?? snObj?.name ?? snObj ?? "").trim();
+            const n = Number(rawN);
+            return Number.isFinite(n) && n > 0 && n < 1950;
+          })
+        : [];
+      const yearSeasonsArr = Array.isArray(rawSeasonsArr) && !cleanSeasonsArr.length
+        ? rawSeasonsArr.filter(snObj => {
+            const n = Number(String(snObj?.number ?? snObj?.name ?? snObj ?? "").trim());
+            return Number.isFinite(n) && n >= 1950 && n <= 2050;
+          })
+        : [];
+      const seasonsArrLen = cleanSeasonsArr.length || yearSeasonsArr.length;
       const castEdges = main?.cast?.edges || top?.cast?.edges || [];
       const castDetailed = Array.isArray(castEdges) ? castEdges.slice(0, 14).map(e => ({
         name: e?.node?.name?.nameText?.text || "", role: e?.node?.characters?.[0]?.name || "", photo: e?.node?.name?.primaryImage?.url || null
@@ -1336,8 +1469,10 @@
         rating: ratingVal ? Number(ratingVal) : null, ratingSource: ratingVal ? "IMDb" : null, ratingVotes: ratingVotes ? Number(ratingVotes) : null, age,
         year: Number(top?.releaseYear?.year || alt?.year || (s?.datePublished ? String(s.datePublished).slice(0, 4) : 0)) || null,
         endYear: Number(top?.releaseYear?.endYear || 0) || null, type: isSeries ? "series" : (typeStr ? "movie" : null),
-        seasonsCount: Array.isArray(seasonsArr) && seasonsArr.length ? seasonsArr.length : null,
-        episodesCount: main?.episodes?.episodes?.total ?? top?.episodes?.episodes?.total ?? null,
+        seasonsCount: isSeries && seasonsArrLen ? seasonsArrLen : null,
+        episodesCount: isSeries ? (main?.episodes?.episodes?.total ?? top?.episodes?.episodes?.total ?? null) : null,
+        isYearSeasonScheme: Boolean(isSeries && !cleanSeasonsArr.length && yearSeasonsArr.length),
+        countPrio: 90,
         cast: castDetailed.length ? castDetailed.map(c => c.name) : (Array.isArray(s?.actor) ? s.actor.map(a => a?.name).filter(Boolean) : []),
         castDetailed,
         directors: Array.isArray(s?.director) ? s.director.map(d => d?.name).filter(Boolean) : [],
@@ -1445,7 +1580,9 @@
           castDetailed, directors: Array.isArray(m.director) ? m.director : (typeof m.director === "string" ? [m.director] : []),
           writers: Array.isArray(m.writer) ? m.writer : [], countries: m.country ? String(m.country).split(",").map(s => s.trim()).filter(Boolean) : [],
           languages: m.language ? String(m.language).split(",").map(s => s.trim()).filter(Boolean) : [],
-          trailerUrl: ytId ? `https://www.youtube.com/watch?v=${ytId}` : null, trailerYtId: ytId || null, statusRaw: m.status || null, seasonsCount, episodesCount: episodes.length || null, episodes, sources: ["TMDB-Pub"]
+          trailerUrl: ytId ? `https://www.youtube.com/watch?v=${ytId}` : null, trailerYtId: ytId || null, statusRaw: m.status || null,
+          seasonsCount: t === "series" ? seasonsCount : null, episodesCount: t === "series" ? (episodes.length || null) : null,
+          episodes: t === "series" ? episodes : [], countPrio: 80, sources: ["TMDB-Pub"]
         };
         enrichCache.set(key, res);
         return res;
@@ -1487,7 +1624,9 @@
           writers: Array.isArray(m.writer) ? m.writer : [], awards: m.awards || null,
           countries: m.country ? String(m.country).split(",").map(s => s.trim()).filter(Boolean) : [],
           languages: m.language ? String(m.language).split(",").map(s => s.trim()).filter(Boolean) : [],
-          trailerUrl: ytId ? `https://www.youtube.com/watch?v=${ytId}` : null, trailerYtId: ytId || null, statusRaw: m.status || null, seasonsCount, episodesCount: episodes.length || null, episodes, sources: ["Cinemeta"]
+          trailerUrl: ytId ? `https://www.youtube.com/watch?v=${ytId}` : null, trailerYtId: ytId || null, statusRaw: m.status || null,
+          seasonsCount: t === "series" ? seasonsCount : null, episodesCount: t === "series" ? (episodes.length || null) : null,
+          episodes: t === "series" ? episodes : [], countPrio: 80, sources: ["Cinemeta"]
         };
         enrichCache.set(key, res);
         return res;
@@ -1612,10 +1751,16 @@
         .filter(im => im?.type !== "typography")
         .map(im => cleanImgUrl(im?.resolutions?.medium?.url || im?.resolutions?.original?.url || ""))
         .filter(Boolean) : [];
+      const epSch = classifyEpisodeScheme(episodes);
       const rVal = data?.rating?.average ? Number(data.rating.average) : null;
+      const validSeasonsLen = seasons.filter(s => { const n = Number(s?.number); return Number.isFinite(n) && n > 0; }).length;
+      const rawSeasonCnt = epSch.kind === "year" ? epSch.seasons : (epSch.seasons || validSeasonsLen || seasons.length || null);
       const res = {
-        tvmazeId, seasonsCount: seasons.length || (episodes.length ? new Set(episodes.map(e => e.season)).size : null),
-        episodesCount: episodes.length || null, episodes, castDetailed, cast: castDetailed.map(c => c.name),
+        tvmazeId, seasonsCount: rawSeasonCnt,
+        episodesCount: epSch.count || episodes.length || null,
+        isYearSeasonScheme: epSch.kind === "year",
+        countPrio: epSch.kind === "year" ? 30 : 55,
+        episodes, castDetailed, cast: castDetailed.map(c => c.name),
         rating: rVal, ratingSource: rVal ? "TVMaze" : null, imdbId: data?.externals?.imdb || null, poster: data?.image?.medium || data?.image?.original || null,
         gallery: tvImages,
         network: data?.network?.name || data?.webChannel?.name || null, statusRaw: data?.status || null,
@@ -1658,7 +1803,7 @@
           posterPool: [a.coverImage?.large, a.coverImage?.medium].filter(Boolean),
           rating: a.averageScore ? Number((a.averageScore / 10).toFixed(1)) : null, ratingSource: a.averageScore ? "AniList" : null, ratingVotes: a.popularity || null,
           age: a.isAdult ? normalizeAge("18+", "AniList") : null, cast: (a.studios?.nodes || []).map(n => n.name).filter(Boolean),
-          genres: (a.genres || []).slice(0, 3), seasonsCount: a.format === "TV" ? 1 : null, episodesCount: a.episodes || null, runtime: a.duration ? `${a.duration}m` : null,
+          genres: (a.genres || []).slice(0, 3), seasonsCount: a.format === "TV" ? 1 : null, episodesCount: a.episodes || null, countPrio: 25, runtime: a.duration ? `${a.duration}m` : null,
           statusRaw: a.status || null, plot: stripHtml(a.description || ""), trailerUrl: a.trailer?.site === "youtube" && a.trailer?.id ? `https://www.youtube.com/watch?v=${a.trailer.id}` : null, sources: ["AniList"]
         };
       }).filter(Boolean);
@@ -1676,7 +1821,7 @@
           poster: a.images?.jpg?.image_url || a.images?.webp?.image_url || null, posterPool: [a.images?.jpg?.large_image_url, a.images?.jpg?.image_url].filter(Boolean),
           rating: a.score ? Number(a.score) : null, ratingSource: a.score ? "MAL" : null, ratingVotes: a.scored_by || null,
           age: normalizeAge(a.rating, "MAL"), cast: (a.studios || []).map(st => st.name).filter(Boolean), genres: (a.genres || []).map(g => g.name).slice(0, 3),
-          seasonsCount: a.type === "TV" ? 1 : null, episodesCount: a.episodes || null, runtime: a.duration || null, statusRaw: a.status || null, trailerUrl: a.trailer?.url || null, plot: a.synopsis || "", sources: ["MAL"]
+          seasonsCount: a.type === "TV" ? 1 : null, episodesCount: a.episodes || null, countPrio: 25, runtime: a.duration || null, statusRaw: a.status || null, trailerUrl: a.trailer?.url || null, plot: a.synopsis || "", sources: ["MAL"]
         };
       }).filter(Boolean);
     } catch { return []; }
@@ -1718,7 +1863,7 @@
       directors: x.Director && x.Director !== "N/A" ? x.Director.split(",").map(s => s.trim()) : [],
       writers: x.Writer && x.Writer !== "N/A" ? x.Writer.split(",").map(s => s.trim()) : [],
       genres: x.Genre && x.Genre !== "N/A" ? x.Genre.split(",").map(s => s.trim()) : [],
-      seasonsCount: x.totalSeasons && x.totalSeasons !== "N/A" ? parseInt(x.totalSeasons, 10) : null,
+      seasonsCount: x.Type === "series" && x.totalSeasons && x.totalSeasons !== "N/A" ? parseInt(x.totalSeasons, 10) : null, countPrio: 40,
       runtime: x.Runtime && x.Runtime !== "N/A" ? formatRuntimeMinutes(x.Runtime) : null,
       awards: x.Awards && x.Awards !== "N/A" ? x.Awards : null,
       countries: x.Country && x.Country !== "N/A" ? x.Country.split(",").map(s => s.trim()) : [],
@@ -1756,8 +1901,18 @@
   function applyEnrichmentToItem(item, data) {
     if (!data) return;
     if (data.title && !item.title) item.title = data.title;
-    if (data.rating && (!item.rating || (data.ratingSource === "IMDb" && item.ratingSource !== "IMDb"))) { item.rating = data.rating; item.ratingSource = data.ratingSource || "IMDb"; }
-    if (data.ratingVotes && (!item.ratingVotes || data.ratingVotes > item.ratingVotes)) item.ratingVotes = data.ratingVotes;
+    const prevRatingSrc = item.ratingSource || "";
+    if (data.rating && (!item.rating || (data.ratingSource === "IMDb" && item.ratingSource !== "IMDb"))) {
+      item.rating = data.rating;
+      item.ratingSource = data.ratingSource || "IMDb";
+      if (data.ratingSource !== prevRatingSrc && !data.ratingVotes) item.ratingVotes = null;
+    }
+    if (data.ratingVotes) {
+      const incSrc = data.ratingSource || "";
+      const curSrc = item.ratingSource || "";
+      const sameFamily = (!curSrc || !incSrc || curSrc === incSrc || (/imdb/i.test(curSrc) && /imdb/i.test(incSrc)));
+      if (sameFamily && (!item.ratingVotes || data.ratingVotes > item.ratingVotes)) item.ratingVotes = data.ratingVotes;
+    }
     if (data.age) {
       const incPrio = Number(data.age.prio || 0);
       const curPrio = Number(item.age?.prio || -1);
@@ -1767,12 +1922,46 @@
     if (data.endYear && !item.endYear) item.endYear = data.endYear;
     if (data.releaseInfo && !item.releaseInfo) item.releaseInfo = data.releaseInfo;
     if (data.type && item.typeUncertain) { item.type = data.type; item.typeUncertain = false; }
-    if (data.seasonsCount && (!item.seasonsCount || data.seasonsCount > item.seasonsCount)) item.seasonsCount = data.seasonsCount;
-    if (data.episodesCount && (!item.episodesCount || data.episodesCount > item.episodesCount)) item.episodesCount = data.episodesCount;
-    if (data.episodes?.length) {
-      item._episodes = mergeEpisodes(item._episodes, data.episodes);
-      item.episodesCount = Math.max(item.episodesCount || 0, item._episodes.length) || null;
-      item.seasonsCount = Math.max(item.seasonsCount || 0, new Set(item._episodes.map(e => e.season)).size) || null;
+
+    const isMovieLock = (item.type === "movie" || item.type === "anime movie") && !item.typeUncertain;
+    if (!isMovieLock) {
+      const incCPrio = Number(data.countPrio || 50);
+      const curCPrio = Number(item._countPrio || 0);
+      const incSch = classifyEpisodeScheme(data.episodes);
+      const curSch = classifyEpisodeScheme(item._episodes);
+
+      if (data.episodes?.length) {
+        item._episodes = mergeEpisodes(item._episodes, data.episodes);
+        const mergedSch = classifyEpisodeScheme(item._episodes);
+        item._seasonsAreYear = mergedSch.kind === "year";
+        // Authoritative full episode catalog owns counts accurately without double-counting schemes
+        const isFullCatalog = data.episodes.length >= 2 || mergedSch.count >= 2;
+        if (isFullCatalog) {
+          item.episodesCount = mergedSch.count || item.episodesCount;
+          item.seasonsCount = mergedSch.seasons || item.seasonsCount;
+          item._countPrio = Math.max(curCPrio, incCPrio, incSch.kind !== "year" ? 80 : 30);
+        }
+      }
+      if (!data.isYearSeasonScheme || !item._episodes?.length || item._seasonsAreYear) {
+        const replaceYearWithSeq = item._seasonsAreYear && !data.isYearSeasonScheme && incCPrio >= 40;
+        const canAcceptCounts = incCPrio > curCPrio || (!item.seasonsCount && !item.episodesCount) || replaceYearWithSeq;
+        if (data.seasonsCount && (!item._episodes?.length || incCPrio > curCPrio || replaceYearWithSeq) && canAcceptCounts) {
+          if (!(item._episodes?.length && curSch.kind === "multi" && incSch.kind === "empty" && data.seasonsCount === 1)) {
+            item.seasonsCount = data.seasonsCount;
+          }
+        }
+        if (data.episodesCount && (!item._episodes?.length || incCPrio > curCPrio || replaceYearWithSeq) && canAcceptCounts) {
+          item.episodesCount = data.episodesCount;
+        }
+        if (canAcceptCounts) item._countPrio = Math.max(curCPrio, incCPrio);
+      }
+      if (item._episodes?.length) {
+        const finalSch = classifyEpisodeScheme(item._episodes);
+        if (finalSch.kind !== "year" && finalSch.seasons > 0) {
+          if (item.seasonsCount && item.seasonsCount > finalSch.seasons * 1.4 + 4) item.seasonsCount = finalSch.seasons;
+          if (item.episodesCount && item.episodesCount > finalSch.count * 1.35 + 10) item.episodesCount = finalSch.count;
+        }
+      }
     }
     if (data.castDetailed?.length) item.castDetailed = mergeCastDetailed(item.castDetailed, data.castDetailed);
     if (data.cast?.length && (!item.cast?.length || data.cast.length > item.cast.length)) item.cast = data.cast;
@@ -1833,6 +2022,9 @@
         if (item.imdbId && m.imdbId && item.imdbId === m.imdbId) return true;
         const mt = normStr(m.title);
         if (!(mt === nTitle || (item.altTitle && normStr(item.altTitle) === mt) || (m.altTitle && normStr(m.altTitle) === nTitle))) return false;
+        const mTv = m.type === "series" || m.type === "anime";
+        const iTv = item.type === "series" || item.type === "anime";
+        if (!item.typeUncertain && !m.typeUncertain && mTv !== iTv) return false;
         if (m.year && item.year && Math.abs(m.year - item.year) > 1) return false;
         return true;
       });
@@ -1844,7 +2036,11 @@
         merged.push(copy);
       } else {
         applyEnrichmentToItem(existing, item);
-        if (item._episodes?.length) existing._episodes = mergeEpisodes(existing._episodes, item._episodes);
+        if (item._episodes?.length && !((existing.type === "movie" || existing.type === "anime movie") && !existing.typeUncertain)) {
+          existing._episodes = mergeEpisodes(existing._episodes, item._episodes);
+          const sch = classifyEpisodeScheme(existing._episodes);
+          if (sch.count >= 2) { existing.episodesCount = sch.count; existing.seasonsCount = sch.seasons; }
+        }
         if (item.matchedSeasonInfo && !existing.matchedSeasonInfo) { existing.matchedSeasonInfo = item.matchedSeasonInfo; existing.matchedSeasonNum = item.matchedSeasonNum; }
         if (item.imdbRank && (!existing.imdbRank || item.imdbRank < existing.imdbRank)) existing.imdbRank = item.imdbRank;
         existing.isWikiFallback = existing.isWikiFallback && item.isWikiFallback;
@@ -2004,7 +2200,15 @@
       ]), 3200) || [];
       const hits = [...(cmH?.value || []), ...(imH?.value || [])];
       const nT = normStr(item.title);
-      const match = hits.find(h => h.imdbId && (stringSimilarity(nT, normStr(h.title)) >= 0.78 || tokenMatchScore(item.title, h.title) >= 0.90) && (!item.year || !h.year || Math.abs(item.year - h.year) <= 2));
+      const wantSeries = item.type === "series" || item.type === "anime";
+      const match = hits.find(h => {
+        if (!h.imdbId) return false;
+        if (!item.typeUncertain && h.type) {
+          const hSeries = h.type === "series" || h.type === "anime";
+          if (wantSeries !== hSeries) return false;
+        }
+        return (stringSimilarity(nT, normStr(h.title)) >= 0.78 || tokenMatchScore(item.title, h.title) >= 0.90) && (!item.year || !h.year || Math.abs(item.year - h.year) <= 2);
+      });
       if (match) applyEnrichmentToItem(item, match);
     }
     const jobs = [];
@@ -2040,8 +2244,12 @@
       f2.push(fetchIMDbSeasonEpisodes(item.imdbId, sNum, signal).then(eps => {
         if (eps.length) {
           item._episodes = mergeEpisodes(item._episodes, eps);
-          item.episodesCount = Math.max(item.episodesCount || 0, item._episodes.length);
-          item.seasonsCount = Math.max(item.seasonsCount || 0, new Set(item._episodes.map(e => e.season)).size);
+          const mergedSch = classifyEpisodeScheme(item._episodes);
+          if (mergedSch.count > 0) {
+            item.episodesCount = item.episodesCount ? Math.max(item.episodesCount, mergedSch.count) : mergedSch.count;
+            item.seasonsCount = item.seasonsCount ? Math.max(item.seasonsCount, mergedSch.seasons) : mergedSch.seasons;
+            if (item.seasonsCount > mergedSch.seasons * 1.4 + 4) item.seasonsCount = mergedSch.seasons;
+          }
         }
       }));
     }
@@ -2075,7 +2283,7 @@
     reqSyncStatus: "idle", // 'synced' | 'offline' | 'error'
     reqSyncNote: "",
     activeDetailItem: null,
-    activeDetailState: { season: null, epFilter: "", epSort: "asc", plotExpanded: false, trailerOpen: false, trailerIds: [], trailerIdx: 0 }
+    activeDetailState: { season: null, epFilter: "", epSort: "asc", epLimit: 30, plotExpanded: false, trailerOpen: false, trailerIds: [], trailerIdx: 0 }
   };
 
   // ---------- SVG Icons ----------
@@ -3938,7 +4146,7 @@
 
     state.activeDetailItem = { ...item };
     delete state.activeDetailItem._spatialPalette;
-    state.activeDetailState = { season: item.matchedSeasonNum || item.seasonNum || null, epFilter: "", epSort: "asc", plotExpanded: false, trailerOpen: false, trailerIds: [], trailerIdx: 0 };
+    state.activeDetailState = { season: item.matchedSeasonNum || item.seasonNum || null, epFilter: "", epSort: "asc", epLimit: 30, plotExpanded: false, trailerOpen: false, trailerIds: [], trailerIdx: 0 };
     clearShowThemeColor(sh);
     sh.classList.remove("hidden");
     window.SceneActivity?.refresh?.();
@@ -3980,15 +4188,39 @@
     if (needBgAgeRetry) scheduleBackgroundAgeRetry(state.activeDetailItem, body, signal);
   }
 
+  function buildSeasonMap(item) {
+    if (!Array.isArray(item?._episodes) || !item._episodes.length || (item.type === "movie" && !item.typeUncertain)) return null;
+    const seasonMap = new Map();
+    for (const ep of item._episodes) {
+      if (!seasonMap.has(ep.season)) seasonMap.set(ep.season, []);
+      seasonMap.get(ep.season).push(ep);
+    }
+    const maxS = Math.max(...seasonMap.keys());
+    // Fill missing gaps only for sequential small/medium season runs (avoid synthesizing fake 1..1999 seasons!)
+    if (item.imdbId && item.seasonsCount && item.seasonsCount <= 30 && maxS < 1950) {
+      for (let sn = 1; sn <= item.seasonsCount; sn++) if (!seasonMap.has(sn)) seasonMap.set(sn, []);
+    }
+    return seasonMap;
+  }
+  function renderSeasonTabsHTML(seasonMap, activeS) {
+    const sNums = [...seasonMap.keys()].sort((a, b) => a - b);
+    return sNums.map(sn => {
+      const se = seasonMap.get(sn) || [];
+      const tba = se.length === 0 || se.some(e => e?.airdate && isUpcomingDate(e.airdate));
+      return `<button type="button" class="mr-season-tab ${sn === activeS ? "active" : ""}" data-mr-season="${sn}">S${sn} (${se.length || "TBA"})${tba ? `<span class="mr-tba-dot"></span>` : ""}</button>`;
+    }).join("");
+  }
   function renderEpisodeCardsHTML(item, seasonMap) {
     const rawEps = [...(seasonMap.get(state.activeDetailState.season) || [])];
     if (state.activeDetailState.epSort === "desc") rawEps.sort((a, b) => (b.number || 0) - (a.number || 0));
     else if (state.activeDetailState.epSort === "rating") rawEps.sort((a, b) => (b.rating?.average || 0) - (a.rating?.average || 0));
     else rawEps.sort((a, b) => (a.number || 0) - (b.number || 0));
     const fn = normStr(state.activeDetailState.epFilter);
-    const vis = fn ? rawEps.filter(ep => normStr(`${ep.name} e${ep.number} episode ${ep.number} ${ep.airdate || ""}`).includes(fn)) : rawEps;
-    if (!vis.length) return `<div style="font-size:11px;color:var(--mr-muted);padding:8px 2px;">${fn ? "Is filter se koi episode match nahi hua." : "Episodes abhi announce nahi hue (TBA)."}</div>`;
-    return vis.map(ep => {
+    const visAll = fn ? rawEps.filter(ep => normStr(`${ep.name} e${ep.number} episode ${ep.number} ${ep.airdate || ""}`).includes(fn)) : rawEps;
+    if (!visAll.length) return `<div style="font-size:11px;color:var(--mr-muted);padding:8px 2px;">${fn ? "Is filter se koi episode match nahi hua." : "Episodes abhi announce nahi hue (TBA)."}</div>`;
+    const cap = Math.max(30, Number(state.activeDetailState.epLimit || 30));
+    const vis = visAll.slice(0, cap);
+    const cardsHtml = vis.map(ep => {
       const code = `S${String(ep.season).padStart(2, "0")}E${String(ep.number).padStart(2, "0")}`;
       const epUid = `ep_${item.imdbId || item.tvmazeId || normStr(item.title)}_${code}`;
       const upcoming = isUpcomingDate(ep.airdate);
@@ -4011,6 +4243,8 @@
         </div>
       </div>`;
     }).join("");
+    const rem = visAll.length - vis.length;
+    return rem > 0 ? `${cardsHtml}<button type="button" class="mr-ep-more-btn" data-mr-ep-more>Load ${Math.min(30, rem)} More Episodes (${vis.length}/${visAll.length} shown)</button>` : cardsHtml;
   }
 
   function collectHeroSlides(item) {
@@ -4021,6 +4255,7 @@
       return u.split("?")[0].toLowerCase();
     };
     const push = (raw) => {
+      if (urls.length >= 12) return;
       const u = cleanImgUrl(raw);
       if (!u) return;
       const finalUrl = /media-amazon\.com\/images\/M\//i.test(u)
@@ -4032,14 +4267,17 @@
       urls.push(finalUrl);
     };
     // Strictly exact-ID verified sources only (no random posterPool/wiki fallback)
-    if (Array.isArray(item.backgrounds)) item.backgrounds.forEach(push);
-    if (Array.isArray(item.gallery)) item.gallery.forEach(push);
-    if (item.imdbId && /^tt\d{6,10}$/i.test(item.imdbId)) {
+    if (Array.isArray(item.backgrounds)) for (const u of item.backgrounds) { push(u); if (urls.length >= 12) break; }
+    if (urls.length < 12 && Array.isArray(item.gallery)) for (const u of item.gallery) { push(u); if (urls.length >= 12) break; }
+    if (urls.length < 12 && item.imdbId && /^tt\d{6,10}$/i.test(item.imdbId)) {
       push(`https://images.metahub.space/background/medium/${item.imdbId}/img`);
     }
-    if (Array.isArray(item._episodes) && item._episodes.length) {
+    if (urls.length < 12 && Array.isArray(item._episodes) && item._episodes.length) {
       for (const ep of item._episodes) {
-        if (ep?.image?.medium && !getEpisodeBlurState(ep, item)) push(ep.image.medium);
+        if (ep?.image?.medium && !getEpisodeBlurState(ep, item)) {
+          push(ep.image.medium);
+          if (urls.length >= 12) break;
+        }
       }
     }
     return urls;
@@ -4100,17 +4338,14 @@
 
     const castHtml = (castList.length || crewRows.length) ? `<div class="mr-ed-section"><div class="mr-ed-head"><span class="mr-ed-title">Cast &amp; Crew</span>${castList.length ? `<span class="mr-ed-meta">${castList.length} artists</span>` : ""}</div>${castList.length ? `<div class="mr-cast-strip">${castList.map(c => `<div class="mr-cast-card"><div class="mr-cast-photo" style="background:${fallbackTone(c.name)}">${renderCastPhoto(c.photo, c.name)}</div><div class="mr-cast-meta"><div class="mr-cast-name">${esc(c.name)}</div>${c.role ? `<div class="mr-cast-role">${esc(c.role)}</div>` : ""}</div></div>`).join("")}</div>` : ""}${crewRows.length ? `<div class="mr-crew-chips">${crewRows.map(([k, v]) => `<div class="mr-crew-chip"><b>${esc(k)}</b><span>${esc(v)}</span></div>`).join("")}</div>` : ""}</div>` : "";
 
-    let seasonsHtml = "", seasonMap = null;
-    if (Array.isArray(item._episodes) && item._episodes.length) {
-      seasonMap = new Map();
-      for (const ep of item._episodes) { if (!seasonMap.has(ep.season)) seasonMap.set(ep.season, []); seasonMap.get(ep.season).push(ep); }
-      if (item.imdbId && item.seasonsCount && item.seasonsCount <= 30) for (let sn = 1; sn <= item.seasonsCount; sn++) if (!seasonMap.has(sn)) seasonMap.set(sn, []);
+    let seasonsHtml = "", seasonMap = buildSeasonMap(item);
+    if (seasonMap && seasonMap.size) {
       const sNums = [...seasonMap.keys()].sort((a, b) => a - b);
       if (!state.activeDetailState.season || !seasonMap.has(state.activeDetailState.season)) state.activeDetailState.season = sNums[0];
       const activeS = state.activeDetailState.season;
       const sortLabel = state.activeDetailState.epSort === "asc" ? "1→N" : (state.activeDetailState.epSort === "desc" ? "N→1" : "★ Top");
-      seasonsHtml = `<div class="mr-ed-section"><div class="mr-ed-head"><span class="mr-ed-title">Seasons &amp; Episodes</span><span class="mr-ed-meta">${sNums.length}S · ${item._episodes.length} Eps</span></div>
-        <div class="mr-season-tabs">${sNums.map(sn => { const se = seasonMap.get(sn); const tba = se.length === 0 || se.some(e => isUpcomingDate(e.airdate)); return `<button type="button" class="mr-season-tab ${sn === activeS ? "active" : ""}" data-mr-season="${sn}">S${sn} (${se.length || "TBA"})${tba ? `<span class="mr-tba-dot"></span>` : ""}</button>`; }).join("")}</div>
+      seasonsHtml = `<div class="mr-ed-section" data-mr-ep-section><div class="mr-ed-head"><span class="mr-ed-title">Seasons &amp; Episodes</span><span class="mr-ed-meta" data-mr-ep-meta>${sNums.length}S · ${item._episodes.length} Eps</span></div>
+        <div class="mr-season-tabs" data-mr-season-tabs>${renderSeasonTabsHTML(seasonMap, activeS)}</div>
         <div class="mr-ep-controls"><input type="search" class="mr-ep-filter" data-mr-ep-filter placeholder="Season ${activeS} episode search..." value="${esc(state.activeDetailState.epFilter)}" /><button type="button" class="mr-ep-sort" data-mr-ep-sort>Sort: ${sortLabel}</button></div>
         <div class="mr-ep-list" data-mr-ep-list>${renderEpisodeCardsHTML(item, seasonMap)}</div></div>`;
     }
@@ -4128,7 +4363,7 @@
     if (item.runtime) eyebrowParts.push(esc(item.runtime));
 
     body.innerHTML = `
-      <div class="mr-cinema-hero">
+      <div class="mr-cinema-hero${state.activeDetailState.trailerOpen ? " has-trailer-open" : ""}">
         ${heroBgHtml}
         <div class="mr-cinema-bg-scrim" aria-hidden="true"></div>
         <div class="mr-cinema-bg-tint" aria-hidden="true"></div>
@@ -4176,14 +4411,14 @@
           </div>
           <div class="mr-score-cell">
             <span class="mr-score-k">${isSeriesLike ? "Episodes" : "Length"}</span>
-            <span class="mr-score-v" style="color:${isSeriesLike ? "var(--mr-cyan)" : "var(--mr-text)"}">${esc(seasonStatVal)}</span>
+            <span class="mr-score-v" data-mr-score-ep style="color:${isSeriesLike ? "var(--mr-cyan)" : "var(--mr-text)"}">${esc(seasonStatVal)}</span>
             <span class="mr-score-sub">${esc(seasonStatSub)}</span>
           </div>
         </div>
         <div data-mr-age-banner-slot>${cleanAge ? `<div class="mr-age-banner ${cleanAge.tier}"><span class="mr-age-big">${esc(cleanAge.short)}</span><span>${esc(cleanAge.guide || cleanAge.meaning)}</span></div>` : ""}</div>
         ${existingReq && existingReq.adminMessage ? `<div class="mr-admin-msg-box ${existingReq.status || "pending"}" style="margin-bottom:10px;"><b>Admin message (${esc((existingReq.status || "pending").toUpperCase())})</b>${esc(existingReq.adminMessage)}</div>` : ""}
         ${item.awards ? `<div class="mr-award-ribbon"><span>🏆</span><span>${esc(item.awards)}</span></div>` : ""}
-        ${item.plot ? `<div class="mr-ed-section"><div class="mr-ed-head"><span class="mr-ed-title">Storyline</span></div><div class="mr-info-text">${esc(plotText)}</div>${longPlot ? `<button type="button" class="mr-link-btn" style="padding-left:0;margin-top:4px;" data-mr-plot-toggle>${state.activeDetailState.plotExpanded ? "Show less" : "Read more"}</button>` : ""}</div>` : ""}
+        ${item.plot ? `<div class="mr-ed-section"><div class="mr-ed-head"><span class="mr-ed-title">Storyline</span></div><div class="mr-info-text" data-mr-plot-text>${esc(plotText)}</div>${longPlot ? `<button type="button" class="mr-link-btn" style="padding-left:0;margin-top:4px;" data-mr-plot-toggle>${state.activeDetailState.plotExpanded ? "Show less" : "Read more"}</button>` : ""}</div>` : ""}
         ${castHtml}
         ${seasonsHtml}
       </div>`;
@@ -4223,9 +4458,11 @@
 
     startAgeCountdown(item, body);
 
+    const heroEl = body.querySelector(".mr-cinema-hero");
     const trSlot = body.querySelector("[data-mr-trailer-slot]");
     const trBtn = body.querySelector("[data-mr-trailer-btn]");
     const syncTrailerBtn = (isOpen) => {
+      if (heroEl) heroEl.classList.toggle("has-trailer-open", isOpen);
       if (!trBtn) return;
       trBtn.classList.toggle("is-open", isOpen);
       trBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
@@ -4243,7 +4480,7 @@
         const curIdx = idx % list.length;
         const ytId = list[curIdx];
         const originParam = /^https?:$/.test(location.protocol) ? `&origin=${encodeURIComponent(location.origin)}` : "";
-        const embedSrc = `https://www.youtube.com/embed/${encodeURIComponent(ytId)}?autoplay=1&playsinline=1&rel=0&modestbranding=1${originParam}`;
+        const embedSrc = `https://www.youtube.com/embed/${encodeURIComponent(ytId)}?autoplay=1&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3${originParam}`;
         const nextBtn = list.length > 1 ? `<button type="button" class="mr-trailer-ext" data-mr-trailer-next>Next ▸</button>` : "";
         trSlot.innerHTML = `<div class="mr-trailer-card"><div class="mr-trailer-bar"><span>▶ Trailer ${list.length > 1 ? `(${curIdx + 1}/${list.length})` : ""}</span><span class="mr-trailer-bar-actions">${nextBtn}<button type="button" class="mr-trailer-x" data-mr-trailer-close aria-label="Close trailer">×</button></span></div><div class="mr-trailer-stage"><iframe src="${esc(embedSrc)}" title="${esc(item.title)} Trailer" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div></div>`;
         trSlot.querySelector("[data-mr-trailer-next]")?.addEventListener("click", () => {
@@ -4309,39 +4546,86 @@
       patchDetailAgeUI(state.activeDetailItem, body, Boolean(state.activeDetailItem?._ageRetrying));
     };
     const cp = body.querySelector("[data-mr-det-copy]"); if (cp) cp.onclick = () => copyText(item.imdbId, `Copied ${item.imdbId}`);
-    const pt = body.querySelector("[data-mr-plot-toggle]"); if (pt) pt.onclick = () => { state.activeDetailState.plotExpanded = !state.activeDetailState.plotExpanded; renderDetailContent(state.activeDetailItem); };
+    const pt = body.querySelector("[data-mr-plot-toggle]");
+    if (pt) pt.onclick = () => {
+      state.activeDetailState.plotExpanded = !state.activeDetailState.plotExpanded;
+      const plotEl = body.querySelector("[data-mr-plot-text]");
+      if (plotEl) plotEl.textContent = (longPlot && !state.activeDetailState.plotExpanded) ? (item.plot || "").slice(0, 260) + "..." : (item.plot || "");
+      pt.textContent = state.activeDetailState.plotExpanded ? "Show less" : "Read more";
+    };
 
     if (seasonMap) {
-      body.querySelectorAll("[data-mr-season]").forEach(btn => btn.onclick = async () => {
+      const seasonTabsEl = body.querySelector("[data-mr-season-tabs]");
+      const epMetaEl = body.querySelector("[data-mr-ep-meta]");
+      const epFilter = body.querySelector("[data-mr-ep-filter]");
+      const epSort = body.querySelector("[data-mr-ep-sort]");
+      const epList = body.querySelector("[data-mr-ep-list]");
+
+      const refreshEpisodesViewOnly = () => {
+        seasonMap = buildSeasonMap(state.activeDetailItem) || seasonMap;
+        const activeS = state.activeDetailState.season;
+        if (seasonTabsEl) seasonTabsEl.innerHTML = renderSeasonTabsHTML(seasonMap, activeS);
+        const sCount = seasonMap ? seasonMap.size : (state.activeDetailItem.seasonsCount || 0);
+        const eCount = Array.isArray(state.activeDetailItem._episodes) ? state.activeDetailItem._episodes.length : (state.activeDetailItem.episodesCount || 0);
+        if (epMetaEl) epMetaEl.textContent = `${sCount}S · ${eCount} Eps`;
+        const scoreEp = body.querySelector("[data-mr-score-ep]");
+        if (scoreEp && (sCount || eCount)) scoreEp.textContent = `${sCount ? `${sCount}S` : ""}${sCount && eCount ? " · " : ""}${eCount ? `${eCount} Eps` : ""}`;
+        if (epFilter) {
+          epFilter.value = state.activeDetailState.epFilter || "";
+          epFilter.placeholder = `Season ${activeS} episode search...`;
+        }
+        if (epList) epList.innerHTML = renderEpisodeCardsHTML(state.activeDetailItem, seasonMap);
+      };
+
+      if (seasonTabsEl) seasonTabsEl.onclick = async (e) => {
+        const btn = e.target.closest("[data-mr-season]");
+        if (!btn) return;
         const nextS = parseInt(btn.dataset.mrSeason, 10);
+        if (!Number.isFinite(nextS)) return;
         state.activeDetailState.season = nextS;
         state.activeDetailState.epFilter = "";
+        state.activeDetailState.epLimit = 30;
+        if (epFilter) {
+          epFilter.value = "";
+          epFilter.placeholder = `Season ${nextS} episode search...`;
+        }
+        seasonTabsEl.querySelectorAll("[data-mr-season]").forEach(t => t.classList.toggle("active", parseInt(t.dataset.mrSeason, 10) === nextS));
         if (item.imdbId && !seasonImdbCache.has(`${item.imdbId}_lsn_${nextS}`)) {
           if (state.seasonController) state.seasonController.abort();
           state.seasonController = new AbortController();
           const sSig = state.seasonController.signal;
-          body.querySelectorAll("[data-mr-season]").forEach(t => t.classList.toggle("active", parseInt(t.dataset.mrSeason, 10) === nextS));
-          const box = body.querySelector("[data-mr-ep-list]");
-          if (box) box.innerHTML = `<div class="mr-center-box" style="padding:14px;"><span class="mr-spin"></span><div class="mr-center-desc">Season ${nextS} loading...</div></div>`;
+          if (epList) epList.innerHTML = `<div class="mr-center-box" style="padding:14px;"><span class="mr-spin"></span><div class="mr-center-desc">Season ${nextS} loading...</div></div>`;
           const sEps = await withCap(fetchIMDbSeasonEpisodes(item.imdbId, nextS, sSig), 4400) || [];
           if (sSig.aborted || state.activeDetailItem?.uid !== item.uid) return;
           if (sEps.length) {
             state.activeDetailItem._episodes = mergeEpisodes(state.activeDetailItem._episodes, sEps);
+            const mergedSch = classifyEpisodeScheme(state.activeDetailItem._episodes);
+            if (mergedSch.count >= 2 && mergedSch.kind !== "year") {
+              state.activeDetailItem.seasonsCount = mergedSch.seasons;
+              state.activeDetailItem.episodesCount = mergedSch.count;
+            }
             const orig = state.currentResults.find(x => x.uid === item.uid); if (orig) orig._episodes = state.activeDetailItem._episodes;
           }
         }
-        renderDetailContent(state.activeDetailItem);
-      });
-      const epFilter = body.querySelector("[data-mr-ep-filter]");
-      const epSort = body.querySelector("[data-mr-ep-sort]");
-      const epList = body.querySelector("[data-mr-ep-list]");
-      if (epFilter && epList) epFilter.oninput = (e) => { state.activeDetailState.epFilter = e.target.value; epList.innerHTML = renderEpisodeCardsHTML(state.activeDetailItem, seasonMap); };
+        refreshEpisodesViewOnly();
+      };
+      if (epFilter && epList) epFilter.oninput = (e) => {
+        state.activeDetailState.epFilter = e.target.value;
+        state.activeDetailState.epLimit = 30;
+        epList.innerHTML = renderEpisodeCardsHTML(state.activeDetailItem, seasonMap);
+      };
       if (epSort && epList) epSort.onclick = () => {
         state.activeDetailState.epSort = state.activeDetailState.epSort === "asc" ? "desc" : (state.activeDetailState.epSort === "desc" ? "rating" : "asc");
+        state.activeDetailState.epLimit = 30;
         epSort.textContent = `Sort: ${state.activeDetailState.epSort === "asc" ? "1→N" : (state.activeDetailState.epSort === "desc" ? "N→1" : "★ Top")}`;
         epList.innerHTML = renderEpisodeCardsHTML(state.activeDetailItem, seasonMap);
       };
       if (epList) epList.onclick = async (e) => {
+        if (e.target.closest("[data-mr-ep-more]")) {
+          state.activeDetailState.epLimit = Number(state.activeDetailState.epLimit || 30) + 30;
+          epList.innerHTML = renderEpisodeCardsHTML(state.activeDetailItem, seasonMap);
+          return;
+        }
         const rb = e.target.closest("[data-mr-ep-req]");
         if (rb) {
           e.stopPropagation();
