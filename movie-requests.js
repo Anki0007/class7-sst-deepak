@@ -2953,24 +2953,27 @@
       if (match) applyEnrichmentToItem(item, match);
     }
     const jobs = [];
+    const effType = item.type === "episode" ? "series" : (item.type || "movie");
+    const effTitle = (item.type === "episode" && item.parentShow) ? item.parentShow : item.title;
+    const effYear = (item.type === "episode" && item.parentYear) ? item.parentYear : item.year;
     if (item.imdbId) {
       // IMDb prioritized first; fallback sources run alongside so failure auto-switches instantly
       jobs.push(fetchIMDbDetails(item.imdbId, signal, true).then(d => applyEnrichmentToItem(item, d)));
-      jobs.push(fetchCinemetaMeta(item.imdbId, item.type, signal).then(d => applyEnrichmentToItem(item, d)));
-      jobs.push(fetchTMDBAddonMeta(item.imdbId, item.type, signal).then(d => applyEnrichmentToItem(item, d)));
+      jobs.push(fetchCinemetaMeta(item.imdbId, effType, signal).then(d => applyEnrichmentToItem(item, d)));
+      jobs.push(fetchTMDBAddonMeta(item.imdbId, effType, signal).then(d => applyEnrichmentToItem(item, d)));
       jobs.push(fetchWikidataCerts(item.imdbId, signal).then(d => applyEnrichmentToItem(item, d)));
     }
-    if (item.imdbId || item.title) {
-      jobs.push(fetchOlaMoviesMedia(item, signal).then(d => { if (d) applyEnrichmentToItem(item, d); }));
+    if (item.imdbId || effTitle) {
+      jobs.push(fetchOlaMoviesMedia({ imdbId: item.imdbId, title: effTitle, year: effYear, type: effType }, signal).then(d => { if (d) applyEnrichmentToItem(item, d); }));
     }
     if (item.tvmazeId) jobs.push(fetchTVMazeFull(item.tvmazeId, signal).then(d => applyEnrichmentToItem(item, d)));
-    else if ((item.type === "series" || item.type === "anime") && item.imdbId) {
+    else if ((effType === "series" || effType === "anime") && item.imdbId) {
       jobs.push(fetchJSON(`https://api.tvmaze.com/lookup/shows?imdb=${encodeURIComponent(item.imdbId)}`, signal, 2800)
         .then(tv => tv?.id ? fetchTVMazeFull(tv.id, signal).then(full => applyEnrichmentToItem(item, full)) : null)
         .catch(() => {}));
     }
-    jobs.push(fetchWikipediaShowInfo(item.title, item.year, item.type, signal).then(w => { if (w) applyEnrichmentToItem(item, w); }));
-    if ((!item.age || !item.poster) && item.type !== "episode") jobs.push(fetchItunesMetadataForItem(item, signal).then(d => applyEnrichmentToItem(item, d)));
+    jobs.push(fetchWikipediaShowInfo(effTitle, effYear, effType, signal).then(w => { if (w) applyEnrichmentToItem(item, w); }));
+    if ((!item.age || !item.poster) && effType !== "episode") jobs.push(fetchItunesMetadataForItem({ ...item, title: effTitle, year: effYear, type: effType }, signal).then(d => applyEnrichmentToItem(item, d)));
     if (omdbApiKey && item.imdbId) jobs.push(fetchOMDbById(item.imdbId, signal, true).then(d => { if (d) applyEnrichmentToItem(item, d); }));
     await withCap(Promise.allSettled(jobs), 4200);
     if (!item.age && (item.imdbId || item.title) && !signal?.aborted) {
@@ -3877,7 +3880,10 @@
       tvmazeId: item.tvmazeId || null,
       tmdbId: item.tmdbId || null,
       poster: cleanImgUrl(item.poster) || "",
+      backdrop: cleanImgUrl(item.olaBackdrops?.[0] || item.backdrop || "") || "",
+      tagline: String(item.tagline || "").trim().slice(0, 220),
       rating: item.rating || null,
+      ratingVotes: item.ratingVotes || null,
       ratingSource: item.ratingSource || "",
       age: item.age || null,
       runtime: item.runtime || "",
@@ -4534,32 +4540,37 @@
       }
 
       const renderSingleCard = (req) => {
+        const heroMeta = enrichCache.get(`reqh_${req.imdbId || normStr(req.title)}`) || {};
         const st = req.status || "pending";
         const stLabel = st === "approved" ? "Approved" : (st === "disapproved" ? "Rejected" : "Pending");
         const stIco = st === "approved" ? "✅" : (st === "disapproved" ? "❌" : "⏳");
         const typeLabel = String(req.type || "movie").toUpperCase();
         const yearStr = req.year ? formatYearDisplay(req) : "";
-        const cleanReqAge = sanitizeAgeDisplay(req.age);
-        const chipList = [];
-        if (cleanReqAge?.short) chipList.push(`<span class="mr-badge b-age-${cleanReqAge.tier}">${esc(cleanReqAge.short)}</span>`);
-        if (req.runtime) chipList.push(`<span class="mr-req-meta-pill">🕒 ${esc(req.runtime)}</span>`);
-        const genreHtml = (req.genres || []).slice(0, 3).map(g => `<span class="mr-req-genre-pill">${esc(g)}</span>`).join("");
+        const cleanReqAge = sanitizeAgeDisplay(req.age || heroMeta.age);
+        const taglineTxt = String(req.tagline || heroMeta.tagline || "").trim();
+        const bgUrl = cleanImgUrl(req.backdrop || heroMeta.backdrop || req.poster) || "";
+        const ratingVal = req.rating || heroMeta.rating || null;
+        const ratingVotes = req.ratingVotes || heroMeta.ratingVotes || null;
+        const ratingSrc = req.ratingSource || heroMeta.ratingSource || "IMDb";
+        const genresArr = (req.genres?.length ? req.genres : (heroMeta.genres || [])).slice(0, 3);
+        const showSt = req.statusObj || heroMeta.statusObj || null;
+        const genreHtml = genresArr.map(g => `<span class="mr-genre-pill">${esc(g)}</span>`).join("");
 
         const adminMsgBlock = req.adminMessage
           ? `<div class="mr-admin-msg-box ${st}"><b>${admin ? "💬 Message sent to user" : "💬 Admin Message"}</b><span>${esc(req.adminMessage)}</span></div>`
           : (!admin && st !== "pending" ? `<div class="mr-admin-msg-box ${st}"><b>Status Update</b><span>Request ${stLabel.toLowerCase()} ki gayi hai.</span></div>` : "");
 
         const adminCtrl = admin ? `
-        <div class="mr-admin-controls">
-          <textarea class="mr-admin-ta" data-mr-msg-for="${esc(req.id)}" placeholder="User ko message likhein (approve / disapprove reason)...">${esc(req.adminMessage || "")}</textarea>
+        <div class="mr-admin-controls is-ep-compact">
+          <input type="text" class="mr-admin-msg-inp" data-mr-msg-for="${esc(req.id)}" value="${esc(req.adminMessage || "")}" placeholder="User ko message likhein (optional)..." />
           <div class="mr-admin-btn-row">
             <button type="button" class="mr-btn approve" data-mr-review="approved" data-mr-id="${esc(req.id)}">✓ Approve</button>
             <button type="button" class="mr-btn disapprove" data-mr-review="disapproved" data-mr-id="${esc(req.id)}">× Disapprove</button>
-            <button type="button" class="mr-btn danger-icon" data-mr-del="${esc(req.id)}" aria-label="Delete request" title="Delete for admin & user">${ICON_TRASH}</button>
+            <button type="button" class="mr-btn danger-icon" data-mr-del="${esc(req.id)}" aria-label="Delete request" title="Delete">${ICON_TRASH}</button>
           </div>
         </div>` : "";
 
-        const userDelBtn = !admin ? `<button type="button" class="mr-req-btn remove is-pass-del" data-mr-del="${esc(req.id)}" aria-label="Remove" title="Remove request">${ICON_TRASH}</button>` : "";
+        const userDelBtn = !admin ? `<button type="button" class="mr-ep-del-btn" data-mr-del="${esc(req.id)}" aria-label="Remove" title="Remove request">${ICON_TRASH}</button>` : "";
         let reReqHtml = "";
         if (!admin && st === "disapproved" && req.uid) {
           const cdSt = getShowReqState(req.uid);
@@ -4570,44 +4581,54 @@
           }
         }
         const sheetMediaHtml = buildSheetMediaButtonsHTML(req.imdbId, null, null, { title: req.title, showTitle: req.title });
+        const hKey = req.imdbId || `id_${req.id}`;
 
-        return `<article class="mr-req-card status-${st}" data-mr-req-id="${esc(req.id)}">
-        <div class="mr-req-ribbon">
-          <div class="mr-req-top-left">
-            <span class="mr-req-status ${st}">${stIco} ${stLabel}</span>
-            <span class="mr-req-type-tag">${esc(typeLabel)}</span>
-            ${admin ? `<span class="mr-req-user-pill">👤 ${esc(req.requester || "User")}</span>` : ""}
-            ${req._pendingSync ? `<span class="mr-badge st-tbd">Offline</span>` : ""}
-          </div>
-          <div class="mr-req-top-right">
-            <span class="mr-req-exp">⏱ ${esc(formatExpiryLeft(req.expiresAt, req.createdAt))}</span>
-            ${userDelBtn}
-          </div>
-        </div>
-        <div class="mr-req-main" role="button" tabindex="0" data-mr-open-req="${esc(req.id)}" aria-label="Open ${esc(req.title)} details">
-          <div class="mr-req-poster">
-            ${renderPosterInner(req.poster, req.title, yearStr || req.type, 220, req.imdbId, req)}
-            ${req.rating ? `<span class="mr-poster-rating">★ ${Number(req.rating).toFixed(1)}</span>` : ""}
-          </div>
-          <div class="mr-req-info">
-            <div class="mr-req-title">${esc(req.title)} ${yearStr ? `<span class="mr-req-yr">(${esc(yearStr)})</span>` : ""}</div>
-            <div class="mr-req-meta-row">${chipList.join("")}</div>
-            ${genreHtml ? `<div class="mr-req-genre-row">${genreHtml}</div>` : ""}
-            <div class="mr-req-foot">
-              <span class="mr-req-time">📅 ${esc(formatReqTime(req.createdAt))}</span>
+        return `<article class="mr-req-card is-hero-card status-${st}" data-mr-req-id="${esc(req.id)}" data-mr-hero-key="${esc(hKey)}">
+        <div class="mr-req-hero" role="button" tabindex="0" data-mr-open-req="${esc(req.id)}" aria-label="Open ${esc(req.title)} details">
+          ${bgUrl ? `<img class="mr-req-bg-img is-loaded" data-mr-req-bg="${esc(hKey)}" src="${esc(bgUrl)}" alt="" aria-hidden="true" loading="lazy" decoding="async" referrerpolicy="no-referrer" />` : `<img class="mr-req-bg-img" data-mr-req-bg="${esc(hKey)}" alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />`}
+          <div class="mr-req-bg-scrim" aria-hidden="true"></div>
+          <div class="mr-req-hero-row">
+            <div class="mr-req-poster">
+              ${renderPosterInner(req.poster, req.title, yearStr || req.type, 240, req.imdbId, req)}
+            </div>
+            <div class="mr-req-hero-info">
+              <div class="mr-req-hero-top">
+                <div class="mr-req-top-left">
+                  <span class="mr-req-status is-xs ${st}">${stIco} ${stLabel}</span>
+                  <span class="mr-req-type-tag">${esc(typeLabel)}</span>
+                  ${admin ? `<span class="mr-req-user-pill">👤 ${esc(req.requester || "User")}</span>` : ""}
+                  ${req._pendingSync ? `<span class="mr-badge st-tbd">Offline</span>` : ""}
+                </div>
+                ${userDelBtn}
+              </div>
+              <div class="mr-hero-eyebrow" style="margin-top:2px;">
+                <span>${yearStr ? esc(yearStr) : esc(typeLabel)}${req.runtime ? ` · ${esc(req.runtime)}` : ""}</span>
+                ${showSt ? `<span class="mr-status-dot ${showSt.cls}">● ${esc(showSt.label)}</span>` : ""}
+              </div>
+              <div class="mr-req-title">${esc(req.title)}</div>
+              <p class="mr-hero-tagline mr-req-tagline${taglineTxt ? "" : " hidden"}" data-mr-req-tagline="${esc(hKey)}">${esc(taglineTxt)}</p>
+              <div class="mr-hero-rating-row" data-mr-req-score="${esc(hKey)}">${renderImdbBadgeInline(ratingVal, ratingSrc, ratingVotes, false)}</div>
+              <div class="mr-req-hero-pills">
+                ${cleanReqAge?.short ? `<span class="mr-age-chip ${cleanReqAge.tier}">${esc(cleanReqAge.short)}</span>` : ""}
+                <span class="mr-req-foot-inline">📅 ${esc(formatReqTime(req.createdAt))} · ⏱ ${esc(formatExpiryLeft(req.expiresAt, req.createdAt))}</span>
+              </div>
+              ${genreHtml ? `<div class="mr-genre-row" data-mr-req-genres="${esc(hKey)}">${genreHtml}</div>` : `<div class="mr-genre-row hidden" data-mr-req-genres="${esc(hKey)}"></div>`}
             </div>
           </div>
         </div>
-        ${sheetMediaHtml}
-        ${req.userNote ? `<div class="mr-req-note"><b>Note:</b>${esc(req.userNote)}</div>` : ""}
-        ${adminMsgBlock}
-        ${reReqHtml}
-        ${adminCtrl}
+        ${(sheetMediaHtml || req.userNote || adminMsgBlock || reReqHtml || adminCtrl) ? `<div class="mr-req-below">
+          ${sheetMediaHtml}
+          ${req.userNote ? `<div class="mr-req-note"><b>Note:</b>${esc(req.userNote)}</div>` : ""}
+          ${adminMsgBlock}
+          ${reReqHtml}
+          ${adminCtrl}
+        </div>` : ""}
       </article>`;
       };
 
       const renderSeriesGroupCard = (grp) => {
         const eps = grp.episodes;
+        const heroMeta = enrichCache.get(`reqh_${grp.imdbId || normStr(grp.showTitle)}`) || {};
         let pCnt = 0, aCnt = 0, dCnt = 0;
         eps.forEach(ep => {
           if (ep.status === "approved") aCnt++;
@@ -4616,9 +4637,9 @@
         });
         const aggSt = aCnt === eps.length ? "approved" : (dCnt === eps.length ? "disapproved" : "pending");
         const sumPills = [];
-        if (aCnt) sumPills.push(`<span class="mr-req-status approved">✅ ${aCnt} Approved</span>`);
-        if (pCnt) sumPills.push(`<span class="mr-req-status pending">⏳ ${pCnt} Pending</span>`);
-        if (dCnt) sumPills.push(`<span class="mr-req-status disapproved">❌ ${dCnt} Rejected</span>`);
+        if (aCnt) sumPills.push(`<span class="mr-req-status is-xs approved">✅ ${aCnt} Approved</span>`);
+        if (pCnt) sumPills.push(`<span class="mr-req-status is-xs pending">⏳ ${pCnt} Pending</span>`);
+        if (dCnt) sumPills.push(`<span class="mr-req-status is-xs disapproved">❌ ${dCnt} Rejected</span>`);
 
         // Arrange episodes strictly by Season ASC, Episode ASC
         const seasonBuckets = new Map();
@@ -4628,9 +4649,17 @@
           seasonBuckets.get(sNum).push(ep);
         }
         const sortedSeasons = [...seasonBuckets.keys()].sort((a, b) => a - b);
-        const yearStr = grp.year ? String(grp.year) : "";
-        const cleanGrpAge = sanitizeAgeDisplay(grp.age);
-        const genreHtml = (grp.genres || []).slice(0, 3).map(g => `<span class="mr-req-genre-pill">${esc(g)}</span>`).join("");
+        const yearStr = grp.year ? String(grp.year) : (heroMeta.year ? String(heroMeta.year) : "");
+        const cleanGrpAge = sanitizeAgeDisplay(grp.age || heroMeta.age);
+        const taglineTxt = String(grp.tagline || grp.firstReq?.tagline || heroMeta.tagline || "").trim();
+        const bgUrl = cleanImgUrl(grp.backdrop || grp.firstReq?.backdrop || heroMeta.backdrop || grp.poster) || "";
+        const ratingVal = grp.rating || heroMeta.rating || null;
+        const ratingVotes = grp.ratingVotes || grp.firstReq?.ratingVotes || heroMeta.ratingVotes || null;
+        const ratingSrc = grp.firstReq?.ratingSource || heroMeta.ratingSource || "IMDb";
+        const showSt = grp.firstReq?.statusObj || heroMeta.statusObj || null;
+        const genresArr = (grp.genres?.length ? grp.genres : (heroMeta.genres || [])).slice(0, 3);
+        const genreHtml = genresArr.map(g => `<span class="mr-genre-pill">${esc(g)}</span>`).join("");
+        const hKey = grp.imdbId || `grp_${normStr(grp.showTitle)}`;
 
         const seasonsHtml = sortedSeasons.map(sNum => {
           const sEps = seasonBuckets.get(sNum).slice().sort((a, b) => Number(a.episodeNum || 0) - Number(b.episodeNum || 0));
@@ -4644,12 +4673,14 @@
             const stIco = st === "approved" ? "✅" : (st === "disapproved" ? "❌" : "⏳");
             const epCode = `S${String(ep.seasonNum || sNum).padStart(2, "0")}E${String(ep.episodeNum || 1).padStart(2, "0")}`;
             const epRate = ep.rating ? Number(ep.rating).toFixed(1) : "";
+            const epRateSrc = ep.ratingSource || "IMDb";
+            const isImdbEp = !epRateSrc || /imdb/i.test(epRateSrc);
             const epDate = ep.airDate ? formatShortDate(ep.airDate) : formatReqTime(ep.createdAt);
-            const cleanEpAge = sanitizeAgeDisplay(ep.age);
             const epPlot = String(ep.plot || "").trim();
+            const expLeft = formatExpiryLeft(ep.expiresAt, ep.createdAt);
             const epMediaHtml = buildSheetMediaButtonsHTML(ep.imdbId || grp.imdbId, ep.seasonNum || sNum, ep.episodeNum, { title: `${grp.showTitle} ${epCode} · ${ep.title}`, showTitle: grp.showTitle });
             const epAdminMsg = ep.adminMessage
-              ? `<div class="mr-admin-msg-box ${st} is-ep"><b>${admin ? "💬 Sent to user" : "💬 Admin"}</b><span>${esc(ep.adminMessage)}</span></div>`
+              ? `<div class="mr-admin-msg-box ${st} is-ep"><b>${admin ? "💬 Sent" : "💬 Admin"}</b><span>${esc(ep.adminMessage)}</span></div>`
               : (!admin && st !== "pending" ? `<div class="mr-admin-msg-box ${st} is-ep"><b>Status</b><span>Episode ${stLabel.toLowerCase()} ki gayi hai.</span></div>` : "");
             let epReReq = "";
             if (!admin && st === "disapproved" && ep.uid) {
@@ -4661,8 +4692,8 @@
               }
             }
             const epAdminCtrl = admin ? `
-              <div class="mr-admin-controls is-ep">
-                <textarea class="mr-admin-ta is-ep" data-mr-msg-for="${esc(ep.id)}" placeholder="Episode message (approve / disapprove reason)...">${esc(ep.adminMessage || "")}</textarea>
+              <div class="mr-admin-controls is-ep-compact">
+                <input type="text" class="mr-admin-msg-inp" data-mr-msg-for="${esc(ep.id)}" value="${esc(ep.adminMessage || "")}" placeholder="Message to user (approve/disapprove)..." />
                 <div class="mr-admin-btn-row">
                   <button type="button" class="mr-btn approve" data-mr-review="approved" data-mr-id="${esc(ep.id)}">✓ Approve</button>
                   <button type="button" class="mr-btn disapprove" data-mr-review="disapproved" data-mr-id="${esc(ep.id)}">× Disapprove</button>
@@ -4673,28 +4704,28 @@
 
             return `<div class="mr-req-ep-card status-${st}" data-mr-req-id="${esc(ep.id)}">
               <div class="mr-req-ep-top">
-                <div class="mr-req-ep-thumb" role="button" tabindex="0" data-mr-open-req="${esc(ep.id)}" aria-label="Open ${esc(ep.title)}">
+                <div class="mr-ep-thumb mr-req-ep-thumb" role="button" tabindex="0" data-mr-open-req="${esc(ep.id)}" aria-label="Open ${esc(ep.title)}">
                   ${renderThumbImg(ep.poster, epCode, getAdultBlurState(ep).blur)}
-                  <span class="mr-req-ep-code">${epCode}</span>
                 </div>
-                <div class="mr-req-ep-body">
+                <div class="mr-ep-info">
                   <div class="mr-req-ep-head">
-                    <div class="mr-req-ep-title" role="button" tabindex="0" data-mr-open-req="${esc(ep.id)}">${esc(ep.title)}</div>
+                    <div class="mr-ep-name mr-req-ep-title" role="button" tabindex="0" data-mr-open-req="${esc(ep.id)}"><span class="mr-ep-code">${epCode}</span>${esc(ep.title)}</div>
                     <div class="mr-req-ep-rtools">
                       <span class="mr-req-status is-xs ${st}">${stIco} ${stLabel}</span>
                       ${userEpDel}
                     </div>
                   </div>
-                  <div class="mr-ep-chips mr-req-ep-chips">
-                    ${epRate ? `<span class="mr-ep-chip rate">★ ${epRate} ${esc(ep.ratingSource || "IMDb")}</span>` : ""}
-                    ${ep.runtime ? `<span class="mr-ep-chip">⏱ ${esc(ep.runtime)}</span>` : ""}
-                    ${cleanEpAge?.short ? `<span class="mr-ep-chip">${esc(cleanEpAge.short)}</span>` : ""}
-                    ${epDate ? `<span class="mr-ep-chip">${esc(epDate)}</span>` : ""}
-                    <span class="mr-ep-chip">⌛ ${esc(formatExpiryLeft(ep.expiresAt, ep.createdAt))}</span>
+                  <div class="mr-req-ep-metaline">
+                    <span class="mr-req-ep-chips">
+                      ${epRate ? `<span class="mr-ep-chip is-rate">${isImdbEp ? `<span class="mr-imdb-logo">IMDb</span>` : `<span>${esc(epRateSrc)}</span>`}<b>★ ${epRate}</b></span>` : ""}
+                      ${ep.runtime ? `<span class="mr-ep-chip">⏱ ${esc(ep.runtime)}</span>` : ""}
+                      ${epDate ? `<span class="mr-ep-chip">${esc(epDate)}</span>` : ""}
+                    </span>
+                    <span class="mr-req-ep-exp">⏱ ${esc(expLeft)}</span>
                   </div>
+                  ${epPlot ? `<div class="mr-ep-plot mr-req-ep-plot" data-mr-ep-plot-toggle title="Tap to expand">${esc(epPlot)}</div>` : ""}
                 </div>
               </div>
-              ${epPlot ? `<div class="mr-req-ep-plot" data-mr-ep-plot-toggle title="Tap to expand">${esc(epPlot)}</div>` : ""}
               ${epMediaHtml}
               ${epAdminMsg}
               ${epReReq}
@@ -4712,31 +4743,33 @@
           </div>`;
         }).join("");
 
-        return `<article class="mr-req-card is-series-group status-${aggSt}" data-mr-series-grp="${esc(grp.key)}">
-          <div class="mr-req-ribbon">
-            <div class="mr-req-top-left">
-              ${sumPills.join("")}
-              <span class="mr-req-type-tag">SERIES · ${eps.length} ${eps.length === 1 ? "EP" : "EPS"}</span>
-              ${admin ? `<span class="mr-req-user-pill">👤 ${esc(grp.requester)}</span>` : ""}
-            </div>
-            <div class="mr-req-top-right">
-              <span class="mr-req-exp">⏱ ${esc(formatExpiryLeft(grp.earliestExp, grp.latestCreatedAt))}</span>
-            </div>
-          </div>
-          <div class="mr-req-main" role="button" tabindex="0" data-mr-open-parent="${esc(grp.firstReq.id)}" aria-label="Open ${esc(grp.showTitle)} series details">
-            <div class="mr-req-poster">
-              ${renderPosterInner(grp.poster, grp.showTitle, yearStr || "Series", 220, grp.imdbId, grp.firstReq)}
-              ${grp.rating ? `<span class="mr-poster-rating">★ ${Number(grp.rating).toFixed(1)}</span>` : ""}
-            </div>
-            <div class="mr-req-info">
-              <div class="mr-req-title">${esc(grp.showTitle)} ${yearStr ? `<span class="mr-req-yr">(${esc(yearStr)})</span>` : ""}</div>
-              <div class="mr-req-meta-row">
-                <span class="mr-req-meta-pill is-ep">📺 ${sortedSeasons.length}S · ${eps.length} Requested</span>
-                ${cleanGrpAge?.short ? `<span class="mr-badge b-age-${cleanGrpAge.tier}">${esc(cleanGrpAge.short)}</span>` : ""}
+        return `<article class="mr-req-card is-hero-card is-series-group status-${aggSt}" data-mr-series-grp="${esc(grp.key)}" data-mr-hero-key="${esc(hKey)}">
+          <div class="mr-req-hero" role="button" tabindex="0" data-mr-open-parent="${esc(grp.firstReq.id)}" aria-label="Open ${esc(grp.showTitle)} series details">
+            ${bgUrl ? `<img class="mr-req-bg-img is-loaded" data-mr-req-bg="${esc(hKey)}" src="${esc(bgUrl)}" alt="" aria-hidden="true" loading="lazy" decoding="async" referrerpolicy="no-referrer" />` : `<img class="mr-req-bg-img" data-mr-req-bg="${esc(hKey)}" alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />`}
+            <div class="mr-req-bg-scrim" aria-hidden="true"></div>
+            <div class="mr-req-hero-row">
+              <div class="mr-req-poster">
+                ${renderPosterInner(grp.poster, grp.showTitle, yearStr || "Series", 240, grp.imdbId, grp.firstReq)}
               </div>
-              ${genreHtml ? `<div class="mr-req-genre-row">${genreHtml}</div>` : ""}
-              <div class="mr-req-foot">
-                <span class="mr-req-time">📅 ${esc(formatReqTime(grp.latestCreatedAt))}</span>
+              <div class="mr-req-hero-info">
+                <div class="mr-req-hero-top">
+                  <div class="mr-req-top-left">
+                    ${sumPills.join("")}
+                    ${admin ? `<span class="mr-req-user-pill">👤 ${esc(grp.requester)}</span>` : ""}
+                  </div>
+                </div>
+                <div class="mr-hero-eyebrow" style="margin-top:2px;">
+                  <span>SERIES · ${sortedSeasons.length}S · ${eps.length} ${eps.length === 1 ? "EP" : "EPS"}${yearStr ? ` · ${esc(yearStr)}` : ""}</span>
+                  ${showSt ? `<span class="mr-status-dot ${showSt.cls}">● ${esc(showSt.label)}</span>` : ""}
+                </div>
+                <div class="mr-req-title">${esc(grp.showTitle)}</div>
+                <p class="mr-hero-tagline mr-req-tagline${taglineTxt ? "" : " hidden"}" data-mr-req-tagline="${esc(hKey)}">${esc(taglineTxt)}</p>
+                <div class="mr-hero-rating-row" data-mr-req-score="${esc(hKey)}">${renderImdbBadgeInline(ratingVal, ratingSrc, ratingVotes, false)}</div>
+                <div class="mr-req-hero-pills">
+                  ${cleanGrpAge?.short ? `<span class="mr-age-chip ${cleanGrpAge.tier}">${esc(cleanGrpAge.short)}</span>` : ""}
+                  <span class="mr-req-foot-inline">📅 ${esc(formatReqTime(grp.latestCreatedAt))} · ⏱ ${esc(formatExpiryLeft(grp.earliestExp, grp.latestCreatedAt))}</span>
+                </div>
+                ${genreHtml ? `<div class="mr-genre-row" data-mr-req-genres="${esc(hKey)}">${genreHtml}</div>` : `<div class="mr-genre-row hidden" data-mr-req-genres="${esc(hKey)}"></div>`}
               </div>
             </div>
           </div>
@@ -4802,6 +4835,88 @@
       });
     }
     syncBannerQuotaTimer();
+
+    // Lightweight background hydration for Request Card hero (backdrop image, tagline/quote, votes, genres — zero cast strip)
+    if (navigator.onLine) {
+      const heroPending = [];
+      const seenHeroK = new Set();
+      panel.querySelectorAll("[data-mr-hero-key]").forEach(cardEl => {
+        const hk = cardEl.getAttribute("data-mr-hero-key") || "";
+        if (!hk || seenHeroK.has(hk)) return;
+        const sampleId = cardEl.getAttribute("data-mr-req-id") || cardEl.querySelector("[data-mr-open-req],[data-mr-open-parent]")?.dataset?.mrOpenReq || cardEl.querySelector("[data-mr-open-parent]")?.dataset?.mrOpenParent;
+        const refReq = savedRequests.find(x => x.id === sampleId) || baseList.find(x => (x.imdbId || `grp_${normStr(x.parentShow || x.title)}`) === hk);
+        if (!refReq) return;
+        const cK = `reqh_${refReq.imdbId || normStr(refReq.parentShow || refReq.title)}`;
+        if (enrichCache.has(cK)) return;
+        if (refReq.backdrop && refReq.tagline && refReq.ratingVotes) {
+          enrichCache.set(cK, { backdrop: refReq.backdrop, tagline: refReq.tagline, rating: refReq.rating, ratingVotes: refReq.ratingVotes, ratingSource: refReq.ratingSource, genres: refReq.genres, age: refReq.age, statusObj: refReq.statusObj });
+          return;
+        }
+        seenHeroK.add(hk);
+        heroPending.push({ hk, cK, refReq });
+      });
+      if (heroPending.length) {
+        let hPos = 0;
+        const runHeroWorker = async () => {
+          while (hPos < Math.min(heroPending.length, 6)) {
+            const { hk, cK, refReq } = heroPending[hPos++];
+            if (!panel.isConnected) break;
+            const isSer = refReq.type === "episode" || refReq.type === "series" || refReq.type === "anime";
+            const tQ = isSer ? (refReq.parentShow || refReq.title) : refReq.title;
+            const yQ = isSer ? (refReq.parentYear || refReq.year) : refReq.year;
+            const tType = isSer ? "series" : "movie";
+            const tmp = { imdbId: refReq.imdbId || "", title: tQ, year: yQ, type: tType, tagline: refReq.tagline || "", backdrop: refReq.backdrop || "", genres: refReq.genres || [] };
+            try {
+              const jobs = [fetchOlaMoviesMedia(tmp, null, 2800)];
+              if (tmp.imdbId) {
+                jobs.push(fetchIMDbDetails(tmp.imdbId, null, false));
+                jobs.push(fetchCinemetaMeta(tmp.imdbId, tType, null));
+              }
+              const resArr = await withCap(Promise.allSettled(jobs), 3000);
+              for (const r of (resArr || [])) if (r?.status === "fulfilled" && r.value) applyEnrichmentToItem(tmp, r.value);
+              const meta = {
+                backdrop: cleanImgUrl(tmp.olaBackdrops?.[0] || tmp.backdrop || "") || "",
+                tagline: String(tmp.tagline || "").trim(),
+                rating: tmp.rating || refReq.rating || null,
+                ratingVotes: tmp.ratingVotes || refReq.ratingVotes || null,
+                ratingSource: tmp.ratingSource || refReq.ratingSource || "IMDb",
+                genres: (tmp.genres || []).slice(0, 3),
+                age: tmp.age || refReq.age || null,
+                statusObj: normalizeShowStatus(tmp.statusRaw, tmp),
+                year: tmp.year || null
+              };
+              if (meta.backdrop || meta.tagline || meta.ratingVotes) enrichCache.set(cK, meta);
+              if (!panel.isConnected) break;
+              panel.querySelectorAll(`[data-mr-hero-key="${cssEsc(hk)}"]`).forEach(cardEl => {
+                if (meta.backdrop) {
+                  const bgEl = cardEl.querySelector(`[data-mr-req-bg="${cssEsc(hk)}"]`);
+                  if (bgEl && bgEl.getAttribute("src") !== meta.backdrop) {
+                    bgEl.src = meta.backdrop;
+                    bgEl.classList.add("is-loaded");
+                  }
+                }
+                if (meta.tagline) {
+                  const tlEl = cardEl.querySelector(`[data-mr-req-tagline="${cssEsc(hk)}"]`);
+                  if (tlEl) { tlEl.textContent = meta.tagline; tlEl.classList.remove("hidden"); }
+                }
+                if (meta.rating || meta.ratingVotes) {
+                  const scEl = cardEl.querySelector(`[data-mr-req-score="${cssEsc(hk)}"]`);
+                  if (scEl) scEl.innerHTML = renderImdbBadgeInline(meta.rating, meta.ratingSource, meta.ratingVotes, false);
+                }
+                if (meta.genres?.length) {
+                  const gEl = cardEl.querySelector(`[data-mr-req-genres="${cssEsc(hk)}"]`);
+                  if (gEl && (!gEl.children.length)) {
+                    gEl.innerHTML = meta.genres.map(g => `<span class="mr-genre-pill">${esc(g)}</span>`).join("");
+                    gEl.classList.remove("hidden");
+                  }
+                }
+              });
+            } catch {}
+          }
+        };
+        Promise.allSettled([runHeroWorker(), runHeroWorker()]).catch(() => {});
+      }
+    }
 
     panel.onclick = async (e) => {
       if (handleSheetMediaClick(e)) return;
@@ -4889,13 +5004,14 @@
             rating: found.rating || null,
             age: found.age || null,
             genres: found.genres || [],
-            cast: found.cast || [],
-            directors: found.directors || [],
-            writers: found.writers || [],
-            castDetailed: found.castDetailed || [],
+            // Clear stale DB cast arrays so Detail Sheet loads exact verified Series Cast & Crew
+            cast: [],
+            directors: [],
+            writers: [],
+            castDetailed: [],
             matchedSeasonNum: found.seasonNum || 1
           };
-          openDetailSheet(pItem);
+          openDetailSheet(pItem, true);
         }
         return;
       }
@@ -4903,9 +5019,32 @@
       if (openCard) {
         const found = savedRequests.find(r => r.id === openCard.dataset.mrOpenReq);
         if (found) {
-          const openObj = { ...found };
-          if (openObj.seasonNum && !openObj.matchedSeasonNum) openObj.matchedSeasonNum = openObj.seasonNum;
-          openDetailSheet(openObj);
+          const isEpReq = found.type === "episode" || Boolean(found.seasonNum && found.episodeNum);
+          if (isEpReq) {
+            const pItem = {
+              uid: found.imdbId ? `imdb_${found.imdbId}` : `ser_${normStr(found.parentShow || found.title)}`,
+              imdbId: found.imdbId || "",
+              tvmazeId: found.tvmazeId || null,
+              tmdbId: found.tmdbId || null,
+              title: found.parentShow || found.title,
+              type: "series",
+              poster: found.parentPoster || found.poster || "",
+              year: found.parentYear || found.year || null,
+              rating: found.rating || null,
+              age: found.age || null,
+              genres: found.genres || [],
+              cast: [],
+              directors: [],
+              writers: [],
+              castDetailed: [],
+              matchedSeasonNum: found.seasonNum || 1,
+              seasonNum: found.seasonNum || null,
+              episodeNum: found.episodeNum || null
+            };
+            openDetailSheet(pItem, true);
+          } else {
+            openDetailSheet({ ...found }, false);
+          }
         }
       }
     };
@@ -6444,6 +6583,9 @@
               castDetailed: item.castDetailed || [],
               plot: rb.dataset.epPlot || item.plot || "",
               imdbId: item.imdbId, tvmazeId: item.tvmazeId, poster: rb.dataset.epImg || item.poster,
+              backdrop: cleanImgUrl(item.olaBackdrops?.[0] || item.backdrop || "") || "",
+              tagline: String(item.tagline || "").trim().slice(0, 220),
+              ratingVotes: item.ratingVotes || null,
               trailerUrl: item.trailerUrl || "",
               rating: rb.dataset.epRate ? Number(rb.dataset.epRate) : item.rating,
               ratingSource: rb.dataset.epRate ? (rb.dataset.epRsrc || "IMDb") : item.ratingSource,

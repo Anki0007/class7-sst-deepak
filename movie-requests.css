@@ -3971,3 +3971,310 @@ html.day-theme-active .mr-ep-credit-note {
   outline-offset: 4px;
   border-radius: 12px;
 }
+
+/* ---------- Request Card Cinema Hero Header + Screenshot 2 Compact Episode Rows ---------- */
+.mr-req-card.is-hero-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.mr-req-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 11px 11px 10px;
+  cursor: pointer;
+  touch-action: manipulation;
+  isolation: isolate;
+}
+
+.mr-req-hero:active {
+  opacity: 0.96;
+}
+
+.mr-req-bg-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 0;
+  transition: opacity 0.25s ease;
+}
+
+.mr-req-bg-img.is-loaded {
+  opacity: 0.36;
+}
+
+html.day-theme-active .mr-req-bg-img.is-loaded {
+  opacity: 0.24;
+}
+
+.mr-req-bg-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(95deg, rgba(10, 14, 24, 0.90) 0%, rgba(10, 14, 24, 0.72) 55%, rgba(10, 14, 24, 0.82) 100%);
+}
+
+html.day-theme-active .mr-req-bg-scrim {
+  background: linear-gradient(95deg, rgba(255, 255, 255, 0.92) 0%, rgba(248, 250, 252, 0.80) 58%, rgba(241, 245, 249, 0.88) 100%);
+}
+
+.mr-req-hero-row {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  min-width: 0;
+}
+
+.mr-req-hero-row .mr-req-poster {
+  flex: 0 0 82px;
+  width: 82px;
+  height: 118px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+html.day-theme-active .mr-req-hero-row .mr-req-poster {
+  border-color: rgba(15, 23, 42, 0.16);
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.14);
+}
+
+.mr-req-hero-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 3px;
+}
+
+.mr-req-hero-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.mr-req-hero-info .mr-req-title {
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1.18;
+  color: #f8fafc;
+  letter-spacing: -0.01em;
+}
+
+html.day-theme-active .mr-req-hero-info .mr-req-title {
+  color: #0f172a;
+}
+
+.mr-req-tagline {
+  font-size: 11.5px;
+  line-height: 1.28;
+  -webkit-line-clamp: 2;
+  color: rgba(226, 232, 240, 0.9);
+}
+
+html.day-theme-active .mr-req-tagline {
+  color: #334155;
+}
+
+.mr-req-hero-info .mr-hero-rating-row {
+  margin: 2px 0;
+}
+
+.mr-req-hero-pills {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 1px;
+}
+
+.mr-req-foot-inline {
+  font-size: 9.8px;
+  font-weight: 700;
+  color: rgba(203, 213, 225, 0.85);
+}
+
+html.day-theme-active .mr-req-foot-inline {
+  color: #475569;
+}
+
+.mr-req-hero-info .mr-genre-row {
+  margin-top: 3px;
+  gap: 4px;
+}
+
+.mr-req-hero-info .mr-genre-pill {
+  padding: 2px 7px;
+  font-size: 9.5px;
+}
+
+.mr-req-below {
+  padding: 8px 11px 10px;
+  border-top: 1px solid var(--mr-border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mr-req-card.is-series-group .mr-req-series-attach {
+  margin-top: 0;
+  padding: 8px 9px 10px;
+  border-top: 1px solid var(--mr-border);
+}
+
+/* Fix episode thumb inside requests so img fills edge-to-edge without clipped fallback text */
+.mr-req-ep-thumb {
+  position: relative;
+  width: 76px;
+  flex: 0 0 76px;
+  height: 46px;
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--mr-surface-3);
+  cursor: pointer;
+}
+
+.mr-req-ep-thumb span {
+  position: relative;
+  z-index: 0;
+  font-size: 9px;
+  font-weight: 900;
+  color: var(--mr-muted);
+}
+
+.mr-req-ep-thumb img {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.mr-req-ep-card {
+  padding: 7px 8px;
+  gap: 4px;
+}
+
+.mr-req-ep-top {
+  gap: 9px;
+}
+
+.mr-req-ep-title {
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.mr-req-ep-title .mr-ep-code {
+  color: #60a5fa;
+  font-weight: 900;
+  margin-right: 5px;
+}
+
+html.day-theme-active .mr-req-ep-title .mr-ep-code {
+  color: #2563eb;
+}
+
+.mr-req-ep-metaline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-top: 3px;
+}
+
+.mr-req-ep-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.mr-ep-chip.is-rate {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 5px 1px 2px;
+  color: #f5c518;
+  font-weight: 900;
+}
+
+.mr-ep-chip.is-rate .mr-imdb-logo {
+  font-size: 8px;
+  padding: 1px 3.5px;
+  border-radius: 3px;
+}
+
+.mr-req-ep-exp {
+  font-size: 9.2px;
+  font-weight: 700;
+  color: var(--mr-muted);
+  white-space: nowrap;
+  margin-left: auto;
+}
+
+.mr-req-ep-plot {
+  margin-top: 3px;
+  font-size: 10.5px;
+  line-height: 1.35;
+}
+
+/* Compact 2-row slim Admin Controls inside attached episodes */
+.mr-admin-controls.is-ep-compact {
+  margin-top: 5px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--mr-border);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.mr-admin-msg-inp {
+  width: 100%;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--mr-border);
+  background: var(--mr-surface-2);
+  color: var(--mr-text);
+  padding: 0 9px;
+  font-size: 11px;
+  font-weight: 600;
+  outline: none;
+}
+
+.mr-admin-msg-inp:focus {
+  border-color: var(--mr-accent);
+}
+
+.mr-admin-controls.is-ep-compact .mr-admin-btn-row {
+  gap: 6px;
+}
+
+.mr-admin-controls.is-ep-compact .mr-btn {
+  height: 29px;
+  font-size: 11px;
+  border-radius: 8px;
+}
+
+.mr-admin-controls.is-ep-compact .mr-btn.danger-icon {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 29px;
+}
