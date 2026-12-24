@@ -3820,9 +3820,16 @@
           const finishSwap = () => {
             hero._bgSwapping = false;
             if (!nextLayer.isConnected || !curLayer.isConnected) return;
+            nextLayer.style.zIndex = "1";
+            curLayer.style.zIndex = "0";
             requestAnimationFrame(() => {
               nextLayer.classList.add("is-loaded");
-              curLayer.classList.remove("is-loaded");
+              window.setTimeout(() => {
+                if (curLayer.isConnected) {
+                  curLayer.classList.remove("is-loaded");
+                  nextLayer.style.zIndex = "0";
+                }
+              }, 860);
             });
           };
           nextLayer.onload = () => finishSwap();
@@ -4840,17 +4847,8 @@
                 <div class="mr-ep-thumb mr-req-ep-thumb" role="button" tabindex="0" data-mr-open-req="${esc(ep.id)}" aria-label="Open ${esc(ep.title)}">
                   ${renderThumbImg(ep.poster, epCode, getAdultBlurState(ep).blur)}
                 </div>
-                <div class="mr-ep-info">
-                  <div class="mr-req-ep-head">
-                    <div class="mr-ep-name mr-req-ep-title" role="button" tabindex="0" data-mr-open-req="${esc(ep.id)}"><span class="mr-ep-code">${epCode}</span>${esc(ep.title)}</div>
-                    <div class="mr-req-ep-rtools">
-                      <div class="mr-req-rtools-stack">
-                        <span class="mr-req-status is-xs ${st}">${stIco} ${stLabel}</span>
-                        ${renderReqTimeFlipSlotHTML(ep.createdAt, ep.expiresAt)}
-                      </div>
-                      ${userEpDel}
-                    </div>
-                  </div>
+                <div class="mr-req-ep-maincol">
+                  <div class="mr-ep-name mr-req-ep-title" role="button" tabindex="0" data-mr-open-req="${esc(ep.id)}"><span class="mr-ep-code">${epCode}</span>${esc(ep.title)}</div>
                   <div class="mr-req-ep-metaline">
                     <span class="mr-req-ep-chips">
                       ${epRate ? `<span class="mr-ep-chip is-rate">${isImdbEp ? `<span class="mr-imdb-logo">IMDb</span>` : `<span>${esc(epRateSrc)}</span>`}<b>★ ${epRate}</b></span>` : ""}
@@ -4858,9 +4856,16 @@
                       ${epDate ? `<span class="mr-ep-chip">${esc(epDate)}</span>` : ""}
                     </span>
                   </div>
-                  <div class="mr-ep-plot mr-req-ep-plot${epPlot ? "" : " is-empty"}" data-mr-req-ep-plot="${esc(ep.id)}">${esc(epPlot)}</div>
+                </div>
+                <div class="mr-req-ep-rtools">
+                  <div class="mr-req-rtools-stack">
+                    <span class="mr-req-status is-xs ${st}">${stIco} ${stLabel}</span>
+                    ${renderReqTimeFlipSlotHTML(ep.createdAt, ep.expiresAt)}
+                  </div>
+                  ${userEpDel}
                 </div>
               </div>
+              <div class="mr-ep-plot mr-req-ep-plot${epPlot ? "" : " is-empty"}" data-mr-req-ep-plot="${esc(ep.id)}">${esc(epPlot)}</div>
               ${epMediaHtml}
               ${epAdminMsg}
               ${epReReq}

@@ -4158,17 +4158,26 @@ html.day-theme-active .mr-req-foot-inline {
 
 .mr-req-card.is-series-group .mr-req-series-attach {
   margin-top: 0;
-  padding: 8px 9px 10px;
+  padding: 6px 7px 7px;
   border-top: 1px solid var(--mr-border);
+}
+
+.mr-req-season-blk {
+  padding: 6px;
+  gap: 5px;
+}
+
+.mr-req-ep-list {
+  gap: 5px;
 }
 
 /* Fix episode thumb inside requests so img fills edge-to-edge without clipped fallback text */
 .mr-req-ep-thumb {
   position: relative;
-  width: 76px;
-  flex: 0 0 76px;
-  height: 46px;
-  border-radius: 7px;
+  width: 74px;
+  flex: 0 0 74px;
+  height: 43px;
+  border-radius: 6px;
   overflow: hidden;
   background: var(--mr-surface-3);
   cursor: pointer;
@@ -4193,24 +4202,35 @@ html.day-theme-active .mr-req-foot-inline {
 }
 
 .mr-req-ep-card {
-  padding: 7px 8px;
+  padding: 6px 7px;
   gap: 4px;
 }
 
 .mr-req-ep-top {
-  gap: 9px;
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  min-width: 0;
+}
+
+.mr-req-ep-maincol {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
 
 .mr-req-ep-title {
   font-size: 12px;
   font-weight: 800;
-  line-height: 1.25;
+  line-height: 1.2;
 }
 
 .mr-req-ep-title .mr-ep-code {
   color: #60a5fa;
   font-weight: 900;
-  margin-right: 5px;
+  margin-right: 4px;
 }
 
 html.day-theme-active .mr-req-ep-title .mr-ep-code {
@@ -4220,17 +4240,16 @@ html.day-theme-active .mr-req-ep-title .mr-ep-code {
 .mr-req-ep-metaline {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 4px 8px;
-  margin-top: 3px;
+  gap: 3px;
+  margin-top: 0;
 }
 
 .mr-req-ep-chips {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
 }
 
 .mr-ep-chip.is-rate {
@@ -4257,30 +4276,31 @@ html.day-theme-active .mr-req-ep-title .mr-ep-code {
 }
 
 .mr-req-ep-plot {
-  margin-top: 3px;
+  width: 100%;
+  margin-top: 1px;
   font-size: 10.5px;
-  line-height: 1.35;
+  line-height: 1.32;
 }
 
 /* Compact 2-row slim Admin Controls inside attached episodes */
 .mr-admin-controls.is-ep-compact {
-  margin-top: 5px;
-  padding-top: 6px;
+  margin-top: 3px;
+  padding-top: 4px;
   border-top: 1px dashed var(--mr-border);
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
 }
 
 .mr-admin-msg-inp {
   width: 100%;
-  height: 30px;
-  border-radius: 8px;
+  height: 26px;
+  border-radius: 7px;
   border: 1px solid var(--mr-border);
   background: var(--mr-surface-2);
   color: var(--mr-text);
-  padding: 0 9px;
-  font-size: 11px;
+  padding: 0 8px;
+  font-size: 10.5px;
   font-weight: 600;
   outline: none;
 }
@@ -4290,19 +4310,19 @@ html.day-theme-active .mr-req-ep-title .mr-ep-code {
 }
 
 .mr-admin-controls.is-ep-compact .mr-admin-btn-row {
-  gap: 6px;
+  gap: 5px;
 }
 
 .mr-admin-controls.is-ep-compact .mr-btn {
-  height: 29px;
-  font-size: 11px;
-  border-radius: 8px;
+  height: 26px;
+  font-size: 10.5px;
+  border-radius: 7px;
 }
 
 .mr-admin-controls.is-ep-compact .mr-btn.danger-icon {
-  flex: 0 0 32px;
-  width: 32px;
-  height: 29px;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 26px;
 }
 
 /* ---------- Compact Fixed-Width 3-Way Episode Timer/Date/Time Flipper & Expandable Plot ---------- */
