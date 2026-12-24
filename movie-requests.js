@@ -412,10 +412,10 @@
     const wait = formatHoursMinutesLeft(q?.retryAfterMs || QUOTA_WINDOW_MS);
     if (q?.blockedBy === "device") {
       const lim = Number(q?.deviceLimit || QUOTA_DEVICE_LIMIT);
-      return `⏳ Daily limit reached on this device (${lim}/${lim} used today). Account change karne par bhi is device se aur request nahi hogi. Try again in ${wait}.`;
+      return `⏳ Daily limit reached on this device (${lim}/${lim} credits used today). Account change karne par bhi is device se aur credits nahi milenge. Try again in ${wait}.`;
     }
     const lim = Number(q?.userLimit || QUOTA_USER_LIMIT);
-    return `⏳ Maximum limit reached on your account (${lim}/${lim} used today). Try again in ${wait}.`;
+    return `⏳ Maximum limit reached on your account (${lim}/${lim} credits used today). Try again in ${wait}.`;
   }
   function formatQuotaSuccessMsg(title, quota, duplicate = false) {
     if (duplicate) return `"${title}" is already in your Request List.`;
@@ -426,35 +426,35 @@
     const dLim = Number(quota.deviceLimit || QUOTA_DEVICE_LIMIT);
     if (dRem <= 0) {
       const wait = formatHoursMinutesLeft((quota.deviceNextUnlockAt || 0) - (quota.serverNow || Date.now()));
-      return `✅ "${title}" requested! You've used all ${dLim} daily requests on this device. Try again in ${wait}.`;
+      return `✅ "${title}" requested! You've used all ${dLim} daily credits on this device. Try again in ${wait}.`;
     }
     if (uRem <= 0) {
       const wait = formatHoursMinutesLeft((quota.userNextUnlockAt || 0) - (quota.serverNow || Date.now()));
-      return `✅ "${title}" requested! You've used all ${uLim} daily requests on your account. Try again in ${wait}.`;
+      return `✅ "${title}" requested! You've used all ${uLim} daily credits on your account. Try again in ${wait}.`;
     }
-    return `✅ "${title}" requested! Left today — ${dRem}/${dLim} on this device · ${uRem}/${uLim} on your account.`;
+    return `✅ "${title}" requested! Credits left today — ${dRem}/${dLim} on this device · ${uRem}/${uLim} on your account.`;
   }
   function buildQuotaSummaryHTML(qSnap, compact = false) {
     if (!qSnap || qSnap.unlimited || !qSnap.known) return "";
     const cls = `mr-quota-banner${compact ? " is-compact" : ""}${qSnap.blockedBy ? " is-full" : ""}`;
     if (qSnap.blockedBy === "device") {
-      return `<div class="${cls}"><span>Daily limit reached on this device (${qSnap.deviceLimit}/${qSnap.deviceLimit} used). Try again in ${renderWatchHTML(qSnap.retryAfterMs, "data-mr-quota-banner-cd")}</span></div>`;
+      return `<div class="${cls}"><span>Daily limit reached on this device (${qSnap.deviceLimit}/${qSnap.deviceLimit} credits used). Try again in ${renderWatchHTML(qSnap.retryAfterMs, "data-mr-quota-banner-cd")}</span></div>`;
     }
     if (qSnap.blockedBy === "user") {
-      return `<div class="${cls}"><span>Maximum limit reached on your account (${qSnap.userLimit}/${qSnap.userLimit} used). Try again in ${renderWatchHTML(qSnap.retryAfterMs, "data-mr-quota-banner-cd")}</span></div>`;
+      return `<div class="${cls}"><span>Maximum limit reached on your account (${qSnap.userLimit}/${qSnap.userLimit} credits used). Try again in ${renderWatchHTML(qSnap.retryAfterMs, "data-mr-quota-banner-cd")}</span></div>`;
     }
-    return `<div class="${cls}"><span>Left today: <b>${qSnap.deviceRemaining}/${qSnap.deviceLimit}</b> on this device · <b>${qSnap.userRemaining}/${qSnap.userLimit}</b> on your account</span></div>`;
+    return `<div class="${cls}"><span>Credits left today: <b>${qSnap.deviceRemaining}/${qSnap.deviceLimit}</b> on this device · <b>${qSnap.userRemaining}/${qSnap.userLimit}</b> on your account</span></div>`;
   }
   function buildQuotaDetailSlots(qSnap) {
     if (!qSnap || qSnap.unlimited || !qSnap.blockedBy) return { topHtml: "" };
     const isDev = qSnap.blockedBy === "device";
     const lim = isDev ? qSnap.deviceLimit : qSnap.userLimit;
     const headTxt = isDev
-      ? `Daily limit reached on this device (${lim}/${lim}). TRY AGAIN IN`
-      : `Maximum limit reached on your account (${lim}/${lim}). TRY AGAIN IN`;
+      ? `Daily limit reached on this device (${lim}/${lim} credits). TRY AGAIN IN`
+      : `Maximum limit reached on your account (${lim}/${lim} credits). TRY AGAIN IN`;
     const subTxt = isDev
-      ? `Is device se aaj ki maximum ${lim} requests poori ho chuki hain.`
-      : `Aapke account se aaj ki maximum ${lim} requests poori ho chuki hain.`;
+      ? `Is device ke aaj ke maximum ${lim} credits poore ho chuke hain.`
+      : `Aapke account ke aaj ke maximum ${lim} credits poore ho chuke hain.`;
     return {
       topHtml: `<div class="mr-quota-top-box mr-warn-ptr-box has-btn-arrow is-${esc(qSnap.blockedBy)}"><div class="mr-quota-top-head"><span class="mr-quota-top-k">${headTxt}</span>${renderWatchHTML(qSnap.retryAfterMs, "data-mr-quota-cd")}</div><div class="mr-quota-top-sub">${subTxt}</div><span class="mr-warn-ptr-down" aria-hidden="true"></span></div>`
     };
@@ -2870,23 +2870,85 @@
     } catch { return null; }
   }
 
+  const isBulkSeriesItem = (it) => Boolean(it && !it.episodeNum && (it.type === "series" || it.type === "anime"));
+
+  function buildSheetMediaButtonsHTML(imdbId, seasonNum = null, episodeNum = null, meta = {}) {
+    const idLow = String(imdbId || "").trim().toLowerCase();
+    if (!/^tt\d{6,10}$/.test(idLow)) return "";
+    const matches = window.MovieSheetSync?.getMatchesForShow?.(idLow, seasonNum, episodeNum) || [];
+    if (!matches.length) return "";
+    const rows = matches.slice(0, 6).map(m => {
+      const epCode = (seasonNum && episodeNum)
+        ? `S${String(seasonNum).padStart(2, "0")}E${String(episodeNum).padStart(2, "0")}`
+        : (seasonNum ? `S${String(seasonNum).padStart(2, "0")}` : "");
+      const payload = JSON.stringify({
+        label: m.label || "File",
+        kind: m.kind || "video",
+        iconClass: m.iconClass || "fa-solid fa-file-video",
+        size: m.size || "",
+        url: m.url,
+        downloadUrl: m.downloadUrl,
+        driveId: m.driveId || "",
+        title: meta.title || m.label || "Show",
+        showTitle: meta.showTitle || meta.title || "Movies",
+        episodeCode: epCode
+      });
+      const epEnc = esc(payload);
+      const customLbl = m.hasCustomType && m.label ? ` · ${esc(m.label)}` : "";
+      const szHtml = m.size ? `<span class="mr-sheet-sz">${esc(m.size)}</span>` : "";
+      return `<div class="mr-sheet-media-pair">
+        <button type="button" class="mr-sheet-btn is-play" data-mr-sheet-play="${epEnc}" title="Play ${esc(m.label || "")}">
+          <span class="mr-sheet-ico">▶</span><span class="mr-sheet-lbl">Play${customLbl}</span>${szHtml}
+        </button>
+        <button type="button" class="mr-sheet-btn is-dl" data-mr-sheet-dl="${epEnc}" title="Download ${esc(m.label || "")}">
+          ${m.iconClass ? `<i class="${esc(m.iconClass)} mr-sheet-fa" aria-hidden="true"></i>` : `<span class="mr-sheet-ico">⬇</span>`}<span class="mr-sheet-lbl" data-mr-dl-state>${m.hasCustomType && m.label ? esc(m.label) : "Download"}</span>${szHtml}
+        </button>
+      </div>`;
+    }).join("");
+    return `<div class="mr-sheet-media-wrap">${rows}</div>`;
+  }
+
+  function handleSheetMediaClick(e) {
+    const playBtn = e.target.closest("[data-mr-sheet-play]");
+    if (playBtn) {
+      e.stopPropagation();
+      try {
+        const entry = JSON.parse(playBtn.dataset.mrSheetPlay || "{}");
+        window.MovieSheetSync?.directPlay?.(entry, entry);
+      } catch {}
+      return true;
+    }
+    const dlBtn = e.target.closest("[data-mr-sheet-dl]");
+    if (dlBtn) {
+      e.stopPropagation();
+      try {
+        const entry = JSON.parse(dlBtn.dataset.mrSheetDl || "{}");
+        window.MovieSheetSync?.directDownload?.(dlBtn, entry, entry);
+      } catch {}
+      return true;
+    }
+    return false;
+  }
+
   async function enrichDetailFull(item, signal, targetSeason = null) {
-    if (!item.imdbId && item.type !== "episode") {
-      const cmType = (item.type === "series" || item.type === "anime") ? "series" : "movie";
+    const lookupTitle = (item.type === "episode" && item.parentShow) ? item.parentShow : item.title;
+    const lookupYear = (item.type === "episode" && item.parentYear) ? item.parentYear : item.year;
+    if (!item.imdbId && lookupTitle) {
+      const cmType = (item.type === "series" || item.type === "anime" || item.type === "episode") ? "series" : "movie";
       const [cmH, imH] = await withCap(Promise.allSettled([
-        fetchCinemetaSearch(item.title, cmType, signal),
-        fetchIMDb(item.year ? `${item.title} ${item.year}` : item.title, signal, true)
+        fetchCinemetaSearch(lookupTitle, cmType, signal),
+        fetchIMDb(lookupYear ? `${lookupTitle} ${lookupYear}` : lookupTitle, signal, true)
       ]), 3200) || [];
       const hits = [...(cmH?.value || []), ...(imH?.value || [])];
-      const nT = normStr(item.title);
-      const wantSeries = item.type === "series" || item.type === "anime";
+      const nT = normStr(lookupTitle);
+      const wantSeries = item.type === "series" || item.type === "anime" || item.type === "episode";
       const match = hits.find(h => {
         if (!h.imdbId) return false;
         if (!item.typeUncertain && h.type) {
           const hSeries = h.type === "series" || h.type === "anime";
           if (wantSeries !== hSeries) return false;
         }
-        return (stringSimilarity(nT, normStr(h.title)) >= 0.78 || tokenMatchScore(item.title, h.title) >= 0.90) && (!item.year || !h.year || Math.abs(item.year - h.year) <= 2);
+        return (stringSimilarity(nT, normStr(h.title)) >= 0.78 || tokenMatchScore(lookupTitle, h.title) >= 0.90) && (!lookupYear || !h.year || Math.abs(lookupYear - h.year) <= 2);
       });
       if (match) applyEnrichmentToItem(item, match);
     }
@@ -3023,15 +3085,34 @@
         state: "quota-locked",
         cls: gate.state === "force" ? "force quota-locked" : "quota-locked",
         icon: iconTxt,
-        label: qSnap.blockedBy === "device" ? "Daily device limit reached" : "Daily account limit reached",
+        label: qSnap.blockedBy === "device" ? "Daily device credits exhausted" : "Daily account credits exhausted",
         req: st.req, reqState: st, quota: qSnap
       };
+    }
+    if (isBulkSeriesItem(itemForGate)) {
+      return { state: "pick-episode", cls: "", icon: opts.defaultTxt || ICON_PLUS, label: "Choose episode (1 credit)", req: null, reqState: st };
     }
     if (gate.state === "force") return { state: "force", cls: "force", icon: opts.forceTxt || "⚡", label: "Force Request Now", req: st.req, reqState: st };
     if (st.state === "ready") return { state: "ready", cls: "", icon: opts.readyTxt || "↻", label: "Request Again", req: st.req, reqState: st };
     return { state: "allowed", cls: "", icon: opts.defaultTxt || ICON_PLUS, label: "Request Now", req: null, reqState: st };
   }
   function getDetailReqButtonState(item) {
+    if (isBulkSeriesItem(item)) {
+      const gate = getAgeGateInfo(item);
+      if (gate.state === "locked") return { cls: "locked", text: `🔒 Locked (${gate.minAge}+)`, reqState: { state: "none" }, gate, quota: null };
+      const qSnap = !isAdminNow() ? getClientQuotaSnapshot() : null;
+      if (qSnap?.blockedBy) {
+        const baseCls = gate.state === "force" ? "force" : "primary";
+        return {
+          cls: `${baseCls} is-quota-locked`,
+          text: `Wait ${formatClockHMS(qSnap.retryAfterMs)}`,
+          html: `Wait ${renderWatchHTML(qSnap.retryAfterMs, "data-mr-btn-watch", "is-btn")}`,
+          reqState: { state: "none" }, gate, quota: qSnap
+        };
+      }
+      if (gate.state === "force") return { cls: "force", text: "⚡ Force Episode (1 Credit)", reqState: { state: "none" }, gate, quota: null };
+      return { cls: "primary", text: "+ Request Now", reqState: { state: "none" }, gate, quota: null };
+    }
     const st = getShowReqState(item.uid);
     if (st.state === "active") {
       return { cls: "disapprove", text: "Remove Request", reqState: st, gate: { state: "allowed", text: "" }, quota: null };
@@ -3218,7 +3299,10 @@
   const inFlightCastHydrate = new Map();
   async function hydrateItemCircleCast(item, onUpdate, signal = null) {
     if (!item || !navigator.onLine) return item;
-    const cKey = `cc_${item.uid || item.imdbId || normStr(item.title)}`;
+    const isEp = item.type === "episode";
+    const baseTitle = (isEp && item.parentShow) ? item.parentShow : item.title;
+    const lookupType = isEp ? "series" : (item.type || "movie");
+    const cKey = isEp ? `cc_epgrp_${item.imdbId || normStr(baseTitle)}` : `cc_${item.uid || item.imdbId || normStr(baseTitle)}`;
     if (enrichCache.has(cKey)) {
       applyEnrichmentToItem(item, enrichCache.get(cKey));
       item._ccHydrated = true;
@@ -3239,9 +3323,9 @@
     try {
       let imdbId = item.imdbId && /^tt\d+/i.test(item.imdbId) ? item.imdbId : "";
       const jobs = [];
-      if (!imdbId && item.title) {
-        const sr = await withCap(fetchIMDb(item.title, signal, false), 2200).catch(() => []);
-        const best = (sr || []).find(x => x.imdbId && normStr(x.title) === normStr(item.title)) || sr?.[0];
+      if (!imdbId && baseTitle) {
+        const sr = await withCap(fetchIMDb(baseTitle, signal, false), 2200).catch(() => []);
+        const best = (sr || []).find(x => x.imdbId && normStr(x.title) === normStr(baseTitle)) || sr?.[0];
         if (best) {
           applyEnrichmentToItem(item, best);
           imdbId = item.imdbId || "";
@@ -3249,8 +3333,8 @@
       }
       if (imdbId) {
         jobs.push(fetchIMDbDetails(imdbId, signal, true).then(d => { if (d) applyEnrichmentToItem(item, d); }));
-        jobs.push(fetchTMDBAddonMeta(imdbId, item.type || "movie", signal).then(d => { if (d) applyEnrichmentToItem(item, d); }));
-        jobs.push(fetchCinemetaMeta(imdbId, item.type || "movie", signal).then(d => { if (d) applyEnrichmentToItem(item, d); }));
+        jobs.push(fetchTMDBAddonMeta(imdbId, lookupType, signal).then(d => { if (d) applyEnrichmentToItem(item, d); }));
+        jobs.push(fetchCinemetaMeta(imdbId, lookupType, signal).then(d => { if (d) applyEnrichmentToItem(item, d); }));
       }
       if (item.tvmazeId) {
         jobs.push(fetchTVMazeFull(item.tvmazeId, signal).then(d => { if (d) applyEnrichmentToItem(item, d); }));
@@ -3736,6 +3820,10 @@
   }
   async function submitMovieRequest(item, userNote = "", options = {}) {
     if (!item || !item.title) return false;
+    if (isBulkSeriesItem(item)) {
+      showToast("Poori series ya season ek saath request nahi kar sakte. 1 episode chunein (1 episode = 1 credit).", 4200);
+      return false;
+    }
     const reqSt = getShowReqState(item.uid);
     if (reqSt.state === "active") {
       showToast(`"${item.title}" is already in your Request List.`);
@@ -3774,6 +3862,8 @@
       uid: item.uid,
       title: item.title,
       parentShow: item.parentShow || "",
+      parentPoster: cleanImgUrl(item.parentPoster) || "",
+      parentYear: item.parentYear || null,
       type: item.type || "movie",
       year: item.year || null,
       endYear: item.endYear || null,
@@ -3866,7 +3956,7 @@
     refreshVisibleQuotaUI();
     if (state.mode === "requests") renderRequestsContent();
     showToast(afterOffQ
-      ? `Saved offline (will sync online) · Left today: ${afterOffQ.deviceRemaining}/${afterOffQ.deviceLimit} device · ${afterOffQ.userRemaining}/${afterOffQ.userLimit} account.`
+      ? `Saved offline (will sync online) · Credits left today: ${afterOffQ.deviceRemaining}/${afterOffQ.deviceLimit} device · ${afterOffQ.userRemaining}/${afterOffQ.userLimit} account.`
       : `Saved locally — will sync to Admin once online.`, 4600);
     return true;
   }
@@ -4000,6 +4090,41 @@
     showToast(admin ? "Admin & User dono se delete ho gaya!" : `"${reqObj.title}" removed.`);
   }
 
+  async function deleteMovieSeason(ids = [], label = "Season") {
+    const idList = [...new Set((ids || []).map(x => String(x || "").trim()).filter(Boolean))];
+    if (!idList.length) return;
+    const admin = isAdminNow();
+    const msg = admin
+      ? `"${label}" (${idList.length} ${idList.length === 1 ? "episode" : "episodes"}) admin aur user dono ke account se delete karein?`
+      : `"${label}" ke ${idList.length} ${idList.length === 1 ? "episode" : "episodes"} request list se remove karein?`;
+    if (!confirm(msg)) return;
+    const targets = savedRequests.filter(r => idList.includes(r.id));
+    const cloudIds = targets.filter(r => !r._pendingSync && String(r.id || "").startsWith("mr_")).map(r => r.id);
+    if (cloudIds.length) {
+      const res = await callMovieWorker("movie_request_delete", "POST", { ids: cloudIds });
+      if (!res.ok) {
+        showToast(res.error || "Season delete fail ho gaya.");
+        return;
+      }
+    }
+    if (!admin) {
+      for (const r of targets) {
+        if (r.status === "disapproved" && r.uid) {
+          const dAt = Number(r.reviewedAt || r.updatedAt || r.createdAt || 0);
+          if (dAt > 0 && dAt + QUOTA_WINDOW_MS > getAlignedClientNow()) {
+            setLocalDisapproveCooldown(r.uid, dAt + QUOTA_WINDOW_MS, r.requesterKey);
+          }
+        }
+      }
+    }
+    const delSet = new Set(idList);
+    savedRequests = savedRequests.filter(r => !delSet.has(r.id));
+    persistLocalRequests();
+    refreshSearchToggleButtons();
+    if (state.mode === "requests") renderRequestsContent();
+    showToast(`${label} (${idList.length} ${idList.length === 1 ? "ep" : "eps"}) deleted!`);
+  }
+
   async function clearMovieNotifs(mode = "read", id = "") {
     if (mode === "read") movieNotifs = movieNotifs.map(n => (!id || n.id === id) ? { ...n, read: true } : n);
     else movieNotifs = id ? movieNotifs.filter(n => n.id !== id) : [];
@@ -4121,7 +4246,14 @@
         if (existing) deleteMovieRequest(existing);
         else {
           const f = state.currentResults.find(x => x.uid === uid);
-          if (f) submitMovieRequest(f, "");
+          if (f) {
+            if (isBulkSeriesItem(f)) {
+              showToast("📺 1 episode = 1 credit. Episode list se single episode select karein.", 3800);
+              openDetailSheet(f, false, { scrollToEpisodes: true });
+            } else {
+              submitMovieRequest(f, "");
+            }
+          }
         }
         return;
       }
@@ -4300,6 +4432,11 @@
     renderRequestsContent();
     window.SceneActivity?.refresh?.();
     syncRequestsFromCloud();
+    window.MovieSheetSync?.refreshIndex?.().then(() => {
+      if (state.mode === "requests" && document.getElementById("movie-portal-overlay") && !document.getElementById("movie-portal-overlay").classList.contains("hidden")) {
+        renderRequestsContent();
+      }
+    }).catch(() => {});
   }
 
   function formatSummaryForCopy(item) {
@@ -4341,27 +4478,71 @@
       const nameFilter = state.adminNameFilter.trim().toLowerCase();
       const visible = baseList.filter(r => {
         if (state.activeReqFilter !== "all" && (r.status || "pending") !== state.activeReqFilter) return false;
-        if (admin && nameFilter && !`${r.requester || ""} ${r.title || ""}`.toLowerCase().includes(nameFilter)) return false;
+        if (admin && nameFilter && !`${r.requester || ""} ${r.title || ""} ${r.parentShow || ""}`.toLowerCase().includes(nameFilter)) return false;
         return true;
       });
-      return visible.length ? visible.map(req => {
-        const cachedCc = enrichCache.get(`cc_${req.uid || req.imdbId || normStr(req.title)}`);
-        if (cachedCc && !req._ccHydrated) {
-          applyEnrichmentToItem(req, cachedCc);
-          req._ccHydrated = true;
+      if (!visible.length) {
+        return `<div class="mr-empty-hero">
+          <div class="mr-empty-ico is-ticket">${ICON_LIST}</div>
+          <div class="mr-center-title">${baseList.length ? "Is status mein koi request nahi" : "Abhi koi active request nahi hai"}</div>
+          <div class="mr-center-desc">${admin ? "Jab koi student movie, series ya episode request karega, uska naam aur details yahan turant dikhengi." : "Apni pasand ki movie ya web series ka episode dhoondhein aur + Request Now dabayein (1 episode = 1 credit)."}</div>
+          ${!baseList.length ? `<button type="button" class="mr-btn mr-cta-req primary" style="margin-top:6px;flex:0 0 auto;padding:0 18px;height:36px;" data-mr-empty-discover>Discover Shows</button>` : ""}
+        </div>`;
+      }
+
+      // Group same web-series episode requests into ONE parent Series card with attached Season/Episode cards
+      const entries = [];
+      const seriesMap = new Map();
+      for (const req of visible) {
+        const isEp = req.type === "episode" || Boolean(req.seasonNum && req.episodeNum);
+        if (!isEp) {
+          entries.push({ kind: "single", req });
+          continue;
         }
+        const showBase = String(req.imdbId || normStr(req.parentShow || req.title)).toLowerCase();
+        const grpKey = admin ? `${req.requesterKey || ""}::${showBase}` : showBase;
+        let grp = seriesMap.get(grpKey);
+        if (!grp) {
+          grp = {
+            kind: "series",
+            key: grpKey,
+            imdbId: req.imdbId || "",
+            showTitle: req.parentShow || req.title,
+            poster: req.parentPoster || req.poster || "",
+            year: req.parentYear || req.year || null,
+            age: req.age || null,
+            genres: Array.isArray(req.genres) && req.genres.length ? req.genres : [],
+            rating: req.rating || null,
+            requester: req.requester || "User",
+            requesterKey: req.requesterKey || "",
+            firstReq: req,
+            episodes: [],
+            latestCreatedAt: 0,
+            earliestExp: null
+          };
+          seriesMap.set(grpKey, grp);
+          entries.push(grp);
+        }
+        grp.episodes.push(req);
+        if (req.parentPoster && (!grp.poster || grp.poster === grp.firstReq.poster)) grp.poster = req.parentPoster;
+        if (req.parentYear && !grp.year) grp.year = req.parentYear;
+        if (!grp.genres.length && req.genres?.length) grp.genres = req.genres;
+        if (!grp.age && req.age) grp.age = req.age;
+        if (Number(req.createdAt || 0) > grp.latestCreatedAt) grp.latestCreatedAt = Number(req.createdAt || 0);
+        const expAt = Number(req.expiresAt || (Number(req.createdAt || 0) + MOVIE_REQ_TTL_MS));
+        if (expAt && (!grp.earliestExp || expAt < grp.earliestExp)) grp.earliestExp = expAt;
+      }
+
+      const renderSingleCard = (req) => {
         const st = req.status || "pending";
         const stLabel = st === "approved" ? "Approved" : (st === "disapproved" ? "Rejected" : "Pending");
         const stIco = st === "approved" ? "✅" : (st === "disapproved" ? "❌" : "⏳");
         const typeLabel = String(req.type || "movie").toUpperCase();
         const yearStr = req.year ? formatYearDisplay(req) : "";
         const cleanReqAge = sanitizeAgeDisplay(req.age);
-        const seShort = formatSeasonsEpsShort(req);
         const chipList = [];
-        if (req.seasonNum && req.episodeNum) chipList.push(`<span class="mr-req-meta-pill is-ep">S${String(req.seasonNum).padStart(2, "0")}E${String(req.episodeNum).padStart(2, "0")}</span>`);
         if (cleanReqAge?.short) chipList.push(`<span class="mr-badge b-age-${cleanReqAge.tier}">${esc(cleanReqAge.short)}</span>`);
         if (req.runtime) chipList.push(`<span class="mr-req-meta-pill">🕒 ${esc(req.runtime)}</span>`);
-        if (seShort) chipList.push(`<span class="mr-req-meta-pill">${esc(seShort)}</span>`);
         const genreHtml = (req.genres || []).slice(0, 3).map(g => `<span class="mr-req-genre-pill">${esc(g)}</span>`).join("");
 
         const adminMsgBlock = req.adminMessage
@@ -4388,7 +4569,7 @@
             reReqHtml = `<button type="button" class="mr-btn primary mr-rereq-btn" data-mr-rereq="${esc(req.id)}">↻ 24h Poore Hue · Request Again</button>`;
           }
         }
-        const castHtml = buildCircleCastStripHTML(req, 10, " is-req");
+        const sheetMediaHtml = buildSheetMediaButtonsHTML(req.imdbId, null, null, { title: req.title, showTitle: req.title });
 
         return `<article class="mr-req-card status-${st}" data-mr-req-id="${esc(req.id)}">
         <div class="mr-req-ribbon">
@@ -4403,36 +4584,167 @@
             ${userDelBtn}
           </div>
         </div>
-        <div class="mr-req-main" data-mr-open-req="${esc(req.id)}">
-          <div class="mr-req-poster ${req.type === "episode" ? "wide" : ""}">
+        <div class="mr-req-main" role="button" tabindex="0" data-mr-open-req="${esc(req.id)}" aria-label="Open ${esc(req.title)} details">
+          <div class="mr-req-poster">
             ${renderPosterInner(req.poster, req.title, yearStr || req.type, 220, req.imdbId, req)}
             ${req.rating ? `<span class="mr-poster-rating">★ ${Number(req.rating).toFixed(1)}</span>` : ""}
           </div>
           <div class="mr-req-info">
             <div class="mr-req-title">${esc(req.title)} ${yearStr ? `<span class="mr-req-yr">(${esc(yearStr)})</span>` : ""}</div>
-            ${req.parentShow ? `<div class="mr-req-parent">${esc(req.parentShow)}</div>` : ""}
-            <div class="mr-req-meta-row" data-mr-req-chips="${esc(req.id)}">${chipList.join("")}</div>
-            ${genreHtml ? `<div class="mr-req-genre-row" data-mr-req-genres="${esc(req.id)}">${genreHtml}</div>` : `<div class="mr-req-genre-row is-empty" data-mr-req-genres="${esc(req.id)}"></div>`}
+            <div class="mr-req-meta-row">${chipList.join("")}</div>
+            ${genreHtml ? `<div class="mr-req-genre-row">${genreHtml}</div>` : ""}
             <div class="mr-req-foot">
               <span class="mr-req-time">📅 ${esc(formatReqTime(req.createdAt))}</span>
-              <span class="mr-req-open-cta">Details →</span>
             </div>
           </div>
         </div>
-        <div class="mr-req-cast-wrap${castHtml ? "" : " is-empty"}" data-mr-req-cast="${esc(req.id)}">
-          ${castHtml ? `<div class="mr-req-cast-lbl">CAST &amp; CREW</div>${castHtml}` : ""}
-        </div>
+        ${sheetMediaHtml}
         ${req.userNote ? `<div class="mr-req-note"><b>Note:</b>${esc(req.userNote)}</div>` : ""}
         ${adminMsgBlock}
         ${reReqHtml}
         ${adminCtrl}
       </article>`;
-      }).join("") : `<div class="mr-empty-hero">
-        <div class="mr-empty-ico is-ticket">${ICON_LIST}</div>
-        <div class="mr-center-title">${baseList.length ? "Is status mein koi request nahi" : "Abhi koi active request nahi hai"}</div>
-        <div class="mr-center-desc">${admin ? "Jab koi student movie, series ya anime request karega, uska naam aur details yahan turant dikhengi." : "Apni pasand ki movie, web series ya anime dhoondhein aur + Request Now dabayein."}</div>
-        ${!baseList.length ? `<button type="button" class="mr-btn mr-cta-req primary" style="margin-top:6px;flex:0 0 auto;padding:0 18px;height:36px;" data-mr-empty-discover>Discover Shows</button>` : ""}
-      </div>`;
+      };
+
+      const renderSeriesGroupCard = (grp) => {
+        const eps = grp.episodes;
+        let pCnt = 0, aCnt = 0, dCnt = 0;
+        eps.forEach(ep => {
+          if (ep.status === "approved") aCnt++;
+          else if (ep.status === "disapproved") dCnt++;
+          else pCnt++;
+        });
+        const aggSt = aCnt === eps.length ? "approved" : (dCnt === eps.length ? "disapproved" : "pending");
+        const sumPills = [];
+        if (aCnt) sumPills.push(`<span class="mr-req-status approved">✅ ${aCnt} Approved</span>`);
+        if (pCnt) sumPills.push(`<span class="mr-req-status pending">⏳ ${pCnt} Pending</span>`);
+        if (dCnt) sumPills.push(`<span class="mr-req-status disapproved">❌ ${dCnt} Rejected</span>`);
+
+        // Arrange episodes strictly by Season ASC, Episode ASC
+        const seasonBuckets = new Map();
+        for (const ep of eps) {
+          const sNum = Math.max(1, Number(ep.seasonNum || 1));
+          if (!seasonBuckets.has(sNum)) seasonBuckets.set(sNum, []);
+          seasonBuckets.get(sNum).push(ep);
+        }
+        const sortedSeasons = [...seasonBuckets.keys()].sort((a, b) => a - b);
+        const yearStr = grp.year ? String(grp.year) : "";
+        const cleanGrpAge = sanitizeAgeDisplay(grp.age);
+        const genreHtml = (grp.genres || []).slice(0, 3).map(g => `<span class="mr-req-genre-pill">${esc(g)}</span>`).join("");
+
+        const seasonsHtml = sortedSeasons.map(sNum => {
+          const sEps = seasonBuckets.get(sNum).slice().sort((a, b) => Number(a.episodeNum || 0) - Number(b.episodeNum || 0));
+          const seasonIds = sEps.map(x => x.id).filter(Boolean);
+          const sCode = `S${String(sNum).padStart(2, "0")}`;
+          const seasonMediaHtml = buildSheetMediaButtonsHTML(grp.imdbId, sNum, null, { title: `${grp.showTitle} ${sCode}`, showTitle: grp.showTitle });
+
+          const epRowsHtml = sEps.map(ep => {
+            const st = ep.status || "pending";
+            const stLabel = st === "approved" ? "Approved" : (st === "disapproved" ? "Rejected" : "Pending");
+            const stIco = st === "approved" ? "✅" : (st === "disapproved" ? "❌" : "⏳");
+            const epCode = `S${String(ep.seasonNum || sNum).padStart(2, "0")}E${String(ep.episodeNum || 1).padStart(2, "0")}`;
+            const epRate = ep.rating ? Number(ep.rating).toFixed(1) : "";
+            const epDate = ep.airDate ? formatShortDate(ep.airDate) : formatReqTime(ep.createdAt);
+            const cleanEpAge = sanitizeAgeDisplay(ep.age);
+            const epPlot = String(ep.plot || "").trim();
+            const epMediaHtml = buildSheetMediaButtonsHTML(ep.imdbId || grp.imdbId, ep.seasonNum || sNum, ep.episodeNum, { title: `${grp.showTitle} ${epCode} · ${ep.title}`, showTitle: grp.showTitle });
+            const epAdminMsg = ep.adminMessage
+              ? `<div class="mr-admin-msg-box ${st} is-ep"><b>${admin ? "💬 Sent to user" : "💬 Admin"}</b><span>${esc(ep.adminMessage)}</span></div>`
+              : (!admin && st !== "pending" ? `<div class="mr-admin-msg-box ${st} is-ep"><b>Status</b><span>Episode ${stLabel.toLowerCase()} ki gayi hai.</span></div>` : "");
+            let epReReq = "";
+            if (!admin && st === "disapproved" && ep.uid) {
+              const cdSt = getShowReqState(ep.uid);
+              if (cdSt.state === "cooldown") {
+                epReReq = `<div class="mr-dis-cooldown">Exact 24h baad ${renderWatchHTML(cdSt.remainingMs, `data-mr-dis-cd="${esc(ep.uid)}"`)} par firse request kar sakte hain</div>`;
+              } else if (cdSt.state === "ready" || cdSt.state === "none") {
+                epReReq = `<button type="button" class="mr-btn primary mr-rereq-btn" data-mr-rereq="${esc(ep.id)}">↻ 24h Poore Hue · Request Again</button>`;
+              }
+            }
+            const epAdminCtrl = admin ? `
+              <div class="mr-admin-controls is-ep">
+                <textarea class="mr-admin-ta is-ep" data-mr-msg-for="${esc(ep.id)}" placeholder="Episode message (approve / disapprove reason)...">${esc(ep.adminMessage || "")}</textarea>
+                <div class="mr-admin-btn-row">
+                  <button type="button" class="mr-btn approve" data-mr-review="approved" data-mr-id="${esc(ep.id)}">✓ Approve</button>
+                  <button type="button" class="mr-btn disapprove" data-mr-review="disapproved" data-mr-id="${esc(ep.id)}">× Disapprove</button>
+                  <button type="button" class="mr-btn danger-icon" data-mr-del="${esc(ep.id)}" aria-label="Delete episode" title="Delete episode">${ICON_TRASH}</button>
+                </div>
+              </div>` : "";
+            const userEpDel = !admin ? `<button type="button" class="mr-ep-del-btn" data-mr-del="${esc(ep.id)}" aria-label="Remove ${epCode}" title="Remove ${epCode}">${ICON_TRASH}</button>` : "";
+
+            return `<div class="mr-req-ep-card status-${st}" data-mr-req-id="${esc(ep.id)}">
+              <div class="mr-req-ep-top">
+                <div class="mr-req-ep-thumb" role="button" tabindex="0" data-mr-open-req="${esc(ep.id)}" aria-label="Open ${esc(ep.title)}">
+                  ${renderThumbImg(ep.poster, epCode, getAdultBlurState(ep).blur)}
+                  <span class="mr-req-ep-code">${epCode}</span>
+                </div>
+                <div class="mr-req-ep-body">
+                  <div class="mr-req-ep-head">
+                    <div class="mr-req-ep-title" role="button" tabindex="0" data-mr-open-req="${esc(ep.id)}">${esc(ep.title)}</div>
+                    <div class="mr-req-ep-rtools">
+                      <span class="mr-req-status is-xs ${st}">${stIco} ${stLabel}</span>
+                      ${userEpDel}
+                    </div>
+                  </div>
+                  <div class="mr-ep-chips mr-req-ep-chips">
+                    ${epRate ? `<span class="mr-ep-chip rate">★ ${epRate} ${esc(ep.ratingSource || "IMDb")}</span>` : ""}
+                    ${ep.runtime ? `<span class="mr-ep-chip">⏱ ${esc(ep.runtime)}</span>` : ""}
+                    ${cleanEpAge?.short ? `<span class="mr-ep-chip">${esc(cleanEpAge.short)}</span>` : ""}
+                    ${epDate ? `<span class="mr-ep-chip">${esc(epDate)}</span>` : ""}
+                    <span class="mr-ep-chip">⌛ ${esc(formatExpiryLeft(ep.expiresAt, ep.createdAt))}</span>
+                  </div>
+                </div>
+              </div>
+              ${epPlot ? `<div class="mr-req-ep-plot" data-mr-ep-plot-toggle title="Tap to expand">${esc(epPlot)}</div>` : ""}
+              ${epMediaHtml}
+              ${epAdminMsg}
+              ${epReReq}
+              ${epAdminCtrl}
+            </div>`;
+          }).join("");
+
+          return `<div class="mr-req-season-blk" data-mr-season-blk="${sNum}">
+            <div class="mr-req-season-head">
+              <div class="mr-req-season-title"><span>SEASON ${String(sNum).padStart(2, "0")}</span><b>${sEps.length} ${sEps.length === 1 ? "Episode" : "Episodes"}</b></div>
+              <button type="button" class="mr-req-sdel-btn" data-mr-del-season="${esc(`${grp.showTitle} · Season ${sNum}`)}" data-del-ids="${esc(seasonIds.join(","))}">${ICON_TRASH}<span>Del ${sCode}</span></button>
+            </div>
+            ${seasonMediaHtml}
+            <div class="mr-req-ep-list">${epRowsHtml}</div>
+          </div>`;
+        }).join("");
+
+        return `<article class="mr-req-card is-series-group status-${aggSt}" data-mr-series-grp="${esc(grp.key)}">
+          <div class="mr-req-ribbon">
+            <div class="mr-req-top-left">
+              ${sumPills.join("")}
+              <span class="mr-req-type-tag">SERIES · ${eps.length} ${eps.length === 1 ? "EP" : "EPS"}</span>
+              ${admin ? `<span class="mr-req-user-pill">👤 ${esc(grp.requester)}</span>` : ""}
+            </div>
+            <div class="mr-req-top-right">
+              <span class="mr-req-exp">⏱ ${esc(formatExpiryLeft(grp.earliestExp, grp.latestCreatedAt))}</span>
+            </div>
+          </div>
+          <div class="mr-req-main" role="button" tabindex="0" data-mr-open-parent="${esc(grp.firstReq.id)}" aria-label="Open ${esc(grp.showTitle)} series details">
+            <div class="mr-req-poster">
+              ${renderPosterInner(grp.poster, grp.showTitle, yearStr || "Series", 220, grp.imdbId, grp.firstReq)}
+              ${grp.rating ? `<span class="mr-poster-rating">★ ${Number(grp.rating).toFixed(1)}</span>` : ""}
+            </div>
+            <div class="mr-req-info">
+              <div class="mr-req-title">${esc(grp.showTitle)} ${yearStr ? `<span class="mr-req-yr">(${esc(yearStr)})</span>` : ""}</div>
+              <div class="mr-req-meta-row">
+                <span class="mr-req-meta-pill is-ep">📺 ${sortedSeasons.length}S · ${eps.length} Requested</span>
+                ${cleanGrpAge?.short ? `<span class="mr-badge b-age-${cleanGrpAge.tier}">${esc(cleanGrpAge.short)}</span>` : ""}
+              </div>
+              ${genreHtml ? `<div class="mr-req-genre-row">${genreHtml}</div>` : ""}
+              <div class="mr-req-foot">
+                <span class="mr-req-time">📅 ${esc(formatReqTime(grp.latestCreatedAt))}</span>
+              </div>
+            </div>
+          </div>
+          <div class="mr-req-series-attach">${seasonsHtml}</div>
+        </article>`;
+      };
+
+      return entries.map(e => e.kind === "series" ? renderSeriesGroupCard(e) : renderSingleCard(e.req)).join("");
     };
 
     const unreadNotifCount = movieNotifs.filter(n => !n.read).length;
@@ -4491,40 +4803,21 @@
     }
     syncBannerQuotaTimer();
 
-    // Hydrate cast & crew circle strips for visible requested shows (capped 2 concurrent for low-end devices)
-    const toHydrate = baseList.filter(r => {
-      if (r._ccHydrated) return false;
-      const circ = collectCircleCastCrew(r, 10);
-      return circ.length < 3 || circ.some(c => !c.photo);
-    }).slice(0, 8);
-    if (toHydrate.length && navigator.onLine) {
-      let hIdx = 0;
-      const runReqWorker = async () => {
-        while (hIdx < toHydrate.length) {
-          const rObj = toHydrate[hIdx++];
-          if (!panel.isConnected) break;
-          await hydrateItemCircleCast(rObj, (updated) => {
-            if (!panel.isConnected) return;
-            const cMount = panel.querySelector(`[data-mr-req-cast="${cssEsc(updated.id)}"]`);
-            if (cMount) {
-              const h = buildCircleCastStripHTML(updated, 10, " is-req");
-              if (h) {
-                cMount.innerHTML = `<div class="mr-req-cast-lbl">CAST &amp; CREW</div>${h}`;
-                cMount.classList.remove("is-empty");
-              }
-            }
-            const gMount = panel.querySelector(`[data-mr-req-genres="${cssEsc(updated.id)}"]`);
-            if (gMount && updated.genres?.length) {
-              gMount.innerHTML = updated.genres.slice(0, 3).map(g => `<span class="mr-req-genre-pill">${esc(g)}</span>`).join("");
-              gMount.classList.remove("is-empty");
-            }
-          });
-        }
-      };
-      Promise.allSettled([runReqWorker(), runReqWorker()]).then(() => { persistLocalRequests(); }).catch(() => {});
-    }
-
     panel.onclick = async (e) => {
+      if (handleSheetMediaClick(e)) return;
+      const plotTgl = e.target.closest("[data-mr-ep-plot-toggle]");
+      if (plotTgl) {
+        e.stopPropagation();
+        plotTgl.classList.toggle("is-expanded");
+        return;
+      }
+      const delSeasonBtn = e.target.closest("[data-mr-del-season]");
+      if (delSeasonBtn) {
+        e.stopPropagation();
+        const ids = String(delSeasonBtn.dataset.delIds || "").split(",").map(s => s.trim()).filter(Boolean);
+        await deleteMovieSeason(ids, delSeasonBtn.dataset.mrDelSeason || "Season");
+        return;
+      }
       const ccBtn = e.target.closest("[data-mr-cc-person]");
       if (ccBtn) {
         e.stopPropagation();
@@ -4580,11 +4873,46 @@
         if (found) deleteMovieRequest(found);
         return;
       }
+      const openParent = e.target.closest("[data-mr-open-parent]");
+      if (openParent) {
+        const found = savedRequests.find(r => r.id === openParent.dataset.mrOpenParent);
+        if (found) {
+          const pItem = {
+            uid: found.imdbId ? `imdb_${found.imdbId}` : `ser_${normStr(found.parentShow || found.title)}`,
+            imdbId: found.imdbId || "",
+            tvmazeId: found.tvmazeId || null,
+            tmdbId: found.tmdbId || null,
+            title: found.parentShow || found.title,
+            type: "series",
+            poster: found.parentPoster || found.poster || "",
+            year: found.parentYear || found.year || null,
+            rating: found.rating || null,
+            age: found.age || null,
+            genres: found.genres || [],
+            cast: found.cast || [],
+            directors: found.directors || [],
+            writers: found.writers || [],
+            castDetailed: found.castDetailed || [],
+            matchedSeasonNum: found.seasonNum || 1
+          };
+          openDetailSheet(pItem);
+        }
+        return;
+      }
       const openCard = e.target.closest("[data-mr-open-req]");
       if (openCard) {
         const found = savedRequests.find(r => r.id === openCard.dataset.mrOpenReq);
-        if (found) openDetailSheet({ ...found });
+        if (found) {
+          const openObj = { ...found };
+          if (openObj.seasonNum && !openObj.matchedSeasonNum) openObj.matchedSeasonNum = openObj.seasonNum;
+          openDetailSheet(openObj);
+        }
       }
+    };
+    panel.onkeydown = (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const target = e.target.closest("[data-mr-open-req], [data-mr-open-parent]");
+      if (target) { e.preventDefault(); target.click(); }
     };
   }
 
@@ -5478,6 +5806,26 @@
     const needBgAgeRetry = !sanitizeAgeDisplay(state.activeDetailItem.age) && navigator.onLine;
     state.activeDetailItem._ageRetrying = needBgAgeRetry;
     renderDetailContent(state.activeDetailItem);
+    if (navOpts.scrollToEpisodes) {
+      requestAnimationFrame(() => {
+        const epSec = body.querySelector("[data-mr-ep-section]");
+        if (epSec) {
+          epSec.scrollIntoView({ behavior: "smooth", block: "start" });
+          epSec.classList.add("is-ep-pick-flash");
+          window.setTimeout(() => epSec.classList.remove("is-ep-pick-flash"), 1400);
+        }
+      });
+    }
+    window.MovieSheetSync?.refreshIndex?.().then(() => {
+      if (!state.activeDetailItem || state.activeDetailItem.uid !== targetUid || !body.isConnected) return;
+      const detMediaMount = body.querySelector("[data-mr-det-sheet-media]");
+      if (detMediaMount && !isBulkSeriesItem(state.activeDetailItem)) {
+        detMediaMount.innerHTML = buildSheetMediaButtonsHTML(state.activeDetailItem.imdbId, state.activeDetailItem.seasonNum || null, state.activeDetailItem.episodeNum || null, { title: state.activeDetailItem.title, showTitle: state.activeDetailItem.parentShow || state.activeDetailItem.title });
+      }
+      const sMapNow = buildSeasonMap(state.activeDetailItem);
+      const epListNow = body.querySelector("[data-mr-ep-list]");
+      if (sMapNow && epListNow) epListNow.innerHTML = renderEpisodeCardsHTML(state.activeDetailItem, sMapNow);
+    }).catch(() => {});
     if (needBgAgeRetry) scheduleBackgroundAgeRetry(state.activeDetailItem, body, signal);
     loadRelatedShowsForItem(state.activeDetailItem, body, signal);
   }
@@ -5522,17 +5870,19 @@
       const epBtnCls = em.cls, epBtnTxt = em.icon;
       const durText = formatRuntimeMinutes(ep.runtime), rateVal = ep.rating?.average ? Number(ep.rating.average).toFixed(1) : null, rateSrc = ep.rating?.source || "IMDb";
       const summary = stripHtml(ep.summary || "");
+      const epMediaHtml = buildSheetMediaButtonsHTML(item.imdbId, ep.season, ep.number, { title: `${item.title} ${code} · ${ep.name}`, showTitle: item.title });
       return `<div class="mr-ep-card ${item.seasonNum === ep.season && item.episodeNum === ep.number ? "highlight" : ""} ${upcoming ? "upcoming" : ""}" data-mr-ep-card>
         <div class="mr-ep-thumb">${renderThumbImg(ep.image?.medium, code, getEpisodeBlurState(ep, item))}</div>
         <div class="mr-ep-info">
           <div class="mr-ep-head"><div class="mr-ep-name"><span class="mr-ep-code">${code}</span>${esc(ep.name)}</div>
-            <button type="button" class="mr-ep-req ${epBtnCls}" data-mr-ep-req="${esc(epUid)}" data-ep-s="${ep.season}" data-ep-n="${ep.number}" data-ep-name="${esc(ep.name)}" data-ep-air="${esc(ep.airdate || "")}" data-ep-rt="${esc(durText || "")}" data-ep-rate="${esc(rateVal || "")}" data-ep-rsrc="${esc(rateSrc)}" data-ep-img="${esc(ep.image?.medium || "")}">${epBtnTxt}</button>
+            <button type="button" class="mr-ep-req ${epBtnCls}" data-mr-ep-req="${esc(epUid)}" data-ep-s="${ep.season}" data-ep-n="${ep.number}" data-ep-name="${esc(ep.name)}" data-ep-air="${esc(ep.airdate || "")}" data-ep-rt="${esc(durText || "")}" data-ep-rate="${esc(rateVal || "")}" data-ep-rsrc="${esc(rateSrc)}" data-ep-img="${esc(ep.image?.medium || "")}" data-ep-plot="${esc(summary.slice(0, 360))}">${epBtnTxt}</button>
           </div>
           <div class="mr-ep-chips">
             ${rateVal ? `<span class="mr-ep-chip rate">★ ${rateVal} ${esc(rateSrc)}</span>` : ""}
             ${durText ? `<span class="mr-ep-chip">⏱ ${esc(durText)}</span>` : ""}
             ${upcoming ? `<span class="mr-ep-chip tba">⏳ TBA${ep.airdate ? ` · ${esc(formatShortDate(ep.airdate))}` : ""}</span>` : `<span class="mr-ep-chip">${esc(formatShortDate(ep.airdate))}</span>`}
           </div>
+          ${epMediaHtml}
           ${summary ? `<div class="mr-ep-plot">${esc(summary)}</div>` : ""}
         </div>
       </div>`;
@@ -5618,9 +5968,20 @@
       const activeS = state.activeDetailState.season;
       const sortLabel = state.activeDetailState.epSort === "asc" ? "1→N" : (state.activeDetailState.epSort === "desc" ? "N→1" : "★ Top");
       seasonsHtml = `<div class="mr-ed-section" data-mr-ep-section><div class="mr-ed-head"><span class="mr-ed-title">Seasons &amp; Episodes</span><span class="mr-ed-meta" data-mr-ep-meta>${sNums.length}S · ${item._episodes.length} Eps</span></div>
+        <div class="mr-ep-credit-note" data-mr-ep-guide>🎯 1 Episode = 1 Credit · Neeche se individual episode chunein</div>
         <div class="mr-season-tabs" data-mr-season-tabs>${renderSeasonTabsHTML(seasonMap, activeS)}</div>
         <div class="mr-ep-controls"><input type="search" class="mr-ep-filter" data-mr-ep-filter placeholder="Season ${activeS} episode search..." value="${esc(state.activeDetailState.epFilter)}" /><button type="button" class="mr-ep-sort" data-mr-ep-sort>Sort: ${sortLabel}</button></div>
         <div class="mr-ep-list" data-mr-ep-list>${renderEpisodeCardsHTML(item, seasonMap)}</div></div>`;
+    } else if (isBulkSeriesItem(item)) {
+      const dS = Math.max(1, Number(item.matchedSeasonNum || item.seasonNum || 1));
+      const dE = Math.max(1, Number(item.episodeNum || 1));
+      seasonsHtml = `<div class="mr-ed-section" data-mr-ep-section><div class="mr-ed-head"><span class="mr-ed-title">Request Single Episode</span><span class="mr-ed-meta">1 Ep = 1 Credit</span></div>
+        <div class="mr-ep-credit-note" data-mr-ep-guide>🎯 Poori series ek saath request nahi hoti. Season &amp; Episode number likhkar 1 episode request karein:</div>
+        <div class="mr-manual-ep-box">
+          <label class="mr-manual-ep-fld"><span>Season</span><input type="number" min="1" max="100" value="${dS}" data-mr-manual-s /></label>
+          <label class="mr-manual-ep-fld"><span>Episode</span><input type="number" min="1" max="2000" value="${dE}" data-mr-manual-e /></label>
+          <button type="button" class="mr-btn primary mr-manual-ep-btn" data-mr-manual-ep-req>+ Request S${String(dS).padStart(2, "0")}E${String(dE).padStart(2, "0")}</button>
+        </div></div>`;
     }
 
     const longPlot = (item.plot || "").length > 260;
@@ -5669,6 +6030,7 @@
           <button type="button" class="mr-btn mr-cta-req ${reqBtnCls}" data-mr-det-req>${reqBtnContent}</button>
           ${item.imdbId ? `<button type="button" class="mr-btn mr-cta-icon" data-mr-det-copy aria-label="Copy ID" title="Copy IMDb ID">ID</button>` : ""}
         </div>
+        <div data-mr-det-sheet-media style="position:relative;z-index:3;">${!isBulkSeriesItem(item) ? buildSheetMediaButtonsHTML(item.imdbId, item.seasonNum || null, item.episodeNum || null, { title: item.title, showTitle: item.parentShow || item.title }) : ""}</div>
         <div class="mr-trailer-slot" style="position:relative;z-index:3;" data-mr-trailer-slot></div>
       </div>
       <div class="mr-det-body-pad">
@@ -5846,7 +6208,29 @@
       mountInlineTrailerFrame(idPool, 0);
     };
 
+    body.onclick = (ev) => { handleSheetMediaClick(ev); };
+
     body.querySelector("[data-mr-det-req]").onclick = async (e) => {
+      if (isBulkSeriesItem(item)) {
+        const curGate = getAgeGateInfo(item);
+        if (curGate.state === "locked") {
+          showToast(curGate.text || getAgeGateInfo(item).text);
+          return;
+        }
+        const qNow = !isAdminNow() ? getClientQuotaSnapshot() : null;
+        if (qNow?.blockedBy) {
+          showToast(formatQuotaBlockedMsg(qNow), 5200);
+          return;
+        }
+        const epSec = body.querySelector("[data-mr-ep-section]");
+        if (epSec) {
+          epSec.scrollIntoView({ behavior: "smooth", block: "start" });
+          epSec.classList.add("is-ep-pick-flash");
+          window.setTimeout(() => epSec.classList.remove("is-ep-pick-flash"), 1400);
+        }
+        showToast("📺 Poora season request nahi hoga — neeche se 1 episode select karein (1 ep = 1 credit).", 4200);
+        return;
+      }
       const curExisting = getUserReqForUid(item.uid);
       const curGate = curExisting ? { state: "allowed", text: "" } : getAgeGateInfo(item);
       if (!curExisting && curGate.state === "locked") {
@@ -5860,6 +6244,55 @@
       btn.disabled = false;
       patchDetailAgeUI(state.activeDetailItem, body, Boolean(state.activeDetailItem?._ageRetrying));
     };
+
+    const manSInp = body.querySelector("[data-mr-manual-s]");
+    const manEInp = body.querySelector("[data-mr-manual-e]");
+    const manBtn = body.querySelector("[data-mr-manual-ep-req]");
+    if (manBtn && manSInp && manEInp) {
+      const syncManualLbl = () => {
+        const s = Math.max(1, Math.min(100, parseInt(manSInp.value || "1", 10) || 1));
+        const ep = Math.max(1, Math.min(2000, parseInt(manEInp.value || "1", 10) || 1));
+        manBtn.textContent = `+ Request S${String(s).padStart(2, "0")}E${String(ep).padStart(2, "0")} (1 Credit)`;
+      };
+      manSInp.addEventListener("input", syncManualLbl);
+      manEInp.addEventListener("input", syncManualLbl);
+      syncManualLbl();
+      manBtn.onclick = async () => {
+        const s = Math.max(1, Math.min(100, parseInt(manSInp.value || "1", 10) || 1));
+        const ep = Math.max(1, Math.min(2000, parseInt(manEInp.value || "1", 10) || 1));
+        const code = `S${String(s).padStart(2, "0")}E${String(ep).padStart(2, "0")}`;
+        const epUid = `ep_${item.imdbId || item.tvmazeId || normStr(item.title)}_${code}`;
+        const epItem = {
+          uid: epUid,
+          title: `${item.title} ${code}`,
+          parentShow: item.title,
+          parentPoster: cleanImgUrl(item.poster) || "",
+          parentYear: item.year || null,
+          year: item.year || null,
+          type: "episode",
+          seasonNum: s,
+          episodeNum: ep,
+          seasonsCount: item.seasonsCount || null,
+          episodesCount: item.episodesCount || null,
+          genres: item.genres || [],
+          cast: item.cast || [],
+          directors: item.directors || [],
+          writers: item.writers || [],
+          castDetailed: item.castDetailed || [],
+          plot: item.plot || "",
+          imdbId: item.imdbId,
+          tvmazeId: item.tvmazeId,
+          poster: item.poster,
+          rating: item.rating,
+          ratingSource: item.ratingSource,
+          age: cleanAge || item.age,
+          trailerUrl: item.trailerUrl || ""
+        };
+        manBtn.disabled = true;
+        await submitMovieRequest(epItem, "");
+        manBtn.disabled = false;
+      };
+    }
     const buildTitleWithYearCopy = (it) => {
       const rawTitle = String(it?.title || "").trim();
       if (!rawTitle) return "";
@@ -5984,6 +6417,7 @@
         epList.innerHTML = renderEpisodeCardsHTML(state.activeDetailItem, seasonMap);
       };
       if (epList) epList.onclick = async (e) => {
+        if (handleSheetMediaClick(e)) return;
         if (e.target.closest("[data-mr-ep-more]")) {
           state.activeDetailState.epLimit = Number(state.activeDetailState.epLimit || 30) + 30;
           epList.innerHTML = renderEpisodeCardsHTML(state.activeDetailItem, seasonMap);
@@ -5999,10 +6433,18 @@
           } else {
             const epItem = {
               uid: epUid, title: rb.dataset.epName, parentShow: item.title,
+              parentPoster: cleanImgUrl(item.poster) || "",
+              parentYear: item.year || null,
               year: rb.dataset.epAir ? parseInt(rb.dataset.epAir.slice(0, 4), 10) : item.year,
               airDate: rb.dataset.epAir || "", type: "episode",
               seasonNum: parseInt(rb.dataset.epS, 10), episodeNum: parseInt(rb.dataset.epN, 10),
+              seasonsCount: item.seasonsCount || null, episodesCount: item.episodesCount || null,
+              genres: item.genres || [],
+              cast: item.cast || [], directors: item.directors || [], writers: item.writers || [],
+              castDetailed: item.castDetailed || [],
+              plot: rb.dataset.epPlot || item.plot || "",
               imdbId: item.imdbId, tvmazeId: item.tvmazeId, poster: rb.dataset.epImg || item.poster,
+              trailerUrl: item.trailerUrl || "",
               rating: rb.dataset.epRate ? Number(rb.dataset.epRate) : item.rating,
               ratingSource: rb.dataset.epRate ? (rb.dataset.epRsrc || "IMDb") : item.ratingSource,
               age: cleanAge || item.age, runtime: rb.dataset.epRt || ""
@@ -6063,10 +6505,29 @@
     handlePortalBack();
   });
 
+  function openShowByImdbId(imdbId, opts = {}) {
+    const cleanId = String(imdbId || "").trim().toLowerCase();
+    if (!/^tt\d{6,10}$/.test(cleanId)) return;
+    const isSeries = Boolean(opts.seasonNum || opts.episodeNum);
+    const seed = {
+      uid: `imdb_${cleanId}`,
+      imdbId: cleanId,
+      title: String(opts.titleHint || cleanId.toUpperCase()).trim(),
+      type: isSeries ? "series" : "movie",
+      typeUncertain: true,
+      matchedSeasonNum: opts.seasonNum ? Number(opts.seasonNum) : null,
+      seasonNum: opts.seasonNum ? Number(opts.seasonNum) : null,
+      episodeNum: opts.episodeNum ? Number(opts.episodeNum) : null
+    };
+    closePortalOverlay();
+    openDetailSheet(seed, true, { scrollToEpisodes: Boolean(opts.seasonNum || opts.episodeNum) });
+  }
+
   window.MoviePortal = {
     __ready: true,
     openSearch: (ctx = "home") => (ctx === "subject" ? openSubjectSearch() : openHomeSearch()),
     openRequests: () => openRequestsView(),
+    openShowById: (imdbId, opts) => openShowByImdbId(imdbId, opts),
     closeSearch: () => closeSubjectSearch(),
     closeAll: () => { closeDetailSheet(); closePortalOverlay(); closeSubjectSearch(); },
     hasOpenLayer: hasOpenPortalLayer,

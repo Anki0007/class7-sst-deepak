@@ -16,6 +16,84 @@ function getIstDayBounds(nowMs) {
 }
 const MOVIE_NOTIF_MAX_GLOBAL = 180;
 const MOVIE_REQ_STATUSES = new Set(["pending", "approved", "disapproved"]);
+const MOVIE_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTqsWVwkzMK3Q3rgy9o-VKdgiM2kLS4M2Mci5eqkJhDc7zS7P7bYxTXN5Khra9axNMD59WkPvzjz1jC/pub?output=csv";
+let _movieSheetIndexCache = { ts: 0, data: null };
+
+function parseWorkerCsvRows(csvText) {
+  const rows = [];
+  let row = [], val = "", inQuotes = false;
+  const s = String(csvText || "");
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i], nxt = s[i + 1];
+    if (inQuotes) {
+      if (ch === '"' && nxt === '"') { val += '"'; i++; }
+      else if (ch === '"') inQuotes = false;
+      else val += ch;
+    } else {
+      if (ch === '"') inQuotes = true;
+      else if (ch === ",") { row.push(val); val = ""; }
+      else if (ch === "\r") { /* skip */ }
+      else if (ch === "\n") { row.push(val); rows.push(row); row = []; val = ""; }
+      else val += ch;
+    }
+  }
+  if (val.length > 0 || row.length > 0) { row.push(val); rows.push(row); }
+  return rows;
+}
+function parseSheetRowMovieTarget(colA) {
+  const raw = String(colA || "").trim();
+  const idM = raw.match(/\b(tt\d{6,10})\b/i);
+  if (!idM) return null;
+  const imdbId = idM[1].toLowerCase();
+  const epM = raw.match(/\b(?:s|season)\s*0*(\d{1,3})\s*[._:\-\s]*\s*(?:e|ep|episode)\s*0*(\d{1,4})\b/i);
+  if (epM) return { imdbId, seasonNum: parseInt(epM[1], 10), episodeNum: parseInt(epM[2], 10) };
+  const sOnlyM = raw.match(/\b(?:s|season)\s*0*(\d{1,3})\b/i);
+  if (sOnlyM) return { imdbId, seasonNum: parseInt(sOnlyM[1], 10), episodeNum: null };
+  return { imdbId, seasonNum: null, episodeNum: null };
+}
+function parseWorkerExpiryMs(colL) {
+  const t = String(colL || "").trim();
+  if (!t || /lifetime|forever|permanent|never/i.test(t)) return null;
+  const ddmmyyyy = t.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
+  if (ddmmyyyy) {
+    const dt = new Date(Number(ddmmyyyy[3]), Number(ddmmyyyy[2]) - 1, Number(ddmmyyyy[1]), ddmmyyyy[4] ? Number(ddmmyyyy[4]) : 23, ddmmyyyy[5] ? Number(ddmmyyyy[5]) : 59, 59);
+    const ms = dt.getTime();
+    return Number.isFinite(ms) ? ms : null;
+  }
+  const parsed = Date.parse(t);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+async function getMovieSheetLinksIndex(env) {
+  if (env?.DISABLE_SHEET_AUTO_APPROVE === "1") return null;
+  const now = Date.now();
+  if (_movieSheetIndexCache.data && now - _movieSheetIndexCache.ts < 60 * 1000) {
+    return _movieSheetIndexCache.data;
+  }
+  try {
+    const res = await fetch(MOVIE_SHEET_CSV_URL, { signal: AbortSignal.timeout(1800) });
+    if (!res.ok) return _movieSheetIndexCache.data || null;
+    const csv = await res.text();
+    const rows = parseWorkerCsvRows(csv).slice(1);
+    const byMovieKey = {}, byEpKey = {}, bySeasonKey = {};
+    for (const r of rows) {
+      if (!r || !r.length) continue;
+      const tgt = parseSheetRowMovieTarget(r[0]);
+      if (!tgt) continue;
+      const linksRaw = String(r[6] || "").trim();
+      if (!linksRaw || !/https?:\/\/|drive\.google\.com|\/d\/[A-Za-z0-9_-]{10,}/i.test(linksRaw)) continue;
+      const expMs = parseWorkerExpiryMs(r[11]);
+      if (expMs !== null && expMs < now) continue;
+      if (tgt.seasonNum && tgt.episodeNum) byEpKey[`${tgt.imdbId}:${tgt.seasonNum}:${tgt.episodeNum}`] = true;
+      else if (tgt.seasonNum) bySeasonKey[`${tgt.imdbId}:${tgt.seasonNum}`] = true;
+      else byMovieKey[tgt.imdbId] = true;
+    }
+    const idx = { byMovieKey, byEpKey, bySeasonKey };
+    _movieSheetIndexCache = { ts: now, data: idx };
+    return idx;
+  } catch {
+    return _movieSheetIndexCache.data || null;
+  }
+}
 
 async function sha256Hex(value) {
   const bytes = new TextEncoder().encode(String(value || ""));
@@ -132,6 +210,8 @@ function sanitizeMovieRequestPayload(raw, requester, isAdminUser) {
     tvmazeId: intOrNull(raw.tvmazeId, 1, 99999999),
     tmdbId: intOrNull(raw.tmdbId, 1, 99999999),
     poster: cleanMovieReqUrl(raw.poster),
+    parentPoster: cleanMovieReqUrl(raw.parentPoster),
+    parentYear: intOrNull(raw.parentYear, 1880, 2100),
     rating: numOrNull(raw.rating, 0.1, 10),
     ratingSource: cleanMovieReqText(raw.ratingSource, 20),
     age: ageObj,
@@ -584,11 +664,12 @@ export default {
           fpHash: devFp ? await sha256Hex("fp:" + devFp) : "",
           ipShapeHash: clientIp ? await sha256Hex(`ip:${clientIp}|${uaOs}|${devShape || "na"}`) : ""
         } : null;
+        const sheetLinks = await getMovieSheetLinksIndex(env);
         const stub = env.ADMIN_LOCK.get(env.ADMIN_LOCK.idFromName("movie-requests-v1"));
         const res = await stub.fetch("https://movie-requests/movie-requests/list", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ admin, student, quotaKeys })
+          body: JSON.stringify({ admin, student, quotaKeys, sheetLinks })
         });
         return json(await res.json(), res.status, cors);
       }
@@ -609,6 +690,12 @@ export default {
         }
         const sanitized = sanitizeMovieRequestPayload(body.item || body, student, admin);
         if (!sanitized) return json({ error: "Invalid movie/show request data" }, 400, cors);
+        if ((sanitized.type === "series" || sanitized.type === "anime") && !sanitized.episodeNum) {
+          return json({
+            error: "Poori web series ya season ek saath request nahi kar sakte. Season aur individual episode chunein (1 episode = 1 credit).",
+            code: "SERIES_EPISODE_REQUIRED"
+          }, 400, cors);
+        }
         const clientIp = (request.headers.get("CF-Connecting-IP") || "").trim();
         const uaOs = extractUaOsFamily(request.headers.get("User-Agent"));
         const quotaKeys = !admin ? {
@@ -2276,6 +2363,45 @@ export class AdminSessionLock {
       if (path === "/movie-requests/list" && request.method === "POST") {
         const isAdm = body.admin === true;
         const ownerKey = nameKey(body.student || "");
+        const sLinks = body.sheetLinks && typeof body.sheetLinks === "object" ? body.sheetLinks : null;
+        if (sLinks) {
+          for (const [k, reqItem] of [...active.entries()]) {
+            if (!reqItem || reqItem.status !== "pending" || reqItem.manualDisapprovedAt || !reqItem.imdbId) continue;
+            const idLow = String(reqItem.imdbId).toLowerCase();
+            let matched = false;
+            if (reqItem.type === "episode" && reqItem.seasonNum && reqItem.episodeNum) {
+              matched = Boolean(sLinks.byEpKey?.[`${idLow}:${reqItem.seasonNum}:${reqItem.episodeNum}`] || sLinks.bySeasonKey?.[`${idLow}:${reqItem.seasonNum}`]);
+            } else if (reqItem.type !== "series" && reqItem.type !== "anime") {
+              matched = Boolean(sLinks.byMovieKey?.[idLow]);
+            }
+            if (matched) {
+              const updated = {
+                ...reqItem,
+                status: "approved",
+                adminMessage: reqItem.adminMessage || "✅ Show add ho gaya hai! Play ya Download karein.",
+                reviewedAt: now,
+                reviewedBy: "G-Sheet",
+                sheetAutoApproved: true,
+                updatedAt: now
+              };
+              active.set(k, updated);
+              await this.state.storage.put(k, updated);
+              if (!updated.isAdminRequester && updated.requesterKey && updated.requesterKey !== "admin") {
+                const nTitle = updated.seasonNum && updated.episodeNum
+                  ? `${updated.parentShow || updated.title} S${String(updated.seasonNum).padStart(2, "0")}E${String(updated.episodeNum).padStart(2, "0")} (${updated.title})`
+                  : updated.title;
+                await pushNotif({
+                  targetRole: "student",
+                  targetKey: updated.requesterKey,
+                  eventType: "approved",
+                  title: nTitle,
+                  actor: "Admin",
+                  message: updated.adminMessage
+                });
+              }
+            }
+          }
+        }
         const items = [...active.values()]
           .filter(r => isAdm || r.requesterKey === ownerKey)
           .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
@@ -2365,7 +2491,7 @@ export class AdminSessionLock {
         }
         const userCount = [...active.values()].filter(r => r.requesterKey === rec.requesterKey && (!dup || r.id !== dup.id)).length;
         if (!isAdm && userCount >= MOVIE_REQ_MAX_PER_USER) {
-          return json({ error: `Limit reached: max ${MOVIE_REQ_MAX_PER_USER} active requests in 7 days.` }, 429);
+          return json({ error: `Limit reached: max ${MOVIE_REQ_MAX_PER_USER} active credits in 7 days.` }, 429);
         }
 
         const wasReRequest = Boolean((dup && dup.status === "disapproved") || mdisRec);
@@ -2394,8 +2520,8 @@ export class AdminSessionLock {
           const qPub = txResult.quota;
           const waitStr = formatWaitHoursText(qPub.retryAfterMs);
           const errMsg = qPub.blockedBy === "device"
-            ? `Daily limit reached on this device (${MOVIE_REQ_MAX_PER_DEVICE_24H}/${MOVIE_REQ_MAX_PER_DEVICE_24H} used today). Try again in ${waitStr}.`
-            : `Maximum limit reached on your account (${MOVIE_REQ_MAX_PER_USER_24H}/${MOVIE_REQ_MAX_PER_USER_24H} used today). Try again in ${waitStr}.`;
+            ? `Daily limit reached on this device (${MOVIE_REQ_MAX_PER_DEVICE_24H}/${MOVIE_REQ_MAX_PER_DEVICE_24H} credits used today). Try again in ${waitStr}.`
+            : `Maximum limit reached on your account (${MOVIE_REQ_MAX_PER_USER_24H}/${MOVIE_REQ_MAX_PER_USER_24H} credits used today). Try again in ${waitStr}.`;
           return json({ error: errMsg, code: qPub.blockedBy === "device" ? "DEVICE_QUOTA_FULL" : "USER_QUOTA_FULL", quota: qPub }, 429);
         }
 
@@ -2418,6 +2544,8 @@ export class AdminSessionLock {
           adminMessage: nextMsg,
           reviewedAt: now,
           reviewedBy: "Admin",
+          sheetAutoApproved: false,
+          manualDisapprovedAt: nextStatus === "disapproved" ? now : null,
           updatedAt: now
         };
         await this.state.storage.put(key, next);

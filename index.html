@@ -7622,6 +7622,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     for(let i = 1; i < data.length; i++) {
                         let row = data[i]; 
                         if(row.length < 5) continue; 
+                        if (/^tt\d{6,10}\b/i.test(String(row[0] || '').trim())) continue;
                         
                         const subjectCell = window.parseHomeworkLabel(row[0], 'Subject');
                         let rSubj = subjectCell.custom ? subjectCell.label : subjectCell.value;
@@ -11106,6 +11107,7 @@ window.recoverInterruptedNotesSession = function() {
 
                 for(let i = 1; i < data.length; i++) {
                     if(data[i].length < 5) continue; 
+                    if (/^tt\d{6,10}\b/i.test(String(data[i][0] || '').trim())) continue;
                     const subjectCell = window.parseHomeworkLabel(data[i][0], 'Subject');
                     let subj = subjectCell.custom ? subjectCell.label : subjectCell.value;
                     if(!subj) continue; // NAYA: Blank subject hone par ye row skip ho jayegi aur Tag leak nahi hoga
@@ -13412,6 +13414,15 @@ function renderMonths(year) {
         #tracker-homework-notice .notice-flash-track{display:inline-flex;align-items:center;white-space:nowrap}
         #tracker-homework-notice .notice-flash-item{display:inline-block;flex:none;white-space:nowrap}
         html.tracker-tab-hidden #tracker-homework-notice .notice-card.has-flash,html.tracker-tab-hidden #tracker-homework-notice .notice-flash-bar,.ui-bg-locked #tracker-homework-notice .notice-card.has-flash,[inert] #tracker-homework-notice .notice-card.has-flash{animation-play-state:paused !important}
+#tracker-homework-notice .notice-card.is-movie-notice{border-color:rgba(56,189,248,.42)}
+#tracker-homework-notice .notice-chip.is-mov-type{background:rgba(124,58,237,.22);border-color:rgba(167,139,250,.45);color:#ddd6fe}
+#tracker-homework-notice .notice-chip.is-mov-rate{background:rgba(245,158,11,.18);border-color:rgba(245,158,11,.42);color:#fde68a}
+#tracker-homework-notice .notice-chip.is-mov-age{background:rgba(239,68,68,.16);border-color:rgba(248,113,113,.38);color:#fecaca}
+html.day-theme-active #tracker-homework-notice .notice-chip.is-mov-type{background:#ede9fe;border-color:#c4b5fd;color:#5b21b6}
+html.day-theme-active #tracker-homework-notice .notice-chip.is-mov-rate{background:#fef3c7;border-color:#fcd34d;color:#92400e}
+html.day-theme-active #tracker-homework-notice .notice-chip.is-mov-age{background:#fee2e2;border-color:#fca5a5;color:#991b1b}
+#tracker-homework-notice .notice-movie-eps{font-size:11px;font-weight:800;color:#7dd3fc;line-height:1.35;margin-top:2px;word-break:break-word}
+html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1}
         @media (prefers-reduced-motion:reduce){#tracker-homework-notice .notice-card.has-flash,html.day-theme-active #tracker-homework-notice .notice-card.has-flash,#tracker-homework-notice .notice-flash-bar{animation:none !important}#tracker-homework-notice .notice-flash-slot{transition:none !important}}
         #tracker-homework-notice,#tracker-homework-notice *{}
         #tracker-homework-notice .notice-title{display:block;margin-top:4px;color:#f8fafc;font-size:12px;font-weight:900;line-height:1.3;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
@@ -13496,6 +13507,10 @@ function renderMonths(year) {
         const readStoredNoticeSigs = () => { try { const parsed = JSON.parse(sessionStorage.getItem(noticeRowsSigKey) || '[]'); return Array.isArray(parsed) ? parsed : []; } catch { return []; } };
         const saveStoredNoticeSigs = list => { try { sessionStorage.setItem(noticeRowsSigKey, JSON.stringify(list)); } catch {} };
         const serializeNoticeRowSigs = items => items.map(item => {
+            if (item && item.isMovieNotice) {
+                const mTitle = (item.movieMeta?.title || item.titleHint || item.imdbId || 'Show Update');
+                return { key: `mov:${item.imdbId}`, subject: mTitle, sig: String(item.sig || `${item.imdbId}:${(item.episodeCodes || []).join(',')}:${item.row?.[12] || ''}`) };
+            }
             const r = item.row || [];
             const fam = family(r[0]);
             const disp = fam === 'sst' ? 'SST' : fam === 'math' ? 'Maths' : fam === 'science' ? 'Science' : fam === 'english' ? 'English' : (String(r[0] || '').trim() || 'Homework');
@@ -13802,7 +13817,31 @@ function renderMonths(year) {
             if(!hasTrackerAccess()||(popupSeenThisTab()&&!options.force))return;
             closeNotice();
             let flashToneCounter=0;
-            const cards=rows.slice().sort((a,b)=>uploadTime(b.row[12])-uploadTime(a.row[12])).map(item=>{
+            const cards=rows.slice().sort((a,b)=>uploadTime((b.row||[])[12])-uploadTime((a.row||[])[12])).map(item=>{
+                if(item.isMovieNotice){
+                    const meta=item.movieMeta||{};
+                    const r=item.row||[];
+                    const mTitle=meta.title||item.titleHint||item.imdbId.toUpperCase();
+                    const mYear=meta.year?String(meta.year):'';
+                    const isSeries=Boolean(item.episodeSummary||meta.type==='series'||meta.type==='anime');
+                    const mType=isSeries?(meta.type==='anime'?'ANIME SERIES':'WEB SERIES'):'MOVIE';
+                    const mPoster=meta.poster||'';
+                    const date=uploadDate(r[12]);
+                    const tone=date.relative==='Uploaded Today'?'today':date.relative==='Uploaded Yesterday'?'yesterday':'old';
+                    const upload=`<div class="notice-upload is-${tone}"><span class="notice-upload-rel">${esc(date.relative)}</span>${date.full?`<span class="notice-upload-date">${esc(date.full)}</span><span class="notice-upload-day">${esc(date.weekday)}</span>`:''}</div>`;
+                    const topChips=[`<span class="notice-chip is-mov-type">${esc(isSeries?'📺 '+mType:'🎬 '+mType)}</span>`];
+                    if(meta.rating)topChips.push(`<span class="notice-chip is-mov-rate">★ ${esc(Number(meta.rating).toFixed(1))} IMDb</span>`);
+                    if(meta.age)topChips.push(`<span class="notice-chip is-mov-age">${esc(meta.age)}</span>`);
+                    const infoTags=[...(item.labels||[]).slice(0,2),...(item.sizes||[]).slice(0,2),...(item.tags||[]).slice(0,2)].filter(Boolean);
+                    const subChipsHtml=infoTags.length?`<div class="notice-row">${infoTags.map(t=>`<span class="notice-chip notice-chapter"><span>${esc(t)}</span></span>`).join('')}</div>`:'';
+                    const epLineHtml=item.episodeSummary?`<div class="notice-movie-eps">📺 ${esc(item.episodeSummary)}</div>`:'';
+                    const genresLineHtml=Array.isArray(meta.genres)&&meta.genres.length?`<span class="notice-topic">${esc(meta.genres.slice(0,3).join(' · '))}</span>`:'';
+                    const coverList=mPoster?[mPoster]:[];
+                    const bgHtml=mPoster?`<img class="notice-bg is-cover-active" src="${esc(mPoster)}" data-covers="${esc(JSON.stringify(coverList))}" alt="" aria-hidden="true" loading="eager" decoding="async" referrerpolicy="no-referrer"><img class="notice-bg is-cover-idle" src="${esc(mPoster)}" alt="" aria-hidden="true" loading="eager" decoding="async" referrerpolicy="no-referrer">`:'';
+                    const previewItems=mPoster?[{url:mPoster,fallback:''}]:[];
+                    const imageHtml=previewItems.length?`<div class="notice-image-stack" data-preview-items="${esc(JSON.stringify(previewItems))}"><img class="notice-image is-preview-active" src="${esc(mPoster)}" alt="${esc(mTitle)}" loading="lazy" decoding="async" referrerpolicy="no-referrer"><img class="notice-image is-preview-idle" alt="" aria-hidden="true" decoding="async"></div>`:'';
+                    return `<article class="notice-card is-movie-notice${mPoster?' has-notice-bg':''}" data-notice-open="${item.index}" data-notice-movie-id="${esc(item.imdbId)}" data-notice-movie-season="${item.primarySeason||''}" data-notice-movie-ep="${item.primaryEpisode||''}" data-notice-movie-title="${esc(mTitle)}" role="button" tabindex="0" aria-label="Open ${esc(mTitle)}">${bgHtml}<div class="notice-copy"><div class="notice-row">${topChips.join('')}</div>${subChipsHtml}<b class="notice-title">${esc(mTitle)}${mYear?` <span style="opacity:.78;font-weight:700">(${esc(mYear)})</span>`:''}</b>${epLineHtml}${genresLineHtml}${upload}</div>${imageHtml}</article>`;
+                }
                 const r=item.row,subjectCell=window.parseHomeworkLabel(r[0],'Subject'),sub=(subjectCell.custom?subjectCell.label:subjectCell.value)||'Other',type=String(r[8]||'').trim(),f=family(sub);
                 const chapterSections=window.parseHomeworkSections(r[1],'Chapter','chapterNumber'),titleSections=window.parseHomeworkSections(r[2],'','chapterName'),pageSections=window.parseHomeworkSections(r[3],'Page No.','page'),topicSections=window.parseHomeworkSections(r[4],'Topic','topic');
                 const firstChNum=chapterSections[0]?.lines[0]||'',firstTitle=titleSections[0]?.lines[0]||'',date=uploadDate(r[12]),images=rowImages(r[13]),previewItems=images.popupOnly.length?images.popupOnly:(images.covers[0]?[{url:images.covers[0],fallback:''}]:[]),coverImages=images.covers,bgImage=images.bg||'';
@@ -13873,6 +13912,17 @@ function renderMonths(year) {
                 const card=event.target.closest('.notice-card[data-notice-open]');
                 if(!card)return;
                 card.classList.add('is-pressed');
+                const movieImdbId=card.dataset.noticeMovieId;
+                if(movieImdbId){
+                    const sNum=Number(card.dataset.noticeMovieSeason)||null;
+                    const eNum=Number(card.dataset.noticeMovieEp)||null;
+                    const tHint=card.dataset.noticeMovieTitle||'';
+                    setTimeout(()=>{
+                        if(noticeRoot.isConnected)closeNotice(noticeRoot);
+                        window.openMovieDetailById?.(movieImdbId,{seasonNum:sNum,episodeNum:eNum,titleHint:tHint});
+                    },80);
+                    return;
+                }
                 const subject=card.dataset.noticeSubject,rowIndex=Number(card.dataset.noticeOpen),titleHint=card.dataset.noticeTitle||'';
                 setTimeout(()=>{if(noticeRoot.isConnected)openHomeworkInPlace(subject,rowIndex,titleHint);},100);
             });
@@ -13912,9 +13962,25 @@ function renderMonths(year) {
             try{
                 const freshUrl=new URL(sheetUrl,location.href);freshUrl.searchParams.set('_sync',Date.now().toString(36));const response=await (window.trackerFetchWithTimeout ? window.trackerFetchWithTimeout(freshUrl.href,{cache:'no-store'},12000) : fetch(freshUrl.href,{cache:'no-store'}));
                 if(!response.ok)throw Error('Sheet is unavailable');
-                const sourceRows=window.parseCSVData(await response.text()).slice(1);
+                const csvText=await response.text();
+                try{if(csvText&&csvText.length>20)localStorage.setItem('tracker_hw_csv_cache_v1',csvText);}catch(_){}
+                const sourceRows=window.parseCSVData(csvText).slice(1);
                 const fingerprintRows=sourceRows.filter(row=>row.some(value=>String(value??'').trim()));
-                const rows=sourceRows.map((row,offset)=>({row,index:offset+1})).filter(item=>item.row[0]?.trim()&&item.row.slice(1).some(value=>String(value??'').trim())&&activeExpiry(item.row[11]));
+                const rawActive=sourceRows.map((row,offset)=>({row,index:offset+1})).filter(item=>item.row[0]?.trim()&&item.row.slice(1).some(value=>String(value??'').trim())&&activeExpiry(item.row[11]));
+                const academicRows=[];
+                const movieRawRows=[];
+                for(const item of rawActive){
+                    if(window.MovieSheetSync?.parseTarget?.(item.row[0]))movieRawRows.push(item);
+                    else academicRows.push(item);
+                }
+                let movieNoticeItems=[];
+                if(movieRawRows.length&&window.MovieSheetSync?.groupNoticeRows){
+                    movieNoticeItems=window.MovieSheetSync.groupNoticeRows(movieRawRows);
+                    if(window.MovieSheetSync.prefetchMetaForNotices){
+                        await window.MovieSheetSync.prefetchMetaForNotices(movieNoticeItems).catch(()=>{});
+                    }
+                }
+                const rows=[...academicRows,...movieNoticeItems];
                 const prevSigs = readStoredNoticeSigs();
                 const currSigs = serializeNoticeRowSigs(rows);
                 const changedSubjects = findChangedSubjects(prevSigs, rows);
@@ -16402,10 +16468,481 @@ function renderMonths(year) {
         const MOVIE_NOTIF_STORAGE_KEY = 'cinespace_movie_notifs_v1';
         const MOVIE_NOTIF_CHECK_KEY = 'cinespace_movie_notif_chk_v1';
         const MOVIE_REQ_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-        const ASSET_VER = '20261223-v39';
+        const ASSET_VER = '20261223-v40';
+        const MOVIE_SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTqsWVwkzMK3Q3rgy9o-VKdgiM2kLS4M2Mci5eqkJhDc7zS7P7bYxTXN5Khra9axNMD59WkPvzjz1jC/pub?output=csv';
+        const MOVIE_SHEET_META_CACHE_KEY = 'tracker_movie_sheet_meta_v1';
         let portalLoadPromise = null;
         let toastTimer = 0;
         let notifCheckBusy = false;
+
+        // Lightweight G-Sheet Movie/Series Sync + Direct Play + No-Popup V1->V2 Download
+        (() => {
+            const WORKER_ORIGIN = 'https://ankits-cloud.minaserver8457.workers.dev';
+            let memSheetIdx = null;
+            let memSheetAt = 0;
+            let memSheetPromise = null;
+            const activeDirectDownloads = new Map();
+
+            const parseTarget = (colA) => {
+                const raw = String(colA || '').trim();
+                const idM = raw.match(/\b(tt\d{6,10})\b/i);
+                if (!idM) return null;
+                const imdbId = idM[1].toLowerCase();
+                const epM = raw.match(/\b(?:s|season)\s*0*(\d{1,3})\s*[._:\-\s]*\s*(?:e|ep|episode)\s*0*(\d{1,4})\b/i);
+                if (epM) return { imdbId, seasonNum: parseInt(epM[1], 10), episodeNum: parseInt(epM[2], 10) };
+                const sOnlyM = raw.match(/\b(?:s|season)\s*0*(\d{1,3})\b/i);
+                if (sOnlyM) return { imdbId, seasonNum: parseInt(sOnlyM[1], 10), episodeNum: null };
+                return { imdbId, seasonNum: null, episodeNum: null };
+            };
+
+            const isRowActive = (colL) => {
+                const expRaw = String(colL || '').trim();
+                if (!expRaw) return true;
+                const parsedExp = window.parseTrackerSheetDateTime ? window.parseTrackerSheetDateTime(expRaw, 23, 59, 0) : null;
+                return !parsedExp || !Number.isFinite(parsedExp.timestamp) || parsedExp.timestamp >= Date.now();
+            };
+
+            const parseRowLinks = (row) => {
+                const colG = String(row[6] || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+                if (!colG.length) return [];
+                const colH = String(row[7] || '').split(/\r?\n/);
+                const colK = String(row[10] || '').split(/\r?\n/);
+                return colG.map((rawLink, idx) => {
+                    const parsedMedia = window.parseMediaEntry ? window.parseMediaEntry(rawLink) : { mediaUrl: rawLink };
+                    const mediaUrl = String(parsedMedia?.mediaUrl || rawLink).trim();
+                    if (!mediaUrl) return null;
+                    let driveId = window.extractDriveId ? (window.extractDriveId(mediaUrl) || '') : '';
+                    if (!driveId) {
+                        const qm = mediaUrl.match(/[?&]id=([A-Za-z0-9_-]{12,})/);
+                        if (qm) driveId = qm[1];
+                    }
+                    const rawType = colH[idx] !== undefined && colH[idx].trim() !== '' ? colH[idx] : (colH[0] || '');
+                    const ft = window.parseHomeworkFileTypeCell
+                        ? window.parseHomeworkFileTypeCell(rawType, { isGDocsSource: false, isDrivePdf: false })
+                        : { label: rawType.replace(/[:;,]/g, ' ').trim() || 'File', kind: 'video', iconClass: 'fa-solid fa-file-video', hasCustomType: Boolean(rawType.trim()) };
+                    const cleanLabel = String(ft.label || 'File').replace(/[:,;\s]+$/g, '').trim() || 'File';
+                    const size = String(colK[idx] !== undefined ? colK[idx] : (colK[0] || '')).trim();
+                    const cleanSize = size && !/^not specified$/i.test(size) ? size.toUpperCase() : '';
+                    const dlUrl = driveId ? `${WORKER_ORIGIN}/?id=${encodeURIComponent(driveId)}` : mediaUrl;
+                    return {
+                        label: cleanLabel,
+                        kind: ft.kind || 'video',
+                        iconClass: ft.iconClass || 'fa-solid fa-file-video',
+                        hasCustomType: Boolean(ft.hasCustomType),
+                        size: cleanSize,
+                        rawSize: size,
+                        url: mediaUrl,
+                        downloadUrl: dlUrl,
+                        driveId
+                    };
+                }).filter(Boolean);
+            };
+
+            const parseCsvToIndex = (csvText) => {
+                const byMovie = new Map(), byEp = new Map(), bySeason = new Map(), allMovieRows = [];
+                if (!csvText || !window.parseCSVData) return { byMovie, byEp, bySeason, allMovieRows };
+                const data = window.parseCSVData(csvText);
+                for (let i = 1; i < data.length; i++) {
+                    const row = data[i];
+                    if (!row || !row.length) continue;
+                    const tgt = parseTarget(row[0]);
+                    if (!tgt || !isRowActive(row[11])) continue;
+                    const links = parseRowLinks(row);
+                    if (!links.length) continue;
+                    const entryRow = {
+                        rowIndex: i,
+                        imdbId: tgt.imdbId,
+                        seasonNum: tgt.seasonNum,
+                        episodeNum: tgt.episodeNum,
+                        titleHint: String(row[2] || '').trim(),
+                        tags: String(row[8] || '').trim(),
+                        uploadRaw: String(row[12] || '').trim(),
+                        links
+                    };
+                    allMovieRows.push(entryRow);
+                    if (tgt.seasonNum && tgt.episodeNum) {
+                        const ek = `${tgt.imdbId}:${tgt.seasonNum}:${tgt.episodeNum}`;
+                        if (!byEp.has(ek)) byEp.set(ek, []);
+                        byEp.get(ek).push(entryRow);
+                    } else if (tgt.seasonNum) {
+                        const sk = `${tgt.imdbId}:${tgt.seasonNum}`;
+                        if (!bySeason.has(sk)) bySeason.set(sk, []);
+                        bySeason.get(sk).push(entryRow);
+                    } else {
+                        if (!byMovie.has(tgt.imdbId)) byMovie.set(tgt.imdbId, []);
+                        byMovie.get(tgt.imdbId).push(entryRow);
+                    }
+                }
+                return { byMovie, byEp, bySeason, allMovieRows };
+            };
+
+            const readCachedIndex = () => {
+                try {
+                    const cachedCsv = localStorage.getItem('tracker_hw_csv_cache_v1') || '';
+                    if (!cachedCsv) return null;
+                    if (!memSheetIdx || Date.now() - memSheetAt > 25000) {
+                        memSheetIdx = parseCsvToIndex(cachedCsv);
+                        memSheetAt = Date.now();
+                    }
+                    return memSheetIdx;
+                } catch (_) { return memSheetIdx; }
+            };
+
+            const refreshIndex = async (forceRefresh = false) => {
+                if (!forceRefresh && memSheetIdx && Date.now() - memSheetAt < 45000) return memSheetIdx;
+                if (memSheetPromise && !forceRefresh) return memSheetPromise;
+                memSheetPromise = (async () => {
+                    try {
+                        const u = new URL(MOVIE_SHEET_CSV_URL, location.href);
+                        u.searchParams.set('_sync', Date.now().toString(36));
+                        const fetcher = window.trackerFetchWithTimeout || ((url, opts) => fetch(url, opts));
+                        const res = await fetcher(u.href, { cache: 'no-store' }, 9000);
+                        if (res && res.ok) {
+                            const txt = await res.text();
+                            if (txt && txt.length > 10) {
+                                try { localStorage.setItem('tracker_hw_csv_cache_v1', txt); } catch (_) {}
+                                memSheetIdx = parseCsvToIndex(txt);
+                                memSheetAt = Date.now();
+                                return memSheetIdx;
+                            }
+                        }
+                    } catch (_) {}
+                    return readCachedIndex() || { byMovie: new Map(), byEp: new Map(), bySeason: new Map(), allMovieRows: [] };
+                })().finally(() => { memSheetPromise = null; });
+                return memSheetPromise;
+            };
+
+            const getMatchesForShow = (imdbId, seasonNum = null, episodeNum = null) => {
+                const idLow = String(imdbId || '').trim().toLowerCase();
+                if (!/^tt\d{6,10}$/.test(idLow)) return [];
+                const idx = readCachedIndex();
+                if (!idx) return [];
+                let rows = [];
+                if (seasonNum && episodeNum) {
+                    rows = [...(idx.byEp.get(`${idLow}:${Number(seasonNum)}:${Number(episodeNum)}`) || [])];
+                } else if (seasonNum) {
+                    rows = [...(idx.bySeason.get(`${idLow}:${Number(seasonNum)}`) || [])];
+                } else {
+                    rows = [...(idx.byMovie.get(idLow) || [])];
+                }
+                const flat = [];
+                for (const r of rows) {
+                    for (const l of (r.links || [])) flat.push({ ...l, rowIndex: r.rowIndex, seasonNum: r.seasonNum, episodeNum: r.episodeNum, tags: r.tags });
+                }
+                return flat;
+            };
+
+            const groupNoticeRows = (movieRowItems) => {
+                const groups = new Map();
+                for (const it of (movieRowItems || [])) {
+                    const r = it?.row || [];
+                    const tgt = parseTarget(r[0]);
+                    if (!tgt) continue;
+                    let g = groups.get(tgt.imdbId);
+                    if (!g) {
+                        g = {
+                            isMovieNotice: true,
+                            imdbId: tgt.imdbId,
+                            index: it.index,
+                            row: [...r],
+                            titleHint: String(r[2] || '').trim(),
+                            seasonsMap: new Map(),
+                            hasWholeShow: false,
+                            labels: [],
+                            sizes: [],
+                            tags: [],
+                            episodeCodes: [],
+                            latestUploadTs: -1,
+                            sigParts: []
+                        };
+                        groups.set(tgt.imdbId, g);
+                    }
+                    g.sigParts.push(JSON.stringify(r.map(v => String(v ?? ''))));
+                    const upParsed = r[12] && window.parseTrackerSheetDateTime ? window.parseTrackerSheetDateTime(String(r[12]).trim(), 0, 0, 0) : null;
+                    const upTs = upParsed ? Number(upParsed.timestamp || 0) : 0;
+                    if (upTs >= g.latestUploadTs) {
+                        g.latestUploadTs = upTs;
+                        g.row = [...r];
+                        g.index = it.index;
+                    }
+                    if (!g.titleHint && r[2]) g.titleHint = String(r[2]).trim();
+                    if (tgt.seasonNum && tgt.episodeNum) {
+                        if (!g.seasonsMap.has(tgt.seasonNum)) g.seasonsMap.set(tgt.seasonNum, new Set());
+                        g.seasonsMap.get(tgt.seasonNum).add(tgt.episodeNum);
+                    } else if (tgt.seasonNum) {
+                        if (!g.seasonsMap.has(tgt.seasonNum)) g.seasonsMap.set(tgt.seasonNum, new Set());
+                    } else {
+                        g.hasWholeShow = true;
+                    }
+                    parseRowLinks(r).forEach(lk => {
+                        if (lk.label && !g.labels.includes(lk.label)) g.labels.push(lk.label);
+                        if (lk.size && !g.sizes.includes(lk.size)) g.sizes.push(lk.size);
+                    });
+                    const rawTag = String(r[8] || '').trim();
+                    if (rawTag && !g.tags.includes(rawTag)) g.tags.push(rawTag);
+                }
+                const out = [];
+                for (const g of groups.values()) {
+                    const sNums = [...g.seasonsMap.keys()].sort((a, b) => a - b);
+                    let epParts = [];
+                    let pS = null, pE = null;
+                    for (const sn of sNums) {
+                        const eps = [...g.seasonsMap.get(sn)].sort((a, b) => a - b);
+                        if (pS === null) { pS = sn; pE = eps[0] || null; }
+                        if (eps.length) {
+                            const sCode = `S${String(sn).padStart(2, '0')}`;
+                            const eStr = eps.map(n => `E${String(n).padStart(2, '0')}`).join(', ');
+                            epParts.push(`${sCode}: ${eStr}`);
+                            eps.forEach(n => g.episodeCodes.push(`${sCode}E${String(n).padStart(2, '0')}`));
+                        } else {
+                            epParts.push(`Season ${sn}`);
+                        }
+                    }
+                    g.primarySeason = pS;
+                    g.primaryEpisode = pE;
+                    g.episodeSummary = epParts.join(' · ');
+                    g.sig = `${g.imdbId}|${g.sigParts.join('||')}`;
+                    out.push(g);
+                }
+                return out;
+            };
+
+            const readMetaCache = () => {
+                try {
+                    const raw = JSON.parse(localStorage.getItem(MOVIE_SHEET_META_CACHE_KEY) || '{}');
+                    return raw && typeof raw === 'object' ? raw : {};
+                } catch (_) { return {}; }
+            };
+            const saveMetaCache = (map) => {
+                try {
+                    const entries = Object.entries(map).slice(-40);
+                    localStorage.setItem(MOVIE_SHEET_META_CACHE_KEY, JSON.stringify(Object.fromEntries(entries)));
+                } catch (_) {}
+            };
+
+            const prefetchMetaForNotices = async (items) => {
+                if (!Array.isArray(items) || !items.length) return;
+                const cache = readMetaCache();
+                const now = Date.now();
+                const missing = [];
+                for (const it of items) {
+                    const c = cache[it.imdbId];
+                    if (c && now - Number(c.at || 0) < 24 * 60 * 60 * 1000) {
+                        it.movieMeta = c;
+                    } else {
+                        missing.push(it);
+                    }
+                }
+                if (!missing.length || !navigator.onLine) return;
+                const fetchOne = async (it) => {
+                    const isSeries = Boolean(it.episodeSummary || it.primarySeason);
+                    const cmType = isSeries ? 'series' : 'movie';
+                    const id = it.imdbId;
+                    let meta = cache[id] || { imdbId: id, title: it.titleHint || id.toUpperCase(), year: null, poster: '', rating: null, genres: [], age: '', type: cmType, at: now };
+                    const jobs = [
+                        (window.trackerFetchWithTimeout ? window.trackerFetchWithTimeout(`https://v3-cinemeta.strem.io/meta/${cmType}/${id}.json`, {}, 2100) : fetch(`https://v3-cinemeta.strem.io/meta/${cmType}/${id}.json`))
+                            .then(r => r && r.ok ? r.json() : null).then(d => {
+                                const m = d?.meta;
+                                if (!m) return;
+                                if (m.name) meta.title = m.name;
+                                if (m.poster) meta.poster = m.poster;
+                                const ym = String(m.releaseInfo || m.year || '').match(/\b(19\d\d|20\d\d)\b/);
+                                if (ym) meta.year = Number(ym[1]);
+                                if (m.imdbRating && !Number.isNaN(Number(m.imdbRating))) meta.rating = Number(m.imdbRating);
+                                if (Array.isArray(m.genres) && m.genres.length) meta.genres = m.genres.slice(0, 3);
+                                if (m.type) meta.type = m.type;
+                            }).catch(() => {}),
+                        (window.trackerFetchWithTimeout ? window.trackerFetchWithTimeout(`https://v2.sg.media-imdb.com/suggestion/x/${id}.json`, {}, 2000) : fetch(`https://v2.sg.media-imdb.com/suggestion/x/${id}.json`))
+                            .then(r => r && r.ok ? r.json() : null).then(d => {
+                                const h = Array.isArray(d?.d) ? d.d.find(x => String(x?.id || '').toLowerCase() === id) || d.d[0] : null;
+                                if (!h) return;
+                                if (h.l && (!meta.title || meta.title === it.imdbId.toUpperCase())) meta.title = h.l;
+                                if (h.y && !meta.year) meta.year = Number(h.y);
+                                if (h.i?.imageUrl && !meta.poster) meta.poster = h.i.imageUrl;
+                                if (h.qid && !meta.type) meta.type = /tv/i.test(h.qid) ? 'series' : 'movie';
+                            }).catch(() => {})
+                    ];
+                    await Promise.allSettled(jobs);
+                    meta.at = Date.now();
+                    cache[id] = meta;
+                    it.movieMeta = meta;
+                };
+                await Promise.race([
+                    Promise.allSettled(missing.slice(0, 8).map(fetchOne)),
+                    new Promise(r => setTimeout(r, 2300))
+                ]);
+                saveMetaCache(cache);
+            };
+
+            const directPlay = (entry, meta = {}) => {
+                if (!entry) return false;
+                const trackerMeta = meta.trackerMeta || {
+                    subject: meta.showTitle || 'Movies',
+                    chapterNumber: meta.episodeCode || '',
+                    chapterName: meta.title || entry.label || 'Stream',
+                    buttonName: entry.label || 'Play',
+                    fileSize: entry.size || '',
+                    buttonSource: 'GDrive_Link'
+                };
+                window.openProStreamPlayer?.({
+                    title: meta.title || entry.label || 'Stream Video',
+                    sizeText: entry.size || '',
+                    sizeBytes: 0,
+                    fileId: entry.driveId || '',
+                    isDriveFile: Boolean(entry.driveId),
+                    workerOrigin: WORKER_ORIGIN,
+                    directUrl: entry.driveId ? '' : entry.url,
+                    mediaKind: entry.kind === 'audio' ? 'audio' : 'video',
+                    mime: '',
+                    trackerMeta
+                });
+                return true;
+            };
+
+            const launchV2Stage = (entry) => {
+                const fileId = entry.driveId || '';
+                let fallbackUrl;
+                try {
+                    fallbackUrl = fileId ? new URL('https://drive.usercontent.google.com/download') : new URL(entry.downloadUrl || entry.url, location.href);
+                } catch (_) { return false; }
+                if (fileId) {
+                    fallbackUrl.searchParams.set('export', 'download');
+                    fallbackUrl.searchParams.set('id', fileId);
+                }
+                let stage = document.getElementById('dl-v2-browser-stage');
+                if (!stage) {
+                    stage = document.createElement('section');
+                    stage.id = 'dl-v2-browser-stage';
+                    stage.setAttribute('role', 'dialog');
+                    stage.setAttribute('aria-modal', 'true');
+                    stage.setAttribute('aria-label', 'Download V2 browser page');
+                    stage.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;background:var(--ui-page,#0b1220);color:var(--ui-text,#f8fafc)';
+                    const header = document.createElement('header');
+                    header.style.cssText = 'height:48px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 12px;background:var(--ui-surface,#111928);border-bottom:1px solid var(--ui-border,#243247);font:700 14px system-ui,sans-serif';
+                    const title = document.createElement('span');
+                    title.textContent = "Ankit's Cloud · Download V2";
+                    const close = document.createElement('button');
+                    close.type = 'button';
+                    close.setAttribute('aria-label', 'Close browser download page');
+                    close.textContent = '×';
+                    close.style.cssText = 'width:36px;height:36px;border:1px solid var(--ui-border,#334155);border-radius:50%;background:var(--ui-surface-soft,#1e293b);color:inherit;font-size:24px;line-height:1;touch-action:manipulation';
+                    const frame = document.createElement('iframe');
+                    frame.title = "Ankit's Cloud download warning page";
+                    frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-downloads allow-same-origin');
+                    frame.setAttribute('referrerpolicy', 'no-referrer');
+                    frame.style.cssText = 'width:100%;height:calc(100% - 48px);flex:1;min-height:0;border:0;background:#fff';
+                    close.addEventListener('click', () => { frame.src = 'about:blank'; stage.remove(); });
+                    header.append(title, close);
+                    stage.append(header, frame);
+                    document.body.appendChild(stage);
+                }
+                const f = stage.querySelector('iframe');
+                if (f) f.src = fallbackUrl.href;
+                return true;
+            };
+
+            if (!window._movieDirectDlMsgBound) {
+                window._movieDirectDlMsgBound = true;
+                window.addEventListener('message', (event) => {
+                    if (event.origin !== WORKER_ORIGIN || event.data?.type !== 'ankits-cloud-download-error') return;
+                    const rec = activeDirectDownloads.get(event.data?.attemptId || '');
+                    if (!rec || rec.v2Triggered) return;
+                    rec.v2Triggered = true;
+                    if (rec.btnEl?.isConnected) {
+                        rec.btnEl.classList.remove('is-v1-loading');
+                        rec.btnEl.classList.add('is-v2');
+                        const lbl = rec.btnEl.querySelector('[data-mr-dl-state]');
+                        if (lbl) lbl.textContent = 'V2 Retrying…';
+                    }
+                    showMovieActionToast('V1 fail hua — Download V2 start ho raha hai…');
+                    window.setTimeout(() => {
+                        launchV2Stage(rec.entry);
+                        if (rec.btnEl?.isConnected) {
+                            const lbl = rec.btnEl.querySelector('[data-mr-dl-state]');
+                            if (lbl) lbl.textContent = 'Download V2';
+                        }
+                    }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 20 : 650);
+                });
+            }
+
+            const directDownload = async (btnEl, entry, meta = {}) => {
+                if (!entry) return false;
+                if (btnEl?.classList?.contains('is-v2') && entry.driveId) {
+                    launchV2Stage(entry);
+                    return true;
+                }
+                const subjLabel = meta.showTitle || 'Movies';
+                const trackerMeta = meta.trackerMeta || {
+                    subject: subjLabel,
+                    chapterNumber: meta.episodeCode || '',
+                    chapterName: meta.title || entry.label || 'File',
+                    buttonName: entry.label || 'Download',
+                    fileSize: entry.size || '',
+                    buttonSource: 'GDrive_Link'
+                };
+                if (!window.isAdmin && window.createDownloadActivityRecord && window.recordActivity) {
+                    try {
+                        const act = window.createDownloadActivityRecord(trackerMeta);
+                        if (act) await window.recordActivity(act, { requireCloud: true });
+                    } catch (_) {}
+                }
+                let targetUrl;
+                try {
+                    const baseDl = entry.driveId
+                        ? `${WORKER_ORIGIN}/?id=${encodeURIComponent(entry.driveId)}&subj=${encodeURIComponent(subjLabel)}`
+                        : (entry.downloadUrl || entry.url);
+                    targetUrl = new URL(baseDl, location.href);
+                } catch (_) { return false; }
+                const isWorkerDl = /(?:^|\.)workers\.dev$/.test(targetUrl.hostname) && Boolean(entry.driveId);
+                if (isWorkerDl) {
+                    const attemptId = (window.crypto?.randomUUID?.() || `mdl_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 72);
+                    targetUrl.searchParams.set('attempt', attemptId);
+                    activeDirectDownloads.set(attemptId, { entry, btnEl, v2Triggered: false });
+                    window.setTimeout(() => activeDirectDownloads.delete(attemptId), 90000);
+                    if (btnEl?.isConnected) {
+                        btnEl.classList.add('is-v1-loading');
+                        const lbl = btnEl.querySelector('[data-mr-dl-state]');
+                        if (lbl) lbl.textContent = 'Starting V1…';
+                    }
+                    const frame = document.createElement('iframe');
+                    frame.setAttribute('aria-hidden', 'true');
+                    frame.setAttribute('tabindex', '-1');
+                    frame.title = "Ankit's Cloud movie download";
+                    frame.style.cssText = 'position:fixed;width:1px;height:1px;left:-10px;bottom:0;border:0;opacity:0;pointer-events:none';
+                    frame.src = targetUrl.href;
+                    document.body.appendChild(frame);
+                    window.setTimeout(() => {
+                        if (btnEl?.isConnected && !btnEl.classList.contains('is-v2')) {
+                            btnEl.classList.remove('is-v1-loading');
+                            btnEl.classList.add('is-v2');
+                            const lbl = btnEl.querySelector('[data-mr-dl-state]');
+                            if (lbl) lbl.textContent = '✓ V1 Sent (Tap for V2)';
+                        }
+                    }, 3400);
+                    showMovieActionToast(`⬇ "${entry.label || 'File'}" download shuru ho rahi hai!`);
+                    return true;
+                }
+                const a = document.createElement('a');
+                a.href = targetUrl.href;
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                showMovieActionToast(`⬇ "${entry.label || 'File'}" download started!`);
+                return true;
+            };
+
+            window.MovieSheetSync = {
+                parseTarget,
+                getMatchesForShow,
+                refreshIndex,
+                groupNoticeRows,
+                prefetchMetaForNotices,
+                directPlay,
+                directDownload
+            };
+        })();
 
         const pruneMovieItems = (raw) => {
             try {
@@ -16533,6 +17070,13 @@ function renderMonths(year) {
             ensureMoviePortalLoaded()
                 .then(portal => portal.openRequests())
                 .catch(() => showMovieActionToast('Request list load nahi hui. Connection check karein.'));
+        };
+        window.openMovieDetailById = (imdbId, opts = {}) => {
+            const cleanId = String(imdbId || '').trim().toLowerCase();
+            if (!/^tt\d{6,10}$/.test(cleanId)) return;
+            ensureMoviePortalLoaded()
+                .then(portal => portal.openShowById?.(cleanId, opts))
+                .catch(() => showMovieActionToast('Show details load nahi hue. Connection check karein.'));
         };
 
         document.addEventListener('click', (event) => {
