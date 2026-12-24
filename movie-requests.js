@@ -3233,6 +3233,529 @@
       if (temp.firstElementChild) listEl.appendChild(temp.firstElementChild);
     }
   }
+  // ---------- Person Profile Aggregation & Focused View ----------
+  function computePersonAgeYears(birthStr, deathStr) {
+    const rawB = String(birthStr || "").trim();
+    if (!rawB) return null;
+    const bYearM = rawB.match(/\b(18\d{2}|19\d{2}|20[0-2]\d)\b/);
+    if (!bYearM) return null;
+    const bYr = parseInt(bYearM[1], 10);
+    const refDate = deathStr ? new Date(deathStr) : new Date();
+    const refYr = !isNaN(refDate.getTime()) ? refDate.getFullYear() : new Date().getFullYear();
+    let age = refYr - bYr;
+    const fullB = new Date(rawB);
+    if (!isNaN(fullB.getTime()) && !isNaN(refDate.getTime())) {
+      const mDiff = refDate.getMonth() - fullB.getMonth();
+      if (mDiff < 0 || (mDiff === 0 && refDate.getDate() < fullB.getDate())) age--;
+    }
+    return age >= 1 && age <= 125 ? age : null;
+  }
+  function formatPersonLifeLine(p) {
+    const parts = [];
+    if (p.birthday) {
+      const age = computePersonAgeYears(p.birthday, p.deathday);
+      const bClean = /^\d{4}-\d{2}-\d{2}$/.test(p.birthday) ? formatShortDate(p.birthday) : p.birthday;
+      if (p.deathday) {
+        const dClean = /^\d{4}-\d{2}-\d{2}$/.test(p.deathday) ? formatShortDate(p.deathday) : p.deathday;
+        parts.push(`${bClean} – ${dClean}${age ? ` (${age} yrs)` : ""}`);
+      } else {
+        parts.push(`Born ${bClean}${age ? ` (${age} yrs)` : ""}`);
+      }
+    }
+    const loc = p.birthPlace || p.country || "";
+    if (loc) parts.push(loc);
+    return parts.join(" · ");
+  }
+  function personMatchesQuery(p, nq) {
+    const pn = normStr(p?.name || "");
+    if (!pn || !nq) return false;
+    if (pn === nq) return true;
+    const pWords = pn.split(" ").filter(Boolean);
+    const qWords = nq.split(" ").filter(Boolean);
+    if (qWords.length === 1) {
+      if (nq.length < 2) return false;
+      if (nq.length === 2) return pWords.includes(nq);
+      return pWords.some(w => w.startsWith(nq)) || pn.startsWith(nq + " ");
+    }
+    return pn.includes(nq) || tokenMatchScore(nq, pn) >= 0.78 || stringSimilarity(nq, pn) >= 0.78;
+  }
+  function linkPeopleAndComputeWork(people, items) {
+    if (!Array.isArray(people) || !people.length) return;
+    const nameCounts = new Map();
+    for (const p of people) {
+      const pn = normStr(p.name);
+      nameCounts.set(pn, (nameCounts.get(pn) || 0) + 1);
+    }
+    for (const p of people) {
+      const pn = normStr(p.name);
+      p.normName = pn;
+      p._ambiguousName = (nameCounts.get(pn) || 0) > 1;
+      if (!(p.aliases instanceof Set)) p.aliases = new Set([p.key]);
+      p.showUids = new Set();
+      p.roleByUid = new Map();
+      p.matchTitles = new Set();
+      for (const kf of (p.knownFor || [])) {
+        const kt = normStr(kf?.title || "");
+        if (kt && kt.length >= 2) p.matchTitles.add(kt);
+      }
+      const linked = [];
+      for (const it of (items || [])) {
+        if (!it) continue;
+        let hit = false;
+        let roleFound = "";
+        if (Array.isArray(it.personKeys)) {
+          for (const k of it.personKeys) {
+            if (k === p.key || p.aliases.has(k)) {
+              hit = true;
+              roleFound = it.personRolesByKey?.[k] || it.matchedCreditRole || "";
+              break;
+            }
+          }
+        }
+        if (!hit && p.matchTitles.size && p.matchTitles.has(normStr(it.title))) {
+          hit = true;
+          const kfMatch = (p.knownFor || []).find(k => normStr(k.title) === normStr(it.title));
+          roleFound = kfMatch?.role || it.matchedCreditRole || "";
+        }
+        if (!hit && !p._ambiguousName && pn) {
+          if ((it.directors || []).some(d => normStr(d) === pn)) { hit = true; roleFound = "Director"; }
+          else if ((it.writers || []).some(w => normStr(w) === pn)) { hit = true; roleFound = "Writer"; }
+          else if ((it.cast || []).some(c => normStr(c) === pn)) { hit = true; roleFound = it.matchedCreditRole || "Cast"; }
+        }
+        if (hit) {
+          p.showUids.add(it.uid);
+          if (roleFound) p.roleByUid.set(it.uid, roleFound);
+          linked.push(it);
+          if (!p.photo && !p._ambiguousName && Array.isArray(it.castDetailed)) {
+            const cd = it.castDetailed.find(c => normStr(c.name) === pn && isValidImgUrl(c.img));
+            if (cd) p.photo = cd.img;
+          }
+        }
+      }
+      let moviesCount = 0, seriesCount = 0, minYr = 9999, maxYr = 0;
+      const roleCounts = new Map();
+      for (const it of linked) {
+        if (it.type === "series" || it.type === "anime" || it.type === "episode") seriesCount++;
+        else moviesCount++;
+        if (it.year && it.year >= 1900 && it.year <= 2040) {
+          if (it.year < minYr) minYr = it.year;
+          if (it.year > maxYr) maxYr = it.year;
+        }
+        const rRaw = (p.roleByUid.get(it.uid) || "").replace(/\s*\([^)]*\)$/, "").trim();
+        if (rRaw) {
+          const cleanR = /^cast$/i.test(rRaw) ? "Actor" : rRaw;
+          roleCounts.set(cleanR, (roleCounts.get(cleanR) || 0) + 1);
+        }
+      }
+      for (const r of (p.roles || [])) {
+        if (r && !roleCounts.has(r)) roleCounts.set(r, 0);
+      }
+      p.workStats = {
+        totalWorks: Math.max(linked.length, p.knownFor?.length || 0, p.creditCount || 0),
+        matchedHere: linked.length,
+        moviesCount,
+        seriesCount,
+        yearsSpan: minYr <= maxYr ? (minYr === maxYr ? `${minYr}` : `${minYr}–${maxYr}`) : "",
+        roleCounts: [...roleCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4)
+      };
+      if ((!p.knownFor || p.knownFor.length < 4) && linked.length) {
+        const kfList = [...(p.knownFor || [])];
+        const sortedLinked = [...linked].sort((a, b) => (b.rating || 0) - (a.rating || 0) || (b.popularity || 0) - (a.popularity || 0));
+        for (const it of sortedLinked) {
+          if (kfList.length >= 6) break;
+          if (!kfList.some(k => normStr(k.title) === normStr(it.title))) {
+            kfList.push({ title: it.title, year: it.year || null, role: p.roleByUid.get(it.uid) || "", uid: it.uid, imdbId: it.imdbId || null });
+          }
+        }
+        p.knownFor = kfList;
+        kfList.forEach(k => { const kt = normStr(k.title); if (kt) p.matchTitles.add(kt); });
+      }
+    }
+  }
+  function mergePersonProfiles(rawPeople, items, query, parsed, personDetected) {
+    const nq = normStr(parsed?.baseTitle || query || "");
+    if (!nq || nq.length < 2 || parsed?.imdbId) return [];
+    const filtered = (rawPeople || []).filter(p => p?.name && personMatchesQuery(p, nq));
+    if (!filtered.length) return [];
+
+    // Count how many distinct entries share each normalized name WITHIN any single source provider
+    const maxSameNamePerSource = new Map();
+    const bySrcName = new Map();
+    for (const p of filtered) {
+      const pn = normStr(p.name);
+      const src = p.imdbPersonId ? "imdb" : (p.tvmazePersonId ? "tvm" : (p.tmdbPersonId ? "tmdb" : "wiki"));
+      const k = `${src}:${pn}`;
+      const c = (bySrcName.get(k) || 0) + 1;
+      bySrcName.set(k, c);
+      if (c > (maxSameNamePerSource.get(pn) || 0)) maxSameNamePerSource.set(pn, c);
+    }
+
+    const merged = [];
+    const shareWork = (a, b) => {
+      const ta = new Set((a.knownFor || []).map(x => normStr(x.title)).filter(Boolean));
+      const tb = (b.knownFor || []).map(x => normStr(x.title)).filter(Boolean);
+      return tb.some(t => ta.has(t));
+    };
+    const birthYearOf = (s) => String(s || "").match(/\b(18\d{2}|19\d{2}|20[0-2]\d)\b/)?.[1] || "";
+
+    for (const raw of filtered) {
+      const pn = normStr(raw.name);
+      const rawKey = raw.key || (raw.imdbPersonId ? `imdb_${raw.imdbPersonId}` : (raw.tvmazePersonId ? `tvm_${raw.tvmazePersonId}` : (raw.tmdbPersonId ? `tmdb_${raw.tmdbPersonId}` : `wiki_${pn}`)));
+      let target = merged.find(ex => {
+        if (raw.imdbPersonId && ex.imdbPersonId) return ex.imdbPersonId === raw.imdbPersonId;
+        if (raw.tvmazePersonId && ex.tvmazePersonId) return ex.tvmazePersonId === raw.tvmazePersonId;
+        if (raw.tmdbPersonId && ex.tmdbPersonId) return ex.tmdbPersonId === raw.tmdbPersonId;
+        if (raw.wikiTitle && ex.wikiTitle) return normStr(ex.wikiTitle) === normStr(raw.wikiTitle);
+        if (normStr(ex.name) !== pn) return false;
+        // Same normalized name across DIFFERENT sources:
+        if ((maxSameNamePerSource.get(pn) || 1) <= 1) return true;
+        if (shareWork(ex, raw)) return true;
+        const by1 = birthYearOf(ex.birthday), by2 = birthYearOf(raw.birthday);
+        if (by1 && by2) return by1 === by2;
+        return false;
+      });
+      if (!target) {
+        target = {
+          key: rawKey,
+          aliases: new Set([rawKey]),
+          imdbPersonId: raw.imdbPersonId || null,
+          tvmazePersonId: raw.tvmazePersonId || null,
+          tmdbPersonId: raw.tmdbPersonId || null,
+          wikiTitle: raw.wikiTitle || null,
+          filmographyTitle: raw.filmographyTitle || "",
+          name: String(raw.name).trim(),
+          normName: pn,
+          subtitle: raw.subtitle || "",
+          photo: cleanImgUrl(raw.photo || ""),
+          bio: raw.bio || "",
+          birthday: raw.birthday || "",
+          deathday: raw.deathday || "",
+          birthPlace: raw.birthPlace || "",
+          country: raw.country || "",
+          gender: raw.gender || "",
+          awards: raw.awards || "",
+          headline: raw.headline || "",
+          roles: [...new Set(raw.roles || [])],
+          knownFor: [...(raw.knownFor || [])],
+          creditCount: raw.creditCount || 0,
+          imdbRank: raw.imdbRank || null,
+          popularity: raw.popularity || 0,
+          _deepLoaded: Boolean(raw._deepLoaded || raw.bio)
+        };
+        merged.push(target);
+      } else {
+        target.aliases.add(rawKey);
+        if (raw.imdbPersonId && !target.imdbPersonId) target.imdbPersonId = raw.imdbPersonId;
+        if (raw.tvmazePersonId && !target.tvmazePersonId) target.tvmazePersonId = raw.tvmazePersonId;
+        if (raw.tmdbPersonId && !target.tmdbPersonId) target.tmdbPersonId = raw.tmdbPersonId;
+        if (raw.wikiTitle && !target.wikiTitle) target.wikiTitle = raw.wikiTitle;
+        if (raw.filmographyTitle && !target.filmographyTitle) target.filmographyTitle = raw.filmographyTitle;
+        if (!target.photo && isValidImgUrl(raw.photo)) target.photo = cleanImgUrl(raw.photo);
+        if (!target.subtitle && raw.subtitle) target.subtitle = raw.subtitle;
+        if ((!target.bio || (raw.bio && raw.bio.length > target.bio.length)) && raw.bio) target.bio = raw.bio;
+        if ((!target.birthday || (raw.birthday && raw.birthday.length > target.birthday.length)) && raw.birthday) target.birthday = raw.birthday;
+        if (!target.deathday && raw.deathday) target.deathday = raw.deathday;
+        if (!target.birthPlace && raw.birthPlace) target.birthPlace = raw.birthPlace;
+        if (!target.country && raw.country) target.country = raw.country;
+        if (!target.awards && raw.awards) target.awards = raw.awards;
+        if (!target.headline && raw.headline) target.headline = raw.headline;
+        if (raw.creditCount && raw.creditCount > target.creditCount) target.creditCount = raw.creditCount;
+        if (raw.imdbRank && (!target.imdbRank || raw.imdbRank < target.imdbRank)) target.imdbRank = raw.imdbRank;
+        if (raw.popularity && raw.popularity > target.popularity) target.popularity = raw.popularity;
+        if (raw._deepLoaded) target._deepLoaded = true;
+        for (const r of (raw.roles || [])) {
+          if (r && !target.roles.some(x => x.toLowerCase() === r.toLowerCase())) target.roles.push(r);
+        }
+        for (const kf of (raw.knownFor || [])) {
+          if (kf?.title && !target.knownFor.some(x => normStr(x.title) === normStr(kf.title))) target.knownFor.push(kf);
+        }
+      }
+    }
+
+    // Avoid showing person cards for strict movie queries like "Inception 2010" or "Panchayat S03" unless person name exact-matches
+    const strictTitleQuery = Boolean(parsed?.year || parsed?.season !== null);
+    const strongMatches = merged.filter(p => {
+      if (p.normName === nq) return true;
+      if (strictTitleQuery) return false;
+      return personDetected || p.normName.startsWith(nq + " ") || (nq.split(" ").length >= 2 && tokenMatchScore(nq, p.normName) >= 0.82);
+    });
+    if (!strongMatches.length) return [];
+
+    linkPeopleAndComputeWork(strongMatches, items);
+    strongMatches.sort((a, b) => {
+      const ae = a.normName === nq ? 1 : 0, be = b.normName === nq ? 1 : 0;
+      if (ae !== be) return be - ae;
+      const ar = a.imdbRank && a.imdbRank < 250000 ? 1 : 0, br = b.imdbRank && b.imdbRank < 250000 ? 1 : 0;
+      if (ar !== br) return br - ar;
+      if ((b.workStats?.matchedHere || 0) !== (a.workStats?.matchedHere || 0)) return (b.workStats?.matchedHere || 0) - (a.workStats?.matchedHere || 0);
+      const aRich = (a.photo ? 2 : 0) + (a.bio ? 2 : 0) + (a.roles?.length ? 1 : 0);
+      const bRich = (b.photo ? 2 : 0) + (b.bio ? 2 : 0) + (b.roles?.length ? 1 : 0);
+      if (bRich !== aRich) return bRich - aRich;
+      return (a.imdbRank || 9e6) - (b.imdbRank || 9e6);
+    });
+    return strongMatches.slice(0, 10);
+  }
+  function renderPersonAvatarHTML(p, sizeCls = "") {
+    const ini = (p.name || "?").split(/\s+/).slice(0, 2).map(w => w[0] || "").join("").toUpperCase();
+    const imgHtml = isValidImgUrl(p.photo)
+      ? `<img src="${esc(p.photo)}" alt="${esc(p.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()" />`
+      : "";
+    return `<div class="mr-person-avatar ${sizeCls}"><span class="mr-person-init">${esc(ini)}</span>${imgHtml}</div>`;
+  }
+  function renderFocusedPersonHTML(p, totalPeople) {
+    const lifeLine = formatPersonLifeLine(p);
+    const rolesList = (p.roles?.length ? p.roles : (p.workStats?.roleCounts || []).map(r => r[0])).slice(0, 5);
+    const workPills = [];
+    if (p.workStats?.totalWorks) workPills.push(`${p.workStats.totalWorks}+ Credits`);
+    if (p.workStats?.moviesCount) workPills.push(`${p.workStats.moviesCount} Movie${p.workStats.moviesCount > 1 ? "s" : ""}`);
+    if (p.workStats?.seriesCount) workPills.push(`${p.workStats.seriesCount} Series`);
+    if (p.workStats?.yearsSpan) workPills.push(`Active ${p.workStats.yearsSpan}`);
+    const kfList = (p.knownFor || []).slice(0, 6);
+    const subTag = p.subtitle && normStr(p.subtitle) !== p.normName ? p.subtitle : "";
+    return `
+      <div class="mr-person-hero is-focused" data-mr-person-focused="${esc(p.key)}">
+        <div class="mr-person-hero-top">
+          <button type="button" class="mr-person-back-btn" data-mr-person-back>← ${totalPeople > 1 ? `All Profiles (${totalPeople})` : "All Search Results"}</button>
+          ${p._loadingWorks ? `<span class="mr-person-load-pill"><span class="mr-spin"></span> Loading full profile &amp; works...</span>` : `<span class="mr-person-scope-tag">Showing Only ${esc(p.name)}'s Works</span>`}
+        </div>
+        <div class="mr-person-main">
+          ${renderPersonAvatarHTML(p, "is-lg")}
+          <div class="mr-person-info">
+            <div class="mr-person-name-row">
+              <h3 class="mr-person-name">${esc(p.name)}</h3>
+            </div>
+            ${subTag ? `<div class="mr-person-subtag">${esc(subTag)}</div>` : ""}
+            ${rolesList.length ? `<div class="mr-person-roles">${rolesList.map(r => `<span class="mr-person-role-pill">${esc(r)}</span>`).join("")}</div>` : ""}
+            ${lifeLine ? `<div class="mr-person-life">${esc(lifeLine)}</div>` : ""}
+            ${p.awards ? `<div class="mr-person-awards">🏆 ${esc(p.awards)}</div>` : ""}
+          </div>
+        </div>
+        ${workPills.length ? `<div class="mr-person-workbar">${workPills.map(w => `<span class="mr-person-work-chip">${esc(w)}</span>`).join("")}</div>` : ""}
+        ${p.bio ? `<p class="mr-person-bio">${esc(p.bio)}</p>` : (p.headline ? `<p class="mr-person-bio">${esc(p.headline)}</p>` : "")}
+        ${kfList.length ? `
+          <div class="mr-person-kf-row">
+            <span class="mr-person-kf-lbl">Notable Works:</span>
+            <div class="mr-person-kf-pills">
+              ${kfList.map(k => `<button type="button" class="mr-person-kf-btn" data-mr-person-work="${esc(k.title)}"${k.uid ? ` data-mr-work-uid="${esc(k.uid)}"` : ""}>${esc(k.title)}${k.year ? ` (${k.year})` : ""}</button>`).join("")}
+            </div>
+          </div>` : ""}
+      </div>`;
+  }
+  function renderPeopleBar() {
+    const wrap = sEl("[data-mr-people]");
+    if (!wrap) return;
+    const people = state.currentPeople || [];
+    if (!people.length) {
+      wrap.innerHTML = "";
+      wrap.classList.add("hidden");
+      return;
+    }
+    const sel = getSelectedPersonObj();
+    if (sel) {
+      wrap.innerHTML = renderFocusedPersonHTML(sel, people.length);
+      wrap.classList.remove("hidden");
+      return;
+    }
+    if (people.length === 1) {
+      const p = people[0];
+      const lifeLine = formatPersonLifeLine(p);
+      const rolesList = (p.roles?.length ? p.roles : (p.workStats?.roleCounts || []).map(r => r[0])).slice(0, 4);
+      const workBits = [];
+      if (p.workStats?.totalWorks) workBits.push(`${p.workStats.totalWorks}+ Credits`);
+      if (p.workStats?.yearsSpan) workBits.push(p.workStats.yearsSpan);
+      const kfShort = (p.knownFor || []).slice(0, 3).map(k => k.year ? `${k.title} (${k.year})` : k.title).join(" · ");
+      wrap.innerHTML = `
+        <div class="mr-person-hero is-clickable" role="button" tabindex="0" data-mr-person-pick="${esc(p.key)}">
+          <div class="mr-person-main">
+            ${renderPersonAvatarHTML(p, "is-md")}
+            <div class="mr-person-info">
+              <div class="mr-person-name-row">
+                <h3 class="mr-person-name">${esc(p.name)}</h3>
+                <span class="mr-person-cta">Full Profile →</span>
+              </div>
+              ${rolesList.length ? `<div class="mr-person-roles">${rolesList.map(r => `<span class="mr-person-role-pill">${esc(r)}</span>`).join("")}</div>` : ""}
+              ${(lifeLine || workBits.length) ? `<div class="mr-person-life">${esc([lifeLine, workBits.join(" · ")].filter(Boolean).join(" · "))}</div>` : ""}
+              ${p.awards ? `<div class="mr-person-awards">🏆 ${esc(p.awards)}</div>` : ""}
+            </div>
+          </div>
+          ${p.bio ? `<p class="mr-person-bio is-clamp">${esc(p.bio)}</p>` : ""}
+          ${kfShort ? `<div class="mr-person-known-line"><strong>Known For:</strong> ${esc(kfShort)}</div>` : ""}
+        </div>`;
+      wrap.classList.remove("hidden");
+      return;
+    }
+    wrap.innerHTML = `
+      <div class="mr-people-head">
+        <span class="mr-people-title">👤 Matching Profiles (${people.length})</span>
+        <span class="mr-people-hint">Tap anyone for profile &amp; shows</span>
+      </div>
+      <div class="mr-people-strip">
+        ${people.map(p => {
+          const roleTop = (p.roles?.length ? p.roles.slice(0, 2).join(" · ") : (p.workStats?.roleCounts?.[0]?.[0] || "Artist"));
+          const subParts = [];
+          const lifeShort = formatPersonLifeLine(p);
+          if (p.subtitle && normStr(p.subtitle) !== p.normName && p.subtitle.length <= 36) subParts.push(p.subtitle);
+          else if (lifeShort) subParts.push(lifeShort);
+          const kfTop = p.knownFor?.[0]?.title ? `Known for: ${p.knownFor[0].title}${p.knownFor[0].year ? ` (${p.knownFor[0].year})` : ""}` : (p.bio ? p.bio.slice(0, 68) + (p.bio.length > 68 ? "..." : "") : "");
+          return `
+            <button type="button" class="mr-person-mini" data-mr-person-pick="${esc(p.key)}">
+              <div class="mr-person-mini-top">
+                ${renderPersonAvatarHTML(p, "is-sm")}
+                <div class="mr-person-mini-meta">
+                  <div class="mr-person-mini-name">${esc(p.name)}</div>
+                  <div class="mr-person-mini-role">${esc(roleTop)}</div>
+                  ${subParts.length ? `<div class="mr-person-mini-sub">${esc(subParts[0])}</div>` : ""}
+                </div>
+              </div>
+              ${kfTop ? `<div class="mr-person-mini-kf">${esc(kfTop)}</div>` : ""}
+              <div class="mr-person-mini-foot">
+                <span>${p.workStats?.totalWorks ? `${p.workStats.totalWorks}+ Works` : "View Works"}</span>
+                <span class="mr-person-mini-go">Open →</span>
+              </div>
+            </button>`;
+        }).join("")}
+      </div>`;
+    wrap.classList.remove("hidden");
+  }
+  async function loadSelectedPersonProfile(person) {
+    if (!person || person._deepLoaded || person._loadingWorks) return;
+    if (state.personController) state.personController.abort();
+    state.personController = new AbortController();
+    const sig = state.personController.signal;
+    const captureSearchId = state.searchId;
+    person._loadingWorks = true;
+    renderPeopleBar();
+    const newItems = [];
+    const tasks = [];
+    if (person.imdbPersonId || person.tmdbPersonId || (!person.tvmazePersonId && person.name)) {
+      tasks.push(fetchWorkerPersonAndOla(person.name, {}, sig, { nm: person.imdbPersonId || "", tmdb: person.tmdbPersonId || 0 }).then(res => {
+        if (res?.items?.length) {
+          for (const it of res.items) {
+            it.personKeys = [...new Set([...(it.personKeys || []), person.key])];
+            newItems.push(it);
+          }
+        }
+        const wp = (res?.people || []).find(x => (person.imdbPersonId && x.imdbPersonId === person.imdbPersonId) || (person.tmdbPersonId && x.tmdbPersonId === person.tmdbPersonId)) || res?.people?.[0];
+        if (wp) {
+          if (!person.photo && isValidImgUrl(wp.photo)) person.photo = cleanImgUrl(wp.photo);
+          if (!person.bio && wp.bio) person.bio = wp.bio;
+          if (!person.birthday && wp.birthday) person.birthday = wp.birthday;
+          if (!person.deathday && wp.deathday) person.deathday = wp.deathday;
+          if (!person.birthPlace && wp.birthPlace) person.birthPlace = wp.birthPlace;
+          if (!person.awards && wp.awards) person.awards = wp.awards;
+          for (const r of (wp.roles || [])) { if (r && !person.roles.includes(r)) person.roles.push(r); }
+          for (const kf of (wp.knownFor || [])) { if (kf?.title && !person.knownFor.some(k => normStr(k.title) === normStr(kf.title))) person.knownFor.push(kf); }
+        }
+      }).catch(() => {}));
+    }
+    if (person.tvmazePersonId) {
+      tasks.push(fetchTVMazePersonCreditsById(person.tvmazePersonId, person.name, person.key, sig).then(cr => {
+        for (const it of (cr?.items || [])) newItems.push(it);
+        for (const r of (cr?.roles || [])) { if (r && !person.roles.includes(r)) person.roles.push(r); }
+        for (const kf of (cr?.knownFor || [])) { if (kf?.title && !person.knownFor.some(k => normStr(k.title) === normStr(kf.title))) person.knownFor.push(kf); }
+      }).catch(() => {}));
+    }
+    if ((person.wikiTitle || person.filmographyTitle) && navigator.onLine) {
+      const targetWiki = person.filmographyTitle || person.wikiTitle;
+      tasks.push((async () => {
+        try {
+          if (!person.bio && person.wikiTitle) {
+            const pMeta = await fetchJSON(`https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(person.wikiTitle)}&prop=pageimages|description|extracts&exintro=1&explaintext=1&exsentences=4&pithumbsize=260&format=json&origin=*`, sig, 2400);
+            const pg = Object.values(pMeta?.query?.pages || {})[0];
+            if (pg && !pg.missing) {
+              if (!person.photo && pg.thumbnail?.source) person.photo = pg.thumbnail.source;
+              if (pg.extract) person.bio = pg.extract.replace(/\s+/g, " ").trim();
+            }
+          }
+          const pData = await fetchJSON(`https://en.wikipedia.org/w/api.php?action=parse&page=${encodeURIComponent(targetWiki)}&prop=text&format=json&origin=*`, sig, 2800);
+          const ht = pData?.parse?.text?.["*"] || "";
+          const tables = ht.match(/<table[^>]*wikitable[^>]*>[\s\S]*?<\/table>/gi) || [];
+          const tabHtml = tables.join("\n");
+          const titlesFound = [];
+          const pushT = (raw) => {
+            const cl = String(raw || "").replace(/&#0*39;/g, "'").replace(/&amp;/g, "&").replace(/&quot;/g, '"').trim();
+            if (!cl || /filmography|awards?|academy|page does not exist/i.test(cl)) return;
+            if (!titlesFound.includes(cl) && titlesFound.length < 36) titlesFound.push(cl);
+          };
+          for (const m of tabHtml.matchAll(/<i[^>]*>\s*(?:<b[^>]*>\s*)?<a href="\/wiki\/[^"#?:]+"[^>]*title="([^"]+)"/gi)) pushT(m[1]);
+          for (const m of tabHtml.matchAll(/<a href="\/wiki\/[^"#?:]+"[^>]*title="([^"]+)"[^>]*>\s*<i[^>]*>/gi)) pushT(m[1]);
+          if (titlesFound.length) {
+            const metaRes = await fetchJSON(`https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(titlesFound.slice(0, 35).join("|"))}&prop=pageimages|description&pithumbsize=260&format=json&origin=*`, sig, 2600);
+            Object.values(metaRes?.query?.pages || {}).forEach(p => {
+              if (!p?.title || p.missing) return;
+              const desc = String(p.description || "");
+              if (!/\b(?:film|movie|television|tv\s+series|web\s+series|miniseries|anime|sitcom|drama|comedy|thriller|documentary)\b/i.test(desc + " " + p.title)) return;
+              const cleanT = p.title.replace(/\s*\([^)]*(?:film|series|anime|miniseries|tv|serial)[^)]*\)\s*$/i, "").trim();
+              const yrM = desc.match(/\b(19\d{2}|20[0-3]\d)\b/) || p.title.match(/\((\d{4})\s+(?:film|TV|web|series)/i);
+              newItems.push({
+                uid: `wiki_${p.pageid || normStr(cleanT)}`,
+                title: cleanT,
+                year: yrM ? parseInt(yrM[1], 10) : null,
+                type: /\b(series|miniseries|sitcom|television|tv)\b/i.test(desc + " " + p.title) ? "series" : "movie",
+                poster: p.thumbnail?.source || null,
+                posterPool: p.thumbnail?.source ? [p.thumbnail.source] : [],
+                plot: desc,
+                cast: [person.name],
+                _creditMatch: true,
+                matchedCreditPerson: person.name,
+                personKeys: [person.key],
+                sources: ["Wiki"],
+                isWikiFallback: true
+              });
+            });
+          }
+        } catch {}
+      })());
+    }
+    await withCap(Promise.allSettled(tasks), 4200);
+    if (sig.aborted || captureSearchId !== state.searchId) return;
+    person._loadingWorks = false;
+    person._deepLoaded = true;
+    if (newItems.length) {
+      const mergedAll = mergeItems([...(state.currentResults || []), ...newItems]);
+      const parsed = parseSmartQuery(state.lastQuery || person.name);
+      const reRanked = scoreAndFilter(mergedAll, parsed, null, true);
+      reRanked.forEach(it => { it._infoReady = true; });
+      state.currentResults = reRanked;
+    }
+    linkPeopleAndComputeWork(state.currentPeople, state.currentResults);
+    if (state.selectedPersonKey === person.key) {
+      renderPeopleBar();
+      const vis = getVisibleResults(state.currentResults);
+      renderResultsList(vis, 0, false);
+      const cnt = sEl("[data-mr-count]");
+      if (cnt) cnt.textContent = `${vis.length} work${vis.length === 1 ? "" : "s"} by ${person.name}`;
+      sEl("[data-mr-scroll]")?.scrollTo({ top: 0 });
+    }
+  }
+  function selectPersonProfile(personKey, opts = {}) {
+    const p = (state.currentPeople || []).find(x => x.key === personKey || x.aliases?.has(personKey));
+    if (!p) return;
+    state.selectedPersonKey = p.key;
+    state.resultsLimit = 25;
+    if (!opts.skipHistory) pushPortalHistory("movie-person-profile");
+    renderPeopleBar();
+    const vis = getVisibleResults(state.currentResults);
+    renderResultsList(vis, 0, false);
+    const cnt = sEl("[data-mr-count]");
+    if (cnt) cnt.textContent = p._loadingWorks ? `Loading works for ${p.name}...` : `${vis.length} work${vis.length === 1 ? "" : "s"} by ${p.name}`;
+    sEl("[data-mr-scroll]")?.scrollTo({ top: 0 });
+    if (!p._deepLoaded) loadSelectedPersonProfile(p);
+  }
+  function exitSelectedPersonProfile() {
+    if (!state.selectedPersonKey) return false;
+    if (state.personController) state.personController.abort();
+    state.selectedPersonKey = null;
+    state.resultsLimit = 25;
+    renderPeopleBar();
+    const vis = getVisibleResults(state.currentResults);
+    sEl("[data-mr-home]")?.classList.add("hidden");
+    renderResultsList(vis, 0, false);
+    const cnt = sEl("[data-mr-count]");
+    if (cnt) cnt.textContent = `${vis.length} result${vis.length > 1 ? "s" : ""}`;
+    return true;
+  }
+
   function revealCardBodyInPlace(item) {
     const listEl = sEl("[data-mr-results]"); if (!listEl) return;
     const card = listEl.querySelector(`.mr-card[data-mr-uid="${cssEsc(item.uid)}"]`);
@@ -3254,19 +3777,34 @@
   function renderResultsList(items, ms, loadingMode = false) {
     const home = sEl("[data-mr-home]"), listEl = sEl("[data-mr-results]"), controls = sEl("[data-mr-controls]"), cnt = sEl("[data-mr-count]"), lat = sEl("[data-mr-latency]");
     if (!listEl) return;
+    const selPerson = getSelectedPersonObj();
     if (!items.length) {
       listEl.innerHTML = "";
+      if (selPerson && home) {
+        controls?.classList.remove("hidden");
+        if (cnt) cnt.textContent = selPerson._loadingWorks ? `Loading works for ${selPerson.name}...` : `0 shows matched`;
+        home.innerHTML = selPerson._loadingWorks
+          ? `<div class="mr-center-box"><span class="mr-spin lg"></span><div class="mr-center-title">${esc(selPerson.name)} ke works load ho rahe hain...</div></div>`
+          : `<div class="mr-center-box"><div class="mr-center-title">No shows found in ${state.activeFilter === "all" ? "catalog" : esc(state.activeFilter)} for ${esc(selPerson.name)}</div><div class="mr-center-desc">Profile ke upar Notable Works dekhein ya "All Profiles" tap karein.</div></div>`;
+        home.classList.remove("hidden");
+        return;
+      }
       if (state.currentResults.length && state.activeFilter !== "all" && home) {
         controls?.classList.remove("hidden");
         if (cnt) cnt.textContent = `0 ${state.activeFilter} matches`;
         home.innerHTML = `<div class="mr-center-box"><div class="mr-center-title">Is filter mein koi match nahi</div><div class="mr-center-desc">"All" tap karein sabhi results dekhne ke liye.</div></div>`;
         home.classList.remove("hidden");
+      } else if (state.currentPeople?.length && home) {
+        home.classList.add("hidden");
       }
       return;
     }
     home?.classList.add("hidden");
     controls?.classList.remove("hidden");
-    if (cnt) cnt.textContent = loadingMode ? `Loading ${items.length} matches...` : `${items.length} result${items.length > 1 ? "s" : ""}`;
+    if (cnt) {
+      if (selPerson) cnt.textContent = `${items.length} work${items.length > 1 ? "s" : ""} by ${selPerson.name}`;
+      else cnt.textContent = loadingMode ? `Loading ${items.length} matches...` : `${items.length} result${items.length > 1 ? "s" : ""}`;
+    }
     if (lat) lat.textContent = ms ? `${(ms / 1000).toFixed(1)}s` : "";
     const cap = Math.max(25, Number(state.resultsLimit || 25));
     const vis = items.slice(0, cap);
@@ -3277,15 +3815,19 @@
   function resetSearchUI() {
     if (state.activeController) state.activeController.abort();
     if (state.enrichController) state.enrichController.abort();
+    if (state.personController) state.personController.abort();
     state.searchId++;
     sEl("[data-mr-progress]")?.classList.remove("active");
     sEl("[data-mr-init-load]")?.classList.add("hidden");
     sEl("[data-mr-parsed]")?.classList.remove("visible");
     sEl("[data-mr-spell]")?.classList.remove("visible");
     sEl("[data-mr-controls]")?.classList.add("hidden");
+    const pw = sEl("[data-mr-people]"); if (pw) { pw.innerHTML = ""; pw.classList.add("hidden"); }
     const r = sEl("[data-mr-results]"); if (r) r.innerHTML = "";
     state.lastQuery = "";
     state.currentResults = [];
+    state.currentPeople = [];
+    state.selectedPersonKey = null;
     renderSearchHome();
   }
   function saveRecentSearch(q) {
@@ -3305,11 +3847,14 @@
 
     if (state.activeController) state.activeController.abort();
     if (state.enrichController) state.enrichController.abort();
+    if (state.personController) state.personController.abort();
     state.activeController = new AbortController();
     state.enrichController = new AbortController();
     const signal = state.activeController.signal, enrichSig = state.enrichController.signal;
     const searchId = ++state.searchId, t0 = performance.now();
     state.lastQuery = q;
+    state.selectedPersonKey = null;
+    state.currentPeople = [];
     if (isManual) saveRecentSearch(q);
 
     const cacheKey = q.toLowerCase();
@@ -3317,10 +3862,13 @@
     if (searchCache.has(cacheKey)) {
       const cached = searchCache.get(cacheKey);
       state.currentResults = cached.ranked;
+      state.currentPeople = Array.isArray(cached.people) ? cached.people : [];
+      linkPeopleAndComputeWork(state.currentPeople, state.currentResults);
       sEl("[data-mr-init-load]")?.classList.add("hidden");
       sEl("[data-mr-home]")?.classList.add("hidden");
       sEl("[data-mr-progress]")?.classList.remove("active");
       renderSpellBox(cached.spellSuggestions);
+      renderPeopleBar();
       renderResultsList(getVisibleResults(cached.ranked), Math.round(performance.now() - t0), false);
       return;
     }
@@ -3328,11 +3876,13 @@
     sEl("[data-mr-home]")?.classList.add("hidden");
     sEl("[data-mr-spell]")?.classList.remove("visible");
     sEl("[data-mr-controls]")?.classList.add("hidden");
+    const pw = sEl("[data-mr-people]"); if (pw) { pw.innerHTML = ""; pw.classList.add("hidden"); }
     const listEl = sEl("[data-mr-results]"); if (listEl) listEl.innerHTML = "";
     sEl("[data-mr-init-load]")?.classList.remove("hidden");
     sEl("[data-mr-progress]")?.classList.add("active");
 
     const collected = [];
+    const collectedPeople = [];
     let wikiSuggestion = null, personDetected = false;
     const searchTerm = parsed.imdbId || parsed.baseTitle;
     if (!trendingFeed.loaded) loadTrendingFeeds().catch(() => {});
@@ -3347,7 +3897,18 @@
       flushTimer = 0;
       if (searchId !== state.searchId) return;
       const ranked = scoreAndFilter(mergeItems(collected), parsed, wikiSuggestion, personDetected);
-      if (!ranked.length) return;
+      const peopleNow = mergePersonProfiles(collectedPeople, ranked, q, parsed, personDetected);
+      if (peopleNow.length) {
+        state.currentPeople = peopleNow;
+        renderPeopleBar();
+      }
+      if (!ranked.length) {
+        if (peopleNow.length) {
+          sEl("[data-mr-init-load]")?.classList.add("hidden");
+          sEl("[data-mr-home]")?.classList.add("hidden");
+        }
+        return;
+      }
       ranked.forEach(it => {
         const prevEn = enrichedByUid.get(it.uid);
         if (prevEn) applyEnrichmentToItem(it, prevEn);
@@ -3356,6 +3917,10 @@
       sEl("[data-mr-init-load]")?.classList.add("hidden");
       sEl("[data-mr-controls]")?.classList.remove("hidden");
       state.currentResults = ranked;
+      if (peopleNow.length) {
+        linkPeopleAndComputeWork(peopleNow, ranked);
+        renderPeopleBar();
+      }
       const vis = getVisibleResults(ranked);
       if (!sEl("[data-mr-results]")?.children.length) renderResultsList(vis, Math.round(performance.now() - t0), !tasksSettled);
       else reorderDOMCards(vis);
@@ -3414,21 +3979,22 @@
       tasks.push(fetchWikipedia(searchTerm, signal).then(res => {
         if (res.suggestion) wikiSuggestion = res.suggestion;
         if (res.personDetected) personDetected = true;
+        if (Array.isArray(res.people) && res.people.length) collectedPeople.push(...res.people);
         collected.push(...res.items);
-        if (res.items.length) scheduleStreamFlush();
+        if (res.items.length || res.people?.length) scheduleStreamFlush();
       }));
       if (searchTerm.length >= 2) {
         tasks.push(fetchWorkerPersonAndOla(searchTerm, parsed, signal).then(res => {
           if (res.personFound) personDetected = true;
+          if (Array.isArray(res.people) && res.people.length) collectedPeople.push(...res.people);
           collected.push(...res.items);
-          if (res.items.length) scheduleStreamFlush();
+          if (res.items.length || res.people?.length) scheduleStreamFlush();
         }));
-      }
-      if (searchTerm.length >= 3) {
         tasks.push(fetchTVMazePersonShows(searchTerm, signal).then(res => {
           if (res.personDetected) personDetected = true;
+          if (Array.isArray(res.people) && res.people.length) collectedPeople.push(...res.people);
           collected.push(...res.items);
-          if (res.items.length) scheduleStreamFlush();
+          if (res.items.length || res.people?.length) scheduleStreamFlush();
         }));
       }
       if (omdbApiKey && searchTerm.length >= 3) tasks.push(fetchOMDb(searchTerm, parsed, signal).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
@@ -3449,8 +4015,12 @@
       rankedNow = scoreAndFilter(mergeItems(collected), parsed, wikiSuggestion, personDetected);
     }
 
+    const mergedPeople = mergePersonProfiles(collectedPeople, rankedNow, q, parsed, personDetected);
+    state.currentPeople = mergedPeople;
+    renderPeopleBar();
+
     sEl("[data-mr-init-load]")?.classList.add("hidden");
-    if (!rankedNow.length) {
+    if (!rankedNow.length && !mergedPeople.length) {
       sEl("[data-mr-progress]")?.classList.remove("active");
       sEl("[data-mr-controls]")?.classList.add("hidden");
       if (listEl) listEl.innerHTML = "";
@@ -3462,7 +4032,7 @@
     rankedNow.forEach(it => { it._infoReady = Boolean(it._infoReady || hasBasicCardInfo(it)); });
     state.currentResults = rankedNow;
     reorderDOMCards(getVisibleResults(rankedNow));
-    sEl("[data-mr-controls]")?.classList.remove("hidden");
+    sEl("[data-mr-controls]")?.classList.toggle("hidden", !rankedNow.length);
     const cnt = sEl("[data-mr-count]");
     if (cnt) cnt.textContent = `${getVisibleResults(rankedNow).length} results`;
     const spellSuggestions = buildSpellingSuggestions(parsed, rankedNow, wikiSuggestion);
@@ -3485,11 +4055,13 @@
     const finalRanked = scoreAndFilter(mergeItems(rankedNow), parsed, wikiSuggestion, personDetected);
     finalRanked.forEach(it => { it._infoReady = true; });
     state.currentResults = finalRanked;
+    linkPeopleAndComputeWork(state.currentPeople, finalRanked);
+    renderPeopleBar();
     reorderDOMCards(getVisibleResults(finalRanked));
     sEl("[data-mr-progress]")?.classList.remove("active");
     if (cnt) cnt.textContent = `${getVisibleResults(finalRanked).length} result${getVisibleResults(finalRanked).length > 1 ? "s" : ""}`;
     const lat = sEl("[data-mr-latency]"); if (lat) lat.textContent = `${((performance.now() - t0) / 1000).toFixed(1)}s`;
-    searchCache.set(cacheKey, { ranked: finalRanked, spellSuggestions });
+    searchCache.set(cacheKey, { ranked: finalRanked, people: state.currentPeople, spellSuggestions });
     if (searchCache.size > 30) searchCache.delete(searchCache.keys().next().value);
   }
 
@@ -3860,6 +4432,26 @@
     if (clearBtnEl) clearBtnEl.onclick = () => { clearTimeout(state.debounceTimer); inputEl.value = ""; clearBtnEl.classList.remove("visible"); resetSearchUI(); inputEl.focus(); };
 
     panelEl.onclick = (e) => {
+      if (e.target.closest("[data-mr-person-back]")) {
+        exitSelectedPersonProfile();
+        return;
+      }
+      const workPill = e.target.closest("[data-mr-person-work]");
+      if (workPill) {
+        e.stopPropagation();
+        const wUid = workPill.dataset.mrWorkUid || "";
+        const wTitle = workPill.dataset.mrPersonWork || "";
+        const match = (wUid && state.currentResults.find(x => x.uid === wUid))
+          || state.currentResults.find(x => normStr(x.title) === normStr(wTitle));
+        if (match) { openDetailSheet(match); return; }
+        if (wTitle) { inputEl.value = wTitle; clearBtnEl?.classList.add("visible"); runSearch(wTitle, true); }
+        return;
+      }
+      const pickPerson = e.target.closest("[data-mr-person-pick]");
+      if (pickPerson) {
+        selectPersonProfile(pickPerson.dataset.mrPersonPick);
+        return;
+      }
       const trend = e.target.closest("[data-mr-trend]");
       if (trend) {
         const f = [...trendingFeed.india, ...trendingFeed.world].find(x => x.uid === trend.dataset.mrTrend);
@@ -3934,8 +4526,20 @@
       }
     };
 
-    if (inputEl.value.trim().length >= 1 && !state.currentResults.length) runSearch(inputEl.value, false);
-    else if (state.currentResults.length) renderResultsList(getVisibleResults(state.currentResults), 0, false);
+    panelEl.onkeydown = (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const pickPerson = e.target.closest?.("[data-mr-person-pick]");
+      if (pickPerson && pickPerson.tagName !== "BUTTON") {
+        e.preventDefault();
+        selectPersonProfile(pickPerson.dataset.mrPersonPick);
+      }
+    };
+
+    if (inputEl.value.trim().length >= 1 && !state.currentResults.length && !state.currentPeople.length) runSearch(inputEl.value, false);
+    else if (state.currentResults.length || state.currentPeople.length) {
+      renderPeopleBar();
+      renderResultsList(getVisibleResults(state.currentResults), 0, false);
+    }
     else renderSearchHome();
     if (!trendingFeed.loaded) loadTrendingFeeds();
   }
@@ -3956,8 +4560,11 @@
     return ov;
   }
   function clearSearchState(clearDom = false) {
+    if (state.personController) state.personController.abort();
     state.lastQuery = "";
     state.currentResults = [];
+    state.currentPeople = [];
+    state.selectedPersonKey = null;
     state.resultsLimit = 25;
     state.activeSort = "best";
     state.activeFilter = "all";
@@ -4353,6 +4960,8 @@
     state.activeClearBtn = snap.activeClearBtn;
     state.lastQuery = snap.lastQuery;
     state.currentResults = snap.currentResults;
+    state.currentPeople = Array.isArray(snap.currentPeople) ? snap.currentPeople : [];
+    state.selectedPersonKey = snap.selectedPersonKey || null;
     state.resultsLimit = snap.resultsLimit;
     state.activeSort = snap.activeSort;
     state.activeFilter = snap.activeFilter;
@@ -4406,6 +5015,8 @@
           goBtnEl: prevGo,
           lastQuery: state.lastQuery,
           currentResults: state.currentResults,
+          currentPeople: state.currentPeople,
+          selectedPersonKey: state.selectedPersonKey,
           resultsLimit: state.resultsLimit,
           activeSort: state.activeSort,
           activeFilter: state.activeFilter
@@ -4422,6 +5033,8 @@
       state.mode = "detail-search";
       state.lastQuery = q;
       state.currentResults = [];
+      state.currentPeople = [];
+      state.selectedPersonKey = null;
       state.resultsLimit = 25;
       if (detInp) detInp.value = q;
       detClr?.classList.toggle("visible", Boolean(q));
@@ -5767,6 +6380,7 @@
     const det = document.getElementById("movie-detail-sheet");
     if (det && !det.classList.contains("hidden")) {
       if (det._isSearching?.()) {
+        if (exitSelectedPersonProfile()) return true;
         const detInp = det.querySelector("[data-mr-det-search]");
         const detClr = det.querySelector("[data-mr-det-clear]");
         if (detInp) detInp.value = "";
@@ -5781,6 +6395,7 @@
       closeDetailSheet();
       return true;
     }
+    if (exitSelectedPersonProfile()) return true;
     const ov = document.getElementById("movie-portal-overlay");
     if (ov && !ov.classList.contains("hidden")) {
       closePortalOverlay();

@@ -3289,3 +3289,330 @@ html.day-theme-active .mr-age-gate-box .mr-warn-ptr-down::after {
   font-size: 10.5px !important;
   width: 100%;
 }
+
+/* ---------- Artist / Cast / Crew Profile Bar & Focused View (Low-End First) ---------- */
+.mr-people-wrap {
+  margin: 0 0 10px;
+  contain: layout style;
+}
+.mr-people-wrap.hidden {
+  display: none !important;
+}
+.mr-people-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.mr-people-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--mr-text);
+  letter-spacing: 0.01em;
+}
+.mr-people-hint {
+  font-size: 10.5px;
+  color: var(--mr-muted);
+  font-weight: 600;
+}
+.mr-people-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.mr-people-strip::-webkit-scrollbar {
+  display: none;
+}
+.mr-person-mini {
+  flex: 0 0 218px;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px;
+  border-radius: 12px;
+  border: 1px solid var(--mr-border);
+  background: var(--mr-surface);
+  color: var(--mr-text);
+  text-align: left;
+  cursor: pointer;
+  contain: layout style paint;
+}
+.mr-person-mini:active {
+  transform: scale(0.98);
+  border-color: var(--mr-cyan);
+}
+.mr-person-mini-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.mr-person-mini-meta {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.mr-person-mini-name {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--mr-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mr-person-mini-role {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--mr-cyan);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+.mr-person-mini-sub {
+  font-size: 10px;
+  color: var(--mr-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+.mr-person-mini-kf {
+  font-size: 10.5px;
+  color: var(--mr-text-2);
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.mr-person-mini-foot {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--mr-muted);
+  border-top: 1px solid var(--mr-border);
+  padding-top: 5px;
+}
+.mr-person-mini-go {
+  color: var(--mr-cyan);
+  font-weight: 800;
+}
+.mr-person-hero {
+  border-radius: 13px;
+  border: 1px solid var(--mr-border-hi);
+  background: var(--mr-surface);
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  contain: layout style;
+}
+.mr-person-hero.is-clickable {
+  cursor: pointer;
+}
+.mr-person-hero.is-clickable:active {
+  transform: scale(0.99);
+}
+.mr-person-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.mr-person-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--mr-border-hi);
+  background: var(--mr-cyan-bg);
+  color: var(--mr-cyan);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.mr-person-scope-tag {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--mr-green);
+  background: var(--mr-green-bg);
+  border: 1px solid var(--mr-green-bd);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.mr-person-load-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--mr-cyan);
+}
+.mr-person-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+.mr-person-avatar {
+  position: relative;
+  flex: 0 0 auto;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--mr-surface-3);
+  border: 1px solid var(--mr-border);
+  display: grid;
+  place-items: center;
+}
+.mr-person-avatar.is-sm { width: 44px; height: 54px; border-radius: 8px; }
+.mr-person-avatar.is-md { width: 58px; height: 72px; }
+.mr-person-avatar.is-lg { width: 68px; height: 84px; }
+.mr-person-init {
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--mr-cyan);
+  letter-spacing: 0.04em;
+  user-select: none;
+}
+.mr-person-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mr-person-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.mr-person-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.mr-person-name {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--mr-text);
+  line-height: 1.2;
+}
+.mr-person-cta {
+  flex: 0 0 auto;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--mr-cyan);
+  white-space: nowrap;
+}
+.mr-person-subtag {
+  font-size: 11px;
+  color: var(--mr-muted);
+  font-weight: 600;
+}
+.mr-person-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 1px;
+}
+.mr-person-role-pill {
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--mr-border);
+  background: var(--mr-surface-2);
+  color: var(--mr-cyan);
+  font-size: 10px;
+  font-weight: 800;
+}
+.mr-person-life {
+  font-size: 11px;
+  color: var(--mr-text-2);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.mr-person-awards {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--mr-gold);
+}
+.mr-person-workbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.mr-person-work-chip {
+  padding: 2px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--mr-violet-bd);
+  background: var(--mr-violet-bg);
+  color: var(--mr-violet);
+  font-size: 10.5px;
+  font-weight: 800;
+}
+.mr-person-bio {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--mr-text-2);
+}
+.mr-person-bio.is-clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.mr-person-known-line {
+  font-size: 11px;
+  color: var(--mr-muted);
+  line-height: 1.35;
+}
+.mr-person-known-line strong {
+  color: var(--mr-text);
+}
+.mr-person-kf-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.mr-person-kf-lbl {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--mr-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.mr-person-kf-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.mr-person-kf-btn {
+  padding: 3px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--mr-border);
+  background: var(--mr-surface-2);
+  color: var(--mr-text);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.mr-person-kf-btn:active {
+  border-color: var(--mr-cyan);
+  color: var(--mr-cyan);
+}
