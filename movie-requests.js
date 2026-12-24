@@ -1524,6 +1524,31 @@
       return eps;
     } catch { return []; }
   }
+  async function fetchCinemetaGenreCatalog(type, genre, signal) {
+    if (!genre) return [];
+    const t = (type === "series" || type === "anime") ? "series" : "movie";
+    const key = `cm_gen_${t}_${normStr(genre)}`;
+    if (enrichCache.has(key)) return enrichCache.get(key);
+    try {
+      const data = await fetchJSON(`https://v3-cinemeta.strem.io/catalog/${t}/top/genre=${encodeURIComponent(genre)}.json`, signal, 3000);
+      const out = (Array.isArray(data?.metas) ? data.metas : []).slice(0, 20).map((m, idx) => {
+        const id = m.id && /^tt\d+/i.test(m.id) ? m.id : null;
+        const { year, endYear } = parseYearFromReleaseInfo(m.releaseInfo);
+        const poster = m.poster || (id ? `https://images.metahub.space/poster/medium/${id}/img` : null);
+        const rVal = m.imdbRating && !isNaN(Number(m.imdbRating)) ? Number(m.imdbRating) : null;
+        return {
+          uid: id ? `imdb_${id}` : `cmg_${t}_${normStr(m.name)}_${year || ""}`, title: m.name || "", year, endYear,
+          releaseInfo: m.releaseInfo || null, type: t, imdbId: id,
+          poster, posterPool: poster ? [poster] : [], rating: rVal, ratingSource: rVal ? "IMDb" : null,
+          genres: Array.isArray(m.genres) ? m.genres : [], plot: m.description || "",
+          cast: Array.isArray(m.cast) ? m.cast : [], directors: Array.isArray(m.director) ? m.director : [],
+          trendingRank: id ? (trendingRankMap.get(id) || null) : null, cinemetaPos: idx + 1, sources: ["Cinemeta"]
+        };
+      }).filter(x => x.title);
+      if (out.length) enrichCache.set(key, out);
+      return out;
+    } catch { return []; }
+  }
   async function fetchCinemetaSearch(query, type, signal) {
     try {
       const data = await fetchJSON(`https://v3-cinemeta.strem.io/catalog/${type}/top/search=${encodeURIComponent(query)}.json`, signal, 3200);
@@ -2863,7 +2888,13 @@
     const frag = document.createDocumentFragment(), temp = document.createElement("div");
     for (const it of vis) {
       const prev = map.get(it.uid);
-      if (prev) frag.appendChild(prev);
+      if (prev) {
+        if (it._infoReady && prev.querySelector(".mr-load-panel")) {
+          const b = prev.querySelector("[data-mr-body]");
+          if (b) b.innerHTML = buildCardBodyHTML(it);
+        }
+        frag.appendChild(prev);
+      }
       else { temp.innerHTML = buildCardHTML(it, !it._infoReady).trim(); if (temp.firstElementChild) frag.appendChild(temp.firstElementChild); }
     }
     listEl.innerHTML = "";
@@ -2974,60 +3005,109 @@
     sEl("[data-mr-progress]")?.classList.add("active");
 
     const collected = [];
-    let wikiSuggestion = null, postersShown = false, personDetected = false;
+    let wikiSuggestion = null, personDetected = false;
     const searchTerm = parsed.imdbId || parsed.baseTitle;
     if (!trendingFeed.loaded) loadTrendingFeeds().catch(() => {});
 
-    const showInitialPosters = () => {
-      if (searchId !== state.searchId || postersShown) return;
+    const startedEnrichUids = new Set();
+    const enrichedByUid = new Map();
+    const hasBasicCardInfo = (it) => Boolean(it && (it.rating || sanitizeAgeDisplay(it.age) || (it.cast && it.cast.length) || (it.genres && it.genres.length) || it.seasonsCount || it.plot));
+    let flushTimer = 0, tasksSettled = false;
+
+    const flushStream = (forceSync = false) => {
+      clearTimeout(flushTimer);
+      flushTimer = 0;
+      if (searchId !== state.searchId) return;
       const ranked = scoreAndFilter(mergeItems(collected), parsed, wikiSuggestion, personDetected);
       if (!ranked.length) return;
-      postersShown = true;
+      ranked.forEach(it => {
+        const prevEn = enrichedByUid.get(it.uid);
+        if (prevEn) applyEnrichmentToItem(it, prevEn);
+        if (!it._infoReady && (prevEn?._infoReady || hasBasicCardInfo(it))) it._infoReady = true;
+      });
       sEl("[data-mr-init-load]")?.classList.add("hidden");
+      sEl("[data-mr-controls]")?.classList.remove("hidden");
       state.currentResults = ranked;
-      renderResultsList(getVisibleResults(ranked), Math.round(performance.now() - t0), true);
+      const vis = getVisibleResults(ranked);
+      if (!sEl("[data-mr-results]")?.children.length) renderResultsList(vis, Math.round(performance.now() - t0), !tasksSettled);
+      else reorderDOMCards(vis);
+
+      const cnt = sEl("[data-mr-count]");
+      if (cnt) cnt.textContent = tasksSettled ? `${vis.length} result${vis.length > 1 ? "s" : ""}` : `${vis.length} result${vis.length > 1 ? "s" : ""} (loading more...)`;
+      const lat = sEl("[data-mr-latency]");
+      if (lat) lat.textContent = `${((performance.now() - t0) / 1000).toFixed(1)}s`;
+
+      // Enrich top visible cards immediately as they appear (reveal each card individually when its info loads!)
+      for (const item of ranked.slice(0, 8)) {
+        if (startedEnrichUids.has(item.uid) || enrichSig.aborted) continue;
+        startedEnrichUids.add(item.uid);
+        enrichCardFast(item, enrichSig).then(() => {
+          if (searchId !== state.searchId || enrichSig.aborted) return;
+          item._infoReady = true;
+          enrichedByUid.set(item.uid, item);
+          const curMatch = state.currentResults.find(x => x.uid === item.uid);
+          if (curMatch && curMatch !== item) {
+            applyEnrichmentToItem(curMatch, item);
+            curMatch._infoReady = true;
+          }
+          revealCardBodyInPlace(curMatch || item);
+        }).catch(() => {});
+      }
+      if (forceSync) {
+        ranked.forEach(it => { if (!it._infoReady) { it._infoReady = true; revealCardBodyInPlace(it); } });
+      }
+    };
+
+    const scheduleStreamFlush = () => {
+      if (searchId !== state.searchId) return;
+      if (!sEl("[data-mr-results]")?.children.length) {
+        flushStream(false);
+        return;
+      }
+      if (!flushTimer) flushTimer = setTimeout(() => flushStream(false), 120);
     };
 
     const tasks = [];
     if (parsed.imdbId) {
-      tasks.push(fetchCinemetaMeta(parsed.imdbId, "movie", signal).then(m => { if (m) { collected.push({ uid: `imdb_${parsed.imdbId}`, imdbId: parsed.imdbId, ...m, sources: ["Cinemeta"] }); showInitialPosters(); } }));
-      tasks.push(fetchIMDb(parsed.imdbId, signal, true).then(r => { collected.push(...r); if (r.length) showInitialPosters(); }));
-      tasks.push(fetchTVMaze(parsed.imdbId, parsed, signal).then(r => { collected.push(...r); if (r.length) showInitialPosters(); }));
-      if (omdbApiKey) tasks.push(fetchOMDb(parsed.imdbId, parsed, signal).then(r => collected.push(...r)));
+      tasks.push(fetchCinemetaMeta(parsed.imdbId, "movie", signal).then(m => { if (m) { collected.push({ uid: `imdb_${parsed.imdbId}`, imdbId: parsed.imdbId, ...m, sources: ["Cinemeta"] }); scheduleStreamFlush(); } }));
+      tasks.push(fetchIMDb(parsed.imdbId, signal, true).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
+      tasks.push(fetchTVMaze(parsed.imdbId, parsed, signal).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
+      if (omdbApiKey) tasks.push(fetchOMDb(parsed.imdbId, parsed, signal).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
     } else {
-      tasks.push(fetchCinemetaSearch(searchTerm, "movie", signal).then(r => { collected.push(...r); if (r.length) showInitialPosters(); }));
-      tasks.push(fetchCinemetaSearch(searchTerm, "series", signal).then(r => { collected.push(...r); if (r.length) showInitialPosters(); }));
-      tasks.push(fetchIMDb(searchTerm, signal, true).then(r => { collected.push(...r); if (r.length) showInitialPosters(); }));
-      tasks.push(fetchTVMaze(searchTerm, parsed, signal).then(r => { collected.push(...r); if (r.length) showInitialPosters(); }));
-      tasks.push(fetchItunes(searchTerm, "IN", "movie", signal, 35).then(r => collected.push(...r)));
-      tasks.push(fetchItunes(searchTerm, "US", "movie", signal, 35).then(r => collected.push(...r)));
-      tasks.push(fetchItunes(searchTerm, "US", "tvSeason", signal, 35).then(r => collected.push(...r)));
-      tasks.push(fetchAniList(searchTerm, signal).then(r => collected.push(...r)));
-      tasks.push(fetchJikan(searchTerm, signal).then(r => collected.push(...r)));
+      tasks.push(fetchCinemetaSearch(searchTerm, "movie", signal).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
+      tasks.push(fetchCinemetaSearch(searchTerm, "series", signal).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
+      tasks.push(fetchIMDb(searchTerm, signal, true).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
+      tasks.push(fetchTVMaze(searchTerm, parsed, signal).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
+      tasks.push(fetchItunes(searchTerm, "IN", "movie", signal, 35).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
+      tasks.push(fetchItunes(searchTerm, "US", "movie", signal, 35).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
+      tasks.push(fetchItunes(searchTerm, "US", "tvSeason", signal, 35).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
+      tasks.push(fetchAniList(searchTerm, signal).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
+      tasks.push(fetchJikan(searchTerm, signal).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
       tasks.push(fetchWikipedia(searchTerm, signal).then(res => {
         if (res.suggestion) wikiSuggestion = res.suggestion;
         if (res.personDetected) personDetected = true;
         collected.push(...res.items);
-        if (res.items.length) showInitialPosters();
+        if (res.items.length) scheduleStreamFlush();
       }));
       if (searchTerm.length >= 2) {
         tasks.push(fetchWorkerPersonAndOla(searchTerm, parsed, signal).then(res => {
           if (res.personFound) personDetected = true;
           collected.push(...res.items);
-          if (res.items.length) showInitialPosters();
+          if (res.items.length) scheduleStreamFlush();
         }));
       }
       if (searchTerm.length >= 3) {
         tasks.push(fetchTVMazePersonShows(searchTerm, signal).then(res => {
           if (res.personDetected) personDetected = true;
           collected.push(...res.items);
-          if (res.items.length) showInitialPosters();
+          if (res.items.length) scheduleStreamFlush();
         }));
       }
-      if (omdbApiKey && searchTerm.length >= 3) tasks.push(fetchOMDb(searchTerm, parsed, signal).then(r => collected.push(...r)));
+      if (omdbApiKey && searchTerm.length >= 3) tasks.push(fetchOMDb(searchTerm, parsed, signal).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
     }
 
     await withCap(Promise.allSettled(tasks), 4100);
+    clearTimeout(flushTimer); flushTimer = 0;
     if (searchId !== state.searchId) return;
 
     let rankedNow = scoreAndFilter(mergeItems(collected), parsed, wikiSuggestion, personDetected);
@@ -3051,30 +3131,30 @@
       return;
     }
 
-    rankedNow.forEach(it => { it._infoReady = false; });
+    rankedNow.forEach(it => { it._infoReady = Boolean(it._infoReady || hasBasicCardInfo(it)); });
     state.currentResults = rankedNow;
     reorderDOMCards(getVisibleResults(rankedNow));
     sEl("[data-mr-controls]")?.classList.remove("hidden");
-    const cnt = sEl("[data-mr-count]"); if (cnt) cnt.textContent = `Loading ${getVisibleResults(rankedNow).length} results...`;
+    const cnt = sEl("[data-mr-count]");
+    if (cnt) cnt.textContent = `${getVisibleResults(rankedNow).length} results`;
     const spellSuggestions = buildSpellingSuggestions(parsed, rankedNow, wikiSuggestion);
     renderSpellBox(spellSuggestions);
 
-    const top = rankedNow.slice(0, 8);
+    const remainingTop = rankedNow.slice(0, 8).filter(it => !startedEnrichUids.has(it.uid));
     rankedNow.slice(8).forEach(it => { it._infoReady = true; revealCardBodyInPlace(it); });
-    await Promise.allSettled(top.map(async item => {
-      await enrichCardFast(item, enrichSig);
-      if (searchId !== state.searchId) return;
-      revealCardBodyInPlace(item);
-    }));
-    if (searchId !== state.searchId) return;
-    if (enrichSig.aborted) {
-      rankedNow.forEach(it => { if (!it._infoReady) { it._infoReady = true; revealCardBodyInPlace(it); } });
-      sEl("[data-mr-progress]")?.classList.remove("active");
-      if (cnt) cnt.textContent = `${getVisibleResults(rankedNow).length} results`;
-      return;
+    if (remainingTop.length) {
+      await withCap(Promise.allSettled(remainingTop.map(async item => {
+        startedEnrichUids.add(item.uid);
+        await enrichCardFast(item, enrichSig);
+        if (searchId !== state.searchId) return;
+        item._infoReady = true;
+        revealCardBodyInPlace(item);
+      })), 2600);
     }
+    if (searchId !== state.searchId) return;
 
-    const finalRanked = scoreAndFilter(rankedNow, parsed, wikiSuggestion, personDetected);
+    tasksSettled = true;
+    const finalRanked = scoreAndFilter(mergeItems(rankedNow), parsed, wikiSuggestion, personDetected);
     finalRanked.forEach(it => { it._infoReady = true; });
     state.currentResults = finalRanked;
     reorderDOMCards(getVisibleResults(finalRanked));
@@ -3812,6 +3892,25 @@
   }
 
   // ---------- Detail Sheet ----------
+  let detailReturnSnapshot = null;
+  function restoreDetailReturnState() {
+    if (!detailReturnSnapshot) return;
+    const snap = detailReturnSnapshot;
+    detailReturnSnapshot = null;
+    state.mode = snap.mode;
+    state.searchMount = snap.searchMount;
+    state.activeInput = snap.activeInput;
+    state.activeClearBtn = snap.activeClearBtn;
+    state.lastQuery = snap.lastQuery;
+    state.currentResults = snap.currentResults;
+    state.resultsLimit = snap.resultsLimit;
+    state.activeSort = snap.activeSort;
+    state.activeFilter = snap.activeFilter;
+    if (state.searchMount && state.activeInput && snap.goBtnEl) {
+      attachSearchEvents(state.searchMount, state.activeInput, state.activeClearBtn, snap.goBtnEl);
+    }
+    refreshSearchToggleButtons();
+  }
   function ensureDetailSheet() {
     let sh = document.getElementById("movie-detail-sheet");
     if (sh) return sh;
@@ -3821,155 +3920,82 @@
     sh.setAttribute("role", "dialog");
     sh.setAttribute("aria-modal", "true");
     sh.setAttribute("data-ui-overlay", "true");
-    sh.innerHTML = `<div class="mr-detail-head-wrap"><div class="mr-overlay-pill is-movie-search-open"><div class="mr-pill-search-wrap">${ICON_SEARCH}<input type="search" class="mr-pill-input" data-mr-det-search placeholder="Search movie, series, anime..." autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" /><button type="button" class="mr-pill-clear" data-mr-det-clear aria-label="Clear">×</button><button type="button" class="mr-pill-go" data-mr-det-go>Go</button></div><button type="button" class="mr-circle-btn is-amber" data-mr-det-reqs aria-label="Request List" title="Request List">${ICON_LIST}<span class="mr-det-req-badge" data-movie-req-count hidden>0</span></button><button type="button" class="mr-circle-btn is-close" data-mr-det-close aria-label="Close details">×</button></div></div><div class="mr-det-suggest-wrap hidden" data-mr-det-suggest-wrap><div class="mr-det-suggest-box" data-mr-det-suggest-list></div></div><div class="mr-detail-scroll" data-mr-det-body></div>`;
+    sh.innerHTML = `<div class="mr-detail-head-wrap"><div class="mr-overlay-pill is-movie-search-open"><div class="mr-pill-search-wrap">${ICON_SEARCH}<input type="search" class="mr-pill-input" data-mr-det-search placeholder="Search movie, series, anime..." autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" /><button type="button" class="mr-pill-clear" data-mr-det-clear aria-label="Clear">×</button><button type="button" class="mr-pill-go" data-mr-det-go>Go</button></div><button type="button" class="mr-circle-btn is-amber" data-mr-det-reqs aria-label="Request List" title="Request List">${ICON_LIST}<span class="mr-det-req-badge" data-movie-req-count hidden>0</span></button><button type="button" class="mr-circle-btn is-close" data-mr-det-close aria-label="Close details">×</button></div></div><div class="mr-det-search-stage hidden" data-mr-det-search-stage><div class="mr-det-back-row"><button type="button" class="mr-back-show-pill" data-mr-back-show>← Back to Show</button></div><div class="mr-det-search-inner" data-mr-det-search-mount></div></div><div class="mr-detail-scroll" data-mr-det-body></div>`;
     sh.querySelector("[data-mr-det-close]").onclick = closeDetailSheet;
     sh.querySelector("[data-mr-det-reqs]").onclick = () => { closeDetailSheet(); openRequestsView(); };
     const detInp = sh.querySelector("[data-mr-det-search]");
     const detClr = sh.querySelector("[data-mr-det-clear]");
     const detGo = sh.querySelector("[data-mr-det-go]");
-    const sugWrap = sh.querySelector("[data-mr-det-suggest-wrap]");
-    const sugList = sh.querySelector("[data-mr-det-suggest-list]");
-    let detSugTimer = 0, detSugCtrl = null, detSugId = 0, detSugItems = [], detSugLimit = 20;
+    const searchStage = sh.querySelector("[data-mr-det-search-stage]");
+    const searchMount = sh.querySelector("[data-mr-det-search-mount]");
+    const backShowBtn = sh.querySelector("[data-mr-back-show]");
+    const detBody = sh.querySelector("[data-mr-det-body]");
 
-    const hideDetailSuggestions = () => {
-      clearTimeout(detSugTimer);
-      if (detSugCtrl) { detSugCtrl.abort(); detSugCtrl = null; }
-      sugWrap?.classList.add("hidden");
-      if (sugList) sugList.innerHTML = "";
-    };
-    const renderDetailSuggestions = (items, loadingMore = false) => {
-      detSugItems = items;
-      if (!sugWrap || !sugList) return;
-      if (!detInp.value.trim()) { hideDetailSuggestions(); return; }
-      if (!items.length) {
-        sugList.innerHTML = loadingMore
-          ? `<div class="mr-det-sug-status"><span class="mr-spin" style="width:12px;height:12px;flex-basis:12px;"></span><span>Searching shows...</span></div>`
-          : `<div class="mr-det-sug-status"><span>Koi match nahi mila — Go dabayein full search ke liye</span></div>`;
-        sugWrap.classList.remove("hidden");
-        return;
+    const hideDetailSearch = (restorePrev = true) => {
+      if (state.mode === "detail-search") {
+        if (state.activeController) state.activeController.abort();
+        if (state.enrichController) state.enrichController.abort();
+        clearTimeout(state.debounceTimer);
       }
-      const visSug = items.slice(0, detSugLimit);
-      const rows = visSug.map(it => {
-        const bm = resolveActionBtnMeta(it.uid, it);
-        const yr = formatYearDisplay(it);
-        const creditTag = it.matchedCreditPerson ? ` · ${it.matchedCreditRole || "Cast"}` : "";
-        return `<div class="mr-det-sug-row" data-mr-sug-uid="${esc(it.uid)}">
-          <div class="mr-det-sug-poster">${renderPosterInner([...(it.posterPool || []), it.poster].filter(Boolean), it.title, yr || it.type, 160, it.imdbId, it)}${it.rating ? `<span class="mr-poster-rating sug">★ ${Number(it.rating).toFixed(1)}</span>` : ""}</div>
-          <div class="mr-det-sug-info">
-            <div class="mr-det-sug-title">${esc(it.title)}</div>
-            <div class="mr-det-sug-meta">${esc([yr, it.type].filter(Boolean).join(" · ") + creditTag)}</div>
-          </div>
-          <button type="button" class="mr-req-btn ${bm.cls}" data-mr-sug-req="${esc(it.uid)}" aria-label="${esc(bm.label)}">${bm.icon}</button>
-        </div>`;
-      }).join("");
-      const moreBtn = items.length > visSug.length ? `<button type="button" class="mr-link-btn" data-mr-sug-more>Show more (${items.length - visSug.length})</button>` : "";
-      const foot = `<div class="mr-det-sug-foot">${loadingMore ? `<span class="mr-spin" style="width:10px;height:10px;flex-basis:10px;"></span>` : ""}<span>${loadingMore ? "Updating..." : `${items.length} matches`}</span><span style="display:inline-flex;gap:8px;align-items:center;">${moreBtn}<button type="button" class="mr-link-btn" data-mr-sug-all>See all results →</button></span></div>`;
-      sugList.innerHTML = rows + foot;
-      sugWrap.classList.remove("hidden");
-    };
-    const runDetailSuggestions = async (rawQ) => {
-      const q = String(rawQ || "").trim();
-      if (!q) { hideDetailSuggestions(); return; }
-      detSugLimit = 20;
-      const parsed = parseSmartQuery(q);
-      const idNow = ++detSugId;
-      if (detSugCtrl) detSugCtrl.abort();
-      detSugCtrl = new AbortController();
-      const sig = detSugCtrl.signal;
-
-      // 0ms instant local suggestions from caches + trending
-      const localPool = [...trendingFeed.india, ...trendingFeed.world];
-      for (const c of searchCache.values()) if (Array.isArray(c?.ranked)) localPool.push(...c.ranked);
-      const cacheHit = searchCache.get(q.toLowerCase());
-      if (cacheHit?.ranked?.length) { renderDetailSuggestions(cacheHit.ranked, false); return; }
-      const instant = scoreAndFilter(mergeItems(localPool), parsed, null, false);
-      renderDetailSuggestions(instant, true);
-
-      const searchTerm = parsed.imdbId || parsed.baseTitle;
-      if (!searchTerm) return;
-      const bag = [...localPool];
-      let sugPersonDetected = false;
-      const pushAndPaint = (arr, isPerson = false) => {
-        if (isPerson) sugPersonDetected = true;
-        if (sig.aborted || idNow !== detSugId || !arr?.length) return;
-        bag.push(...arr);
-        const ranked = scoreAndFilter(mergeItems(bag), parsed, null, sugPersonDetected);
-        if (ranked.length) renderDetailSuggestions(ranked, true);
-      };
-      const sugTasks = [
-        fetchCinemetaSearch(searchTerm, "movie", sig).then(r => pushAndPaint(r)),
-        fetchCinemetaSearch(searchTerm, "series", sig).then(r => pushAndPaint(r)),
-        fetchIMDb(searchTerm, sig, true).then(r => pushAndPaint(r)),
-        fetchTVMaze(searchTerm, parsed, sig).then(r => pushAndPaint(r)),
-        fetchAniList(searchTerm, sig).then(r => pushAndPaint(r)),
-        fetchWikipedia(searchTerm, sig).then(r => pushAndPaint(r.items, r.personDetected))
-      ];
-      if (!parsed.imdbId && searchTerm.length >= 2) {
-        sugTasks.push(fetchWorkerPersonAndOla(searchTerm, parsed, sig).then(r => pushAndPaint(r.items, r.personFound)));
-      }
-      if (!parsed.imdbId && searchTerm.length >= 3) {
-        sugTasks.push(fetchTVMazePersonShows(searchTerm, sig).then(r => pushAndPaint(r.items, r.personDetected)));
-      }
-      await withCap(Promise.allSettled(sugTasks), 3200);
-      if (sig.aborted || idNow !== detSugId) return;
-      renderDetailSuggestions(scoreAndFilter(mergeItems(bag), parsed, null, sugPersonDetected), false);
+      searchStage?.classList.add("hidden");
+      detBody?.classList.remove("hidden");
+      if (searchMount) searchMount.innerHTML = "";
+      if (restorePrev) restoreDetailReturnState();
     };
 
-    const jumpFromDetailSearch = () => {
-      const q = (detInp?.value || "").trim();
-      hideDetailSuggestions();
-      closeDetailSheet();
+    const openDetailSearch = (prefillQ = "") => {
+      if (!detailReturnSnapshot && state.mode !== "detail-search") {
+        const prevGo = (state.searchMount?.closest("#movie-portal-overlay")?.querySelector(".mr-pill-go"))
+          || document.getElementById("subject-overview-popup")?.querySelector(".mr-pill-go")
+          || null;
+        detailReturnSnapshot = {
+          mode: state.mode,
+          searchMount: state.searchMount,
+          activeInput: state.activeInput,
+          activeClearBtn: state.activeClearBtn,
+          goBtnEl: prevGo,
+          lastQuery: state.lastQuery,
+          currentResults: state.currentResults,
+          resultsLimit: state.resultsLimit,
+          activeSort: state.activeSort,
+          activeFilter: state.activeFilter
+        };
+      }
+      const q = String(prefillQ || "").trim();
+      detBody?.classList.add("hidden");
+      searchStage?.classList.remove("hidden");
+      if (backShowBtn) {
+        const sTitle = state.activeDetailItem?.title || "Show";
+        backShowBtn.textContent = `← Back to ${sTitle.length > 26 ? sTitle.slice(0, 24) + "..." : sTitle}`;
+      }
+      searchMount.innerHTML = buildSearchPanelMarkup();
+      state.mode = "detail-search";
       state.lastQuery = q;
-      if (isSubjectPopupActive()) openSubjectSearch();
-      else openHomeSearch();
-      if (q && state.activeInput) {
-        state.activeInput.value = q;
-        state.activeClearBtn?.classList.add("visible");
-        runSearch(q, true);
-      }
+      state.currentResults = [];
+      state.resultsLimit = 25;
+      if (detInp) detInp.value = q;
+      detClr?.classList.toggle("visible", Boolean(q));
+      attachSearchEvents(searchMount, detInp, detClr, detGo);
+      if (q) runSearch(q, true);
     };
-    detInp.oninput = () => {
-      const v = detInp.value;
-      detClr.classList.toggle("visible", v.length > 0);
-      clearTimeout(detSugTimer);
-      if (!v.trim()) { hideDetailSuggestions(); return; }
-      detSugTimer = setTimeout(() => runDetailSuggestions(v), 200);
+
+    if (backShowBtn) backShowBtn.onclick = () => {
+      if (detInp) { detInp.value = ""; detClr?.classList.remove("visible"); }
+      hideDetailSearch(true);
     };
-    detInp.onfocus = () => { if (detInp.value.trim() && detSugItems.length) sugWrap?.classList.remove("hidden"); };
-    detInp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); detInp.blur(); jumpFromDetailSearch(); } };
-    detGo.onclick = () => { detInp.blur(); jumpFromDetailSearch(); };
-    detClr.onclick = () => { detInp.value = ""; detClr.classList.remove("visible"); hideDetailSuggestions(); detInp.focus(); };
-    sugWrap.onclick = async (e) => {
-      if (e.target === sugWrap) { hideDetailSuggestions(); return; }
-      if (e.target.closest("[data-mr-sug-more]")) {
-        detSugLimit += 20;
-        renderDetailSuggestions(detSugItems, false);
-        return;
-      }
-      if (e.target.closest("[data-mr-sug-all]")) { jumpFromDetailSearch(); return; }
-      const rq = e.target.closest("[data-mr-sug-req]");
-      if (rq) {
-        e.stopPropagation();
-        const uid = rq.dataset.mrSugReq;
-        const found = detSugItems.find(x => x.uid === uid);
-        const ex = getUserReqForUid(uid);
-        if (ex) await deleteMovieRequest(ex);
-        else if (found) await submitMovieRequest(found, "");
-        renderDetailSuggestions(detSugItems, false);
-        return;
-      }
-      const row = e.target.closest("[data-mr-sug-uid]");
-      if (row) {
-        const picked = detSugItems.find(x => x.uid === row.dataset.mrSugUid);
-        if (picked) {
-          detInp.value = "";
-          detClr.classList.remove("visible");
-          hideDetailSuggestions();
-          openDetailSheet(picked);
-        }
-      }
-    };
-    sh._hideSuggestions = hideDetailSuggestions;
+    detInp.addEventListener("focus", () => {
+      if (searchStage.classList.contains("hidden")) openDetailSearch(detInp.value);
+    });
+    detInp.addEventListener("input", () => {
+      if (searchStage.classList.contains("hidden") && detInp.value.trim()) openDetailSearch(detInp.value);
+    });
+    detGo.addEventListener("click", () => {
+      if (searchStage.classList.contains("hidden")) openDetailSearch(detInp.value);
+    });
+
+    sh._openDetailSearch = openDetailSearch;
+    sh._hideSuggestions = hideDetailSearch;
+    sh._isSearching = () => Boolean(searchStage && !searchStage.classList.contains("hidden"));
     document.body.appendChild(sh);
     window.syncMovieReqBadges?.();
     return sh;
@@ -4520,6 +4546,100 @@
     }, 650);
   }
 
+  async function loadRelatedShowsForItem(item, body, signal) {
+    if (!item || !body) return;
+    const sec = body.querySelector("[data-mr-related-section]");
+    const strip = body.querySelector("[data-mr-related-strip]");
+    const metaEl = body.querySelector("[data-mr-related-meta]");
+    if (!sec || !strip) return;
+
+    const targetUid = item.uid;
+    const targetTitleN = normStr(item.title);
+    const targetWords = new Set(targetTitleN.split(" ").filter(w => w.length >= 3));
+    const targetGenres = new Set((item.genres || []).map(g => normStr(g)).filter(Boolean));
+    const targetDirs = new Set((item.directors || []).map(d => normStr(d)).filter(Boolean));
+    const targetCast = new Set((item.cast || []).slice(0, 6).map(c => normStr(c)).filter(Boolean));
+    const targetSeries = item.type === "series" || item.type === "anime";
+
+    const paintRelated = (list) => {
+      if (signal?.aborted || !body.isConnected || state.activeDetailItem?.uid !== targetUid) return;
+      if (!list.length) return;
+      item._relatedShows = list;
+      sec.classList.remove("hidden");
+      if (metaEl) metaEl.textContent = `${list.length} similar`;
+      strip.innerHTML = list.map(it => `
+        <div class="mr-trend-card" data-mr-rel-uid="${esc(it.uid)}">
+          <div class="mr-trend-poster">
+            ${renderPosterInner(it.posterPool || it.poster, it.title, it.year || "", 200, it.imdbId, it)}
+            ${it.rating ? `<span class="mr-poster-rating">★ ${Number(it.rating).toFixed(1)}</span>` : ""}
+          </div>
+          <div class="mr-trend-title">${esc(it.title)}</div>
+          <div class="mr-trend-sub">${esc([it.year, (it.type === "series" || it.type === "anime") ? "Series" : "Movie"].filter(Boolean).join(" · "))}</div>
+        </div>`).join("");
+      strip.onclick = (e) => {
+        const card = e.target.closest("[data-mr-rel-uid]");
+        if (!card) return;
+        const picked = list.find(x => x.uid === card.dataset.mrRelUid);
+        if (picked) openDetailSheet(picked);
+      };
+    };
+
+    if (Array.isArray(item._relatedShows) && item._relatedShows.length) {
+      paintRelated(item._relatedShows);
+      return;
+    }
+
+    const rankCandidates = (raw) => {
+      const pool = mergeItems(raw).filter(c => {
+        if (!c || !c.title || c.uid === targetUid) return false;
+        if (item.imdbId && c.imdbId && c.imdbId === item.imdbId) return false;
+        if (normStr(c.title) === targetTitleN && (!item.year || !c.year || Math.abs(item.year - c.year) <= 1)) return false;
+        return c.type !== "episode";
+      });
+      return pool.map(c => {
+        let s = 0;
+        const cw = normStr(c.title).split(" ").filter(w => w.length >= 3);
+        let sharedWords = 0;
+        for (const w of cw) if (targetWords.has(w)) sharedWords++;
+        if (sharedWords > 0) s += sharedWords * 55;
+        for (const g of (c.genres || [])) if (targetGenres.has(normStr(g))) s += 26;
+        for (const d of (c.directors || [])) if (targetDirs.has(normStr(d))) s += 45;
+        for (const a of (c.cast || []).slice(0, 6)) if (targetCast.has(normStr(a))) s += 32;
+        if ((c.type === "series" || c.type === "anime") === targetSeries) s += 16;
+        if (c.rating) s += c.rating * 3;
+        if (c.trendingRank) s += 20;
+        return { ...c, _relScore: s };
+      }).filter(c => c._relScore >= 20).sort((a, b) => b._relScore - a._relScore).slice(0, 14);
+    };
+
+    const localRaw = [...state.currentResults, ...trendingFeed.india, ...trendingFeed.world];
+    for (const ch of searchCache.values()) if (Array.isArray(ch?.ranked)) localRaw.push(...ch.ranked);
+    const localTop = rankCandidates(localRaw);
+    if (localTop.length >= 4) paintRelated(localTop);
+
+    if (!navigator.onLine || signal?.aborted) return;
+    const fetchedRaw = [...localRaw];
+    const relTasks = [];
+    const baseKw = String(item.title || "").split(/[:\-–—]/)[0].trim();
+    const cmType = targetSeries ? "series" : "movie";
+    if (baseKw.length >= 3) {
+      relTasks.push(fetchCinemetaSearch(baseKw, cmType, signal).then(r => { if (r?.length) fetchedRaw.push(...r); }));
+    }
+    const primaryGenre = (item.genres || [])[0] || "";
+    if (primaryGenre) {
+      relTasks.push(fetchCinemetaGenreCatalog(item.type, primaryGenre, signal).then(r => { if (r?.length) fetchedRaw.push(...r); }));
+    }
+    if (item.directors?.[0] && relTasks.length < 3) {
+      relTasks.push(fetchWorkerPersonAndOla(item.directors[0], { baseTitle: item.directors[0] }, signal).then(r => { if (r?.items?.length) fetchedRaw.push(...r.items); }));
+    }
+    if (relTasks.length) {
+      await withCap(Promise.allSettled(relTasks), 3200);
+      if (signal?.aborted || state.activeDetailItem?.uid !== targetUid) return;
+      const finalRel = rankCandidates(fetchedRaw);
+      if (finalRel.length) paintRelated(finalRel);
+    }
+  }
+
   function closeDetailSheet() {
     clearAgeCountdownTimer();
     clearAgeRetryTimer();
@@ -4529,7 +4649,8 @@
     state.activeDetailItem = null;
     state.activeDetailState.trailerOpen = false;
     const sh = document.getElementById("movie-detail-sheet");
-    sh?._hideSuggestions?.();
+    sh?._hideSuggestions?.(true);
+    restoreDetailReturnState();
     clearShowThemeColor(sh);
     const trSlot = sh?.querySelector("[data-mr-trailer-slot]");
     if (trSlot) trSlot.innerHTML = "";
@@ -4549,7 +4670,7 @@
     const sh = ensureDetailSheet();
     const detInp = sh.querySelector("[data-mr-det-search]");
     const detClr = sh.querySelector("[data-mr-det-clear]");
-    sh._hideSuggestions?.();
+    sh._hideSuggestions?.(false);
     if (detInp) {
       detInp.value = "";
       detClr?.classList.remove("visible");
@@ -4600,6 +4721,7 @@
     state.activeDetailItem._ageRetrying = needBgAgeRetry;
     renderDetailContent(state.activeDetailItem);
     if (needBgAgeRetry) scheduleBackgroundAgeRetry(state.activeDetailItem, body, signal);
+    loadRelatedShowsForItem(state.activeDetailItem, body, signal);
   }
 
   function buildSeasonMap(item) {
@@ -4723,14 +4845,14 @@
 
     const castList = item.castDetailed?.length ? item.castDetailed : (item.cast || []).map(name => ({ name, role: "", photo: null }));
     const crewRows = [];
-    if (item.directors?.length) crewRows.push(["Director", item.directors.slice(0, 3).join(", ")]);
-    if (item.writers?.length) crewRows.push(["Writer", item.writers.slice(0, 3).join(", ")]);
-    if (item.network) crewRows.push(["Platform", item.network]);
-    if (st) crewRows.push(["Status", st.label]);
-    if (item.countries?.length) crewRows.push(["Country", item.countries.slice(0, 3).join(", ")]);
-    if (item.languages?.length) crewRows.push(["Language", item.languages.slice(0, 3).join(", ")]);
+    if (item.directors?.length) crewRows.push({ label: "Director", people: item.directors.slice(0, 3) });
+    if (item.writers?.length) crewRows.push({ label: "Writer", people: item.writers.slice(0, 3) });
+    if (item.network) crewRows.push({ label: "Platform", text: item.network });
+    if (st) crewRows.push({ label: "Status", text: st.label });
+    if (item.countries?.length) crewRows.push({ label: "Country", text: item.countries.slice(0, 3).join(", ") });
+    if (item.languages?.length) crewRows.push({ label: "Language", text: item.languages.slice(0, 3).join(", ") });
 
-    const castHtml = (castList.length || crewRows.length) ? `<div class="mr-ed-section"><div class="mr-ed-head"><span class="mr-ed-title">Cast &amp; Crew</span>${castList.length ? `<span class="mr-ed-meta">${castList.length} artists</span>` : ""}</div>${castList.length ? `<div class="mr-cast-strip">${castList.map(c => `<div class="mr-cast-card"><div class="mr-cast-photo" style="background:${fallbackTone(c.name)}">${renderCastPhoto(c.photo, c.name)}</div><div class="mr-cast-meta"><div class="mr-cast-name">${esc(c.name)}</div>${c.role ? `<div class="mr-cast-role">${esc(c.role)}</div>` : ""}</div></div>`).join("")}</div>` : ""}${crewRows.length ? `<div class="mr-crew-chips">${crewRows.map(([k, v]) => `<div class="mr-crew-chip"><b>${esc(k)}</b><span>${esc(v)}</span></div>`).join("")}</div>` : ""}</div>` : "";
+    const castHtml = (castList.length || crewRows.length) ? `<div class="mr-ed-section"><div class="mr-ed-head"><span class="mr-ed-title">Cast &amp; Crew</span>${castList.length ? `<span class="mr-ed-meta">${castList.length} artists</span>` : ""}</div>${castList.length ? `<div class="mr-cast-strip">${castList.map(c => `<div class="mr-cast-card" role="button" tabindex="0" data-mr-person="${esc(c.name)}"><div class="mr-cast-photo" style="background:${fallbackTone(c.name)}">${renderCastPhoto(c.photo, c.name)}</div><div class="mr-cast-meta"><div class="mr-cast-name">${esc(c.name)}</div>${c.role ? `<div class="mr-cast-role">${esc(c.role)}</div>` : ""}</div></div>`).join("")}</div>` : ""}${crewRows.length ? `<div class="mr-crew-chips">${crewRows.map(row => `<div class="mr-crew-chip"><b>${esc(row.label)}</b><span>${row.people ? row.people.map(p => `<button type="button" class="mr-crew-person-pill" data-mr-person="${esc(p)}">${esc(p)}</button>`).join(", ") : esc(row.text)}</span></div>`).join("")}</div>` : ""}</div>` : "";
 
     let seasonsHtml = "", seasonMap = buildSeasonMap(item);
     if (seasonMap && seasonMap.size) {
@@ -4749,8 +4871,9 @@
     const adultInfo = getAdultBlurState(item);
     if (item._spatialPalette) setSheetSpatialTheme(document.getElementById("movie-detail-sheet"), item._spatialPalette);
     const heroSlides = collectHeroSlides(item);
+    const blurCls = adultInfo.blur ? " mr-adult-blur" : "";
     const heroBgHtml = heroSlides.length
-      ? `<img class="mr-cinema-bg-img${adultInfo.blur ? " mr-adult-blur" : ""}" data-mr-hero-bg-img src="${esc(heroSlides[0])}" alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" style="opacity:0;" />`
+      ? `<img class="mr-cinema-bg-img is-layer-a${blurCls}" data-mr-hero-bg="a" data-mr-hero-bg-img src="${esc(heroSlides[0])}" alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />${heroSlides.length > 1 ? `<img class="mr-cinema-bg-img is-layer-b${blurCls}" data-mr-hero-bg="b" alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />` : ""}`
       : "";
     const eyebrowParts = [esc(String(item.type || "movie").toUpperCase())];
     if (item.seasonNum && item.episodeNum) eyebrowParts.push(`S${String(item.seasonNum).padStart(2, "0")}E${String(item.episodeNum).padStart(2, "0")}`);
@@ -4778,7 +4901,6 @@
             <div class="mr-hero-meta-pills">
               <span data-mr-hero-age-slot>${cleanAge ? `<span class="mr-age-chip ${cleanAge.tier}">${esc(cleanAge.short)}</span>` : ""}</span>
               ${item._isTrending ? `<span class="mr-badge b-trending">🔥 Trending</span>` : ""}
-              ${item.imdbId ? `<span class="mr-badge b-imdb">${esc(item.imdbId)}</span>` : ""}
             </div>
           </div>
         </div>
@@ -4816,56 +4938,70 @@
         ${item.plot ? `<div class="mr-ed-section"><div class="mr-ed-head"><span class="mr-ed-title">Storyline</span></div><div class="mr-info-text" data-mr-plot-text>${esc(plotText)}</div>${longPlot ? `<button type="button" class="mr-link-btn" style="padding-left:0;margin-top:4px;" data-mr-plot-toggle>${state.activeDetailState.plotExpanded ? "Show less" : "Read more"}</button>` : ""}</div>` : ""}
         ${castHtml}
         ${seasonsHtml}
+        <div class="mr-ed-section mr-related-section hidden" data-mr-related-section>
+          <div class="mr-ed-head"><span class="mr-ed-title">Related &amp; Similar</span><span class="mr-ed-meta" data-mr-related-meta></span></div>
+          <div class="mr-trend-strip" data-mr-related-strip></div>
+        </div>
       </div>`;
 
-    // Full-bleed stretched backdrop slideshow (low-end safe single <img> + preloader avoids flicker & keeps RAM tiny)
-    const bgImgEl = body.querySelector("[data-mr-hero-bg-img]");
-    if (bgImgEl && heroSlides.length) {
+    // Dual-layer GPU opacity crossfade stretched backdrop slideshow (silky smooth on low-end Android!)
+    const bgA = body.querySelector('[data-mr-hero-bg="a"]');
+    const bgB = body.querySelector('[data-mr-hero-bg="b"]');
+    if (bgA && heroSlides.length) {
       let sIdx = 0;
       const validSlides = [...heroSlides];
-      let preloadImg = null;
-      const showBg = (nextIdx) => {
-        if (!validSlides.length || !bgImgEl.isConnected) { bgImgEl.style.opacity = "0"; clearHeroSlideTimer(); return; }
-        sIdx = (nextIdx + validSlides.length) % validSlides.length;
-        const targetUrl = validSlides[sIdx];
-        if (!bgImgEl.classList.contains("is-loaded")) {
-          bgImgEl.src = targetUrl;
-          return;
-        }
-        preloadImg = new Image();
-        preloadImg.referrerPolicy = "no-referrer";
-        preloadImg.onload = () => {
-          if (!bgImgEl.isConnected || !state.activeDetailItem || state.activeDetailItem.uid !== item.uid) return;
-          if (preloadImg && preloadImg.naturalWidth >= 20) bgImgEl.src = targetUrl;
-          preloadImg = null;
+      let activeLayer = bgA;
+      let standbyLayer = bgB || null;
+      const attachInit = (layer) => {
+        layer.onload = () => {
+          if (!layer.naturalWidth || layer.naturalWidth < 20) {
+            validSlides.splice(sIdx, 1);
+            if (validSlides.length) layer.src = validSlides[sIdx % validSlides.length];
+            return;
+          }
+          layer.classList.add("is-loaded");
         };
-        preloadImg.onerror = () => {
-          preloadImg = null;
+        layer.onerror = () => {
           validSlides.splice(sIdx, 1);
-          if (validSlides.length) showBg(sIdx % validSlides.length);
+          if (!validSlides.length) { layer.remove(); standbyLayer?.remove(); clearHeroSlideTimer(); return; }
+          layer.src = validSlides[sIdx % validSlides.length];
         };
-        preloadImg.src = targetUrl;
       };
-      bgImgEl.onload = () => {
-        if (!bgImgEl.naturalWidth || bgImgEl.naturalWidth < 20) {
-          validSlides.splice(sIdx, 1);
-          showBg(sIdx);
-          return;
-        }
-        bgImgEl.classList.add("is-loaded");
-        bgImgEl.style.opacity = "";
-      };
-      bgImgEl.onerror = () => {
-        validSlides.splice(sIdx, 1);
-        if (!validSlides.length) { bgImgEl.style.opacity = "0"; bgImgEl.remove(); clearHeroSlideTimer(); return; }
-        showBg(sIdx % validSlides.length);
-      };
-      if (validSlides.length > 1) {
+      attachInit(bgA);
+      if (bgA.complete && bgA.naturalWidth >= 20) bgA.classList.add("is-loaded");
+
+      if (validSlides.length > 1 && standbyLayer) {
+        const crossfadeTo = (nextIdx) => {
+          if (!activeLayer.isConnected || !standbyLayer?.isConnected || !validSlides.length) { clearHeroSlideTimer(); return; }
+          sIdx = (nextIdx + validSlides.length) % validSlides.length;
+          const nextUrl = validSlides[sIdx];
+          const incoming = standbyLayer;
+          const outgoing = activeLayer;
+          incoming.onload = () => {
+            if (!incoming.isConnected || !state.activeDetailItem || state.activeDetailItem.uid !== item.uid) return;
+            if (!incoming.naturalWidth || incoming.naturalWidth < 20) {
+              validSlides.splice(sIdx, 1);
+              if (validSlides.length > 1) crossfadeTo(sIdx);
+              return;
+            }
+            requestAnimationFrame(() => {
+              incoming.classList.add("is-loaded");
+              outgoing.classList.remove("is-loaded");
+              activeLayer = incoming;
+              standbyLayer = outgoing;
+            });
+          };
+          incoming.onerror = () => {
+            validSlides.splice(sIdx, 1);
+            if (validSlides.length > 1) crossfadeTo(sIdx);
+          };
+          incoming.src = nextUrl;
+        };
         heroSlideTimer = window.setInterval(() => {
-          if (!bgImgEl.isConnected || !state.activeDetailItem || state.activeDetailItem.uid !== item.uid) { clearHeroSlideTimer(); return; }
+          if (!activeLayer.isConnected || !state.activeDetailItem || state.activeDetailItem.uid !== item.uid) { clearHeroSlideTimer(); return; }
           if (state.activeDetailState.trailerOpen) return;
-          showBg(sIdx + 1);
-        }, 3800);
+          crossfadeTo(sIdx + 1);
+        }, 4200);
       }
     }
 
@@ -4973,6 +5109,34 @@
       if (plotEl) plotEl.textContent = (longPlot && !state.activeDetailState.plotExpanded) ? (item.plot || "").slice(0, 260) + "..." : (item.plot || "");
       pt.textContent = state.activeDetailState.plotExpanded ? "Show less" : "Read more";
     };
+
+    const launchPersonSearch = (name) => {
+      const pName = String(name || "").trim();
+      if (!pName) return;
+      const detSh = document.getElementById("movie-detail-sheet");
+      if (detSh && !detSh.classList.contains("hidden") && detSh._openDetailSearch) {
+        detSh._openDetailSearch(pName);
+      } else {
+        closeDetailSheet();
+        if (isSubjectPopupActive()) openSubjectSearch(); else openHomeSearch();
+        if (state.activeInput) {
+          state.activeInput.value = pName;
+          state.activeClearBtn?.classList.add("visible");
+          runSearch(pName, true);
+        }
+      }
+    };
+    body.querySelectorAll("[data-mr-person]").forEach(el => {
+      el.onclick = (ev) => {
+        ev.stopPropagation();
+        launchPersonSearch(el.dataset.mrPerson);
+      };
+      if (el.tagName !== "BUTTON") {
+        el.onkeydown = (ev) => {
+          if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); launchPersonSearch(el.dataset.mrPerson); }
+        };
+      }
+    });
 
     if (seasonMap) {
       const seasonTabsEl = body.querySelector("[data-mr-season-tabs]");
@@ -5084,8 +5248,7 @@
     if (e.key !== "Escape") return;
     const det = document.getElementById("movie-detail-sheet");
     if (det && !det.classList.contains("hidden")) {
-      const sug = det.querySelector("[data-mr-det-suggest-wrap]");
-      if (sug && !sug.classList.contains("hidden")) { det._hideSuggestions?.(); return; }
+      if (det._isSearching?.()) { det._hideSuggestions?.(true); return; }
       closeDetailSheet(); return;
     }
     const ov = document.getElementById("movie-portal-overlay");
