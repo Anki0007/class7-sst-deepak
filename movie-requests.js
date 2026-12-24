@@ -265,6 +265,8 @@
     const merged = {
       clockOffsetMs: hasQ ? (sNow - localNow) : Number(prev.clockOffsetMs || 0),
       lastClientAt: localNow,
+      lastSyncAt: hasQ ? localNow : Number(prev.lastSyncAt || 0),
+      syncedForUser: uk || prev.syncedForUser || "",
       serverNow: hasQ ? sNow : Number(prev.serverNow || sNow),
       device: hasQ ? {
         limit: Number(serverQuota.deviceLimit || QUOTA_DEVICE_LIMIT),
@@ -383,26 +385,56 @@
   function formatQuotaBlockedMsg(q) {
     const wait = formatHoursMinutesLeft(q?.retryAfterMs || QUOTA_WINDOW_MS);
     if (q?.blockedBy === "device") {
-      return `⏳ Is device se 24 ghante ki 3-request limit poori ho gayi hai. Ab aap agli request ${wait} baad bhej sakte hain.`;
+      const lim = Number(q?.deviceLimit || QUOTA_DEVICE_LIMIT);
+      return `⏳ Daily limit reached on this device (${lim}/${lim} used today). Account change karne par bhi is device se aur request nahi hogi. Try again in ${wait}.`;
     }
-    return `⏳ Aapki 24 ghante ki 5-request limit poori ho gayi hai. Ab aap agli request ${wait} baad bhej sakte hain.`;
+    const lim = Number(q?.userLimit || QUOTA_USER_LIMIT);
+    return `⏳ Maximum limit reached on your account (${lim}/${lim} used today). Try again in ${wait}.`;
   }
   function formatQuotaSuccessMsg(title, quota, duplicate = false) {
-    if (duplicate) return `"${title}" pehle se request list mein hai.`;
-    if (!quota || quota.unlimited) return `"${title}" Admin ko bhej diya gaya!`;
+    if (duplicate) return `"${title}" is already in your Request List.`;
+    if (!quota || quota.unlimited) return `✅ "${title}" sent to Admin!`;
     const uRem = Number(quota.userRemaining ?? 0);
     const uLim = Number(quota.userLimit || QUOTA_USER_LIMIT);
     const dRem = Number(quota.deviceRemaining ?? 0);
     const dLim = Number(quota.deviceLimit || QUOTA_DEVICE_LIMIT);
     if (dRem <= 0) {
       const wait = formatHoursMinutesLeft((quota.deviceNextUnlockAt || 0) - (quota.serverNow || Date.now()));
-      return `✅ "${title}" requested! Is device ka aaj ka quota (${dLim}/${dLim}) full ho gaya — next request ${wait} baad hogi (Account: ${uRem}/${uLim} bache).`;
+      return `✅ "${title}" requested! You've used all ${dLim} daily requests on this device. Try again in ${wait}.`;
     }
     if (uRem <= 0) {
       const wait = formatHoursMinutesLeft((quota.userNextUnlockAt || 0) - (quota.serverNow || Date.now()));
-      return `✅ "${title}" requested! Aapka aaj ka account quota (${uLim}/${uLim}) full ho gaya — next request ${wait} baad hogi.`;
+      return `✅ "${title}" requested! You've used all ${uLim} daily requests on your account. Try again in ${wait}.`;
     }
-    return `✅ "${title}" requested! Aaj aapke ${uRem}/${uLim} account aur is device par ${dRem}/${dLim} requests bache hain.`;
+    return `✅ "${title}" requested! Left today — ${dRem}/${dLim} on this device · ${uRem}/${uLim} on your account.`;
+  }
+  function buildQuotaSummaryHTML(qSnap, compact = false) {
+    if (!qSnap || qSnap.unlimited || !qSnap.known) return "";
+    const cls = `mr-quota-banner${compact ? " is-compact" : ""}${qSnap.blockedBy ? " is-full" : ""}`;
+    if (qSnap.blockedBy === "device") {
+      return `<div class="${cls}"><span>⏳ Daily limit reached on this device (${qSnap.deviceLimit}/${qSnap.deviceLimit} used). Try again in <b data-mr-quota-banner-cd>${esc(formatExactClockLeft(qSnap.retryAfterMs))}</b>.</span></div>`;
+    }
+    if (qSnap.blockedBy === "user") {
+      return `<div class="${cls}"><span>⏳ Maximum limit reached on your account (${qSnap.userLimit}/${qSnap.userLimit} used). Try again in <b data-mr-quota-banner-cd>${esc(formatExactClockLeft(qSnap.retryAfterMs))}</b>.</span></div>`;
+    }
+    return `<div class="${cls}"><span>Left today: <b>${qSnap.deviceRemaining}/${qSnap.deviceLimit}</b> on this device · <b>${qSnap.userRemaining}/${qSnap.userLimit}</b> on your account</span></div>`;
+  }
+  function buildQuotaDetailSlots(qSnap) {
+    if (!qSnap || qSnap.unlimited || !qSnap.blockedBy) return { topHtml: "", ptrHtml: "" };
+    const isDev = qSnap.blockedBy === "device";
+    const used = isDev ? qSnap.deviceLimit : qSnap.userLimit;
+    const lim = isDev ? qSnap.deviceLimit : qSnap.userLimit;
+    const topLabel = isDev ? "⏳ THIS DEVICE LIMIT REACHED · NEXT IN" : "⏳ ACCOUNT LIMIT REACHED · NEXT IN";
+    const ptrTitle = isDev
+      ? `Daily limit reached on this device (${used}/${lim})`
+      : `Maximum limit reached on your account (${used}/${lim})`;
+    const ptrDesc = isDev
+      ? `Is device se aaj ki maximum ${lim} requests poori ho chuki hain (account change karne par bhi limit share rahegi). Try again in `
+      : `Aapke account se aaj ki maximum ${lim} requests poori ho chuki hain. Try again in `;
+    return {
+      topHtml: `<div class="mr-quota-top-box is-${esc(qSnap.blockedBy)}"><span class="mr-quota-top-k">${topLabel}</span><strong class="mr-quota-top-cd" data-mr-quota-cd>${esc(formatExactClockLeft(qSnap.retryAfterMs))}</strong></div>`,
+      ptrHtml: `<div class="mr-quota-ptr-box is-${esc(qSnap.blockedBy)}"><div class="mr-quota-ptr-arrow-row" aria-hidden="true"><span class="mr-quota-ptr-arrow">▲</span></div><div class="mr-quota-ptr-msg"><b>${ptrTitle}</b><span>${ptrDesc}<b data-mr-quota-ptr-time>${esc(formatHoursMinutesLeft(qSnap.retryAfterMs))}</b>.</span></div></div>`
+    };
   }
 
   async function callMovieWorker(action, method = "GET", payload = null) {
@@ -2699,6 +2731,17 @@
     }
     const gate = itemForGate ? getAgeGateInfo(itemForGate) : { state: "allowed" };
     if (gate.state === "locked") return { state: "locked", cls: "locked", icon: ICON_LOCK, label: "Age restricted", req: st.req, reqState: st };
+    const qSnap = !isAdminNow() ? getClientQuotaSnapshot() : null;
+    if (qSnap?.blockedBy) {
+      const iconTxt = gate.state === "force" ? (opts.forceTxt || "⚡") : (st.state === "ready" ? (opts.readyTxt || "↻") : (opts.defaultTxt || ICON_PLUS));
+      return {
+        state: "quota-locked",
+        cls: gate.state === "force" ? "force quota-locked" : "quota-locked",
+        icon: iconTxt,
+        label: qSnap.blockedBy === "device" ? "Daily device limit reached" : "Daily account limit reached",
+        req: st.req, reqState: st, quota: qSnap
+      };
+    }
     if (gate.state === "force") return { state: "force", cls: "force", icon: opts.forceTxt || "⚡", label: "Force Request Now", req: st.req, reqState: st };
     if (st.state === "ready") return { state: "ready", cls: "", icon: opts.readyTxt || "↻", label: "Request Again", req: st.req, reqState: st };
     return { state: "allowed", cls: "", icon: opts.defaultTxt || ICON_PLUS, label: "Request Now", req: null, reqState: st };
@@ -2706,16 +2749,22 @@
   function getDetailReqButtonState(item) {
     const st = getShowReqState(item.uid);
     if (st.state === "active") {
-      return { cls: "disapprove", text: "Remove Request", reqState: st, gate: { state: "allowed", text: "" } };
+      return { cls: "disapprove", text: "Remove Request", reqState: st, gate: { state: "allowed", text: "" }, quota: null };
     }
     if (st.state === "cooldown") {
-      return { cls: "cooldown", text: `⏳ Re-request in ${formatExactClockLeft(st.remainingMs)}`, reqState: st, gate: { state: "allowed", text: "" } };
+      return { cls: "cooldown", text: `⏳ Re-request in ${formatExactClockLeft(st.remainingMs)}`, reqState: st, gate: { state: "allowed", text: "" }, quota: null };
     }
     const gate = getAgeGateInfo(item);
-    if (gate.state === "locked") return { cls: "locked", text: `🔒 Locked (${gate.minAge}+)`, reqState: st, gate };
-    if (gate.state === "force") return { cls: "force", text: "⚡ Force Request Now", reqState: st, gate };
-    if (st.state === "ready") return { cls: "primary", text: "↻ Request Again", reqState: st, gate };
-    return { cls: "primary", text: "+ Request Now", reqState: st, gate };
+    if (gate.state === "locked") return { cls: "locked", text: `🔒 Locked (${gate.minAge}+)`, reqState: st, gate, quota: null };
+    const qSnap = !isAdminNow() ? getClientQuotaSnapshot() : null;
+    if (qSnap?.blockedBy) {
+      const baseCls = gate.state === "force" ? "force" : "primary";
+      const baseTxt = gate.state === "force" ? "⚡ Force Request Now" : (st.state === "ready" ? "↻ Request Again" : "+ Request Now");
+      return { cls: `${baseCls} is-quota-locked`, text: baseTxt, reqState: st, gate, quota: qSnap };
+    }
+    if (gate.state === "force") return { cls: "force", text: "⚡ Force Request Now", reqState: st, gate, quota: null };
+    if (st.state === "ready") return { cls: "primary", text: "↻ Request Again", reqState: st, gate, quota: null };
+    return { cls: "primary", text: "+ Request Now", reqState: st, gate, quota: null };
   }
   function getVisibleResults(items) {
     const list = items.filter(it => matchesTypeFilter(it, state.activeFilter));
@@ -2772,10 +2821,12 @@
 
   // ---------- Search Panel Rendering ----------
   function buildSearchPanelMarkup() {
+    const qHtml = !isAdminNow() ? buildQuotaSummaryHTML(getClientQuotaSnapshot(), true) : "";
     return `
       <div class="mr-panel-root" data-mr-search-panel>
         <div class="mr-progress" data-mr-progress></div>
         <div class="mr-scroll" data-mr-scroll>
+          <div data-mr-quota-search style="${qHtml ? "" : "display:none;"}">${qHtml}</div>
           <div class="mr-parsed-bar" data-mr-parsed></div>
           <div class="mr-spell-box" data-mr-spell><span>Did you mean:</span><div class="mr-chip-wrap" data-mr-spell-pills></div></div>
           <div class="mr-controls-row hidden" data-mr-controls>
@@ -3165,6 +3216,25 @@
     if (searchCache.size > 30) searchCache.delete(searchCache.keys().next().value);
   }
 
+  function refreshVisibleQuotaUI() {
+    if (!isAdminNow()) {
+      const qSnap = getClientQuotaSnapshot();
+      const sBox = state.searchMount?.querySelector("[data-mr-quota-search]");
+      if (sBox) {
+        const html = buildQuotaSummaryHTML(qSnap, true);
+        sBox.style.display = html ? "" : "none";
+        sBox.innerHTML = html;
+      }
+      const rBox = document.querySelector("[data-mr-quota-req]");
+      if (rBox) rBox.innerHTML = buildQuotaSummaryHTML(qSnap, false);
+    }
+    if (state.activeDetailItem) {
+      const detBody = document.querySelector("#movie-detail-sheet [data-mr-det-body]");
+      if (detBody && detBody.querySelector("[data-mr-det-req]")) {
+        patchDetailAgeUI(state.activeDetailItem, detBody, Boolean(state.activeDetailItem._ageRetrying));
+      }
+    }
+  }
   function refreshSearchToggleButtons() {
     if (!state.searchMount) return;
     state.searchMount.querySelectorAll(".mr-card").forEach(card => {
@@ -3173,19 +3243,27 @@
       if (!btn || !uid) return;
       const item = state.currentResults.find(x => x.uid === uid);
       const m = resolveActionBtnMeta(uid, item);
-      btn.classList.remove("saved", "locked", "force", "cooldown");
-      if (m.cls) btn.classList.add(m.cls);
+      btn.classList.remove("saved", "locked", "force", "cooldown", "quota-locked");
+      if (m.cls) m.cls.split(/\s+/).filter(Boolean).forEach(c => btn.classList.add(c));
       btn.innerHTML = m.icon;
       btn.setAttribute("aria-label", m.label);
     });
   }
 
   // ---------- Cloud Request Actions ----------
+  let reqFetchInFlight = null;
+  function ensureQuotaSynced() {
+    if (isAdminNow() || !navigator.onLine) return;
+    const myKey = currentStudentName().normalize("NFKC").replace(/\s+/g, "").toLowerCase();
+    if (!myKey) return;
+    const stale = !quotaCache?.known || quotaCache?.syncedForUser !== myKey || (Date.now() - Number(quotaCache?.lastSyncAt || 0) > 45000);
+    if (stale) syncRequestsFromCloud({ quiet: true });
+  }
   async function submitMovieRequest(item, userNote = "", options = {}) {
     if (!item || !item.title) return false;
     const reqSt = getShowReqState(item.uid);
     if (reqSt.state === "active") {
-      showToast(`"${item.title}" pehle se request list mein hai.`);
+      showToast(`"${item.title}" is already in your Request List.`);
       return true;
     }
     if (reqSt.state === "cooldown") {
@@ -3196,10 +3274,6 @@
     if (gate.state === "locked") {
       showToast(gate.text);
       return false;
-    }
-    if (gate.state === "force" && !options.confirmedForce) {
-      const okForce = confirm(`${gate.text}\n\nAap is age (${gate.minAge}+) ke close ho. Kya aap Force Request Now karna chahte hain?`);
-      if (!okForce) return false;
     }
     const admin = isAdminNow();
     const requester = admin ? "Admin" : currentStudentName();
@@ -3214,6 +3288,10 @@
         showToast(formatQuotaBlockedMsg(qSnap), 5200);
         return false;
       }
+    }
+    if (gate.state === "force" && !options.confirmedForce) {
+      const okForce = confirm(`${gate.text}\n\nAap is age (${gate.minAge}+) ke close ho. Kya aap Force Request Now karna chahte hain?`);
+      if (!okForce) return false;
     }
 
     const now = Date.now();
@@ -3255,13 +3333,18 @@
       if (res.data.quota) syncQuotaFromServer(res.data.quota, requesterKey);
       persistLocalRequests();
       refreshSearchToggleButtons();
+      refreshVisibleQuotaUI();
       if (state.mode === "requests") renderRequestsContent();
       const toastMsg = formatQuotaSuccessMsg(item.title, res.data.quota, Boolean(res.data.duplicate));
       showToast(toastMsg, res.data.quota && !res.data.duplicate ? 5200 : 3200);
       return true;
     }
 
-    if (res.data?.quota) syncQuotaFromServer(res.data.quota, requesterKey);
+    if (res.data?.quota) {
+      syncQuotaFromServer(res.data.quota, requesterKey);
+      refreshSearchToggleButtons();
+      refreshVisibleQuotaUI();
+    }
     if (res.status === 429 && res.data?.code === "DISAPPROVED_COOLDOWN" && res.data?.unlockAt) {
       setLocalDisapproveCooldown(item.uid, res.data.unlockAt, requesterKey, res.data.serverNow);
       refreshSearchToggleButtons();
@@ -3298,64 +3381,73 @@
     clearLocalDisapproveCooldown(fallbackRec.uid, requesterKey);
     persistLocalRequests();
     refreshSearchToggleButtons();
+    refreshVisibleQuotaUI();
     if (state.mode === "requests") renderRequestsContent();
     showToast(afterOffQ
-      ? `Offline save hua (online par sync hoga) · Device: ${afterOffQ.deviceRemaining}/${afterOffQ.deviceLimit} · Account: ${afterOffQ.userRemaining}/${afterOffQ.userLimit} bache.`
-      : `Local save hua — online par Admin ko sync hoga.`, 4600);
+      ? `Saved offline (will sync online) · Left today: ${afterOffQ.deviceRemaining}/${afterOffQ.deviceLimit} device · ${afterOffQ.userRemaining}/${afterOffQ.userLimit} account.`
+      : `Saved locally — will sync to Admin once online.`, 4600);
     return true;
   }
 
-  async function syncRequestsFromCloud() {
-    if (state.reqLoading) return;
-    state.reqLoading = true;
-    const overlay = document.getElementById("movie-portal-overlay");
-    if (overlay && state.mode === "requests") renderRequestsContent();
+  async function syncRequestsFromCloud(opts = {}) {
+    if (reqFetchInFlight) return reqFetchInFlight;
+    const quiet = opts?.quiet === true;
+    reqFetchInFlight = (async () => {
+      if (!quiet) {
+        state.reqLoading = true;
+        const overlay = document.getElementById("movie-portal-overlay");
+        if (overlay && state.mode === "requests") renderRequestsContent();
+      }
 
-    // Flush any pending offline-created items first
-    const pendingItems = savedRequests.filter(r => r._pendingSync && !r.id?.startsWith("mr_"));
-    for (const p of pendingItems.slice(0, 10)) {
-      const up = await callMovieWorker("movie_request_create", "POST", { item: p, student: currentStudentName() });
-      if (up.ok && up.data?.request) {
-        p._pendingSync = false;
-        p.id = up.data.request.id;
-        clearLocalDisapproveCooldown(p.uid, p.requesterKey);
-        if (up.data.quota) syncQuotaFromServer(up.data.quota, p.requesterKey);
-      } else if (up.status === 429 || up.status === 400) {
-        if (up.data?.quota) syncQuotaFromServer(up.data.quota, p.requesterKey);
-        if (up.data?.code === "DISAPPROVED_COOLDOWN" && up.data?.unlockAt) {
-          setLocalDisapproveCooldown(p.uid, up.data.unlockAt, p.requesterKey, up.data.serverNow);
+      // Flush any pending offline-created items first
+      const pendingItems = savedRequests.filter(r => r._pendingSync && !r.id?.startsWith("mr_"));
+      for (const p of pendingItems.slice(0, 10)) {
+        const up = await callMovieWorker("movie_request_create", "POST", { item: p, student: currentStudentName() });
+        if (up.ok && up.data?.request) {
+          p._pendingSync = false;
+          p.id = up.data.request.id;
+          clearLocalDisapproveCooldown(p.uid, p.requesterKey);
+          if (up.data.quota) syncQuotaFromServer(up.data.quota, p.requesterKey);
+        } else if (up.status === 429 || up.status === 400) {
+          if (up.data?.quota) syncQuotaFromServer(up.data.quota, p.requesterKey);
+          if (up.data?.code === "DISAPPROVED_COOLDOWN" && up.data?.unlockAt) {
+            setLocalDisapproveCooldown(p.uid, up.data.unlockAt, p.requesterKey, up.data.serverNow);
+          }
+          savedRequests = savedRequests.filter(x => x.id !== p.id);
+          if (up.status === 429) break;
+        } else if (up.offline || up.networkErr || up.status === 403 || up.authError) {
+          break;
         }
-        savedRequests = savedRequests.filter(x => x.id !== p.id);
-        if (up.status === 429) break;
-      } else if (up.offline || up.networkErr || up.status === 403 || up.authError) {
-        break;
       }
-    }
 
-    const res = await callMovieWorker("movie_requests_list", "GET");
-    state.reqLoading = false;
-    if (res.ok && Array.isArray(res.data?.requests)) {
-      const localPending = savedRequests.filter(r => r._pendingSync && !res.data.requests.some(sr => sr.uid === r.uid && sr.requesterKey === r.requesterKey));
-      savedRequests = [...localPending, ...res.data.requests];
-      if (res.data.quota || res.data.disapproveCooldowns) {
-        syncQuotaFromServer(res.data.quota, "", res.data.disapproveCooldowns);
+      const res = await callMovieWorker("movie_requests_list", "GET");
+      state.reqLoading = false;
+      const overlay = document.getElementById("movie-portal-overlay");
+      if (res.ok && Array.isArray(res.data?.requests)) {
+        const localPending = savedRequests.filter(r => r._pendingSync && !res.data.requests.some(sr => sr.uid === r.uid && sr.requesterKey === r.requesterKey));
+        savedRequests = [...localPending, ...res.data.requests];
+        if (res.data.quota || res.data.disapproveCooldowns) {
+          syncQuotaFromServer(res.data.quota, "", res.data.disapproveCooldowns);
+        }
+        if (Array.isArray(res.data.notifications)) {
+          const prevUnreadIds = new Set(movieNotifs.filter(n => !n.read).map(n => n.id));
+          movieNotifs = pruneExpired(res.data.notifications);
+          const freshUnread = movieNotifs.filter(n => !n.read && !prevUnreadIds.has(n.id));
+          if (freshUnread.length && state.mode !== "requests") showToast(formatNotifLine(freshUnread[0]));
+        }
+        state.reqSyncStatus = "synced";
+        state.reqSyncNote = isAdminNow() ? `All users · 7-day auto-clear` : `Synced · 7-day auto-clear`;
+        persistLocalRequests();
+      } else if (!quiet) {
+        state.reqSyncStatus = res.offline ? "offline" : "error";
+        state.reqSyncNote = res.error || "Showing local cache (7-day)";
+        persistLocalRequests();
       }
-      if (Array.isArray(res.data.notifications)) {
-        const prevUnreadIds = new Set(movieNotifs.filter(n => !n.read).map(n => n.id));
-        movieNotifs = pruneExpired(res.data.notifications);
-        const freshUnread = movieNotifs.filter(n => !n.read && !prevUnreadIds.has(n.id));
-        if (freshUnread.length && state.mode !== "requests") showToast(formatNotifLine(freshUnread[0]));
-      }
-      state.reqSyncStatus = "synced";
-      state.reqSyncNote = isAdminNow() ? `All users · 7-day auto-clear` : `Synced · 7-day auto-clear`;
-      persistLocalRequests();
-    } else {
-      state.reqSyncStatus = res.offline ? "offline" : "error";
-      state.reqSyncNote = res.error || "Showing local cache (7-day)";
-      persistLocalRequests();
-    }
-    refreshSearchToggleButtons();
-    if (overlay && !overlay.classList.contains("hidden") && state.mode === "requests") renderRequestsContent();
+      refreshSearchToggleButtons();
+      refreshVisibleQuotaUI();
+      if (overlay && !overlay.classList.contains("hidden") && state.mode === "requests") renderRequestsContent();
+    })().finally(() => { reqFetchInFlight = null; });
+    return reqFetchInFlight;
   }
 
   async function reviewMovieRequest(id, status, message) {
@@ -3607,6 +3699,7 @@
       clr?.classList.add("visible");
     }
     attachSearchEvents(mount, inp, clr, go);
+    ensureQuotaSynced();
     window.SceneActivity?.refresh?.();
     setTimeout(() => inp?.focus(), 60);
   }
@@ -3647,6 +3740,7 @@
       clr?.classList.add("visible");
     }
     attachSearchEvents(body, inp, clr, head.querySelector(".mr-pill-go"));
+    ensureQuotaSynced();
     window.SceneActivity?.refresh?.();
     setTimeout(() => inp?.focus(), 60);
   }
@@ -3808,11 +3902,7 @@
       </div>` : "";
 
     const qSnap = !admin ? getClientQuotaSnapshot(myKey) : null;
-    const quotaHtml = qSnap ? (
-      qSnap.blockedBy
-        ? `<div class="mr-quota-banner is-full"><span>🔒 ${qSnap.blockedBy === "device" ? `Device limit (3/3) full · Next in ${esc(formatHoursMinutesLeft(qSnap.retryAfterMs))}` : `24h account limit (5/5) full · Next in ${esc(formatHoursMinutesLeft(qSnap.retryAfterMs))}`}</span><b>${qSnap.userRemaining}/${qSnap.userLimit} Acc · ${qSnap.deviceRemaining}/${qSnap.deviceLimit} Dev</b></div>`
-        : `<div class="mr-quota-banner"><span>24h Quota: <b>${qSnap.userRemaining}/${qSnap.userLimit}</b> Account bache · <b>${qSnap.deviceRemaining}/${qSnap.deviceLimit}</b> Device bache</span></div>`
-    ) : "";
+    const quotaHtml = qSnap ? buildQuotaSummaryHTML(qSnap, false) : "";
 
     panel.innerHTML = `
       <div class="mr-sync-bar" style="margin-top:6px;">
@@ -3822,7 +3912,7 @@
           ${admin && baseList.length ? `<button type="button" class="mr-link-btn danger" data-mr-del-all>Delete All</button>` : ""}
         </span>
       </div>
-      ${quotaHtml}
+      <div data-mr-quota-req>${quotaHtml}</div>
       ${notifHtml}
       <div class="mr-kpi-grid">
         <button type="button" class="mr-kpi-card${state.activeReqFilter === "all" ? " active" : ""}" data-mr-req-filter="all"><b>${counts.total}</b><span>All</span></button>
@@ -4383,9 +4473,11 @@
     const saved = isRequested(item.uid);
     const gate = saved ? { state: "allowed", minAge: 0, text: "" } : getAgeGateInfo(item);
     const detReqSt = getShowReqState(item.uid);
+    const qInit = !isAdminNow() ? getClientQuotaSnapshot() : null;
     const needsAgeTick = !saved && gate.state !== "allowed";
     const needsCdTick = detReqSt.state === "cooldown";
-    if (!needsAgeTick && !needsCdTick) return;
+    const needsQuotaTick = Boolean(!saved && qInit?.blockedBy && gate.state !== "locked" && detReqSt.state !== "cooldown");
+    if (!needsAgeTick && !needsCdTick && !needsQuotaTick) return;
     ageCountdownTimer = window.setInterval(() => {
       if (!state.activeDetailItem || state.activeDetailItem.uid !== item.uid || !body.isConnected) { clearAgeCountdownTimer(); return; }
       let changedMode = false;
@@ -4403,6 +4495,19 @@
         } else {
           const reqBtn = body.querySelector("[data-mr-det-req]");
           if (reqBtn) reqBtn.textContent = `⏳ Re-request in ${formatExactClockLeft(freshSt.remainingMs)}`;
+        }
+      }
+      if (needsQuotaTick) {
+        const freshQ = getClientQuotaSnapshot();
+        if (!freshQ.blockedBy) {
+          changedMode = true;
+          refreshSearchToggleButtons();
+          refreshVisibleQuotaUI();
+        } else {
+          const qCd = body.querySelector("[data-mr-quota-cd]");
+          if (qCd) qCd.textContent = formatExactClockLeft(freshQ.retryAfterMs);
+          const qPtrTime = body.querySelector("[data-mr-quota-ptr-time]");
+          if (qPtrTime) qPtrTime.textContent = formatHoursMinutesLeft(freshQ.retryAfterMs);
         }
       }
       if (changedMode) {
@@ -4441,6 +4546,18 @@
       }
     }
 
+    const qSlots = buildQuotaDetailSlots(detMeta.quota);
+    const qTopSlot = body.querySelector("[data-mr-quota-top]");
+    if (qTopSlot) {
+      if (qSlots.topHtml) { qTopSlot.style.cssText = "position:relative;z-index:3;margin-top:8px;"; qTopSlot.innerHTML = qSlots.topHtml; }
+      else { qTopSlot.style.cssText = "display:none;"; qTopSlot.innerHTML = ""; }
+    }
+    const qPtrSlot = body.querySelector("[data-mr-quota-ptr]");
+    if (qPtrSlot) {
+      if (qSlots.ptrHtml) { qPtrSlot.style.cssText = "position:relative;z-index:3;"; qPtrSlot.innerHTML = qSlots.ptrHtml; }
+      else { qPtrSlot.style.cssText = "display:none;"; qPtrSlot.innerHTML = ""; }
+    }
+
     const reqBtn = body.querySelector("[data-mr-det-req]");
     if (reqBtn) {
       reqBtn.className = `mr-btn mr-cta-req ${detMeta.cls}`;
@@ -4449,8 +4566,8 @@
 
     body.querySelectorAll("[data-mr-ep-req]").forEach(rb => {
       const em = resolveActionBtnMeta(rb.dataset.mrEpReq, item, { savedTxt: "Req'd", forceTxt: "Force", readyTxt: "↻ Req", defaultTxt: "+ Req" });
-      rb.classList.remove("saved", "locked", "force", "cooldown");
-      if (em.cls) rb.classList.add(em.cls);
+      rb.classList.remove("saved", "locked", "force", "cooldown", "quota-locked");
+      if (em.cls) em.cls.split(/\s+/).filter(Boolean).forEach(c => rb.classList.add(c));
       rb.textContent = em.icon;
     });
     startAgeCountdown(item, body);
@@ -4684,6 +4801,7 @@
     state.activeDetailState = { season: item.matchedSeasonNum || item.seasonNum || null, epFilter: "", epSort: "asc", epLimit: 30, plotExpanded: false, trailerOpen: false, trailerIds: [], trailerIdx: 0 };
     clearShowThemeColor(sh);
     sh.classList.remove("hidden");
+    ensureQuotaSynced();
     window.SceneActivity?.refresh?.();
 
     const targetUid = item.uid;
@@ -4842,6 +4960,7 @@
     const ageGateBanner = (!saved && gate.state !== "allowed")
       ? `<div class="mr-age-gate-box${gate.state === "force" ? " is-close" : ""}"><div class="mr-age-gate-title">${gate.state === "force" ? `Almost Eligible (${gate.minAge}+) · Force Request Available` : `Age Restricted (${gate.minAge}+)`}</div><div class="mr-age-gate-cd" data-mr-age-cd>${esc(gate.text)}</div></div>`
       : "";
+    const quotaSlots = buildQuotaDetailSlots(detMeta.quota);
 
     const castList = item.castDetailed?.length ? item.castDetailed : (item.cast || []).map(name => ({ name, role: "", photo: null }));
     const crewRows = [];
@@ -4906,11 +5025,13 @@
         </div>
         ${item.genres?.length ? `<div class="mr-genre-row">${item.genres.slice(0, 4).map(g => `<span class="mr-genre-pill">${esc(g)}</span>`).join("")}</div>` : ""}
         <div data-mr-age-gate-slot style="${ageGateBanner ? "position:relative;z-index:3;margin-top:9px;" : "display:none;"}">${ageGateBanner}</div>
+        <div data-mr-quota-top style="${quotaSlots.topHtml ? "position:relative;z-index:3;margin-top:8px;" : "display:none;"}">${quotaSlots.topHtml}</div>
         <div class="mr-cta-row">
           <button type="button" class="mr-trailer-btn${state.activeDetailState.trailerOpen ? " is-open" : ""}" data-mr-trailer-btn aria-expanded="${state.activeDetailState.trailerOpen ? "true" : "false"}">${state.activeDetailState.trailerOpen ? "■ Hide Trailer" : "▶ Watch Trailer"}</button>
           <button type="button" class="mr-btn mr-cta-req ${reqBtnCls}" data-mr-det-req>${reqBtnText}</button>
           ${item.imdbId ? `<button type="button" class="mr-btn mr-cta-icon" data-mr-det-copy aria-label="Copy ID" title="Copy IMDb ID">ID</button>` : ""}
         </div>
+        <div data-mr-quota-ptr style="${quotaSlots.ptrHtml ? "position:relative;z-index:3;" : "display:none;"}">${quotaSlots.ptrHtml}</div>
         <div class="mr-trailer-slot" style="position:relative;z-index:3;" data-mr-trailer-slot></div>
       </div>
       <div class="mr-det-body-pad">
@@ -5231,9 +5352,10 @@
             await submitMovieRequest(epItem, "");
           }
           const emAfter = resolveActionBtnMeta(epUid, item, { savedTxt: "Req'd", forceTxt: "Force", readyTxt: "↻ Req", defaultTxt: "+ Req" });
-          rb.classList.remove("saved", "force", "locked", "cooldown");
-          if (emAfter.cls) rb.classList.add(emAfter.cls);
+          rb.classList.remove("saved", "force", "locked", "cooldown", "quota-locked");
+          if (emAfter.cls) emAfter.cls.split(/\s+/).filter(Boolean).forEach(c => rb.classList.add(c));
           rb.textContent = emAfter.icon;
+          patchDetailAgeUI(state.activeDetailItem, body, Boolean(state.activeDetailItem?._ageRetrying));
           return;
         }
         const card = e.target.closest("[data-mr-ep-card]");

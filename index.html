@@ -1893,7 +1893,9 @@
     html.day-theme-active #subject-overview-popup .subj-movie-btn--search { background:#ede9fe !important; border:1.5px solid #7c3aed !important; color:#5b21b6 !important; }
     html.day-theme-active #subject-overview-popup .subj-movie-btn--list { background:#fef3c7 !important; border:1.5px solid #d97706 !important; color:#92400e !important; }
     html.day-theme-active #subject-overview-popup .subj-req-count { border-color:#ffffff !important; }
-    .movie-action-toast { z-index:2147483000 !important; pointer-events:auto !important; cursor:pointer; }
+    .hbw-live-toast.movie-action-toast, .movie-action-toast { z-index:2147483000 !important; pointer-events:auto !important; cursor:pointer; border-radius:14px !important; padding:10px 14px !important; width:max-content; max-width:min(92vw,380px) !important; align-items:flex-start !important; box-sizing:border-box; line-height:1.4 !important; box-shadow:0 10px 26px rgba(0,0,0,.45); }
+    .hbw-live-toast.movie-action-toast .hbw-live-toast-dot { margin-top:5px; }
+    .hbw-live-toast.movie-action-toast .hbw-live-toast-txt { display:block; flex:1 1 auto; min-width:0; white-space:normal !important; overflow:visible !important; text-overflow:clip !important; overflow-wrap:anywhere; }
     html.day-theme-active #subject-overview-popup button[onclick="closePopup()"] { background:#fee2e2 !important; border:1.5px solid #ef4444 !important; color:#b91c1c !important; }
     html.day-theme-active #subject-overview-popup .og-logs-sticky-header { background:linear-gradient(180deg,#ffffff 0%,#edf3fa 100%) !important; border-bottom:1.5px solid #7b92ae !important;  }
     html.day-theme-active #subject-overview-popup .og-logs-filter-box { background-color:#e7eff8 !important; border:1.5px solid #7b92ae !important;  }
@@ -16235,7 +16237,7 @@ function renderMonths(year) {
         const MOVIE_NOTIF_STORAGE_KEY = 'cinespace_movie_notifs_v1';
         const MOVIE_NOTIF_CHECK_KEY = 'cinespace_movie_notif_chk_v1';
         const MOVIE_REQ_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-        const ASSET_VER = '20261223-v24';
+        const ASSET_VER = '20261223-v25';
         let portalLoadPromise = null;
         let toastTimer = 0;
         let notifCheckBusy = false;

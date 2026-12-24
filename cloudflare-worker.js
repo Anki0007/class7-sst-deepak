@@ -44,11 +44,11 @@ function formatWaitHoursText(ms) {
   const hrs = Math.floor(totalSecs / 3600);
   const mins = Math.floor((totalSecs % 3600) / 60);
   const secs = totalSecs % 60;
-  if (hrs > 0 && mins > 0) return `${hrs} ghante ${mins} minute`;
-  if (hrs > 0) return `${hrs} ghante`;
-  if (mins > 0 && secs > 0) return `${mins} minute ${secs} second`;
-  if (mins > 0) return `${mins} minute`;
-  return `${secs} second`;
+  if (hrs > 0 && mins > 0) return `${hrs}h ${mins}m`;
+  if (hrs > 0) return `${hrs}h`;
+  if (mins > 0 && secs > 0) return `${mins}m ${secs}s`;
+  if (mins > 0) return `${mins}m`;
+  return `${secs}s`;
 }
 function normMediaTitle(value) {
   return String(value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
@@ -2031,8 +2031,8 @@ export class AdminSessionLock {
           const qPub = txResult.quota;
           const waitStr = formatWaitHoursText(qPub.retryAfterMs);
           const errMsg = qPub.blockedBy === "device"
-            ? `Device limit poori (max ${MOVIE_REQ_MAX_PER_DEVICE_24H}/24h). Agli request ${waitStr} baad bhej sakte hain.`
-            : `24h account limit poori (max ${MOVIE_REQ_MAX_PER_USER_24H}/24h). Agli request ${waitStr} baad bhej sakte hain.`;
+            ? `Daily limit reached on this device (${MOVIE_REQ_MAX_PER_DEVICE_24H}/${MOVIE_REQ_MAX_PER_DEVICE_24H} used today). Try again in ${waitStr}.`
+            : `Maximum limit reached on your account (${MOVIE_REQ_MAX_PER_USER_24H}/${MOVIE_REQ_MAX_PER_USER_24H} used today). Try again in ${waitStr}.`;
           return json({ error: errMsg, code: qPub.blockedBy === "device" ? "DEVICE_QUOTA_FULL" : "USER_QUOTA_FULL", quota: qPub }, 429);
         }
 
