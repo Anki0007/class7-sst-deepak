@@ -231,6 +231,24 @@
     if (m > 0) return `${m}m ${String(s).padStart(2, "0")}s`;
     return `${s}s`;
   }
+  function formatClockHMS(ms) {
+    const totalSecs = Math.max(0, Math.ceil(Math.max(0, Number(ms || 0)) / 1000));
+    const h = Math.floor(totalSecs / 3600);
+    const m = Math.floor((totalSecs % 3600) / 60);
+    const s = totalSecs % 60;
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+  function renderWatchHTML(ms, attrs = "", variant = "") {
+    const hms = formatClockHMS(ms);
+    const cls = variant ? ` ${variant}` : "";
+    return `<span class="mr-watch-clock${cls}" ${attrs}><span class="mr-watch-ico" aria-hidden="true">⏱</span><span class="mr-watch-digits" data-mr-wt>${hms}</span></span>`;
+  }
+  function patchWatchEl(el, ms) {
+    if (!el) return;
+    const hms = formatClockHMS(ms);
+    const wt = el._wt || (el._wt = el.querySelector("[data-mr-wt]") || el);
+    if (wt.textContent !== hms) wt.textContent = hms;
+  }
   function pruneQuotaArr(arr, refNow) {
     const cutoff = refNow - QUOTA_WINDOW_MS;
     return (Array.isArray(arr) ? arr : []).map(Number).filter(t => Number.isFinite(t) && t > cutoff && t <= refNow + 60000).sort((a, b) => a - b);
@@ -412,29 +430,47 @@
     if (!qSnap || qSnap.unlimited || !qSnap.known) return "";
     const cls = `mr-quota-banner${compact ? " is-compact" : ""}${qSnap.blockedBy ? " is-full" : ""}`;
     if (qSnap.blockedBy === "device") {
-      return `<div class="${cls}"><span>⏳ Daily limit reached on this device (${qSnap.deviceLimit}/${qSnap.deviceLimit} used). Try again in <b data-mr-quota-banner-cd>${esc(formatExactClockLeft(qSnap.retryAfterMs))}</b>.</span></div>`;
+      return `<div class="${cls}"><span>Daily limit reached on this device (${qSnap.deviceLimit}/${qSnap.deviceLimit} used). Try again in ${renderWatchHTML(qSnap.retryAfterMs, "data-mr-quota-banner-cd")}</span></div>`;
     }
     if (qSnap.blockedBy === "user") {
-      return `<div class="${cls}"><span>⏳ Maximum limit reached on your account (${qSnap.userLimit}/${qSnap.userLimit} used). Try again in <b data-mr-quota-banner-cd>${esc(formatExactClockLeft(qSnap.retryAfterMs))}</b>.</span></div>`;
+      return `<div class="${cls}"><span>Maximum limit reached on your account (${qSnap.userLimit}/${qSnap.userLimit} used). Try again in ${renderWatchHTML(qSnap.retryAfterMs, "data-mr-quota-banner-cd")}</span></div>`;
     }
     return `<div class="${cls}"><span>Left today: <b>${qSnap.deviceRemaining}/${qSnap.deviceLimit}</b> on this device · <b>${qSnap.userRemaining}/${qSnap.userLimit}</b> on your account</span></div>`;
   }
   function buildQuotaDetailSlots(qSnap) {
-    if (!qSnap || qSnap.unlimited || !qSnap.blockedBy) return { topHtml: "", ptrHtml: "" };
+    if (!qSnap || qSnap.unlimited || !qSnap.blockedBy) return { topHtml: "" };
     const isDev = qSnap.blockedBy === "device";
-    const used = isDev ? qSnap.deviceLimit : qSnap.userLimit;
     const lim = isDev ? qSnap.deviceLimit : qSnap.userLimit;
-    const topLabel = isDev ? "⏳ THIS DEVICE LIMIT REACHED · NEXT IN" : "⏳ ACCOUNT LIMIT REACHED · NEXT IN";
-    const ptrTitle = isDev
-      ? `Daily limit reached on this device (${used}/${lim})`
-      : `Maximum limit reached on your account (${used}/${lim})`;
-    const ptrDesc = isDev
-      ? `Is device se aaj ki maximum ${lim} requests poori ho chuki hain (account change karne par bhi limit share rahegi). Try again in `
-      : `Aapke account se aaj ki maximum ${lim} requests poori ho chuki hain. Try again in `;
+    const headTxt = isDev
+      ? `Daily limit reached on this device (${lim}/${lim}). TRY AGAIN IN`
+      : `Maximum limit reached on your account (${lim}/${lim}). TRY AGAIN IN`;
+    const subTxt = isDev
+      ? `Is device se aaj ki maximum ${lim} requests poori ho chuki hain.`
+      : `Aapke account se aaj ki maximum ${lim} requests poori ho chuki hain.`;
     return {
-      topHtml: `<div class="mr-quota-top-box is-${esc(qSnap.blockedBy)}"><span class="mr-quota-top-k">${topLabel}</span><strong class="mr-quota-top-cd" data-mr-quota-cd>${esc(formatExactClockLeft(qSnap.retryAfterMs))}</strong></div>`,
-      ptrHtml: `<div class="mr-quota-ptr-box is-${esc(qSnap.blockedBy)}"><div class="mr-quota-ptr-arrow-row" aria-hidden="true"><span class="mr-quota-ptr-arrow">▲</span></div><div class="mr-quota-ptr-msg"><b>${ptrTitle}</b><span>${ptrDesc}<b data-mr-quota-ptr-time>${esc(formatHoursMinutesLeft(qSnap.retryAfterMs))}</b>.</span></div></div>`
+      topHtml: `<div class="mr-quota-top-box mr-warn-ptr-box has-btn-arrow is-${esc(qSnap.blockedBy)}"><div class="mr-quota-top-head"><span class="mr-quota-top-k">${headTxt}</span>${renderWatchHTML(qSnap.retryAfterMs, "data-mr-quota-cd")}</div><div class="mr-quota-top-sub">${subTxt}</div><span class="mr-warn-ptr-down" aria-hidden="true"></span></div>`
     };
+  }
+  function alignDetailWarningArrows(body) {
+    if (!body) return;
+    if (!window.__mrArrowResizeBound) {
+      window.__mrArrowResizeBound = true;
+      window.addEventListener("resize", () => {
+        const b = document.querySelector("#movie-detail-sheet:not(.hidden) [data-mr-det-body]");
+        if (b && b.querySelector(".mr-warn-ptr-box.has-btn-arrow")) alignDetailWarningArrows(b);
+      }, { passive: true });
+    }
+    const reqBtn = body.querySelector("[data-mr-det-req]");
+    if (!reqBtn) return;
+    const br = reqBtn.getBoundingClientRect();
+    if (!br.width) return;
+    const targetX = br.left + br.width / 2;
+    body.querySelectorAll(".mr-warn-ptr-box.has-btn-arrow").forEach(box => {
+      const bx = box.getBoundingClientRect();
+      if (!bx.width) return;
+      const px = Math.max(16, Math.min(bx.width - 16, targetX - bx.left));
+      box.style.setProperty("--mr-arrow-x", `${px.toFixed(1)}px`);
+    });
   }
 
   async function callMovieWorker(action, method = "GET", payload = null) {
@@ -587,7 +623,7 @@
     return Boolean(text && TRENDING_EXPLICIT_TEXT_RE.test(String(text)));
   }
   function getAdultBlurState(item) {
-    if (!item || typeof item !== "object") return { blur: false, strict: false };
+    if (isAdminNow() || !item || typeof item !== "object") return { blur: false, strict: false };
     const titleStr = String(item.title || "");
     const plotStr = String(item.plot || "");
     const explicitHit = item.isAdult === true
@@ -599,6 +635,7 @@
     return { blur: explicitHit, strict: explicitHit };
   }
   function getEpisodeBlurState(ep, showItem) {
+    if (isAdminNow()) return false;
     if (showItem && getAdultBlurState(showItem).blur) return true;
     if (!ep) return false;
     return isExplicitMediaText(`${ep.name || ""} ${ep.summary || ""}`);
@@ -625,7 +662,8 @@
     const cands = buildImageCandidates(rawUrl, 200, null);
     if (!cands.length) return base;
     const rest = cands.slice(1);
-    return `${base}<img src="${esc(cands[0])}"${rest.length ? ` data-fallbacks="${esc(rest.join("||"))}"` : ""} class="${blurAdult ? "mr-adult-blur" : ""}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="window.__movieImgFallback(this)" />`;
+    const useBlur = Boolean(!isAdminNow() && blurAdult);
+    return `${base}<img src="${esc(cands[0])}"${rest.length ? ` data-fallbacks="${esc(rest.join("||"))}"` : ""} class="${useBlur ? "mr-adult-blur" : ""}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="window.__movieImgFallback(this)" />`;
   }
 
   function formatVotes(n) {
@@ -824,8 +862,8 @@
       src: age.src || ""
     };
   }
-  function formatAgeCountdownText(nowDate, unlockDate) {
-    if (nowDate >= unlockDate) return "";
+  function getAgeCountdownParts(nowDate, unlockDate) {
+    if (!nowDate || !unlockDate || nowDate >= unlockDate) return null;
     let years = unlockDate.getFullYear() - nowDate.getFullYear();
     let months = unlockDate.getMonth() - nowDate.getMonth();
     let test = new Date(nowDate.getFullYear() + years, nowDate.getMonth() + months, nowDate.getDate(), nowDate.getHours(), nowDate.getMinutes(), nowDate.getSeconds());
@@ -835,7 +873,7 @@
       test = new Date(nowDate.getFullYear() + years, nowDate.getMonth() + months, nowDate.getDate(), nowDate.getHours(), nowDate.getMinutes(), nowDate.getSeconds());
     }
     if (months < 0) { years -= 1; months += 12; }
-    let remMs = Math.max(0, unlockDate.getTime() - test.getTime());
+    const remMs = Math.max(0, unlockDate.getTime() - test.getTime());
     const secTotal = Math.floor(remMs / 1000);
     const weeks = Math.floor(secTotal / (7 * 86400));
     let r = secTotal % (7 * 86400);
@@ -843,16 +881,77 @@
     const hours = Math.floor(r / 3600); r %= 3600;
     const minutes = Math.floor(r / 60);
     const seconds = r % 60;
+    return { years, months, weeks, days, hours, minutes, seconds };
+  }
+  function getMediaTypeLabel(item) {
+    const t = String(item?.type || "").trim().toLowerCase();
+    const isAnim = (item?.genres || []).some(g => /anime|animation/i.test(String(g || "")));
+    if (t === "episode") return "episode";
+    if (t === "anime movie") return "anime movie";
+    if (t === "anime") return "anime";
+    if (t === "series") return isAnim ? "anime series" : "web series";
+    if (t === "movie") return isAnim ? "animated movie" : "movie";
+    return t || "show";
+  }
+  function formatAgeCountdownText(nowDate, unlockDate, typeLabel = "show") {
+    const p = getAgeCountdownParts(nowDate, unlockDate);
+    if (!p) return "";
     const parts = [];
-    const push = (n, s, p) => { if (n > 0) parts.push(`${n} ${n === 1 ? s : p}`); };
-    push(years, "year", "years");
-    push(months, "month", "months");
-    push(weeks, "week", "weeks");
-    push(days, "day", "days");
-    push(hours, "hour", "hours");
-    push(minutes, "minute", "minutes");
-    parts.push(`${seconds} ${seconds === 1 ? "second" : "seconds"}`);
-    return `You can request this show in ${parts.join(" ")}`;
+    const push = (n, s, pl) => { if (n > 0) parts.push(`${n} ${n === 1 ? s : pl}`); };
+    push(p.years, "year", "years");
+    push(p.months, "month", "months");
+    push(p.weeks, "week", "weeks");
+    push(p.days, "day", "days");
+    push(p.hours, "hour", "hours");
+    push(p.minutes, "minute", "minutes");
+    parts.push(`${p.seconds} ${p.seconds === 1 ? "second" : "seconds"}`);
+    return `You can request this ${typeLabel} in ${parts.join(" ")}`;
+  }
+  function buildAgeDatePills(p) {
+    if (!p) return [];
+    const pills = [];
+    if (p.years > 0) pills.push({ v: p.years, l: p.years === 1 ? "year" : "years" });
+    if (p.months > 0) pills.push({ v: p.months, l: p.months === 1 ? "month" : "months" });
+    if (p.weeks > 0) pills.push({ v: p.weeks, l: p.weeks === 1 ? "week" : "weeks" });
+    if (p.days > 0) pills.push({ v: p.days, l: p.days === 1 ? "day" : "days" });
+    return pills;
+  }
+  function renderAgeCountdownInnerHTML(nowDate, unlockDate) {
+    const p = getAgeCountdownParts(nowDate, unlockDate);
+    if (!p) return "";
+    const pills = buildAgeDatePills(p);
+    const sig = pills.map(x => `${x.v}${x.l[0]}`).join(",");
+    const sep = `<span class="mr-age-sep" aria-hidden="true">·</span>`;
+    const dateHtml = pills.length
+      ? pills.map(x => `<span class="mr-age-part"><b>${x.v}</b> ${x.l}</span>`).join(sep) + sep
+      : "";
+    const hms = `${String(p.hours).padStart(2, "0")}:${String(p.minutes).padStart(2, "0")}:${String(p.seconds).padStart(2, "0")}`;
+    return `<div class="mr-age-cd-bar" data-mr-cd-sig="${sig}"><span class="mr-watch-ico" aria-hidden="true">⏱</span>${dateHtml}<span class="mr-age-hms" data-mr-age-watch data-mr-wt>${hms}</span></div>`;
+  }
+  function patchAgeCountdownEl(el, gate) {
+    if (!el || !gate?.unlockDate) return;
+    const p = getAgeCountdownParts(new Date(), gate.unlockDate);
+    if (!p) return;
+    const pills = buildAgeDatePills(p);
+    const sig = pills.map(x => `${x.v}${x.l[0]}`).join(",");
+    const bar = el._bar || (el._bar = el.querySelector("[data-mr-cd-sig]"));
+    if (!bar || bar.getAttribute("data-mr-cd-sig") !== sig) {
+      el._bar = null;
+      el._ageWatch = null;
+      el.innerHTML = renderAgeCountdownInnerHTML(new Date(), gate.unlockDate);
+      return;
+    }
+    const wEl = el._ageWatch || (el._ageWatch = bar.querySelector("[data-mr-age-watch]"));
+    const hms = `${String(p.hours).padStart(2, "0")}:${String(p.minutes).padStart(2, "0")}:${String(p.seconds).padStart(2, "0")}`;
+    if (wEl && wEl.textContent !== hms) wEl.textContent = hms;
+  }
+  function buildAgeGateBoxHTML(gate) {
+    const isAgeLock = gate.state === "locked";
+    const titleTxt = gate.state === "force"
+      ? `Almost Eligible (${gate.minAge}+) · Force Request:`
+      : `Age Restricted (${gate.minAge}+):`;
+    const mediaLabel = esc(String(gate.typeLabel || "show").toUpperCase());
+    return `<div class="mr-age-gate-box mr-warn-ptr-box${isAgeLock ? " has-btn-arrow" : " is-close"}"><div class="mr-age-gate-head"><span class="mr-age-gate-title">${titleTxt}</span> <span class="mr-age-cd-sub">YOU CAN REQUEST THIS ${mediaLabel} IN</span></div><div class="mr-age-gate-cd" data-mr-age-cd>${renderAgeCountdownInnerHTML(new Date(), gate.unlockDate)}</div>${isAgeLock ? `<span class="mr-warn-ptr-down" aria-hidden="true"></span>` : ""}</div>`;
   }
   function getAgeGateInfo(item) {
     if (!item || isAdminNow()) return { state: "allowed", minAge: 0, text: "" };
@@ -863,12 +962,14 @@
     const now = new Date();
     const diffMs = unlockDate.getTime() - now.getTime();
     if (diffMs <= 0) return { state: "allowed", minAge, text: "" };
+    const typeLabel = getMediaTypeLabel(item);
     return {
       state: diffMs <= FORCE_CLOSE_MS ? "force" : "locked",
       minAge,
+      typeLabel,
       unlockDate,
       diffMs,
-      text: formatAgeCountdownText(now, unlockDate)
+      text: formatAgeCountdownText(now, unlockDate, typeLabel)
     };
   }
   function renderImdbBadgeInline(rating, source, votes = null, large = false) {
@@ -2752,15 +2853,24 @@
       return { cls: "disapprove", text: "Remove Request", reqState: st, gate: { state: "allowed", text: "" }, quota: null };
     }
     if (st.state === "cooldown") {
-      return { cls: "cooldown", text: `⏳ Re-request in ${formatExactClockLeft(st.remainingMs)}`, reqState: st, gate: { state: "allowed", text: "" }, quota: null };
+      return {
+        cls: "cooldown",
+        text: `Re-request in ${formatClockHMS(st.remainingMs)}`,
+        html: `Re-request in ${renderWatchHTML(st.remainingMs, "data-mr-cd-watch", "is-btn")}`,
+        reqState: st, gate: { state: "allowed", text: "" }, quota: null
+      };
     }
     const gate = getAgeGateInfo(item);
     if (gate.state === "locked") return { cls: "locked", text: `🔒 Locked (${gate.minAge}+)`, reqState: st, gate, quota: null };
     const qSnap = !isAdminNow() ? getClientQuotaSnapshot() : null;
     if (qSnap?.blockedBy) {
       const baseCls = gate.state === "force" ? "force" : "primary";
-      const baseTxt = gate.state === "force" ? "⚡ Force Request Now" : (st.state === "ready" ? "↻ Request Again" : "+ Request Now");
-      return { cls: `${baseCls} is-quota-locked`, text: baseTxt, reqState: st, gate, quota: qSnap };
+      return {
+        cls: `${baseCls} is-quota-locked`,
+        text: `Wait ${formatClockHMS(qSnap.retryAfterMs)}`,
+        html: `Wait ${renderWatchHTML(qSnap.retryAfterMs, "data-mr-btn-watch", "is-btn")}`,
+        reqState: st, gate, quota: qSnap
+      };
     }
     if (gate.state === "force") return { cls: "force", text: "⚡ Force Request Now", reqState: st, gate, quota: null };
     if (st.state === "ready") return { cls: "primary", text: "↻ Request Again", reqState: st, gate, quota: null };
@@ -3216,6 +3326,41 @@
     if (searchCache.size > 30) searchCache.delete(searchCache.keys().next().value);
   }
 
+  let bannerQuotaTimer = 0;
+  function clearBannerQuotaTimer() {
+    if (bannerQuotaTimer) { clearInterval(bannerQuotaTimer); bannerQuotaTimer = 0; }
+  }
+  function syncBannerQuotaTimer() {
+    clearBannerQuotaTimer();
+    const bannerEls = [...document.querySelectorAll("[data-mr-quota-banner-cd]")];
+    const disEls = [...document.querySelectorAll("[data-mr-dis-cd]")];
+    if (!bannerEls.length && !disEls.length) return;
+    bannerQuotaTimer = window.setInterval(() => {
+      if (document.hidden) return;
+      const liveBanners = bannerEls.filter(el => el.isConnected);
+      const liveDis = disEls.filter(el => el.isConnected);
+      if (!liveBanners.length && !liveDis.length) { clearBannerQuotaTimer(); return; }
+      if (liveBanners.length && !isAdminNow()) {
+        const freshQ = getClientQuotaSnapshot();
+        if (!freshQ.blockedBy) {
+          clearBannerQuotaTimer();
+          refreshVisibleQuotaUI();
+          refreshSearchToggleButtons();
+          return;
+        }
+        for (let i = 0; i < liveBanners.length; i++) patchWatchEl(liveBanners[i], freshQ.retryAfterMs);
+      }
+      let anyDisExpired = false;
+      for (let i = 0; i < liveDis.length; i++) {
+        const el = liveDis[i];
+        const uid = el._uid || (el._uid = el.getAttribute("data-mr-dis-cd"));
+        const st = uid ? getShowReqState(uid) : null;
+        if (!st || st.state !== "cooldown") anyDisExpired = true;
+        else patchWatchEl(el, st.remainingMs);
+      }
+      if (anyDisExpired && state.mode === "requests") renderRequestsContent();
+    }, 1000);
+  }
   function refreshVisibleQuotaUI() {
     if (!isAdminNow()) {
       const qSnap = getClientQuotaSnapshot();
@@ -3228,6 +3373,7 @@
       const rBox = document.querySelector("[data-mr-quota-req]");
       if (rBox) rBox.innerHTML = buildQuotaSummaryHTML(qSnap, false);
     }
+    syncBannerQuotaTimer();
     if (state.activeDetailItem) {
       const detBody = document.querySelector("#movie-detail-sheet [data-mr-det-body]");
       if (detBody && detBody.querySelector("[data-mr-det-req]")) {
@@ -3644,6 +3790,7 @@
   }
   function closePortalOverlay() {
     closeDetailSheet();
+    clearBannerQuotaTimer();
     const ov = document.getElementById("movie-portal-overlay");
     if (!ov || ov.classList.contains("hidden")) return;
     if (state.activeController) state.activeController.abort();
@@ -3699,6 +3846,7 @@
       clr?.classList.add("visible");
     }
     attachSearchEvents(mount, inp, clr, go);
+    syncBannerQuotaTimer();
     ensureQuotaSynced();
     window.SceneActivity?.refresh?.();
     setTimeout(() => inp?.focus(), 60);
@@ -3711,6 +3859,7 @@
     const wasOpen = popup.classList.contains("is-movie-search-open") || pill?.classList.contains("is-movie-search-open");
     if (!wasOpen) return false;
     closeDetailSheet();
+    clearBannerQuotaTimer();
     if (state.activeController) state.activeController.abort();
     if (state.enrichController) state.enrichController.abort();
     clearTimeout(state.debounceTimer);
@@ -3740,6 +3889,7 @@
       clr?.classList.add("visible");
     }
     attachSearchEvents(body, inp, clr, head.querySelector(".mr-pill-go"));
+    syncBannerQuotaTimer();
     ensureQuotaSynced();
     window.SceneActivity?.refresh?.();
     setTimeout(() => inp?.focus(), 60);
@@ -3838,7 +3988,7 @@
         if (!admin && st === "disapproved" && req.uid) {
           const cdSt = getShowReqState(req.uid);
           if (cdSt.state === "cooldown") {
-            reReqHtml = `<div class="mr-dis-cooldown">⏳ Exact 24h baad (${esc(formatExactClockLeft(cdSt.remainingMs))}) firse request kar sakte hain</div>`;
+            reReqHtml = `<div class="mr-dis-cooldown">Exact 24h baad ${renderWatchHTML(cdSt.remainingMs, `data-mr-dis-cd="${esc(req.uid)}"`)} par firse request kar sakte hain</div>`;
           } else if (cdSt.state === "ready" || cdSt.state === "none") {
             reReqHtml = `<button type="button" class="mr-btn primary mr-rereq-btn" data-mr-rereq="${esc(req.id)}">↻ 24h Poore Hue · Request Again</button>`;
           }
@@ -3929,8 +4079,10 @@
       admInput.addEventListener("input", () => {
         state.adminNameFilter = admInput.value;
         listBox.innerHTML = buildCardsHtml();
+        syncBannerQuotaTimer();
       });
     }
+    syncBannerQuotaTimer();
 
     panel.onclick = async (e) => {
       if (e.target.closest("[data-mr-empty-discover]")) {
@@ -4478,14 +4630,19 @@
     const needsCdTick = detReqSt.state === "cooldown";
     const needsQuotaTick = Boolean(!saved && qInit?.blockedBy && gate.state !== "locked" && detReqSt.state !== "cooldown");
     if (!needsAgeTick && !needsCdTick && !needsQuotaTick) return;
+    const ageCdEl = needsAgeTick ? body.querySelector("[data-mr-age-cd]") : null;
+    const cdWatchEl = needsCdTick ? body.querySelector("[data-mr-cd-watch]") : null;
+    const qCdEl = needsQuotaTick ? body.querySelector("[data-mr-quota-cd]") : null;
+    const btnWatchEl = needsQuotaTick ? body.querySelector("[data-mr-btn-watch]") : null;
+    const reqBtnEl = (needsCdTick || needsQuotaTick) ? body.querySelector("[data-mr-det-req]") : null;
     ageCountdownTimer = window.setInterval(() => {
       if (!state.activeDetailItem || state.activeDetailItem.uid !== item.uid || !body.isConnected) { clearAgeCountdownTimer(); return; }
+      if (document.hidden) return;
       let changedMode = false;
       if (needsAgeTick) {
-        const cdEl = body.querySelector("[data-mr-age-cd]");
         const fresh = getAgeGateInfo(item);
         if (fresh.state === "allowed" || (fresh.state === "force" && gate.state !== "force")) changedMode = true;
-        else if (cdEl) cdEl.textContent = fresh.text;
+        else if (ageCdEl) patchAgeCountdownEl(ageCdEl, fresh);
       }
       if (needsCdTick) {
         const freshSt = getShowReqState(item.uid);
@@ -4493,8 +4650,8 @@
           changedMode = true;
           refreshSearchToggleButtons();
         } else {
-          const reqBtn = body.querySelector("[data-mr-det-req]");
-          if (reqBtn) reqBtn.textContent = `⏳ Re-request in ${formatExactClockLeft(freshSt.remainingMs)}`;
+          if (cdWatchEl) patchWatchEl(cdWatchEl, freshSt.remainingMs);
+          else if (reqBtnEl) reqBtnEl.textContent = `Re-request in ${formatClockHMS(freshSt.remainingMs)}`;
         }
       }
       if (needsQuotaTick) {
@@ -4504,10 +4661,9 @@
           refreshSearchToggleButtons();
           refreshVisibleQuotaUI();
         } else {
-          const qCd = body.querySelector("[data-mr-quota-cd]");
-          if (qCd) qCd.textContent = formatExactClockLeft(freshQ.retryAfterMs);
-          const qPtrTime = body.querySelector("[data-mr-quota-ptr-time]");
-          if (qPtrTime) qPtrTime.textContent = formatHoursMinutesLeft(freshQ.retryAfterMs);
+          patchWatchEl(qCdEl, freshQ.retryAfterMs);
+          if (btnWatchEl) patchWatchEl(btnWatchEl, freshQ.retryAfterMs);
+          else if (reqBtnEl && reqBtnEl.classList.contains("is-quota-locked")) reqBtnEl.innerHTML = `Wait ${renderWatchHTML(freshQ.retryAfterMs, "data-mr-btn-watch", "is-btn")}`;
         }
       }
       if (changedMode) {
@@ -4529,9 +4685,6 @@
     const heroSlot = body.querySelector("[data-mr-hero-age-slot]");
     if (heroSlot) heroSlot.innerHTML = cleanAge ? `<span class="mr-age-chip ${cleanAge.tier}">${esc(cleanAge.short)}</span>` : "";
 
-    const bannerSlot = body.querySelector("[data-mr-age-banner-slot]");
-    if (bannerSlot) bannerSlot.innerHTML = cleanAge ? `<div class="mr-age-banner ${cleanAge.tier}"><span class="mr-age-big">${esc(cleanAge.short)}</span><span>${esc(cleanAge.guide || cleanAge.meaning)}</span></div>` : "";
-
     const saved = isRequested(item.uid);
     const detMeta = getDetailReqButtonState(item);
     const gate = detMeta.gate;
@@ -4539,7 +4692,7 @@
     if (gateSlot) {
       if (!saved && gate.state !== "allowed") {
         gateSlot.style.cssText = "position:relative;z-index:3;margin-top:9px;";
-        gateSlot.innerHTML = `<div class="mr-age-gate-box${gate.state === "force" ? " is-close" : ""}"><div class="mr-age-gate-title">${gate.state === "force" ? `Almost Eligible (${gate.minAge}+) · Force Request Available` : `Age Restricted (${gate.minAge}+)`}</div><div class="mr-age-gate-cd" data-mr-age-cd>${esc(gate.text)}</div></div>`;
+        gateSlot.innerHTML = buildAgeGateBoxHTML(gate);
       } else {
         gateSlot.style.cssText = "display:none;";
         gateSlot.innerHTML = "";
@@ -4552,16 +4705,12 @@
       if (qSlots.topHtml) { qTopSlot.style.cssText = "position:relative;z-index:3;margin-top:8px;"; qTopSlot.innerHTML = qSlots.topHtml; }
       else { qTopSlot.style.cssText = "display:none;"; qTopSlot.innerHTML = ""; }
     }
-    const qPtrSlot = body.querySelector("[data-mr-quota-ptr]");
-    if (qPtrSlot) {
-      if (qSlots.ptrHtml) { qPtrSlot.style.cssText = "position:relative;z-index:3;"; qPtrSlot.innerHTML = qSlots.ptrHtml; }
-      else { qPtrSlot.style.cssText = "display:none;"; qPtrSlot.innerHTML = ""; }
-    }
 
     const reqBtn = body.querySelector("[data-mr-det-req]");
     if (reqBtn) {
       reqBtn.className = `mr-btn mr-cta-req ${detMeta.cls}`;
-      reqBtn.textContent = detMeta.text;
+      if (detMeta.html) reqBtn.innerHTML = detMeta.html;
+      else reqBtn.textContent = detMeta.text;
     }
 
     body.querySelectorAll("[data-mr-ep-req]").forEach(rb => {
@@ -4570,6 +4719,8 @@
       if (em.cls) em.cls.split(/\s+/).filter(Boolean).forEach(c => rb.classList.add(c));
       rb.textContent = em.icon;
     });
+    alignDetailWarningArrows(body);
+    requestAnimationFrame(() => alignDetailWarningArrows(body));
     startAgeCountdown(item, body);
   }
 
@@ -4956,10 +5107,8 @@
     const keepTrailerNode = (state.activeDetailState.trailerOpen && existingTrailerSlot && existingTrailerSlot.firstElementChild) ? existingTrailerSlot.firstElementChild : null;
 
     const reqBtnCls = detMeta.cls;
-    const reqBtnText = detMeta.text;
-    const ageGateBanner = (!saved && gate.state !== "allowed")
-      ? `<div class="mr-age-gate-box${gate.state === "force" ? " is-close" : ""}"><div class="mr-age-gate-title">${gate.state === "force" ? `Almost Eligible (${gate.minAge}+) · Force Request Available` : `Age Restricted (${gate.minAge}+)`}</div><div class="mr-age-gate-cd" data-mr-age-cd>${esc(gate.text)}</div></div>`
-      : "";
+    const reqBtnContent = detMeta.html || esc(detMeta.text);
+    const ageGateBanner = (!saved && gate.state !== "allowed") ? buildAgeGateBoxHTML(gate) : "";
     const quotaSlots = buildQuotaDetailSlots(detMeta.quota);
 
     const castList = item.castDetailed?.length ? item.castDetailed : (item.cast || []).map(name => ({ name, role: "", photo: null }));
@@ -5028,10 +5177,9 @@
         <div data-mr-quota-top style="${quotaSlots.topHtml ? "position:relative;z-index:3;margin-top:8px;" : "display:none;"}">${quotaSlots.topHtml}</div>
         <div class="mr-cta-row">
           <button type="button" class="mr-trailer-btn${state.activeDetailState.trailerOpen ? " is-open" : ""}" data-mr-trailer-btn aria-expanded="${state.activeDetailState.trailerOpen ? "true" : "false"}">${state.activeDetailState.trailerOpen ? "■ Hide Trailer" : "▶ Watch Trailer"}</button>
-          <button type="button" class="mr-btn mr-cta-req ${reqBtnCls}" data-mr-det-req>${reqBtnText}</button>
+          <button type="button" class="mr-btn mr-cta-req ${reqBtnCls}" data-mr-det-req>${reqBtnContent}</button>
           ${item.imdbId ? `<button type="button" class="mr-btn mr-cta-icon" data-mr-det-copy aria-label="Copy ID" title="Copy IMDb ID">ID</button>` : ""}
         </div>
-        <div data-mr-quota-ptr style="${quotaSlots.ptrHtml ? "position:relative;z-index:3;" : "display:none;"}">${quotaSlots.ptrHtml}</div>
         <div class="mr-trailer-slot" style="position:relative;z-index:3;" data-mr-trailer-slot></div>
       </div>
       <div class="mr-det-body-pad">
@@ -5053,7 +5201,6 @@
             <span class="mr-score-sub">${esc(seasonStatSub)}</span>
           </div>
         </div>
-        <div data-mr-age-banner-slot>${cleanAge ? `<div class="mr-age-banner ${cleanAge.tier}"><span class="mr-age-big">${esc(cleanAge.short)}</span><span>${esc(cleanAge.guide || cleanAge.meaning)}</span></div>` : ""}</div>
         ${existingReq && existingReq.adminMessage ? `<div class="mr-admin-msg-box ${existingReq.status || "pending"}" style="margin-bottom:10px;"><b>Admin message (${esc((existingReq.status || "pending").toUpperCase())})</b>${esc(existingReq.adminMessage)}</div>` : ""}
         ${item.awards ? `<div class="mr-award-ribbon"><span>🏆</span><span>${esc(item.awards)}</span></div>` : ""}
         ${item.plot ? `<div class="mr-ed-section"><div class="mr-ed-head"><span class="mr-ed-title">Storyline</span></div><div class="mr-info-text" data-mr-plot-text>${esc(plotText)}</div>${longPlot ? `<button type="button" class="mr-link-btn" style="padding-left:0;margin-top:4px;" data-mr-plot-toggle>${state.activeDetailState.plotExpanded ? "Show less" : "Read more"}</button>` : ""}</div>` : ""}
@@ -5126,6 +5273,8 @@
       }
     }
 
+    alignDetailWarningArrows(body);
+    requestAnimationFrame(() => alignDetailWarningArrows(body));
     startAgeCountdown(item, body);
 
     const heroEl = body.querySelector(".mr-cinema-hero");
