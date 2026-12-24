@@ -3823,16 +3823,34 @@
             if (!nextLayer.isConnected || !curLayer.isConnected) return;
             nextLayer.style.zIndex = "1";
             curLayer.style.zIndex = "0";
+            let swapCleaned = false;
+            let swapFallbackTid = 0;
+            const cleanupSwap = () => {
+              if (swapCleaned) return;
+              swapCleaned = true;
+              if (swapFallbackTid) { clearTimeout(swapFallbackTid); swapFallbackTid = 0; }
+              nextLayer.removeEventListener("transitionend", onSwapEnd);
+              if (nextLayer.isConnected) {
+                // If compositor stalled/deferred transition off-screen, finalize .is-loaded target opacity cleanly before hiding curLayer
+                if (parseFloat(window.getComputedStyle(nextLayer).opacity || "0") < 0.35) {
+                  nextLayer.style.transition = "none";
+                  void window.getComputedStyle(nextLayer).opacity;
+                  nextLayer.style.transition = "";
+                }
+                nextLayer.style.zIndex = "0";
+              }
+              if (curLayer.isConnected) curLayer.classList.remove("is-loaded");
+            };
+            const onSwapEnd = (ev) => {
+              if (ev.target === nextLayer && ev.propertyName === "opacity") cleanupSwap();
+            };
             requestAnimationFrame(() => {
               if (!nextLayer.isConnected || !curLayer.isConnected) return;
-              // Force layout + opacity style commit so transition clock latches reliably even on throttled/low-end/headless layers
               void nextLayer.offsetWidth;
+              nextLayer.addEventListener("transitionend", onSwapEnd);
               nextLayer.classList.add("is-loaded");
               void window.getComputedStyle(nextLayer).opacity;
-              window.setTimeout(() => {
-                if (curLayer.isConnected) curLayer.classList.remove("is-loaded");
-                if (nextLayer.isConnected) nextLayer.style.zIndex = "0";
-              }, 860);
+              swapFallbackTid = window.setTimeout(cleanupSwap, 920);
             });
           };
           nextLayer.removeAttribute("loading");
@@ -4722,8 +4740,8 @@
 
         return `<article class="mr-req-card is-hero-card status-${st}" data-mr-req-id="${esc(req.id)}" data-mr-hero-key="${esc(hKey)}">
         <div class="mr-req-hero" role="button" tabindex="0" data-mr-open-req="${esc(req.id)}" data-mr-req-slides="${esc(JSON.stringify(slideList))}" data-slide-idx="0" aria-label="Open ${esc(req.title)} details">
-          <img class="mr-req-bg-img is-layer-a${bgUrl ? " is-loaded" : ""}" data-mr-req-bg="${esc(hKey)}"${bgUrl ? ` src="${esc(bgUrl)}"` : ""} alt="" aria-hidden="true" loading="lazy" decoding="async" referrerpolicy="no-referrer" />
-          <img class="mr-req-bg-img is-layer-b" data-mr-req-bg-b="${esc(hKey)}"${secondBg ? ` src="${esc(secondBg)}"` : ""} alt="" aria-hidden="true" loading="lazy" decoding="async" referrerpolicy="no-referrer" />
+          <img class="mr-req-bg-img is-layer-a${bgUrl ? " is-loaded" : ""}" data-mr-req-bg="${esc(hKey)}"${bgUrl ? ` src="${esc(bgUrl)}"` : ""} alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />
+          <img class="mr-req-bg-img is-layer-b" data-mr-req-bg-b="${esc(hKey)}"${secondBg ? ` src="${esc(secondBg)}"` : ""} alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />
           <div class="mr-req-bg-scrim" aria-hidden="true"></div>
           <div class="mr-req-hero-row is-float-flow">
             <div class="mr-req-poster">
@@ -4890,8 +4908,8 @@
 
         return `<article class="mr-req-card is-hero-card is-series-group status-${aggSt}" data-mr-series-grp="${esc(grp.key)}" data-mr-hero-key="${esc(hKey)}">
           <div class="mr-req-hero" role="button" tabindex="0" data-mr-open-parent="${esc(grp.firstReq.id)}" data-mr-req-slides="${esc(JSON.stringify(slideList))}" data-slide-idx="0" aria-label="Open ${esc(grp.showTitle)} series details">
-            <img class="mr-req-bg-img is-layer-a${bgUrl ? " is-loaded" : ""}" data-mr-req-bg="${esc(hKey)}"${bgUrl ? ` src="${esc(bgUrl)}"` : ""} alt="" aria-hidden="true" loading="lazy" decoding="async" referrerpolicy="no-referrer" />
-            <img class="mr-req-bg-img is-layer-b" data-mr-req-bg-b="${esc(hKey)}"${secondBg ? ` src="${esc(secondBg)}"` : ""} alt="" aria-hidden="true" loading="lazy" decoding="async" referrerpolicy="no-referrer" />
+            <img class="mr-req-bg-img is-layer-a${bgUrl ? " is-loaded" : ""}" data-mr-req-bg="${esc(hKey)}"${bgUrl ? ` src="${esc(bgUrl)}"` : ""} alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />
+            <img class="mr-req-bg-img is-layer-b" data-mr-req-bg-b="${esc(hKey)}"${secondBg ? ` src="${esc(secondBg)}"` : ""} alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />
             <div class="mr-req-bg-scrim" aria-hidden="true"></div>
             <div class="mr-req-hero-row is-float-flow">
               <div class="mr-req-poster">
