@@ -1796,6 +1796,12 @@ html.day-theme-active .mr-det-suggest-wrap {
   object-fit: cover;
   display: block;
 }
+.mr-poster-rating.sug {
+  font-size: 7.5px;
+  padding: 1px 3.5px;
+  right: 2px;
+  bottom: 2px;
+}
 .mr-det-sug-info {
   flex: 1 1 auto;
   min-width: 0;

@@ -965,6 +965,170 @@ export default {
         });
       }
 
+      if (action === "person_credits") {
+        if (method !== "GET") return json({ error: "Use GET" }, 405, cors);
+        const query = cleanMovieReqText(url.searchParams.get("q") || "", 120);
+        if (!query || query.length < 2) return json({ error: "Query required" }, 400, cors);
+
+        const edgeCacheKey = new Request(`https://person-credits-cache.internal/v1?q=${encodeURIComponent(normMediaTitle(query))}`);
+        const edgeCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
+        if (edgeCache) {
+          const cachedRes = await edgeCache.match(edgeCacheKey).catch(() => null);
+          if (cachedRes) {
+            const out = new Response(cachedRes.body, cachedRes);
+            for (const [k, v] of Object.entries(cors)) out.headers.set(k, v);
+            return out;
+          }
+        }
+
+        const nTarget = normMediaTitle(query);
+        const cleanReleaseTitle = (rawTitle) => {
+          let t = String(rawTitle || "");
+          t = t.replace(/^\s*(?:\[[^\]]{1,40}\]\s*)+/g, "");
+          t = t.replace(/\(\s*(?:19|20)\d{2}(?:\s*[-–]\s*(?:\d{4})?)?\s*\)[\s\S]*$/i, "");
+          t = t.replace(/\b(?:Season\s*\d+|S\d{1,2}(?:-S\d{1,2})?|480p|720p|1080p|2160p|4K|WEB-DL|BluRay|HDRip|UNCENSORED|REMASTERED|HYBRID|IMAX)\b[\s\S]*$/i, "");
+          return t.trim();
+        };
+
+        let personFound = false;
+        let personName = "";
+        let personRole = "";
+        let personId = "";
+        const titleItems = [];
+        const creditItems = [];
+        const seenImdb = new Set();
+
+        const slug = query.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 64) || "a";
+        const firstChar = /^[a-z0-9]/.test(slug) ? slug[0] : "x";
+
+        const [sgRes, olaRes] = await Promise.allSettled([
+          fetch(`https://v3.sg.media-imdb.com/suggestion/${firstChar}/${encodeURIComponent(slug)}.json`, {
+            headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" },
+            cf: { cacheTtl: 3600, cacheEverything: true }
+          }).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch(`https://v8.olamovies.mov/api/search?q=${encodeURIComponent(query)}&limit=50`, {
+            headers: { "User-Agent": "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36", "Accept": "application/json" },
+            cf: { cacheTtl: 3600, cacheEverything: true }
+          }).then(r => r.ok ? r.json() : null).catch(() => null)
+        ]);
+
+        const sgList = Array.isArray(sgRes.value?.d) ? sgRes.value.d : [];
+        for (const h of sgList) {
+          const hid = String(h?.id || "").trim();
+          if (!hid || hid.startsWith("/")) continue;
+          if (/^nm\d+$/i.test(hid)) {
+            const hn = normMediaTitle(h.l || "");
+            if (hn && (hn === nTarget || (nTarget.length >= 4 && (hn.startsWith(nTarget + " ") || hn.includes(nTarget)))) && (!personFound || (h.rank || 9e9) < 150000)) {
+              personFound = true;
+              personName = String(h.l || query).trim();
+              personId = hid;
+              personRole = String(h.s || "").trim();
+            }
+            const kfMatch = String(h.s || "").match(/(?:Actor|Actress|Director|Writer|Producer|Creator|Editor|Cinematographer|Composer),\s*(.+?)\s*\((\d{4})/i);
+            if (kfMatch?.[1] && personFound) {
+              creditItems.push({
+                title: kfMatch[1].trim(),
+                year: parseInt(kfMatch[2], 10) || null,
+                type: "movie",
+                poster: null,
+                imdbRank: h.rank || null,
+                matchedCreditRole: String(h.s || "").split(",")[0].trim()
+              });
+            }
+          } else if (/^tt\d+$/i.test(hid) && h.l) {
+            seenImdb.add(hid);
+            const qid = String(h.qid || h.q || "").toLowerCase();
+            const isSeries = /series|tvmini|tv/i.test(qid) && !/movie/i.test(qid);
+            titleItems.push({
+              imdbId: hid,
+              title: String(h.l).trim(),
+              year: h.y ? Number(h.y) : null,
+              type: isSeries ? "series" : "movie",
+              poster: typeof h.i?.imageUrl === "string" ? h.i.imageUrl : null,
+              imdbRank: h.rank || null,
+              cast: h.s ? String(h.s).split(",").map(s => s.trim()).filter(Boolean) : []
+            });
+          }
+        }
+
+        const olaList = Array.isArray(olaRes.value?.items) ? olaRes.value.items : [];
+        for (const c of olaList) {
+          if (!c || !c.title || typeof c.url !== "string") continue;
+          const postImdb = String(c.poster || "").match(/\/posters\/(tt\d{6,10})\//i)?.[1]?.toLowerCase() || "";
+          const isTv = /^\/(?:tv-series|tv-shows)\//i.test(c.url) || /tv\s*(?:series|shows)/i.test(String(c.category || ""));
+          const rawYr = String(c.title).match(/\(\s*((?:19|20)\d{2})\b/)?.[1] || String(c.slug || "").match(/(?:^|-)((?:19|20)\d{2})(?:-|$)/)?.[1] || "";
+          const yr = rawYr ? parseInt(rawYr, 10) : null;
+          const cleaned = cleanReleaseTitle(c.title);
+          if (!cleaned || /\b(?:collection|all movies|trilogy|quadrilogy)\b/i.test(c.title)) continue;
+          creditItems.push({
+            imdbId: postImdb || null,
+            title: cleaned,
+            year: yr,
+            type: isTv ? "series" : "movie",
+            poster: (typeof c.poster === "string" && /^https:/i.test(c.poster)) ? c.poster : (typeof c.image === "string" && /^https:/i.test(c.image) ? c.image : null),
+            rating: (typeof c.rating === "number" && c.rating > 0) ? Number(c.rating) : null,
+            genres: c.category ? [String(c.category).replace(/\s*(?:TV Series|TV Shows|Movies)$/i, "").trim()].filter(Boolean) : []
+          });
+        }
+
+        const tmdbKey = String(env.TMDB_API_KEY || "").trim();
+        if (tmdbKey && nTarget) {
+          try {
+            const pRes = await fetch(`https://api.themoviedb.org/3/search/person?query=${encodeURIComponent(query)}&api_key=${encodeURIComponent(tmdbKey)}`, {
+              cf: { cacheTtl: 3600, cacheEverything: true }
+            });
+            const pJson = pRes.ok ? await pRes.json().catch(() => null) : null;
+            const pHit = (pJson?.results || []).find(p => normMediaTitle(p?.name || "") === nTarget) || pJson?.results?.[0];
+            if (pHit?.id && (normMediaTitle(pHit.name) === nTarget || (nTarget.length >= 4 && normMediaTitle(pHit.name).includes(nTarget)))) {
+              personFound = true;
+              personName = personName || pHit.name;
+              const crRes = await fetch(`https://api.themoviedb.org/3/person/${pHit.id}/combined_credits?api_key=${encodeURIComponent(tmdbKey)}`, {
+                cf: { cacheTtl: 3600, cacheEverything: true }
+              });
+              const crJson = crRes.ok ? await crRes.json().catch(() => null) : null;
+              const allCr = [...(Array.isArray(crJson?.cast) ? crJson.cast : []), ...(Array.isArray(crJson?.crew) ? crJson.crew : [])];
+              allCr.sort((a, b) => (b.popularity || 0) - (a.popularity || 0) || (b.vote_count || 0) - (a.vote_count || 0));
+              for (const x of allCr.slice(0, 60)) {
+                const t = x.title || x.name || "";
+                if (!t) continue;
+                const d = x.release_date || x.first_air_date || "";
+                creditItems.push({
+                  title: t,
+                  year: d ? parseInt(d.slice(0, 4), 10) : null,
+                  type: x.media_type === "tv" ? "series" : "movie",
+                  poster: x.poster_path ? `https://image.tmdb.org/t/p/w342${x.poster_path}` : null,
+                  rating: x.vote_average ? Number(Number(x.vote_average).toFixed(1)) : null,
+                  ratingVotes: x.vote_count || null,
+                  popularity: x.popularity || null,
+                  matchedCreditRole: x.job || (x.character ? `as ${x.character}` : "Cast")
+                });
+              }
+            }
+          } catch {}
+        }
+
+        const hasAny = Boolean(personFound || titleItems.length || creditItems.length);
+        const ttl = hasAny ? 3600 : 300;
+        const payload = {
+          success: true,
+          personFound,
+          personName,
+          personId,
+          personRole,
+          titleItems,
+          creditItems
+        };
+        const respToCache = new Response(JSON.stringify(payload), {
+          status: 200,
+          headers: { ...JSON_HEADERS, "Cache-Control": `public, max-age=${ttl}` }
+        });
+        if (edgeCache) await edgeCache.put(edgeCacheKey, respToCache.clone()).catch(() => {});
+        return new Response(respToCache.body, {
+          status: 200,
+          headers: { ...JSON_HEADERS, ...cors, "Cache-Control": `public, max-age=${ttl}` }
+        });
+      }
+
       if (action === "cert_lookup") {
         if (method !== "GET") return json({ error: "Use GET" }, 405, cors);
         const rawId = cleanMovieReqText(url.searchParams.get("id") || "", 20).toLowerCase();
