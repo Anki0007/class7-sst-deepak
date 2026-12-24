@@ -212,6 +212,7 @@ function sanitizeMovieRequestPayload(raw, requester, isAdminUser) {
     poster: cleanMovieReqUrl(raw.poster),
     parentPoster: cleanMovieReqUrl(raw.parentPoster),
     backdrop: cleanMovieReqUrl(raw.backdrop),
+    backdrops: Array.isArray(raw.backdrops) ? raw.backdrops.slice(0, 6).map(cleanMovieReqUrl).filter(Boolean) : [],
     parentYear: intOrNull(raw.parentYear, 1880, 2100),
     tagline: cleanMovieReqText(raw.tagline, 220),
     rating: numOrNull(raw.rating, 0.1, 10),

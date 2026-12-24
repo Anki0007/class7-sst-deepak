@@ -3789,13 +3789,48 @@
     const bannerEls = [...document.querySelectorAll("[data-mr-quota-banner-cd]")];
     const disEls = [...document.querySelectorAll("[data-mr-dis-cd]")];
     const flipEls = [...document.querySelectorAll("[data-mr-ep-flip]")];
-    if (!bannerEls.length && !disEls.length && !flipEls.length) return;
+    const reqHeroes = [...document.querySelectorAll("[data-mr-req-slides]")];
+    if (!bannerEls.length && !disEls.length && !flipEls.length && !reqHeroes.length) return;
     bannerQuotaTimer = window.setInterval(() => {
       if (document.hidden) return;
       const liveBanners = bannerEls.filter(el => el.isConnected);
       const liveDis = disEls.filter(el => el.isConnected);
       const liveFlips = flipEls.filter(el => el.isConnected);
-      if (!liveBanners.length && !liveDis.length && !liveFlips.length) { clearBannerQuotaTimer(); return; }
+      const liveHeroes = reqHeroes.filter(el => el.isConnected);
+      if (!liveBanners.length && !liveDis.length && !liveFlips.length && !liveHeroes.length) { clearBannerQuotaTimer(); return; }
+      flipCycleTick = (flipCycleTick + 1) % 3000;
+      // Cycle dual-layer backdrops smoothly across multi-slide Request Card heroes every 4s
+      if (liveHeroes.length && (flipCycleTick % 4) === 0 && flipCycleTick > 0) {
+        for (let i = 0; i < liveHeroes.length; i++) {
+          const hero = liveHeroes[i];
+          if (hero._bgSwapping) continue;
+          let slides = hero._slidesArr;
+          if (!slides) {
+            try { slides = JSON.parse(hero.getAttribute("data-mr-req-slides") || "[]"); } catch { slides = []; }
+            hero._slidesArr = Array.isArray(slides) ? slides : [];
+          }
+          if (hero._slidesArr.length < 2) continue;
+          const curLayer = hero.querySelector('.mr-req-bg-img.is-loaded');
+          const nextLayer = [...hero.querySelectorAll('.mr-req-bg-img')].find(img => img !== curLayer);
+          if (!curLayer || !nextLayer) continue;
+          const nxtIdx = ((Number(hero.dataset.slideIdx || 0) + 1) % hero._slidesArr.length);
+          hero.dataset.slideIdx = String(nxtIdx);
+          const nextSrc = hero._slidesArr[nxtIdx];
+          hero._bgSwapping = true;
+          const finishSwap = () => {
+            hero._bgSwapping = false;
+            if (!nextLayer.isConnected || !curLayer.isConnected) return;
+            requestAnimationFrame(() => {
+              nextLayer.classList.add("is-loaded");
+              curLayer.classList.remove("is-loaded");
+            });
+          };
+          nextLayer.onload = () => finishSwap();
+          nextLayer.onerror = () => { hero._bgSwapping = false; };
+          if (nextLayer.getAttribute("src") === nextSrc && nextLayer.complete && nextLayer.naturalWidth >= 20) finishSwap();
+          else nextLayer.src = nextSrc;
+        }
+      }
       if (liveBanners.length && !isAdminNow()) {
         const freshQ = getClientQuotaSnapshot();
         if (!freshQ.blockedBy) {
@@ -3817,7 +3852,6 @@
       if (liveFlips.length) {
         const nowMs = Date.now();
         let anyEpExpired = false;
-        flipCycleTick = (flipCycleTick + 1) % 3000;
         const doPhaseFlip = (flipCycleTick % 3) === 0;
         const nextPhase = doPhaseFlip ? Math.floor(flipCycleTick / 3) % 3 : null;
         const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
@@ -3961,6 +3995,7 @@
       tmdbId: item.tmdbId || null,
       poster: cleanImgUrl(item.poster) || "",
       backdrop: cleanImgUrl(item.olaBackdrops?.[0] || item.backdrop || "") || "",
+      backdrops: (Array.isArray(item.olaBackdrops) ? item.olaBackdrops : []).slice(0, 6).map(cleanImgUrl).filter(Boolean),
       tagline: String(item.tagline || "").trim().slice(0, 220),
       rating: item.rating || null,
       ratingVotes: item.ratingVotes || null,
@@ -4629,7 +4664,13 @@
         const yearStr = req.year ? formatYearDisplay(req) : "";
         const cleanReqAge = sanitizeAgeDisplay(req.age || heroMeta.age);
         const taglineTxt = String(req.tagline || heroMeta.tagline || "").trim();
-        const bgUrl = cleanImgUrl(req.backdrop || heroMeta.backdrop || req.poster) || "";
+        const slideList = [...new Set([
+          ...(Array.isArray(heroMeta.backdrops) ? heroMeta.backdrops : []),
+          ...(Array.isArray(req.backdrops) ? req.backdrops : []),
+          req.backdrop, heroMeta.backdrop, req.poster
+        ].map(cleanImgUrl).filter(Boolean))].slice(0, 6);
+        const bgUrl = slideList[0] || "";
+        const secondBg = slideList[1] || "";
         const ratingVal = req.rating || heroMeta.rating || null;
         const ratingVotes = req.ratingVotes || heroMeta.ratingVotes || null;
         const ratingSrc = req.ratingSource || heroMeta.ratingSource || "IMDb";
@@ -4665,8 +4706,9 @@
         const hKey = req.imdbId || `id_${req.id}`;
 
         return `<article class="mr-req-card is-hero-card status-${st}" data-mr-req-id="${esc(req.id)}" data-mr-hero-key="${esc(hKey)}">
-        <div class="mr-req-hero" role="button" tabindex="0" data-mr-open-req="${esc(req.id)}" aria-label="Open ${esc(req.title)} details">
-          ${bgUrl ? `<img class="mr-req-bg-img is-loaded" data-mr-req-bg="${esc(hKey)}" src="${esc(bgUrl)}" alt="" aria-hidden="true" loading="lazy" decoding="async" referrerpolicy="no-referrer" />` : `<img class="mr-req-bg-img" data-mr-req-bg="${esc(hKey)}" alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />`}
+        <div class="mr-req-hero" role="button" tabindex="0" data-mr-open-req="${esc(req.id)}" data-mr-req-slides="${esc(JSON.stringify(slideList))}" data-slide-idx="0" aria-label="Open ${esc(req.title)} details">
+          <img class="mr-req-bg-img is-layer-a${bgUrl ? " is-loaded" : ""}" data-mr-req-bg="${esc(hKey)}"${bgUrl ? ` src="${esc(bgUrl)}"` : ""} alt="" aria-hidden="true" loading="lazy" decoding="async" referrerpolicy="no-referrer" />
+          <img class="mr-req-bg-img is-layer-b" data-mr-req-bg-b="${esc(hKey)}"${secondBg ? ` src="${esc(secondBg)}"` : ""} alt="" aria-hidden="true" loading="lazy" decoding="async" referrerpolicy="no-referrer" />
           <div class="mr-req-bg-scrim" aria-hidden="true"></div>
           <div class="mr-req-hero-row">
             <div class="mr-req-poster">
@@ -4737,7 +4779,13 @@
         const yearStr = grp.year ? String(grp.year) : (heroMeta.year ? String(heroMeta.year) : "");
         const cleanGrpAge = sanitizeAgeDisplay(grp.age || heroMeta.age);
         const taglineTxt = String(grp.tagline || grp.firstReq?.tagline || heroMeta.tagline || "").trim();
-        const bgUrl = cleanImgUrl(grp.backdrop || grp.firstReq?.backdrop || heroMeta.backdrop || grp.poster) || "";
+        const slideList = [...new Set([
+          ...(Array.isArray(heroMeta.backdrops) ? heroMeta.backdrops : []),
+          ...(Array.isArray(grp.firstReq?.backdrops) ? grp.firstReq.backdrops : []),
+          grp.backdrop, grp.firstReq?.backdrop, heroMeta.backdrop, grp.poster
+        ].map(cleanImgUrl).filter(Boolean))].slice(0, 6);
+        const bgUrl = slideList[0] || "";
+        const secondBg = slideList[1] || "";
         const ratingVal = grp.rating || heroMeta.rating || null;
         const ratingVotes = grp.ratingVotes || grp.firstReq?.ratingVotes || heroMeta.ratingVotes || null;
         const ratingSrc = grp.firstReq?.ratingSource || heroMeta.ratingSource || "IMDb";
@@ -4831,8 +4879,9 @@
         }).join("");
 
         return `<article class="mr-req-card is-hero-card is-series-group status-${aggSt}" data-mr-series-grp="${esc(grp.key)}" data-mr-hero-key="${esc(hKey)}">
-          <div class="mr-req-hero" role="button" tabindex="0" data-mr-open-parent="${esc(grp.firstReq.id)}" aria-label="Open ${esc(grp.showTitle)} series details">
-            ${bgUrl ? `<img class="mr-req-bg-img is-loaded" data-mr-req-bg="${esc(hKey)}" src="${esc(bgUrl)}" alt="" aria-hidden="true" loading="lazy" decoding="async" referrerpolicy="no-referrer" />` : `<img class="mr-req-bg-img" data-mr-req-bg="${esc(hKey)}" alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />`}
+          <div class="mr-req-hero" role="button" tabindex="0" data-mr-open-parent="${esc(grp.firstReq.id)}" data-mr-req-slides="${esc(JSON.stringify(slideList))}" data-slide-idx="0" aria-label="Open ${esc(grp.showTitle)} series details">
+            <img class="mr-req-bg-img is-layer-a${bgUrl ? " is-loaded" : ""}" data-mr-req-bg="${esc(hKey)}"${bgUrl ? ` src="${esc(bgUrl)}"` : ""} alt="" aria-hidden="true" loading="lazy" decoding="async" referrerpolicy="no-referrer" />
+            <img class="mr-req-bg-img is-layer-b" data-mr-req-bg-b="${esc(hKey)}"${secondBg ? ` src="${esc(secondBg)}"` : ""} alt="" aria-hidden="true" loading="lazy" decoding="async" referrerpolicy="no-referrer" />
             <div class="mr-req-bg-scrim" aria-hidden="true"></div>
             <div class="mr-req-hero-row">
               <div class="mr-req-poster">
@@ -4934,8 +4983,8 @@
         if (!refReq) return;
         const cK = `reqh_${refReq.imdbId || normStr(refReq.parentShow || refReq.title)}`;
         if (enrichCache.has(cK)) return;
-        if (refReq.backdrop && refReq.tagline && refReq.ratingVotes) {
-          enrichCache.set(cK, { backdrop: refReq.backdrop, tagline: refReq.tagline, rating: refReq.rating, ratingVotes: refReq.ratingVotes, ratingSource: refReq.ratingSource, genres: refReq.genres, age: refReq.age, statusObj: refReq.statusObj });
+        if (refReq.backdrops?.length > 1 && refReq.tagline && refReq.ratingVotes) {
+          enrichCache.set(cK, { backdrop: refReq.backdrop, backdrops: refReq.backdrops, tagline: refReq.tagline, rating: refReq.rating, ratingVotes: refReq.ratingVotes, ratingSource: refReq.ratingSource, genres: refReq.genres, age: refReq.age, statusObj: refReq.statusObj });
           return;
         }
         seenHeroK.add(hk);
@@ -4991,8 +5040,14 @@
                 }
                 if (updatedPlotAny) persistLocalRequests();
               }
+              const allDrops = [...new Set([
+                ...(Array.isArray(tmp.olaBackdrops) ? tmp.olaBackdrops : []),
+                cleanImgUrl(tmp.backdrop),
+                cleanImgUrl(refReq.poster)
+              ].filter(Boolean))].slice(0, 6);
               const meta = {
-                backdrop: cleanImgUrl(tmp.olaBackdrops?.[0] || tmp.backdrop || "") || "",
+                backdrop: allDrops[0] || "",
+                backdrops: allDrops,
                 tagline: String(tmp.tagline || "").trim(),
                 rating: tmp.rating || refReq.rating || null,
                 ratingVotes: tmp.ratingVotes || refReq.ratingVotes || null,
@@ -5005,6 +5060,11 @@
               if (meta.backdrop || meta.tagline || meta.ratingVotes) enrichCache.set(cK, meta);
               if (!panel.isConnected) break;
               panel.querySelectorAll(`[data-mr-hero-key="${cssEsc(hk)}"]`).forEach(cardEl => {
+                const heroBox = cardEl.querySelector(".mr-req-hero");
+                if (heroBox && allDrops.length) {
+                  heroBox._slidesArr = allDrops;
+                  heroBox.setAttribute("data-mr-req-slides", JSON.stringify(allDrops));
+                }
                 if (meta.backdrop) {
                   const bgEl = cardEl.querySelector(`[data-mr-req-bg="${cssEsc(hk)}"]`);
                   if (bgEl && bgEl.getAttribute("src") !== meta.backdrop) {
@@ -6707,6 +6767,7 @@
               plot: rb.dataset.epPlot || item.plot || "",
               imdbId: item.imdbId, tvmazeId: item.tvmazeId, poster: rb.dataset.epImg || item.poster,
               backdrop: cleanImgUrl(item.olaBackdrops?.[0] || item.backdrop || "") || "",
+              backdrops: (Array.isArray(item.olaBackdrops) ? item.olaBackdrops : []).slice(0, 6).map(cleanImgUrl).filter(Boolean),
               tagline: String(item.tagline || "").trim().slice(0, 220),
               ratingVotes: item.ratingVotes || null,
               trailerUrl: item.trailerUrl || "",
