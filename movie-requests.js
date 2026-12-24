@@ -1165,29 +1165,59 @@
       else toQuery.push(c);
     }
     if (!toQuery.length) return castList;
-    try {
-      const data = await fetchJSON(`https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(toQuery.map(c => c.name.trim()).join("|"))}&prop=pageimages&pithumbsize=240&redirects=1&format=json&origin=*`, signal, 3200);
-      const q = data?.query || {}, normMap = new Map(), redirMap = new Map();
-      (q.normalized || []).forEach(n => normMap.set(n.to, n.from));
-      (q.redirects || []).forEach(r => redirMap.set(r.to, r.from));
-      Object.values(q.pages || {}).forEach(p => {
-        if (!p?.thumbnail?.source) return;
-        const src = p.thumbnail.source, targets = new Set([p.title]);
-        if (redirMap.has(p.title)) targets.add(redirMap.get(p.title));
-        [...targets].forEach(t => { if (normMap.has(t)) targets.add(normMap.get(t)); });
-        for (const c of toQuery) for (const t of targets) {
-          if (normStr(c.name) === normStr(t.replace(/\s*\([^)]*\)/g, ""))) { c.photo = src; wikiCastPhotoCache.set(normStr(c.name), src); }
-        }
-      });
-    } catch {}
-    const stillMissing = toQuery.filter(c => !c.photo).slice(0, 5);
+
+    // 1. Batched Wikipedia pageimages + Batched Worker IMDb headshots in parallel (2 ultra-light calls for all 14 people!)
+    await Promise.allSettled([
+      fetchJSON(`https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(toQuery.map(c => c.name.trim()).join("|"))}&prop=pageimages&pithumbsize=240&redirects=1&format=json&origin=*`, signal, 3200)
+        .then(data => {
+          const q = data?.query || {}, normMap = new Map(), redirMap = new Map();
+          (q.normalized || []).forEach(n => normMap.set(n.to, n.from));
+          (q.redirects || []).forEach(r => redirMap.set(r.to, r.from));
+          Object.values(q.pages || {}).forEach(p => {
+            if (!p?.thumbnail?.source) return;
+            const src = p.thumbnail.source, targets = new Set([p.title]);
+            if (redirMap.has(p.title)) targets.add(redirMap.get(p.title));
+            [...targets].forEach(t => { if (normMap.has(t)) targets.add(normMap.get(t)); });
+            for (const c of toQuery) for (const t of targets) {
+              if (normStr(c.name) === normStr(t.replace(/\s*\([^)]*\)/g, ""))) {
+                c.photo = src;
+                wikiCastPhotoCache.set(normStr(c.name), src);
+              }
+            }
+          });
+        }).catch(() => {}),
+      fetchJSON(`${getWorkerBase()}?action=cast_photos&names=${encodeURIComponent(toQuery.map(c => c.name.trim()).join("|"))}`, signal, 3200)
+        .then(res => {
+          const map = res?.photos || {};
+          for (const c of toQuery) {
+            if (c.photo) continue;
+            const u = map[c.name] || Object.entries(map).find(([k]) => normStr(k) === normStr(c.name))?.[1];
+            if (isValidImgUrl(u)) {
+              c.photo = cleanImgUrl(u);
+              wikiCastPhotoCache.set(normStr(c.name), c.photo);
+            }
+          }
+        }).catch(() => {})
+    ]);
+
+    // 2. Fallback for any remaining people (e.g. mononyms like "Yash", or TV actors): Wikipedia role-aware search + TVMaze People
+    const stillMissing = toQuery.filter(c => !c.photo).slice(0, 8);
     if (stillMissing.length) {
       await Promise.allSettled(stillMissing.map(async c => {
+        const kw = /director|writer|producer|creator/i.test(c.role || "") ? "filmmaker" : "actor";
         try {
-          const d = await fetchJSON(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(`${c.name} actor`)}&gsrlimit=2&prop=pageimages&pithumbsize=240&format=json&origin=*`, signal, 2500);
+          const d = await fetchJSON(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(`${c.name} ${kw}`)}&gsrlimit=3&prop=pageimages&pithumbsize=240&format=json&origin=*`, signal, 2500);
           const hit = Object.values(d?.query?.pages || {}).find(p => p?.thumbnail?.source && stringSimilarity(c.name, p.title.replace(/\s*\([^)]*\)/g, "")) >= 0.72);
-          if (hit?.thumbnail?.source) { c.photo = hit.thumbnail.source; wikiCastPhotoCache.set(normStr(c.name), hit.thumbnail.source); }
-          else wikiCastPhotoCache.set(normStr(c.name), "");
+          if (hit?.thumbnail?.source) { c.photo = hit.thumbnail.source; wikiCastPhotoCache.set(normStr(c.name), hit.thumbnail.source); return; }
+        } catch {}
+        try {
+          const ppl = await fetchJSON(`https://api.tvmaze.com/search/people?q=${encodeURIComponent(c.name)}`, signal, 2200);
+          const pHit = (Array.isArray(ppl) ? ppl : []).find(x => x?.person?.image?.medium && normStr(x.person.name) === normStr(c.name))
+            || (Array.isArray(ppl) ? ppl : []).find(x => x?.person?.image?.medium && stringSimilarity(c.name, x.person.name) >= 0.8);
+          if (pHit?.person?.image?.medium) {
+            c.photo = cleanImgUrl(pHit.person.image.medium);
+            wikiCastPhotoCache.set(normStr(c.name), c.photo);
+          }
         } catch {}
       }));
     }
@@ -1203,11 +1233,19 @@
         const k = normStr(c.name); if (!k) continue;
         const prev = map.get(k);
         if (!prev) map.set(k, { name: c.name, role: c.role || "", photo: cleanImgUrl(c.photo) });
-        else { if (!prev.photo && c.photo) prev.photo = cleanImgUrl(c.photo); if (!prev.role && c.role) prev.role = c.role; }
+        else {
+          if (!prev.photo && c.photo) prev.photo = cleanImgUrl(c.photo);
+          if ((!prev.role || /^cast$/i.test(prev.role)) && c.role) prev.role = c.role;
+        }
       }
     };
     add(existing); add(incoming);
-    return [...map.values()].sort((a, b) => (b.photo ? 1 : 0) - (a.photo ? 1 : 0)).slice(0, 16);
+    const isCrewRole = (r) => /^(director|writer|creator|producer)$/i.test(String(r || "").trim());
+    return [...map.values()].sort((a, b) => {
+      const ac = isCrewRole(a.role) ? 1 : 0, bc = isCrewRole(b.role) ? 1 : 0;
+      if (ac !== bc) return ac - bc;
+      return (b.photo ? 1 : 0) - (a.photo ? 1 : 0);
+    }).slice(0, 16);
   }
   function classifyEpisodeScheme(arr) {
     if (!Array.isArray(arr) || !arr.length) return { kind: "empty", seasons: 0, count: 0, yearSeasons: 0 };
@@ -1781,12 +1819,17 @@
           }));
           if (episodes.length) seasonsCount = new Set(episodes.map(e => e.season)).size;
         }
+        const rawExtraCast = Array.isArray(m.app_extras?.cast) ? m.app_extras.cast : (Array.isArray(m.credits_cast) ? m.credits_cast : []);
+        const castDetailed = rawExtraCast.slice(0, 14).map(c => ({
+          name: c?.name || "", role: c?.character || c?.role || "", photo: cleanImgUrl(c?.photo || c?.image || null)
+        })).filter(c => c.name);
         const res = {
           title: m.name, rating: rVal, ratingSource: rVal ? "IMDb" : null, age: pickFirstValidAge([m.certification, m.contentRating, m.rated], "Cinemeta"),
           year, endYear, releaseInfo: m.releaseInfo || null, type: t, poster: m.poster || `https://images.metahub.space/poster/medium/${imdbId}/img`,
           background: cleanImgUrl(m.background) || `https://images.metahub.space/background/medium/${imdbId}/img`,
           plot: stripHtml(m.description || ""), genres: Array.isArray(m.genres) ? m.genres : [], runtime: formatRuntimeMinutes(m.runtime),
-          cast: Array.isArray(m.cast) ? m.cast : [], directors: Array.isArray(m.director) ? m.director : (typeof m.director === "string" ? [m.director] : []),
+          cast: castDetailed.length ? castDetailed.map(c => c.name) : (Array.isArray(m.cast) ? m.cast : []), castDetailed,
+          directors: Array.isArray(m.director) ? m.director : (typeof m.director === "string" ? [m.director] : []),
           writers: Array.isArray(m.writer) ? m.writer : [], awards: m.awards || null,
           countries: m.country ? String(m.country).split(",").map(s => s.trim()).filter(Boolean) : [],
           languages: m.language ? String(m.language).split(",").map(s => s.trim()).filter(Boolean) : [],
@@ -2908,15 +2951,12 @@
     activeClearBtn: null,
     activeController: null,
     enrichController: null,
-    personController: null,
     detailController: null,
     seasonController: null,
     searchId: 0,
     debounceTimer: 0,
     lastQuery: "",
     currentResults: [],
-    currentPeople: [],
-    selectedPersonKey: null,
     resultsLimit: 25,
     activeSort: "best",
     activeFilter: "all",
@@ -3020,30 +3060,8 @@
     if (st.state === "ready") return { cls: "primary", text: "↻ Request Again", reqState: st, gate, quota: null };
     return { cls: "primary", text: "+ Request Now", reqState: st, gate, quota: null };
   }
-  function getSelectedPersonObj() {
-    if (!state.selectedPersonKey || !Array.isArray(state.currentPeople)) return null;
-    return state.currentPeople.find(p => p.key === state.selectedPersonKey || p.aliases?.has(state.selectedPersonKey)) || null;
-  }
-  function itemBelongsToPerson(item, person) {
-    if (!item || !person) return true;
-    if (person.showUids?.has(item.uid)) return true;
-    if (Array.isArray(item.personKeys) && item.personKeys.some(k => k === person.key || person.aliases?.has(k))) return true;
-    if (person.matchTitles?.size && person.matchTitles.has(normStr(item.title))) return true;
-    if (!person._ambiguousName) {
-      const pn = normStr(person.name);
-      if (pn) {
-        const list = [...(item.cast || []), ...(item.directors || []), ...(item.writers || [])];
-        if (list.some(c => normStr(c) === pn)) return true;
-      }
-    }
-    return false;
-  }
   function getVisibleResults(items) {
-    const selPerson = getSelectedPersonObj();
-    let list = items.filter(it => matchesTypeFilter(it, state.activeFilter));
-    if (selPerson) {
-      list = list.filter(it => itemBelongsToPerson(it, selPerson));
-    }
+    const list = items.filter(it => matchesTypeFilter(it, state.activeFilter));
     if (state.activeSort === "rating") list.sort((a, b) => (b.rating || 0) - (a.rating || 0) || (b._score || 0) - (a._score || 0));
     else if (state.activeSort === "newest") list.sort((a, b) => (b.year || 0) - (a.year || 0) || (b._score || 0) - (a._score || 0));
     else if (state.activeSort === "series") list.sort((a, b) => (((b.type === "series" || b.type === "episode" || b.type === "anime") ? 1 : 0) - ((a.type === "series" || a.type === "episode" || a.type === "anime") ? 1 : 0)) || (b._score || 0) - (a._score || 0));
@@ -3120,7 +3138,6 @@
           </div>
           <div class="mr-center-box hidden" data-mr-init-load><span class="mr-spin lg"></span><div class="mr-center-title">Searching sources...</div><div class="mr-center-desc">Posters aur trending order load ho rahe hain</div></div>
           <div data-mr-home></div>
-          <div class="mr-people-wrap hidden" data-mr-people></div>
           <div class="mr-results" data-mr-results></div>
         </div>
       </div>`;
@@ -3143,20 +3160,155 @@
       </div>`;
     }).join("");
   }
+  // ---------- Reusable Circular Cast & Crew Strip + Lightweight Hydrator ----------
+  function collectCircleCastCrew(item, limit = 10) {
+    if (!item) return [];
+    const seen = new Set();
+    const out = [];
+    const pushPerson = (name, role, photo) => {
+      const cleanN = String(name || "").trim();
+      if (!cleanN) return;
+      const k = normStr(cleanN);
+      if (!k || seen.has(k)) {
+        const ex = out.find(x => normStr(x.name) === k);
+        if (ex) {
+          if (!ex.photo && isValidImgUrl(photo)) ex.photo = cleanImgUrl(photo);
+          if (!ex.role && role) ex.role = role;
+        }
+        return;
+      }
+      seen.add(k);
+      out.push({ name: cleanN, role: String(role || "").trim(), photo: isValidImgUrl(photo) ? cleanImgUrl(photo) : null });
+    };
+    const cd = Array.isArray(item.castDetailed) ? item.castDetailed : [];
+    for (const c of cd) {
+      if (out.length >= limit) break;
+      pushPerson(c?.name, c?.role || "Cast", c?.photo);
+    }
+    for (const n of (Array.isArray(item.cast) ? item.cast : [])) {
+      if (out.length >= limit) break;
+      pushPerson(n, "Cast", null);
+    }
+    for (const d of (Array.isArray(item.directors) ? item.directors : [])) {
+      if (out.length >= limit) break;
+      pushPerson(d, "Director", null);
+    }
+    for (const w of (Array.isArray(item.writers) ? item.writers : [])) {
+      if (out.length >= limit) break;
+      pushPerson(w, "Writer", null);
+    }
+    return out.slice(0, limit);
+  }
+  function buildCircleCastStripHTML(item, limit = 10, extraCls = "") {
+    const people = collectCircleCastCrew(item, limit);
+    if (!people.length) return "";
+    return `<div class="mr-cc-strip${extraCls ? ` ${extraCls}` : ""}">${people.map(c => {
+      const ini = (c.name || "?").split(/\s+/).slice(0, 2).map(w => w[0] || "").join("").toUpperCase();
+      const roleTxt = c.role || "Cast";
+      return `<button type="button" class="mr-cc-item" data-mr-cc-person="${esc(c.name)}" title="${esc(`${c.name} — ${roleTxt}`)}">
+        <span class="mr-cc-avatar">
+          <span class="mr-cc-init">${esc(ini)}</span>
+          ${c.photo ? `<img src="${esc(c.photo)}" alt="${esc(c.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()" />` : ""}
+        </span>
+        <span class="mr-cc-name">${esc(c.name)}</span>
+        <span class="mr-cc-role">${esc(roleTxt)}</span>
+      </button>`;
+    }).join("")}</div>`;
+  }
+  const inFlightCastHydrate = new Map();
+  async function hydrateItemCircleCast(item, onUpdate, signal = null) {
+    if (!item || !navigator.onLine) return item;
+    const cKey = `cc_${item.uid || item.imdbId || normStr(item.title)}`;
+    if (enrichCache.has(cKey)) {
+      applyEnrichmentToItem(item, enrichCache.get(cKey));
+      item._ccHydrated = true;
+      onUpdate?.(item);
+      return item;
+    }
+    if (item._ccHydrated) return item;
+    if (inFlightCastHydrate.has(cKey)) {
+      await inFlightCastHydrate.get(cKey);
+      if (enrichCache.has(cKey)) {
+        applyEnrichmentToItem(item, enrichCache.get(cKey));
+        item._ccHydrated = true;
+        onUpdate?.(item);
+      }
+      return item;
+    }
+    const workPromise = (async () => {
+    try {
+      let imdbId = item.imdbId && /^tt\d+/i.test(item.imdbId) ? item.imdbId : "";
+      const jobs = [];
+      if (!imdbId && item.title) {
+        const sr = await withCap(fetchIMDb(item.title, signal, false), 2200).catch(() => []);
+        const best = (sr || []).find(x => x.imdbId && normStr(x.title) === normStr(item.title)) || sr?.[0];
+        if (best) {
+          applyEnrichmentToItem(item, best);
+          imdbId = item.imdbId || "";
+        }
+      }
+      if (imdbId) {
+        jobs.push(fetchIMDbDetails(imdbId, signal, true).then(d => { if (d) applyEnrichmentToItem(item, d); }));
+        jobs.push(fetchTMDBAddonMeta(imdbId, item.type || "movie", signal).then(d => { if (d) applyEnrichmentToItem(item, d); }));
+        jobs.push(fetchCinemetaMeta(imdbId, item.type || "movie", signal).then(d => { if (d) applyEnrichmentToItem(item, d); }));
+      }
+      if (item.tvmazeId) {
+        jobs.push(fetchTVMazeFull(item.tvmazeId, signal).then(d => { if (d) applyEnrichmentToItem(item, d); }));
+      }
+      if (omdbApiKey && imdbId) {
+        jobs.push(fetchOMDbById(imdbId, signal, false).then(d => { if (d) applyEnrichmentToItem(item, d); }));
+      }
+      if (jobs.length) await withCap(Promise.allSettled(jobs), 3800);
+      // ALWAYS merge item.cast BEFORE adding directors/writers so ALL actors + crew get photos via fillCastPhotosFromWikipedia!
+      const castFirst = Array.isArray(item.cast) ? item.cast.slice(0, 10).map(name => ({ name, role: "Cast", photo: null })) : [];
+      const dirWriteCands = [
+        ...(Array.isArray(item.directors) ? item.directors.slice(0, 2).map(name => ({ name, role: "Director", photo: null })) : []),
+        ...(Array.isArray(item.writers) ? item.writers.slice(0, 2).map(name => ({ name, role: "Writer", photo: null })) : [])
+      ];
+      item.castDetailed = mergeCastDetailed(item.castDetailed || [], [...castFirst, ...dirWriteCands]);
+      if (item.castDetailed?.length) {
+        await withCap(fillCastPhotosFromWikipedia(item.castDetailed, signal), 3200);
+        // Re-sort so lead cast with photos stay cleanly ordered before crew
+        item.castDetailed = mergeCastDetailed(item.castDetailed, []);
+      }
+      item._ccHydrated = true;
+      enrichCache.set(cKey, {
+        imdbId: item.imdbId || null,
+        cast: item.cast || [],
+        castDetailed: item.castDetailed || [],
+        directors: item.directors || [],
+        writers: item.writers || [],
+        genres: item.genres || [],
+        runtime: item.runtime || null
+      });
+      onUpdate?.(item);
+    } catch {}
+    })();
+    inFlightCastHydrate.set(cKey, workPromise);
+    try { await workPromise; } finally { inFlightCastHydrate.delete(cKey); }
+    return item;
+  }
+
   function renderSearchHome() {
     const home = sEl("[data-mr-home]"); if (!home) return;
     const spot = trendingFeed.india[0] || trendingFeed.world[0] || null;
+    const spotCastHtml = spot ? buildCircleCastStripHTML(spot, 10, " is-spot") : "";
     const spotHtml = spot ? `
       <div class="mr-spot-card" data-mr-trend="${esc(spot.uid)}">
-        <div class="mr-spot-poster">${renderPosterInner(spot.posterPool || spot.poster, spot.title, spot.year || "", 240, spot.imdbId, spot)}</div>
-        <div class="mr-spot-info">
-          <div class="mr-spot-eyebrow"><span class="mr-tricolor-bar" aria-hidden="true"></span><span>${trendingFeed.india[0] ? "#1 TRENDING IN INDIA" : "#1 TRENDING GLOBAL"}</span></div>
-          <div class="mr-spot-title">${esc(spot.title)}</div>
-          <div class="mr-spot-meta">
-            ${spot.rating ? `<span class="mr-imdb-logo" style="font-size:8px;padding:1px 4px;">IMDb</span><b style="color:#f5c518;font-size:11px;">★ ${Number(spot.rating).toFixed(1)}</b>` : ""}
-            <span>${esc([spot.year, spot.type === "series" ? "Series" : "Movie"].filter(Boolean).join(" · "))}</span>
+        <div class="mr-spot-main">
+          <div class="mr-spot-poster">${renderPosterInner(spot.posterPool || spot.poster, spot.title, spot.year || "", 240, spot.imdbId, spot)}</div>
+          <div class="mr-spot-info">
+            <div class="mr-spot-eyebrow"><span class="mr-tricolor-bar" aria-hidden="true"></span><span>${trendingFeed.india[0] ? "#1 TRENDING IN INDIA" : "#1 TRENDING GLOBAL"}</span></div>
+            <div class="mr-spot-title">${esc(spot.title)}</div>
+            <div class="mr-spot-meta">
+              ${spot.rating ? `<span class="mr-imdb-logo" style="font-size:8px;padding:1px 4px;">IMDb</span><b style="color:#f5c518;font-size:11px;">★ ${Number(spot.rating).toFixed(1)}</b>` : ""}
+              <span>${esc([spot.year, spot.type === "series" ? "Series" : "Movie"].filter(Boolean).join(" · "))}</span>
+            </div>
+            <span class="mr-spot-cta">View Details &amp; Trailer →</span>
           </div>
-          <span class="mr-spot-cta">View Details &amp; Trailer →</span>
+        </div>
+        <div class="mr-spot-cast-wrap${spotCastHtml ? "" : " is-empty"}" data-mr-spot-cast="${esc(spot.uid)}">
+          ${spotCastHtml ? `<div class="mr-spot-cast-lbl">CAST &amp; CREW</div>${spotCastHtml}` : ""}
         </div>
       </div>` : "";
     const indiaHtml = trendingFeed.india.length
@@ -3189,6 +3341,17 @@
       ? `${spotHtml}${indiaHtml}${worldHtml}${recentHtml}`
       : `<div class="mr-empty-hero"><div class="mr-empty-ico">${ICON_SEARCH}</div><div class="mr-center-title">Discover Movies &amp; Shows</div><div class="mr-center-desc">Sirf 1 letter type karein — posters, ratings, trailer aur episodes turant khul jayenge!</div></div>`;
     home.classList.remove("hidden");
+    if (spot && !spot._ccHydrated) {
+      hydrateItemCircleCast(spot, (updatedSpot) => {
+        const mount = home.querySelector(`[data-mr-spot-cast="${cssEsc(updatedSpot.uid)}"]`);
+        if (!mount || !mount.isConnected) return;
+        const h = buildCircleCastStripHTML(updatedSpot, 10, " is-spot");
+        if (h) {
+          mount.innerHTML = `<div class="mr-spot-cast-lbl">CAST &amp; CREW</div>${h}`;
+          mount.classList.remove("is-empty");
+        }
+      });
+    }
   }
   function renderParsedChips(p) {
     const bar = sEl("[data-mr-parsed]"); if (!bar) return;
@@ -3233,529 +3396,7 @@
       if (temp.firstElementChild) listEl.appendChild(temp.firstElementChild);
     }
   }
-  // ---------- Person Profile Aggregation & Focused View ----------
-  function computePersonAgeYears(birthStr, deathStr) {
-    const rawB = String(birthStr || "").trim();
-    if (!rawB) return null;
-    const bYearM = rawB.match(/\b(18\d{2}|19\d{2}|20[0-2]\d)\b/);
-    if (!bYearM) return null;
-    const bYr = parseInt(bYearM[1], 10);
-    const refDate = deathStr ? new Date(deathStr) : new Date();
-    const refYr = !isNaN(refDate.getTime()) ? refDate.getFullYear() : new Date().getFullYear();
-    let age = refYr - bYr;
-    const fullB = new Date(rawB);
-    if (!isNaN(fullB.getTime()) && !isNaN(refDate.getTime())) {
-      const mDiff = refDate.getMonth() - fullB.getMonth();
-      if (mDiff < 0 || (mDiff === 0 && refDate.getDate() < fullB.getDate())) age--;
-    }
-    return age >= 1 && age <= 125 ? age : null;
-  }
-  function formatPersonLifeLine(p) {
-    const parts = [];
-    if (p.birthday) {
-      const age = computePersonAgeYears(p.birthday, p.deathday);
-      const bClean = /^\d{4}-\d{2}-\d{2}$/.test(p.birthday) ? formatShortDate(p.birthday) : p.birthday;
-      if (p.deathday) {
-        const dClean = /^\d{4}-\d{2}-\d{2}$/.test(p.deathday) ? formatShortDate(p.deathday) : p.deathday;
-        parts.push(`${bClean} – ${dClean}${age ? ` (${age} yrs)` : ""}`);
-      } else {
-        parts.push(`Born ${bClean}${age ? ` (${age} yrs)` : ""}`);
-      }
-    }
-    const loc = p.birthPlace || p.country || "";
-    if (loc) parts.push(loc);
-    return parts.join(" · ");
-  }
-  function personMatchesQuery(p, nq) {
-    const pn = normStr(p?.name || "");
-    if (!pn || !nq) return false;
-    if (pn === nq) return true;
-    const pWords = pn.split(" ").filter(Boolean);
-    const qWords = nq.split(" ").filter(Boolean);
-    if (qWords.length === 1) {
-      if (nq.length < 2) return false;
-      if (nq.length === 2) return pWords.includes(nq);
-      return pWords.some(w => w.startsWith(nq)) || pn.startsWith(nq + " ");
-    }
-    return pn.includes(nq) || tokenMatchScore(nq, pn) >= 0.78 || stringSimilarity(nq, pn) >= 0.78;
-  }
-  function linkPeopleAndComputeWork(people, items) {
-    if (!Array.isArray(people) || !people.length) return;
-    const nameCounts = new Map();
-    for (const p of people) {
-      const pn = normStr(p.name);
-      nameCounts.set(pn, (nameCounts.get(pn) || 0) + 1);
-    }
-    for (const p of people) {
-      const pn = normStr(p.name);
-      p.normName = pn;
-      p._ambiguousName = (nameCounts.get(pn) || 0) > 1;
-      if (!(p.aliases instanceof Set)) p.aliases = new Set([p.key]);
-      p.showUids = new Set();
-      p.roleByUid = new Map();
-      p.matchTitles = new Set();
-      for (const kf of (p.knownFor || [])) {
-        const kt = normStr(kf?.title || "");
-        if (kt && kt.length >= 2) p.matchTitles.add(kt);
-      }
-      const linked = [];
-      for (const it of (items || [])) {
-        if (!it) continue;
-        let hit = false;
-        let roleFound = "";
-        if (Array.isArray(it.personKeys)) {
-          for (const k of it.personKeys) {
-            if (k === p.key || p.aliases.has(k)) {
-              hit = true;
-              roleFound = it.personRolesByKey?.[k] || it.matchedCreditRole || "";
-              break;
-            }
-          }
-        }
-        if (!hit && p.matchTitles.size && p.matchTitles.has(normStr(it.title))) {
-          hit = true;
-          const kfMatch = (p.knownFor || []).find(k => normStr(k.title) === normStr(it.title));
-          roleFound = kfMatch?.role || it.matchedCreditRole || "";
-        }
-        if (!hit && !p._ambiguousName && pn) {
-          if ((it.directors || []).some(d => normStr(d) === pn)) { hit = true; roleFound = "Director"; }
-          else if ((it.writers || []).some(w => normStr(w) === pn)) { hit = true; roleFound = "Writer"; }
-          else if ((it.cast || []).some(c => normStr(c) === pn)) { hit = true; roleFound = it.matchedCreditRole || "Cast"; }
-        }
-        if (hit) {
-          p.showUids.add(it.uid);
-          if (roleFound) p.roleByUid.set(it.uid, roleFound);
-          linked.push(it);
-          if (!p.photo && !p._ambiguousName && Array.isArray(it.castDetailed)) {
-            const cd = it.castDetailed.find(c => normStr(c.name) === pn && isValidImgUrl(c.img));
-            if (cd) p.photo = cd.img;
-          }
-        }
-      }
-      let moviesCount = 0, seriesCount = 0, minYr = 9999, maxYr = 0;
-      const roleCounts = new Map();
-      for (const it of linked) {
-        if (it.type === "series" || it.type === "anime" || it.type === "episode") seriesCount++;
-        else moviesCount++;
-        if (it.year && it.year >= 1900 && it.year <= 2040) {
-          if (it.year < minYr) minYr = it.year;
-          if (it.year > maxYr) maxYr = it.year;
-        }
-        const rRaw = (p.roleByUid.get(it.uid) || "").replace(/\s*\([^)]*\)$/, "").trim();
-        if (rRaw) {
-          const cleanR = /^cast$/i.test(rRaw) ? "Actor" : rRaw;
-          roleCounts.set(cleanR, (roleCounts.get(cleanR) || 0) + 1);
-        }
-      }
-      for (const r of (p.roles || [])) {
-        if (r && !roleCounts.has(r)) roleCounts.set(r, 0);
-      }
-      p.workStats = {
-        totalWorks: Math.max(linked.length, p.knownFor?.length || 0, p.creditCount || 0),
-        matchedHere: linked.length,
-        moviesCount,
-        seriesCount,
-        yearsSpan: minYr <= maxYr ? (minYr === maxYr ? `${minYr}` : `${minYr}–${maxYr}`) : "",
-        roleCounts: [...roleCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4)
-      };
-      if ((!p.knownFor || p.knownFor.length < 4) && linked.length) {
-        const kfList = [...(p.knownFor || [])];
-        const sortedLinked = [...linked].sort((a, b) => (b.rating || 0) - (a.rating || 0) || (b.popularity || 0) - (a.popularity || 0));
-        for (const it of sortedLinked) {
-          if (kfList.length >= 6) break;
-          if (!kfList.some(k => normStr(k.title) === normStr(it.title))) {
-            kfList.push({ title: it.title, year: it.year || null, role: p.roleByUid.get(it.uid) || "", uid: it.uid, imdbId: it.imdbId || null });
-          }
-        }
-        p.knownFor = kfList;
-        kfList.forEach(k => { const kt = normStr(k.title); if (kt) p.matchTitles.add(kt); });
-      }
-    }
-  }
-  function mergePersonProfiles(rawPeople, items, query, parsed, personDetected) {
-    const nq = normStr(parsed?.baseTitle || query || "");
-    if (!nq || nq.length < 2 || parsed?.imdbId) return [];
-    const filtered = (rawPeople || []).filter(p => p?.name && personMatchesQuery(p, nq));
-    if (!filtered.length) return [];
-
-    // Count how many distinct entries share each normalized name WITHIN any single source provider
-    const maxSameNamePerSource = new Map();
-    const bySrcName = new Map();
-    for (const p of filtered) {
-      const pn = normStr(p.name);
-      const src = p.imdbPersonId ? "imdb" : (p.tvmazePersonId ? "tvm" : (p.tmdbPersonId ? "tmdb" : "wiki"));
-      const k = `${src}:${pn}`;
-      const c = (bySrcName.get(k) || 0) + 1;
-      bySrcName.set(k, c);
-      if (c > (maxSameNamePerSource.get(pn) || 0)) maxSameNamePerSource.set(pn, c);
-    }
-
-    const merged = [];
-    const shareWork = (a, b) => {
-      const ta = new Set((a.knownFor || []).map(x => normStr(x.title)).filter(Boolean));
-      const tb = (b.knownFor || []).map(x => normStr(x.title)).filter(Boolean);
-      return tb.some(t => ta.has(t));
-    };
-    const birthYearOf = (s) => String(s || "").match(/\b(18\d{2}|19\d{2}|20[0-2]\d)\b/)?.[1] || "";
-
-    for (const raw of filtered) {
-      const pn = normStr(raw.name);
-      const rawKey = raw.key || (raw.imdbPersonId ? `imdb_${raw.imdbPersonId}` : (raw.tvmazePersonId ? `tvm_${raw.tvmazePersonId}` : (raw.tmdbPersonId ? `tmdb_${raw.tmdbPersonId}` : `wiki_${pn}`)));
-      let target = merged.find(ex => {
-        if (raw.imdbPersonId && ex.imdbPersonId) return ex.imdbPersonId === raw.imdbPersonId;
-        if (raw.tvmazePersonId && ex.tvmazePersonId) return ex.tvmazePersonId === raw.tvmazePersonId;
-        if (raw.tmdbPersonId && ex.tmdbPersonId) return ex.tmdbPersonId === raw.tmdbPersonId;
-        if (raw.wikiTitle && ex.wikiTitle) return normStr(ex.wikiTitle) === normStr(raw.wikiTitle);
-        if (normStr(ex.name) !== pn) return false;
-        // Same normalized name across DIFFERENT sources:
-        if ((maxSameNamePerSource.get(pn) || 1) <= 1) return true;
-        if (shareWork(ex, raw)) return true;
-        const by1 = birthYearOf(ex.birthday), by2 = birthYearOf(raw.birthday);
-        if (by1 && by2) return by1 === by2;
-        return false;
-      });
-      if (!target) {
-        target = {
-          key: rawKey,
-          aliases: new Set([rawKey]),
-          imdbPersonId: raw.imdbPersonId || null,
-          tvmazePersonId: raw.tvmazePersonId || null,
-          tmdbPersonId: raw.tmdbPersonId || null,
-          wikiTitle: raw.wikiTitle || null,
-          filmographyTitle: raw.filmographyTitle || "",
-          name: String(raw.name).trim(),
-          normName: pn,
-          subtitle: raw.subtitle || "",
-          photo: cleanImgUrl(raw.photo || ""),
-          bio: raw.bio || "",
-          birthday: raw.birthday || "",
-          deathday: raw.deathday || "",
-          birthPlace: raw.birthPlace || "",
-          country: raw.country || "",
-          gender: raw.gender || "",
-          awards: raw.awards || "",
-          headline: raw.headline || "",
-          roles: [...new Set(raw.roles || [])],
-          knownFor: [...(raw.knownFor || [])],
-          creditCount: raw.creditCount || 0,
-          imdbRank: raw.imdbRank || null,
-          popularity: raw.popularity || 0,
-          _deepLoaded: Boolean(raw._deepLoaded || raw.bio)
-        };
-        merged.push(target);
-      } else {
-        target.aliases.add(rawKey);
-        if (raw.imdbPersonId && !target.imdbPersonId) target.imdbPersonId = raw.imdbPersonId;
-        if (raw.tvmazePersonId && !target.tvmazePersonId) target.tvmazePersonId = raw.tvmazePersonId;
-        if (raw.tmdbPersonId && !target.tmdbPersonId) target.tmdbPersonId = raw.tmdbPersonId;
-        if (raw.wikiTitle && !target.wikiTitle) target.wikiTitle = raw.wikiTitle;
-        if (raw.filmographyTitle && !target.filmographyTitle) target.filmographyTitle = raw.filmographyTitle;
-        if (!target.photo && isValidImgUrl(raw.photo)) target.photo = cleanImgUrl(raw.photo);
-        if (!target.subtitle && raw.subtitle) target.subtitle = raw.subtitle;
-        if ((!target.bio || (raw.bio && raw.bio.length > target.bio.length)) && raw.bio) target.bio = raw.bio;
-        if ((!target.birthday || (raw.birthday && raw.birthday.length > target.birthday.length)) && raw.birthday) target.birthday = raw.birthday;
-        if (!target.deathday && raw.deathday) target.deathday = raw.deathday;
-        if (!target.birthPlace && raw.birthPlace) target.birthPlace = raw.birthPlace;
-        if (!target.country && raw.country) target.country = raw.country;
-        if (!target.awards && raw.awards) target.awards = raw.awards;
-        if (!target.headline && raw.headline) target.headline = raw.headline;
-        if (raw.creditCount && raw.creditCount > target.creditCount) target.creditCount = raw.creditCount;
-        if (raw.imdbRank && (!target.imdbRank || raw.imdbRank < target.imdbRank)) target.imdbRank = raw.imdbRank;
-        if (raw.popularity && raw.popularity > target.popularity) target.popularity = raw.popularity;
-        if (raw._deepLoaded) target._deepLoaded = true;
-        for (const r of (raw.roles || [])) {
-          if (r && !target.roles.some(x => x.toLowerCase() === r.toLowerCase())) target.roles.push(r);
-        }
-        for (const kf of (raw.knownFor || [])) {
-          if (kf?.title && !target.knownFor.some(x => normStr(x.title) === normStr(kf.title))) target.knownFor.push(kf);
-        }
-      }
-    }
-
-    // Avoid showing person cards for strict movie queries like "Inception 2010" or "Panchayat S03" unless person name exact-matches
-    const strictTitleQuery = Boolean(parsed?.year || parsed?.season !== null);
-    const strongMatches = merged.filter(p => {
-      if (p.normName === nq) return true;
-      if (strictTitleQuery) return false;
-      return personDetected || p.normName.startsWith(nq + " ") || (nq.split(" ").length >= 2 && tokenMatchScore(nq, p.normName) >= 0.82);
-    });
-    if (!strongMatches.length) return [];
-
-    linkPeopleAndComputeWork(strongMatches, items);
-    strongMatches.sort((a, b) => {
-      const ae = a.normName === nq ? 1 : 0, be = b.normName === nq ? 1 : 0;
-      if (ae !== be) return be - ae;
-      const ar = a.imdbRank && a.imdbRank < 250000 ? 1 : 0, br = b.imdbRank && b.imdbRank < 250000 ? 1 : 0;
-      if (ar !== br) return br - ar;
-      if ((b.workStats?.matchedHere || 0) !== (a.workStats?.matchedHere || 0)) return (b.workStats?.matchedHere || 0) - (a.workStats?.matchedHere || 0);
-      const aRich = (a.photo ? 2 : 0) + (a.bio ? 2 : 0) + (a.roles?.length ? 1 : 0);
-      const bRich = (b.photo ? 2 : 0) + (b.bio ? 2 : 0) + (b.roles?.length ? 1 : 0);
-      if (bRich !== aRich) return bRich - aRich;
-      return (a.imdbRank || 9e6) - (b.imdbRank || 9e6);
-    });
-    return strongMatches.slice(0, 10);
-  }
-  function renderPersonAvatarHTML(p, sizeCls = "") {
-    const ini = (p.name || "?").split(/\s+/).slice(0, 2).map(w => w[0] || "").join("").toUpperCase();
-    const imgHtml = isValidImgUrl(p.photo)
-      ? `<img src="${esc(p.photo)}" alt="${esc(p.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()" />`
-      : "";
-    return `<div class="mr-person-avatar ${sizeCls}"><span class="mr-person-init">${esc(ini)}</span>${imgHtml}</div>`;
-  }
-  function renderFocusedPersonHTML(p, totalPeople) {
-    const lifeLine = formatPersonLifeLine(p);
-    const rolesList = (p.roles?.length ? p.roles : (p.workStats?.roleCounts || []).map(r => r[0])).slice(0, 5);
-    const workPills = [];
-    if (p.workStats?.totalWorks) workPills.push(`${p.workStats.totalWorks}+ Credits`);
-    if (p.workStats?.moviesCount) workPills.push(`${p.workStats.moviesCount} Movie${p.workStats.moviesCount > 1 ? "s" : ""}`);
-    if (p.workStats?.seriesCount) workPills.push(`${p.workStats.seriesCount} Series`);
-    if (p.workStats?.yearsSpan) workPills.push(`Active ${p.workStats.yearsSpan}`);
-    const kfList = (p.knownFor || []).slice(0, 6);
-    const subTag = p.subtitle && normStr(p.subtitle) !== p.normName ? p.subtitle : "";
-    return `
-      <div class="mr-person-hero is-focused" data-mr-person-focused="${esc(p.key)}">
-        <div class="mr-person-hero-top">
-          <button type="button" class="mr-person-back-btn" data-mr-person-back>← ${totalPeople > 1 ? `All Profiles (${totalPeople})` : "All Search Results"}</button>
-          ${p._loadingWorks ? `<span class="mr-person-load-pill"><span class="mr-spin"></span> Loading full profile &amp; works...</span>` : `<span class="mr-person-scope-tag">Showing Only ${esc(p.name)}'s Works</span>`}
-        </div>
-        <div class="mr-person-main">
-          ${renderPersonAvatarHTML(p, "is-lg")}
-          <div class="mr-person-info">
-            <div class="mr-person-name-row">
-              <h3 class="mr-person-name">${esc(p.name)}</h3>
-            </div>
-            ${subTag ? `<div class="mr-person-subtag">${esc(subTag)}</div>` : ""}
-            ${rolesList.length ? `<div class="mr-person-roles">${rolesList.map(r => `<span class="mr-person-role-pill">${esc(r)}</span>`).join("")}</div>` : ""}
-            ${lifeLine ? `<div class="mr-person-life">${esc(lifeLine)}</div>` : ""}
-            ${p.awards ? `<div class="mr-person-awards">🏆 ${esc(p.awards)}</div>` : ""}
-          </div>
-        </div>
-        ${workPills.length ? `<div class="mr-person-workbar">${workPills.map(w => `<span class="mr-person-work-chip">${esc(w)}</span>`).join("")}</div>` : ""}
-        ${p.bio ? `<p class="mr-person-bio">${esc(p.bio)}</p>` : (p.headline ? `<p class="mr-person-bio">${esc(p.headline)}</p>` : "")}
-        ${kfList.length ? `
-          <div class="mr-person-kf-row">
-            <span class="mr-person-kf-lbl">Notable Works:</span>
-            <div class="mr-person-kf-pills">
-              ${kfList.map(k => `<button type="button" class="mr-person-kf-btn" data-mr-person-work="${esc(k.title)}"${k.uid ? ` data-mr-work-uid="${esc(k.uid)}"` : ""}>${esc(k.title)}${k.year ? ` (${k.year})` : ""}</button>`).join("")}
-            </div>
-          </div>` : ""}
-      </div>`;
-  }
-  function renderPeopleBar() {
-    const wrap = sEl("[data-mr-people]");
-    if (!wrap) return;
-    const people = state.currentPeople || [];
-    if (!people.length) {
-      wrap.innerHTML = "";
-      wrap.classList.add("hidden");
-      return;
-    }
-    const sel = getSelectedPersonObj();
-    if (sel) {
-      wrap.innerHTML = renderFocusedPersonHTML(sel, people.length);
-      wrap.classList.remove("hidden");
-      return;
-    }
-    if (people.length === 1) {
-      const p = people[0];
-      const lifeLine = formatPersonLifeLine(p);
-      const rolesList = (p.roles?.length ? p.roles : (p.workStats?.roleCounts || []).map(r => r[0])).slice(0, 4);
-      const workBits = [];
-      if (p.workStats?.totalWorks) workBits.push(`${p.workStats.totalWorks}+ Credits`);
-      if (p.workStats?.yearsSpan) workBits.push(p.workStats.yearsSpan);
-      const kfShort = (p.knownFor || []).slice(0, 3).map(k => k.year ? `${k.title} (${k.year})` : k.title).join(" · ");
-      wrap.innerHTML = `
-        <div class="mr-person-hero is-clickable" role="button" tabindex="0" data-mr-person-pick="${esc(p.key)}">
-          <div class="mr-person-main">
-            ${renderPersonAvatarHTML(p, "is-md")}
-            <div class="mr-person-info">
-              <div class="mr-person-name-row">
-                <h3 class="mr-person-name">${esc(p.name)}</h3>
-                <span class="mr-person-cta">Full Profile →</span>
-              </div>
-              ${rolesList.length ? `<div class="mr-person-roles">${rolesList.map(r => `<span class="mr-person-role-pill">${esc(r)}</span>`).join("")}</div>` : ""}
-              ${(lifeLine || workBits.length) ? `<div class="mr-person-life">${esc([lifeLine, workBits.join(" · ")].filter(Boolean).join(" · "))}</div>` : ""}
-              ${p.awards ? `<div class="mr-person-awards">🏆 ${esc(p.awards)}</div>` : ""}
-            </div>
-          </div>
-          ${p.bio ? `<p class="mr-person-bio is-clamp">${esc(p.bio)}</p>` : ""}
-          ${kfShort ? `<div class="mr-person-known-line"><strong>Known For:</strong> ${esc(kfShort)}</div>` : ""}
-        </div>`;
-      wrap.classList.remove("hidden");
-      return;
-    }
-    wrap.innerHTML = `
-      <div class="mr-people-head">
-        <span class="mr-people-title">👤 Matching Profiles (${people.length})</span>
-        <span class="mr-people-hint">Tap anyone for profile &amp; shows</span>
-      </div>
-      <div class="mr-people-strip">
-        ${people.map(p => {
-          const roleTop = (p.roles?.length ? p.roles.slice(0, 2).join(" · ") : (p.workStats?.roleCounts?.[0]?.[0] || "Artist"));
-          const subParts = [];
-          const lifeShort = formatPersonLifeLine(p);
-          if (p.subtitle && normStr(p.subtitle) !== p.normName && p.subtitle.length <= 36) subParts.push(p.subtitle);
-          else if (lifeShort) subParts.push(lifeShort);
-          const kfTop = p.knownFor?.[0]?.title ? `Known for: ${p.knownFor[0].title}${p.knownFor[0].year ? ` (${p.knownFor[0].year})` : ""}` : (p.bio ? p.bio.slice(0, 68) + (p.bio.length > 68 ? "..." : "") : "");
-          return `
-            <button type="button" class="mr-person-mini" data-mr-person-pick="${esc(p.key)}">
-              <div class="mr-person-mini-top">
-                ${renderPersonAvatarHTML(p, "is-sm")}
-                <div class="mr-person-mini-meta">
-                  <div class="mr-person-mini-name">${esc(p.name)}</div>
-                  <div class="mr-person-mini-role">${esc(roleTop)}</div>
-                  ${subParts.length ? `<div class="mr-person-mini-sub">${esc(subParts[0])}</div>` : ""}
-                </div>
-              </div>
-              ${kfTop ? `<div class="mr-person-mini-kf">${esc(kfTop)}</div>` : ""}
-              <div class="mr-person-mini-foot">
-                <span>${p.workStats?.totalWorks ? `${p.workStats.totalWorks}+ Works` : "View Works"}</span>
-                <span class="mr-person-mini-go">Open →</span>
-              </div>
-            </button>`;
-        }).join("")}
-      </div>`;
-    wrap.classList.remove("hidden");
-  }
-  async function loadSelectedPersonProfile(person) {
-    if (!person || person._deepLoaded || person._loadingWorks) return;
-    if (state.personController) state.personController.abort();
-    state.personController = new AbortController();
-    const sig = state.personController.signal;
-    const captureSearchId = state.searchId;
-    person._loadingWorks = true;
-    renderPeopleBar();
-    const newItems = [];
-    const tasks = [];
-    if (person.imdbPersonId || person.tmdbPersonId || (!person.tvmazePersonId && person.name)) {
-      tasks.push(fetchWorkerPersonAndOla(person.name, {}, sig, { nm: person.imdbPersonId || "", tmdb: person.tmdbPersonId || 0 }).then(res => {
-        if (res?.items?.length) {
-          for (const it of res.items) {
-            it.personKeys = [...new Set([...(it.personKeys || []), person.key])];
-            newItems.push(it);
-          }
-        }
-        const wp = (res?.people || []).find(x => (person.imdbPersonId && x.imdbPersonId === person.imdbPersonId) || (person.tmdbPersonId && x.tmdbPersonId === person.tmdbPersonId)) || res?.people?.[0];
-        if (wp) {
-          if (!person.photo && isValidImgUrl(wp.photo)) person.photo = cleanImgUrl(wp.photo);
-          if (!person.bio && wp.bio) person.bio = wp.bio;
-          if (!person.birthday && wp.birthday) person.birthday = wp.birthday;
-          if (!person.deathday && wp.deathday) person.deathday = wp.deathday;
-          if (!person.birthPlace && wp.birthPlace) person.birthPlace = wp.birthPlace;
-          if (!person.awards && wp.awards) person.awards = wp.awards;
-          for (const r of (wp.roles || [])) { if (r && !person.roles.includes(r)) person.roles.push(r); }
-          for (const kf of (wp.knownFor || [])) { if (kf?.title && !person.knownFor.some(k => normStr(k.title) === normStr(kf.title))) person.knownFor.push(kf); }
-        }
-      }).catch(() => {}));
-    }
-    if (person.tvmazePersonId) {
-      tasks.push(fetchTVMazePersonCreditsById(person.tvmazePersonId, person.name, person.key, sig).then(cr => {
-        for (const it of (cr?.items || [])) newItems.push(it);
-        for (const r of (cr?.roles || [])) { if (r && !person.roles.includes(r)) person.roles.push(r); }
-        for (const kf of (cr?.knownFor || [])) { if (kf?.title && !person.knownFor.some(k => normStr(k.title) === normStr(kf.title))) person.knownFor.push(kf); }
-      }).catch(() => {}));
-    }
-    if ((person.wikiTitle || person.filmographyTitle) && navigator.onLine) {
-      const targetWiki = person.filmographyTitle || person.wikiTitle;
-      tasks.push((async () => {
-        try {
-          if (!person.bio && person.wikiTitle) {
-            const pMeta = await fetchJSON(`https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(person.wikiTitle)}&prop=pageimages|description|extracts&exintro=1&explaintext=1&exsentences=4&pithumbsize=260&format=json&origin=*`, sig, 2400);
-            const pg = Object.values(pMeta?.query?.pages || {})[0];
-            if (pg && !pg.missing) {
-              if (!person.photo && pg.thumbnail?.source) person.photo = pg.thumbnail.source;
-              if (pg.extract) person.bio = pg.extract.replace(/\s+/g, " ").trim();
-            }
-          }
-          const pData = await fetchJSON(`https://en.wikipedia.org/w/api.php?action=parse&page=${encodeURIComponent(targetWiki)}&prop=text&format=json&origin=*`, sig, 2800);
-          const ht = pData?.parse?.text?.["*"] || "";
-          const tables = ht.match(/<table[^>]*wikitable[^>]*>[\s\S]*?<\/table>/gi) || [];
-          const tabHtml = tables.join("\n");
-          const titlesFound = [];
-          const pushT = (raw) => {
-            const cl = String(raw || "").replace(/&#0*39;/g, "'").replace(/&amp;/g, "&").replace(/&quot;/g, '"').trim();
-            if (!cl || /filmography|awards?|academy|page does not exist/i.test(cl)) return;
-            if (!titlesFound.includes(cl) && titlesFound.length < 36) titlesFound.push(cl);
-          };
-          for (const m of tabHtml.matchAll(/<i[^>]*>\s*(?:<b[^>]*>\s*)?<a href="\/wiki\/[^"#?:]+"[^>]*title="([^"]+)"/gi)) pushT(m[1]);
-          for (const m of tabHtml.matchAll(/<a href="\/wiki\/[^"#?:]+"[^>]*title="([^"]+)"[^>]*>\s*<i[^>]*>/gi)) pushT(m[1]);
-          if (titlesFound.length) {
-            const metaRes = await fetchJSON(`https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(titlesFound.slice(0, 35).join("|"))}&prop=pageimages|description&pithumbsize=260&format=json&origin=*`, sig, 2600);
-            Object.values(metaRes?.query?.pages || {}).forEach(p => {
-              if (!p?.title || p.missing) return;
-              const desc = String(p.description || "");
-              if (!/\b(?:film|movie|television|tv\s+series|web\s+series|miniseries|anime|sitcom|drama|comedy|thriller|documentary)\b/i.test(desc + " " + p.title)) return;
-              const cleanT = p.title.replace(/\s*\([^)]*(?:film|series|anime|miniseries|tv|serial)[^)]*\)\s*$/i, "").trim();
-              const yrM = desc.match(/\b(19\d{2}|20[0-3]\d)\b/) || p.title.match(/\((\d{4})\s+(?:film|TV|web|series)/i);
-              newItems.push({
-                uid: `wiki_${p.pageid || normStr(cleanT)}`,
-                title: cleanT,
-                year: yrM ? parseInt(yrM[1], 10) : null,
-                type: /\b(series|miniseries|sitcom|television|tv)\b/i.test(desc + " " + p.title) ? "series" : "movie",
-                poster: p.thumbnail?.source || null,
-                posterPool: p.thumbnail?.source ? [p.thumbnail.source] : [],
-                plot: desc,
-                cast: [person.name],
-                _creditMatch: true,
-                matchedCreditPerson: person.name,
-                personKeys: [person.key],
-                sources: ["Wiki"],
-                isWikiFallback: true
-              });
-            });
-          }
-        } catch {}
-      })());
-    }
-    await withCap(Promise.allSettled(tasks), 4200);
-    if (sig.aborted || captureSearchId !== state.searchId) return;
-    person._loadingWorks = false;
-    person._deepLoaded = true;
-    if (newItems.length) {
-      const mergedAll = mergeItems([...(state.currentResults || []), ...newItems]);
-      const parsed = parseSmartQuery(state.lastQuery || person.name);
-      const reRanked = scoreAndFilter(mergedAll, parsed, null, true);
-      reRanked.forEach(it => { it._infoReady = true; });
-      state.currentResults = reRanked;
-    }
-    linkPeopleAndComputeWork(state.currentPeople, state.currentResults);
-    if (state.selectedPersonKey === person.key) {
-      renderPeopleBar();
-      const vis = getVisibleResults(state.currentResults);
-      renderResultsList(vis, 0, false);
-      const cnt = sEl("[data-mr-count]");
-      if (cnt) cnt.textContent = `${vis.length} work${vis.length === 1 ? "" : "s"} by ${person.name}`;
-      sEl("[data-mr-scroll]")?.scrollTo({ top: 0 });
-    }
-  }
-  function selectPersonProfile(personKey, opts = {}) {
-    const p = (state.currentPeople || []).find(x => x.key === personKey || x.aliases?.has(personKey));
-    if (!p) return;
-    state.selectedPersonKey = p.key;
-    state.resultsLimit = 25;
-    if (!opts.skipHistory) pushPortalHistory("movie-person-profile");
-    renderPeopleBar();
-    const vis = getVisibleResults(state.currentResults);
-    renderResultsList(vis, 0, false);
-    const cnt = sEl("[data-mr-count]");
-    if (cnt) cnt.textContent = p._loadingWorks ? `Loading works for ${p.name}...` : `${vis.length} work${vis.length === 1 ? "" : "s"} by ${p.name}`;
-    sEl("[data-mr-scroll]")?.scrollTo({ top: 0 });
-    if (!p._deepLoaded) loadSelectedPersonProfile(p);
-  }
-  function exitSelectedPersonProfile() {
-    if (!state.selectedPersonKey) return false;
-    if (state.personController) state.personController.abort();
-    state.selectedPersonKey = null;
-    state.resultsLimit = 25;
-    renderPeopleBar();
-    const vis = getVisibleResults(state.currentResults);
-    sEl("[data-mr-home]")?.classList.add("hidden");
-    renderResultsList(vis, 0, false);
-    const cnt = sEl("[data-mr-count]");
-    if (cnt) cnt.textContent = `${vis.length} result${vis.length > 1 ? "s" : ""}`;
-    return true;
-  }
-
+  // ---------- Person Profile Removed (Direct Results) ----------
   function revealCardBodyInPlace(item) {
     const listEl = sEl("[data-mr-results]"); if (!listEl) return;
     const card = listEl.querySelector(`.mr-card[data-mr-uid="${cssEsc(item.uid)}"]`);
@@ -3777,34 +3418,19 @@
   function renderResultsList(items, ms, loadingMode = false) {
     const home = sEl("[data-mr-home]"), listEl = sEl("[data-mr-results]"), controls = sEl("[data-mr-controls]"), cnt = sEl("[data-mr-count]"), lat = sEl("[data-mr-latency]");
     if (!listEl) return;
-    const selPerson = getSelectedPersonObj();
     if (!items.length) {
       listEl.innerHTML = "";
-      if (selPerson && home) {
-        controls?.classList.remove("hidden");
-        if (cnt) cnt.textContent = selPerson._loadingWorks ? `Loading works for ${selPerson.name}...` : `0 shows matched`;
-        home.innerHTML = selPerson._loadingWorks
-          ? `<div class="mr-center-box"><span class="mr-spin lg"></span><div class="mr-center-title">${esc(selPerson.name)} ke works load ho rahe hain...</div></div>`
-          : `<div class="mr-center-box"><div class="mr-center-title">No shows found in ${state.activeFilter === "all" ? "catalog" : esc(state.activeFilter)} for ${esc(selPerson.name)}</div><div class="mr-center-desc">Profile ke upar Notable Works dekhein ya "All Profiles" tap karein.</div></div>`;
-        home.classList.remove("hidden");
-        return;
-      }
       if (state.currentResults.length && state.activeFilter !== "all" && home) {
         controls?.classList.remove("hidden");
         if (cnt) cnt.textContent = `0 ${state.activeFilter} matches`;
         home.innerHTML = `<div class="mr-center-box"><div class="mr-center-title">Is filter mein koi match nahi</div><div class="mr-center-desc">"All" tap karein sabhi results dekhne ke liye.</div></div>`;
         home.classList.remove("hidden");
-      } else if (state.currentPeople?.length && home) {
-        home.classList.add("hidden");
       }
       return;
     }
     home?.classList.add("hidden");
     controls?.classList.remove("hidden");
-    if (cnt) {
-      if (selPerson) cnt.textContent = `${items.length} work${items.length > 1 ? "s" : ""} by ${selPerson.name}`;
-      else cnt.textContent = loadingMode ? `Loading ${items.length} matches...` : `${items.length} result${items.length > 1 ? "s" : ""}`;
-    }
+    if (cnt) cnt.textContent = loadingMode ? `Loading ${items.length} matches...` : `${items.length} result${items.length > 1 ? "s" : ""}`;
     if (lat) lat.textContent = ms ? `${(ms / 1000).toFixed(1)}s` : "";
     const cap = Math.max(25, Number(state.resultsLimit || 25));
     const vis = items.slice(0, cap);
@@ -3815,19 +3441,15 @@
   function resetSearchUI() {
     if (state.activeController) state.activeController.abort();
     if (state.enrichController) state.enrichController.abort();
-    if (state.personController) state.personController.abort();
     state.searchId++;
     sEl("[data-mr-progress]")?.classList.remove("active");
     sEl("[data-mr-init-load]")?.classList.add("hidden");
     sEl("[data-mr-parsed]")?.classList.remove("visible");
     sEl("[data-mr-spell]")?.classList.remove("visible");
     sEl("[data-mr-controls]")?.classList.add("hidden");
-    const pw = sEl("[data-mr-people]"); if (pw) { pw.innerHTML = ""; pw.classList.add("hidden"); }
     const r = sEl("[data-mr-results]"); if (r) r.innerHTML = "";
     state.lastQuery = "";
     state.currentResults = [];
-    state.currentPeople = [];
-    state.selectedPersonKey = null;
     renderSearchHome();
   }
   function saveRecentSearch(q) {
@@ -3847,14 +3469,11 @@
 
     if (state.activeController) state.activeController.abort();
     if (state.enrichController) state.enrichController.abort();
-    if (state.personController) state.personController.abort();
     state.activeController = new AbortController();
     state.enrichController = new AbortController();
     const signal = state.activeController.signal, enrichSig = state.enrichController.signal;
     const searchId = ++state.searchId, t0 = performance.now();
     state.lastQuery = q;
-    state.selectedPersonKey = null;
-    state.currentPeople = [];
     if (isManual) saveRecentSearch(q);
 
     const cacheKey = q.toLowerCase();
@@ -3862,13 +3481,10 @@
     if (searchCache.has(cacheKey)) {
       const cached = searchCache.get(cacheKey);
       state.currentResults = cached.ranked;
-      state.currentPeople = Array.isArray(cached.people) ? cached.people : [];
-      linkPeopleAndComputeWork(state.currentPeople, state.currentResults);
       sEl("[data-mr-init-load]")?.classList.add("hidden");
       sEl("[data-mr-home]")?.classList.add("hidden");
       sEl("[data-mr-progress]")?.classList.remove("active");
       renderSpellBox(cached.spellSuggestions);
-      renderPeopleBar();
       renderResultsList(getVisibleResults(cached.ranked), Math.round(performance.now() - t0), false);
       return;
     }
@@ -3876,13 +3492,11 @@
     sEl("[data-mr-home]")?.classList.add("hidden");
     sEl("[data-mr-spell]")?.classList.remove("visible");
     sEl("[data-mr-controls]")?.classList.add("hidden");
-    const pw = sEl("[data-mr-people]"); if (pw) { pw.innerHTML = ""; pw.classList.add("hidden"); }
     const listEl = sEl("[data-mr-results]"); if (listEl) listEl.innerHTML = "";
     sEl("[data-mr-init-load]")?.classList.remove("hidden");
     sEl("[data-mr-progress]")?.classList.add("active");
 
     const collected = [];
-    const collectedPeople = [];
     let wikiSuggestion = null, personDetected = false;
     const searchTerm = parsed.imdbId || parsed.baseTitle;
     if (!trendingFeed.loaded) loadTrendingFeeds().catch(() => {});
@@ -3897,18 +3511,7 @@
       flushTimer = 0;
       if (searchId !== state.searchId) return;
       const ranked = scoreAndFilter(mergeItems(collected), parsed, wikiSuggestion, personDetected);
-      const peopleNow = mergePersonProfiles(collectedPeople, ranked, q, parsed, personDetected);
-      if (peopleNow.length) {
-        state.currentPeople = peopleNow;
-        renderPeopleBar();
-      }
-      if (!ranked.length) {
-        if (peopleNow.length) {
-          sEl("[data-mr-init-load]")?.classList.add("hidden");
-          sEl("[data-mr-home]")?.classList.add("hidden");
-        }
-        return;
-      }
+      if (!ranked.length) return;
       ranked.forEach(it => {
         const prevEn = enrichedByUid.get(it.uid);
         if (prevEn) applyEnrichmentToItem(it, prevEn);
@@ -3917,10 +3520,6 @@
       sEl("[data-mr-init-load]")?.classList.add("hidden");
       sEl("[data-mr-controls]")?.classList.remove("hidden");
       state.currentResults = ranked;
-      if (peopleNow.length) {
-        linkPeopleAndComputeWork(peopleNow, ranked);
-        renderPeopleBar();
-      }
       const vis = getVisibleResults(ranked);
       if (!sEl("[data-mr-results]")?.children.length) renderResultsList(vis, Math.round(performance.now() - t0), !tasksSettled);
       else reorderDOMCards(vis);
@@ -3979,22 +3578,19 @@
       tasks.push(fetchWikipedia(searchTerm, signal).then(res => {
         if (res.suggestion) wikiSuggestion = res.suggestion;
         if (res.personDetected) personDetected = true;
-        if (Array.isArray(res.people) && res.people.length) collectedPeople.push(...res.people);
         collected.push(...res.items);
-        if (res.items.length || res.people?.length) scheduleStreamFlush();
+        if (res.items.length) scheduleStreamFlush();
       }));
       if (searchTerm.length >= 2) {
         tasks.push(fetchWorkerPersonAndOla(searchTerm, parsed, signal).then(res => {
           if (res.personFound) personDetected = true;
-          if (Array.isArray(res.people) && res.people.length) collectedPeople.push(...res.people);
           collected.push(...res.items);
-          if (res.items.length || res.people?.length) scheduleStreamFlush();
+          if (res.items.length) scheduleStreamFlush();
         }));
         tasks.push(fetchTVMazePersonShows(searchTerm, signal).then(res => {
           if (res.personDetected) personDetected = true;
-          if (Array.isArray(res.people) && res.people.length) collectedPeople.push(...res.people);
           collected.push(...res.items);
-          if (res.items.length || res.people?.length) scheduleStreamFlush();
+          if (res.items.length) scheduleStreamFlush();
         }));
       }
       if (omdbApiKey && searchTerm.length >= 3) tasks.push(fetchOMDb(searchTerm, parsed, signal).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
@@ -4015,12 +3611,8 @@
       rankedNow = scoreAndFilter(mergeItems(collected), parsed, wikiSuggestion, personDetected);
     }
 
-    const mergedPeople = mergePersonProfiles(collectedPeople, rankedNow, q, parsed, personDetected);
-    state.currentPeople = mergedPeople;
-    renderPeopleBar();
-
     sEl("[data-mr-init-load]")?.classList.add("hidden");
-    if (!rankedNow.length && !mergedPeople.length) {
+    if (!rankedNow.length) {
       sEl("[data-mr-progress]")?.classList.remove("active");
       sEl("[data-mr-controls]")?.classList.add("hidden");
       if (listEl) listEl.innerHTML = "";
@@ -4032,7 +3624,7 @@
     rankedNow.forEach(it => { it._infoReady = Boolean(it._infoReady || hasBasicCardInfo(it)); });
     state.currentResults = rankedNow;
     reorderDOMCards(getVisibleResults(rankedNow));
-    sEl("[data-mr-controls]")?.classList.toggle("hidden", !rankedNow.length);
+    sEl("[data-mr-controls]")?.classList.remove("hidden");
     const cnt = sEl("[data-mr-count]");
     if (cnt) cnt.textContent = `${getVisibleResults(rankedNow).length} results`;
     const spellSuggestions = buildSpellingSuggestions(parsed, rankedNow, wikiSuggestion);
@@ -4055,13 +3647,11 @@
     const finalRanked = scoreAndFilter(mergeItems(rankedNow), parsed, wikiSuggestion, personDetected);
     finalRanked.forEach(it => { it._infoReady = true; });
     state.currentResults = finalRanked;
-    linkPeopleAndComputeWork(state.currentPeople, finalRanked);
-    renderPeopleBar();
     reorderDOMCards(getVisibleResults(finalRanked));
     sEl("[data-mr-progress]")?.classList.remove("active");
     if (cnt) cnt.textContent = `${getVisibleResults(finalRanked).length} result${getVisibleResults(finalRanked).length > 1 ? "s" : ""}`;
     const lat = sEl("[data-mr-latency]"); if (lat) lat.textContent = `${((performance.now() - t0) / 1000).toFixed(1)}s`;
-    searchCache.set(cacheKey, { ranked: finalRanked, people: state.currentPeople, spellSuggestions });
+    searchCache.set(cacheKey, { ranked: finalRanked, spellSuggestions });
     if (searchCache.size > 30) searchCache.delete(searchCache.keys().next().value);
   }
 
@@ -4204,7 +3794,14 @@
       network: item.network || "",
       statusObj: item.statusObj || null,
       genres: (item.genres || []).slice(0, 4),
-      cast: (item.cast || []).slice(0, 5),
+      cast: (item.cast || []).slice(0, 8),
+      directors: (item.directors || []).slice(0, 3),
+      writers: (item.writers || []).slice(0, 3),
+      castDetailed: (Array.isArray(item.castDetailed) ? item.castDetailed : []).slice(0, 8).map(c => ({
+        name: String(c?.name || "").trim().slice(0, 48),
+        role: String(c?.role || "").trim().slice(0, 48),
+        photo: cleanImgUrl(c?.photo || "") || ""
+      })).filter(c => c.name),
       plot: String(item.plot || "").slice(0, 360),
       trailerUrl: cleanImgUrl(item.trailerUrl) || "",
       userNote: String(userNote || "").trim().slice(0, 300)
@@ -4309,8 +3906,26 @@
       state.reqLoading = false;
       const overlay = document.getElementById("movie-portal-overlay");
       if (res.ok && Array.isArray(res.data?.requests)) {
+        const prevById = new Map(savedRequests.map(r => [r.id, r]));
         const localPending = savedRequests.filter(r => r._pendingSync && !res.data.requests.some(sr => sr.uid === r.uid && sr.requesterKey === r.requesterKey));
-        savedRequests = [...localPending, ...res.data.requests];
+        const mergedServer = res.data.requests.map(sr => {
+          const prev = prevById.get(sr.id);
+          const cachedCc = enrichCache.get(`cc_${sr.uid || sr.imdbId || normStr(sr.title)}`);
+          const src = (prev && prev.castDetailed?.some(c => c?.photo)) ? prev : (cachedCc || null);
+          if (src) {
+            const copy = { ...sr };
+            if (!copy.castDetailed?.some(c => c?.photo) && src.castDetailed?.length) copy.castDetailed = src.castDetailed;
+            if ((!copy.cast || copy.cast.length < (src.cast?.length || 0)) && src.cast?.length) copy.cast = src.cast;
+            if (!copy.directors?.length && src.directors?.length) copy.directors = src.directors;
+            if (!copy.writers?.length && src.writers?.length) copy.writers = src.writers;
+            if (!copy.genres?.length && src.genres?.length) copy.genres = src.genres;
+            if (!copy.runtime && src.runtime) copy.runtime = src.runtime;
+            if (copy.castDetailed?.some(c => c?.photo)) copy._ccHydrated = true;
+            return copy;
+          }
+          return sr;
+        });
+        savedRequests = [...localPending, ...mergedServer];
         if (res.data.quota || res.data.disapproveCooldowns) {
           syncQuotaFromServer(res.data.quota, "", res.data.disapproveCooldowns);
         }
@@ -4432,24 +4047,15 @@
     if (clearBtnEl) clearBtnEl.onclick = () => { clearTimeout(state.debounceTimer); inputEl.value = ""; clearBtnEl.classList.remove("visible"); resetSearchUI(); inputEl.focus(); };
 
     panelEl.onclick = (e) => {
-      if (e.target.closest("[data-mr-person-back]")) {
-        exitSelectedPersonProfile();
-        return;
-      }
-      const workPill = e.target.closest("[data-mr-person-work]");
-      if (workPill) {
+      const ccPerson = e.target.closest("[data-mr-cc-person]");
+      if (ccPerson) {
         e.stopPropagation();
-        const wUid = workPill.dataset.mrWorkUid || "";
-        const wTitle = workPill.dataset.mrPersonWork || "";
-        const match = (wUid && state.currentResults.find(x => x.uid === wUid))
-          || state.currentResults.find(x => normStr(x.title) === normStr(wTitle));
-        if (match) { openDetailSheet(match); return; }
-        if (wTitle) { inputEl.value = wTitle; clearBtnEl?.classList.add("visible"); runSearch(wTitle, true); }
-        return;
-      }
-      const pickPerson = e.target.closest("[data-mr-person-pick]");
-      if (pickPerson) {
-        selectPersonProfile(pickPerson.dataset.mrPersonPick);
+        const pName = String(ccPerson.dataset.mrCcPerson || "").trim();
+        if (pName) {
+          inputEl.value = pName;
+          clearBtnEl?.classList.add("visible");
+          runSearch(pName, true);
+        }
         return;
       }
       const trend = e.target.closest("[data-mr-trend]");
@@ -4526,20 +4132,8 @@
       }
     };
 
-    panelEl.onkeydown = (e) => {
-      if (e.key !== "Enter" && e.key !== " ") return;
-      const pickPerson = e.target.closest?.("[data-mr-person-pick]");
-      if (pickPerson && pickPerson.tagName !== "BUTTON") {
-        e.preventDefault();
-        selectPersonProfile(pickPerson.dataset.mrPersonPick);
-      }
-    };
-
-    if (inputEl.value.trim().length >= 1 && !state.currentResults.length && !state.currentPeople.length) runSearch(inputEl.value, false);
-    else if (state.currentResults.length || state.currentPeople.length) {
-      renderPeopleBar();
-      renderResultsList(getVisibleResults(state.currentResults), 0, false);
-    }
+    if (inputEl.value.trim().length >= 1 && !state.currentResults.length) runSearch(inputEl.value, false);
+    else if (state.currentResults.length) renderResultsList(getVisibleResults(state.currentResults), 0, false);
     else renderSearchHome();
     if (!trendingFeed.loaded) loadTrendingFeeds();
   }
@@ -4560,11 +4154,8 @@
     return ov;
   }
   function clearSearchState(clearDom = false) {
-    if (state.personController) state.personController.abort();
     state.lastQuery = "";
     state.currentResults = [];
-    state.currentPeople = [];
-    state.selectedPersonKey = null;
     state.resultsLimit = 25;
     state.activeSort = "best";
     state.activeFilter = "all";
@@ -4746,7 +4337,7 @@
         ? "Cloud offline — check net or deploy Worker"
         : rawNote);
 
-    const buildCardsHtml = () => {
+      const buildCardsHtml = () => {
       const nameFilter = state.adminNameFilter.trim().toLowerCase();
       const visible = baseList.filter(r => {
         if (state.activeReqFilter !== "all" && (r.status || "pending") !== state.activeReqFilter) return false;
@@ -4754,18 +4345,28 @@
         return true;
       });
       return visible.length ? visible.map(req => {
+        const cachedCc = enrichCache.get(`cc_${req.uid || req.imdbId || normStr(req.title)}`);
+        if (cachedCc && !req._ccHydrated) {
+          applyEnrichmentToItem(req, cachedCc);
+          req._ccHydrated = true;
+        }
         const st = req.status || "pending";
-        const stLabel = st === "approved" ? "Approved" : (st === "disapproved" ? "Disapproved" : "Pending");
-        const meta = [String(req.type || "movie").toUpperCase()];
-        if (req.seasonNum && req.episodeNum) meta.push(`S${String(req.seasonNum).padStart(2, "0")}E${String(req.episodeNum).padStart(2, "0")}`);
-        if (req.year) meta.push(formatYearDisplay(req));
-        if (req.rating) meta.push(`★ ${Number(req.rating).toFixed(1)}`);
+        const stLabel = st === "approved" ? "Approved" : (st === "disapproved" ? "Rejected" : "Pending");
+        const stIco = st === "approved" ? "✅" : (st === "disapproved" ? "❌" : "⏳");
+        const typeLabel = String(req.type || "movie").toUpperCase();
+        const yearStr = req.year ? formatYearDisplay(req) : "";
         const cleanReqAge = sanitizeAgeDisplay(req.age);
-        if (cleanReqAge?.short) meta.push(cleanReqAge.short);
+        const seShort = formatSeasonsEpsShort(req);
+        const chipList = [];
+        if (req.seasonNum && req.episodeNum) chipList.push(`<span class="mr-req-meta-pill is-ep">S${String(req.seasonNum).padStart(2, "0")}E${String(req.episodeNum).padStart(2, "0")}</span>`);
+        if (cleanReqAge?.short) chipList.push(`<span class="mr-badge b-age-${cleanReqAge.tier}">${esc(cleanReqAge.short)}</span>`);
+        if (req.runtime) chipList.push(`<span class="mr-req-meta-pill">🕒 ${esc(req.runtime)}</span>`);
+        if (seShort) chipList.push(`<span class="mr-req-meta-pill">${esc(seShort)}</span>`);
+        const genreHtml = (req.genres || []).slice(0, 3).map(g => `<span class="mr-req-genre-pill">${esc(g)}</span>`).join("");
 
         const adminMsgBlock = req.adminMessage
-          ? `<div class="mr-admin-msg-box ${st}"><b>${admin ? "Message sent to user" : "Admin message"}</b>${esc(req.adminMessage)}</div>`
-          : (!admin && st !== "pending" ? `<div class="mr-admin-msg-box ${st}"><b>Status</b>Request ${stLabel.toLowerCase()} ki gayi hai.</div>` : "");
+          ? `<div class="mr-admin-msg-box ${st}"><b>${admin ? "💬 Message sent to user" : "💬 Admin Message"}</b><span>${esc(req.adminMessage)}</span></div>`
+          : (!admin && st !== "pending" ? `<div class="mr-admin-msg-box ${st}"><b>Status Update</b><span>Request ${stLabel.toLowerCase()} ki gayi hai.</span></div>` : "");
 
         const adminCtrl = admin ? `
         <div class="mr-admin-controls">
@@ -4777,7 +4378,7 @@
           </div>
         </div>` : "";
 
-        const userDelBtn = !admin ? `<button type="button" class="mr-req-btn remove" data-mr-del="${esc(req.id)}" aria-label="Remove">${ICON_TRASH}</button>` : "";
+        const userDelBtn = !admin ? `<button type="button" class="mr-req-btn remove is-pass-del" data-mr-del="${esc(req.id)}" aria-label="Remove" title="Remove request">${ICON_TRASH}</button>` : "";
         let reReqHtml = "";
         if (!admin && st === "disapproved" && req.uid) {
           const cdSt = getShowReqState(req.uid);
@@ -4787,27 +4388,39 @@
             reReqHtml = `<button type="button" class="mr-btn primary mr-rereq-btn" data-mr-rereq="${esc(req.id)}">↻ 24h Poore Hue · Request Again</button>`;
           }
         }
+        const castHtml = buildCircleCastStripHTML(req, 10, " is-req");
 
         return `<article class="mr-req-card status-${st}" data-mr-req-id="${esc(req.id)}">
-        <div class="mr-req-top">
-          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+        <div class="mr-req-ribbon">
+          <div class="mr-req-top-left">
+            <span class="mr-req-status ${st}">${stIco} ${stLabel}</span>
+            <span class="mr-req-type-tag">${esc(typeLabel)}</span>
             ${admin ? `<span class="mr-req-user-pill">👤 ${esc(req.requester || "User")}</span>` : ""}
-            <span class="mr-req-status ${st}">${stLabel}</span>
             ${req._pendingSync ? `<span class="mr-badge st-tbd">Offline</span>` : ""}
           </div>
-          <span class="mr-req-exp">${esc(formatExpiryLeft(req.expiresAt, req.createdAt))}</span>
+          <div class="mr-req-top-right">
+            <span class="mr-req-exp">⏱ ${esc(formatExpiryLeft(req.expiresAt, req.createdAt))}</span>
+            ${userDelBtn}
+          </div>
         </div>
         <div class="mr-req-main" data-mr-open-req="${esc(req.id)}">
-          <div class="mr-poster ${req.type === "episode" ? "wide" : ""}">${renderPosterInner(req.poster, req.title, req.year || req.type, 200, req.imdbId, req)}</div>
-          <div class="mr-card-body">
-            <div class="mr-card-top">
-              <div class="mr-card-title">${esc(req.title)}</div>
-              ${userDelBtn}
-            </div>
-            <div class="mr-card-meta">${esc(meta.join(" · "))}</div>
-            ${req.parentShow ? `<div class="mr-card-cast">${esc(req.parentShow)}</div>` : ""}
-            <div class="mr-card-meta">${esc(formatReqTime(req.createdAt))}</div>
+          <div class="mr-req-poster ${req.type === "episode" ? "wide" : ""}">
+            ${renderPosterInner(req.poster, req.title, yearStr || req.type, 220, req.imdbId, req)}
+            ${req.rating ? `<span class="mr-poster-rating">★ ${Number(req.rating).toFixed(1)}</span>` : ""}
           </div>
+          <div class="mr-req-info">
+            <div class="mr-req-title">${esc(req.title)} ${yearStr ? `<span class="mr-req-yr">(${esc(yearStr)})</span>` : ""}</div>
+            ${req.parentShow ? `<div class="mr-req-parent">${esc(req.parentShow)}</div>` : ""}
+            <div class="mr-req-meta-row" data-mr-req-chips="${esc(req.id)}">${chipList.join("")}</div>
+            ${genreHtml ? `<div class="mr-req-genre-row" data-mr-req-genres="${esc(req.id)}">${genreHtml}</div>` : `<div class="mr-req-genre-row is-empty" data-mr-req-genres="${esc(req.id)}"></div>`}
+            <div class="mr-req-foot">
+              <span class="mr-req-time">📅 ${esc(formatReqTime(req.createdAt))}</span>
+              <span class="mr-req-open-cta">Details →</span>
+            </div>
+          </div>
+        </div>
+        <div class="mr-req-cast-wrap${castHtml ? "" : " is-empty"}" data-mr-req-cast="${esc(req.id)}">
+          ${castHtml ? `<div class="mr-req-cast-lbl">CAST &amp; CREW</div>${castHtml}` : ""}
         </div>
         ${req.userNote ? `<div class="mr-req-note"><b>Note:</b>${esc(req.userNote)}</div>` : ""}
         ${adminMsgBlock}
@@ -4878,7 +4491,55 @@
     }
     syncBannerQuotaTimer();
 
+    // Hydrate cast & crew circle strips for visible requested shows (capped 2 concurrent for low-end devices)
+    const toHydrate = baseList.filter(r => {
+      if (r._ccHydrated) return false;
+      const circ = collectCircleCastCrew(r, 10);
+      return circ.length < 3 || circ.some(c => !c.photo);
+    }).slice(0, 8);
+    if (toHydrate.length && navigator.onLine) {
+      let hIdx = 0;
+      const runReqWorker = async () => {
+        while (hIdx < toHydrate.length) {
+          const rObj = toHydrate[hIdx++];
+          if (!panel.isConnected) break;
+          await hydrateItemCircleCast(rObj, (updated) => {
+            if (!panel.isConnected) return;
+            const cMount = panel.querySelector(`[data-mr-req-cast="${cssEsc(updated.id)}"]`);
+            if (cMount) {
+              const h = buildCircleCastStripHTML(updated, 10, " is-req");
+              if (h) {
+                cMount.innerHTML = `<div class="mr-req-cast-lbl">CAST &amp; CREW</div>${h}`;
+                cMount.classList.remove("is-empty");
+              }
+            }
+            const gMount = panel.querySelector(`[data-mr-req-genres="${cssEsc(updated.id)}"]`);
+            if (gMount && updated.genres?.length) {
+              gMount.innerHTML = updated.genres.slice(0, 3).map(g => `<span class="mr-req-genre-pill">${esc(g)}</span>`).join("");
+              gMount.classList.remove("is-empty");
+            }
+          });
+        }
+      };
+      Promise.allSettled([runReqWorker(), runReqWorker()]).then(() => { persistLocalRequests(); }).catch(() => {});
+    }
+
     panel.onclick = async (e) => {
+      const ccBtn = e.target.closest("[data-mr-cc-person]");
+      if (ccBtn) {
+        e.stopPropagation();
+        const pName = String(ccBtn.dataset.mrCcPerson || "").trim();
+        if (pName) {
+          if (isSubjectPopupActive()) { closePortalOverlay(); openSubjectSearch(); }
+          else openHomeSearch();
+          if (state.activeInput) {
+            state.activeInput.value = pName;
+            state.activeClearBtn?.classList.add("visible");
+            runSearch(pName, true);
+          }
+        }
+        return;
+      }
       if (e.target.closest("[data-mr-empty-discover]")) {
         if (isSubjectPopupActive()) { closePortalOverlay(); openSubjectSearch(); }
         else openHomeSearch();
@@ -4960,8 +4621,6 @@
     state.activeClearBtn = snap.activeClearBtn;
     state.lastQuery = snap.lastQuery;
     state.currentResults = snap.currentResults;
-    state.currentPeople = Array.isArray(snap.currentPeople) ? snap.currentPeople : [];
-    state.selectedPersonKey = snap.selectedPersonKey || null;
     state.resultsLimit = snap.resultsLimit;
     state.activeSort = snap.activeSort;
     state.activeFilter = snap.activeFilter;
@@ -5015,8 +4674,6 @@
           goBtnEl: prevGo,
           lastQuery: state.lastQuery,
           currentResults: state.currentResults,
-          currentPeople: state.currentPeople,
-          selectedPersonKey: state.selectedPersonKey,
           resultsLimit: state.resultsLimit,
           activeSort: state.activeSort,
           activeFilter: state.activeFilter
@@ -5033,8 +4690,6 @@
       state.mode = "detail-search";
       state.lastQuery = q;
       state.currentResults = [];
-      state.currentPeople = [];
-      state.selectedPersonKey = null;
       state.resultsLimit = 25;
       if (detInp) detInp.value = q;
       detClr?.classList.toggle("visible", Boolean(q));
@@ -6380,7 +6035,6 @@
     const det = document.getElementById("movie-detail-sheet");
     if (det && !det.classList.contains("hidden")) {
       if (det._isSearching?.()) {
-        if (exitSelectedPersonProfile()) return true;
         const detInp = det.querySelector("[data-mr-det-search]");
         const detClr = det.querySelector("[data-mr-det-clear]");
         if (detInp) detInp.value = "";
@@ -6395,7 +6049,6 @@
       closeDetailSheet();
       return true;
     }
-    if (exitSelectedPersonProfile()) return true;
     const ov = document.getElementById("movie-portal-overlay");
     if (ov && !ov.classList.contains("hidden")) {
       closePortalOverlay();

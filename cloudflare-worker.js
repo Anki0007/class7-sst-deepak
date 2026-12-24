@@ -139,7 +139,16 @@ function sanitizeMovieRequestPayload(raw, requester, isAdminUser) {
     network: cleanMovieReqText(raw.network, 48),
     statusObj,
     genres: arrStrings(raw.genres, 4, 28),
-    cast: arrStrings(raw.cast, 5, 48),
+    cast: arrStrings(raw.cast, 8, 48),
+    directors: arrStrings(raw.directors, 3, 48),
+    writers: arrStrings(raw.writers, 3, 48),
+    castDetailed: Array.isArray(raw.castDetailed)
+      ? raw.castDetailed.slice(0, 8).map(c => {
+          const nm = cleanMovieReqText(c?.name, 48);
+          if (!nm) return null;
+          return { name: nm, role: cleanMovieReqText(c?.role, 48), photo: cleanMovieReqUrl(c?.photo) };
+        }).filter(Boolean)
+      : [],
     plot: cleanMovieReqText(raw.plot, 360),
     trailerUrl: cleanMovieReqUrl(raw.trailerUrl),
     userNote: cleanMovieReqText(raw.userNote, 300),
@@ -1413,6 +1422,69 @@ export default {
           creditItems
         };
         const respToCache = new Response(JSON.stringify(payload), {
+          status: 200,
+          headers: { ...JSON_HEADERS, "Cache-Control": `public, max-age=${ttl}` }
+        });
+        if (edgeCache) await edgeCache.put(edgeCacheKey, respToCache.clone()).catch(() => {});
+        return new Response(respToCache.body, {
+          status: 200,
+          headers: { ...JSON_HEADERS, ...cors, "Cache-Control": `public, max-age=${ttl}` }
+        });
+      }
+
+      if (action === "cast_photos") {
+        if (method !== "GET") return json({ error: "Use GET" }, 405, cors);
+        const rawNames = String(url.searchParams.get("names") || "").split("|").map(s => cleanMovieReqText(s, 64)).filter(Boolean).slice(0, 14);
+        if (!rawNames.length) return json({ error: "Names required" }, 400, cors);
+
+        const normKey = rawNames.map(n => normMediaTitle(n)).join("|");
+        const edgeCacheKey = new Request(`https://cast-photos-cache.internal/v1?names=${encodeURIComponent(normKey)}`);
+        const edgeCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
+        if (edgeCache) {
+          const cachedRes = await edgeCache.match(edgeCacheKey).catch(() => null);
+          if (cachedRes) {
+            const out = new Response(cachedRes.body, cachedRes);
+            for (const [k, v] of Object.entries(cors)) out.headers.set(k, v);
+            return out;
+          }
+        }
+
+        const tmdbKey = String(env.TMDB_API_KEY || "").trim();
+        const photos = {};
+        await Promise.allSettled(rawNames.map(async (name) => {
+          const nTarget = normMediaTitle(name);
+          if (!nTarget) return;
+          const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 64) || "a";
+          const firstChar = /^[a-z0-9]/.test(slug) ? slug[0] : "x";
+          let foundUrl = "";
+          try {
+            const sg = await fetch(`https://v3.sg.media-imdb.com/suggestion/${firstChar}/${encodeURIComponent(slug)}.json`, {
+              headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" },
+              cf: { cacheTtl: 86400, cacheEverything: true }
+            }).then(r => r.ok ? r.json() : null).catch(() => null);
+            const list = (Array.isArray(sg?.d) ? sg.d : []).filter(h => /^nm\d+$/i.test(String(h?.id || "")) && typeof h?.i?.imageUrl === "string");
+            const exact = list.find(h => normMediaTitle(h.l || "") === nTarget)
+              || list.find(h => normMediaTitle(h.l || "").startsWith(nTarget + " "))
+              || list[0];
+            if (exact?.i?.imageUrl) {
+              foundUrl = String(exact.i.imageUrl).replace(/@\._V1_\.jpg$/i, "@._V1_QL75_UX240_.jpg");
+            }
+          } catch {}
+          if (!foundUrl && tmdbKey) {
+            try {
+              const tr = await fetch(`https://api.themoviedb.org/3/search/person?query=${encodeURIComponent(name)}&api_key=${encodeURIComponent(tmdbKey)}`, {
+                cf: { cacheTtl: 86400, cacheEverything: true }
+              }).then(r => r.ok ? r.json() : null).catch(() => null);
+              const pList = (Array.isArray(tr?.results) ? tr.results : []).filter(p => p?.profile_path);
+              const hit = pList.find(p => normMediaTitle(p.name || "") === nTarget) || pList[0];
+              if (hit?.profile_path) foundUrl = `https://image.tmdb.org/t/p/w185${hit.profile_path}`;
+            } catch {}
+          }
+          if (foundUrl) photos[name] = foundUrl;
+        }));
+
+        const ttl = Object.keys(photos).length ? 86400 : 300;
+        const respToCache = new Response(JSON.stringify({ success: true, photos }), {
           status: 200,
           headers: { ...JSON_HEADERS, "Cache-Control": `public, max-age=${ttl}` }
         });
