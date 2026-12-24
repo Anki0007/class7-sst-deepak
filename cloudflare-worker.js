@@ -8,6 +8,12 @@ const MOVIE_REQ_QUOTA_WINDOW_MS = 24 * 60 * 60 * 1000;
 const MOVIE_REQ_DISAPPROVE_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 const MOVIE_REQ_MAX_PER_USER_24H = 5;
 const MOVIE_REQ_MAX_PER_DEVICE_24H = 3;
+const IST_OFFSET_MS = 330 * 60 * 1000;
+function getIstDayBounds(nowMs) {
+  const dayIndex = Math.floor((Number(nowMs || 0) + IST_OFFSET_MS) / 86400000);
+  const dayStartMs = dayIndex * 86400000 - IST_OFFSET_MS;
+  return { dayIndex, dayStartMs, nextResetAt: dayStartMs + 86400000 };
+}
 const MOVIE_NOTIF_MAX_GLOBAL = 180;
 const MOVIE_REQ_STATUSES = new Set(["pending", "approved", "disapproved"]);
 
@@ -968,9 +974,13 @@ export default {
       if (action === "person_credits") {
         if (method !== "GET") return json({ error: "Use GET" }, 405, cors);
         const query = cleanMovieReqText(url.searchParams.get("q") || "", 120);
-        if (!query || query.length < 2) return json({ error: "Query required" }, 400, cors);
+        const rawNm = cleanMovieReqText(url.searchParams.get("nm") || "", 24).toLowerCase();
+        const nmParam = /^nm\d{5,12}$/.test(rawNm) ? rawNm : "";
+        const rawTmdb = parseInt(url.searchParams.get("tmdb") || "", 10);
+        const tmdbParam = Number.isFinite(rawTmdb) && rawTmdb > 0 ? rawTmdb : 0;
+        if (!nmParam && !tmdbParam && (!query || query.length < 2)) return json({ error: "Query required" }, 400, cors);
 
-        const edgeCacheKey = new Request(`https://person-credits-cache.internal/v1?q=${encodeURIComponent(normMediaTitle(query))}`);
+        const edgeCacheKey = new Request(`https://person-credits-cache.internal/v2?q=${encodeURIComponent(normMediaTitle(query))}&nm=${encodeURIComponent(nmParam)}&tmdb=${tmdbParam}`);
         const edgeCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
         if (edgeCache) {
           const cachedRes = await edgeCache.match(edgeCacheKey).catch(() => null);
@@ -982,6 +992,7 @@ export default {
         }
 
         const nTarget = normMediaTitle(query);
+        const qWords = nTarget.split(" ").filter(Boolean);
         const cleanReleaseTitle = (rawTitle) => {
           let t = String(rawTitle || "");
           t = t.replace(/^\s*(?:\[[^\]]{1,40}\]\s*)+/g, "");
@@ -989,53 +1000,156 @@ export default {
           t = t.replace(/\b(?:Season\s*\d+|S\d{1,2}(?:-S\d{1,2})?|480p|720p|1080p|2160p|4K|WEB-DL|BluRay|HDRip|UNCENSORED|REMASTERED|HYBRID|IMAX)\b[\s\S]*$/i, "");
           return t.trim();
         };
+        const ROLE_RE = /\b(Actor|Actress|Director|Writer|Screenwriter|Producer|Executive Producer|Creator|Showrunner|Composer|Music Director|Editor|Cinematographer|Animator|Stunts|Soundtrack|Host|Presenter|Self)\b/gi;
+        const extractRolesFromStr = (str) => {
+          const found = [];
+          const matches = String(str || "").match(ROLE_RE) || [];
+          for (const m of matches) {
+            const norm = /^actress$/i.test(m) ? "Actor / Actress" : (m.charAt(0).toUpperCase() + m.slice(1));
+            if (!found.includes(norm)) found.push(norm);
+          }
+          return found;
+        };
+        const nameMatchesTarget = (candName) => {
+          const hn = normMediaTitle(candName || "");
+          if (!hn || !nTarget) return false;
+          if (hn === nTarget) return true;
+          const hWords = hn.split(" ").filter(Boolean);
+          if (qWords.length === 1) {
+            if (nTarget.length <= 2) return hWords.includes(nTarget);
+            return hWords.some(w => w.startsWith(nTarget)) || hn.startsWith(nTarget + " ");
+          }
+          return hn.startsWith(nTarget + " ") || hn.includes(nTarget) || qWords.every(w => hWords.some(hw => hw.startsWith(w)));
+        };
+
+        const peopleMap = new Map();
+        const upsertPerson = (raw) => {
+          const key = raw?.key || (raw?.imdbPersonId ? `imdb_${raw.imdbPersonId}` : (raw?.tmdbPersonId ? `tmdb_${raw.tmdbPersonId}` : ""));
+          if (!key || !raw?.name) return null;
+          let ex = peopleMap.get(key);
+          if (!ex) {
+            ex = {
+              key,
+              imdbPersonId: raw.imdbPersonId || null,
+              tmdbPersonId: raw.tmdbPersonId || null,
+              name: String(raw.name).trim(),
+              photo: raw.photo || null,
+              headline: raw.headline || "",
+              roles: [],
+              bio: raw.bio || "",
+              birthday: raw.birthday || "",
+              deathday: raw.deathday || "",
+              birthPlace: raw.birthPlace || "",
+              awards: raw.awards || "",
+              knownFor: [],
+              imdbRank: raw.imdbRank || null,
+              popularity: raw.popularity || 0
+            };
+            peopleMap.set(key, ex);
+          } else {
+            if (!ex.photo && raw.photo) ex.photo = raw.photo;
+            if (!ex.bio && raw.bio) ex.bio = raw.bio;
+            if (!ex.birthday && raw.birthday) ex.birthday = raw.birthday;
+            if (!ex.deathday && raw.deathday) ex.deathday = raw.deathday;
+            if (!ex.birthPlace && raw.birthPlace) ex.birthPlace = raw.birthPlace;
+            if (!ex.awards && raw.awards) ex.awards = raw.awards;
+            if (!ex.headline && raw.headline) ex.headline = raw.headline;
+            if (raw.imdbPersonId && !ex.imdbPersonId) ex.imdbPersonId = raw.imdbPersonId;
+            if (raw.tmdbPersonId && !ex.tmdbPersonId) ex.tmdbPersonId = raw.tmdbPersonId;
+            if (raw.imdbRank && (!ex.imdbRank || raw.imdbRank < ex.imdbRank)) ex.imdbRank = raw.imdbRank;
+            if (raw.popularity && raw.popularity > ex.popularity) ex.popularity = raw.popularity;
+          }
+          for (const r of (Array.isArray(raw.roles) ? raw.roles : [])) {
+            const cleanR = String(r || "").trim();
+            if (cleanR && !ex.roles.includes(cleanR)) ex.roles.push(cleanR);
+          }
+          for (const kf of (Array.isArray(raw.knownFor) ? raw.knownFor : [])) {
+            if (!kf?.title) continue;
+            const kt = String(kf.title).trim();
+            if (!ex.knownFor.some(x => normMediaTitle(x.title) === normMediaTitle(kt))) {
+              ex.knownFor.push({ title: kt, year: kf.year || null, role: kf.role || "", imdbId: kf.imdbId || null });
+            }
+          }
+          return ex;
+        };
 
         let personFound = false;
         let personName = "";
         let personRole = "";
-        let personId = "";
+        let personId = nmParam || "";
         const titleItems = [];
         const creditItems = [];
         const seenImdb = new Set();
+        const tmdbKey = String(env.TMDB_API_KEY || "").trim();
 
-        const slug = query.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 64) || "a";
+        const slug = (query || "a").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 64) || "a";
         const firstChar = /^[a-z0-9]/.test(slug) ? slug[0] : "x";
 
-        const [sgRes, olaRes] = await Promise.allSettled([
-          fetch(`https://v3.sg.media-imdb.com/suggestion/${firstChar}/${encodeURIComponent(slug)}.json`, {
-            headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" },
-            cf: { cacheTtl: 3600, cacheEverything: true }
-          }).then(r => r.ok ? r.json() : null).catch(() => null),
-          fetch(`https://v8.olamovies.mov/api/search?q=${encodeURIComponent(query)}&limit=50`, {
-            headers: { "User-Agent": "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36", "Accept": "application/json" },
-            cf: { cacheTtl: 3600, cacheEverything: true }
-          }).then(r => r.ok ? r.json() : null).catch(() => null)
+        const [sgRes, olaRes, tmdbSearchRes] = await Promise.allSettled([
+          (!nmParam && query.length >= 2)
+            ? fetch(`https://v3.sg.media-imdb.com/suggestion/${firstChar}/${encodeURIComponent(slug)}.json`, {
+                headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" },
+                cf: { cacheTtl: 3600, cacheEverything: true }
+              }).then(r => r.ok ? r.json() : null).catch(() => null)
+            : Promise.resolve(null),
+          (!nmParam && !tmdbParam && query.length >= 2)
+            ? fetch(`https://v8.olamovies.mov/api/search?q=${encodeURIComponent(query)}&limit=50`, {
+                headers: { "User-Agent": "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36", "Accept": "application/json" },
+                cf: { cacheTtl: 3600, cacheEverything: true }
+              }).then(r => r.ok ? r.json() : null).catch(() => null)
+            : Promise.resolve(null),
+          (tmdbKey && !tmdbParam && query.length >= 2)
+            ? fetch(`https://api.themoviedb.org/3/search/person?query=${encodeURIComponent(query)}&api_key=${encodeURIComponent(tmdbKey)}`, {
+                cf: { cacheTtl: 3600, cacheEverything: true }
+              }).then(r => r.ok ? r.json() : null).catch(() => null)
+            : Promise.resolve(null)
         ]);
 
         const sgList = Array.isArray(sgRes.value?.d) ? sgRes.value.d : [];
         for (const h of sgList) {
-          const hid = String(h?.id || "").trim();
+          const hid = String(h?.id || "").trim().toLowerCase();
           if (!hid || hid.startsWith("/")) continue;
-          if (/^nm\d+$/i.test(hid)) {
-            const hn = normMediaTitle(h.l || "");
-            if (hn && (hn === nTarget || (nTarget.length >= 4 && (hn.startsWith(nTarget + " ") || hn.includes(nTarget)))) && (!personFound || (h.rank || 9e9) < 150000)) {
-              personFound = true;
-              personName = String(h.l || query).trim();
-              personId = hid;
-              personRole = String(h.s || "").trim();
-            }
-            const kfMatch = String(h.s || "").match(/(?:Actor|Actress|Director|Writer|Producer|Creator|Editor|Cinematographer|Composer),\s*(.+?)\s*\((\d{4})/i);
-            if (kfMatch?.[1] && personFound) {
+          if (/^nm\d+$/.test(hid)) {
+            const hName = String(h.l || "").trim();
+            if (!hName || (!nmParam && !nameMatchesTarget(hName))) continue;
+            const pKey = `imdb_${hid}`;
+            const rawHeadline = String(h.s || "").trim();
+            const roles = extractRolesFromStr(rawHeadline);
+            const kfItems = [];
+            const kfMatch = rawHeadline.match(/^([^,]+),\s*(.+?)\s*(?:\((\d{4})[^)]*\))?$/);
+            if (kfMatch?.[2]) {
+              const kfTitle = kfMatch[2].trim();
+              const kfYear = kfMatch[3] ? parseInt(kfMatch[3], 10) : null;
+              const kfRole = roles[0] || kfMatch[1].trim();
+              kfItems.push({ title: kfTitle, year: kfYear, role: kfRole });
               creditItems.push({
-                title: kfMatch[1].trim(),
-                year: parseInt(kfMatch[2], 10) || null,
+                title: kfTitle,
+                year: Number.isFinite(kfYear) ? kfYear : null,
                 type: "movie",
                 poster: null,
                 imdbRank: h.rank || null,
-                matchedCreditRole: String(h.s || "").split(",")[0].trim()
+                matchedCreditRole: kfRole,
+                personKey: pKey,
+                personName: hName
               });
             }
-          } else if (/^tt\d+$/i.test(hid) && h.l) {
+            upsertPerson({
+              key: pKey,
+              imdbPersonId: hid,
+              name: hName,
+              photo: typeof h.i?.imageUrl === "string" ? h.i.imageUrl : null,
+              headline: rawHeadline,
+              roles,
+              knownFor: kfItems,
+              imdbRank: h.rank || null
+            });
+            personFound = true;
+            if (!personName) {
+              personName = hName;
+              personId = hid;
+              personRole = rawHeadline;
+            }
+          } else if (/^tt\d+$/.test(hid) && h.l) {
             seenImdb.add(hid);
             const qid = String(h.qid || h.q || "").toLowerCase();
             const isSeries = /series|tvmini|tv/i.test(qid) && !/movie/i.test(qid);
@@ -1071,43 +1185,222 @@ export default {
           });
         }
 
-        const tmdbKey = String(env.TMDB_API_KEY || "").trim();
-        if (tmdbKey && nTarget) {
-          try {
-            const pRes = await fetch(`https://api.themoviedb.org/3/search/person?query=${encodeURIComponent(query)}&api_key=${encodeURIComponent(tmdbKey)}`, {
-              cf: { cacheTtl: 3600, cacheEverything: true }
-            });
-            const pJson = pRes.ok ? await pRes.json().catch(() => null) : null;
-            const pHit = (pJson?.results || []).find(p => normMediaTitle(p?.name || "") === nTarget) || pJson?.results?.[0];
-            if (pHit?.id && (normMediaTitle(pHit.name) === nTarget || (nTarget.length >= 4 && normMediaTitle(pHit.name).includes(nTarget)))) {
-              personFound = true;
-              personName = personName || pHit.name;
-              const crRes = await fetch(`https://api.themoviedb.org/3/person/${pHit.id}/combined_credits?api_key=${encodeURIComponent(tmdbKey)}`, {
-                cf: { cacheTtl: 3600, cacheEverything: true }
-              });
-              const crJson = crRes.ok ? await crRes.json().catch(() => null) : null;
-              const allCr = [...(Array.isArray(crJson?.cast) ? crJson.cast : []), ...(Array.isArray(crJson?.crew) ? crJson.crew : [])];
-              allCr.sort((a, b) => (b.popularity || 0) - (a.popularity || 0) || (b.vote_count || 0) - (a.vote_count || 0));
-              for (const x of allCr.slice(0, 60)) {
-                const t = x.title || x.name || "";
-                if (!t) continue;
-                const d = x.release_date || x.first_air_date || "";
+        // Collect ALL matching TMDB people (and load combined credits + full bio for target person)
+        const tmdbHits = [];
+        if (tmdbKey) {
+          if (tmdbParam) {
+            tmdbHits.push({ id: tmdbParam, name: query || "" });
+          } else {
+            const pResults = Array.isArray(tmdbSearchRes.value?.results) ? tmdbSearchRes.value.results : [];
+            for (const pHit of pResults.slice(0, 8)) {
+              if (!pHit?.id || !pHit?.name || !nameMatchesTarget(pHit.name)) continue;
+              tmdbHits.push(pHit);
+            }
+          }
+          for (const pHit of tmdbHits.slice(0, 6)) {
+            const kfs = (Array.isArray(pHit.known_for) ? pHit.known_for : []).map(x => {
+              const t = x.title || x.name || "";
+              const d = x.release_date || x.first_air_date || "";
+              const yr = d ? parseInt(d.slice(0, 4), 10) : null;
+              if (t) {
                 creditItems.push({
                   title: t,
-                  year: d ? parseInt(d.slice(0, 4), 10) : null,
+                  year: Number.isFinite(yr) ? yr : null,
                   type: x.media_type === "tv" ? "series" : "movie",
                   poster: x.poster_path ? `https://image.tmdb.org/t/p/w342${x.poster_path}` : null,
                   rating: x.vote_average ? Number(Number(x.vote_average).toFixed(1)) : null,
                   ratingVotes: x.vote_count || null,
                   popularity: x.popularity || null,
-                  matchedCreditRole: x.job || (x.character ? `as ${x.character}` : "Cast")
+                  matchedCreditRole: pHit.known_for_department || "Cast",
+                  personKey: `tmdb_${pHit.id}`,
+                  personName: pHit.name
                 });
+              }
+              return t ? { title: t, year: Number.isFinite(yr) ? yr : null, role: pHit.known_for_department || "" } : null;
+            }).filter(Boolean);
+            // Match into existing IMDb profile only if single unique match with same name and overlapping known-for or solo hit
+            const pNorm = normMediaTitle(pHit.name);
+            const sameImdb = [...peopleMap.values()].filter(x => x.imdbPersonId && normMediaTitle(x.name) === pNorm);
+            let targetKey = `tmdb_${pHit.id}`;
+            if (sameImdb.length === 1 && tmdbHits.filter(h => normMediaTitle(h.name) === pNorm).length <= 1) {
+              targetKey = sameImdb[0].key;
+            } else if (sameImdb.length > 1) {
+              const kfMatched = sameImdb.find(im => im.knownFor.some(ik => kfs.some(tk => normMediaTitle(tk.title) === normMediaTitle(ik.title))));
+              if (kfMatched) targetKey = kfMatched.key;
+            }
+            upsertPerson({
+              key: targetKey,
+              tmdbPersonId: pHit.id,
+              name: pHit.name || query,
+              photo: pHit.profile_path ? `https://image.tmdb.org/t/p/w185${pHit.profile_path}` : null,
+              roles: pHit.known_for_department ? [pHit.known_for_department] : [],
+              knownFor: kfs,
+              popularity: pHit.popularity || 0
+            });
+            personFound = true;
+            if (!personName && pHit.name) personName = pHit.name;
+          }
+
+          // Deep-fetch primary TMDB person details + combined credits
+          const primaryTmdb = tmdbParam || tmdbHits[0]?.id || 0;
+          if (primaryTmdb) {
+            try {
+              const detRes = await fetch(`https://api.themoviedb.org/3/person/${primaryTmdb}?append_to_response=combined_credits,external_ids&api_key=${encodeURIComponent(tmdbKey)}`, {
+                cf: { cacheTtl: 3600, cacheEverything: true }
+              });
+              const dJson = detRes.ok ? await detRes.json().catch(() => null) : null;
+              if (dJson?.id) {
+                const extImdb = dJson.external_ids?.imdb_id && /^nm\d+$/i.test(dJson.external_ids.imdb_id) ? dJson.external_ids.imdb_id.toLowerCase() : null;
+                const pKey = (extImdb && peopleMap.has(`imdb_${extImdb}`)) ? `imdb_${extImdb}` : `tmdb_${dJson.id}`;
+                const crCast = Array.isArray(dJson.combined_credits?.cast) ? dJson.combined_credits.cast : [];
+                const crCrew = Array.isArray(dJson.combined_credits?.crew) ? dJson.combined_credits.crew : [];
+                const roleSet = new Set();
+                if (dJson.known_for_department) roleSet.add(dJson.known_for_department);
+                if (crCast.length) roleSet.add("Actor");
+                crCrew.forEach(c => { if (c?.job) roleSet.add(c.job); });
+                upsertPerson({
+                  key: pKey,
+                  imdbPersonId: extImdb,
+                  tmdbPersonId: dJson.id,
+                  name: dJson.name,
+                  photo: dJson.profile_path ? `https://image.tmdb.org/t/p/w185${dJson.profile_path}` : null,
+                  bio: cleanMovieReqText(dJson.biography || "", 520),
+                  birthday: dJson.birthday || "",
+                  deathday: dJson.deathday || "",
+                  birthPlace: dJson.place_of_birth || "",
+                  roles: [...roleSet].slice(0, 6),
+                  popularity: dJson.popularity || 0
+                });
+                personFound = true;
+                personName = personName || dJson.name || "";
+                const allCr = [...crCast, ...crCrew];
+                allCr.sort((a, b) => (b.popularity || 0) - (a.popularity || 0) || (b.vote_count || 0) - (a.vote_count || 0));
+                for (const x of allCr.slice(0, 60)) {
+                  const t = x.title || x.name || "";
+                  if (!t) continue;
+                  const d = x.release_date || x.first_air_date || "";
+                  creditItems.push({
+                    title: t,
+                    year: d ? parseInt(d.slice(0, 4), 10) : null,
+                    type: x.media_type === "tv" ? "series" : "movie",
+                    poster: x.poster_path ? `https://image.tmdb.org/t/p/w342${x.poster_path}` : null,
+                    rating: x.vote_average ? Number(Number(x.vote_average).toFixed(1)) : null,
+                    ratingVotes: x.vote_count || null,
+                    popularity: x.popularity || null,
+                    matchedCreditRole: x.job || (x.character ? `as ${x.character}` : "Cast"),
+                    personKey: pKey,
+                    personName: dJson.name || personName
+                  });
+                }
+              }
+            } catch {}
+          }
+        }
+
+        // Enrich target IMDb person (nmParam OR top IMDb person hit) via IMDb name page JSON-LD (cached 24h at edge)
+        const targetNm = nmParam || ([...peopleMap.values()].find(p => p.imdbPersonId)?.imdbPersonId || "");
+        if (targetNm) {
+          try {
+            const nmCtrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+            const nmTimer = nmCtrl ? setTimeout(() => nmCtrl.abort(), 2600) : 0;
+            const nmRes = await fetch(`https://www.imdb.com/name/${targetNm}/`, {
+              headers: {
+                "User-Agent": "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36",
+                "Accept-Language": "en-US,en;q=0.9"
+              },
+              signal: nmCtrl ? nmCtrl.signal : undefined,
+              cf: { cacheTtl: 86400, cacheEverything: true }
+            });
+            if (nmTimer) clearTimeout(nmTimer);
+            if (nmRes.status === 200) {
+              const nmHtml = await nmRes.text();
+              if (nmHtml && nmHtml.length > 600) {
+                const pKey = `imdb_${targetNm}`;
+                const ldMatch = nmHtml.match(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/i);
+                let ldObj = null;
+                if (ldMatch?.[1]) {
+                  try { ldObj = JSON.parse(ldMatch[1]); } catch {}
+                }
+                const jobs = Array.isArray(ldObj?.jobTitle) ? ldObj.jobTitle : (typeof ldObj?.jobTitle === "string" ? [ldObj.jobTitle] : []);
+                const bpMatch = nmHtml.match(/"birthLocation":\{"text":"([^"]{2,90})"/i);
+                const awMatch = nmHtml.match(/"wins":\{"total":(\d+)\}[^}]*"nominations":\{"total":(\d+)\}/i);
+                const awText = awMatch ? `${awMatch[1]} wins & ${awMatch[2]} nominations` : "";
+                upsertPerson({
+                  key: pKey,
+                  imdbPersonId: targetNm,
+                  name: ldObj?.name || peopleMap.get(pKey)?.name || query || targetNm,
+                  photo: (typeof ldObj?.image === "string" ? ldObj.image : null),
+                  bio: cleanMovieReqText(ldObj?.description || "", 520),
+                  birthday: ldObj?.birthDate || "",
+                  deathday: ldObj?.deathDate || "",
+                  birthPlace: bpMatch?.[1] || "",
+                  awards: awText,
+                  roles: jobs
+                });
+                personFound = true;
+                personName = personName || ldObj?.name || "";
+                personId = personId || targetNm;
+
+                // Extract __NEXT_DATA__ filmography titles cleanly (up to 60 unique tt IDs)
+                const nextMatch = nmHtml.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+                if (nextMatch?.[1]) {
+                  try {
+                    const nextObj = JSON.parse(nextMatch[1]);
+                    const mc = nextObj?.props?.pageProps?.mainColumnData || {};
+                    const seenTt = new Set();
+                    const pushTitleNode = (node, roleHint) => {
+                      const tt = node?.id && /^tt\d{6,10}$/i.test(node.id) ? node.id.toLowerCase() : "";
+                      const t = node?.titleText?.text || node?.originalTitleText?.text || "";
+                      if (!tt || !t || seenTt.has(tt)) return;
+                      seenTt.add(tt);
+                      const tType = String(node?.titleType?.id || "").toLowerCase();
+                      const isTv = tType.includes("series") || tType.includes("tvmini");
+                      creditItems.push({
+                        imdbId: tt,
+                        title: t.trim(),
+                        year: node?.releaseYear?.year ? Number(node.releaseYear.year) : null,
+                        type: isTv ? "series" : "movie",
+                        poster: node?.primaryImage?.url || null,
+                        rating: node?.ratingsSummary?.aggregateRating ? Number(node.ratingsSummary.aggregateRating) : null,
+                        ratingVotes: node?.ratingsSummary?.voteCount || null,
+                        genres: Array.isArray(node?.titleGenres?.genres) ? node.titleGenres.genres.map(g => g?.genre?.text).filter(Boolean).slice(0, 3) : [],
+                        matchedCreditRole: roleHint || jobs[0] || "Credits",
+                        personKey: pKey,
+                        personName: ldObj?.name || personName
+                      });
+                    };
+                    for (const e of (mc?.knownFor?.edges || mc?.knownForFeature?.edges || [])) {
+                      const cr = e?.node?.credit || e?.node;
+                      const cat = cr?.category?.text || e?.node?.creditGroup?.text || "";
+                      pushTitleNode(cr?.title || e?.node?.title, cat);
+                    }
+                    const crEdges = mc?.releasedCredits?.edges || mc?.creditsV2?.edges || [];
+                    for (const grp of crEdges) {
+                      const catText = grp?.node?.category?.text || "";
+                      const items = grp?.node?.credits?.edges || grp?.node?.credits || [];
+                      for (const it of items) {
+                        const cr = it?.node || it;
+                        const ch = cr?.characters?.[0]?.name ? `as ${cr.characters[0].name}` : "";
+                        pushTitleNode(cr?.title, ch ? `${catText || "Cast"} (${ch})` : catText);
+                        if (seenTt.size >= 60) break;
+                      }
+                      if (seenTt.size >= 60) break;
+                    }
+                  } catch {}
+                }
               }
             }
           } catch {}
         }
 
-        const hasAny = Boolean(personFound || titleItems.length || creditItems.length);
+        const peopleList = [...peopleMap.values()].sort((a, b) => {
+          const ae = normMediaTitle(a.name) === nTarget ? 1 : 0;
+          const be = normMediaTitle(b.name) === nTarget ? 1 : 0;
+          if (ae !== be) return be - ae;
+          return (a.imdbRank || 9e6) - (b.imdbRank || 9e6) || (b.popularity || 0) - (a.popularity || 0);
+        }).slice(0, 12);
+
+        const hasAny = Boolean(personFound || peopleList.length || titleItems.length || creditItems.length);
         const ttl = hasAny ? 3600 : 300;
         const payload = {
           success: true,
@@ -1115,6 +1408,7 @@ export default {
           personName,
           personId,
           personRole,
+          people: peopleList,
           titleItems,
           creditItems
         };
@@ -1833,11 +2127,11 @@ export class AdminSessionLock {
         return c;
       };
 
+      const { dayIndex, dayStartMs, nextResetAt } = getIstDayBounds(now);
       const pruneQuotaTs = (arr) => {
-        const qCutoff = now - MOVIE_REQ_QUOTA_WINDOW_MS;
         return (Array.isArray(arr) ? arr : [])
           .map(Number)
-          .filter(t => Number.isFinite(t) && t > qCutoff && t <= now + 60000)
+          .filter(t => Number.isFinite(t) && t >= dayStartMs && t <= now + 60000)
           .sort((a, b) => a - b);
       };
       const buildQuotaStoreKeys = (qk) => {
@@ -1862,23 +2156,18 @@ export class AdminSessionLock {
         const uRaw = userKey ? await storageOrTxn.get(userKey) : [];
         const uArr = pruneQuotaTs(uRaw);
         let dMaxCount = 0;
-        let dWaitUntil = 0;
         const devArrays = new Map();
         for (const dk of devKeys) {
           const dArr = pruneQuotaTs(await storageOrTxn.get(dk));
           devArrays.set(dk, dArr);
           if (dArr.length > dMaxCount) dMaxCount = dArr.length;
-          if (dArr.length >= MOVIE_REQ_MAX_PER_DEVICE_24H) {
-            const oldestCounting = dArr[dArr.length - MOVIE_REQ_MAX_PER_DEVICE_24H];
-            const unlock = oldestCounting + MOVIE_REQ_QUOTA_WINDOW_MS;
-            if (unlock > dWaitUntil) dWaitUntil = unlock;
-          }
         }
         const userUsed = uArr.length;
         const userRemaining = Math.max(0, MOVIE_REQ_MAX_PER_USER_24H - userUsed);
-        const userWaitUntil = userUsed >= MOVIE_REQ_MAX_PER_USER_24H ? (uArr[userUsed - MOVIE_REQ_MAX_PER_USER_24H] + MOVIE_REQ_QUOTA_WINDOW_MS) : 0;
+        const userWaitUntil = userUsed >= MOVIE_REQ_MAX_PER_USER_24H ? nextResetAt : 0;
         const deviceUsed = dMaxCount;
         const deviceRemaining = Math.max(0, MOVIE_REQ_MAX_PER_DEVICE_24H - deviceUsed);
+        const dWaitUntil = deviceUsed >= MOVIE_REQ_MAX_PER_DEVICE_24H ? nextResetAt : 0;
         const deviceNextUnlockAt = dWaitUntil > now ? dWaitUntil : null;
         const userNextUnlockAt = userWaitUntil > now ? userWaitUntil : null;
         const blockedBy = deviceRemaining <= 0 ? "device" : (userRemaining <= 0 ? "user" : null);
@@ -1898,6 +2187,8 @@ export class AdminSessionLock {
           blockedBy,
           nextUnlockAt,
           retryAfterMs,
+          dayIndex,
+          dayResetAt: nextResetAt,
           serverNow: now,
           _userStoreKey: userKey,
           _uArr: uArr,

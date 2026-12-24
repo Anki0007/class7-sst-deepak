@@ -3431,6 +3431,166 @@
         }
         window.scrollTo(0, 0);
 
+        (() => {
+            if (window.AppHistory) return;
+            let handlingPop = false;
+            let baseArmed = false;
+            let exitWarnUntil = 0;
+            let lastPushAt = 0;
+            let lastOverlayId = '';
+            const SKIP_AUTO_IDS = new Set(['movie-detail-sheet', 'movie-portal-overlay', 'popup-overlay', 'promotion-lock-screen', 'name-prompt-modal', 'mr-ambient-glow']);
+
+            const isVis = id => {
+                const el = document.getElementById(id);
+                if (!el || !el.isConnected || el.hidden || el.classList.contains('hidden')) return false;
+                if (el.style.display === 'none' || el.style.pointerEvents === 'none' || el.style.opacity === '0') return false;
+                if (el.classList.contains('pointer-events-none') || el.classList.contains('invisible')) return false;
+                if (el.classList.contains('opacity-0') && !el.classList.contains('opacity-100')) return false;
+                return true;
+            };
+            const curScreen = () => {
+                for (const s of ['delays', 'summary', 'calendar']) {
+                    if (document.body.classList.contains('app-screen-' + s)) return s;
+                }
+                return 'home';
+            };
+            const hasActiveLayer = () => Boolean(
+                window.MoviePortal?.hasOpenLayer?.()
+                || isVis('pdf-password-dialog') || isVis('pdf-native-modal') || isVis('homework-youtube-player-modal')
+                || isVis('hw-media-fullview') || isVis('hw-yt-variant-picker') || isVis('download-modal')
+                || isVis('gdocs-modal') || isVis('tracker-location-picker') || isVis('theme-switcher-menu')
+                || isVis('student-events-modal') || isVis('history-menu-popup') || isVis('student-history-modal')
+                || isVis('chapter-info-popup') || isVis('summary-read-modal') || isVis('date-detail-popup')
+                || isVis('analytics-dashboard') || isVis('tracker-homework-notice') || isVis('subject-overview-popup')
+                || curScreen() !== 'home'
+            );
+            const armBaseBuffer = () => {
+                if (baseArmed || handlingPop) return;
+                baseArmed = true;
+                try {
+                    if (!window.history.state?.__hbwAppRoot && !window.history.state?.__hbwAppGuard && !window.history.state?.__hbwExitBuf) {
+                        window.history.replaceState({ __hbwAppRoot: true }, '', location.href);
+                    }
+                    if (!window.history.state?.__hbwExitBuf && !window.history.state?.__hbwAppGuard) {
+                        window.history.pushState({ __hbwExitBuf: true }, '', location.href);
+                    }
+                } catch (_) {}
+            };
+            const pushGuard = tag => {
+                if (handlingPop) return;
+                armBaseBuffer();
+                if (window.history.state?.__hbwAppGuard) return;
+                lastPushAt = Date.now();
+                try {
+                    window.history.pushState({ __hbwAppGuard: true, tag: String(tag || 'layer'), t: lastPushAt }, '', location.href);
+                } catch (_) {}
+            };
+            const syncTopOverlay = topId => {
+                const clean = String(topId || '');
+                if (clean === lastOverlayId) return;
+                const prev = lastOverlayId;
+                lastOverlayId = clean;
+                if (!clean || handlingPop || SKIP_AUTO_IDS.has(clean)) return;
+                if (Date.now() - lastPushAt < 180) return;
+                if (!prev || prev !== clean) pushGuard('overlay:' + clean);
+            };
+            const closeTopmostLayer = () => {
+                if (isVis('pdf-password-dialog')) {
+                    document.querySelector('#pdf-password-dialog [data-pdf-pwd-cancel], #pdf-password-dialog button[type="button"]')?.click();
+                    return true;
+                }
+                if (isVis('pdf-native-modal') && window.closePdfNativeModal) { window.closePdfNativeModal(); return true; }
+                if (isVis('homework-youtube-player-modal')) {
+                    document.querySelector('#homework-youtube-player-modal button[aria-label="Close video player"]')?.click();
+                    return true;
+                }
+                if (isVis('hw-media-fullview')) {
+                    document.querySelector('#hw-media-fullview [data-fv-close]')?.click();
+                    return true;
+                }
+                if (isVis('hw-yt-variant-picker')) {
+                    document.querySelector('#hw-yt-variant-picker [data-close-picker]')?.click();
+                    return true;
+                }
+                if (isVis('tracker-location-picker')) {
+                    document.querySelector('#tracker-location-picker [data-tlp-close]')?.click();
+                    return true;
+                }
+                if (isVis('theme-switcher-menu')) {
+                    document.querySelector('#theme-switcher-menu [data-tsm-close]')?.click();
+                    return true;
+                }
+                if (isVis('download-modal') && window.closeDownloadModal) { window.closeDownloadModal(); return true; }
+                if (isVis('gdocs-modal') && window.closeGDocsModal) { window.closeGDocsModal(); return true; }
+                if (window.MoviePortal?.handleBack?.()) return true;
+                if (isVis('student-events-modal') && window.closeStudentEvents) { window.closeStudentEvents(); return true; }
+                if (isVis('history-menu-popup') && window.closeHistoryMenu) { window.closeHistoryMenu(); return true; }
+                if (isVis('student-history-modal')) {
+                    document.getElementById('student-history-modal')?.classList.add('hidden');
+                    window.SceneActivity?.refresh?.();
+                    return true;
+                }
+                if (isVis('chapter-info-popup') && window.closeChapterInfoPopup) { window.closeChapterInfoPopup(); return true; }
+                if (isVis('summary-read-modal') && window.closeSummaryReadPopup) { window.closeSummaryReadPopup(); return true; }
+                if (isVis('date-detail-popup')) {
+                    document.getElementById('close-popup')?.click();
+                    return true;
+                }
+                if (isVis('analytics-dashboard')) {
+                    document.getElementById('close-analytics')?.click();
+                    return true;
+                }
+                if (isVis('tracker-homework-notice') && window.closeHomeworkNotice) { window.closeHomeworkNotice(); return true; }
+                if (isVis('subject-overview-popup') && window.closePopup) { window.closePopup(); return true; }
+                if (curScreen() !== 'home' && window.setIndexAppScreen) {
+                    window.setIndexAppScreen('home');
+                    return true;
+                }
+                return false;
+            };
+
+            const onFirstGesture = () => {
+                if (!baseArmed || Date.now() > exitWarnUntil) armBaseBuffer();
+            };
+            document.addEventListener('pointerdown', onFirstGesture, { capture: true, passive: true });
+            document.addEventListener('keydown', onFirstGesture, { capture: true, passive: true });
+
+            window.addEventListener('popstate', (event) => {
+                handlingPop = true;
+                try {
+                    const didClose = closeTopmostLayer();
+                    if (didClose) {
+                        if (hasActiveLayer() && !window.history.state?.__hbwAppGuard) {
+                            window.history.pushState({ __hbwAppGuard: true, tag: 'rearm' }, '', location.href);
+                        }
+                        return;
+                    }
+                    const nowMs = Date.now();
+                    if (nowMs <= exitWarnUntil) {
+                        if (event.state?.__hbwExitBuf) {
+                            try { window.history.go(-2); } catch (_) {}
+                        }
+                        return;
+                    }
+                    if (event.state?.__hbwAppRoot || event.state?.__hbwExitBuf) {
+                        exitWarnUntil = nowMs + 2200;
+                        baseArmed = false;
+                        window.showAppActionToast?.('Press back again to exit', false);
+                    }
+                } finally {
+                    window.setTimeout(() => { handlingPop = false; }, 0);
+                }
+            });
+
+            window.AppHistory = {
+                push: pushGuard,
+                syncTopOverlay,
+                isHandlingPop: () => handlingPop,
+                hasActiveLayer,
+                closeTop: closeTopmostLayer
+            };
+        })();
+
         // YAHI LINE MISSING THI JISKI WAJAH SE PURA PAGE CRASH HO RAHA THA
         document.addEventListener('DOMContentLoaded', () => {
             
@@ -3535,6 +3695,7 @@
                         const keepInteractive = el === topEl || el.contains(topEl) || (topEl && el.id === 'popup-overlay' && topEl.id === 'date-detail-popup');
                         setElementLocked(el, !keepInteractive);
                     });
+                    window.AppHistory?.syncTopOverlay?.(topEl ? topEl.id : '');
                 };
                 const isBlockedTarget = element => {
                     if (!(element instanceof Element)) return false;
@@ -16149,6 +16310,10 @@ function renderMonths(year) {
 
         const setScreen = screen => {
             const active = ['home', 'delays', 'summary', 'calendar'].includes(screen) ? screen : 'home';
+            const prevActive = ['home', 'delays', 'summary', 'calendar'].find(s => document.body.classList.contains(`app-screen-${s}`)) || 'home';
+            if (active !== prevActive && active !== 'home' && !window.AppHistory?.isHandlingPop?.()) {
+                window.AppHistory?.push?.('screen:' + active);
+            }
             window.closeAllScreenPopups?.();
             document.body.classList.remove('app-screen-home', 'app-screen-delays', 'app-screen-summary', 'app-screen-calendar');
             document.documentElement.classList.remove('app-screen-home', 'app-screen-delays', 'app-screen-summary', 'app-screen-calendar');
@@ -16237,7 +16402,7 @@ function renderMonths(year) {
         const MOVIE_NOTIF_STORAGE_KEY = 'cinespace_movie_notifs_v1';
         const MOVIE_NOTIF_CHECK_KEY = 'cinespace_movie_notif_chk_v1';
         const MOVIE_REQ_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-        const ASSET_VER = '20261223-v35';
+        const ASSET_VER = '20261223-v37';
         let portalLoadPromise = null;
         let toastTimer = 0;
         let notifCheckBusy = false;
@@ -16295,6 +16460,7 @@ function renderMonths(year) {
             clearTimeout(toastTimer);
             toastTimer = window.setTimeout(() => toast.remove(), openReqOnTap ? 4500 : 2600);
         };
+        window.showAppActionToast = showMovieActionToast;
 
         const checkMovieNotifsLight = async () => {
             if (notifCheckBusy || !navigator.onLine || location.protocol !== 'https:') return;

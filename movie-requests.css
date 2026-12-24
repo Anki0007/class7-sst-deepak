@@ -2064,6 +2064,13 @@ html.day-theme-active .mr-hero-poster {
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
 }
+.mr-hero-title[data-mr-copy-title] {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.mr-hero-title[data-mr-copy-title]:active {
+  opacity: 0.72;
+}
 .mr-hero-tagline {
   font-size: 12.5px;
   font-style: italic;
