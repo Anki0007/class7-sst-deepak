@@ -4278,3 +4278,89 @@ html.day-theme-active .mr-req-ep-title .mr-ep-code {
   width: 32px;
   height: 29px;
 }
+
+/* ---------- Compact Fixed-Width 3-Way Episode Timer/Date/Time Flipper & Expandable Plot ---------- */
+.mr-req-hero-rtools,
+.mr-req-ep-rtools {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.mr-req-rtools-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.mr-ep-flip-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 82px;
+  max-width: 82px;
+  height: 15px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-align: right;
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--mr-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.mr-req-hero-rtools .mr-ep-flip-slot {
+  color: rgba(203, 213, 225, 0.9);
+}
+
+html.day-theme-active .mr-req-hero-rtools .mr-ep-flip-slot {
+  color: #475569;
+}
+
+.mr-ep-flip-val {
+  display: inline-block;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+  will-change: opacity, transform;
+}
+
+.mr-ep-flip-val.is-flip-out {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mr-ep-flip-val {
+    transition: none !important;
+  }
+}
+
+.mr-req-ep-card[data-mr-ep-expandable] {
+  cursor: pointer;
+}
+
+.mr-req-ep-plot {
+  margin-top: 3px;
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--mr-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.mr-req-ep-plot.is-empty {
+  display: none;
+}
+
+.mr-req-ep-card.is-ep-expanded .mr-req-ep-plot {
+  display: block;
+  -webkit-line-clamp: unset;
+  color: var(--mr-text-2);
+}
+
+.mr-req-ep-card.is-ep-expanded .mr-req-ep-plot.is-empty {
+  display: none;
+}

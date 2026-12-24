@@ -47,7 +47,9 @@
     return (Array.isArray(list) ? list : []).filter(r => {
       if (!r || typeof r !== "object") return false;
       const created = Number(r.createdAt || r.savedAt || 0);
-      return Number.isFinite(created) && created > 0 && now - created < MOVIE_REQ_TTL_MS;
+      if (!Number.isFinite(created) || created <= 0) return false;
+      const exactExp = Number(r.expiresAt || (created + MOVIE_REQ_TTL_MS));
+      return now - created < MOVIE_REQ_TTL_MS && now < exactExp;
     });
   };
   let savedRequests = pruneExpired(safeGetJSON(REQ_KEY, []));
@@ -719,9 +721,10 @@
     const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
     return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
   }
-  function formatExpiryLeft(expiresAt, createdAt) {
-    const exp = Number(expiresAt) || (Number(createdAt || Date.now()) + MOVIE_REQ_TTL_MS);
-    const rem = exp - Date.now();
+  function formatExpiryLeft(expiresAt, createdAt, nowMs = Date.now()) {
+    const created = Number(createdAt || 0);
+    const exp = created > 0 ? Math.min(Number(expiresAt) || (created + MOVIE_REQ_TTL_MS), created + MOVIE_REQ_TTL_MS) : (Number(expiresAt) || (nowMs + MOVIE_REQ_TTL_MS));
+    const rem = exp - nowMs;
     if (rem <= 0) return "Expired";
     const hrs = Math.floor(rem / 3600000);
     if (hrs >= 24) {
@@ -729,8 +732,42 @@
       const rH = hrs % 24;
       return `${days}d ${rH}h left`;
     }
-    if (hrs >= 1) return `${hrs}h left`;
-    return `${Math.max(1, Math.floor(rem / 60000))}m left`;
+    if (hrs >= 1) {
+      const rM = Math.floor((rem % 3600000) / 60000);
+      return `${hrs}h ${rM}m left`;
+    }
+    const mins = Math.floor(rem / 60000);
+    if (mins >= 1) return `${mins}m left`;
+    return `${Math.max(1, Math.ceil(rem / 1000))}s left`;
+  }
+  function formatReqDateMMDDYY(ts) {
+    const d = new Date(Number(ts));
+    if (Number.isNaN(d.getTime())) return "--/--/--";
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    const yy = String(d.getFullYear()).slice(-2);
+    return `${mm}/${dd}/${yy}`;
+  }
+  function formatReqTimeHHMMSS(ts) {
+    const d = new Date(Number(ts));
+    if (Number.isNaN(d.getTime())) return "--:--:--";
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mi = String(d.getMinutes()).padStart(2, "0");
+    const ss = String(d.getSeconds()).padStart(2, "0");
+    return `${hh}:${mi}:${ss}`;
+  }
+  function getFlipSlotText(createdAt, expiresAt, phase = 0, nowMs = Date.now()) {
+    const p = ((phase % 3) + 3) % 3;
+    if (p === 1) return `📅 ${formatReqDateMMDDYY(createdAt)}`;
+    if (p === 2) return `🕒 ${formatReqTimeHHMMSS(createdAt)}`;
+    return `⏱ ${formatExpiryLeft(expiresAt, createdAt, nowMs)}`;
+  }
+  function renderReqTimeFlipSlotHTML(createdAt, expiresAt) {
+    const cTs = Number(createdAt || Date.now());
+    const eTs = cTs + MOVIE_REQ_TTL_MS;
+    const exp = Number(expiresAt) ? Math.min(Number(expiresAt), eTs) : eTs;
+    const txt = getFlipSlotText(cTs, exp, 0);
+    return `<span class="mr-ep-flip-slot" data-mr-ep-flip data-req-created="${cTs}" data-req-exp="${exp}" data-flip-phase="0" title="Auto-delete left · Date (MM/DD/YY) · Time (HH:MM:SS)"><span class="mr-ep-flip-val">${esc(txt)}</span></span>`;
   }
   function formatReqTime(ts) {
     const d = new Date(Number(ts));
@@ -3743,6 +3780,7 @@
   }
 
   let bannerQuotaTimer = 0;
+  let flipCycleTick = 0;
   function clearBannerQuotaTimer() {
     if (bannerQuotaTimer) { clearInterval(bannerQuotaTimer); bannerQuotaTimer = 0; }
   }
@@ -3750,12 +3788,14 @@
     clearBannerQuotaTimer();
     const bannerEls = [...document.querySelectorAll("[data-mr-quota-banner-cd]")];
     const disEls = [...document.querySelectorAll("[data-mr-dis-cd]")];
-    if (!bannerEls.length && !disEls.length) return;
+    const flipEls = [...document.querySelectorAll("[data-mr-ep-flip]")];
+    if (!bannerEls.length && !disEls.length && !flipEls.length) return;
     bannerQuotaTimer = window.setInterval(() => {
       if (document.hidden) return;
       const liveBanners = bannerEls.filter(el => el.isConnected);
       const liveDis = disEls.filter(el => el.isConnected);
-      if (!liveBanners.length && !liveDis.length) { clearBannerQuotaTimer(); return; }
+      const liveFlips = flipEls.filter(el => el.isConnected);
+      if (!liveBanners.length && !liveDis.length && !liveFlips.length) { clearBannerQuotaTimer(); return; }
       if (liveBanners.length && !isAdminNow()) {
         const freshQ = getClientQuotaSnapshot();
         if (!freshQ.blockedBy) {
@@ -3773,6 +3813,46 @@
         const st = uid ? getShowReqState(uid) : null;
         if (!st || st.state !== "cooldown") anyDisExpired = true;
         else patchWatchEl(el, st.remainingMs);
+      }
+      if (liveFlips.length) {
+        const nowMs = Date.now();
+        let anyEpExpired = false;
+        flipCycleTick = (flipCycleTick + 1) % 3000;
+        const doPhaseFlip = (flipCycleTick % 3) === 0;
+        const nextPhase = doPhaseFlip ? Math.floor(flipCycleTick / 3) % 3 : null;
+        const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+        for (let i = 0; i < liveFlips.length; i++) {
+          const fl = liveFlips[i];
+          const cTs = Number(fl.dataset.reqCreated || 0);
+          const eTs = Number(fl.dataset.reqExp || (cTs + MOVIE_REQ_TTL_MS));
+          if (eTs > 0 && nowMs >= eTs) {
+            anyEpExpired = true;
+            continue;
+          }
+          const curPhase = doPhaseFlip ? nextPhase : Number(fl.dataset.flipPhase || 0);
+          const valEl = fl.firstElementChild;
+          if (!valEl) continue;
+          const nextTxt = getFlipSlotText(cTs, eTs, curPhase, nowMs);
+          if (doPhaseFlip) {
+            fl.dataset.flipPhase = String(curPhase);
+            if (reduced) {
+              valEl.textContent = nextTxt;
+            } else {
+              valEl.classList.add("is-flip-out");
+              window.setTimeout(() => {
+                if (!valEl.isConnected) return;
+                valEl.textContent = nextTxt;
+                valEl.classList.remove("is-flip-out");
+              }, 130);
+            }
+          } else if (curPhase === 0 && valEl.textContent !== nextTxt) {
+            valEl.textContent = nextTxt;
+          }
+        }
+        if (anyEpExpired) {
+          persistLocalRequests();
+          if (state.mode === "requests") { renderRequestsContent(); return; }
+        }
       }
       if (anyDisExpired && state.mode === "requests") renderRequestsContent();
     }, 1000);
@@ -4467,6 +4547,7 @@
   function renderRequestsContent() {
     const panel = document.querySelector("[data-mr-req-panel]");
     if (!panel) return;
+    savedRequests = pruneExpired(savedRequests);
     const admin = isAdminNow();
     const myKey = currentStudentName().normalize("NFKC").replace(/\s+/g, "").toLowerCase();
     const baseList = admin ? savedRequests : savedRequests.filter(r => !r.requesterKey || r.requesterKey === myKey);
@@ -4599,7 +4680,12 @@
                   ${admin ? `<span class="mr-req-user-pill">👤 ${esc(req.requester || "User")}</span>` : ""}
                   ${req._pendingSync ? `<span class="mr-badge st-tbd">Offline</span>` : ""}
                 </div>
-                ${userDelBtn}
+                <div class="mr-req-hero-rtools">
+                  <div class="mr-req-rtools-stack">
+                    ${renderReqTimeFlipSlotHTML(req.createdAt, req.expiresAt)}
+                  </div>
+                  ${userDelBtn}
+                </div>
               </div>
               <div class="mr-hero-eyebrow" style="margin-top:2px;">
                 <span>${yearStr ? esc(yearStr) : esc(typeLabel)}${req.runtime ? ` · ${esc(req.runtime)}` : ""}</span>
@@ -4610,7 +4696,6 @@
               <div class="mr-hero-rating-row" data-mr-req-score="${esc(hKey)}">${renderImdbBadgeInline(ratingVal, ratingSrc, ratingVotes, false)}</div>
               <div class="mr-req-hero-pills">
                 ${cleanReqAge?.short ? `<span class="mr-age-chip ${cleanReqAge.tier}">${esc(cleanReqAge.short)}</span>` : ""}
-                <span class="mr-req-foot-inline">📅 ${esc(formatReqTime(req.createdAt))} · ⏱ ${esc(formatExpiryLeft(req.expiresAt, req.createdAt))}</span>
               </div>
               ${genreHtml ? `<div class="mr-genre-row" data-mr-req-genres="${esc(hKey)}">${genreHtml}</div>` : `<div class="mr-genre-row hidden" data-mr-req-genres="${esc(hKey)}"></div>`}
             </div>
@@ -4702,7 +4787,7 @@
               </div>` : "";
             const userEpDel = !admin ? `<button type="button" class="mr-ep-del-btn" data-mr-del="${esc(ep.id)}" aria-label="Remove ${epCode}" title="Remove ${epCode}">${ICON_TRASH}</button>` : "";
 
-            return `<div class="mr-req-ep-card status-${st}" data-mr-req-id="${esc(ep.id)}">
+            return `<div class="mr-req-ep-card status-${st}" data-mr-req-id="${esc(ep.id)}" data-mr-ep-expandable>
               <div class="mr-req-ep-top">
                 <div class="mr-ep-thumb mr-req-ep-thumb" role="button" tabindex="0" data-mr-open-req="${esc(ep.id)}" aria-label="Open ${esc(ep.title)}">
                   ${renderThumbImg(ep.poster, epCode, getAdultBlurState(ep).blur)}
@@ -4711,7 +4796,10 @@
                   <div class="mr-req-ep-head">
                     <div class="mr-ep-name mr-req-ep-title" role="button" tabindex="0" data-mr-open-req="${esc(ep.id)}"><span class="mr-ep-code">${epCode}</span>${esc(ep.title)}</div>
                     <div class="mr-req-ep-rtools">
-                      <span class="mr-req-status is-xs ${st}">${stIco} ${stLabel}</span>
+                      <div class="mr-req-rtools-stack">
+                        <span class="mr-req-status is-xs ${st}">${stIco} ${stLabel}</span>
+                        ${renderReqTimeFlipSlotHTML(ep.createdAt, ep.expiresAt)}
+                      </div>
                       ${userEpDel}
                     </div>
                   </div>
@@ -4721,9 +4809,8 @@
                       ${ep.runtime ? `<span class="mr-ep-chip">⏱ ${esc(ep.runtime)}</span>` : ""}
                       ${epDate ? `<span class="mr-ep-chip">${esc(epDate)}</span>` : ""}
                     </span>
-                    <span class="mr-req-ep-exp">⏱ ${esc(expLeft)}</span>
                   </div>
-                  ${epPlot ? `<div class="mr-ep-plot mr-req-ep-plot" data-mr-ep-plot-toggle title="Tap to expand">${esc(epPlot)}</div>` : ""}
+                  <div class="mr-ep-plot mr-req-ep-plot${epPlot ? "" : " is-empty"}" data-mr-req-ep-plot="${esc(ep.id)}">${esc(epPlot)}</div>
                 </div>
               </div>
               ${epMediaHtml}
@@ -4767,7 +4854,6 @@
                 <div class="mr-hero-rating-row" data-mr-req-score="${esc(hKey)}">${renderImdbBadgeInline(ratingVal, ratingSrc, ratingVotes, false)}</div>
                 <div class="mr-req-hero-pills">
                   ${cleanGrpAge?.short ? `<span class="mr-age-chip ${cleanGrpAge.tier}">${esc(cleanGrpAge.short)}</span>` : ""}
-                  <span class="mr-req-foot-inline">📅 ${esc(formatReqTime(grp.latestCreatedAt))} · ⏱ ${esc(formatExpiryLeft(grp.earliestExp, grp.latestCreatedAt))}</span>
                 </div>
                 ${genreHtml ? `<div class="mr-genre-row" data-mr-req-genres="${esc(hKey)}">${genreHtml}</div>` : `<div class="mr-genre-row hidden" data-mr-req-genres="${esc(hKey)}"></div>`}
               </div>
@@ -4872,8 +4958,39 @@
                 jobs.push(fetchIMDbDetails(tmp.imdbId, null, false));
                 jobs.push(fetchCinemetaMeta(tmp.imdbId, tType, null));
               }
-              const resArr = await withCap(Promise.allSettled(jobs), 3000);
+              const groupEps = isSer ? baseList.filter(r => r && (r.type === "episode" || r.seasonNum) && (!tmp.imdbId || r.imdbId === tmp.imdbId) && normStr(r.parentShow || r.title) === normStr(tQ)) : [];
+              const seasonsNeeded = [...new Set(groupEps.filter(e => !String(e.plot || "").trim() && e.seasonNum).map(e => Number(e.seasonNum)))].slice(0, 3);
+              if (tmp.imdbId && seasonsNeeded.length) {
+                for (const sn of seasonsNeeded) {
+                  jobs.push(fetchIMDbSeasonEpisodes(tmp.imdbId, sn, null).then(eps => { if (eps?.length) tmp._epHydrateList = [...(tmp._epHydrateList || []), ...eps]; }));
+                }
+              }
+              if (seasonsNeeded.length && refReq.tvmazeId) {
+                jobs.push(fetchTVMazeFull(refReq.tvmazeId, null).then(tv => { if (tv?.episodes?.length) tmp._epHydrateList = [...(tmp._epHydrateList || []), ...tv.episodes]; }));
+              }
+              const resArr = await withCap(Promise.allSettled(jobs), 3200);
               for (const r of (resArr || [])) if (r?.status === "fulfilled" && r.value) applyEnrichmentToItem(tmp, r.value);
+              const fetchedEps = [...(tmp._episodes || []), ...(tmp._epHydrateList || [])];
+              if (groupEps.length && fetchedEps.length && panel.isConnected) {
+                let updatedPlotAny = false;
+                for (const reqEp of groupEps) {
+                  if (String(reqEp.plot || "").trim()) continue;
+                  const matchEp = fetchedEps.find(x => Number(x.season) === Number(reqEp.seasonNum) && Number(x.number) === Number(reqEp.episodeNum) && String(x.summary || "").trim());
+                  if (matchEp) {
+                    const cleanP = stripHtml(matchEp.summary).slice(0, 360);
+                    if (cleanP) {
+                      reqEp.plot = cleanP;
+                      updatedPlotAny = true;
+                      const pEl = panel.querySelector(`[data-mr-req-ep-plot="${cssEsc(reqEp.id)}"]`);
+                      if (pEl) {
+                        pEl.textContent = cleanP;
+                        pEl.classList.remove("is-empty");
+                      }
+                    }
+                  }
+                }
+                if (updatedPlotAny) persistLocalRequests();
+              }
               const meta = {
                 backdrop: cleanImgUrl(tmp.olaBackdrops?.[0] || tmp.backdrop || "") || "",
                 tagline: String(tmp.tagline || "").trim(),
@@ -5046,6 +5163,12 @@
             openDetailSheet({ ...found }, false);
           }
         }
+        return;
+      }
+      // Tapping anywhere else on an episode card (not inputs/buttons/thumb/title) stretches that episode card to reveal full description
+      const expCard = e.target.closest("[data-mr-ep-expandable]");
+      if (expCard && !e.target.closest("button, a, input, textarea, select")) {
+        expCard.classList.toggle("is-ep-expanded");
       }
     };
     panel.onkeydown = (e) => {
