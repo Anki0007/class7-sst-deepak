@@ -3277,17 +3277,19 @@
         episodeCode: epCode
       });
       const epEnc = esc(payload);
-      const rawTypeLabel = m.hasCustomType && m.label ? String(m.label).trim() : (epCode || "Video File");
-      const showHead = Boolean(rawTypeLabel || m.size);
-      const headHtml = showHead ? `<div class="mr-sheet-media-head"><span class="mr-sheet-meta-left">${m.iconClass ? `<i class="${esc(m.iconClass)} mr-sheet-fa" aria-hidden="true"></i>` : ""}<span class="mr-sheet-meta-lbl">${esc(rawTypeLabel)}</span></span>${m.size ? `<span class="mr-sheet-sz">${esc(m.size)}</span>` : ""}</div>` : "";
-      return `<div class="mr-sheet-media-unit">${headHtml}<div class="mr-sheet-media-pair">
-        <button type="button" class="mr-sheet-btn is-play" data-mr-sheet-play="${epEnc}" title="Play ${esc(m.label || "")}" aria-label="Play ${esc(m.label || "")}">
-          <span class="mr-sheet-ico">▶</span><span class="mr-sheet-lbl">Play</span>
-        </button>
-        <button type="button" class="mr-sheet-btn is-dl" data-mr-sheet-dl="${epEnc}" title="Download ${esc(m.label || "")}" aria-label="Download ${esc(m.label || "")}">
-          <span class="mr-sheet-ico">⬇</span><span class="mr-sheet-lbl" data-mr-dl-state>Download</span>
-        </button>
-      </div></div>`;
+      const midLabel = m.size ? String(m.size).trim() : (m.hasCustomType && m.label ? String(m.label).trim() : "HD");
+      const midIconSvg = m.kind === "audio"
+        ? `<svg class="mr-sheet-vid-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`
+        : `<svg class="mr-sheet-vid-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M7 4v16M17 4v16M2 9.5h5M17 9.5h5M2 14.5h5M17 14.5h5"/><polygon points="10.2 9.2 15.2 12 10.2 14.8" fill="currentColor" stroke="none"/></svg>`;
+      const playSvg = `<svg class="mr-sheet-btn-ico" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.5 4.2a1.3 1.3 0 0 1 1.97-1.11l11.6 7.8a1.3 1.3 0 0 1 0 2.22l-11.6 7.8A1.3 1.3 0 0 1 6.5 19.8V4.2Z"/></svg>`;
+      const dlV1Svg = `<svg class="mr-sheet-btn-ico mr-dl-ico-v1" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>`;
+      const dlV2Svg = `<svg class="mr-sheet-btn-ico mr-dl-ico-v2" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.2 2 4.5 13.4h6.3L9.8 22l9.7-11.8h-6.3L13.2 2Z"/></svg>`;
+      const customHint = (m.hasCustomType && m.label) ? ` (${m.label})` : "";
+      return `<div class="mr-sheet-media-unit">
+        <button type="button" class="mr-sheet-btn is-play" data-mr-sheet-play="${epEnc}" title="Play${esc(customHint)}" aria-label="Play${esc(customHint)}">${playSvg}<span class="mr-sheet-lbl">Play</span></button>
+        <div class="mr-sheet-media-mid" title="${esc(midLabel)}${esc(customHint)}">${midIconSvg}<span class="mr-sheet-sz">${esc(midLabel)}</span></div>
+        <button type="button" class="mr-sheet-btn is-dl" data-mr-sheet-dl="${epEnc}" title="Download${esc(customHint)}" aria-label="Download${esc(customHint)}">${dlV1Svg}${dlV2Svg}<span class="mr-sheet-lbl" data-mr-dl-state>Download</span></button>
+      </div>`;
     }).join("");
     return `<div class="mr-sheet-media-wrap">${rows}</div>`;
   }
