@@ -2899,7 +2899,7 @@
     <!-- Delay records live in delays-data.js; chapter entries live in chapters-data.js -->
     <script src="./delays-data.js"></script>
     <script src="./chapters-data.js"></script>
-        <script src="./video-player.js?v=20261220-player-ui-10" defer></script>
+        <script src="./video-player.js?v=20261225-player-ui-11" defer></script>
 
     <script>
         // delayData (delays-data.js) and syllabusData (chapters-data.js) loaded above
@@ -3908,11 +3908,26 @@
                 return match ? match[1] : null;
             };
             window.parseMediaEntry = function(value) {
-                const normalize = part => String(part || '').trim().replace(/https\\:\/\//gi, 'https://').replace(/\\+\s*$/, '').trim();
-                const raw = normalize(value);
-                const pair = raw.match(/^(https?:\/\/.+?)\s*:\s*,\s*(https?:\/\/.+)$/i)
-                    || raw.match(/^(https?:\/\/.+?),\s*(https?:\/\/.+)$/i);
-                return { mediaUrl: normalize(pair ? pair[1] : raw) };
+                const normalize = part => String(part || '').trim().replace(/https\\:\/\//gi, 'https://').replace(/\\+\s*$/, '').replace(/[:;,]+$/, '').trim();
+                const raw = String(value || '').trim().replace(/https\\:\/\//gi, 'https://');
+                const parts = raw
+                    .split(/\s*,\s*(?=https?:\/\/)/i)
+                    .map(normalize)
+                    .filter(Boolean);
+                const sources = [];
+                for (const p of parts) {
+                    const sub = p.match(/^(https?:\/\/.+?)\s*:\s*,\s*(https?:\/\/.+)$/i)
+                        || p.match(/^(https?:\/\/.+?),\s*(https?:\/\/.+)$/i);
+                    if (sub) {
+                        const a = normalize(sub[1]), b = normalize(sub[2]);
+                        if (a && !sources.includes(a)) sources.push(a);
+                        if (b && !sources.includes(b)) sources.push(b);
+                    } else if (/^https?:\/\//i.test(p) && !sources.includes(p)) {
+                        sources.push(p);
+                    }
+                }
+                const first = sources[0] || normalize(raw);
+                return { mediaUrl: first, sources: sources.length ? sources : (first ? [first] : []) };
             };
 
             // ================= NAYA: FAIL-PROOF SPY TRACKER ENGINE =================
@@ -5333,6 +5348,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     driveFile: false,
                     workerOrigin: '',
                     directUrl: mediaDownloadUrl || '',
+                    fallbackUrls: (Array.isArray(sheetMeta?.mediaSources) && sheetMeta.mediaSources.length) ? sheetMeta.mediaSources : (parsedSourceEntry.sources || []),
                     sizeBytes: null
                 };
                 try {
@@ -5404,6 +5420,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                         isDriveFile: streamInfo.driveFile,
                         workerOrigin: streamInfo.workerOrigin,
                         directUrl: streamInfo.directUrl,
+                        fallbackUrls: streamInfo.fallbackUrls,
                         mediaKind: streamInfo.mediaKind,
                         mime: streamInfo.mime,
                         trackerMeta
@@ -7792,7 +7809,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                             const ftInfo = window.parseHomeworkFileTypeCell(rawDriveType, { isGDocsSource: false, isDrivePdf: false });
                             let fTypeStr = normalizeFileType(ftInfo.label) ? normalizeFileType(ftInfo.label).toUpperCase() : 'FILE';
                             peekFiles.push({ iconClass: ftInfo.iconClass, sizeText: drvSizeStr });
-                            let dlSheetMeta = JSON.stringify({ chapterRaw: row[1] || '', chapterNameRaw: row[2] || '', tagType: tagType || '', mediaKind: ftInfo.kind || 'file', trackerMeta: { subject: subjectName || 'Unknown', chapterNumber: chNum, chapterName: chName, pageNumber: page, topic, buttonName: normalizeFileType(ftInfo.label) || 'FILE', fileSize: driveSizeArr[idx] || '', buttonSource: 'GDrive_Link' } });
+                            let dlSheetMeta = JSON.stringify({ chapterRaw: row[1] || '', chapterNameRaw: row[2] || '', tagType: tagType || '', mediaKind: ftInfo.kind || 'file', mediaSources: parsedMediaEntry.sources || [], trackerMeta: { subject: subjectName || 'Unknown', chapterNumber: chNum, chapterName: chName, pageNumber: page, topic, buttonName: normalizeFileType(ftInfo.label) || 'FILE', fileSize: driveSizeArr[idx] || '', buttonSource: 'GDrive_Link' } });
                             let downloadArgs = [fullTitle, driveSizeArr[idx] || '', fTypeStr, directDL, subjectName || 'Unknown', imgLink || '', dlSheetMeta].map(value => `decodeURIComponent('${encodeURIComponent(String(value)).replace(/'/g, '%27')}')`);
                             let driveAction = `window.openDownloadModal(${downloadArgs.join(',')})`;
                             btnHtml += buildHwTile({ action: driveAction, iconClass: ftInfo.iconClass, badgeClass: ftInfo.badgeClass || 'is-dl', label: fTypeStr, subLabel: 'Save to Device', sizeText: drvSizeStr, isDownload: true });
@@ -16509,6 +16526,7 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1}
                         size: cleanSize,
                         rawSize: size,
                         url: mediaUrl,
+                        sources: Array.isArray(parsedMedia?.sources) && parsedMedia.sources.length ? parsedMedia.sources : [mediaUrl],
                         downloadUrl: dlUrl,
                         driveId
                     };
@@ -16778,6 +16796,7 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1}
                     isDriveFile: Boolean(entry.driveId),
                     workerOrigin: WORKER_ORIGIN,
                     directUrl: entry.driveId ? '' : entry.url,
+                    fallbackUrls: Array.isArray(entry.sources) && entry.sources.length ? entry.sources : [entry.url].filter(Boolean),
                     mediaKind: entry.kind === 'audio' ? 'audio' : 'video',
                     mime: '',
                     trackerMeta
