@@ -17009,9 +17009,10 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                     if (event.origin !== WORKER_ORIGIN || event.data?.type !== 'ankits-cloud-download-error') return;
                     const rec = activeDirectDownloads.get(event.data?.attemptId || '');
                     if (!rec || rec.v2Triggered) return;
+                    rec.v1Failed = true;
                     rec.v2Triggered = true;
                     if (rec.btnEl?.isConnected) {
-                        rec.btnEl.classList.remove('is-v1-loading');
+                        rec.btnEl.classList.remove('is-v1-loading', 'is-v1-done');
                         rec.btnEl.classList.add('is-v2');
                         const lbl = rec.btnEl.querySelector('[data-mr-dl-state]');
                         if (lbl) lbl.textContent = 'V2…';
@@ -17031,7 +17032,15 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
 
             const directDownload = async (btnEl, entry, meta = {}) => {
                 if (!entry) return false;
-                if (btnEl?.classList?.contains('is-v2') && entry.driveId) {
+                if (entry.driveId && (btnEl?.classList?.contains('is-v1-loading') || btnEl?.classList?.contains('is-v1-done') || btnEl?.classList?.contains('is-v2'))) {
+                    const prevRec = activeDirectDownloads.get(btnEl._mrDlAttemptId || '');
+                    if (prevRec) prevRec.v2Triggered = true;
+                    btnEl.classList.remove('is-v1-loading', 'is-v1-done');
+                    btnEl.classList.add('is-v2');
+                    const lbl = btnEl.querySelector('[data-mr-dl-state]');
+                    if (lbl) lbl.textContent = 'V2';
+                    btnEl.title = 'Tap to retry Download V2';
+                    btnEl.setAttribute('aria-label', 'Download V2');
                     launchV2Stage(entry);
                     return true;
                 }
@@ -17061,14 +17070,17 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                 if (isWorkerDl) {
                     const attemptId = (window.crypto?.randomUUID?.() || `mdl_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 72);
                     targetUrl.searchParams.set('attempt', attemptId);
-                    activeDirectDownloads.set(attemptId, { entry, btnEl, v2Triggered: false });
+                    const rec = { entry, btnEl, v1Failed: false, v2Triggered: false };
+                    activeDirectDownloads.set(attemptId, rec);
                     window.setTimeout(() => activeDirectDownloads.delete(attemptId), 90000);
                     if (btnEl?.isConnected) {
+                        btnEl._mrDlAttemptId = attemptId;
+                        btnEl.classList.remove('is-v1-done', 'is-v2');
                         btnEl.classList.add('is-v1-loading');
                         const lbl = btnEl.querySelector('[data-mr-dl-state]');
                         if (lbl) lbl.textContent = 'V1…';
-                        btnEl.title = 'Starting V1 download';
-                        btnEl.setAttribute('aria-label', 'Downloading V1');
+                        btnEl.title = 'Starting V1 download — tap anytime for V2';
+                        btnEl.setAttribute('aria-label', 'Downloading V1, tap anytime for V2');
                     }
                     const frame = document.createElement('iframe');
                     frame.setAttribute('aria-hidden', 'true');
@@ -17078,13 +17090,13 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                     frame.src = targetUrl.href;
                     document.body.appendChild(frame);
                     window.setTimeout(() => {
-                        if (btnEl?.isConnected && !btnEl.classList.contains('is-v2')) {
+                        if (btnEl?.isConnected && !rec.v1Failed && !rec.v2Triggered && !btnEl.classList.contains('is-v2')) {
                             btnEl.classList.remove('is-v1-loading');
-                            btnEl.classList.add('is-v2');
+                            btnEl.classList.add('is-v1-done');
                             const lbl = btnEl.querySelector('[data-mr-dl-state]');
-                            if (lbl) lbl.textContent = 'V2';
-                            btnEl.title = 'V1 sent — tap for V2';
-                            btnEl.setAttribute('aria-label', 'Download V2');
+                            if (lbl) lbl.textContent = 'V1';
+                            btnEl.title = 'V1 started — tap anytime for V2';
+                            btnEl.setAttribute('aria-label', 'Download V1 started, tap for V2');
                         }
                     }, 3400);
                     showMovieActionToast(`⬇ "${entry.label || 'File'}" download shuru ho rahi hai!`);
