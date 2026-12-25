@@ -4883,7 +4883,7 @@
         const genresArr = (req.genres?.length ? req.genres : (heroMeta.genres || [])).slice(0, 3);
         const showSt = req.statusObj || heroMeta.statusObj || null;
         const mPlotTxt = String([req.plot, heroMeta.plot].filter(Boolean).sort((a, b) => b.length - a.length)[0] || "").trim();
-        const genreHtml = genresArr.map(g => `<span class="mr-genre-pill">${esc(g)}</span>`).join("");
+        const genreHtml = genresArr.map(g => `<span class="mr-genre-pill" role="button" tabindex="0" data-mr-open-req="${esc(req.id)}">${esc(g)}</span>`).join("");
         const eyebrowText = [typeLabel, yearStr, req.runtime].filter(Boolean).map(esc).join(" · ");
 
         const adminMsgBlock = req.adminMessage
@@ -4934,13 +4934,12 @@
                 ${userDelBtn}
               </div>
             </div>
-            <div class="mr-hero-eyebrow" role="button" tabindex="0" data-mr-open-req="${esc(req.id)}">
-              <span>${eyebrowText}</span>
-              ${showSt ? `<span class="mr-status-dot ${showSt.cls}">● ${esc(showSt.label)}</span>` : ""}
+            <div class="mr-hero-eyebrow">
+              <span class="mr-hero-eyebrow-hit" role="button" tabindex="0" data-mr-open-req="${esc(req.id)}">${eyebrowText}${showSt ? ` <span class="mr-status-dot ${showSt.cls}">● ${esc(showSt.label)}</span>` : ""}</span>
             </div>
-            <div class="mr-req-title" role="button" tabindex="0" data-mr-req-title="${esc(hKey)}" data-mr-open-req="${esc(req.id)}">${esc(req.title)}${cleanReqAge?.short ? ` <span class="mr-age-chip ${cleanReqAge.tier} is-inline-title">${esc(cleanReqAge.short)}</span>` : ""}</div>
-            <p class="mr-hero-tagline mr-req-tagline${taglineTxt ? "" : " hidden"}" role="button" tabindex="0" data-mr-req-tagline="${esc(hKey)}" data-mr-open-req="${esc(req.id)}">${esc(taglineTxt)}</p>
-            ${genreHtml ? `<div class="mr-genre-row" role="button" tabindex="0" data-mr-req-genres="${esc(hKey)}" data-mr-open-req="${esc(req.id)}">${genreHtml}</div>` : `<div class="mr-genre-row hidden" role="button" tabindex="0" data-mr-req-genres="${esc(hKey)}" data-mr-open-req="${esc(req.id)}"></div>`}
+            <div class="mr-req-title" data-mr-req-title="${esc(hKey)}"><span class="mr-req-title-hit" role="button" tabindex="0" data-mr-open-req="${esc(req.id)}">${esc(req.title)}${cleanReqAge?.short ? ` <span class="mr-age-chip ${cleanReqAge.tier} is-inline-title">${esc(cleanReqAge.short)}</span>` : ""}</span></div>
+            <p class="mr-hero-tagline mr-req-tagline${taglineTxt ? "" : " hidden"}" data-mr-req-tagline="${esc(hKey)}"><span class="mr-req-tagline-hit" role="button" tabindex="0" data-mr-open-req="${esc(req.id)}">${esc(taglineTxt)}</span></p>
+            ${genreHtml ? `<div class="mr-genre-row" data-mr-req-genres="${esc(hKey)}">${genreHtml}</div>` : `<div class="mr-genre-row hidden" data-mr-req-genres="${esc(hKey)}"></div>`}
             <div class="mr-req-hero-plot${mPlotTxt ? "" : " is-empty"}" data-mr-req-mplot="${esc(hKey)}" data-mr-plot-toggle>${esc(mPlotTxt)}</div>
           </div>
         </div>
@@ -4997,7 +4996,7 @@
         const ratingVal = grp.rating || heroMeta.rating || null;
         const showSt = grp.firstReq?.statusObj || heroMeta.statusObj || null;
         const genresArr = (grp.genres?.length ? grp.genres : (heroMeta.genres || [])).slice(0, 3);
-        const genreHtml = genresArr.map(g => `<span class="mr-genre-pill">${esc(g)}</span>`).join("");
+        const genreHtml = genresArr.map(g => `<span class="mr-genre-pill" role="button" tabindex="0" data-mr-open-parent="${esc(grp.firstReq.id)}">${esc(g)}</span>`).join("");
         const sPlotTxt = String([heroMeta.plot, grp.parentPlot, grp.firstReq?.parentPlot].filter(Boolean).sort((a, b) => b.length - a.length)[0] || "").trim();
         const sTypeWord = grp.firstReq?.type === "anime" ? "ANIME" : "SERIES";
         const hKey = grp.imdbId || `grp_${normStr(grp.showTitle)}`;
@@ -5057,11 +5056,11 @@
                   </div>
                   ${renderReqTimeFlipSlotHTML(ep.createdAt, ep.expiresAt)}
                 </div>
-                <div class="mr-ep-name mr-req-ep-title" role="button" tabindex="0" data-mr-open-req="${esc(ep.id)}"><span class="mr-ep-code">${epCode}</span>${esc(ep.title)}</div>
-                ${(ep.runtime || epDate) ? `<div class="mr-req-ep-metaline" role="button" tabindex="0" data-mr-open-req="${esc(ep.id)}">
+                <div class="mr-ep-name mr-req-ep-title" data-mr-ep-title-scroll><span class="mr-ep-name-hit" role="button" tabindex="0" data-mr-open-req="${esc(ep.id)}"><span class="mr-ep-code">${epCode}</span>${esc(ep.title)}</span></div>
+                ${(ep.runtime || epDate) ? `<div class="mr-req-ep-metaline">
                   <span class="mr-req-ep-chips">
-                    ${ep.runtime ? `<span class="mr-ep-chip">⏱ ${esc(ep.runtime)}</span>` : ""}
-                    ${epDate ? `<span class="mr-ep-chip">${esc(epDate)}</span>` : ""}
+                    ${ep.runtime ? `<span class="mr-ep-chip" role="button" tabindex="0" data-mr-open-req="${esc(ep.id)}">⏱ ${esc(ep.runtime)}</span>` : ""}
+                    ${epDate ? `<span class="mr-ep-chip" role="button" tabindex="0" data-mr-open-req="${esc(ep.id)}">${esc(epDate)}</span>` : ""}
                   </span>
                 </div>` : ""}
                 <div class="mr-ep-plot mr-req-ep-plot${epPlot ? "" : " is-empty"}" data-mr-req-ep-plot="${esc(ep.id)}">${esc(epPlot)}</div>
@@ -5099,13 +5098,12 @@
                   ${admin ? `<span class="mr-req-user-pill" data-mr-user-scroll><span class="mr-req-user-txt">👤 ${esc(grp.requester)}</span></span>` : ""}
                 </div>
               </div>
-              <div class="mr-hero-eyebrow" role="button" tabindex="0" data-mr-open-parent="${esc(grp.firstReq.id)}">
-                <span>${sTypeWord} · ${sortedSeasons.length}S · ${eps.length} ${eps.length === 1 ? "EP" : "EPS"}${yearStr ? ` · ${esc(yearStr)}` : ""}</span>
-                ${showSt ? `<span class="mr-status-dot ${showSt.cls}">● ${esc(showSt.label)}</span>` : ""}
+              <div class="mr-hero-eyebrow">
+                <span class="mr-hero-eyebrow-hit" role="button" tabindex="0" data-mr-open-parent="${esc(grp.firstReq.id)}">${sTypeWord} · ${sortedSeasons.length}S · ${eps.length} ${eps.length === 1 ? "EP" : "EPS"}${yearStr ? ` · ${esc(yearStr)}` : ""}${showSt ? ` <span class="mr-status-dot ${showSt.cls}">● ${esc(showSt.label)}</span>` : ""}</span>
               </div>
-              <div class="mr-req-title" role="button" tabindex="0" data-mr-req-title="${esc(hKey)}" data-mr-open-parent="${esc(grp.firstReq.id)}">${esc(grp.showTitle)}${cleanGrpAge?.short ? ` <span class="mr-age-chip ${cleanGrpAge.tier} is-inline-title">${esc(cleanGrpAge.short)}</span>` : ""}</div>
-              <p class="mr-hero-tagline mr-req-tagline${taglineTxt ? "" : " hidden"}" role="button" tabindex="0" data-mr-req-tagline="${esc(hKey)}" data-mr-open-parent="${esc(grp.firstReq.id)}">${esc(taglineTxt)}</p>
-              ${genreHtml ? `<div class="mr-genre-row" role="button" tabindex="0" data-mr-req-genres="${esc(hKey)}" data-mr-open-parent="${esc(grp.firstReq.id)}">${genreHtml}</div>` : `<div class="mr-genre-row hidden" role="button" tabindex="0" data-mr-req-genres="${esc(hKey)}" data-mr-open-parent="${esc(grp.firstReq.id)}"></div>`}
+              <div class="mr-req-title" data-mr-req-title="${esc(hKey)}"><span class="mr-req-title-hit" role="button" tabindex="0" data-mr-open-parent="${esc(grp.firstReq.id)}">${esc(grp.showTitle)}${cleanGrpAge?.short ? ` <span class="mr-age-chip ${cleanGrpAge.tier} is-inline-title">${esc(cleanGrpAge.short)}</span>` : ""}</span></div>
+              <p class="mr-hero-tagline mr-req-tagline${taglineTxt ? "" : " hidden"}" data-mr-req-tagline="${esc(hKey)}"><span class="mr-req-tagline-hit" role="button" tabindex="0" data-mr-open-parent="${esc(grp.firstReq.id)}">${esc(taglineTxt)}</span></p>
+              ${genreHtml ? `<div class="mr-genre-row" data-mr-req-genres="${esc(hKey)}">${genreHtml}</div>` : `<div class="mr-genre-row hidden" data-mr-req-genres="${esc(hKey)}"></div>`}
               <div class="mr-req-hero-plot${sPlotTxt ? "" : " is-empty"}" data-mr-req-mplot="${esc(hKey)}" data-mr-plot-toggle>${esc(sPlotTxt)}</div>
             </div>
           </div>
@@ -5162,6 +5160,20 @@
       <div class="mr-scroll" data-mr-req-list>${buildCardsHtml()}</div>`;
 
     let reqLayoutRaf = 0;
+    const syncSingleLineTitleScroll = (rootEl) => {
+      if (!rootEl || !rootEl.isConnected) return;
+      rootEl.querySelectorAll("[data-mr-ep-title-scroll]").forEach(box => {
+        box.classList.remove("is-overflowing");
+        box.style.removeProperty("--mr-ep-dx");
+        const hit = box.querySelector(".mr-ep-name-hit");
+        if (!hit) return;
+        const overflow = Math.ceil(hit.scrollWidth - box.clientWidth + 6);
+        if (overflow > 3 && box.clientWidth > 0) {
+          box.style.setProperty("--mr-ep-dx", `-${overflow}px`);
+          box.classList.add("is-overflowing");
+        }
+      });
+    };
     const syncRequestCardLayouts = (rootEl) => {
       if (!rootEl || !rootEl.isConnected) return;
       rootEl.querySelectorAll("[data-mr-user-scroll]").forEach(pill => {
@@ -5175,25 +5187,32 @@
           pill.classList.add("is-overflowing");
         }
       });
+      syncSingleLineTitleScroll(rootEl);
       const clampFlow = (containerSel, imgSel, plotSel, fallbackLineH) => {
         rootEl.querySelectorAll(containerSel).forEach(flow => {
           const img = flow.querySelector(imgSel);
           const plot = flow.querySelector(plotSel);
-          if (!img || !plot || plot.classList.contains("is-empty")) return;
+          if (!img || !plot || plot.classList.contains("is-empty")) {
+            flow.style.removeProperty("--mr-flow-max");
+            return;
+          }
           const lineH = Math.round(parseFloat(window.getComputedStyle(plot).lineHeight || "")) || fallbackLineH;
-          const imgBottom = img.offsetTop + img.offsetHeight;
+          const imgMarginB = parseFloat(window.getComputedStyle(img).marginBottom || "") || 0;
+          const floatBottom = img.offsetTop + img.offsetHeight + imgMarginB;
           const plotTop = plot.offsetTop;
-          // Flow beside image while space permits, then allow max 1 full line below the image bottom!
-          const targetBottom = Math.max(imgBottom, plotTop) + lineH;
-          const maxH = Math.max(lineH, Math.floor((targetBottom - plotTop) / lineH) * lineH);
-          plot.style.setProperty("--mr-plot-max", `${maxH}px`);
-          plot.classList.toggle("is-trunc", plot.scrollHeight > maxH + 2);
+          // Count lines that start alongside the float, plus strictly 1 full edge-to-edge line below it!
+          const besideCount = floatBottom > plotTop + 2 ? Math.ceil((floatBottom - plotTop) / lineH) : 0;
+          const targetLines = besideCount + 1;
+          const flowMax = Math.max(img.offsetHeight + img.offsetTop + 2, plotTop + targetLines * lineH);
+          flow.style.setProperty("--mr-flow-max", `${flowMax}px`);
+          plot.classList.toggle("is-trunc", plot.offsetTop + (plot.scrollHeight || plot.offsetHeight) > flowMax + 2);
         });
       };
       clampFlow(".mr-req-hero-row.is-float-flow", ".mr-req-poster", ".mr-req-hero-plot", 14);
       clampFlow(".mr-req-ep-flow", ".mr-req-ep-thumb", ".mr-req-ep-plot", 14);
     };
     const scheduleReqLayoutSync = (rootEl) => {
+      syncRequestCardLayouts(rootEl);
       if (reqLayoutRaf) cancelAnimationFrame(reqLayoutRaf);
       reqLayoutRaf = requestAnimationFrame(() => {
         reqLayoutRaf = 0;
@@ -5395,7 +5414,8 @@
                 }
                 if (meta.tagline) {
                   const tlEl = cardEl.querySelector(`[data-mr-req-tagline="${cssEsc(hk)}"]`);
-                  if (tlEl) { tlEl.textContent = meta.tagline; tlEl.classList.remove("hidden"); needRelayout = true; }
+                  const tlHit = tlEl?.querySelector(".mr-req-tagline-hit") || tlEl;
+                  if (tlEl && tlHit) { tlHit.textContent = meta.tagline; tlEl.classList.remove("hidden"); needRelayout = true; }
                 }
                 if (meta.plot) {
                   const mpEl = cardEl.querySelector(`[data-mr-req-mplot="${cssEsc(hk)}"]`);
@@ -5418,19 +5438,23 @@
                 if (meta.age) {
                   const cAge = sanitizeAgeDisplay(meta.age);
                   const titleEl = cardEl.querySelector(`[data-mr-req-title="${cssEsc(hk)}"]`);
-                  if (cAge?.short && titleEl && !titleEl.querySelector(".mr-age-chip")) {
+                  const titleHit = titleEl?.querySelector(".mr-req-title-hit") || titleEl;
+                  if (cAge?.short && titleHit && !titleHit.querySelector(".mr-age-chip")) {
                     const chip = document.createElement("span");
                     chip.className = `mr-age-chip ${cAge.tier} is-inline-title`;
                     chip.textContent = cAge.short;
-                    titleEl.appendChild(document.createTextNode(" "));
-                    titleEl.appendChild(chip);
+                    titleHit.appendChild(document.createTextNode(" "));
+                    titleHit.appendChild(chip);
                     needRelayout = true;
                   }
                 }
                 if (meta.genres?.length) {
                   const gEl = cardEl.querySelector(`[data-mr-req-genres="${cssEsc(hk)}"]`);
                   if (gEl && (!gEl.children.length)) {
-                    gEl.innerHTML = meta.genres.map(g => `<span class="mr-genre-pill">${esc(g)}</span>`).join("");
+                    const openAttr = cardEl.classList.contains("is-series-group")
+                      ? `data-mr-open-parent="${esc(refReq.id)}"`
+                      : `data-mr-open-req="${esc(refReq.id)}"`;
+                    gEl.innerHTML = meta.genres.map(g => `<span class="mr-genre-pill" role="button" tabindex="0" ${openAttr}>${esc(g)}</span>`).join("");
                     gEl.classList.remove("hidden");
                     needRelayout = true;
                   }
@@ -5517,7 +5541,10 @@
       const heroPlotEl = e.target.closest("[data-mr-plot-toggle]");
       if (heroPlotEl) {
         e.stopPropagation();
-        heroPlotEl.classList.toggle("is-plot-expanded");
+        const flow = heroPlotEl.closest(".mr-req-hero-row.is-float-flow");
+        const exp = !(flow ? flow.classList.contains("is-flow-expanded") : heroPlotEl.classList.contains("is-plot-expanded"));
+        flow?.classList.toggle("is-flow-expanded", exp);
+        heroPlotEl.classList.toggle("is-plot-expanded", exp);
         return;
       }
       const openParent = e.target.closest("[data-mr-open-parent]");
@@ -5584,8 +5611,13 @@
       const heroExpEl = e.target.closest("[data-mr-hero-expand]");
       if (heroExpEl && !e.target.closest("button, a, input, textarea, select, [data-mr-open-req], [data-mr-open-parent]")) {
         e.stopPropagation();
+        const flow = heroExpEl.querySelector(".mr-req-hero-row.is-float-flow");
         const mp = heroExpEl.querySelector(".mr-req-hero-plot");
-        if (mp && !mp.classList.contains("is-empty")) mp.classList.toggle("is-plot-expanded");
+        if (mp && !mp.classList.contains("is-empty")) {
+          const exp = !(flow ? flow.classList.contains("is-flow-expanded") : mp.classList.contains("is-plot-expanded"));
+          flow?.classList.toggle("is-flow-expanded", exp);
+          mp.classList.toggle("is-plot-expanded", exp);
+        }
         return;
       }
       // Tapping anywhere else on an episode card (not inputs/buttons/thumb/title/chips) stretches that episode card to reveal full description
@@ -6209,6 +6241,23 @@
       if (em.cls) em.cls.split(/\s+/).filter(Boolean).forEach(c => rb.classList.add(c));
       rb.textContent = em.icon;
     });
+    const syncDetailEpTitleScroll = () => {
+      requestAnimationFrame(() => {
+        if (!body.isConnected) return;
+        body.querySelectorAll("[data-mr-ep-title-scroll]").forEach(box => {
+          box.classList.remove("is-overflowing");
+          box.style.removeProperty("--mr-ep-dx");
+          const hit = box.querySelector(".mr-ep-name-hit");
+          if (!hit) return;
+          const overflow = Math.ceil(hit.scrollWidth - box.clientWidth + 6);
+          if (overflow > 3 && box.clientWidth > 0) {
+            box.style.setProperty("--mr-ep-dx", `-${overflow}px`);
+            box.classList.add("is-overflowing");
+          }
+        });
+      });
+    };
+    syncDetailEpTitleScroll();
     alignDetailWarningArrows(body);
     requestAnimationFrame(() => alignDetailWarningArrows(body));
     startAgeCountdown(item, body);
@@ -6559,7 +6608,7 @@
       return `<div class="mr-ep-card ${item.seasonNum === ep.season && item.episodeNum === ep.number ? "highlight" : ""} ${upcoming ? "upcoming" : ""}" data-mr-ep-card>
         <div class="mr-ep-thumb">${renderThumbImg(ep.image?.medium, code, getEpisodeBlurState(ep, item))}${rateVal ? `<span class="mr-poster-imdb-corner is-ep-tl" aria-label="Rating ${rateVal}">★ ${rateVal}</span>` : ""}</div>
         <div class="mr-ep-info">
-          <div class="mr-ep-head"><div class="mr-ep-name"><span class="mr-ep-code">${code}</span>${esc(ep.name)}</div>
+          <div class="mr-ep-head"><div class="mr-ep-name is-ep-single-line" data-mr-ep-title-scroll><span class="mr-ep-name-hit"><span class="mr-ep-code">${code}</span>${esc(ep.name)}</span></div>
             <button type="button" class="mr-ep-req ${epBtnCls}" data-mr-ep-req="${esc(epUid)}" data-ep-s="${ep.season}" data-ep-n="${ep.number}" data-ep-name="${esc(ep.name)}" data-ep-air="${esc(ep.airdate || "")}" data-ep-rt="${esc(durText || "")}" data-ep-rate="${esc(rateVal || "")}" data-ep-rsrc="${esc(rateSrc)}" data-ep-img="${esc(ep.image?.medium || "")}" data-ep-plot="${esc(summary.slice(0, 1800))}">${epBtnTxt}</button>
           </div>
           <div class="mr-ep-chips">
@@ -6833,6 +6882,23 @@
       }
     }
 
+    const syncDetailEpTitleScroll = () => {
+      requestAnimationFrame(() => {
+        if (!body.isConnected) return;
+        body.querySelectorAll("[data-mr-ep-title-scroll]").forEach(box => {
+          box.classList.remove("is-overflowing");
+          box.style.removeProperty("--mr-ep-dx");
+          const hit = box.querySelector(".mr-ep-name-hit");
+          if (!hit) return;
+          const overflow = Math.ceil(hit.scrollWidth - box.clientWidth + 6);
+          if (overflow > 3 && box.clientWidth > 0) {
+            box.style.setProperty("--mr-ep-dx", `-${overflow}px`);
+            box.classList.add("is-overflowing");
+          }
+        });
+      });
+    };
+    syncDetailEpTitleScroll();
     alignDetailWarningArrows(body);
     requestAnimationFrame(() => alignDetailWarningArrows(body));
     startAgeCountdown(item, body);
@@ -7079,7 +7145,10 @@
           epFilter.value = state.activeDetailState.epFilter || "";
           epFilter.placeholder = `Season ${activeS} episode search...`;
         }
-        if (epList) epList.innerHTML = renderEpisodeCardsHTML(state.activeDetailItem, seasonMap);
+        if (epList) {
+          epList.innerHTML = renderEpisodeCardsHTML(state.activeDetailItem, seasonMap);
+          syncDetailEpTitleScroll();
+        }
       };
 
       if (seasonTabsEl) seasonTabsEl.onclick = async (e) => {
@@ -7118,18 +7187,21 @@
         state.activeDetailState.epFilter = e.target.value;
         state.activeDetailState.epLimit = 30;
         epList.innerHTML = renderEpisodeCardsHTML(state.activeDetailItem, seasonMap);
+        syncDetailEpTitleScroll();
       };
       if (epSort && epList) epSort.onclick = () => {
         state.activeDetailState.epSort = state.activeDetailState.epSort === "asc" ? "desc" : (state.activeDetailState.epSort === "desc" ? "rating" : "asc");
         state.activeDetailState.epLimit = 30;
         epSort.textContent = `Sort: ${state.activeDetailState.epSort === "asc" ? "1→N" : (state.activeDetailState.epSort === "desc" ? "N→1" : "★ Top")}`;
         epList.innerHTML = renderEpisodeCardsHTML(state.activeDetailItem, seasonMap);
+        syncDetailEpTitleScroll();
       };
       if (epList) epList.onclick = async (e) => {
         if (handleSheetMediaClick(e)) return;
         if (e.target.closest("[data-mr-ep-more]")) {
           state.activeDetailState.epLimit = Number(state.activeDetailState.epLimit || 30) + 30;
           epList.innerHTML = renderEpisodeCardsHTML(state.activeDetailItem, seasonMap);
+          syncDetailEpTitleScroll();
           return;
         }
         const rb = e.target.closest("[data-mr-ep-req]");

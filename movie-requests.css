@@ -4200,13 +4200,15 @@ html.is-tab-hidden .mr-sand-svg,
 html.is-tab-hidden .mr-sand-top,
 html.is-tab-hidden .mr-sand-bot,
 html.is-tab-hidden .mr-sand-stream,
-html.is-tab-hidden .mr-req-user-pill.is-overflowing .mr-req-user-txt {
+html.is-tab-hidden .mr-req-user-pill.is-overflowing .mr-req-user-txt,
+html.is-tab-hidden [data-mr-ep-title-scroll].is-overflowing .mr-ep-name-hit {
   animation-play-state: paused !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .mr-sand-svg, .mr-sand-top, .mr-sand-bot, .mr-sand-stream { animation: none !important; }
-  .mr-req-user-pill.is-overflowing .mr-req-user-txt { animation: none !important; }
+  .mr-req-user-pill.is-overflowing .mr-req-user-txt,
+  [data-mr-ep-title-scroll].is-overflowing .mr-ep-name-hit { animation: none !important; }
 }
 
 .mr-req-hero-top {
@@ -4310,6 +4312,17 @@ html.day-theme-active .mr-req-tagline {
   font-size: 9.5px;
 }
 
+/* Keep plot non-BFC (overflow: visible) so text wraps around poster & right tools even when collapsed! */
+.mr-req-hero-row.is-float-flow {
+  max-height: var(--mr-flow-max, none);
+  overflow: hidden;
+}
+
+.mr-req-hero-row.is-float-flow.is-flow-expanded {
+  max-height: none !important;
+  overflow: visible;
+}
+
 .mr-req-hero-plot {
   margin-top: 3px;
   font-size: 10.5px;
@@ -4319,18 +4332,19 @@ html.day-theme-active .mr-req-tagline {
   text-align: justify;
   text-justify: inter-word;
   display: block;
-  max-height: var(--mr-plot-max, 28px);
-  overflow: hidden;
-  cursor: pointer;
-}
-
-.mr-req-hero-plot.is-plot-expanded {
-  max-height: none !important;
   overflow: visible;
+  cursor: pointer;
 }
 
 .mr-req-hero-plot.is-empty {
   display: none;
+}
+
+.mr-req-title-hit,
+.mr-hero-eyebrow-hit,
+.mr-req-tagline-hit {
+  display: inline;
+  cursor: pointer;
 }
 
 html.day-theme-active .mr-req-hero-plot {
@@ -4377,10 +4391,20 @@ html.day-theme-active .mr-req-hero-row .mr-hero-votes {
   gap: 5px;
 }
 
-/* Float-flow justified episode card: starts plot beside thumb when free & wraps cleanly underneath */
+/* Float-flow justified episode card: clips at flow container so plot wraps edge-to-edge under thumb when collapsed */
 .mr-req-ep-flow {
   display: block;
   min-width: 0;
+}
+
+.mr-req-ep-card:not(.is-ep-expanded) .mr-req-ep-flow {
+  max-height: var(--mr-flow-max, none);
+  overflow: hidden;
+}
+
+.mr-req-ep-card.is-ep-expanded .mr-req-ep-flow {
+  max-height: none !important;
+  overflow: visible;
 }
 
 .mr-req-ep-flow::after {
@@ -4393,8 +4417,8 @@ html.day-theme-active .mr-req-hero-row .mr-hero-votes {
   position: relative;
   float: left;
   width: 78px;
-  height: 48px;
-  margin: 0 8px 3px 0;
+  height: 46px;
+  margin: 0 8px 2px 0;
   border-radius: 6px;
   overflow: hidden;
   background: var(--mr-surface-3);
@@ -4429,10 +4453,35 @@ html.day-theme-active .mr-req-hero-row .mr-hero-votes {
   gap: 4px;
 }
 
-.mr-req-ep-title {
+.mr-req-ep-title,
+.mr-ep-name.is-ep-single-line {
+  display: block;
   font-size: 12px;
   font-weight: 800;
-  line-height: 1.2;
+  line-height: 15px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.mr-ep-name.is-ep-single-line {
+  flex: 1 1 auto;
+  font-size: 11px;
+}
+
+.mr-ep-name-hit {
+  display: inline-block;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+[data-mr-ep-title-scroll].is-overflowing .mr-ep-name-hit {
+  animation: mr-ep-pingpong 4.2s ease-in-out infinite alternate;
+}
+
+@keyframes mr-ep-pingpong {
+  0%, 16% { transform: translateX(0); }
+  84%, 100% { transform: translateX(var(--mr-ep-dx, -36px)); }
 }
 
 .mr-req-ep-title .mr-ep-code {
@@ -4459,6 +4508,10 @@ html.day-theme-active .mr-req-ep-title .mr-ep-code {
   flex-wrap: wrap;
   align-items: center;
   gap: 3px;
+}
+
+.mr-req-ep-chips .mr-ep-chip {
+  cursor: pointer;
 }
 
 .mr-ep-chip.is-rate {
@@ -4493,8 +4546,7 @@ html.day-theme-active .mr-req-ep-title .mr-ep-code {
   display: block;
   text-align: justify;
   text-justify: inter-word;
-  max-height: var(--mr-plot-max, 28px);
-  overflow: hidden;
+  overflow: visible;
   cursor: pointer;
 }
 
@@ -4503,9 +4555,6 @@ html.day-theme-active .mr-req-ep-title .mr-ep-code {
 }
 
 .mr-req-ep-card.is-ep-expanded .mr-req-ep-plot {
-  display: block;
-  max-height: none !important;
-  overflow: visible;
   color: var(--mr-text-2);
 }
 
@@ -4564,7 +4613,7 @@ html.day-theme-active .mr-req-ep-title .mr-ep-code {
 .mr-req-ep-rtools {
   flex-direction: column;
   align-items: flex-end;
-  gap: 3px;
+  gap: 2px;
 }
 
 .mr-req-hero-top .mr-req-hero-rtools {
@@ -4572,11 +4621,12 @@ html.day-theme-active .mr-req-ep-title .mr-ep-code {
 }
 
 .mr-req-hero-row .mr-req-poster,
-.mr-req-hero-row .mr-hero-eyebrow,
-.mr-req-hero-row .mr-req-title,
-.mr-req-hero-row .mr-req-tagline,
-.mr-req-hero-row .mr-genre-row {
+.mr-req-hero-row .mr-genre-pill {
   cursor: pointer;
+}
+
+.mr-ep-flip-slot {
+  height: 14px;
 }
 
 .mr-req-rtools-stack {
