@@ -807,6 +807,7 @@
 <script defer src="./shared-jump-top.js?v=20261217-3"></script>
 <script defer src="./shared-location-geo.js?v=20261217-1"></script>
 <script defer src="./shared-display-sync.js?v=20261217-5"></script>
+<script defer src="./shared-movie-notice.js?v=20261225-v1"></script>
 </head>
 <body class="flex flex-col h-[100dvh]" style="background-color: var(--header-bg); color: var(--title-color); transition: background-color 0.3s ease;">
     
@@ -1976,7 +1977,7 @@
                 badge?.remove();
                 return;
             }
-            const count=homeworkNotificationRows.length;
+            const count=window.SummaryMovieNotice?window.SummaryMovieNotice.countDisplayItems(homeworkNotificationRows):homeworkNotificationRows.length;
             button.classList.toggle('is-empty',count===0);
             button.setAttribute('aria-label',count?`${count} Tracker/Homework updates`:'No Tracker/Homework updates');
             button.removeAttribute('aria-busy');
@@ -1995,6 +1996,10 @@
                 homeworkTagRows=tracker.tags||[];
                 homeworkRowsLoaded=true;
                 updateHomeworkNotificationButton();
+                const prep=window.SummaryMovieNotice?.splitRows(rows);
+                if(prep?.missingMeta?.length&&navigator.onLine){
+                    window.SummaryMovieNotice.prefetchMetaForNotices(prep.movieItems).catch(()=>{});
+                }
                 return homeworkNotificationRows;
             }catch(error){
                 homeworkRowsPromise=null;
@@ -2413,9 +2418,17 @@
         }
         function openHomeworkSyncPopup(ch,rows,tagRows=homeworkTagRows,options={}){
             closeHomeworkSyncPopup();
-            const sortedRows=rows.slice().sort((a,b)=>uploadTimestamp(b[12])-uploadTimestamp(a[12]));
+            const split=window.SummaryMovieNotice?window.SummaryMovieNotice.splitRows(rows):{academicRows:rows,movieItems:[],missingMeta:[]};
+            const mixed=[
+                ...split.academicRows.map(r=>({isMovieNotice:false,row:r,ts:uploadTimestamp(r[12])})),
+                ...split.movieItems.map(m=>({isMovieNotice:true,movie:m,ts:uploadTimestamp((m.row||[])[12])}))
+            ].sort((a,b)=>b.ts-a.ts);
             let flashToneCounter=0;
-            const cards=sortedRows.map(r=>{
+            const cards=mixed.map(entry=>{
+                if(entry.isMovieNotice&&window.SummaryMovieNotice){
+                    return window.SummaryMovieNotice.buildMovieCardHtml(entry.movie,{escHTML,formatUploadDate,trackerPageUrl:TRACKER_PAGE_URL});
+                }
+                const r=entry.row;
                 const subjectCell=parseSheetField(r[0],'Subject');
                 const sub=(subjectCell.custom?subjectCell.label:subjectCell.value)||'Other';
                 const family=subjectFamily(sub);
@@ -2457,6 +2470,14 @@
             markPopupSeenThisTab();
             syncSummaryNoticeState(true);
             const popupRoot=document.getElementById('summary-homework-popup');initSummaryNotificationInfo(popupRoot);
+            window.SummaryMovieNotice?.wireMovieBgCards?.(popupRoot);
+            if(split.missingMeta?.length&&navigator.onLine&&window.SummaryMovieNotice){
+                window.SummaryMovieNotice.prefetchMetaForNotices(split.movieItems).then(updated=>{
+                    if(updated&&popupRoot?.isConnected&&document.getElementById('summary-homework-popup')===popupRoot&&!document.hidden){
+                        openHomeworkSyncPopup(ch,rows,tagRows,{...options,force:true});
+                    }
+                }).catch(()=>{});
+            }
             const previewStacks=[...popupRoot.querySelectorAll('.summary-homework-image-stack')];previewStacks.forEach(startSummaryHomeworkImageCycle);if(previewStacks.some(stack=>{try{return JSON.parse(stack.dataset.previewItems||'[]').length>1;}catch{return false;}}))popupRoot._previewCycleTimer=setInterval(()=>previewStacks.forEach(stack=>stack._nextPreview?.()),2500);
             popupRoot.addEventListener('click',event=>{const card=event.target.closest('.summary-homework-card[data-summary-open]');if(card)window.location.assign(card.dataset.summaryOpen);});
             popupRoot.addEventListener('keydown',event=>{if((event.key==='Enter'||event.key===' ')&&event.target.matches('.summary-homework-card[data-summary-open]')){event.preventDefault();window.location.assign(event.target.dataset.summaryOpen);}});

@@ -2898,7 +2898,7 @@
     <!-- Delay records live in delays-data.js; chapter entries live in chapters-data.js -->
     <script src="./delays-data.js"></script>
     <script src="./chapters-data.js"></script>
-        <script src="./video-player.js?v=20261225-player-ui-11" defer></script>
+        <script src="./video-player.js?v=20261225-player-ui-12" defer></script>
 
     <script>
         // delayData (delays-data.js) and syllabusData (chapters-data.js) loaded above
@@ -17287,6 +17287,31 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible') checkMovieNotifsLight();
         });
+        try {
+            const urlParams = new URLSearchParams(location.search);
+            const deepMovieId = String(urlParams.get('movie') || '').trim().toLowerCase();
+            if (/^tt\d{6,10}$/.test(deepMovieId)) {
+                try { sessionStorage.setItem('tracker_homework_notice_shown_v2', '1'); } catch (_) {}
+                try { window.closeHomeworkNotice?.(); } catch (_) {}
+                const deepSeason = parseInt(urlParams.get('season') || '', 10) || null;
+                const deepEp = parseInt(urlParams.get('ep') || '', 10) || null;
+                const deepTitle = String(urlParams.get('mtitle') || '').trim();
+                try {
+                    const cleanUrl = new URL(location.href);
+                    ['movie', 'season', 'ep', 'mtitle'].forEach(k => cleanUrl.searchParams.delete(k));
+                    history.replaceState(null, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+                } catch (_) {}
+                const triggerDeepMovie = () => window.setTimeout(() => {
+                    window.openMovieDetailById?.(deepMovieId, {
+                        seasonNum: deepSeason,
+                        episodeNum: deepEp,
+                        titleHint: deepTitle
+                    });
+                }, 40);
+                if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', triggerDeepMovie, { once: true });
+                else triggerDeepMovie();
+            }
+        } catch (_) {}
     })();
     </script>
 </body>

@@ -50,6 +50,16 @@
 .psp-drawer-row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
 .psp-chip{min-height:34px;padding:6px 10px;border-radius:9px;border:1px solid rgba(148,163,184,.3);background:#1e293b;color:#f8fafc;font-size:10px;font-weight:850;cursor:pointer;touch-action:manipulation}
 .psp-chip.is-on{border-color:#22d3ee;background:#0c4a6e;color:#e0f2fe}
+.psp-ext-prompt{position:absolute;left:50%;top:max(54px,calc(env(safe-area-inset-top) + 48px));transform:translateX(-50%);z-index:22;width:min(360px,calc(100% - 24px));padding:9px 11px;border-radius:12px;background:#0b1324;border:1.5px solid rgba(56,189,248,.6);color:#f8fafc;display:flex;flex-direction:column;gap:7px;font-size:11px;box-shadow:0 6px 18px rgba(0,0,0,.68)}
+#pro-stream-player-modal.is-css-rotated .psp-ext-prompt,#pro-stream-player-modal.is-css-rotated-to-portrait .psp-ext-prompt{width:min(360px,calc(var(--psp-vh,100vh) - 36px))}
+.psp-ext-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.psp-ext-msg{font-size:11px;font-weight:900;line-height:1.3;color:#fde68a}
+.psp-ext-sub{font-size:9.5px;font-weight:750;color:#cbd5e1;margin-top:2px;line-height:1.3}
+.psp-ext-x{width:24px;height:24px;border-radius:50%;border:1px solid rgba(148,163,184,.35);background:#1e293b;color:#f8fafc;font-size:14px;line-height:1;display:grid;place-items:center;flex:none;cursor:pointer}
+.psp-ext-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.psp-ext-btn{min-height:30px;padding:4px 9px;border-radius:8px;border:1px solid rgba(56,189,248,.45);background:#0c4a6e;color:#e0f2fe;font-size:10.5px;font-weight:900;text-decoration:none;display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.psp-ext-btn.is-primary{background:linear-gradient(135deg,#0284c7,#2563eb);border-color:rgba(147,197,253,.65);color:#fff}
+.psp-ext-btn.is-unmute{background:linear-gradient(135deg,#059669,#10b981);border-color:rgba(110,231,183,.65);color:#fff}
 @media(max-width:380px){.psp-ibtn{height:36px;min-width:36px;padding:0 7px;font-size:10px}.psp-chip{min-height:32px;padding:5px 8px}.psp-time{font-size:9.5px}}
 </style>`);
                 }
@@ -148,10 +158,11 @@
                     if (chapterClean && chapterClean !== raw) return chapterClean;
                     return raw;
                 })();
-                const buildVlcIntentUrl = urlStr => {
+                const buildLocalIntentUrl = (urlStr, pkg = '') => {
                     try {
                         const u = new URL(urlStr, location.href);
-                        return `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=${u.protocol.replace(':', '')};type=video/*;end`;
+                        const pkgPart = pkg ? `package=${pkg};` : '';
+                        return `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=${u.protocol.replace(':', '')};action=android.intent.action.VIEW;${pkgPart}type=video/*;S.title=${encodeURIComponent(playerTitle || 'Video')};end`;
                     } catch { return urlStr; }
                 };
 
@@ -171,6 +182,22 @@
                             <div class="psp-grp">
                                 <button type="button" class="psp-chip" data-psp-resume-no>Start Over</button>
                                 <button type="button" class="psp-chip is-on" data-psp-resume-dismiss>OK</button>
+                            </div>
+                        </div>
+                        <div class="psp-ext-prompt" data-psp-ext-prompt hidden role="alert">
+                            <div class="psp-ext-head">
+                                <div>
+                                    <div class="psp-ext-msg" data-psp-ext-msg>🔇 Audio / Video browser mein sahi se play nahi ho raha</div>
+                                    <div class="psp-ext-sub">VLC, MX Player, NS Player ya kisi bhi local mobile player mein open karein:</div>
+                                </div>
+                                <button type="button" class="psp-ext-x" data-psp-ext-dismiss aria-label="Close external player prompt">&times;</button>
+                            </div>
+                            <div class="psp-ext-row">
+                                <button type="button" class="psp-ext-btn is-unmute" data-psp-ext-unmute hidden>&#128266; Unmute</button>
+                                <a class="psp-ext-btn is-primary" data-psp-ext-open href="#">&#9654; Open in Player</a>
+                                <a class="psp-ext-btn" data-psp-ext-vlc href="#">VLC</a>
+                                <a class="psp-ext-btn" data-psp-ext-mx href="#">MX Player</a>
+                                <button type="button" class="psp-ext-btn" data-psp-ext-copy>Copy URL</button>
                             </div>
                         </div>
                     </div>
@@ -238,9 +265,11 @@
                             </div>
                         </div>
                         <div class="psp-drawer-row">
-                            <span>External:</span>
+                            <span>Open Local App:</span>
                             <div class="psp-grp">
-                                <a class="psp-chip" data-psp-ext-vlc href="#" style="text-decoration:none">VLC / MX Stream</a>
+                                <a class="psp-chip is-on" data-psp-ext-open href="#" style="text-decoration:none">Open in Player</a>
+                                <a class="psp-chip" data-psp-ext-vlc href="#" style="text-decoration:none">VLC</a>
+                                <a class="psp-chip" data-psp-ext-mx href="#" style="text-decoration:none">MX Player</a>
                                 <button type="button" class="psp-chip" data-psp-ext-copy>Copy URL</button>
                             </div>
                         </div>
@@ -278,6 +307,7 @@
                 let engineStepSeq = 0;
                 let locked = false, hudTimer = 0, idleTimer = 0;
                 let containerScanStarted = false;
+                let detectedUnsupportedAudio = false, extPromptDismissed = false, manualMuteByUser = false, avProbeTimer = 0;
                 let cloudHls = null, cloudDash = null, activeStreamUid = "", streamReadyPromise = null, cloudflareFailed = false;
                 const scanAbort = new AbortController();
                 const firstSrc = getCurSource();
@@ -285,11 +315,51 @@
 
                 let streamBaseUrl = buildStreamUrl();
                 let forceMp4Url = buildStreamUrl('video/mp4');
+                const extPromptBox = root.querySelector('[data-psp-ext-prompt]');
+                const extPromptMsg = root.querySelector('[data-psp-ext-msg]');
+                const extUnmuteBtn = root.querySelector('[data-psp-ext-unmute]');
+                const showExtPlayerPrompt = (reason = 'audio', showUnmute = false) => {
+                    if (extPromptDismissed || !extPromptBox?.isConnected) return;
+                    if (extPromptMsg) {
+                        extPromptMsg.textContent = reason === 'both'
+                            ? '⚠️ Audio aur Video dono browser mein play nahi ho rahe'
+                            : (reason === 'video'
+                                ? '🎬 Audio chal raha hai par Video black / dikh nahi raha'
+                                : (reason === 'muted'
+                                    ? '🔇 Video mute ho gaya hai — Unmute ya Local Player try karein'
+                                    : '🔇 Audio play nahi ho raha (Unsupported codec / muted)'));
+                    }
+                    if (extUnmuteBtn) extUnmuteBtn.hidden = !showUnmute;
+                    extPromptBox.hidden = false;
+                };
+                const detectAndPromptAvIssue = () => {
+                    if (!root.isConnected || extPromptDismissed || curEngine === 'cloud' || cfg.mediaKind === 'audio') return;
+                    if (video.paused && !detectedUnsupportedAudio) return;
+                    const ready = video.readyState >= 2 || detectedUnsupportedAudio;
+                    if (!ready) return;
+                    const t = Number(video.currentTime || 0);
+                    const autoMuted = Boolean(video.muted && !manualMuteByUser && t > 0.6);
+                    const noAudioTrack = Boolean(video.audioTracks && video.audioTracks.length === 0);
+                    const mozMuted = video.mozHasAudio === false;
+                    const zeroAudioBytes = typeof video.webkitAudioDecodedByteCount === 'number' && t > 1.1 && video.webkitAudioDecodedByteCount === 0;
+                    const audioBad = Boolean((detectedUnsupportedAudio && curEngine !== 'cloudflare') || noAudioTrack || mozMuted || (!video.muted && zeroAudioBytes));
+                    const noVideoTrack = Boolean(video.videoTracks && video.videoTracks.length === 0);
+                    const noVideoDims = video.readyState >= 2 && t > 0.9 && (video.videoWidth === 0 || video.videoHeight === 0);
+                    const zeroVideoBytes = typeof video.webkitVideoDecodedByteCount === 'number' && t > 1.1 && video.webkitVideoDecodedByteCount === 0 && typeof video.webkitAudioDecodedByteCount === 'number' && video.webkitAudioDecodedByteCount > 0;
+                    const videoBad = Boolean(noVideoTrack || noVideoDims || zeroVideoBytes);
+                    if (audioBad && videoBad) showExtPlayerPrompt('both', autoMuted);
+                    else if (videoBad) showExtPlayerPrompt('video', autoMuted);
+                    else if (audioBad) showExtPlayerPrompt('audio', autoMuted);
+                    else if (autoMuted) showExtPlayerPrompt('muted', true);
+                };
                 const syncActiveSourceMeta = () => {
                     streamBaseUrl = buildStreamUrl();
                     forceMp4Url = buildStreamUrl('video/mp4');
                     drivePreviewUrl = getFallbackDrivePreviewUrl();
-                    root.querySelectorAll('[data-psp-ext-vlc]').forEach(a => a.setAttribute('href', buildVlcIntentUrl(streamBaseUrl)));
+                    const bestExternal = streamBaseUrl || forceMp4Url || getCurSource().rawUrl || drivePreviewUrl;
+                    root.querySelectorAll('[data-psp-ext-open]').forEach(a => a.setAttribute('href', buildLocalIntentUrl(bestExternal)));
+                    root.querySelectorAll('[data-psp-ext-vlc]').forEach(a => a.setAttribute('href', buildLocalIntentUrl(bestExternal, 'org.videolan.vlc')));
+                    root.querySelectorAll('[data-psp-ext-mx]').forEach(a => a.setAttribute('href', buildLocalIntentUrl(bestExternal, 'com.mxtech.videoplayer.ad')));
                 };
                 syncActiveSourceMeta();
 
@@ -465,11 +535,15 @@
                                 }
                             }
                             if (audioMeta.length) {
-                                if (needsAudioTranscode(audioMeta) && !getCurSource().isDriveFile && curEngine !== 'cloudflare' && !cloudflareFailed && cfg.workerOrigin && (getCurSource().fileId || getCurSource().rawUrl)) {
-                                    statusEl.textContent = 'Converting audio to browser-compatible stereo…';
-                                    loadEngine('cloudflare', video.currentTime || 0, true);
-                                } else if (needsAudioTranscode(audioMeta) && curEngine === 'stream' && drivePreviewUrl) {
-                                    statusEl.textContent = 'Native playback active · Drive Viewer fallback ready';
+                                if (needsAudioTranscode(audioMeta)) {
+                                    detectedUnsupportedAudio = true;
+                                    if (!getCurSource().isDriveFile && curEngine !== 'cloudflare' && !cloudflareFailed && cfg.workerOrigin && (getCurSource().fileId || getCurSource().rawUrl)) {
+                                        statusEl.textContent = 'Converting audio to browser-compatible stereo…';
+                                        loadEngine('cloudflare', video.currentTime || 0, true);
+                                    } else {
+                                        if (curEngine === 'stream' && drivePreviewUrl) statusEl.textContent = 'Audio codec unsupported · Local Player ya Drive try karein';
+                                        showExtPlayerPrompt('audio', false);
+                                    }
                                 }
                             }
                             return;
@@ -532,11 +606,15 @@
                                 }
                             }
                             if (mp4Audio.length) {
-                                if (needsAudioTranscode(mp4Audio) && !getCurSource().isDriveFile && curEngine !== 'cloudflare' && !cloudflareFailed && cfg.workerOrigin && (getCurSource().fileId || getCurSource().rawUrl)) {
-                                    statusEl.textContent = 'Converting audio to browser-compatible stereo…';
-                                    loadEngine('cloudflare', video.currentTime || 0, true);
-                                } else if (needsAudioTranscode(mp4Audio) && curEngine === 'stream' && drivePreviewUrl) {
-                                    statusEl.textContent = 'Native playback active · Drive Viewer fallback ready';
+                                if (needsAudioTranscode(mp4Audio)) {
+                                    detectedUnsupportedAudio = true;
+                                    if (!getCurSource().isDriveFile && curEngine !== 'cloudflare' && !cloudflareFailed && cfg.workerOrigin && (getCurSource().fileId || getCurSource().rawUrl)) {
+                                        statusEl.textContent = 'Converting audio to browser-compatible stereo…';
+                                        loadEngine('cloudflare', video.currentTime || 0, true);
+                                    } else {
+                                        if (curEngine === 'stream' && drivePreviewUrl) statusEl.textContent = 'Audio codec unsupported · Local Player ya Drive try karein';
+                                        showExtPlayerPrompt('audio', false);
+                                    }
                                 }
                             }
                         }
@@ -748,6 +826,8 @@
                 const loadEngine = (mode, startAt = 0, autoFallback = false) => {
                     engineStepSeq += 1;
                     clearTimeout(waitingTimer);
+                    clearTimeout(avProbeTimer);
+                    detectedUnsupportedAudio = false;
                     syncActiveSourceMeta();
                     curEngine = mode;
                     root.querySelectorAll('.psp-cloud-frame').forEach(f => f.remove());
@@ -1110,6 +1190,13 @@
                     preserveResumeOnFallback = false;
                     if (volumeAudioCtx?.state === 'suspended') volumeAudioCtx.resume().catch(() => {});
                     wakeUi();
+                    clearTimeout(avProbeTimer);
+                    avProbeTimer = setTimeout(() => {
+                        detectAndPromptAvIssue();
+                        if (root.isConnected && !extPromptDismissed && extPromptBox?.hidden) {
+                            avProbeTimer = setTimeout(detectAndPromptAvIssue, 1300);
+                        }
+                    }, 950);
                 });
                 video.addEventListener('pause', () => {
                     statusEl.textContent = 'Paused';
@@ -1122,7 +1209,7 @@
                     const end = video.buffered.end(video.buffered.length - 1);
                     bufBar.style.width = `${Math.min(100, (end / video.duration) * 100)}%`;
                 });
-                let lastSaveAt = 0;
+                let lastSaveAt = 0, avTimeProbeDone = false;
                 video.addEventListener('timeupdate', () => {
                     if (Number.isFinite(video.duration) && video.duration > 0) {
                         const pct = (video.currentTime / video.duration) * 100;
@@ -1130,6 +1217,10 @@
                         seekRange.value = Math.round(pct * 10);
                     }
                     timeEl.textContent = `${fmtClock(video.currentTime)} / ${fmtClock(video.duration)}`;
+                    if (!avTimeProbeDone && !extPromptDismissed && video.currentTime > 1.2) {
+                        avTimeProbeDone = true;
+                        detectAndPromptAvIssue();
+                    }
                     if (Date.now() - lastSaveAt > 2000 && video.currentTime > 3) {
                         lastSaveAt = Date.now();
                         saveProgressNow();
@@ -1153,6 +1244,7 @@
                     saveProgressNow();
                     clearTimeout(idleTimer);
                     clearTimeout(waitingTimer);
+                    clearTimeout(avProbeTimer);
                     clearTimeout(resumeHideTimer);
                     clearTimeout(oriFallbackTimer);
                     clearTimeout(singleTapTimer);
@@ -1268,6 +1360,7 @@
                 volumeRange.addEventListener('input', () => applyVolume(volumeRange.value));
                 root.querySelector('[data-psp-mute]').onclick = e => {
                     video.muted = !video.muted;
+                    manualMuteByUser = Boolean(video.muted);
                     e.currentTarget.innerHTML = video.muted ? '<i class="fa-solid fa-volume-xmark"></i>' : '<i class="fa-solid fa-volume-high"></i>';
                     e.currentTarget.setAttribute('aria-label', video.muted ? 'Unmute' : 'Mute');
                     e.currentTarget.title = video.muted ? 'Unmute' : 'Mute';
@@ -1296,8 +1389,22 @@
                     if (engine) { loadEngine(engine.getAttribute('data-psp-engine'), video.currentTime || 0); moreDrawer.hidden = true; }
                 });
                 root.querySelector('[data-psp-retry-chunk]').onclick = () => { const t = video.currentTime || 0; loadEngine(curEngine, t); moreDrawer.hidden = true; };
-                const copyStream = () => { navigator.clipboard?.writeText(streamBaseUrl).then(() => showHud('Stream URL Copied')).catch(() => {}); };
-                root.querySelector('[data-psp-ext-copy]').onclick = copyStream;
+                const copyStream = () => { navigator.clipboard?.writeText(streamBaseUrl).then(() => showHud('Stream URL Copied · Paste in VLC / MX / NS')).catch(() => {}); };
+                root.querySelectorAll('[data-psp-ext-copy]').forEach(btn => { btn.onclick = copyStream; });
+                root.querySelectorAll('[data-psp-ext-open],[data-psp-ext-vlc],[data-psp-ext-mx]').forEach(a => {
+                    a.addEventListener('click', () => { try { video.pause(); } catch {} showHud('Opening in Local Player…'); });
+                });
+                root.querySelector('[data-psp-ext-dismiss]')?.addEventListener('click', () => {
+                    extPromptDismissed = true;
+                    if (extPromptBox) extPromptBox.hidden = true;
+                });
+                extUnmuteBtn?.addEventListener('click', () => {
+                    manualMuteByUser = false;
+                    try { video.muted = false; if (video.volume === 0) video.volume = 1; } catch {}
+                    if (extPromptBox) extPromptBox.hidden = true;
+                    showHud('Unmuted');
+                    setTimeout(detectAndPromptAvIssue, 950);
+                });
                 root.querySelector('[data-psp-pip]').onclick = () => { if (document.pictureInPictureEnabled && video.requestPictureInPicture) video.requestPictureInPicture().catch(() => {}); else showHud('PiP Unsupported'); };
                 root.querySelector('[data-psp-fit-cycle]').onclick = () => {
                     setFitMode(fitModes[(fitModeIdx + 1) % fitModes.length].key);
