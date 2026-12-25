@@ -206,9 +206,13 @@
         || doc.querySelector('#theme-switcher-menu')
         || doc.querySelector('#summary-homework-popup')
         || doc.querySelector('#tracker-homework-notice');
+      const blockedByMovieDock = Boolean(
+        !topOverlayModal && doc.querySelector('#movie-detail-sheet:not(.hidden), #movie-portal-overlay:not(.hidden), #subject-overview-popup.is-movie-search-open')
+      );
       const blockedByModal = ((doc.body.classList.contains('ui-modal-open') || doc.body.classList.contains('summary-notice-open'))
         && (scroller === rootScroller || scroller === doc.body || scroller === doc.documentElement || !!scroller.closest?.('.ui-bg-locked')))
-        || Boolean(topOverlayModal && !topOverlayModal.contains(scroller));
+        || Boolean(topOverlayModal && !topOverlayModal.contains(scroller))
+        || blockedByMovieDock;
       let allowedByContext = true;
       if (!blockedByModal && max > 0 && top > threshold && typeof options.canShow === 'function') {
         try { allowedByContext = options.canShow({ scroller, button, progress }) !== false; } catch { allowedByContext = true; }

@@ -4580,6 +4580,66 @@
     if (!trendingFeed.loaded) loadTrendingFeeds();
   }
 
+  function mountPortalFooterDock(footEl, getScrollerFn, suffix) {
+    if (!footEl) return () => {};
+    if (!footEl.dataset.mrDockInit) {
+      footEl.dataset.mrDockInit = "1";
+      footEl.innerHTML = `<div class="mr-foot-theme-slot" data-mr-foot-theme></div><button type="button" class="mr-dock-top-btn" data-mr-dock-top aria-label="Back to top" title="Back to top"><span class="mr-dock-ring-wrap"><svg class="mr-dock-ring" viewBox="0 0 24 24" aria-hidden="true"><circle class="mr-dock-ring-track" cx="12" cy="12" r="9.5"></circle><circle class="mr-dock-ring-prog" data-mr-dock-ring cx="12" cy="12" r="9.5" stroke-dasharray="59.69" stroke-dashoffset="59.69"></circle></svg><svg class="mr-dock-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6M12 8v10"></path></svg></span><span>Top</span></button>`;
+      const themeSlot = footEl.querySelector("[data-mr-foot-theme]");
+      const mirror = window.createThemeSwitchMirror?.(`night-mode-checkbox-mr-${suffix || "portal"}`);
+      if (themeSlot && mirror) themeSlot.appendChild(mirror);
+      const topBtn = footEl.querySelector("[data-mr-dock-top]");
+      const ringEl = footEl.querySelector("[data-mr-dock-ring]");
+      const circum = 59.69;
+      let rafId = 0;
+      let lastActive = false;
+      const sync = () => {
+        rafId = 0;
+        if (!footEl.isConnected) return;
+        const sc = getScrollerFn?.();
+        const top = Math.max(0, Number(sc?.scrollTop) || 0);
+        const max = sc ? Math.max(0, sc.scrollHeight - sc.clientHeight) : 0;
+        const active = max > 0 && top > 24;
+        if (active !== lastActive) {
+          lastActive = active;
+          topBtn?.classList.toggle("is-active", active);
+        }
+        if (ringEl) {
+          const prog = max > 0 ? Math.min(1, top / max) : 0;
+          ringEl.style.strokeDashoffset = (circum * (1 - prog)).toFixed(2);
+        }
+      };
+      const sched = () => {
+        const sc = getScrollerFn?.();
+        if (sc && footEl.isConnected) {
+          const active = (sc.scrollHeight > sc.clientHeight) && sc.scrollTop > 24;
+          if (active !== lastActive) {
+            lastActive = active;
+            topBtn?.classList.toggle("is-active", active);
+          }
+        }
+        if (!rafId) rafId = requestAnimationFrame(sync);
+      };
+      footEl.parentElement?.addEventListener("scroll", sched, { capture: true, passive: true });
+      window.addEventListener("resize", sched, { passive: true });
+      topBtn?.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const sc = getScrollerFn?.();
+        if (!sc) return;
+        try {
+          if (typeof sc.scrollTo === "function") sc.scrollTo({ top: 0, behavior: "smooth" });
+          else sc.scrollTop = 0;
+        } catch { sc.scrollTop = 0; }
+        sched();
+      });
+      footEl._syncDock = sync;
+    }
+    const syncFn = footEl._syncDock || (() => {});
+    syncFn();
+    return syncFn;
+  }
+
   // ---------- Portal Overlay (Home Search & Request List) ----------
   function ensurePortalOverlay() {
     let ov = document.getElementById("movie-portal-overlay");
@@ -4590,9 +4650,10 @@
     ov.setAttribute("role", "dialog");
     ov.setAttribute("aria-modal", "true");
     ov.setAttribute("data-ui-overlay", "true");
-    ov.innerHTML = `<div class="mr-ambient-glow" aria-hidden="true"></div><div class="mr-overlay-head" data-mr-ov-head></div><div class="mr-inline-mount" data-mr-ov-body></div>`;
+    ov.innerHTML = `<div class="mr-ambient-glow" aria-hidden="true"></div><div class="mr-overlay-head" data-mr-ov-head></div><div class="mr-inline-mount" data-mr-ov-body></div><div class="mr-portal-foot" data-mr-portal-foot="ov"></div>`;
     ov.addEventListener("click", (e) => { if (e.target === ov) closePortalOverlay(); });
     document.body.appendChild(ov);
+    ov._syncDock = mountPortalFooterDock(ov.querySelector("[data-mr-portal-foot='ov']"), () => ov.querySelector(".mr-scroll"), "overlay");
     return ov;
   }
   function clearSearchState(clearDom = false) {
@@ -4625,6 +4686,7 @@
       state.activeClearBtn = null;
     }
     window.SceneActivity?.refresh?.();
+    window.SharedJumpTop?.schedule?.();
   }
 
   function isSubjectPopupActive() {
@@ -4660,7 +4722,8 @@
       popup.appendChild(mount);
     }
     mount.classList.remove("hidden");
-    mount.innerHTML = buildSearchPanelMarkup();
+    mount.innerHTML = `${buildSearchPanelMarkup()}<div class="mr-portal-foot is-inline" data-mr-portal-foot="subj"></div>`;
+    mountPortalFooterDock(mount.querySelector("[data-mr-portal-foot='subj']"), () => mount.querySelector(".mr-scroll"), "subject");
     state.mode = "subject-search";
 
     const inp = wrap.querySelector(".mr-pill-input");
@@ -4673,6 +4736,7 @@
     syncBannerQuotaTimer();
     ensureQuotaSynced();
     window.SceneActivity?.refresh?.();
+    window.SharedJumpTop?.schedule?.();
     setTimeout(() => inp?.focus(), 60);
   }
 
@@ -4695,6 +4759,7 @@
     if (mp) { mp.classList.add("hidden"); mp.innerHTML = ""; }
     if (state.mode === "subject-search") { state.mode = null; state.searchMount = null; state.activeInput = null; state.activeClearBtn = null; }
     window.SceneActivity?.refresh?.();
+    window.SharedJumpTop?.schedule?.();
     return true;
   }
 
@@ -4717,7 +4782,9 @@
     pushPortalHistory("movie-search-home");
     syncBannerQuotaTimer();
     ensureQuotaSynced();
+    ov._syncDock?.();
     window.SceneActivity?.refresh?.();
+    window.SharedJumpTop?.schedule?.();
     setTimeout(() => inp?.focus(), 60);
   }
 
@@ -4740,7 +4807,9 @@
       else openHomeSearch();
     };
     renderRequestsContent();
+    ov._syncDock?.();
     window.SceneActivity?.refresh?.();
+    window.SharedJumpTop?.schedule?.();
     syncRequestsFromCloud();
     window.MovieSheetSync?.refreshIndex?.().then(() => {
       if (state.mode === "requests" && document.getElementById("movie-portal-overlay") && !document.getElementById("movie-portal-overlay").classList.contains("hidden")) {
@@ -4753,12 +4822,13 @@
   function syncSingleLineTitleBoxes(rootEl) {
     if (!rootEl || !rootEl.isConnected) return;
     rootEl.querySelectorAll("[data-mr-ep-title-scroll]").forEach(box => {
-      if (box.clientWidth <= 0) return;
+      const clip = box.querySelector(".mr-ep-name-clip") || box;
+      if (clip.clientWidth <= 0) return;
       box.classList.remove("is-overflowing");
       box.style.removeProperty("--mr-ep-dx");
       const hit = box.querySelector(".mr-ep-name-hit");
       if (!hit) return;
-      const overflow = Math.ceil(hit.scrollWidth - box.clientWidth + 6);
+      const overflow = Math.ceil(hit.scrollWidth - clip.clientWidth + 6);
       if (overflow > 3) {
         box.style.setProperty("--mr-ep-dx", `-${overflow}px`);
         box.classList.add("is-overflowing");
@@ -4774,16 +4844,20 @@
         flow.style.removeProperty("--mr-flow-max");
         return;
       }
-      if (!img || img.offsetHeight <= 0) return;
-      const lineH = Math.round(parseFloat(window.getComputedStyle(plot).lineHeight || "")) || fallbackLineH;
+      const flowRect = flow.getBoundingClientRect();
+      const imgRect = img ? img.getBoundingClientRect() : null;
+      const plotRect = plot.getBoundingClientRect();
+      if (!imgRect || imgRect.height <= 0 || plotRect.width <= 0) return;
+      const lineH = parseFloat(window.getComputedStyle(plot).lineHeight || "") || fallbackLineH;
       const imgMarginB = parseFloat(window.getComputedStyle(img).marginBottom || "") || 0;
-      const floatBottom = img.offsetTop + img.offsetHeight + imgMarginB;
-      const plotTop = plot.offsetTop;
-      const besideCount = floatBottom > plotTop + 2 ? Math.ceil((floatBottom - plotTop) / lineH) : 0;
-      const targetLines = besideCount + 1;
-      const flowMax = Math.max(img.offsetHeight + img.offsetTop + 2, plotTop + targetLines * lineH);
+      const imgTopRel = Math.max(0, imgRect.top - flowRect.top);
+      const plotTopRel = Math.max(0, plotRect.top - flowRect.top);
+      const floatBottom = imgTopRel + imgRect.height + imgMarginB;
+      const linesAboveBelow = floatBottom > plotTopRel + 2 ? Math.max(0, Math.ceil((floatBottom - plotTopRel - 1) / lineH)) : 0;
+      const targetLines = linesAboveBelow + 1;
+      const flowMax = Math.max(Math.ceil(imgTopRel + imgRect.height + 2), Math.floor(plotTopRel + targetLines * lineH));
       flow.style.setProperty("--mr-flow-max", `${flowMax}px`);
-      plot.classList.toggle("is-trunc", plot.offsetTop + (plot.scrollHeight || plot.offsetHeight) > flowMax + 2);
+      plot.classList.toggle("is-trunc", plotTopRel + (plot.scrollHeight || plotRect.height) > flowMax + 2);
     });
   }
   function syncDetailEpLayouts(rootEl) {
@@ -4902,8 +4976,7 @@
       const renderPosterCornerRatingHTML = (val, extraAttr = "", cornerCls = "") => {
         const num = Number(val);
         if (!Number.isFinite(num) || num <= 0) return extraAttr ? `<span class="mr-poster-imdb-corner${cornerCls ? ` ${cornerCls}` : ""} is-empty" ${extraAttr}></span>` : "";
-        const txt = String(cornerCls || "").includes("is-ep-") ? num.toFixed(1) : `★ ${num.toFixed(1)}`;
-        return `<span class="mr-poster-imdb-corner${cornerCls ? ` ${cornerCls}` : ""}" ${extraAttr} aria-label="Rating ${num.toFixed(1)}">${txt}</span>`;
+        return `<span class="mr-poster-imdb-corner${cornerCls ? ` ${cornerCls}` : ""}" ${extraAttr} aria-label="Rating ${num.toFixed(1)}">★ ${num.toFixed(1)}</span>`;
       };
 
       const renderSingleCard = (req) => {
@@ -5108,7 +5181,7 @@
                   </div>
                   ${renderReqTimeFlipSlotHTML(ep.createdAt, ep.expiresAt)}
                 </div>
-                <div class="mr-ep-name mr-req-ep-title" data-mr-ep-title-scroll><span class="mr-ep-name-hit" role="button" tabindex="0" data-mr-open-req="${esc(ep.id)}"><span class="mr-ep-code">${epCode}</span>${esc(ep.title)}</span></div>
+                <div class="mr-ep-name mr-req-ep-title" data-mr-ep-title-scroll><span class="mr-ep-code" role="button" tabindex="0" data-mr-open-req="${esc(ep.id)}">${epCode}</span><span class="mr-ep-name-clip"><span class="mr-ep-name-hit" role="button" tabindex="0" data-mr-open-req="${esc(ep.id)}">${esc(ep.title)}</span></span></div>
                 ${(ep.runtime || epDate) ? `<div class="mr-req-ep-metaline">
                   <span class="mr-req-ep-chips">
                     ${ep.runtime ? `<span class="mr-ep-chip" role="button" tabindex="0" data-mr-open-req="${esc(ep.id)}">⏱ ${esc(ep.runtime)}</span>` : ""}
@@ -5296,7 +5369,7 @@
                 const prevH = epHydrateCache.get(epK) || {};
                 epHydrateCache.set(epK, { ...prevH, rating: reqEp.rating });
                 const rEl = panel.querySelector(`[data-mr-req-ep-rate="${cssEsc(reqEp.id)}"]`);
-                if (rEl) { rEl.textContent = Number(reqEp.rating).toFixed(1); rEl.classList.remove("is-empty"); }
+                if (rEl) { rEl.textContent = `★ ${Number(reqEp.rating).toFixed(1)}`; rEl.classList.remove("is-empty"); }
               }
             }
           }
@@ -5370,7 +5443,7 @@
                     updatedEpAny = true;
                     const rEl = panel.querySelector(`[data-mr-req-ep-rate="${cssEsc(reqEp.id)}"]`);
                     if (rEl) {
-                      rEl.textContent = mRate.toFixed(1);
+                      rEl.textContent = `★ ${mRate.toFixed(1)}`;
                       rEl.classList.remove("is-empty");
                     }
                   }
@@ -5701,7 +5774,7 @@
     sh.setAttribute("role", "dialog");
     sh.setAttribute("aria-modal", "true");
     sh.setAttribute("data-ui-overlay", "true");
-    sh.innerHTML = `<div class="mr-detail-head-wrap"><div class="mr-overlay-pill is-movie-search-open"><div class="mr-pill-search-wrap">${ICON_SEARCH}<input type="search" class="mr-pill-input" data-mr-det-search placeholder="Search movie, series, anime..." autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" /><button type="button" class="mr-pill-clear" data-mr-det-clear aria-label="Clear">×</button><button type="button" class="mr-pill-go" data-mr-det-go>Go</button></div><button type="button" class="mr-circle-btn is-amber" data-mr-det-reqs aria-label="Request List" title="Request List">${ICON_LIST}<span class="mr-det-req-badge" data-movie-req-count hidden>0</span></button><button type="button" class="mr-circle-btn is-close" data-mr-det-close aria-label="Close details">×</button></div></div><div class="mr-det-search-stage hidden" data-mr-det-search-stage><div class="mr-det-back-row"><button type="button" class="mr-back-show-pill" data-mr-back-show>← Back to Show</button></div><div class="mr-det-search-inner" data-mr-det-search-mount></div></div><div class="mr-detail-scroll" data-mr-det-body></div>`;
+    sh.innerHTML = `<div class="mr-detail-head-wrap"><div class="mr-overlay-pill is-movie-search-open"><div class="mr-pill-search-wrap">${ICON_SEARCH}<input type="search" class="mr-pill-input" data-mr-det-search placeholder="Search movie, series, anime..." autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" /><button type="button" class="mr-pill-clear" data-mr-det-clear aria-label="Clear">×</button><button type="button" class="mr-pill-go" data-mr-det-go>Go</button></div><button type="button" class="mr-circle-btn is-amber" data-mr-det-reqs aria-label="Request List" title="Request List">${ICON_LIST}<span class="mr-det-req-badge" data-movie-req-count hidden>0</span></button><button type="button" class="mr-circle-btn is-close" data-mr-det-close aria-label="Close details">×</button></div></div><div class="mr-det-search-stage hidden" data-mr-det-search-stage><div class="mr-det-back-row"><button type="button" class="mr-back-show-pill" data-mr-back-show>← Back to Show</button></div><div class="mr-det-search-inner" data-mr-det-search-mount></div></div><div class="mr-detail-scroll" data-mr-det-body></div><div class="mr-portal-foot" data-mr-portal-foot="det"></div>`;
     sh.querySelector("[data-mr-det-close]").onclick = closeDetailSheet;
     sh.querySelector("[data-mr-det-reqs]").onclick = () => { closeDetailSheet(); openRequestsView(); };
     const detInp = sh.querySelector("[data-mr-det-search]");
@@ -5722,6 +5795,7 @@
       detBody?.classList.remove("hidden");
       if (searchMount) searchMount.innerHTML = "";
       if (restorePrev) restoreDetailReturnState();
+      sh._syncDock?.();
     };
 
     const openDetailSearch = (prefillQ = "") => {
@@ -5757,6 +5831,7 @@
       if (detInp) detInp.value = q;
       detClr?.classList.toggle("visible", Boolean(q));
       attachSearchEvents(searchMount, detInp, detClr, detGo);
+      sh._syncDock?.();
       pushPortalHistory("movie-detail-search");
       if (q) runSearch(q, true);
     };
@@ -5778,6 +5853,7 @@
     sh._openDetailSearch = openDetailSearch;
     sh._hideSuggestions = hideDetailSearch;
     sh._isSearching = () => Boolean(searchStage && !searchStage.classList.contains("hidden"));
+    sh._syncDock = mountPortalFooterDock(sh.querySelector("[data-mr-portal-foot='det']"), () => (searchStage && !searchStage.classList.contains("hidden")) ? searchMount?.querySelector(".mr-scroll") : detBody, "detail");
     document.body.appendChild(sh);
     window.syncMovieReqBadges?.();
     return sh;
@@ -6260,6 +6336,8 @@
       rb.textContent = em.icon;
     });
     scheduleDetailEpLayoutSync(body);
+    document.getElementById("movie-detail-sheet")?._syncDock?.();
+    window.SharedJumpTop?.schedule?.();
     alignDetailWarningArrows(body);
     requestAnimationFrame(() => alignDetailWarningArrows(body));
     startAgeCountdown(item, body);
@@ -6470,6 +6548,7 @@
     if (trSlot) trSlot.innerHTML = "";
     sh?.classList.add("hidden");
     window.SceneActivity?.refresh?.();
+    window.SharedJumpTop?.schedule?.();
   }
 
   async function openDetailSheet(item, forceFresh = false, navOpts = {}) {
@@ -6612,11 +6691,11 @@
       const epMediaHtml = buildSheetMediaButtonsHTML(item.imdbId, ep.season, ep.number, { title: `${item.title} ${code} · ${ep.name}`, showTitle: item.title });
       return `<div class="mr-ep-card ${item.seasonNum === ep.season && item.episodeNum === ep.number ? "highlight" : ""} ${upcoming ? "upcoming" : ""}" data-mr-ep-card>
         <div class="mr-ep-flow">
-          <div class="mr-ep-thumb">${renderThumbImg(ep.image?.medium, code, getEpisodeBlurState(ep, item))}${rateVal ? `<span class="mr-poster-imdb-corner is-ep-tl" aria-label="Rating ${rateVal}">${rateVal}</span>` : ""}</div>
+          <div class="mr-ep-thumb">${renderThumbImg(ep.image?.medium, code, getEpisodeBlurState(ep, item))}${rateVal ? `<span class="mr-poster-imdb-corner is-ep-tl" aria-label="Rating ${rateVal}">★ ${rateVal}</span>` : ""}</div>
           <div class="mr-ep-rtools">
             <button type="button" class="mr-ep-req ${epBtnCls}" data-mr-ep-req="${esc(epUid)}" data-ep-s="${ep.season}" data-ep-n="${ep.number}" data-ep-name="${esc(ep.name)}" data-ep-air="${esc(ep.airdate || "")}" data-ep-rt="${esc(durText || "")}" data-ep-rate="${esc(rateVal || "")}" data-ep-rsrc="${esc(rateSrc)}" data-ep-img="${esc(ep.image?.medium || "")}" data-ep-plot="${esc(summary.slice(0, 1800))}">${epBtnTxt}</button>
           </div>
-          <div class="mr-ep-name is-ep-single-line" data-mr-ep-title-scroll><span class="mr-ep-name-hit"><span class="mr-ep-code">${code}</span>${esc(ep.name)}</span></div>
+          <div class="mr-ep-name is-ep-single-line" data-mr-ep-title-scroll><span class="mr-ep-code">${code}</span><span class="mr-ep-name-clip"><span class="mr-ep-name-hit">${esc(ep.name)}</span></span></div>
           <div class="mr-ep-metaline">
             <div class="mr-ep-chips">
               ${durText ? `<span class="mr-ep-chip">⏱ ${esc(durText)}</span>` : ""}
@@ -6891,6 +6970,8 @@
     }
 
     scheduleDetailEpLayoutSync(body);
+    document.getElementById("movie-detail-sheet")?._syncDock?.();
+    window.SharedJumpTop?.schedule?.();
     alignDetailWarningArrows(body);
     requestAnimationFrame(() => alignDetailWarningArrows(body));
     startAgeCountdown(item, body);

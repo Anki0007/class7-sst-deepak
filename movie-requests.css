@@ -66,6 +66,9 @@ html.day-theme-active {
 #subject-overview-popup.is-movie-search-open [data-history-open] {
   display: none !important;
 }
+#subject-overview-popup.is-movie-search-open > .theme-switch {
+  display: none !important;
+}
 .subject-popup-pill.is-movie-search-open {
   padding-left: 8px !important;
   gap: 6px;
@@ -306,7 +309,7 @@ html.day-theme-active .mr-circle-btn.is-violet {
   width: 100%;
   max-width: 400px;
   margin: 0 auto;
-  padding: 0 16px calc(18px + env(safe-area-inset-bottom));
+  padding: 0 16px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -355,7 +358,7 @@ html.day-theme-active .mr-circle-btn.is-violet {
   overflow-x: hidden;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  padding-bottom: calc(28px + env(safe-area-inset-bottom));
+  padding-bottom: 10px;
 }
 
 /* ---------- Parsed Chips, Spell Suggestions, Controls ---------- */
@@ -1686,7 +1689,7 @@ html.day-theme-active #movie-detail-sheet {
   width: 100%;
   max-width: 424px;
   margin: 0 auto;
-  padding: 0 0 calc(38px + env(safe-area-inset-bottom));
+  padding: 0 0 12px;
   box-sizing: border-box;
 }
 
@@ -3133,7 +3136,7 @@ html.day-theme-active .mr-age-gate-box.is-close .mr-age-cd-sub {
   min-width: 0;
 }
 .mr-ep-card:not(.expanded) .mr-ep-flow {
-  max-height: var(--mr-flow-max, none);
+  max-height: var(--mr-flow-max, 64px);
   overflow: hidden;
 }
 .mr-ep-card.expanded .mr-ep-flow {
@@ -4149,20 +4152,20 @@ html.day-theme-active .mr-req-hero-row .mr-req-poster {
 }
 
 .mr-poster-imdb-corner.is-ep-tl {
-  top: 2px;
+  top: 3px;
   left: 3px;
   right: auto;
-  padding: 0 3px;
-  border-radius: 3px;
-  background: rgba(8, 12, 20, 0.5);
-  color: #ffffff;
+  padding: 1.5px 5px;
+  border-radius: 6px;
+  background: rgba(5, 8, 15, 0.90);
+  color: #fde68a;
   border: none;
   box-shadow: none;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95);
-  font-size: 9px;
-  font-weight: 800;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
+  text-shadow: none;
+  font-size: 8.5px;
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: 0;
 }
 
 .mr-poster-imdb-corner.is-empty {
@@ -4351,7 +4354,7 @@ html.day-theme-active .mr-req-tagline {
 
 /* Keep plot non-BFC (overflow: visible) so text wraps around poster & right tools even when collapsed! */
 .mr-req-hero-row.is-float-flow {
-  max-height: var(--mr-flow-max, none);
+  max-height: var(--mr-flow-max, 136px);
   overflow: hidden;
 }
 
@@ -4435,7 +4438,7 @@ html.day-theme-active .mr-req-hero-row .mr-hero-votes {
 }
 
 .mr-req-ep-card:not(.is-ep-expanded) .mr-req-ep-flow {
-  max-height: var(--mr-flow-max, none);
+  max-height: var(--mr-flow-max, 64px);
   overflow: hidden;
 }
 
@@ -4464,7 +4467,13 @@ html.day-theme-active .mr-req-hero-row .mr-hero-votes {
 
 .mr-req-ep-flow .mr-req-ep-rtools {
   float: right;
-  margin: 0 0 2px 6px;
+  margin: 0 0 0 6px;
+  gap: 1px;
+}
+
+.mr-req-ep-rtools .mr-ep-flip-slot {
+  height: 13px;
+  line-height: 13px;
 }
 
 .mr-req-ep-thumb span {
@@ -4492,10 +4501,22 @@ html.day-theme-active .mr-req-hero-row .mr-hero-votes {
 
 .mr-req-ep-title,
 .mr-ep-name.is-ep-single-line {
-  display: block;
+  display: flex;
+  align-items: baseline;
   font-size: 12px;
   font-weight: 800;
   line-height: 15px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.mr-ep-code {
+  flex: 0 0 auto;
+}
+
+.mr-ep-name-clip {
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
@@ -4720,4 +4741,134 @@ html.day-theme-active .mr-req-hero-rtools .mr-ep-flip-slot {
 
 .mr-req-ep-card.is-ep-expanded .mr-req-ep-plot.is-empty {
   display: none;
+}
+
+/* ---------- Non-Blocking Portal Footer Dock (Reuses Page Day/Night Switch + Scroll-to-Top) ---------- */
+.mr-portal-foot {
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: 424px;
+  margin: 0 auto;
+  padding: 5px 14px max(6px, env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-top: 1px solid var(--mr-border);
+  background: #0a0f1c;
+  position: relative;
+  z-index: 12;
+}
+#movie-portal-overlay .mr-portal-foot,
+#subject-overview-popup .mr-portal-foot.is-inline {
+  max-width: 400px;
+}
+#subject-overview-popup .mr-portal-foot.is-inline {
+  padding-left: 2px;
+  padding-right: 2px;
+  background: transparent;
+}
+html.day-theme-active .mr-portal-foot {
+  background: #ffffff;
+  border-top-color: #cbd5e1;
+}
+html.day-theme-active #subject-overview-popup .mr-portal-foot.is-inline {
+  background: transparent;
+}
+#movie-detail-sheet.has-show-theme .mr-portal-foot {
+  background: var(--mr-bot-l, #0a0f1c);
+  border-top-color: var(--mr-bot-bd, var(--mr-border));
+}
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-portal-foot {
+  background: var(--mr-bot-l, #ffffff);
+  border-top-color: var(--mr-bot-bd, #cbd5e1);
+}
+.mr-foot-theme-slot {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+.mr-foot-theme-slot .theme-switch {
+  --toggle-size: 7.5px;
+  position: relative;
+  width: 46px;
+  height: 24px;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.mr-dock-top-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px 0 6px;
+  border-radius: 9999px;
+  border: 1px solid var(--mr-border-hi);
+  background: var(--mr-surface-2);
+  color: var(--mr-text);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  opacity: 0.42;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+.mr-dock-top-btn.is-active {
+  opacity: 1;
+  pointer-events: auto;
+}
+.mr-dock-top-btn:active {
+  transform: scale(0.95);
+}
+html.day-theme-active .mr-dock-top-btn {
+  background: #f1f5f9;
+  color: #0f172a;
+  border-color: #94a3b8;
+}
+#movie-detail-sheet.has-show-theme .mr-dock-top-btn {
+  border-color: var(--mr-bot-bd, var(--mr-border-hi));
+  color: var(--mr-acc-text, var(--mr-text));
+}
+.mr-dock-ring-wrap {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.mr-dock-ring {
+  position: absolute;
+  inset: 0;
+  width: 18px;
+  height: 18px;
+  transform: rotate(-90deg);
+}
+.mr-dock-ring circle {
+  fill: none;
+  stroke-width: 2.2;
+}
+.mr-dock-ring-track {
+  stroke: rgba(148, 163, 184, 0.28);
+}
+.mr-dock-ring-prog {
+  stroke: currentColor;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.08s linear;
+}
+.mr-dock-arrow {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
