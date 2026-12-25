@@ -296,28 +296,27 @@
     const { dayStartMs } = getIstDayBounds(refNow);
     return (Array.isArray(arr) ? arr : []).map(Number).filter(t => Number.isFinite(t) && t >= dayStartMs && t <= refNow + 60000).sort((a, b) => a - b);
   }
-  const ICON_DEVICE_CREDIT = `<svg class="mr-qchip-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>`;
-  const ICON_ACCOUNT_CREDIT = `<svg class="mr-qchip-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>`;
-  let creditDeltaSeq = 0;
-  let creditDeltaFlash = { dev: 0, user: 0, seq: 0, until: 0 };
-  let creditDeltaClearTid = 0;
+  const ICON_DEVICE_CREDIT = `<svg class="mr-qchip-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>`;
+  const ICON_ACCOUNT_CREDIT = `<svg class="mr-qchip-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>`;
+  let creditRollSeq = 0;
+  let creditRollState = { devDir: 0, userDir: 0, seq: 0, until: 0 };
+  let creditRollClearTid = 0;
   let pendingOptimisticDelta = null;
 
-  function scheduleCreditFlashClear() {
-    if (creditDeltaClearTid) clearTimeout(creditDeltaClearTid);
-    creditDeltaClearTid = window.setTimeout(() => {
-      creditDeltaClearTid = 0;
-      if (Date.now() >= creditDeltaFlash.until) {
-        creditDeltaFlash = { dev: 0, user: 0, seq: creditDeltaFlash.seq, until: 0 };
-        document.querySelectorAll(".mr-quota-delta").forEach(el => el.remove());
+  function scheduleCreditRollClear() {
+    if (creditRollClearTid) clearTimeout(creditRollClearTid);
+    creditRollClearTid = window.setTimeout(() => {
+      creditRollClearTid = 0;
+      if (Date.now() >= creditRollState.until) {
+        creditRollState = { devDir: 0, userDir: 0, seq: creditRollState.seq, until: 0 };
       }
-    }, 2400);
+    }, 900);
   }
   function clearOptimisticCreditPreview() {
     pendingOptimisticDelta = null;
-    creditDeltaFlash = { dev: 0, user: 0, seq: creditDeltaFlash.seq, until: 0 };
-    if (creditDeltaClearTid) { clearTimeout(creditDeltaClearTid); creditDeltaClearTid = 0; }
-    document.querySelectorAll(".mr-credit-float-pop, .mr-quota-delta").forEach(el => el.remove());
+    creditRollState = { devDir: 0, userDir: 0, seq: creditRollState.seq, until: 0 };
+    if (creditRollClearTid) { clearTimeout(creditRollClearTid); creditRollClearTid = 0; }
+    document.querySelectorAll(".mr-credit-float-pop").forEach(el => el.remove());
   }
   function spawnCreditFloatPopup(delta, anchorEl = null) {
     if (isAdminNow() || !delta) return;
@@ -325,19 +324,25 @@
     const pop = document.createElement("div");
     pop.className = `mr-credit-float-pop ${delta > 0 ? "is-plus" : "is-minus"}`;
     const absN = Math.abs(delta);
-    pop.textContent = `${delta > 0 ? `+${delta}` : delta} ${absN === 1 ? "Credit" : "Credits"}`;
+    const icoSvg = delta > 0
+      ? `<svg class="mr-credit-float-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>`
+      : `<svg class="mr-credit-float-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>`;
+    const txtSpan = document.createElement("span");
+    txtSpan.textContent = `${delta > 0 ? `+${delta}` : delta} ${absN === 1 ? "Credit" : "Credits"}`;
+    pop.innerHTML = icoSvg;
+    pop.appendChild(txtSpan);
     const vw = window.innerWidth || 360;
     const vh = window.innerHeight || 640;
     let cx = vw / 2, cy = Math.min(120, vh * 0.25);
     const rect = anchorEl?.getBoundingClientRect?.();
     if (rect && (rect.width > 0 || rect.height > 0)) {
       cx = Math.max(54, Math.min(vw - 54, rect.left + rect.width / 2));
-      cy = Math.max(46, Math.min(vh - 30, rect.top - 10));
+      cy = Math.max(46, Math.min(vh - 30, rect.top - 12));
     }
     pop.style.left = `${Math.round(cx)}px`;
     pop.style.top = `${Math.round(cy)}px`;
     document.body.appendChild(pop);
-    window.setTimeout(() => { if (pop.isConnected) pop.remove(); }, 1200);
+    window.setTimeout(() => { if (pop.isConnected) pop.remove(); }, 1220);
   }
   function estimatePendingSameDayRefund(reqList, ownerKey = "") {
     if (isAdminNow() || !Array.isArray(reqList) || !reqList.length) return 0;
@@ -346,7 +351,8 @@
     const curDayIdx = getIstDayBounds(getAlignedClientNow()).dayIndex;
     let elig = 0;
     for (const r of reqList) {
-      if (!r || (r.status || "pending") !== "pending") continue;
+      if (!r || (r.status || "pending") !== "pending" || r.everApproved || r.reviewedBy || r.reviewedAt || r.sheetAutoApproved) continue;
+      if (window.MovieSheetSync?.hasShow?.(r)) continue;
       const cAt = Number(r.createdAt || 0);
       if (cAt > 0 && getIstDayBounds(cAt).dayIndex === curDayIdx) elig++;
     }
@@ -355,10 +361,7 @@
   function applyOptimisticCreditPop(delta, anchorEl = null, ownerKey = "") {
     if (isAdminNow() || !delta) return;
     spawnCreditFloatPopup(delta, anchorEl);
-    pendingOptimisticDelta = { delta, ownerKey, until: Date.now() + 5000 };
-    creditDeltaSeq += 1;
-    creditDeltaFlash = { dev: delta, user: delta, seq: creditDeltaSeq, until: Date.now() + 2300 };
-    scheduleCreditFlashClear();
+    pendingOptimisticDelta = { delta, ownerKey, until: Date.now() + 15000 };
     refreshVisibleQuotaUI();
   }
   function triggerCreditDeltaIfChanged(prevSnap, nextSnap) {
@@ -372,10 +375,14 @@
       if (opt) clearOptimisticCreditPreview();
       return;
     }
-    if (opt && (dDelta === opt.delta || uDelta === opt.delta)) return;
-    creditDeltaSeq += 1;
-    creditDeltaFlash = { dev: dDelta, user: uDelta, seq: creditDeltaSeq, until: Date.now() + 2300 };
-    scheduleCreditFlashClear();
+    creditRollSeq += 1;
+    creditRollState = {
+      devDir: dDelta > 0 ? 1 : (dDelta < 0 ? -1 : 0),
+      userDir: uDelta > 0 ? 1 : (uDelta < 0 ? -1 : 0),
+      seq: creditRollSeq,
+      until: Date.now() + 850
+    };
+    scheduleCreditRollClear();
   }
 
   function syncQuotaFromServer(serverQuota, ownerKey = "", serverCooldowns = null) {
@@ -586,16 +593,12 @@
   function buildQuotaSummaryHTML(qSnap, compact = false) {
     if (!qSnap || qSnap.unlimited || !qSnap.known) return "";
     const cls = `mr-quota-banner${compact ? " is-compact" : ""}${qSnap.blockedBy ? " is-full" : ""}`;
-    const flash = (creditDeltaFlash && Date.now() < creditDeltaFlash.until && (creditDeltaFlash.dev || creditDeltaFlash.user))
-      ? creditDeltaFlash
-      : null;
-    const renderDelta = (val) => {
-      if (!flash || !val) return "";
-      const txt = val > 0 ? `+${val}` : String(val);
-      return `<span class="mr-quota-delta ${val > 0 ? "is-plus" : "is-minus"}" data-delta-seq="${flash.seq}">${txt}</span>`;
-    };
-    const devChip = `<span class="mr-qchip" title="Device daily credits">${ICON_DEVICE_CREDIT}<span class="mr-qchip-lbl">Device</span><b>${qSnap.deviceRemaining}/${qSnap.deviceLimit}</b>${renderDelta(flash?.dev)}</span>`;
-    const accChip = `<span class="mr-qchip" title="Account daily credits">${ICON_ACCOUNT_CREDIT}<span class="mr-qchip-lbl">Account</span><b>${qSnap.userRemaining}/${qSnap.userLimit}</b>${renderDelta(flash?.user)}</span>`;
+    const dRem = Number(qSnap.deviceRemaining ?? 0);
+    const uRem = Number(qSnap.userRemaining ?? 0);
+    const devStateCls = dRem <= 0 ? " is-zero" : (dRem === 1 ? " is-low" : "");
+    const accStateCls = uRem <= 0 ? " is-zero" : (uRem === 1 ? " is-low" : "");
+    const devChip = `<span class="mr-qchip is-dev${devStateCls}" title="Device daily credits">${ICON_DEVICE_CREDIT}<span class="mr-qchip-lbl">Device</span><b><span class="mr-qnum" data-mr-qnum="dev">${qSnap.deviceRemaining}</span>/${qSnap.deviceLimit}</b></span>`;
+    const accChip = `<span class="mr-qchip is-acc${accStateCls}" title="Account daily credits">${ICON_ACCOUNT_CREDIT}<span class="mr-qchip-lbl">Account</span><b><span class="mr-qnum" data-mr-qnum="acc">${qSnap.userRemaining}</span>/${qSnap.userLimit}</b></span>`;
     if (qSnap.blockedBy === "device" || qSnap.blockedBy === "user") {
       return `<div class="${cls}"><span class="mr-quota-chips">${devChip}${accChip}</span><span>Resets in ${renderWatchHTML(qSnap.retryAfterMs, "data-mr-quota-banner-cd")}</span></div>`;
     }
@@ -651,7 +654,7 @@
 
     let reqUrl = getWorkerBase() + "?action=" + encodeURIComponent(action);
     let bodyObj = payload ? { ...payload } : {};
-    if (!admin && (action === "movie_requests_list" || action === "movie_request_create")) {
+    if (!admin && (action === "movie_requests_list" || action === "movie_request_create" || action === "movie_request_delete")) {
       const devCtx = await getDeviceContext().catch(() => null);
       if (devCtx) {
         if (method === "GET") {
@@ -3600,13 +3603,13 @@
   }
 
   // ---------- Search Panel Rendering ----------
-  function buildSearchPanelMarkup() {
-    const qHtml = !isAdminNow() ? buildQuotaSummaryHTML(getClientQuotaSnapshot(), true) : "";
+  function buildSearchPanelMarkup(includeQuota = false) {
+    const qHtml = (includeQuota && !isAdminNow()) ? buildQuotaSummaryHTML(getClientQuotaSnapshot(), true) : "";
     return `
       <div class="mr-panel-root" data-mr-search-panel>
         <div class="mr-progress" data-mr-progress></div>
         <div class="mr-scroll" data-mr-scroll>
-          <div data-mr-quota-search style="${qHtml ? "" : "display:none;"}">${qHtml}</div>
+          ${includeQuota ? `<div data-mr-quota-search style="${qHtml ? "" : "display:none;"}">${qHtml}</div>` : ""}
           <div class="mr-parsed-bar" data-mr-parsed></div>
           <div class="mr-spell-box" data-mr-spell><span>Did you mean:</span><div class="mr-chip-wrap" data-mr-spell-pills></div></div>
           <div class="mr-controls-row hidden" data-mr-controls>
@@ -4291,32 +4294,58 @@
   function refreshVisibleQuotaUI() {
     const admin = isAdminNow();
     const qSnap = !admin ? getClientQuotaSnapshot() : null;
+    const triggerChipRoll = (chipEl, numEl, delta) => {
+      if (!chipEl || !numEl || !delta) return;
+      chipEl.classList.remove("is-anim-up", "is-anim-down");
+      numEl.classList.remove("is-roll-fwd", "is-roll-back");
+      chipEl.removeAttribute("data-chip-delta");
+      clearTimeout(chipEl._mrDeltaTid);
+      void numEl.offsetWidth;
+      chipEl.setAttribute("data-chip-delta", delta > 0 ? `+${delta}` : String(delta));
+      chipEl.classList.add(delta > 0 ? "is-anim-up" : "is-anim-down");
+      numEl.classList.add(delta > 0 ? "is-roll-fwd" : "is-roll-back");
+      chipEl._mrDeltaTid = window.setTimeout(() => {
+        if (chipEl.isConnected) chipEl.removeAttribute("data-chip-delta");
+      }, 900);
+    };
     const setQuotaSlot = (box, html) => {
       if (!box) return;
-      if (html) {
+      const shell = box.closest(".mr-search-credit-shell");
+      const subjPop = box.closest("#subject-overview-popup");
+      if (html && qSnap) {
         box.style.display = "";
         box.classList.remove("hidden");
-        if (box.innerHTML !== html) box.innerHTML = html;
+        if (shell) shell.classList.add("has-credits");
+        if (subjPop) subjPop.classList.add("has-credits");
+        const prevShown = box._mrLastShown || null;
+        const dRem = Number(qSnap.deviceRemaining ?? 0);
+        const uRem = Number(qSnap.userRemaining ?? 0);
+        const changed = box._mrBaseHtml !== html;
+        if (changed) {
+          box.innerHTML = html;
+          box._mrBaseHtml = html;
+          if (prevShown) {
+            const dDelta = dRem - prevShown.dRem;
+            const uDelta = uRem - prevShown.uRem;
+            if (dDelta) triggerChipRoll(box.querySelector(".mr-qchip.is-dev"), box.querySelector("[data-mr-qnum='dev']"), dDelta);
+            if (uDelta) triggerChipRoll(box.querySelector(".mr-qchip.is-acc"), box.querySelector("[data-mr-qnum='acc']"), uDelta);
+          }
+        }
+        box._mrLastShown = { dRem, uRem };
       } else {
         box.style.display = "none";
         box.classList.add("hidden");
+        box._mrLastShown = null;
+        box._mrBaseHtml = "";
+        if (shell) shell.classList.remove("has-credits");
+        if (subjPop) subjPop.classList.remove("has-credits");
         if (box.innerHTML) box.innerHTML = "";
       }
     };
     const compactHtml = !admin ? buildQuotaSummaryHTML(qSnap, true) : "";
     document.querySelectorAll("[data-mr-quota-search]").forEach(sBox => setQuotaSlot(sBox, compactHtml));
-    const detQBox = document.querySelector("#movie-detail-sheet [data-mr-quota-detail]");
-    if (detQBox) {
-      const detStageOpen = !document.querySelector("#movie-detail-sheet [data-mr-det-search-stage]")?.classList.contains("hidden");
-      detQBox.classList.toggle("hidden", admin || !compactHtml || detStageOpen);
-      if (!admin && compactHtml && detQBox.innerHTML !== compactHtml) detQBox.innerHTML = compactHtml;
-      else if (admin || !compactHtml) detQBox.innerHTML = "";
-    }
-    const rBox = document.querySelector("[data-mr-quota-req]");
-    if (rBox) {
-      const fullHtml = !admin ? buildQuotaSummaryHTML(qSnap, false) : "";
-      if (rBox.innerHTML !== fullHtml) rBox.innerHTML = fullHtml;
-    }
+    document.querySelectorAll("#movie-detail-sheet [data-mr-quota-detail]").forEach(detQBox => setQuotaSlot(detQBox, compactHtml));
+    document.querySelectorAll("[data-mr-quota-req]").forEach(rBox => setQuotaSlot(rBox, compactHtml));
     syncBannerQuotaTimer();
     if (state.activeDetailItem) {
       const detBody = document.querySelector("#movie-detail-sheet [data-mr-det-body]");
@@ -4615,16 +4644,19 @@
   async function deleteMovieRequest(reqObj, skipConfirm = false, anchorEl = null) {
     if (!reqObj) return;
     const admin = isAdminNow();
+    const isApprovedReq = !admin && Boolean(reqObj.status === "approved" || reqObj.everApproved || reqObj.sheetAutoApproved || window.MovieSheetSync?.hasShow?.(reqObj));
     if (!skipConfirm) {
       const msg = admin
         ? `"${reqObj.title}" (${reqObj.requester || "User"}) ko admin aur user dono ke account se delete karein?`
-        : `"${reqObj.title}" request remove karein?`;
+        : (isApprovedReq
+          ? `"${reqObj.title}" approve ho chuka hai — remove karne par iska credit wapas nahi milega. Remove karein?`
+          : `"${reqObj.title}" request remove karein?`);
       if (!confirm(msg)) return;
     }
-    const expRefund = !admin ? estimatePendingSameDayRefund([reqObj], reqObj.requesterKey) : 0;
+    const expRefund = (!admin && !isApprovedReq) ? estimatePendingSameDayRefund([reqObj], reqObj.requesterKey) : 0;
     if (expRefund > 0) applyOptimisticCreditPop(expRefund, anchorEl, reqObj.requesterKey);
     if (reqObj._pendingSync || String(reqObj.id || "").startsWith("loc_") || !String(reqObj.id || "").startsWith("mr_")) {
-      if (!admin && reqObj.status === "pending") refundOfflineQuotaHit(reqObj.requesterKey);
+      if (!admin && !isApprovedReq && reqObj.status === "pending") refundOfflineQuotaHit(reqObj.requesterKey);
       savedRequests = savedRequests.filter(r => r.id !== reqObj.id && !(r.uid === reqObj.uid && r.requesterKey === reqObj.requesterKey));
       persistLocalRequests();
       refreshSearchToggleButtons();
@@ -4635,9 +4667,18 @@
     }
     const res = await callMovieWorker("movie_request_delete", "POST", { id: reqObj.id });
     if (!res.ok) {
-      if (expRefund > 0) { clearOptimisticCreditPreview(); refreshVisibleQuotaUI(); }
+      if (expRefund > 0) {
+        clearOptimisticCreditPreview();
+        document.querySelectorAll(".mr-credit-float-pop").forEach(el => el.remove());
+        refreshVisibleQuotaUI();
+      }
       showToast(res.error || "Delete fail ho gaya.");
       return;
+    }
+    const actualRefund = Number(res.data?.refundedCredits || 0);
+    if (!admin && actualRefund <= 0 && expRefund > 0) {
+      clearOptimisticCreditPreview();
+      document.querySelectorAll(".mr-credit-float-pop").forEach(el => el.remove());
     }
     if (!admin && res.data?.quota) syncQuotaFromServer(res.data.quota, reqObj.requesterKey);
     if (!admin && reqObj.status === "disapproved" && reqObj.uid) {
@@ -4651,7 +4692,10 @@
     refreshSearchToggleButtons();
     refreshVisibleQuotaUI();
     if (state.mode === "requests") renderRequestsContent();
-    const refMsg = (!admin && Number(res.data?.refundedCredits || 0) > 0) ? " (+1 credit returned)" : "";
+    const wasApprovedOnServer = !admin && (isApprovedReq || Number(res.data?.approvedNoRefundCount || 0) > 0);
+    const refMsg = (!admin && actualRefund > 0)
+      ? " (+1 credit returned)"
+      : (wasApprovedOnServer ? " (Approved request — credit wapas nahi milega)" : "");
     showToast(admin ? "Admin & User dono se delete ho gaya!" : `"${reqObj.title}" removed.${refMsg}`);
   }
 
@@ -4661,7 +4705,7 @@
     const admin = isAdminNow();
     const msg = admin
       ? `"${label}" (${idList.length} ${idList.length === 1 ? "episode" : "episodes"}) admin aur user dono ke account se delete karein?`
-      : `"${label}" ke ${idList.length} ${idList.length === 1 ? "episode" : "episodes"} request list se remove karein?`;
+      : `"${label}" ke ${idList.length} ${idList.length === 1 ? "episode" : "episodes"} request list se remove karein? (Approved episodes ke credits wapas nahi milenge)`;
     if (!confirm(msg)) return;
     const targets = savedRequests.filter(r => idList.includes(r.id));
     const ownerSample = targets.find(t => t.requesterKey)?.requesterKey || "";
@@ -4673,15 +4717,23 @@
     if (cloudIds.length) {
       const res = await callMovieWorker("movie_request_delete", "POST", { ids: cloudIds });
       if (!res.ok) {
-        if (expRefund > 0) { clearOptimisticCreditPreview(); refreshVisibleQuotaUI(); }
+        if (expRefund > 0) {
+          clearOptimisticCreditPreview();
+          document.querySelectorAll(".mr-credit-float-pop").forEach(el => el.remove());
+          refreshVisibleQuotaUI();
+        }
         showToast(res.error || "Season delete fail ho gaya.");
         return;
       }
       serverQuotaAfter = res.data?.quota || null;
       refundedCnt = Number(res.data?.refundedCredits || 0);
+      if (!admin && refundedCnt <= 0 && expRefund > 0) {
+        clearOptimisticCreditPreview();
+        document.querySelectorAll(".mr-credit-float-pop").forEach(el => el.remove());
+      }
     }
     if (!admin) {
-      targets.filter(r => r._pendingSync && r.status === "pending").forEach(r => refundOfflineQuotaHit(r.requesterKey || ownerSample));
+      targets.filter(r => r._pendingSync && (r.status || "pending") === "pending" && !r.everApproved && !r.sheetAutoApproved && !window.MovieSheetSync?.hasShow?.(r)).forEach(r => refundOfflineQuotaHit(r.requesterKey || ownerSample));
       if (serverQuotaAfter) syncQuotaFromServer(serverQuotaAfter, ownerSample);
       for (const r of targets) {
         if (r.status === "disapproved" && r.uid) {
@@ -4710,16 +4762,66 @@
     await callMovieWorker("movie_notif_clear", "POST", { mode, ...(id ? { id } : {}) });
   }
 
-  async function deleteAllMovieRequestsAdmin() {
-    if (!isAdminNow() || !savedRequests.length) return;
-    if (!confirm("Saari requests admin aur sabhi users ke account se delete karein?")) return;
-    const res = await callMovieWorker("movie_request_delete", "POST", { all: true });
-    if (!res.ok) { showToast(res.error || "Delete fail ho gaya."); return; }
-    savedRequests = [];
+  async function deleteAllRequestsPrompt(anchorEl = null) {
+    const admin = isAdminNow();
+    const myKey = currentStudentName().normalize("NFKC").replace(/\s+/g, "").toLowerCase();
+    const targets = admin ? savedRequests : savedRequests.filter(r => !r.requesterKey || r.requesterKey === myKey);
+    if (!targets.length) return;
+    if (admin) {
+      if (!confirm(`Kya aap sabhi ${targets.length} requests admin aur sabhi users ke account se delete all karna chahte hain?`)) return;
+      const res = await callMovieWorker("movie_request_delete", "POST", { all: true });
+      if (!res.ok) { showToast(res.error || "Delete fail ho gaya."); return; }
+      savedRequests = [];
+      persistLocalRequests();
+      refreshSearchToggleButtons();
+      renderRequestsContent();
+      showToast("Saari requests delete ho gayi.");
+      return;
+    }
+    const hasAppr = targets.some(r => r.status === "approved" || r.everApproved || r.sheetAutoApproved || window.MovieSheetSync?.hasShow?.(r));
+    const askMsg = hasAppr
+      ? `Kya aap apni sabhi ${targets.length} requests delete all karna chahte hain? (Sirf pending requests ke credits wapas milenge — approved requests ke credits wapas nahi milenge.)`
+      : `Kya aap apni sabhi ${targets.length} requests delete all karna chahte hain?`;
+    if (!confirm(askMsg)) return;
+    const expRefund = estimatePendingSameDayRefund(targets, myKey);
+    if (expRefund > 0) applyOptimisticCreditPop(expRefund, anchorEl, myKey);
+    const hasCloud = targets.some(r => !r._pendingSync && String(r.id || "").startsWith("mr_"));
+    let refundedCnt = 0;
+    if (hasCloud) {
+      const res = await callMovieWorker("movie_request_delete", "POST", { all: true, scope: "mine" });
+      if (!res.ok) {
+        if (expRefund > 0) {
+          clearOptimisticCreditPreview();
+          document.querySelectorAll(".mr-credit-float-pop").forEach(el => el.remove());
+          refreshVisibleQuotaUI();
+        }
+        showToast(res.error || "Delete fail ho gaya.");
+        return;
+      }
+      refundedCnt = Number(res.data?.refundedCredits || 0);
+      if (refundedCnt <= 0 && expRefund > 0) {
+        clearOptimisticCreditPreview();
+        document.querySelectorAll(".mr-credit-float-pop").forEach(el => el.remove());
+      }
+      if (res.data?.quota) syncQuotaFromServer(res.data.quota, myKey);
+    }
+    targets.filter(r => r._pendingSync && (r.status || "pending") === "pending" && !r.everApproved && !r.sheetAutoApproved && !window.MovieSheetSync?.hasShow?.(r)).forEach(r => refundOfflineQuotaHit(r.requesterKey || myKey));
+    for (const r of targets) {
+      if (r.status === "disapproved" && r.uid) {
+        const dAt = Number(r.reviewedAt || r.updatedAt || r.createdAt || 0);
+        if (dAt > 0 && dAt + QUOTA_WINDOW_MS > getAlignedClientNow()) {
+          setLocalDisapproveCooldown(r.uid, dAt + QUOTA_WINDOW_MS, r.requesterKey);
+        }
+      }
+    }
+    const delIds = new Set(targets.map(r => r.id));
+    savedRequests = savedRequests.filter(r => !delIds.has(r.id));
     persistLocalRequests();
     refreshSearchToggleButtons();
-    renderRequestsContent();
-    showToast("Saari requests delete ho gayi.");
+    refreshVisibleQuotaUI();
+    if (state.mode === "requests") renderRequestsContent();
+    const refNote = refundedCnt > 0 ? ` (+${refundedCnt} credit${refundedCnt > 1 ? "s" : ""} returned)` : "";
+    showToast(`Saari ${targets.length} requests delete ho gayi!${refNote}`);
   }
 
   // ---------- Search Binding (Shared by Subject Pill Bar & Home Overlay) ----------
@@ -4920,7 +5022,7 @@
     ov.innerHTML = `<div class="mr-ambient-glow" aria-hidden="true"></div><div class="mr-overlay-head" data-mr-ov-head></div><div class="mr-inline-mount" data-mr-ov-body></div><div class="mr-portal-foot" data-mr-portal-foot="ov"></div>`;
     ov.addEventListener("click", (e) => { if (e.target === ov) closePortalOverlay(); });
     document.body.appendChild(ov);
-    ov._syncDock = mountPortalFooterDock(ov.querySelector("[data-mr-portal-foot='ov']"), () => ov.querySelector(".mr-scroll"), "overlay");
+    ov._syncDock = mountPortalFooterDock(ov.querySelector("[data-mr-portal-foot='ov']"), () => (ov._isReqSearching?.() ? ov.querySelector("[data-mr-req-search-mount] .mr-scroll") : ov.querySelector("[data-mr-req-panel] .mr-scroll")) || ov.querySelector(".mr-scroll"), "overlay");
     return ov;
   }
   function clearSearchState(clearDom = false) {
@@ -4946,7 +5048,11 @@
     clearTimeout(state.debounceTimer);
     clearSearchState(true);
     ov.classList.add("hidden");
-    if (state.mode === "home-search" || state.mode === "requests") {
+    ov._hideReqSearch?.(false);
+    ov._isReqSearching = null;
+    ov._hideReqSearch = null;
+    ov._openReqSearch = null;
+    if (state.mode === "home-search" || state.mode === "requests" || state.mode === "requests-search") {
       state.mode = null;
       state.searchMount = null;
       state.activeInput = null;
@@ -4981,6 +5087,14 @@
       pill.insertBefore(wrap, actionsBox);
     }
 
+    let subjQuotaBar = pill?.parentElement?.querySelector("[data-mr-quota-search]");
+    if (!subjQuotaBar && pill?.parentElement) {
+      subjQuotaBar = document.createElement("div");
+      subjQuotaBar.className = "mr-det-quota-bar is-subj hidden";
+      subjQuotaBar.setAttribute("data-mr-quota-search", "");
+      pill.parentElement.appendChild(subjQuotaBar);
+    }
+
     let mount = popup.querySelector("#movie-inline-panel");
     if (!mount) {
       mount = document.createElement("div");
@@ -4989,7 +5103,7 @@
       popup.appendChild(mount);
     }
     mount.classList.remove("hidden");
-    mount.innerHTML = `${buildSearchPanelMarkup()}<div class="mr-portal-foot is-inline" data-mr-portal-foot="subj"></div>`;
+    mount.innerHTML = `${buildSearchPanelMarkup(false)}<div class="mr-portal-foot is-inline" data-mr-portal-foot="subj"></div>`;
     mountPortalFooterDock(mount.querySelector("[data-mr-portal-foot='subj']"), () => mount.querySelector(".mr-scroll"), "subject");
     state.mode = "subject-search";
 
@@ -4999,6 +5113,7 @@
     if (inp) inp.value = "";
     clr?.classList.remove("visible");
     attachSearchEvents(mount, inp, clr, go);
+    refreshVisibleQuotaUI();
     pushPortalHistory("movie-search-subject");
     syncBannerQuotaTimer();
     ensureQuotaSynced();
@@ -5019,9 +5134,10 @@
     if (state.enrichController) state.enrichController.abort();
     clearTimeout(state.debounceTimer);
     clearSearchState(true);
-    popup.classList.remove("is-movie-search-open");
+    popup.classList.remove("is-movie-search-open", "has-credits");
     pill?.classList.remove("is-movie-search-open");
     pill?.querySelector(".mr-pill-search-wrap")?.remove();
+    pill?.parentElement?.querySelector("[data-mr-quota-search]")?.remove();
     const mp = popup.querySelector("#movie-inline-panel");
     if (mp) { mp.classList.add("hidden"); mp.innerHTML = ""; }
     if (state.mode === "subject-search") { state.mode = null; state.searchMount = null; state.activeInput = null; state.activeClearBtn = null; }
@@ -5036,8 +5152,8 @@
     const head = ov.querySelector("[data-mr-ov-head]");
     const body = ov.querySelector("[data-mr-ov-body]");
     clearSearchState(false);
-    head.innerHTML = `<div class="mr-overlay-pill is-movie-search-open"><div class="mr-pill-search-wrap">${ICON_SEARCH}<input type="search" class="mr-pill-input" placeholder="Search movie, series, anime..." autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" /><button type="button" class="mr-pill-clear" aria-label="Clear">×</button><button type="button" class="mr-pill-go">Go</button></div><button type="button" class="mr-circle-btn is-close" data-mr-close-ov aria-label="Close search">×</button></div>`;
-    body.innerHTML = buildSearchPanelMarkup();
+    head.innerHTML = `<div class="mr-search-credit-shell"><div class="mr-overlay-pill is-movie-search-open"><div class="mr-pill-search-wrap">${ICON_SEARCH}<input type="search" class="mr-pill-input" placeholder="Search movie, series, anime..." autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" /><button type="button" class="mr-pill-clear" aria-label="Clear">×</button><button type="button" class="mr-pill-go">Go</button></div><button type="button" class="mr-circle-btn is-close" data-mr-close-ov aria-label="Close search">×</button></div><div class="mr-det-quota-bar hidden" data-mr-quota-search></div></div>`;
+    body.innerHTML = buildSearchPanelMarkup(false);
     ov.classList.remove("hidden");
     state.mode = "home-search";
     head.querySelector("[data-mr-close-ov]").onclick = closePortalOverlay;
@@ -5046,6 +5162,7 @@
     if (inp) inp.value = "";
     clr?.classList.remove("visible");
     attachSearchEvents(body, inp, clr, head.querySelector(".mr-pill-go"));
+    refreshVisibleQuotaUI();
     pushPortalHistory("movie-search-home");
     syncBannerQuotaTimer();
     ensureQuotaSynced();
@@ -5060,26 +5177,93 @@
     const ov = ensurePortalOverlay();
     const head = ov.querySelector("[data-mr-ov-head]");
     const body = ov.querySelector("[data-mr-ov-body]");
-    const admin = isAdminNow();
-    head.innerHTML = `<div class="mr-overlay-pill"><div class="mr-pill-title-wrap"><span class="mr-dot" aria-hidden="true"></span><h3 class="mr-pill-heading">${admin ? "ALL REQUESTS" : "MY REQUESTS"}</h3></div><div class="mr-pill-btns"><button type="button" class="mr-circle-btn" data-mr-req-refresh aria-label="Refresh requests" title="Refresh">${ICON_REFRESH}</button><button type="button" class="mr-circle-btn is-violet" data-mr-jump-search aria-label="Search movies" title="Search">${ICON_SEARCH}</button><button type="button" class="mr-circle-btn is-close" data-mr-close-ov aria-label="Close requests">×</button></div></div>`;
-    body.innerHTML = `<div class="mr-panel-root" data-mr-req-panel></div>`;
+    clearSearchState(false);
+    head.innerHTML = `<div class="mr-search-credit-shell"><div class="mr-overlay-pill is-movie-search-open"><div class="mr-pill-search-wrap">${ICON_SEARCH}<input type="search" class="mr-pill-input" data-mr-req-search placeholder="Search movie, series, anime..." autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" /><button type="button" class="mr-pill-clear" data-mr-req-clear aria-label="Clear">×</button><button type="button" class="mr-pill-go" data-mr-req-go>Go</button></div><button type="button" class="mr-circle-btn" data-mr-req-refresh aria-label="Refresh requests" title="Refresh">${ICON_REFRESH}</button><button type="button" class="mr-circle-btn is-close" data-mr-close-ov aria-label="Close requests">×</button></div><div class="mr-det-quota-bar hidden" data-mr-quota-req></div></div>`;
+    body.innerHTML = `<div class="mr-det-search-stage is-req-stage hidden" data-mr-req-search-stage><div class="mr-det-back-row"><button type="button" class="mr-back-show-pill" data-mr-back-reqs>← Back to Requests</button></div><div class="mr-det-search-inner" data-mr-req-search-mount></div></div><div class="mr-panel-root" data-mr-req-panel></div>`;
     ov.classList.remove("hidden");
     state.mode = "requests";
     pushPortalHistory("movie-requests");
 
+    const reqInp = head.querySelector("[data-mr-req-search]");
+    const reqClr = head.querySelector("[data-mr-req-clear]");
+    const reqGo = head.querySelector("[data-mr-req-go]");
+    const reqSearchStage = body.querySelector("[data-mr-req-search-stage]");
+    const reqSearchMount = body.querySelector("[data-mr-req-search-mount]");
+    const reqPanel = body.querySelector("[data-mr-req-panel]");
+    const backReqsBtn = body.querySelector("[data-mr-back-reqs]");
+
+    const hideReqSearch = (restoreMode = true) => {
+      if (state.mode === "requests-search") {
+        if (state.activeController) state.activeController.abort();
+        if (state.enrichController) state.enrichController.abort();
+        clearTimeout(state.debounceTimer);
+      }
+      reqSearchStage?.classList.add("hidden");
+      reqPanel?.classList.remove("hidden");
+      if (reqSearchMount) reqSearchMount.innerHTML = "";
+      if (reqInp) reqInp.value = "";
+      reqClr?.classList.remove("visible");
+      detailReturnSnapshot = null;
+      if (restoreMode && !ov.classList.contains("hidden")) {
+        state.mode = "requests";
+        state.searchMount = null;
+        state.activeInput = null;
+        state.activeClearBtn = null;
+        refreshVisibleQuotaUI();
+        ov._syncDock?.();
+        window.SceneActivity?.refresh?.();
+        window.SharedJumpTop?.schedule?.();
+      }
+    };
+
+    const openReqSearch = (prefillQ = "") => {
+      const q = String(prefillQ || "").trim();
+      reqPanel?.classList.add("hidden");
+      reqSearchStage?.classList.remove("hidden");
+      reqSearchMount.innerHTML = buildSearchPanelMarkup(false);
+      state.mode = "requests-search";
+      state.lastQuery = q;
+      state.currentResults = [];
+      state.resultsLimit = 25;
+      if (reqInp) reqInp.value = q;
+      reqClr?.classList.toggle("visible", Boolean(q));
+      attachSearchEvents(reqSearchMount, reqInp, reqClr, reqGo);
+      refreshVisibleQuotaUI();
+      ov._syncDock?.();
+      pushPortalHistory("movie-requests-search");
+      ensureQuotaSynced();
+      if (q) runSearch(q, true);
+    };
+
+    ov._openReqSearch = openReqSearch;
+    ov._hideReqSearch = hideReqSearch;
+    ov._isReqSearching = () => Boolean(reqSearchStage && !reqSearchStage.classList.contains("hidden"));
+
+    if (backReqsBtn) backReqsBtn.onclick = () => hideReqSearch(true);
+    reqInp.addEventListener("focus", () => {
+      if (reqSearchStage.classList.contains("hidden")) openReqSearch(reqInp.value);
+    });
+    reqInp.addEventListener("input", () => {
+      if (reqSearchStage.classList.contains("hidden") && reqInp.value.trim()) openReqSearch(reqInp.value);
+    });
+    reqGo.addEventListener("click", () => {
+      if (reqSearchStage.classList.contains("hidden")) openReqSearch(reqInp.value);
+    });
+
     head.querySelector("[data-mr-close-ov]").onclick = closePortalOverlay;
-    head.querySelector("[data-mr-req-refresh]").onclick = () => syncRequestsFromCloud();
-    head.querySelector("[data-mr-jump-search]").onclick = () => {
-      if (isSubjectPopupActive()) { closePortalOverlay(); openSubjectSearch(); }
-      else openHomeSearch();
+    head.querySelector("[data-mr-req-refresh]").onclick = () => {
+      if (ov._isReqSearching?.()) hideReqSearch(true);
+      syncRequestsFromCloud();
     };
     renderRequestsContent();
+    refreshVisibleQuotaUI();
+    ensureQuotaSynced();
     ov._syncDock?.();
     window.SceneActivity?.refresh?.();
     window.SharedJumpTop?.schedule?.();
     syncRequestsFromCloud();
     window.MovieSheetSync?.refreshIndex?.().then(() => {
-      if (state.mode === "requests" && document.getElementById("movie-portal-overlay") && !document.getElementById("movie-portal-overlay").classList.contains("hidden")) {
+      if ((state.mode === "requests" || state.mode === "requests-search") && document.getElementById("movie-portal-overlay") && !document.getElementById("movie-portal-overlay").classList.contains("hidden")) {
         renderRequestsContent();
       }
     }).catch(() => {});
@@ -5403,6 +5587,7 @@
           <img class="mr-req-bg-img is-layer-a${bgUrl ? " is-loaded" : ""}" data-mr-req-bg="${esc(hKey)}"${bgUrl ? ` src="${esc(bgUrl)}"` : ""} alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />
           <img class="mr-req-bg-img is-layer-b" data-mr-req-bg-b="${esc(hKey)}"${secondBg ? ` src="${esc(secondBg)}"` : ""} alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />
           <div class="mr-req-bg-scrim" aria-hidden="true"></div>
+          <div class="mr-req-bg-tint" aria-hidden="true"></div>
           <div class="mr-req-hero-row is-float-flow">
             <div class="mr-req-poster" role="button" tabindex="0" data-mr-open-req="${esc(req.id)}" aria-label="Open ${esc(req.title)} details">
               ${renderPosterInner(req.poster, req.title, yearStr || req.type, 240, req.imdbId, req)}
@@ -5568,6 +5753,7 @@
             <img class="mr-req-bg-img is-layer-a${bgUrl ? " is-loaded" : ""}" data-mr-req-bg="${esc(hKey)}"${bgUrl ? ` src="${esc(bgUrl)}"` : ""} alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />
             <img class="mr-req-bg-img is-layer-b" data-mr-req-bg-b="${esc(hKey)}"${secondBg ? ` src="${esc(secondBg)}"` : ""} alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />
             <div class="mr-req-bg-scrim" aria-hidden="true"></div>
+            <div class="mr-req-bg-tint" aria-hidden="true"></div>
             <div class="mr-req-hero-row is-float-flow">
               <div class="mr-req-poster" role="button" tabindex="0" data-mr-open-parent="${esc(grp.firstReq.id)}" aria-label="Open ${esc(grp.showTitle)} series details">
                 ${renderPosterInner(grp.poster, grp.showTitle, yearStr || "Series", 240, grp.imdbId, grp.firstReq)}
@@ -5618,24 +5804,9 @@
         </div>
       </div>` : "";
 
-    const qSnap = !admin ? getClientQuotaSnapshot(myKey) : null;
-    const quotaHtml = qSnap ? buildQuotaSummaryHTML(qSnap, false) : "";
-
-    const showActionBar = Boolean(syncText || baseList.length);
-    const syncBarHtml = showActionBar ? `
-      <div class="mr-sync-bar" style="margin-top:6px;">
-        ${syncText ? `<span class="mr-sync-left"><span class="mr-sync-dot ${dotCls}"></span><span>${esc(syncText)}</span></span>` : ""}
-        <span class="mr-sync-actions">
-          ${baseList.length ? `<button type="button" class="mr-link-btn" data-mr-copy-all>Copy</button>` : ""}
-          ${admin && baseList.length ? `<button type="button" class="mr-link-btn danger" data-mr-del-all>Delete All</button>` : ""}
-        </span>
-      </div>` : "";
-
     panel.innerHTML = `
       ${notifHtml}
-      ${syncBarHtml}
-      <div data-mr-quota-req${showActionBar ? "" : ' style="margin-top:6px;"'}>${quotaHtml}</div>
-      <div class="mr-kpi-grid">
+      <div class="mr-kpi-grid"${notifHtml ? "" : ' style="margin-top:6px;"'}>
         <button type="button" class="mr-kpi-card${state.activeReqFilter === "all" ? " active" : ""}" data-mr-req-filter="all"><b>${counts.total}</b><span>All</span></button>
         <button type="button" class="mr-kpi-card is-pend${state.activeReqFilter === "pending" ? " active" : ""}" data-mr-req-filter="pending"><b>${counts.pending}</b><span>Pending</span></button>
         <button type="button" class="mr-kpi-card is-ok${state.activeReqFilter === "approved" ? " active" : ""}" data-mr-req-filter="approved"><b>${counts.approved}</b><span>Approved</span></button>
@@ -5681,8 +5852,43 @@
         scheduleReqLayoutSync(panel);
       });
     }
+    refreshVisibleQuotaUI();
     syncBannerQuotaTimer();
     scheduleReqLayoutSync(panel);
+
+    // Lightweight per-card spatial poster theme application (cached sync + bounded async queue)
+    {
+      const themeQueue = [];
+      panel.querySelectorAll(".mr-req-card.is-hero-card").forEach(cardEl => {
+        const hk = cardEl.getAttribute("data-mr-hero-key") || "";
+        const sampleId = cardEl.getAttribute("data-mr-req-id") || cardEl.querySelector("[data-mr-open-req],[data-mr-open-parent]")?.dataset?.mrOpenReq || cardEl.querySelector("[data-mr-open-parent]")?.dataset?.mrOpenParent;
+        const refReq = savedRequests.find(x => x.id === sampleId) || baseList.find(x => (x.imdbId || `grp_${normStr(x.parentShow || x.title)}`) === hk);
+        if (!refReq) return;
+        const probeItem = {
+          poster: refReq.parentPoster || refReq.poster,
+          posterPool: [refReq.parentPoster, refReq.poster].filter(Boolean),
+          imdbId: refReq.imdbId
+        };
+        const probes = buildPosterThemeProbes(probeItem);
+        const cachedUrl = probes.find(u => posterPaletteCache.has(u));
+        if (cachedUrl) {
+          setSheetSpatialTheme(cardEl, posterPaletteCache.get(cachedUrl));
+        } else if (probes.length) {
+          themeQueue.push({ cardEl, probeItem });
+        }
+      });
+      if (themeQueue.length) {
+        const runThemeWorker = async () => {
+          while (themeQueue.length && panel.isConnected) {
+            const { cardEl, probeItem } = themeQueue.shift();
+            if (!cardEl.isConnected) continue;
+            const pal = await extractShowSpatialTheme(probeItem, null, 1400).catch(() => null);
+            if (pal && cardEl.isConnected) setSheetSpatialTheme(cardEl, pal);
+          }
+        };
+        Promise.allSettled([runThemeWorker(), runThemeWorker()]).catch(() => {});
+      }
+    }
 
     // Lightweight background hydration for Request Card hero (backdrop image, tagline/quote, votes, genres — zero cast strip)
     if (navigator.onLine) {
@@ -5907,6 +6113,49 @@
       }
     }
 
+    if (!panel._mrHoldBound) {
+      panel._mrHoldBound = true;
+      let holdState = null;
+      const clearHoldState = () => {
+        if (!holdState) return;
+        clearTimeout(holdState.timer);
+        holdState.btn?.classList.remove("is-hold-arming");
+        holdState = null;
+      };
+      panel.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        const delTarget = e.target.closest("[data-mr-del], [data-mr-del-season]");
+        if (!delTarget) return;
+        clearHoldState();
+        delTarget.classList.add("is-hold-arming");
+        const st = {
+          btn: delTarget,
+          x: e.clientX,
+          y: e.clientY,
+          fired: false,
+          timer: window.setTimeout(() => {
+            if (!holdState || holdState.btn !== delTarget) return;
+            holdState.fired = true;
+            delTarget.classList.remove("is-hold-arming");
+            delTarget._mrSuppressClickUntil = Date.now() + 850;
+            try { navigator.vibrate?.(25); } catch {}
+            deleteAllRequestsPrompt(delTarget);
+          }, 580)
+        };
+        holdState = st;
+      }, { passive: true });
+      panel.addEventListener("pointermove", (e) => {
+        if (!holdState) return;
+        if (Math.hypot((e.clientX || 0) - holdState.x, (e.clientY || 0) - holdState.y) > 12) clearHoldState();
+      }, { passive: true });
+      panel.addEventListener("pointerup", clearHoldState, { passive: true });
+      panel.addEventListener("pointercancel", clearHoldState, { passive: true });
+      panel.addEventListener("scroll", clearHoldState, { capture: true, passive: true });
+      panel.addEventListener("contextmenu", (e) => {
+        if (e.target.closest("[data-mr-del], [data-mr-del-season]")) e.preventDefault();
+      });
+    }
+
     panel.onclick = async (e) => {
       if (handleSheetMediaClick(e)) return;
       const plotTgl = e.target.closest("[data-mr-ep-plot-toggle]");
@@ -5918,6 +6167,7 @@
       const delSeasonBtn = e.target.closest("[data-mr-del-season]");
       if (delSeasonBtn) {
         e.stopPropagation();
+        if (delSeasonBtn._mrSuppressClickUntil && Date.now() < delSeasonBtn._mrSuppressClickUntil) return;
         const ids = String(delSeasonBtn.dataset.delIds || "").split(",").map(s => s.trim()).filter(Boolean);
         await deleteMovieSeason(ids, delSeasonBtn.dataset.mrDelSeason || "Season", delSeasonBtn);
         return;
@@ -5938,7 +6188,9 @@
         return;
       }
       if (e.target.closest("[data-mr-empty-discover]")) {
-        if (isSubjectPopupActive()) { closePortalOverlay(); openSubjectSearch(); }
+        const ovEl = document.getElementById("movie-portal-overlay");
+        if (ovEl?._openReqSearch) ovEl._openReqSearch("");
+        else if (isSubjectPopupActive()) { closePortalOverlay(); openSubjectSearch(); }
         else openHomeSearch();
         return;
       }
@@ -5948,8 +6200,6 @@
       if (nDel) { clearMovieNotifs("clear", nDel.dataset.mrNotifDel); return; }
       const fBtn = e.target.closest("[data-mr-req-filter]");
       if (fBtn) { state.activeReqFilter = fBtn.dataset.mrReqFilter; renderRequestsContent(); return; }
-      if (e.target.closest("[data-mr-copy-all]")) { copyText(baseList.map((it, i) => `${i + 1}. ${formatSummaryForCopy(it)}`).join("\n\n"), `${baseList.length} requests copied!`); return; }
-      if (e.target.closest("[data-mr-del-all]")) { deleteAllMovieRequestsAdmin(); return; }
       const revBtn = e.target.closest("[data-mr-review]");
       if (revBtn) {
         const id = revBtn.dataset.mrId, status = revBtn.dataset.mrReview;
@@ -5973,6 +6223,7 @@
       const delBtn = e.target.closest("[data-mr-del]");
       if (delBtn) {
         e.stopPropagation();
+        if (delBtn._mrSuppressClickUntil && Date.now() < delBtn._mrSuppressClickUntil) return;
         const found = savedRequests.find(r => r.id === delBtn.dataset.mrDel);
         if (found) deleteMovieRequest(found, false, delBtn);
         return;
@@ -6126,7 +6377,7 @@
     sh.setAttribute("role", "dialog");
     sh.setAttribute("aria-modal", "true");
     sh.setAttribute("data-ui-overlay", "true");
-    sh.innerHTML = `<div class="mr-detail-head-wrap"><div class="mr-overlay-pill is-movie-search-open"><div class="mr-pill-search-wrap">${ICON_SEARCH}<input type="search" class="mr-pill-input" data-mr-det-search placeholder="Search movie, series, anime..." autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" /><button type="button" class="mr-pill-clear" data-mr-det-clear aria-label="Clear">×</button><button type="button" class="mr-pill-go" data-mr-det-go>Go</button></div><button type="button" class="mr-circle-btn is-amber" data-mr-det-reqs aria-label="Request List" title="Request List">${ICON_LIST}<span class="mr-det-req-badge" data-movie-req-count hidden>0</span></button><button type="button" class="mr-circle-btn is-close" data-mr-det-close aria-label="Close details">×</button></div><div class="mr-det-quota-bar hidden" data-mr-quota-detail></div></div><div class="mr-det-search-stage hidden" data-mr-det-search-stage><div class="mr-det-back-row"><button type="button" class="mr-back-show-pill" data-mr-back-show>← Back to Show</button></div><div class="mr-det-search-inner" data-mr-det-search-mount></div></div><div class="mr-detail-scroll" data-mr-det-body></div><div class="mr-portal-foot" data-mr-portal-foot="det"></div>`;
+    sh.innerHTML = `<div class="mr-detail-head-wrap"><div class="mr-search-credit-shell"><div class="mr-overlay-pill is-movie-search-open"><div class="mr-pill-search-wrap">${ICON_SEARCH}<input type="search" class="mr-pill-input" data-mr-det-search placeholder="Search movie, series, anime..." autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" /><button type="button" class="mr-pill-clear" data-mr-det-clear aria-label="Clear">×</button><button type="button" class="mr-pill-go" data-mr-det-go>Go</button></div><button type="button" class="mr-circle-btn is-amber" data-mr-det-reqs aria-label="Request List" title="Request List">${ICON_LIST}<span class="mr-det-req-badge" data-movie-req-count hidden>0</span></button><button type="button" class="mr-circle-btn is-close" data-mr-det-close aria-label="Close details">×</button></div><div class="mr-det-quota-bar hidden" data-mr-quota-detail></div></div></div><div class="mr-det-search-stage hidden" data-mr-det-search-stage><div class="mr-det-back-row"><button type="button" class="mr-back-show-pill" data-mr-back-show>← Back to Show</button></div><div class="mr-det-search-inner" data-mr-det-search-mount></div></div><div class="mr-detail-scroll" data-mr-det-body></div><div class="mr-portal-foot" data-mr-portal-foot="det"></div>`;
     sh.querySelector("[data-mr-det-close]").onclick = closeDetailSheet;
     sh.querySelector("[data-mr-det-reqs]").onclick = () => { closeDetailSheet(); openRequestsView(); };
     const detInp = sh.querySelector("[data-mr-det-search]");
@@ -6152,7 +6403,6 @@
     };
 
     const openDetailSearch = (prefillQ = "") => {
-      sh.querySelector("[data-mr-quota-detail]")?.classList.add("hidden");
       if (!detailReturnSnapshot && state.mode !== "detail-search") {
         const prevGo = (state.searchMount?.closest("#movie-portal-overlay")?.querySelector(".mr-pill-go"))
           || document.getElementById("subject-overview-popup")?.querySelector(".mr-pill-go")
@@ -6177,7 +6427,7 @@
         const sTitle = state.activeDetailItem?.title || "Show";
         backShowBtn.textContent = `← Back to ${sTitle.length > 26 ? sTitle.slice(0, 24) + "..." : sTitle}`;
       }
-      searchMount.innerHTML = buildSearchPanelMarkup();
+      searchMount.innerHTML = buildSearchPanelMarkup(false);
       state.mode = "detail-search";
       state.lastQuery = q;
       state.currentResults = [];
@@ -6522,11 +6772,22 @@
     if (item.imdbId && /^tt\d{6,10}$/i.test(item.imdbId)) pushUrl(`https://images.metahub.space/poster/small/${item.imdbId}/img`);
     return probes;
   }
+  const posterPaletteCache = new Map();
   function loadAndSamplePosterUrl(srcUrl, signal) {
+    if (srcUrl && posterPaletteCache.has(srcUrl)) return Promise.resolve(posterPaletteCache.get(srcUrl));
     return new Promise((resolve) => {
       if (signal?.aborted) { resolve(null); return; }
       let done = false;
-      const finish = (val) => { if (!done) { done = true; resolve(val); } };
+      const finish = (val) => {
+        if (!done) {
+          done = true;
+          if (val && srcUrl) {
+            if (posterPaletteCache.size > 40) posterPaletteCache.delete(posterPaletteCache.keys().next().value);
+            posterPaletteCache.set(srcUrl, val);
+          }
+          resolve(val);
+        }
+      };
       try {
         const im = new Image();
         im.crossOrigin = "anonymous";
@@ -7211,7 +7472,6 @@
       const activeS = state.activeDetailState.season;
       const sortLabel = state.activeDetailState.epSort === "asc" ? "1→N" : (state.activeDetailState.epSort === "desc" ? "N→1" : "★ Top");
       seasonsHtml = `<div class="mr-ed-section" data-mr-ep-section><div class="mr-ed-head"><span class="mr-ed-title">Seasons &amp; Episodes</span><span class="mr-ed-meta" data-mr-ep-meta>${sNums.length}S · ${item._episodes.length} Eps</span></div>
-        <div class="mr-ep-credit-note" data-mr-ep-guide>🎯 1 Episode = 1 Credit · Neeche se individual episode chunein</div>
         <div class="mr-season-tabs" data-mr-season-tabs>${renderSeasonTabsHTML(seasonMap, activeS)}</div>
         <div class="mr-ep-controls"><input type="search" class="mr-ep-filter" data-mr-ep-filter placeholder="Season ${activeS} episode search..." value="${esc(state.activeDetailState.epFilter)}" /><button type="button" class="mr-ep-sort" data-mr-ep-sort>Sort: ${sortLabel}</button></div>
         <div class="mr-ep-list" data-mr-ep-list>${renderEpisodeCardsHTML(item, seasonMap)}</div></div>`;
@@ -7219,7 +7479,6 @@
       const dS = Math.max(1, Number(item.matchedSeasonNum || item.seasonNum || 1));
       const dE = Math.max(1, Number(item.episodeNum || 1));
       seasonsHtml = `<div class="mr-ed-section" data-mr-ep-section><div class="mr-ed-head"><span class="mr-ed-title">Request Single Episode</span><span class="mr-ed-meta">1 Ep = 1 Credit</span></div>
-        <div class="mr-ep-credit-note" data-mr-ep-guide>🎯 Poori series ek saath request nahi hoti. Season &amp; Episode number likhkar 1 episode request karein:</div>
         <div class="mr-manual-ep-box">
           <label class="mr-manual-ep-fld"><span>Season</span><input type="number" min="1" max="100" value="${dS}" data-mr-manual-s /></label>
           <label class="mr-manual-ep-fld"><span>Episode</span><input type="number" min="1" max="2000" value="${dE}" data-mr-manual-e /></label>
@@ -7788,6 +8047,10 @@
     }
     const ov = document.getElementById("movie-portal-overlay");
     if (ov && !ov.classList.contains("hidden")) {
+      if (ov._isReqSearching?.()) {
+        ov._hideReqSearch?.(true);
+        return true;
+      }
       closePortalOverlay();
       return true;
     }

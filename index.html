@@ -2137,7 +2137,7 @@
     #popup-content, .content-pane-scroll, #tracker-homework-notice .notice-list, #chapter-info-card, .chapter-info-body, .chapter-info-delay-list, #student-history-modal > div > div:last-child, [data-events-content], #analytics-dashboard, .download-popup-card, #pdf-render-container { touch-action:pan-y; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
     #promotion-lock-screen.pointer-events-none, #analytics-dashboard.pointer-events-none { visibility:hidden !important; }
     html:not(.day-theme-active) #promotion-lock-screen, html:not(.day-theme-active) #analytics-dashboard, html:not(.day-theme-active) #gdocs-modal, html:not(.day-theme-active) #pdf-native-modal, html:not(.day-theme-active) #name-prompt-modal, html:not(.day-theme-active) #hw-media-fullview { background-color:#070b12 !important; }
-    #promotion-lock-screen, #analytics-dashboard, #gdocs-modal, #name-prompt-modal, #history-menu-popup, #hw-yt-variant-picker, #homework-youtube-player-modal, #welcome-toast, #subject-overview-popup * { -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
+    #promotion-lock-screen, #analytics-dashboard, #gdocs-modal, #name-prompt-modal, #history-menu-popup, #hw-yt-variant-picker, #homework-youtube-player-modal, #subject-overview-popup * { -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
     html:not(.day-theme-active) #download-modal { background-color:rgba(5,8,14,.92) !important; }
     @media (prefers-reduced-motion:reduce) {
         .theme-switch,
@@ -8551,7 +8551,6 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                                         nameModal.classList.add('opacity-0');
                                         setTimeout(() => {
                                             nameModal.remove();
-                                            window.showWelcomeToast("Admin");
                                             if (window.pendingSubject) window.showSubjectOverview(window.pendingSubject);
                                             window.dispatchEvent(new Event('tracker-authenticated'));
                                         }, 300);
@@ -9403,7 +9402,7 @@ window.recoverInterruptedNotesSession = function() {
     inspect();
 };
 
-// ================= NAYA: SMART NAME CACHE & WELCOME ENGINE =================
+// ================= NAYA: SMART NAME CACHE & SESSION ENGINE =================
             window.studentName = localStorage.getItem('tracker_student_name') || (localStorage.getItem('admin_token') ? 'Admin' : null);
             if (window.studentName && window.studentName !== 'Admin') window.recoverInterruptedNotesSession();
             window.recordStudentEvent = async function(kind) {
@@ -9624,7 +9623,6 @@ window.recoverInterruptedNotesSession = function() {
             };
             window.handleSubjectClick = function(subj) {
                 if (!window.requireTrackerLogin(subj)) return;
-                window.showWelcomeToast(window.studentName || 'Admin');
                 window.showSubjectOverview(subj);
             };
 
@@ -9728,7 +9726,6 @@ window.recoverInterruptedNotesSession = function() {
                 setTimeout(() => {
                     modal.remove();
                     window.SceneActivity?.refresh?.();
-                    window.showWelcomeToast(name);
                     if(window.pendingSubject) window.showSubjectOverview(window.pendingSubject);
                     if (window.pendingHomeworkTab) {
                         window.pendingHomeworkTab = false;
@@ -9736,31 +9733,6 @@ window.recoverInterruptedNotesSession = function() {
                     }
                     window.dispatchEvent(new Event('tracker-authenticated'));
                 }, 300);
-            };
-
-            window.showWelcomeToast = function(name) {
-                let existing = document.getElementById('welcome-toast');
-                if(existing) existing.remove();
-                
-                let html = `
-                <div id="welcome-toast" class="fixed top-8 left-1/2 transform -translate-x-1/2 -translate-y-20 z-[999999] bg-[#12121a]/95 backdrop-blur-xl border border-[#00f3ff]/50 px-5 py-2.5 rounded-full   flex items-center gap-3 transition-all duration-500 opacity-0 pointer-events-none">
-                    <i class="fa-solid fa-hand-sparkles text-[#00f3ff] animate-pulse"></i>
-                    <span class="text-white font-black text-[12px] uppercase tracking-wider">Welcome back, <span class="text-[#00f3ff]">${name}</span></span>
-                </div>`;
-                document.body.insertAdjacentHTML('beforeend', html);
-                
-                setTimeout(() => {
-                    let toast = document.getElementById('welcome-toast');
-                    if(toast) toast.classList.remove('-translate-y-20', 'opacity-0');
-                }, 10);
-                
-                setTimeout(() => {
-                    let toast = document.getElementById('welcome-toast');
-                    if(toast) {
-                        toast.classList.add('-translate-y-20', 'opacity-0');
-                        setTimeout(() => toast.remove(), 500);
-                    }
-                }, 2500);
             };
 
             window.showSubjectOverview = function(subjectName) {
@@ -16473,7 +16445,7 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1}
         const MOVIE_NOTIF_STORAGE_KEY = 'cinespace_movie_notifs_v1';
         const MOVIE_NOTIF_CHECK_KEY = 'cinespace_movie_notif_chk_v1';
         const MOVIE_REQ_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-        const ASSET_VER = '20261225-v56';
+        const ASSET_VER = '20261225-v62';
         const MOVIE_SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTqsWVwkzMK3Q3rgy9o-VKdgiM2kLS4M2Mci5eqkJhDc7zS7P7bYxTXN5Khra9axNMD59WkPvzjz1jC/pub?output=csv';
         const MOVIE_SHEET_META_CACHE_KEY = 'tracker_movie_sheet_meta_v1';
         let portalLoadPromise = null;

@@ -759,11 +759,21 @@ export default {
         if (!admin && (!validStudentName(student) || !hasStudentCredential(request, student))) return json({ error: "Login required to remove a request" }, 401, cors);
         const body = await readJson(request, 16 * 1024);
         const { quotaKeys } = !admin ? await extractMovieQuotaKeys(request, url, body, student) : { quotaKeys: null };
+        const sheetLinks = !admin ? await getMovieSheetLinksIndex(env) : null;
         const stub = env.ADMIN_LOCK.get(env.ADMIN_LOCK.idFromName("movie-requests-v1"));
         const res = await stub.fetch("https://movie-requests/movie-requests/delete", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ admin, student, quotaKeys, id: body.id, ids: body.ids, all: body.all === true })
+          body: JSON.stringify({
+            admin,
+            student,
+            quotaKeys,
+            sheetLinks,
+            id: body.id,
+            ids: body.ids,
+            all: body.all === true,
+            scope: body.scope === "mine" ? "mine" : ""
+          })
         });
         return json(await res.json(), res.status, cors);
       }
@@ -2632,8 +2642,38 @@ export class AdminSessionLock {
         const { _userStoreKey, _uArr, _devArrays, ...pub } = q;
         return pub;
       };
+      const isReqSheetMatched = (reqItem, sLinks) => {
+        if (!reqItem || !sLinks || reqItem.manualDisapprovedAt || !reqItem.imdbId) return false;
+        const idLow = String(reqItem.imdbId).toLowerCase();
+        if (reqItem.type === "episode" && reqItem.seasonNum && reqItem.episodeNum) {
+          return Boolean(sLinks.byEpKey?.[`${idLow}:${reqItem.seasonNum}:${reqItem.episodeNum}`] || sLinks.bySeasonKey?.[`${idLow}:${reqItem.seasonNum}`]);
+        }
+        if (reqItem.type !== "series" && reqItem.type !== "anime") {
+          return Boolean(sLinks.byMovieKey?.[idLow]);
+        }
+        return false;
+      };
+      const isEligiblePendingRefund = (reqItem, sLinks = null) => {
+        if (!reqItem || reqItem.isAdminRequester) return false;
+        if (reqItem.status !== "pending") return false;
+        if (reqItem.everApproved || reqItem.approvedAt || reqItem.sheetAutoApproved) return false;
+        if (reqItem.reviewedBy || reqItem.reviewedAt) return false;
+        if (reqItem._q?.lockedByApprove || reqItem._q?.refunded) return false;
+        if (isReqSheetMatched(reqItem, sLinks)) return false;
+        return true;
+      };
+      const removeQuotaEntry = (arr, targetTs) => {
+        const list = pruneQuotaTs(arr);
+        if (!list.length) return { arr: list, removed: false };
+        if (Number.isFinite(targetTs) && targetTs > 0) {
+          const exactIdx = list.lastIndexOf(targetTs);
+          if (exactIdx >= 0) return { arr: [...list.slice(0, exactIdx), ...list.slice(exactIdx + 1)], removed: true };
+        }
+        return { arr: list.slice(0, -1), removed: true };
+      };
       const refundQuotaForRequest = async (storageOrTxn, reqItem) => {
-        if (!reqItem || reqItem.isAdminRequester || !reqItem._q || reqItem._q.refunded) return false;
+        if (!reqItem || reqItem.isAdminRequester || reqItem.everApproved || reqItem.status === "approved" || reqItem.sheetAutoApproved) return false;
+        if (!reqItem._q || reqItem._q.refunded || reqItem._q.lockedByApprove) return false;
         const qMeta = reqItem._q;
         if (Number(qMeta.dayIndex) !== dayIndex) {
           reqItem._q = { ...qMeta, refunded: true };
@@ -2645,18 +2685,19 @@ export class AdminSessionLock {
           fpHash: qMeta.fp,
           ipShapeHash: qMeta.ip
         });
+        const targetTs = Number(qMeta.ts || 0);
         let changed = false;
         if (userKey) {
-          const uArr = pruneQuotaTs(await storageOrTxn.get(userKey));
-          if (uArr.length > 0) {
-            await storageOrTxn.put(userKey, uArr.slice(0, -1));
+          const resU = removeQuotaEntry(await storageOrTxn.get(userKey), targetTs);
+          if (resU.removed) {
+            await storageOrTxn.put(userKey, resU.arr);
             changed = true;
           }
         }
         for (const dk of devKeys) {
-          const dArr = pruneQuotaTs(await storageOrTxn.get(dk));
-          if (dArr.length > 0) {
-            await storageOrTxn.put(dk, dArr.slice(0, -1));
+          const resD = removeQuotaEntry(await storageOrTxn.get(dk), targetTs);
+          if (resD.removed) {
+            await storageOrTxn.put(dk, resD.arr);
             changed = true;
           }
         }
@@ -2671,22 +2712,18 @@ export class AdminSessionLock {
         if (sLinks) {
           for (const [k, reqItem] of [...active.entries()]) {
             if (!reqItem || reqItem.status !== "pending" || reqItem.manualDisapprovedAt || !reqItem.imdbId) continue;
-            const idLow = String(reqItem.imdbId).toLowerCase();
-            let matched = false;
-            if (reqItem.type === "episode" && reqItem.seasonNum && reqItem.episodeNum) {
-              matched = Boolean(sLinks.byEpKey?.[`${idLow}:${reqItem.seasonNum}:${reqItem.episodeNum}`] || sLinks.bySeasonKey?.[`${idLow}:${reqItem.seasonNum}`]);
-            } else if (reqItem.type !== "series" && reqItem.type !== "anime") {
-              matched = Boolean(sLinks.byMovieKey?.[idLow]);
-            }
-            if (matched) {
+            if (isReqSheetMatched(reqItem, sLinks)) {
               const updated = {
                 ...reqItem,
                 status: "approved",
+                everApproved: true,
+                approvedAt: Number(reqItem.approvedAt || now),
                 adminMessage: reqItem.adminMessage || "✅ Show add ho gaya hai! Play ya Download karein.",
                 reviewedAt: now,
                 reviewedBy: "G-Sheet",
                 sheetAutoApproved: true,
-                updatedAt: now
+                updatedAt: now,
+                _q: reqItem._q ? { ...reqItem._q, refunded: true, lockedByApprove: true } : { refunded: true, lockedByApprove: true }
               };
               active.set(k, updated);
               await this.state.storage.put(k, updated);
@@ -2804,6 +2841,7 @@ export class AdminSessionLock {
             storedRec = {
               ...rec,
               _q: {
+                ts: now,
                 dayIndex,
                 uKey: qk.userKey,
                 did: qk.didHash,
@@ -2842,16 +2880,19 @@ export class AdminSessionLock {
         const next = {
           ...existing,
           status: nextStatus,
+          everApproved: Boolean(existing.everApproved || existing.status === "approved" || nextStatus === "approved"),
+          approvedAt: nextStatus === "approved" ? Number(existing.approvedAt || now) : (existing.approvedAt || null),
           adminMessage: nextMsg,
           reviewedAt: now,
           reviewedBy: "Admin",
           sheetAutoApproved: false,
           manualDisapprovedAt: nextStatus === "disapproved" ? now : null,
-          updatedAt: now
+          updatedAt: now,
+          ...(nextStatus === "approved" ? { _q: existing._q ? { ...existing._q, refunded: true, lockedByApprove: true } : { refunded: true, lockedByApprove: true } } : {})
         };
         const mdisKey = `mdis:${existing.requesterKey}:${existing.uid}`;
         await this.state.storage.transaction(async txn => {
-          if (nextStatus === "disapproved" && existing.status !== "disapproved") {
+          if (nextStatus === "disapproved" && existing.status !== "disapproved" && existing.status !== "approved" && !existing.everApproved && !existing.sheetAutoApproved) {
             await refundQuotaForRequest(txn, next);
           }
           await txn.put(key, next);
@@ -2867,7 +2908,8 @@ export class AdminSessionLock {
       if (path === "/movie-requests/delete" && request.method === "POST") {
         const isAdm = body.admin === true;
         const ownerKey = nameKey(body.student || "");
-        if (body.all === true) {
+        const sLinks = body.sheetLinks && typeof body.sheetLinks === "object" ? body.sheetLinks : null;
+        if (body.all === true && body.scope !== "mine") {
           if (!isAdm) return json({ error: "Only admin can delete all requests" }, 403);
           const entries = [...active.entries()];
           const allKeys = entries.map(([k]) => k);
@@ -2881,12 +2923,23 @@ export class AdminSessionLock {
           }
           return json({ success: true, deleted: allKeys.length });
         }
-        const ids = Array.isArray(body.ids)
-          ? [...new Set(body.ids.map(x => String(x || "").replace(/[^A-Za-z0-9_-]/g, "")).filter(Boolean))].slice(0, 100)
-          : (body.id ? [String(body.id).replace(/[^A-Za-z0-9_-]/g, "")] : []);
-        if (!ids.length) return json({ error: "Request ID required" }, 400);
+        const ids = (body.all === true && body.scope === "mine")
+          ? [...active.values()].filter(r => r && r.requesterKey === ownerKey).map(r => r.id).filter(Boolean)
+          : (Array.isArray(body.ids)
+            ? [...new Set(body.ids.map(x => String(x || "").replace(/[^A-Za-z0-9_-]/g, "")).filter(Boolean))].slice(0, 100)
+            : (body.id ? [String(body.id).replace(/[^A-Za-z0-9_-]/g, "")] : []));
+        if (!ids.length) {
+          if (body.all === true && body.scope === "mine") {
+            const curQ = (!isAdm && body.quotaKeys?.didHash && body.quotaKeys?.fpHash)
+              ? stripQuotaInternal(await evaluateQuota(this.state.storage, body.quotaKeys, false))
+              : null;
+            return json({ success: true, deleted: 0, refundedCredits: 0, quota: curQ });
+          }
+          return json({ error: "Request ID required" }, 400);
+        }
         let deleted = 0;
         let refundedCredits = 0;
+        let approvedNoRefundCount = 0;
         let afterQ = null;
         const userDeletedNotifs = [];
         await this.state.storage.transaction(async txn => {
@@ -2895,8 +2948,11 @@ export class AdminSessionLock {
             const existing = active.get(key);
             if (!existing) continue;
             if (!isAdm && existing.requesterKey !== ownerKey) continue;
-            // Refund only when user withdraws an unreacted (pending) request from today's quota
-            if (!isAdm && existing.status === "pending") {
+            const sheetApproved = !isAdm && isReqSheetMatched(existing, sLinks);
+            if (!isAdm && (existing.status === "approved" || existing.everApproved || existing.sheetAutoApproved || sheetApproved)) {
+              approvedNoRefundCount++;
+            } else if (!isAdm && isEligiblePendingRefund(existing, sLinks)) {
+              // Refund strictly when user withdraws an unreacted, unapproved pending request from today's quota
               const didRefund = await refundQuotaForRequest(txn, existing);
               if (didRefund) refundedCredits++;
             }
@@ -2915,14 +2971,14 @@ export class AdminSessionLock {
               });
             }
           }
-          if (!isAdm && body.quotaKeys) {
+          if (!isAdm && body.quotaKeys?.didHash && body.quotaKeys?.fpHash) {
             afterQ = stripQuotaInternal(await evaluateQuota(txn, body.quotaKeys, false));
           }
         });
         for (const n of userDeletedNotifs) {
           await pushNotif(n);
         }
-        return json({ success: true, deleted, refundedCredits, quota: afterQ });
+        return json({ success: true, deleted, refundedCredits, approvedNoRefundCount, quota: afterQ });
       }
 
       if (path === "/movie-requests/notifs-clear" && request.method === "POST") {
