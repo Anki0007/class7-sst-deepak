@@ -115,7 +115,7 @@
     const title = n.title || "Show";
     const actor = n.actor || "User";
     if (n.eventType === "approved") return `✅ Admin ne "${title}" approve kar diya!`;
-    if (n.eventType === "disapproved") return `❌ Admin ne "${title}" disapprove kar diya.`;
+    if (n.eventType === "disapproved") return `❌ Admin ne "${title}" rejected kar diya.`;
     if (n.eventType === "admin_deleted") return `🗑️ Admin ne "${title}" request delete kar di.`;
     if (n.eventType === "user_deleted") return `🗑️ ${actor} ne "${title}" request remove kar di.`;
     if (n.eventType === "created") return `📩 ${actor} ne "${title}" request ki hai.`;
@@ -4122,7 +4122,7 @@
       return true;
     }
     if (reqSt.state === "cooldown") {
-      showToast(`⏳ "${item.title}" disapprove hua tha. Exact ${formatExactClockLeft(reqSt.remainingMs)} (${formatHoursMinutesLeft(reqSt.remainingMs)}) baad dobara request kar sakte hain.`, 5200);
+      showToast(`⏳ "${item.title}" rejected hua tha. Exact ${formatExactClockLeft(reqSt.remainingMs)} (${formatHoursMinutesLeft(reqSt.remainingMs)}) baad dobara request kar sakte hain.`, 5200);
       return false;
     }
     const gate = getAgeGateInfo(item);
@@ -4361,7 +4361,7 @@
     if (idx >= 0) savedRequests[idx] = res.data.request;
     persistLocalRequests();
     renderRequestsContent();
-    showToast(status === "approved" ? "Approved! Message user ko bhej diya." : "Disapproved! Message user ko bhej diya.");
+    showToast(status === "approved" ? "Approved! Message user ko bhej diya." : "Rejected! Message user ko bhej diya.");
     return true;
   }
 
@@ -4835,30 +4835,104 @@
       }
     });
   }
+  function setFloatPlotText(plotEl, textVal, linkLabel, isLess) {
+    plotEl.textContent = "";
+    plotEl.appendChild(document.createTextNode(textVal));
+    if (linkLabel) {
+      const lnk = document.createElement("span");
+      lnk.className = `mr-plot-more-link${isLess ? " is-less" : ""}`;
+      lnk.textContent = linkLabel;
+      plotEl.appendChild(lnk);
+    }
+  }
+  function updateHydratedPlotEl(plotEl, nextText) {
+    if (!plotEl) return false;
+    const clean = String(nextText || "").trim();
+    const curFull = String(plotEl.dataset.mrFullPlot || plotEl.textContent || "").trim();
+    if (!clean || (!plotEl.classList.contains("is-empty") && clean.length <= curFull.length)) return false;
+    plotEl.dataset.mrFullPlot = clean;
+    delete plotEl._mrTrimCache;
+    plotEl.textContent = clean;
+    plotEl.classList.remove("is-empty");
+    return true;
+  }
+  function applyOneFloatFlowBlock(flow, imgSel, plotSel, fallbackLineH = 14) {
+    if (!flow || !flow.isConnected) return;
+    const img = flow.querySelector(imgSel);
+    const plot = flow.querySelector(plotSel);
+    if (!plot || plot.classList.contains("is-empty")) {
+      flow.style.removeProperty("--mr-flow-max");
+      return;
+    }
+    if (plot.dataset.mrFullPlot === undefined) plot.dataset.mrFullPlot = String(plot.textContent || "").trim();
+    const fullText = String(plot.dataset.mrFullPlot || "").trim();
+    if (!fullText) {
+      flow.style.removeProperty("--mr-flow-max");
+      return;
+    }
+    const flowRect = flow.getBoundingClientRect();
+    const imgRect = img ? img.getBoundingClientRect() : null;
+    const plotRect = plot.getBoundingClientRect();
+    if (!imgRect || imgRect.height <= 0 || plotRect.width <= 0) return;
+    const lineH = parseFloat(window.getComputedStyle(plot).lineHeight || "") || fallbackLineH;
+    const imgMarginB = parseFloat(window.getComputedStyle(img).marginBottom || "") || 0;
+    const imgTopRel = Math.max(0, imgRect.top - flowRect.top);
+    const plotTopRel = Math.max(0, plotRect.top - flowRect.top);
+    const floatBottom = imgTopRel + imgRect.height + imgMarginB;
+    const linesAboveBelow = floatBottom > plotTopRel + 2 ? Math.max(0, Math.ceil((floatBottom - plotTopRel - 1) / lineH)) : 0;
+    const targetLines = linesAboveBelow + 1;
+    const flowMax = Math.max(Math.ceil(imgTopRel + imgRect.height + 2), Math.floor(plotTopRel + targetLines * lineH));
+    flow.style.setProperty("--mr-flow-max", `${flowMax}px`);
+
+    const isExpanded = flow.classList.contains("is-flow-expanded")
+      || Boolean(flow.closest(".mr-req-ep-card.is-ep-expanded, .mr-ep-card.expanded"));
+    const cacheKey = `${flowMax}:${Math.round(plotRect.width)}:${fullText.length}`;
+    let cache = plot._mrTrimCache && plot._mrTrimCache.key === cacheKey ? plot._mrTrimCache : null;
+    if (!cache) {
+      plot.textContent = fullText;
+      const fullTopRel = Math.max(0, plot.getBoundingClientRect().top - flowRect.top);
+      const fullH = plot.scrollHeight || plot.getBoundingClientRect().height;
+      const overflows = fullTopRel + fullH > flowMax + 2;
+      let trimmed = fullText;
+      if (overflows) {
+        const words = fullText.split(/\s+/).filter(Boolean);
+        if (words.length > 1) {
+          plot.textContent = "";
+          const txtNode = document.createTextNode("");
+          const moreSpan = document.createElement("span");
+          moreSpan.className = "mr-plot-more-link";
+          moreSpan.textContent = "read more";
+          plot.appendChild(txtNode);
+          plot.appendChild(moreSpan);
+          let lo = 1, hi = words.length - 1, best = 0;
+          while (lo <= hi) {
+            const mid = (lo + hi) >> 1;
+            const prefix = words.slice(0, mid).join(" ").replace(/[.,;:\s]+$/, "");
+            txtNode.nodeValue = `${prefix}... `;
+            const hNow = (plot.scrollHeight || plot.getBoundingClientRect().height);
+            if (fullTopRel + hNow <= flowMax + 1) { best = mid; lo = mid + 1; }
+            else { hi = mid - 1; }
+          }
+          trimmed = best > 0 ? `${words.slice(0, best).join(" ").replace(/[.,;:\s]+$/, "")}... ` : "... ";
+        } else {
+          trimmed = `${fullText.slice(0, Math.max(12, Math.floor(fullText.length * 0.5))).trim()}... `;
+        }
+      }
+      cache = { key: cacheKey, overflows, trimmed };
+      plot._mrTrimCache = cache;
+    }
+    plot.classList.toggle("is-trunc", Boolean(cache.overflows));
+    if (!cache.overflows) {
+      if (plot.textContent !== fullText || plot.querySelector(".mr-plot-more-link")) plot.textContent = fullText;
+    } else if (isExpanded) {
+      setFloatPlotText(plot, `${fullText} `, "show less", true);
+    } else {
+      setFloatPlotText(plot, cache.trimmed, "read more", false);
+    }
+  }
   function clampFloatFlowBlocks(rootEl, containerSel, imgSel, plotSel, fallbackLineH = 14) {
     if (!rootEl || !rootEl.isConnected) return;
-    rootEl.querySelectorAll(containerSel).forEach(flow => {
-      const img = flow.querySelector(imgSel);
-      const plot = flow.querySelector(plotSel);
-      if (!plot || plot.classList.contains("is-empty")) {
-        flow.style.removeProperty("--mr-flow-max");
-        return;
-      }
-      const flowRect = flow.getBoundingClientRect();
-      const imgRect = img ? img.getBoundingClientRect() : null;
-      const plotRect = plot.getBoundingClientRect();
-      if (!imgRect || imgRect.height <= 0 || plotRect.width <= 0) return;
-      const lineH = parseFloat(window.getComputedStyle(plot).lineHeight || "") || fallbackLineH;
-      const imgMarginB = parseFloat(window.getComputedStyle(img).marginBottom || "") || 0;
-      const imgTopRel = Math.max(0, imgRect.top - flowRect.top);
-      const plotTopRel = Math.max(0, plotRect.top - flowRect.top);
-      const floatBottom = imgTopRel + imgRect.height + imgMarginB;
-      const linesAboveBelow = floatBottom > plotTopRel + 2 ? Math.max(0, Math.ceil((floatBottom - plotTopRel - 1) / lineH)) : 0;
-      const targetLines = linesAboveBelow + 1;
-      const flowMax = Math.max(Math.ceil(imgTopRel + imgRect.height + 2), Math.floor(plotTopRel + targetLines * lineH));
-      flow.style.setProperty("--mr-flow-max", `${flowMax}px`);
-      plot.classList.toggle("is-trunc", plotTopRel + (plot.scrollHeight || plotRect.height) > flowMax + 2);
-    });
+    rootEl.querySelectorAll(containerSel).forEach(flow => applyOneFloatFlowBlock(flow, imgSel, plotSel, fallbackLineH));
   }
   function syncDetailEpLayouts(rootEl) {
     if (!rootEl || !rootEl.isConnected) return;
@@ -4971,8 +5045,25 @@
         if (expAt && (!grp.earliestExp || expAt < grp.earliestExp)) grp.earliestExp = expAt;
       }
 
-      const renderSandClockSVG = () => `<svg class="mr-sand-svg" width="11" height="12" viewBox="0 0 16 18" aria-hidden="true" focusable="false"><rect x="2.4" y="1" width="11.2" height="1.7" rx="0.85" fill="currentColor"/><rect x="2.4" y="15.3" width="11.2" height="1.7" rx="0.85" fill="currentColor"/><path d="M4.1 2.7 L11.9 2.7 L11.9 5 L8.9 9 L11.9 13 L11.9 15.3 L4.1 15.3 L4.1 13 L7.1 9 L4.1 5 Z" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/><g class="mr-sand-top"><path d="M4.9 3.7 L11.1 3.7 L8 8.1 Z" fill="currentColor"/></g><rect class="mr-sand-stream" x="7.5" y="8.2" width="1" height="5.8" rx="0.5" fill="currentColor"/><g class="mr-sand-bot"><path d="M8 9.9 L11.1 14.3 L4.9 14.3 Z" fill="currentColor"/></g></svg>`;
-      const renderPendingSandBadge = (cnt = 0, labelTitle = "Pending") => `<span class="mr-req-status is-xs pending is-sandclock" role="img" aria-label="${esc(labelTitle)}" title="${esc(labelTitle)}">${renderSandClockSVG()}${cnt > 1 ? `<b class="mr-sand-cnt">${cnt}</b>` : ""}</span>`;
+      const renderStatusAnimSVG = (st) => {
+        if (st === "approved") {
+          return `<svg class="mr-status-svg is-approved" width="11" height="12" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle class="mr-st-ring" cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="mr-st-check" d="M4.8 8.3 L7.1 10.6 L11.4 5.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" pathLength="10" stroke-dasharray="10"/></svg>`;
+        }
+        if (st === "disapproved" || st === "rejected") {
+          return `<svg class="mr-status-svg is-rejected" width="11" height="12" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle class="mr-st-ring" cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="mr-st-x1" d="M5.4 5.4 L10.6 10.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" pathLength="10" stroke-dasharray="10"/><path class="mr-st-x2" d="M10.6 5.4 L5.4 10.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" pathLength="10" stroke-dasharray="10"/></svg>`;
+        }
+        return `<svg class="mr-sand-svg" width="11" height="12" viewBox="0 0 16 18" aria-hidden="true" focusable="false"><rect x="2.4" y="1" width="11.2" height="1.7" rx="0.85" fill="currentColor"/><rect x="2.4" y="15.3" width="11.2" height="1.7" rx="0.85" fill="currentColor"/><path d="M4.1 2.7 L11.9 2.7 L11.9 5 L8.9 9 L11.9 13 L11.9 15.3 L4.1 15.3 L4.1 13 L7.1 9 L4.1 5 Z" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/><g class="mr-sand-top"><path d="M4.9 3.7 L11.1 3.7 L8 8.1 Z" fill="currentColor"/></g><rect class="mr-sand-stream" x="7.5" y="8.2" width="1" height="5.8" rx="0.5" fill="currentColor"/><g class="mr-sand-bot"><path d="M8 9.9 L11.1 14.3 L4.9 14.3 Z" fill="currentColor"/></g></svg>`;
+      };
+      const renderStatusBadgeHTML = (st, opts = {}) => {
+        const normSt = st === "approved" ? "approved" : (st === "disapproved" ? "disapproved" : "pending");
+        const word = normSt === "approved" ? "Approved" : (normSt === "disapproved" ? "Rejected" : "Pending");
+        const cnt = Number(opts.count || 0);
+        const withText = Boolean(opts.withText);
+        const title = opts.title || (cnt > 1 ? `${cnt} ${word}` : word);
+        const countPart = cnt > 1 || (opts.forceCount && cnt > 0) ? `<b class="mr-sand-cnt">${cnt}</b>` : "";
+        const wordPart = withText ? `<span class="mr-st-word">${word}</span>` : "";
+        return `<span class="mr-req-status is-xs ${normSt} is-sandclock${withText ? " has-st-word" : ""}" role="img" aria-label="${esc(title)}" title="${esc(title)}">${renderStatusAnimSVG(normSt)}${countPart}${wordPart}</span>`;
+      };
       const renderPosterCornerRatingHTML = (val, extraAttr = "", cornerCls = "") => {
         const num = Number(val);
         if (!Number.isFinite(num) || num <= 0) return extraAttr ? `<span class="mr-poster-imdb-corner${cornerCls ? ` ${cornerCls}` : ""} is-empty" ${extraAttr}></span>` : "";
@@ -4983,9 +5074,7 @@
         const heroMeta = enrichCache.get(`reqh_${req.imdbId || normStr(req.title)}`) || {};
         const st = req.status || "pending";
         const stLabel = st === "approved" ? "Approved" : (st === "disapproved" ? "Rejected" : "Pending");
-        const singleStHtml = st === "pending"
-          ? renderPendingSandBadge(0, "Pending")
-          : `<span class="mr-req-status is-xs ${st}">${st === "approved" ? "✅" : "❌"} ${stLabel}</span>`;
+        const singleStHtml = renderStatusBadgeHTML(st, { withText: true });
         const typeLabel = String(req.type || "movie").toUpperCase();
         const yearStr = req.year ? formatYearDisplay(req) : "";
         const cleanReqAge = sanitizeAgeDisplay(req.age || heroMeta.age);
@@ -5020,7 +5109,7 @@
           <input type="text" class="mr-admin-msg-inp" data-mr-msg-for="${esc(req.id)}" value="${esc(req.adminMessage || "")}" placeholder="User ko message likhein (optional)..." />
           <div class="mr-admin-btn-row">
             <button type="button" class="mr-btn approve" data-mr-review="approved" data-mr-id="${esc(req.id)}">✓ Approve</button>
-            <button type="button" class="mr-btn disapprove" data-mr-review="disapproved" data-mr-id="${esc(req.id)}">× Disapprove</button>
+            <button type="button" class="mr-btn disapprove" data-mr-review="disapproved" data-mr-id="${esc(req.id)}">× Rejected</button>
             <button type="button" class="mr-btn danger-icon" data-mr-del="${esc(req.id)}" aria-label="Delete request" title="Delete">${ICON_TRASH}</button>
           </div>
         </div>` : "";
@@ -5065,7 +5154,7 @@
             <div class="mr-req-title" data-mr-req-title="${esc(hKey)}"><span class="mr-req-title-hit" role="button" tabindex="0" data-mr-open-req="${esc(req.id)}">${esc(req.title)}${cleanReqAge?.short ? ` <span class="mr-age-chip ${cleanReqAge.tier} is-inline-title">${esc(cleanReqAge.short)}</span>` : ""}</span></div>
             <p class="mr-hero-tagline mr-req-tagline${taglineTxt ? "" : " hidden"}" data-mr-req-tagline="${esc(hKey)}"><span class="mr-req-tagline-hit" role="button" tabindex="0" data-mr-open-req="${esc(req.id)}">${esc(taglineTxt)}</span></p>
             ${genreHtml ? `<div class="mr-genre-row" data-mr-req-genres="${esc(hKey)}">${genreHtml}</div>` : `<div class="mr-genre-row hidden" data-mr-req-genres="${esc(hKey)}"></div>`}
-            <div class="mr-req-hero-plot${mPlotTxt ? "" : " is-empty"}" data-mr-req-mplot="${esc(hKey)}" data-mr-plot-toggle>${esc(mPlotTxt)}</div>
+            <div class="mr-req-hero-plot${mPlotTxt ? "" : " is-empty"}" data-mr-req-mplot="${esc(hKey)}" data-mr-full-plot="${esc(mPlotTxt)}" data-mr-plot-toggle>${esc(mPlotTxt)}</div>
           </div>
         </div>
         ${(sheetMediaHtml || req.userNote || adminMsgBlock || reReqHtml || adminCtrl) ? `<div class="mr-req-below">
@@ -5089,9 +5178,9 @@
         });
         const aggSt = aCnt === eps.length ? "approved" : (dCnt === eps.length ? "disapproved" : "pending");
         const sumPills = [];
-        if (aCnt) sumPills.push(`<span class="mr-req-status is-xs approved">✅ ${aCnt}</span>`);
-        if (pCnt) sumPills.push(renderPendingSandBadge(pCnt, `${pCnt} Pending`));
-        if (dCnt) sumPills.push(`<span class="mr-req-status is-xs disapproved">❌ ${dCnt}</span>`);
+        if (aCnt) sumPills.push(renderStatusBadgeHTML("approved", { count: aCnt, forceCount: aCnt > 1, withText: true, title: `${aCnt} Approved` }));
+        if (pCnt) sumPills.push(renderStatusBadgeHTML("pending", { count: pCnt, forceCount: pCnt > 1, withText: true, title: `${pCnt} Pending` }));
+        if (dCnt) sumPills.push(renderStatusBadgeHTML("disapproved", { count: dCnt, forceCount: dCnt > 1, withText: true, title: `${dCnt} Rejected` }));
 
         // Arrange episodes strictly by Season ASC, Episode ASC
         const seasonBuckets = new Map();
@@ -5135,9 +5224,7 @@
           const epRowsHtml = sEps.map(ep => {
             const st = ep.status || "pending";
             const stLabel = st === "approved" ? "Approved" : (st === "disapproved" ? "Rejected" : "Pending");
-            const epStHtml = st === "pending"
-              ? renderPendingSandBadge(0, "Pending")
-              : `<span class="mr-req-status is-xs ${st}">${st === "approved" ? "✅" : "❌"} ${stLabel}</span>`;
+            const epStHtml = renderStatusBadgeHTML(st, { withText: false, title: stLabel });
             const epCode = `S${String(ep.seasonNum || sNum).padStart(2, "0")}E${String(ep.episodeNum || 1).padStart(2, "0")}`;
             const epHyd = epHydrateCache.get(`${ep.imdbId || grp.imdbId || normStr(grp.showTitle)}_s${Number(ep.seasonNum || sNum)}_e${Number(ep.episodeNum || 1)}`) || {};
             const epRateRaw = ep.rating || epHyd.rating || null;
@@ -5159,10 +5246,10 @@
             }
             const epAdminCtrl = admin ? `
               <div class="mr-admin-controls is-ep-compact">
-                <input type="text" class="mr-admin-msg-inp" data-mr-msg-for="${esc(ep.id)}" value="${esc(ep.adminMessage || "")}" placeholder="Message to user (approve/disapprove)..." />
+                <input type="text" class="mr-admin-msg-inp" data-mr-msg-for="${esc(ep.id)}" value="${esc(ep.adminMessage || "")}" placeholder="Message to user (approved/rejected)..." />
                 <div class="mr-admin-btn-row">
                   <button type="button" class="mr-btn approve" data-mr-review="approved" data-mr-id="${esc(ep.id)}">✓ Approve</button>
-                  <button type="button" class="mr-btn disapprove" data-mr-review="disapproved" data-mr-id="${esc(ep.id)}">× Disapprove</button>
+                  <button type="button" class="mr-btn disapprove" data-mr-review="disapproved" data-mr-id="${esc(ep.id)}">× Rejected</button>
                   <button type="button" class="mr-btn danger-icon" data-mr-del="${esc(ep.id)}" aria-label="Delete episode" title="Delete episode">${ICON_TRASH}</button>
                 </div>
               </div>` : "";
@@ -5188,7 +5275,7 @@
                     ${epDate ? `<span class="mr-ep-chip" role="button" tabindex="0" data-mr-open-req="${esc(ep.id)}">${esc(epDate)}</span>` : ""}
                   </span>
                 </div>` : ""}
-                <div class="mr-ep-plot mr-req-ep-plot${epPlot ? "" : " is-empty"}" data-mr-req-ep-plot="${esc(ep.id)}">${esc(epPlot)}</div>
+                <div class="mr-ep-plot mr-req-ep-plot${epPlot ? "" : " is-empty"}" data-mr-req-ep-plot="${esc(ep.id)}" data-mr-full-plot="${esc(epPlot)}">${esc(epPlot)}</div>
               </div>
               ${epMediaHtml}
               ${epAdminMsg}
@@ -5229,7 +5316,7 @@
               <div class="mr-req-title" data-mr-req-title="${esc(hKey)}"><span class="mr-req-title-hit" role="button" tabindex="0" data-mr-open-parent="${esc(grp.firstReq.id)}">${esc(grp.showTitle)}${cleanGrpAge?.short ? ` <span class="mr-age-chip ${cleanGrpAge.tier} is-inline-title">${esc(cleanGrpAge.short)}</span>` : ""}</span></div>
               <p class="mr-hero-tagline mr-req-tagline${taglineTxt ? "" : " hidden"}" data-mr-req-tagline="${esc(hKey)}"><span class="mr-req-tagline-hit" role="button" tabindex="0" data-mr-open-parent="${esc(grp.firstReq.id)}">${esc(taglineTxt)}</span></p>
               ${genreHtml ? `<div class="mr-genre-row" data-mr-req-genres="${esc(hKey)}">${genreHtml}</div>` : `<div class="mr-genre-row hidden" data-mr-req-genres="${esc(hKey)}"></div>`}
-              <div class="mr-req-hero-plot${sPlotTxt ? "" : " is-empty"}" data-mr-req-mplot="${esc(hKey)}" data-mr-plot-toggle>${esc(sPlotTxt)}</div>
+              <div class="mr-req-hero-plot${sPlotTxt ? "" : " is-empty"}" data-mr-req-mplot="${esc(hKey)}" data-mr-full-plot="${esc(sPlotTxt)}" data-mr-plot-toggle>${esc(sPlotTxt)}</div>
             </div>
           </div>
           <div class="mr-req-series-attach">${seasonsHtml}</div>
@@ -5345,11 +5432,7 @@
           let touchedCached = false;
           if (cachedH?.plot) {
             panel.querySelectorAll(`[data-mr-req-mplot="${cssEsc(hk)}"]`).forEach(mpEl => {
-              if (cachedH.plot.length > mpEl.textContent.trim().length) {
-                mpEl.textContent = cachedH.plot;
-                mpEl.classList.remove("is-empty");
-                touchedCached = true;
-              }
+              if (updateHydratedPlotEl(mpEl, cachedH.plot)) touchedCached = true;
             });
           }
           if (grpEpsCheck.length && Array.isArray(cachedH?.episodes) && cachedH.episodes.length) {
@@ -5362,7 +5445,7 @@
                 const prevH = epHydrateCache.get(epK) || {};
                 epHydrateCache.set(epK, { ...prevH, plot: reqEp.plot });
                 const pEl = panel.querySelector(`[data-mr-req-ep-plot="${cssEsc(reqEp.id)}"]`);
-                if (pEl) { pEl.textContent = reqEp.plot; pEl.classList.remove("is-empty"); touchedCached = true; }
+                if (updateHydratedPlotEl(pEl, reqEp.plot)) touchedCached = true;
               }
               if (!reqEp.rating && mEp.rating?.average) {
                 reqEp.rating = Number(mEp.rating.average);
@@ -5430,11 +5513,7 @@
                     epHydCur.plot = cleanP;
                     updatedEpAny = true;
                     const pEl = panel.querySelector(`[data-mr-req-ep-plot="${cssEsc(reqEp.id)}"]`);
-                    if (pEl) {
-                      pEl.textContent = cleanP;
-                      pEl.classList.remove("is-empty");
-                      scheduleReqLayoutSync(panel);
-                    }
+                    if (updateHydratedPlotEl(pEl, cleanP)) scheduleReqLayoutSync(panel);
                   }
                   const mRate = matchEp.rating?.average ? Number(matchEp.rating.average) : null;
                   if (mRate && (!reqEp.rating || Number(reqEp.rating) <= 0)) {
@@ -5510,11 +5589,7 @@
                 }
                 if (meta.plot) {
                   const mpEl = cardEl.querySelector(`[data-mr-req-mplot="${cssEsc(hk)}"]`);
-                  if (mpEl && (mpEl.classList.contains("is-empty") || meta.plot.length > mpEl.textContent.trim().length)) {
-                    mpEl.textContent = meta.plot;
-                    mpEl.classList.remove("is-empty");
-                    needRelayout = true;
-                  }
+                  if (updateHydratedPlotEl(mpEl, meta.plot)) needRelayout = true;
                 }
                 if (meta.rating) {
                   const scEl = cardEl.querySelector(`[data-mr-req-score="${cssEsc(hk)}"]`);
@@ -5636,6 +5711,7 @@
         const exp = !(flow ? flow.classList.contains("is-flow-expanded") : heroPlotEl.classList.contains("is-plot-expanded"));
         flow?.classList.toggle("is-flow-expanded", exp);
         heroPlotEl.classList.toggle("is-plot-expanded", exp);
+        if (flow) applyOneFloatFlowBlock(flow, ".mr-req-poster", ".mr-req-hero-plot", 14);
         return;
       }
       const openParent = e.target.closest("[data-mr-open-parent]");
@@ -5708,6 +5784,7 @@
           const exp = !(flow ? flow.classList.contains("is-flow-expanded") : mp.classList.contains("is-plot-expanded"));
           flow?.classList.toggle("is-flow-expanded", exp);
           mp.classList.toggle("is-plot-expanded", exp);
+          if (flow) applyOneFloatFlowBlock(flow, ".mr-req-poster", ".mr-req-hero-plot", 14);
         }
         return;
       }
@@ -5715,6 +5792,8 @@
       const expCard = e.target.closest("[data-mr-ep-expandable]");
       if (expCard && !e.target.closest("button, a, input, textarea, select, [data-mr-open-req]")) {
         expCard.classList.toggle("is-ep-expanded");
+        const epFlow = expCard.querySelector(".mr-req-ep-flow");
+        if (epFlow) applyOneFloatFlowBlock(epFlow, ".mr-req-ep-thumb", ".mr-req-ep-plot", 14);
       }
     };
     panel.onkeydown = (e) => {
@@ -6702,7 +6781,7 @@
               ${upcoming ? `<span class="mr-ep-chip tba">⏳ TBA${ep.airdate ? ` · ${esc(formatShortDate(ep.airdate))}` : ""}</span>` : `<span class="mr-ep-chip">${esc(formatShortDate(ep.airdate))}</span>`}
             </div>
           </div>
-          ${summary ? `<div class="mr-ep-plot">${esc(summary)}</div>` : ""}
+          ${summary ? `<div class="mr-ep-plot" data-mr-full-plot="${esc(summary)}">${esc(summary)}</div>` : ""}
         </div>
         ${epMediaHtml}
       </div>`;
@@ -6819,8 +6898,16 @@
         </div></div>`;
     }
 
+    const formatStorylineInlineHTML = (rawPlot, expanded) => {
+      const full = String(rawPlot || "");
+      if (full.length <= 260) return esc(full);
+      if (expanded) return `${esc(full)} <span class="mr-plot-more-link is-less" role="button" tabindex="0" data-mr-plot-toggle>show less</span>`;
+      let cut = full.slice(0, 248);
+      const sp = cut.lastIndexOf(" ");
+      if (sp > 180) cut = cut.slice(0, sp);
+      return `${esc(cut.replace(/[.,;:\s]+$/, ""))}... <span class="mr-plot-more-link" role="button" tabindex="0" data-mr-plot-toggle>read more</span>`;
+    };
     const longPlot = (item.plot || "").length > 260;
-    const plotText = (longPlot && !state.activeDetailState.plotExpanded) ? item.plot.slice(0, 260) + "..." : item.plot;
     const adultInfo = getAdultBlurState(item);
     if (item._spatialPalette) setSheetSpatialTheme(document.getElementById("movie-detail-sheet"), item._spatialPalette);
     const heroSlides = collectHeroSlides(item);
@@ -6887,9 +6974,9 @@
             <span class="mr-score-sub">${esc(seasonStatSub)}</span>
           </div>
         </div>
-        ${existingReq && existingReq.adminMessage ? `<div class="mr-admin-msg-box ${existingReq.status || "pending"}" style="margin-bottom:10px;"><b>Admin message (${esc((existingReq.status || "pending").toUpperCase())})</b>${esc(existingReq.adminMessage)}</div>` : ""}
+        ${existingReq && existingReq.adminMessage ? `<div class="mr-admin-msg-box ${existingReq.status || "pending"}" style="margin-bottom:10px;"><b>Admin message (${esc((existingReq.status === "disapproved" ? "REJECTED" : (existingReq.status || "pending").toUpperCase()))})</b>${esc(existingReq.adminMessage)}</div>` : ""}
         ${item.awards ? `<div class="mr-award-ribbon"><span>🏆</span><span>${esc(item.awards)}</span></div>` : ""}
-        ${item.plot ? `<div class="mr-ed-section"><div class="mr-ed-head"><span class="mr-ed-title">Storyline</span></div><div class="mr-info-text" data-mr-plot-text>${esc(plotText)}</div>${longPlot ? `<button type="button" class="mr-link-btn" style="padding-left:0;margin-top:4px;" data-mr-plot-toggle>${state.activeDetailState.plotExpanded ? "Show less" : "Read more"}</button>` : ""}</div>` : ""}
+        ${item.plot ? `<div class="mr-ed-section"><div class="mr-ed-head"><span class="mr-ed-title">Storyline</span></div><div class="mr-info-text" data-mr-plot-text>${formatStorylineInlineHTML(item.plot, state.activeDetailState.plotExpanded)}</div></div>` : ""}
         ${castHtml}
         ${seasonsHtml}
         <div class="mr-ed-section mr-related-section hidden" data-mr-related-section>
@@ -7162,13 +7249,21 @@
       };
     }
     const cp = body.querySelector("[data-mr-det-copy]"); if (cp) cp.onclick = () => copyText(item.imdbId, `Copied ${item.imdbId}`);
-    const pt = body.querySelector("[data-mr-plot-toggle]");
-    if (pt) pt.onclick = () => {
-      state.activeDetailState.plotExpanded = !state.activeDetailState.plotExpanded;
-      const plotEl = body.querySelector("[data-mr-plot-text]");
-      if (plotEl) plotEl.textContent = (longPlot && !state.activeDetailState.plotExpanded) ? (item.plot || "").slice(0, 260) + "..." : (item.plot || "");
-      pt.textContent = state.activeDetailState.plotExpanded ? "Show less" : "Read more";
-    };
+    const plotBoxEl = body.querySelector("[data-mr-plot-text]");
+    if (plotBoxEl && longPlot) {
+      plotBoxEl.onclick = (ev) => {
+        if (!ev.target.closest("[data-mr-plot-toggle]") && window.getSelection?.()?.toString()) return;
+        state.activeDetailState.plotExpanded = !state.activeDetailState.plotExpanded;
+        plotBoxEl.innerHTML = formatStorylineInlineHTML(item.plot, state.activeDetailState.plotExpanded);
+      };
+      plotBoxEl.onkeydown = (ev) => {
+        if ((ev.key === "Enter" || ev.key === " ") && ev.target.closest("[data-mr-plot-toggle]")) {
+          ev.preventDefault();
+          state.activeDetailState.plotExpanded = !state.activeDetailState.plotExpanded;
+          plotBoxEl.innerHTML = formatStorylineInlineHTML(item.plot, state.activeDetailState.plotExpanded);
+        }
+      };
+    }
 
     const launchPersonSearch = (name) => {
       const pName = String(name || "").trim();
@@ -7326,7 +7421,11 @@
           return;
         }
         const card = e.target.closest("[data-mr-ep-card]");
-        if (card) card.classList.toggle("expanded");
+        if (card) {
+          card.classList.toggle("expanded");
+          const epFlow = card.querySelector(".mr-ep-flow");
+          if (epFlow) applyOneFloatFlowBlock(epFlow, ".mr-ep-thumb", ".mr-ep-plot", 14);
+        }
       };
     }
     body.scrollTop = prevScroll;

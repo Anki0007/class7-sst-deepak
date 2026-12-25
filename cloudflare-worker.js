@@ -2470,7 +2470,7 @@ export class AdminSessionLock {
         if (!isAdm && disUnlockAt > now) {
           const remainingMs = disUnlockAt - now;
           return json({
-            error: `Ye show disapprove kiya gaya tha. Exact 24 hours ke baad (${formatWaitHoursText(remainingMs)} mein) dobara request kar sakte hain.`,
+            error: `Ye show rejected kiya gaya tha. Exact 24 hours ke baad (${formatWaitHoursText(remainingMs)} mein) dobara request kar sakte hain.`,
             code: "DISAPPROVED_COOLDOWN",
             uid: rec.uid,
             unlockAt: disUnlockAt,
