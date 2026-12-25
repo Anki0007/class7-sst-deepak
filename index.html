@@ -13411,6 +13411,15 @@ function renderMonths(year) {
         #tracker-homework-notice .notice-flash-item{display:inline-block;flex:none;white-space:nowrap}
         html.tracker-tab-hidden #tracker-homework-notice .notice-card.has-flash,html.tracker-tab-hidden #tracker-homework-notice .notice-flash-bar,.ui-bg-locked #tracker-homework-notice .notice-card.has-flash,[inert] #tracker-homework-notice .notice-card.has-flash{animation-play-state:paused !important}
 #tracker-homework-notice .notice-card.is-movie-notice{border-color:rgba(56,189,248,.42);padding:7px 9px}
+#tracker-homework-notice .notice-card.is-movie-notice .notice-bg{object-fit:fill;opacity:.78;-webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,.98) 0%,rgba(0,0,0,.88) 58%,rgba(0,0,0,.34) 86%,transparent 100%);mask-image:linear-gradient(180deg,rgba(0,0,0,.98) 0%,rgba(0,0,0,.88) 58%,rgba(0,0,0,.34) 86%,transparent 100%)}
+#tracker-homework-notice .notice-card.is-movie-notice .notice-bg.is-cover-idle{opacity:0 !important}
+#tracker-homework-notice .notice-card.is-movie-notice .notice-bg.is-cover-active.is-portrait-bg{object-fit:cover;object-position:center 22%;opacity:.32;filter:blur(4px) saturate(1.15)}
+html.day-theme-active #tracker-homework-notice .notice-card.is-movie-notice .notice-bg{opacity:.72;-webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,.98) 0%,rgba(0,0,0,.92) 62%,rgba(0,0,0,.44) 88%,transparent 100%);mask-image:linear-gradient(180deg,rgba(0,0,0,.98) 0%,rgba(0,0,0,.92) 62%,rgba(0,0,0,.44) 88%,transparent 100%)}
+html.day-theme-active #tracker-homework-notice .notice-card.is-movie-notice .notice-bg.is-cover-active.is-portrait-bg{opacity:.24}
+html:not(.day-theme-active) #tracker-homework-notice .notice-card.is-movie-notice.has-notice-bg::before{background:linear-gradient(180deg,rgba(6,9,18,.28) 0%,rgba(6,9,18,.14) 58%,transparent 100%) !important}
+html.day-theme-active #tracker-homework-notice .notice-card.is-movie-notice.has-notice-bg::before{background:linear-gradient(180deg,rgba(248,250,252,.52) 0%,rgba(248,250,252,.28) 58%,transparent 100%) !important}
+html:not(.day-theme-active) #tracker-homework-notice .notice-card.is-movie-notice .notice-title,html:not(.day-theme-active) #tracker-homework-notice .notice-card.is-movie-notice .notice-topic{text-shadow:0 1px 3px rgba(0,0,0,.96)}
+html.day-theme-active #tracker-homework-notice .notice-card.is-movie-notice .notice-title,html.day-theme-active #tracker-homework-notice .notice-card.is-movie-notice .notice-topic{text-shadow:0 1px 2px rgba(255,255,255,.98),0 0 8px rgba(255,255,255,.92),0 0 14px rgba(255,255,255,.78)}
 #tracker-homework-notice .notice-card.is-movie-notice .notice-row{min-height:18px;gap:3.5px}
 #tracker-homework-notice .notice-card.is-movie-notice .notice-row+.notice-row{margin-top:3px}
 #tracker-homework-notice .notice-card.is-movie-notice .notice-title{margin-top:3px;font-size:12px;line-height:1.25}
@@ -13832,17 +13841,31 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                     const topChips=[`<span class="notice-chip is-mov-type">${esc(isSeries?'📺 '+mType:'🎬 '+mType)}</span>`];
                     if(meta.rating)topChips.push(`<span class="notice-chip is-mov-rate" aria-label="IMDb ${esc(Number(meta.rating).toFixed(1))}"><span class="notice-imdb-logo">IMDb</span><span>★ ${esc(Number(meta.rating).toFixed(1))}</span></span>`);
                     if(meta.age)topChips.push(`<span class="notice-chip is-mov-age">${esc(meta.age)}</span>`);
-                    const compactTags=[...(item.labels||[]).slice(0,2),...(item.sizes||[]).slice(0,1),...(item.tags||[]).slice(0,1)].filter(Boolean);
+                    const compactTags=[];
+                    const epCodeLowSet=new Set((item.episodeCodes||[]).map(c=>String(c).toLowerCase()));
+                    const pushNoticeTag=rawTag=>{
+                        const s=String(rawTag||'').trim();
+                        if(!s)return;
+                        if(item.episodeSummary&&(/^\s*s\d{1,2}(?:\s*e\d{1,3})?\s*$/i.test(s)||epCodeLowSet.has(s.replace(/\s+/g,'').toLowerCase())))return;
+                        if(!compactTags.some(x=>x.toLowerCase()===s.toLowerCase()))compactTags.push(s);
+                    };
+                    (item.labels||[]).forEach(pushNoticeTag);
+                    (item.tags||[]).forEach(pushNoticeTag);
+                    const finalTags=compactTags.slice(0,2);
                     const metaRowParts=[];
-                    if(compactTags.length)metaRowParts.push(...compactTags.map(t=>`<span class="notice-chip notice-chapter" style="min-height:17px;padding:1px 5px;font-size:9px;"><span>${esc(t)}</span></span>`));
+                    if(finalTags.length)metaRowParts.push(...finalTags.map(t=>`<span class="notice-chip notice-chapter" style="min-height:17px;padding:1px 5px;font-size:9px;"><span>${esc(t)}</span></span>`));
                     if(Array.isArray(meta.genres)&&meta.genres.length)metaRowParts.push(`<span class="notice-topic" style="display:inline;margin:0;font-size:9.5px;">${esc(meta.genres.slice(0,2).join(' · '))}</span>`);
                     const subChipsHtml=metaRowParts.length?`<div class="notice-row">${metaRowParts.join('')}</div>`:'';
                     const epLineHtml=item.episodeSummary?`<div class="notice-movie-eps">📺 ${esc(item.episodeSummary)}</div>`:'';
-                    const coverList=mPoster?[mPoster]:[];
-                    const bgHtml=mPoster?`<img class="notice-bg is-cover-active" src="${esc(mPoster)}" data-covers="${esc(JSON.stringify(coverList))}" alt="" aria-hidden="true" loading="eager" decoding="async" referrerpolicy="no-referrer"><img class="notice-bg is-cover-idle" src="${esc(mPoster)}" alt="" aria-hidden="true" loading="eager" decoding="async" referrerpolicy="no-referrer">`:'';
+                    const dropList=[...(Array.isArray(meta.backdrops)?meta.backdrops:[]),meta.backdrop].map(u=>String(u||'').trim()).filter(u=>u&&u!==mPoster);
+                    const dedupDrops=[];
+                    for(const u of dropList){if(!dedupDrops.includes(u))dedupDrops.push(u);}
+                    const coverList=[...dedupDrops.slice(0,5),...(mPoster?[mPoster]:[])];
+                    const firstBg=coverList[0]||'';
+                    const bgHtml=firstBg?`<img class="notice-bg is-cover-active" src="${esc(firstBg)}" data-covers="${esc(JSON.stringify(coverList))}" alt="" aria-hidden="true" loading="eager" decoding="async" referrerpolicy="no-referrer"><img class="notice-bg is-cover-idle" alt="" aria-hidden="true" loading="eager" decoding="async" referrerpolicy="no-referrer">`:'';
                     const previewItems=mPoster?[{url:mPoster,fallback:''}]:[];
                     const imageHtml=previewItems.length?`<div class="notice-image-stack" data-preview-items="${esc(JSON.stringify(previewItems))}"><img class="notice-image is-preview-active" src="${esc(mPoster)}" alt="${esc(mTitle)}" loading="lazy" decoding="async" referrerpolicy="no-referrer"><img class="notice-image is-preview-idle" alt="" aria-hidden="true" decoding="async"></div>`:'';
-                    return `<article class="notice-card is-movie-notice${mPoster?' has-notice-bg':''}" data-notice-open="${item.index}" data-notice-movie-id="${esc(item.imdbId)}" data-notice-movie-season="${item.primarySeason||''}" data-notice-movie-ep="${item.primaryEpisode||''}" data-notice-movie-title="${esc(mTitle)}" role="button" tabindex="0" aria-label="Open ${esc(mTitle)}">${bgHtml}<div class="notice-copy"><div class="notice-row">${topChips.join('')}</div><b class="notice-title">${esc(mTitle)}${mYear?` <span style="opacity:.78;font-weight:700">(${esc(mYear)})</span>`:''}</b>${epLineHtml}${subChipsHtml}${upload}</div>${imageHtml}</article>`;
+                    return `<article class="notice-card is-movie-notice${firstBg?' has-notice-bg':''}" data-notice-open="${item.index}" data-notice-movie-id="${esc(item.imdbId)}" data-notice-movie-season="${item.primarySeason||''}" data-notice-movie-ep="${item.primaryEpisode||''}" data-notice-movie-title="${esc(mTitle)}" role="button" tabindex="0" aria-label="Open ${esc(mTitle)}">${bgHtml}<div class="notice-copy"><div class="notice-row">${topChips.join('')}</div><b class="notice-title">${esc(mTitle)}${mYear?` <span style="opacity:.78;font-weight:700">(${esc(mYear)})</span>`:''}</b>${epLineHtml}${subChipsHtml}${upload}</div>${imageHtml}</article>`;
                 }
                 const r=item.row,subjectCell=window.parseHomeworkLabel(r[0],'Subject'),sub=(subjectCell.custom?subjectCell.label:subjectCell.value)||'Other',type=String(r[8]||'').trim(),f=family(sub);
                 const chapterSections=window.parseHomeworkSections(r[1],'Chapter','chapterNumber'),titleSections=window.parseHomeworkSections(r[2],'','chapterName'),pageSections=window.parseHomeworkSections(r[3],'Page No.','page'),topicSections=window.parseHomeworkSections(r[4],'Topic','topic');
@@ -13929,7 +13952,7 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                 setTimeout(()=>{if(noticeRoot.isConnected)openHomeworkInPlace(subject,rowIndex,titleHint);},100);
             });
             noticeRoot.addEventListener('keydown',event=>{if((event.key==='Enter'||event.key===' ')&&event.target.matches('.notice-card[data-notice-open]')){event.preventDefault();event.target.click();}});
-            const rotateCover=card=>{let urls=[];try{urls=JSON.parse(card.querySelector('.notice-bg.is-cover-active[data-covers]')?.dataset.covers||'[]');}catch{}let active=card.querySelector('.notice-bg.is-cover-active'),idle=card.querySelector('.notice-bg.is-cover-idle');const disable=()=>{card.classList.remove('has-notice-bg');card.querySelectorAll('.notice-bg').forEach(img=>img.remove());};if(!active||!idle||!urls.length){disable();return;}let current=Math.max(0,urls.indexOf(active.getAttribute('src'))),swapping=false,activeErrorHandler=null;const failed=new Set();const attachActiveError=()=>{activeErrorHandler=()=>{failed.add(current);if(failed.size>=urls.length)disable();else next();};active.addEventListener('error',activeErrorHandler,{once:true});};const next=()=>{if(!card.isConnected||swapping)return;for(let step=1;step<=urls.length;step++){const idx=(current+step)%urls.length;if(idx===current||failed.has(idx))continue;swapping=true;let settled=false;const loaded=()=>{if(settled)return;settled=true;idle.removeEventListener('error',errored);if(!card.isConnected){swapping=false;return;}requestAnimationFrame(()=>{if(!card.isConnected){swapping=false;return;}active.removeEventListener('error',activeErrorHandler);activeErrorHandler=null;active.classList.remove('is-cover-active');active.classList.add('is-cover-idle');idle.classList.remove('is-cover-idle');idle.classList.add('is-cover-active');const previous=active;active=idle;idle=previous;current=idx;attachActiveError();swapping=false;});};const errored=()=>{if(settled)return;settled=true;idle.removeEventListener('load',loaded);failed.add(idx);swapping=false;if(failed.size>=urls.length)disable();else next();};idle.addEventListener('load',loaded,{once:true});idle.addEventListener('error',errored,{once:true});if(idle.getAttribute('src')===urls[idx]&&idle.complete&&idle.naturalWidth){loaded();return;}idle.src=urls[idx];return;}if(failed.size>=urls.length)disable();};card._coverNext=next;attachActiveError();};
+            const rotateCover=card=>{let urls=[];try{urls=JSON.parse(card.querySelector('.notice-bg.is-cover-active[data-covers]')?.dataset.covers||'[]');}catch{}let active=card.querySelector('.notice-bg.is-cover-active'),idle=card.querySelector('.notice-bg.is-cover-idle');const isMovie=card.classList.contains('is-movie-notice');const fitMovieBg=img=>{if(!isMovie||!img||!img.naturalWidth)return;img.classList.toggle('is-portrait-bg',img.naturalHeight>img.naturalWidth*1.05);};const disable=()=>{card.classList.remove('has-notice-bg');card.querySelectorAll('.notice-bg').forEach(img=>img.remove());};if(!active||!idle||!urls.length){disable();return;}let current=Math.max(0,urls.indexOf(active.getAttribute('src'))),swapping=false,activeErrorHandler=null;const failed=new Set();const attachActiveError=()=>{if(isMovie){if(active.complete&&active.naturalWidth)fitMovieBg(active);else active.addEventListener('load',()=>fitMovieBg(active),{once:true});}activeErrorHandler=()=>{failed.add(current);if(failed.size>=urls.length)disable();else next();};active.addEventListener('error',activeErrorHandler,{once:true});};const next=()=>{if(!card.isConnected||swapping)return;for(let step=1;step<=urls.length;step++){const idx=(current+step)%urls.length;if(idx===current||failed.has(idx))continue;swapping=true;let settled=false;const loaded=()=>{if(settled)return;settled=true;idle.removeEventListener('error',errored);if(!card.isConnected){swapping=false;return;}fitMovieBg(idle);requestAnimationFrame(()=>{if(!card.isConnected){swapping=false;return;}active.removeEventListener('error',activeErrorHandler);activeErrorHandler=null;active.classList.remove('is-cover-active');active.classList.add('is-cover-idle');idle.classList.remove('is-cover-idle');idle.classList.add('is-cover-active');const previous=active;active=idle;idle=previous;current=idx;attachActiveError();swapping=false;});};const errored=()=>{if(settled)return;settled=true;idle.removeEventListener('load',loaded);failed.add(idx);swapping=false;if(failed.size>=urls.length)disable();else next();};idle.addEventListener('load',loaded,{once:true});idle.addEventListener('error',errored,{once:true});if(idle.getAttribute('src')===urls[idx]&&idle.complete&&idle.naturalWidth){loaded();return;}idle.src=urls[idx];return;}if(failed.size>=urls.length)disable();};card._coverNext=next;attachActiveError();};
             noticeRoot.querySelectorAll('.notice-card.has-notice-bg').forEach(rotateCover);
             const previewStacks=[...noticeRoot.querySelectorAll('.notice-image-stack')];previewStacks.forEach(startNoticeImageCycle);
             const setNoticeInterval=(fn,ms)=>window.SceneActivity?.setVisibleInterval ? window.SceneActivity.setVisibleInterval(noticeRoot, fn, ms) : setInterval(fn, ms);
@@ -16475,7 +16498,7 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
         const MOVIE_NOTIF_STORAGE_KEY = 'cinespace_movie_notifs_v1';
         const MOVIE_NOTIF_CHECK_KEY = 'cinespace_movie_notif_chk_v1';
         const MOVIE_REQ_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-        const ASSET_VER = '20261225-v63';
+        const ASSET_VER = '20261225-v64';
         const MOVIE_SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTqsWVwkzMK3Q3rgy9o-VKdgiM2kLS4M2Mci5eqkJhDc7zS7P7bYxTXN5Khra9axNMD59WkPvzjz1jC/pub?output=csv';
         const MOVIE_SHEET_META_CACHE_KEY = 'tracker_movie_sheet_meta_v1';
         let portalLoadPromise = null;
@@ -16838,6 +16861,7 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                     const c = cache[it.imdbId];
                     if (c && now - Number(c.at || 0) < 24 * 60 * 60 * 1000) {
                         it.movieMeta = c;
+                        if (!c.hasBackdropCheck) missing.push(it);
                     } else {
                         missing.push(it);
                     }
@@ -16855,21 +16879,27 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                     const isSeries = Boolean(it.episodeSummary || it.primarySeason);
                     const cmType = isSeries ? 'series' : 'movie';
                     const id = it.imdbId;
-                    let meta = cache[id] || { imdbId: id, title: it.titleHint || id.toUpperCase(), year: null, poster: '', rating: null, genres: [], age: '', type: cmType, at: now };
+                    const prev = cache[id];
+                    let meta = (prev && typeof prev === 'object')
+                        ? { ...prev, backdrops: Array.isArray(prev.backdrops) ? [...prev.backdrops] : [], backdrop: prev.backdrop || '' }
+                        : { imdbId: id, title: it.titleHint || id.toUpperCase(), year: null, poster: '', backdrop: '', backdrops: [], rating: null, genres: [], age: '', type: cmType, at: now };
+                    const olaDrops = [], cmDrops = [];
+                    const fetcher = window.trackerFetchWithTimeout || ((u, opts) => fetch(u, opts));
                     const jobs = [
-                        (window.trackerFetchWithTimeout ? window.trackerFetchWithTimeout(`https://v3-cinemeta.strem.io/meta/${cmType}/${id}.json`, {}, 2100) : fetch(`https://v3-cinemeta.strem.io/meta/${cmType}/${id}.json`))
+                        fetcher(`https://v3-cinemeta.strem.io/meta/${cmType}/${id}.json`, {}, 2100)
                             .then(r => r && r.ok ? r.json() : null).then(d => {
                                 const m = d?.meta;
                                 if (!m) return;
                                 if (m.name) meta.title = m.name;
                                 if (m.poster) meta.poster = m.poster;
+                                if (m.background && m.background !== m.poster && !/\/poster\//i.test(m.background)) cmDrops.push(m.background);
                                 const ym = String(m.releaseInfo || m.year || '').match(/\b(19\d\d|20\d\d)\b/);
                                 if (ym) meta.year = Number(ym[1]);
                                 if (m.imdbRating && !Number.isNaN(Number(m.imdbRating))) meta.rating = Number(m.imdbRating);
                                 if (Array.isArray(m.genres) && m.genres.length) meta.genres = m.genres.slice(0, 3);
                                 if (m.type) meta.type = m.type;
                             }).catch(() => {}),
-                        (window.trackerFetchWithTimeout ? window.trackerFetchWithTimeout(`https://v2.sg.media-imdb.com/suggestion/x/${id}.json`, {}, 2000) : fetch(`https://v2.sg.media-imdb.com/suggestion/x/${id}.json`))
+                        fetcher(`https://v2.sg.media-imdb.com/suggestion/x/${id}.json`, {}, 2000)
                             .then(r => r && r.ok ? r.json() : null).then(d => {
                                 const h = Array.isArray(d?.d) ? d.d.find(x => String(x?.id || '').toLowerCase() === id) || d.d[0] : null;
                                 if (!h) return;
@@ -16877,19 +16907,32 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                                 if (h.y && !meta.year) meta.year = Number(h.y);
                                 if (h.i?.imageUrl && !meta.poster) meta.poster = h.i.imageUrl;
                                 if (h.qid && !meta.type) meta.type = /tv/i.test(h.qid) ? 'series' : 'movie';
-                            }).catch(() => {})
+                            }).catch(() => {}),
+                        (typeof WORKER_ORIGIN === 'string' && WORKER_ORIGIN
+                            ? fetcher(`${WORKER_ORIGIN}/?action=olamovies_media&id=${encodeURIComponent(id)}&t=${cmType}${it.titleHint ? `&q=${encodeURIComponent(it.titleHint)}` : ''}`, {}, 2200)
+                                .then(r => r && r.ok ? r.json() : null).then(d => {
+                                    if (Array.isArray(d?.backdrops)) d.backdrops.slice(0, 5).forEach(u => { if (u && typeof u === 'string') olaDrops.push(u.trim()); });
+                                }).catch(() => {})
+                            : Promise.resolve())
                     ];
                     await Promise.allSettled(jobs);
+                    const mergedDrops = [];
+                    for (const u of [...olaDrops, ...cmDrops, ...(meta.backdrops || [])]) {
+                        if (u && u !== meta.poster && !mergedDrops.includes(u)) mergedDrops.push(u);
+                    }
+                    meta.backdrops = mergedDrops.slice(0, 6);
+                    meta.backdrop = meta.backdrops[0] || '';
+                    meta.hasBackdropCheck = true;
                     meta.at = Date.now();
                     cache[id] = meta;
                     it.movieMeta = meta;
                 };
                 await Promise.race([
                     Promise.allSettled(missing.slice(0, 8).map(fetchOne)),
-                    new Promise(r => setTimeout(r, 2300))
+                    new Promise(r => setTimeout(r, 2400))
                 ]);
                 saveMetaCache(cache);
-                return missing.some(it => Boolean(it.movieMeta?.title && it.movieMeta.title !== it.imdbId.toUpperCase()) || Boolean(it.movieMeta?.poster));
+                return missing.some(it => Boolean(it.movieMeta?.title && it.movieMeta.title !== it.imdbId.toUpperCase()) || Boolean(it.movieMeta?.poster) || Boolean(it.movieMeta?.backdrop));
             };
 
             const directPlay = (entry, meta = {}) => {

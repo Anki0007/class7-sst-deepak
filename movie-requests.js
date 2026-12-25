@@ -4232,7 +4232,12 @@
             });
           };
           nextLayer.removeAttribute("loading");
-          nextLayer.onload = () => finishSwap();
+          nextLayer.onload = () => {
+            if (nextLayer.isConnected && nextLayer.naturalWidth >= 20) {
+              nextLayer.classList.toggle("is-portrait-bg", nextLayer.naturalHeight > nextLayer.naturalWidth * 1.05);
+            }
+            finishSwap();
+          };
           nextLayer.onerror = () => {
             hero._bgSwapping = false;
             hero._slidesArr = (hero._slidesArr || []).filter(u => u !== nextSrc);
@@ -5736,12 +5741,14 @@
           ...(Array.isArray(heroMeta.backdrops) ? heroMeta.backdrops : []),
           ...(Array.isArray(grp.firstReq?.backdrops) ? grp.firstReq.backdrops : []),
           grp.backdrop, grp.firstReq?.backdrop, heroMeta.backdrop
-        ].map(cleanImgUrl).filter(Boolean).filter(u => u !== grpPosterFb))];
+        ].map(cleanImgUrl).filter(Boolean).filter(u => u !== grpPosterFb && !/\/poster\//i.test(u)))];
+        const grpEpStills = eps.map(ep => cleanImgUrl(ep?.poster)).filter(u => u && u !== grpPosterFb && !/\/poster\//i.test(u)).slice(0, 4);
         const grpSecondaryDrop = grp.imdbId ? cleanImgUrl(`https://images.metahub.space/background/medium/${grp.imdbId}/img`) : "";
         const slideList = [...new Set([
           ...grpPrimaryDrops,
+          ...grpEpStills,
           ...(grpSecondaryDrop && grpSecondaryDrop !== grpPosterFb ? [grpSecondaryDrop] : []),
-          ...(!grpPrimaryDrops.length && !grpSecondaryDrop && grpPosterFb ? [grpPosterFb] : [])
+          ...(!grpPrimaryDrops.length && !grpEpStills.length && !grpSecondaryDrop && grpPosterFb ? [grpPosterFb] : [])
         ].filter(Boolean))].slice(0, 6);
         const bgUrl = slideList[0] || "";
         const secondBg = slideList[1] || "";
@@ -5931,17 +5938,57 @@
       });
     };
 
+    const bindReqHeroBgHandlers = (rootEl) => {
+      if (!rootEl || !rootEl.isConnected) return;
+      rootEl.querySelectorAll(".mr-req-hero").forEach(heroBox => {
+        const layerA = heroBox.querySelector(".mr-req-bg-img.is-layer-a");
+        if (!layerA || layerA.dataset.mrBgBound) return;
+        layerA.dataset.mrBgBound = "1";
+        let slides = [];
+        try { slides = JSON.parse(heroBox.getAttribute("data-mr-req-slides") || "[]"); } catch {}
+        if (!Array.isArray(slides)) slides = [];
+        heroBox._slidesArr = slides;
+        const pFb = heroBox.getAttribute("data-mr-poster-fb") || "";
+        const tried = new Set();
+        const curInit = layerA.getAttribute("src") || "";
+        if (curInit) tried.add(curInit);
+        const applyImgFit = () => {
+          if (!layerA.isConnected || layerA.naturalWidth < 20) return;
+          layerA.classList.toggle("is-portrait-bg", layerA.naturalHeight > layerA.naturalWidth * 1.05);
+          layerA.classList.add("is-loaded");
+        };
+        const advanceNext = () => {
+          if (!heroBox.isConnected || !layerA.isConnected) return;
+          layerA.classList.remove("is-loaded");
+          const pool = [...(Array.isArray(heroBox._slidesArr) ? heroBox._slidesArr : slides), ...(pFb ? [pFb] : [])];
+          const nextUrl = pool.find(u => u && !tried.has(u));
+          if (!nextUrl) return;
+          tried.add(nextUrl);
+          layerA.src = nextUrl;
+        };
+        layerA._mrAdvanceBg = advanceNext;
+        layerA.addEventListener("load", applyImgFit);
+        layerA.addEventListener("error", advanceNext);
+        if (layerA.complete) {
+          if (layerA.naturalWidth >= 20) applyImgFit();
+          else if (curInit) advanceNext();
+        }
+      });
+    };
+
     const admInput = panel.querySelector("[data-mr-admin-search]");
     const listBox = panel.querySelector("[data-mr-req-list]");
     if (admInput && listBox) {
       admInput.addEventListener("input", () => {
         state.adminNameFilter = admInput.value;
         listBox.innerHTML = buildCardsHtml();
+        bindReqHeroBgHandlers(panel);
         syncBannerQuotaTimer();
         syncRequestCardLayouts(panel);
       });
     }
     refreshVisibleQuotaUI();
+    bindReqHeroBgHandlers(panel);
     syncBannerQuotaTimer();
     syncRequestCardLayouts(panel);
 
@@ -6027,8 +6074,10 @@
             }
           }
           if (touchedCached) scheduleReqLayoutSync(panel);
-          if (!epsNeedHydrate && (!heroPlotShort || cachedH?.plot)) return;
-        } else if (refReq.backdrops?.length > 1 && refReq.tagline && refReq.ratingVotes && !epsNeedHydrate && !heroPlotShort) {
+          const refP = cleanImgUrl(refReq.parentPoster || refReq.poster);
+          const hasRealBg = cachedH?.backdrop && cachedH.backdrop !== refP && !String(cachedH.backdrop).includes("images.metahub.space/background/");
+          if (!epsNeedHydrate && (!heroPlotShort || cachedH?.plot) && hasRealBg) return;
+        } else if (refReq.backdrops?.length > 1 && refReq.tagline && refReq.ratingVotes && !epsNeedHydrate && !heroPlotShort && refReq.backdrops[0] !== (refReq.parentPoster || refReq.poster) && !String(refReq.backdrops[0] || "").includes("images.metahub.space/background/")) {
           enrichCache.set(cK, { backdrop: refReq.backdrop, backdrops: refReq.backdrops, tagline: refReq.tagline, rating: refReq.rating, ratingVotes: refReq.ratingVotes, ratingSource: refReq.ratingSource, genres: refReq.genres, age: refReq.age, statusObj: refReq.statusObj, plot: isSerRef ? refReq.parentPlot : refReq.plot });
           return;
         }
@@ -6047,7 +6096,7 @@
             const tType = isSer ? "series" : "movie";
             const tmp = { imdbId: refReq.imdbId || "", title: tQ, year: yQ, type: tType, tagline: refReq.tagline || "", backdrop: refReq.backdrop || "", genres: refReq.genres || [] };
             try {
-              const jobs = [fetchOlaMoviesMedia(tmp, null, 2800)];
+              const jobs = [fetchOlaMoviesMedia(tmp, null, 4200)];
               if (tmp.imdbId) {
                 jobs.push(fetchIMDbDetails(tmp.imdbId, null, false));
                 jobs.push(fetchCinemetaMeta(tmp.imdbId, tType, null));
@@ -6100,22 +6149,28 @@
                 }
                 if (updatedEpAny) persistLocalRequests();
               }
-              const refPosterFb = cleanImgUrl(refReq.poster);
+              const refPosterFb = cleanImgUrl(refReq.parentPoster || refReq.poster);
+              const isWeakBg = (u) => !u || u === refPosterFb || /\/poster\//i.test(u) || u.includes("images.metahub.space/background/");
               const t1Drops = [
                 ...(Array.isArray(tmp.olaBackdrops) ? tmp.olaBackdrops : []),
                 ...(Array.isArray(refReq.backdrops) ? refReq.backdrops : []),
                 cleanImgUrl(refReq.backdrop)
-              ].filter(Boolean).filter(u => u !== refPosterFb);
+              ].filter(u => u && !isWeakBg(u));
               const t2Drops = [
                 ...(Array.isArray(tmp.backgrounds) ? tmp.backgrounds : []),
                 ...(Array.isArray(tmp.gallery) ? tmp.gallery : []),
-                cleanImgUrl(tmp.backdrop),
-                tmp.imdbId ? cleanImgUrl(`https://images.metahub.space/background/medium/${tmp.imdbId}/img`) : ""
-              ].filter(Boolean).filter(u => u !== refPosterFb);
+                cleanImgUrl(tmp.backdrop)
+              ].filter(u => u && !isWeakBg(u));
+              const t3EpStills = isSer && Array.isArray(fetchedEps)
+                ? fetchedEps.map(ep => cleanImgUrl(ep?.image?.original || ep?.image?.medium || "")).filter(u => u && u !== refPosterFb).slice(0, 4)
+                : [];
+              const metahubBg = tmp.imdbId ? cleanImgUrl(`https://images.metahub.space/background/medium/${tmp.imdbId}/img`) : "";
               const allDrops = [...new Set([
                 ...t1Drops,
                 ...t2Drops,
-                ...(!t1Drops.length && !t2Drops.length && refPosterFb ? [refPosterFb] : [])
+                ...t3EpStills,
+                ...(metahubBg && metahubBg !== refPosterFb ? [metahubBg] : []),
+                ...(!t1Drops.length && !t2Drops.length && !t3EpStills.length && !metahubBg && refPosterFb ? [refPosterFb] : [])
               ].filter(Boolean))].slice(0, 6);
               const fullHeroPlot = String(tmp.plot || (!isSer ? refReq.plot : (refReq.parentPlot || "")) || "").trim().slice(0, 2400);
               const meta = {
@@ -6143,15 +6198,15 @@
                 }
                 if (meta.backdrop) {
                   const bgEl = cardEl.querySelector(`[data-mr-req-bg="${cssEsc(hk)}"]`);
-                  if (bgEl && (!bgEl.getAttribute("src") || !(bgEl.complete && bgEl.naturalWidth >= 20)) && bgEl.getAttribute("src") !== meta.backdrop) {
-                    bgEl.onload = () => { if (bgEl.isConnected && bgEl.naturalWidth >= 20) bgEl.classList.add("is-loaded"); };
-                    bgEl.onerror = () => {
-                      const pFb = heroBox?.getAttribute("data-mr-poster-fb") || "";
-                      if (pFb && bgEl.getAttribute("src") !== pFb) bgEl.src = pFb;
-                    };
+                  const curBgSrc = bgEl?.getAttribute("src") || "";
+                  const curIsFallback = !curBgSrc || curBgSrc === refPosterFb || curBgSrc === (heroBox?.getAttribute("data-mr-poster-fb") || "") || curBgSrc.includes("images.metahub.space/background/") || bgEl.classList.contains("is-portrait-bg") || !(bgEl.complete && bgEl.naturalWidth >= 20);
+                  if (bgEl && curIsFallback && curBgSrc !== meta.backdrop) {
+                    bgEl.classList.remove("is-loaded", "is-portrait-bg");
                     bgEl.src = meta.backdrop;
                   }
                 }
+                const bgBEl = cardEl.querySelector(`[data-mr-req-bg-b="${cssEsc(hk)}"]`);
+                if (bgBEl && allDrops[1] && !bgBEl.getAttribute("src")) bgBEl.src = allDrops[1];
                 if (meta.tagline) {
                   const tlEl = cardEl.querySelector(`[data-mr-req-tagline="${cssEsc(hk)}"]`);
                   const tlHit = tlEl?.querySelector(".mr-req-tagline-hit") || tlEl;
