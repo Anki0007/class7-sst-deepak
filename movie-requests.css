@@ -3990,7 +3990,7 @@ html.day-theme-active .mr-ep-credit-note {
 .mr-req-hero {
   position: relative;
   overflow: hidden;
-  padding: 11px 11px 10px;
+  padding: 8px 10px 8px;
   cursor: pointer;
   touch-action: manipulation;
   isolation: isolate;
@@ -4063,10 +4063,11 @@ html.day-theme-active .mr-req-hero-info .mr-hero-votes {
 }
 
 .mr-req-hero-row .mr-req-poster {
+  position: relative;
   float: left;
   width: 80px;
   height: 114px;
-  margin: 0 10px 4px 0;
+  margin: 0 10px 2px 0;
   border-radius: 9px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.16);
@@ -4078,12 +4079,171 @@ html.day-theme-active .mr-req-hero-row .mr-req-poster {
   box-shadow: 0 3px 10px rgba(15, 23, 42, 0.14);
 }
 
+/* Pure IMDb Gold Corner Rating Pill inside Poster (top-left) & Episode Thumb (top-right) */
+.mr-poster-imdb-corner {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 1.5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #f5c518;
+  color: #0b0b0b;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  font-size: 9.5px;
+  font-weight: 900;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.mr-poster-imdb-corner.is-ep-tr {
+  top: 3px;
+  right: 3px;
+  left: auto;
+  padding: 1px 4px;
+  font-size: 8.5px;
+  border-radius: 3.5px;
+}
+
+.mr-poster-imdb-corner.is-empty {
+  display: none;
+}
+
+/* Animated Sand Clock Pending Pill (exact status pill height, pure compositor CSS animation) */
+.mr-req-status.is-xs.is-sandclock {
+  height: 19px;
+  min-width: 24px;
+  padding: 0 6px;
+  gap: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.mr-sand-cnt {
+  font-size: 9.2px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.mr-sand-svg {
+  display: block;
+  flex-shrink: 0;
+  transform-box: fill-box;
+  transform-origin: center center;
+  animation: mr-hourglass-flip 3.2s linear infinite;
+}
+
+.mr-sand-top {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: mr-sand-drain 3.2s linear infinite;
+}
+
+.mr-sand-bot {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: mr-sand-fill 3.2s linear infinite;
+}
+
+.mr-sand-stream {
+  animation: mr-sand-flow 3.2s linear infinite;
+}
+
+@keyframes mr-sand-drain {
+  0% { transform: scaleY(1) scaleX(1); }
+  70% { transform: scaleY(0.06) scaleX(0.28); }
+  100% { transform: scaleY(0.06) scaleX(0.28); }
+}
+
+@keyframes mr-sand-fill {
+  0% { transform: scaleY(0.08) scaleX(0.28); }
+  70%, 100% { transform: scaleY(1) scaleX(1); }
+}
+
+@keyframes mr-sand-flow {
+  0%, 3% { opacity: 0.95; }
+  68% { opacity: 0.95; }
+  73%, 100% { opacity: 0; }
+}
+
+@keyframes mr-hourglass-flip {
+  0%, 73% { transform: rotate(0deg); }
+  94%, 100% { transform: rotate(180deg); }
+}
+
+html.is-tab-hidden .mr-sand-svg,
+html.is-tab-hidden .mr-sand-top,
+html.is-tab-hidden .mr-sand-bot,
+html.is-tab-hidden .mr-sand-stream,
+html.is-tab-hidden .mr-req-user-pill.is-overflowing .mr-req-user-txt {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mr-sand-svg, .mr-sand-top, .mr-sand-bot, .mr-sand-stream { animation: none !important; }
+  .mr-req-user-pill.is-overflowing .mr-req-user-txt { animation: none !important; }
+}
+
 .mr-req-hero-top {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
+  flex-wrap: nowrap;
   gap: 5px;
-  margin-bottom: 2px;
+  min-width: 0;
+  margin-bottom: 1px;
+}
+
+.mr-req-hero-top .mr-req-top-left {
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: nowrap;
+  gap: 4px;
+  overflow: hidden;
+}
+
+.mr-req-hero-top .mr-req-user-pill {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  height: 19px;
+  padding: 0 7px;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 9.5px;
+}
+
+.mr-req-user-txt {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.mr-req-user-pill.is-overflowing .mr-req-user-txt {
+  animation: mr-user-pingpong 3.8s ease-in-out infinite alternate;
+}
+
+@keyframes mr-user-pingpong {
+  0%, 16% { transform: translateX(0); }
+  84%, 100% { transform: translateX(var(--mr-user-dx, -32px)); }
+}
+
+.mr-age-chip.is-inline-title {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-left: 5px;
+  padding: 1px 5px;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 1.25;
+  transform: translateY(-1px);
 }
 
 .mr-req-hero-row .mr-req-title {
@@ -4134,16 +4294,22 @@ html.day-theme-active .mr-req-tagline {
 }
 
 .mr-req-hero-plot {
-  margin-top: 4px;
+  margin-top: 3px;
   font-size: 10.5px;
-  line-height: 1.32;
+  line-height: 14px;
   color: rgba(241, 245, 249, 0.92);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95);
   text-align: justify;
   text-justify: inter-word;
   display: block;
-  max-height: 4.02em;
+  max-height: var(--mr-plot-max, 28px);
   overflow: hidden;
+  cursor: pointer;
+}
+
+.mr-req-hero-plot.is-plot-expanded {
+  max-height: none !important;
+  overflow: visible;
 }
 
 .mr-req-hero-plot.is-empty {
@@ -4302,10 +4468,28 @@ html.day-theme-active .mr-req-ep-title .mr-ep-code {
 }
 
 .mr-req-ep-plot {
-  width: 100%;
+  width: auto;
   margin-top: 1px;
   font-size: 10.5px;
-  line-height: 1.32;
+  line-height: 14px;
+  color: var(--mr-muted);
+  display: block;
+  text-align: justify;
+  text-justify: inter-word;
+  max-height: var(--mr-plot-max, 28px);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.mr-req-ep-plot.is-empty {
+  display: none;
+}
+
+.mr-req-ep-card.is-ep-expanded .mr-req-ep-plot {
+  display: block;
+  max-height: none !important;
+  overflow: visible;
+  color: var(--mr-text-2);
 }
 
 /* Compact 2-row slim Admin Controls inside attached episodes */
@@ -4360,6 +4544,10 @@ html.day-theme-active .mr-req-ep-title .mr-ep-code {
   flex-shrink: 0;
 }
 
+.mr-req-hero-top .mr-req-hero-rtools {
+  align-items: center;
+}
+
 .mr-req-rtools-stack {
   display: flex;
   flex-direction: column;
@@ -4371,8 +4559,8 @@ html.day-theme-active .mr-req-ep-title .mr-ep-code {
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
-  width: 82px;
-  max-width: 82px;
+  width: 74px;
+  max-width: 74px;
   height: 15px;
   overflow: hidden;
   white-space: nowrap;
@@ -4410,30 +4598,6 @@ html.day-theme-active .mr-req-hero-rtools .mr-ep-flip-slot {
 
 .mr-req-ep-card[data-mr-ep-expandable] {
   cursor: pointer;
-}
-
-.mr-req-ep-plot {
-  width: auto;
-  margin-top: 1px;
-  font-size: 10.5px;
-  line-height: 1.32;
-  color: var(--mr-muted);
-  display: block;
-  text-align: justify;
-  text-justify: inter-word;
-  max-height: 4.02em;
-  overflow: hidden;
-}
-
-.mr-req-ep-plot.is-empty {
-  display: none;
-}
-
-.mr-req-ep-card.is-ep-expanded .mr-req-ep-plot {
-  display: block;
-  max-height: none;
-  overflow: visible;
-  color: var(--mr-text-2);
 }
 
 .mr-req-ep-card.is-ep-expanded .mr-req-ep-plot.is-empty {
