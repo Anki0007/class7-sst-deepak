@@ -3269,6 +3269,7 @@
         iconClass: m.iconClass || "fa-solid fa-file-video",
         size: m.size || "",
         url: m.url,
+        sources: Array.isArray(m.sources) && m.sources.length ? m.sources : [m.url].filter(Boolean),
         downloadUrl: m.downloadUrl,
         driveId: m.driveId || "",
         title: meta.title || m.label || "Show",
@@ -3276,16 +3277,17 @@
         episodeCode: epCode
       });
       const epEnc = esc(payload);
-      const customLbl = m.hasCustomType && m.label ? ` · ${esc(m.label)}` : "";
-      const szHtml = m.size ? `<span class="mr-sheet-sz">${esc(m.size)}</span>` : "";
-      return `<div class="mr-sheet-media-pair">
-        <button type="button" class="mr-sheet-btn is-play" data-mr-sheet-play="${epEnc}" title="Play ${esc(m.label || "")}">
-          <span class="mr-sheet-ico">▶</span><span class="mr-sheet-lbl">Play${customLbl}</span>${szHtml}
+      const rawTypeLabel = m.hasCustomType && m.label ? String(m.label).trim() : (epCode || "Video File");
+      const showHead = Boolean(rawTypeLabel || m.size);
+      const headHtml = showHead ? `<div class="mr-sheet-media-head"><span class="mr-sheet-meta-left">${m.iconClass ? `<i class="${esc(m.iconClass)} mr-sheet-fa" aria-hidden="true"></i>` : ""}<span class="mr-sheet-meta-lbl">${esc(rawTypeLabel)}</span></span>${m.size ? `<span class="mr-sheet-sz">${esc(m.size)}</span>` : ""}</div>` : "";
+      return `<div class="mr-sheet-media-unit">${headHtml}<div class="mr-sheet-media-pair">
+        <button type="button" class="mr-sheet-btn is-play" data-mr-sheet-play="${epEnc}" title="Play ${esc(m.label || "")}" aria-label="Play ${esc(m.label || "")}">
+          <span class="mr-sheet-ico">▶</span><span class="mr-sheet-lbl">Play</span>
         </button>
-        <button type="button" class="mr-sheet-btn is-dl" data-mr-sheet-dl="${epEnc}" title="Download ${esc(m.label || "")}">
-          ${m.iconClass ? `<i class="${esc(m.iconClass)} mr-sheet-fa" aria-hidden="true"></i>` : `<span class="mr-sheet-ico">⬇</span>`}<span class="mr-sheet-lbl" data-mr-dl-state>${m.hasCustomType && m.label ? esc(m.label) : "Download"}</span>${szHtml}
+        <button type="button" class="mr-sheet-btn is-dl" data-mr-sheet-dl="${epEnc}" title="Download ${esc(m.label || "")}" aria-label="Download ${esc(m.label || "")}">
+          <span class="mr-sheet-ico">⬇</span><span class="mr-sheet-lbl" data-mr-dl-state>Download</span>
         </button>
-      </div>`;
+      </div></div>`;
     }).join("");
     return `<div class="mr-sheet-media-wrap">${rows}</div>`;
   }
@@ -4012,10 +4014,18 @@
       sEl("[data-mr-init-load]")?.classList.add("hidden");
       sEl("[data-mr-controls]")?.classList.remove("hidden");
       state.currentResults = ranked;
-      const vis = getVisibleResults(ranked);
-      if (!sEl("[data-mr-results]")?.children.length) renderResultsList(vis, Math.round(performance.now() - t0), !tasksSettled);
-      else reorderDOMCards(vis);
+      const nextVis = getVisibleResults(ranked);
+      const nextSig = nextVis.slice(0, Math.max(25, Number(state.resultsLimit || 25))).map(x => `${x.uid}:${x._infoReady ? 1 : 0}`).join("|");
+      const listElNow = sEl("[data-mr-results]");
+      if (!listElNow?.children.length) {
+        renderResultsList(nextVis, Math.round(performance.now() - t0), !tasksSettled);
+        if (listElNow) listElNow._mrLastVisSig = nextSig;
+      } else if (listElNow._mrLastVisSig !== nextSig) {
+        listElNow._mrLastVisSig = nextSig;
+        reorderDOMCards(nextVis);
+      }
 
+      const vis = getVisibleResults(ranked);
       const cnt = sEl("[data-mr-count]");
       if (cnt) cnt.textContent = tasksSettled ? `${vis.length} result${vis.length > 1 ? "s" : ""}` : `${vis.length} result${vis.length > 1 ? "s" : ""} (loading more...)`;
       const lat = sEl("[data-mr-latency]");
@@ -4048,7 +4058,7 @@
         flushStream(false);
         return;
       }
-      if (!flushTimer) flushTimer = setTimeout(() => flushStream(false), 120);
+      if (!flushTimer) flushTimer = setTimeout(() => flushStream(false), 180);
     };
 
     const tasks = [];
@@ -4637,7 +4647,10 @@
     if (idx >= 0) savedRequests[idx] = res.data.request;
     persistLocalRequests();
     renderRequestsContent();
-    showToast(status === "approved" ? "Approved! Message user ko bhej diya." : "Rejected! Message user ko bhej diya.");
+    const trimmedMsg = String(message || "").trim();
+    showToast(status === "approved"
+      ? (trimmedMsg ? "Approved! Message user ko bhej diya." : "Approved!")
+      : (trimmedMsg ? "Rejected! Message user ko bhej diya." : "Rejected!"));
     return true;
   }
 
@@ -5270,24 +5283,48 @@
   }
 
   let detailEpLayoutRaf = 0;
+  let _plotMeasureCtx = null;
+  function getPlotMeasureCtx(plotEl) {
+    if (!_plotMeasureCtx) {
+      const cv = document.createElement("canvas");
+      _plotMeasureCtx = cv.getContext("2d");
+    }
+    try {
+      const cs = window.getComputedStyle(plotEl);
+      _plotMeasureCtx.font = `${cs.fontWeight || "400"} ${cs.fontSize || "11px"} ${cs.fontFamily || "sans-serif"}`;
+    } catch {}
+    return _plotMeasureCtx;
+  }
   function syncSingleLineTitleBoxes(rootEl) {
     if (!rootEl || !rootEl.isConnected) return;
-    rootEl.querySelectorAll("[data-mr-ep-title-scroll]").forEach(box => {
-      const clip = box.querySelector(".mr-ep-name-clip") || box;
-      if (clip.clientWidth <= 0) return;
+    const boxes = [...rootEl.querySelectorAll("[data-mr-ep-title-scroll]")];
+    if (!boxes.length) return;
+    // Phase 1: Batch reset classes so reads happen cleanly without interleaved writes
+    const plans = [];
+    for (const box of boxes) {
       box.classList.remove("is-overflowing");
-      box.style.removeProperty("--mr-ep-loop-dx");
-      box.style.removeProperty("--mr-ep-dur");
+    }
+    // Phase 2: Pure Read pass
+    for (const box of boxes) {
+      const clip = box.querySelector(".mr-ep-name-clip") || box;
+      const clipW = clip.clientWidth;
+      if (clipW <= 0) continue;
       const hit = box.querySelector(".mr-ep-name-hit");
-      if (!hit) return;
+      if (!hit) continue;
       const singleW = Math.ceil(hit.scrollWidth);
-      if (singleW > clip.clientWidth + 2) {
-        const loopDist = singleW + 28;
-        box.style.setProperty("--mr-ep-loop-dx", `-${loopDist}px`);
-        box.style.setProperty("--mr-ep-dur", `${Math.max(4.5, Math.min(14, loopDist / 34)).toFixed(2)}s`);
-        box.classList.add("is-overflowing");
+      plans.push({ box, overflow: singleW > clipW + 2, loopDist: singleW + 28 });
+    }
+    // Phase 3: Pure Write pass
+    for (const p of plans) {
+      if (p.overflow) {
+        p.box.style.setProperty("--mr-ep-loop-dx", `-${p.loopDist}px`);
+        p.box.style.setProperty("--mr-ep-dur", `${Math.max(4.5, Math.min(14, p.loopDist / 34)).toFixed(2)}s`);
+        p.box.classList.add("is-overflowing");
+      } else {
+        p.box.style.removeProperty("--mr-ep-loop-dx");
+        p.box.style.removeProperty("--mr-ep-dur");
       }
-    });
+    }
   }
   function setFloatPlotText(plotEl, textVal, linkLabel, isLess) {
     plotEl.textContent = "";
@@ -5328,8 +5365,11 @@
     const imgRect = img ? img.getBoundingClientRect() : null;
     const plotRect = plot.getBoundingClientRect();
     if (!imgRect || imgRect.height <= 0 || plotRect.width <= 0) return;
-    const lineH = parseFloat(window.getComputedStyle(plot).lineHeight || "") || fallbackLineH;
-    const imgMarginB = parseFloat(window.getComputedStyle(img).marginBottom || "") || 0;
+    const plotCs = window.getComputedStyle(plot);
+    const imgCs = window.getComputedStyle(img);
+    const lineH = parseFloat(plotCs.lineHeight || "") || fallbackLineH;
+    const imgMarginB = parseFloat(imgCs.marginBottom || "") || 0;
+    const imgMarginR = parseFloat(imgCs.marginRight || "") || 8;
     const imgTopRel = Math.max(0, imgRect.top - flowRect.top);
     const plotTopRel = Math.max(0, plotRect.top - flowRect.top);
     const floatBottom = imgTopRel + imgRect.height + imgMarginB;
@@ -5351,6 +5391,25 @@
       if (overflows) {
         const words = fullText.split(/\s+/).filter(Boolean);
         if (words.length > 1) {
+          // Canvas pre-estimation narrows the word cut window to ~1-3 DOM height checks instead of ~10 reflows
+          const ctx = getPlotMeasureCtx(plot);
+          const narrowW = Math.max(48, plotRect.width - imgRect.width - imgMarginR - 4);
+          const fullW = Math.max(80, plotRect.width - 4);
+          const sideLines = Math.max(1, linesAboveBelow);
+          const availTextPx = sideLines * narrowW + Math.max(0, fullW - 68);
+          let estIdx = 1;
+          let accPx = 0;
+          if (ctx) {
+            const spacePx = ctx.measureText(" ").width || 3.5;
+            for (let w = 0; w < words.length; w++) {
+              accPx += ctx.measureText(words[w]).width + spacePx;
+              if (accPx <= availTextPx * 0.96) estIdx = w + 1;
+              else break;
+            }
+          } else {
+            estIdx = Math.max(1, Math.min(words.length - 1, Math.floor(words.length * 0.45)));
+          }
+
           plot.textContent = "";
           const txtNode = document.createTextNode("");
           const moreSpan = document.createElement("span");
@@ -5358,13 +5417,22 @@
           moreSpan.textContent = "read more";
           plot.appendChild(txtNode);
           plot.appendChild(moreSpan);
+
+          const fitsAt = (idx) => {
+            const prefix = words.slice(0, idx).join(" ").replace(/[.,;:\s]+$/, "");
+            txtNode.nodeValue = `${prefix}... `;
+            return fullTopRel + (plot.scrollHeight || plot.getBoundingClientRect().height) <= flowMax + 1;
+          };
+
           let lo = 1, hi = words.length - 1, best = 0;
+          if (estIdx >= 1 && estIdx < words.length) {
+            if (fitsAt(estIdx)) { best = estIdx; lo = estIdx + 1; hi = Math.min(words.length - 1, estIdx + 10); }
+            else { hi = estIdx - 1; lo = Math.max(1, estIdx - 12); }
+          }
+          if (lo > 1 && !fitsAt(lo)) lo = 1;
           while (lo <= hi) {
             const mid = (lo + hi) >> 1;
-            const prefix = words.slice(0, mid).join(" ").replace(/[.,;:\s]+$/, "");
-            txtNode.nodeValue = `${prefix}... `;
-            const hNow = (plot.scrollHeight || plot.getBoundingClientRect().height);
-            if (fullTopRel + hNow <= flowMax + 1) { best = mid; lo = mid + 1; }
+            if (fitsAt(mid)) { best = mid; lo = mid + 1; }
             else { hi = mid - 1; }
           }
           trimmed = best > 0 ? `${words.slice(0, best).join(" ").replace(/[.,;:\s]+$/, "")}... ` : "... ";
@@ -5386,7 +5454,21 @@
   }
   function clampFloatFlowBlocks(rootEl, containerSel, imgSel, plotSel, fallbackLineH = 14) {
     if (!rootEl || !rootEl.isConnected) return;
-    rootEl.querySelectorAll(containerSel).forEach(flow => applyOneFloatFlowBlock(flow, imgSel, plotSel, fallbackLineH));
+    const list = [...rootEl.querySelectorAll(containerSel)];
+    const immediate = list.slice(0, 12);
+    for (const flow of immediate) applyOneFloatFlowBlock(flow, imgSel, plotSel, fallbackLineH);
+    if (list.length > 12) {
+      const rest = list.slice(12);
+      const stepRest = () => {
+        if (!rootEl.isConnected) return;
+        const batch = rest.splice(0, 12);
+        for (const flow of batch) {
+          if (flow.isConnected) applyOneFloatFlowBlock(flow, imgSel, plotSel, fallbackLineH);
+        }
+        if (rest.length) requestAnimationFrame(stepRest);
+      };
+      requestAnimationFrame(stepRest);
+    }
   }
   function syncDetailEpLayouts(rootEl) {
     if (!rootEl || !rootEl.isConnected) return;
@@ -5394,7 +5476,7 @@
     clampFloatFlowBlocks(rootEl, ".mr-ep-card .mr-ep-flow", ".mr-ep-thumb", ".mr-ep-plot", 14);
   }
   function scheduleDetailEpLayoutSync(rootEl) {
-    syncDetailEpLayouts(rootEl);
+    if (!rootEl || !rootEl.isConnected) return;
     if (detailEpLayoutRaf) cancelAnimationFrame(detailEpLayoutRaf);
     detailEpLayoutRaf = requestAnimationFrame(() => {
       detailEpLayoutRaf = 0;
@@ -5818,23 +5900,30 @@
     let reqLayoutRaf = 0;
     const syncRequestCardLayouts = (rootEl) => {
       if (!rootEl || !rootEl.isConnected) return;
-      rootEl.querySelectorAll("[data-mr-user-scroll]").forEach(pill => {
-        pill.classList.remove("is-overflowing");
-        pill.style.removeProperty("--mr-user-dx");
-        const txt = pill.querySelector(".mr-req-user-txt");
-        if (!txt) return;
-        const overflow = Math.ceil(txt.scrollWidth - pill.clientWidth + 8);
-        if (overflow > 3) {
-          pill.style.setProperty("--mr-user-dx", `-${overflow}px`);
-          pill.classList.add("is-overflowing");
+      const pills = [...rootEl.querySelectorAll("[data-mr-user-scroll]")];
+      if (pills.length) {
+        const pillPlans = [];
+        for (const pill of pills) {
+          pill.classList.remove("is-overflowing");
+          pill.style.removeProperty("--mr-user-dx");
         }
-      });
+        for (const pill of pills) {
+          const txt = pill.querySelector(".mr-req-user-txt");
+          if (!txt) continue;
+          const overflow = Math.ceil(txt.scrollWidth - pill.clientWidth + 8);
+          if (overflow > 3) pillPlans.push({ pill, overflow });
+        }
+        for (const p of pillPlans) {
+          p.pill.style.setProperty("--mr-user-dx", `-${p.overflow}px`);
+          p.pill.classList.add("is-overflowing");
+        }
+      }
       syncSingleLineTitleBoxes(rootEl);
       clampFloatFlowBlocks(rootEl, ".mr-req-hero-row.is-float-flow", ".mr-req-poster", ".mr-req-hero-plot", 14);
       clampFloatFlowBlocks(rootEl, ".mr-req-ep-flow", ".mr-req-ep-thumb", ".mr-req-ep-plot", 14);
     };
     const scheduleReqLayoutSync = (rootEl) => {
-      syncRequestCardLayouts(rootEl);
+      if (!rootEl || !rootEl.isConnected) return;
       if (reqLayoutRaf) cancelAnimationFrame(reqLayoutRaf);
       reqLayoutRaf = requestAnimationFrame(() => {
         reqLayoutRaf = 0;
@@ -5849,12 +5938,12 @@
         state.adminNameFilter = admInput.value;
         listBox.innerHTML = buildCardsHtml();
         syncBannerQuotaTimer();
-        scheduleReqLayoutSync(panel);
+        syncRequestCardLayouts(panel);
       });
     }
     refreshVisibleQuotaUI();
     syncBannerQuotaTimer();
-    scheduleReqLayoutSync(panel);
+    syncRequestCardLayouts(panel);
 
     // Lightweight per-card spatial poster theme application (cached sync + bounded async queue)
     {
@@ -5886,7 +5975,9 @@
             if (pal && cardEl.isConnected) setSheetSpatialTheme(cardEl, pal);
           }
         };
-        Promise.allSettled([runThemeWorker(), runThemeWorker()]).catch(() => {});
+        const kickoffThemes = () => { if (panel.isConnected) runThemeWorker().catch(() => {}); };
+        if ("requestIdleCallback" in window) window.requestIdleCallback(kickoffThemes, { timeout: 220 });
+        else setTimeout(kickoffThemes, 24);
       }
     }
 
@@ -6950,7 +7041,7 @@
       if (em.cls) em.cls.split(/\s+/).filter(Boolean).forEach(c => rb.classList.add(c));
       rb.textContent = em.icon;
     });
-    scheduleDetailEpLayoutSync(body);
+    syncDetailEpLayouts(body);
     document.getElementById("movie-detail-sheet")?._syncDock?.();
     window.SharedJumpTop?.schedule?.();
     alignDetailWarningArrows(body);
@@ -7162,6 +7253,7 @@
     const trSlot = sh?.querySelector("[data-mr-trailer-slot]");
     if (trSlot) trSlot.innerHTML = "";
     sh?.classList.add("hidden");
+    document.getElementById("movie-portal-overlay")?.classList.remove("is-bg-paused");
     window.SceneActivity?.refresh?.();
     window.SharedJumpTop?.schedule?.();
   }
@@ -7198,6 +7290,7 @@
     state.activeDetailState = { season: item.matchedSeasonNum || item.seasonNum || null, epFilter: "", epSort: "asc", epLimit: 30, plotExpanded: false, trailerOpen: false, trailerIds: [], trailerIdx: 0 };
     clearShowThemeColor(sh);
     sh.classList.remove("hidden");
+    document.getElementById("movie-portal-overlay")?.classList.add("is-bg-paused");
     if (!navOpts.fromBack) pushPortalHistory(prevVisible ? "movie-detail-nested" : "movie-detail");
     refreshVisibleQuotaUI();
     ensureQuotaSynced();
@@ -7252,17 +7345,22 @@
         }
       });
     }
+    const preSheetSig = JSON.stringify((window.MovieSheetSync?.getMatchesForShow?.(state.activeDetailItem.imdbId, null, null) || []).map(x => `${x.url}|${x.seasonNum}|${x.episodeNum}|${x.label}|${x.size}`));
     window.MovieSheetSync?.refreshIndex?.().then(() => {
       if (!state.activeDetailItem || state.activeDetailItem.uid !== targetUid || !body.isConnected) return;
+      const postSheetSig = JSON.stringify((window.MovieSheetSync?.getMatchesForShow?.(state.activeDetailItem.imdbId, null, null) || []).map(x => `${x.url}|${x.seasonNum}|${x.episodeNum}|${x.label}|${x.size}`));
       const detMediaMount = body.querySelector("[data-mr-det-sheet-media]");
       if (detMediaMount && !isBulkSeriesItem(state.activeDetailItem)) {
-        detMediaMount.innerHTML = buildSheetMediaButtonsHTML(state.activeDetailItem.imdbId, state.activeDetailItem.seasonNum || null, state.activeDetailItem.episodeNum || null, { title: state.activeDetailItem.title, showTitle: state.activeDetailItem.parentShow || state.activeDetailItem.title });
+        const nextBtnHtml = buildSheetMediaButtonsHTML(state.activeDetailItem.imdbId, state.activeDetailItem.seasonNum || null, state.activeDetailItem.episodeNum || null, { title: state.activeDetailItem.title, showTitle: state.activeDetailItem.parentShow || state.activeDetailItem.title });
+        if (detMediaMount.innerHTML !== nextBtnHtml) detMediaMount.innerHTML = nextBtnHtml;
       }
-      const sMapNow = buildSeasonMap(state.activeDetailItem);
-      const epListNow = body.querySelector("[data-mr-ep-list]");
-      if (sMapNow && epListNow) {
-        epListNow.innerHTML = renderEpisodeCardsHTML(state.activeDetailItem, sMapNow);
-        scheduleDetailEpLayoutSync(body);
+      if (preSheetSig !== postSheetSig || state.activeDetailState.season) {
+        const sMapNow = buildSeasonMap(state.activeDetailItem);
+        const epListNow = body.querySelector("[data-mr-ep-list]");
+        if (sMapNow && epListNow && preSheetSig !== postSheetSig) {
+          epListNow.innerHTML = renderEpisodeCardsHTML(state.activeDetailItem, sMapNow);
+          scheduleDetailEpLayoutSync(body);
+        }
       }
     }).catch(() => {});
     if (needBgAgeRetry) scheduleBackgroundAgeRetry(state.activeDetailItem, body, signal);
@@ -7644,7 +7742,7 @@
       }
     }
 
-    scheduleDetailEpLayoutSync(body);
+    syncDetailEpLayouts(body);
     document.getElementById("movie-detail-sheet")?._syncDock?.();
     window.SharedJumpTop?.schedule?.();
     alignDetailWarningArrows(body);

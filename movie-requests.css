@@ -777,8 +777,8 @@ html.day-theme-active .mr-spot-card {
 }
 /* ---------- Explicit/Nudity Image Blur (Pure blur, NO 18+ text overlay) ---------- */
 img.mr-adult-blur {
-  filter: blur(14px) saturate(0.75);
-  transform: scale(1.16);
+  filter: blur(8px);
+  transform: scale(1.08);
 }
 
 .mr-trend-strip {
@@ -2183,8 +2183,7 @@ html.day-theme-active .mr-det-suggest-wrap {
   opacity: 0;
   z-index: 0;
   pointer-events: none;
-  will-change: opacity;
-  transition: opacity 0.85s ease-in-out;
+  transition: opacity 0.55s ease-in-out;
 }
 .mr-cinema-bg-img.is-loaded {
   opacity: 0.74;
@@ -2231,7 +2230,7 @@ html.day-theme-active .mr-cinema-hero .mr-hero-title {
 .mr-cinema-hero .mr-hero-parent,
 .mr-cinema-hero .mr-hero-score,
 .mr-cinema-hero .mr-hero-votes {
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.98), 0 0 10px rgba(0, 0, 0, 0.92), 0 0 20px rgba(0, 0, 0, 0.72);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.96);
 }
 html.day-theme-active .mr-cinema-hero .mr-hero-title,
 html.day-theme-active .mr-cinema-hero .mr-hero-tagline,
@@ -2240,7 +2239,7 @@ html.day-theme-active .mr-cinema-hero .mr-hero-alt,
 html.day-theme-active .mr-cinema-hero .mr-hero-parent,
 html.day-theme-active .mr-cinema-hero .mr-hero-score,
 html.day-theme-active .mr-cinema-hero .mr-hero-votes {
-  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.99), 0 0 10px rgba(255, 255, 255, 0.96), 0 0 18px rgba(255, 255, 255, 0.88);
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.96);
 }
 .mr-cinema-hero .mr-hero-alt,
 .mr-cinema-hero .mr-hero-votes,
@@ -4216,18 +4215,66 @@ html.day-theme-active .mr-ep-del-btn {
   padding: 5px 8px;
 }
 
-/* ---------- G-Sheet Direct Play FIRST + Download Inline Buttons ---------- */
+/* ---------- G-Sheet Unified Media Action Pill (Single File Size + Clear Play / Download + V1/V2) ---------- */
 .mr-sheet-media-wrap {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
   margin-top: 6px;
+}
+
+.mr-sheet-media-unit {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid var(--mr-border-hi, rgba(56, 189, 248, 0.34));
+  background: var(--mr-surface-2);
+}
+
+html.day-theme-active .mr-sheet-media-unit {
+  border-color: #cbd5e1;
+  background: #f8fafc;
+}
+
+.mr-sheet-media-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 8px;
+  background: rgba(15, 23, 42, 0.45);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--mr-text-2);
+  min-width: 0;
+}
+
+html.day-theme-active .mr-sheet-media-head {
+  background: #e2e8f0;
+  border-bottom-color: #cbd5e1;
+  color: #1e293b;
+}
+
+.mr-sheet-meta-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.mr-sheet-meta-lbl {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .mr-sheet-media-pair {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  gap: 0;
 }
 
 .mr-sheet-btn {
@@ -4235,42 +4282,41 @@ html.day-theme-active .mr-ep-del-btn {
   align-items: center;
   justify-content: center;
   gap: 5px;
-  min-height: 32px;
+  min-height: 31px;
   padding: 4px 8px;
-  border-radius: 9px;
+  border-radius: 0;
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 850;
   line-height: 1.15;
   cursor: pointer;
   touch-action: manipulation;
   min-width: 0;
-  border: 1px solid transparent;
+  border: 0;
 }
 
 .mr-sheet-btn.is-play {
   background: linear-gradient(135deg, #059669, #10b981);
   color: #ffffff;
-  border-color: rgba(52, 211, 153, 0.5);
+  border-right: 1px solid rgba(255, 255, 255, 0.22);
 }
 
 .mr-sheet-btn.is-dl {
   background: linear-gradient(135deg, #2563eb, #0284c7);
   color: #ffffff;
-  border-color: rgba(96, 165, 250, 0.5);
 }
 
 .mr-sheet-btn.is-dl.is-v1-loading {
-  opacity: 0.8;
+  background: linear-gradient(135deg, #0369a1, #0ea5e9);
+  opacity: 0.92;
 }
 
 .mr-sheet-btn.is-dl.is-v2 {
   background: linear-gradient(135deg, #7c3aed, #6d28d9);
-  border-color: rgba(167, 139, 250, 0.55);
 }
 
 .mr-sheet-ico,
 .mr-sheet-fa {
-  font-size: 11px;
+  font-size: 10.5px;
   flex-shrink: 0;
 }
 
@@ -4283,11 +4329,16 @@ html.day-theme-active .mr-ep-del-btn {
 .mr-sheet-sz {
   font-size: 9px;
   font-weight: 900;
-  padding: 1px 5px;
+  padding: 1px 6px;
   border-radius: 999px;
-  background: rgba(2, 6, 23, 0.34);
+  background: rgba(2, 6, 23, 0.55);
   color: #f8fafc;
   flex-shrink: 0;
+}
+
+html.day-theme-active .mr-sheet-sz {
+  background: #0f172a;
+  color: #f8fafc;
 }
 
 /* ---------- Single-Episode Rule Guide & Manual Fallback Picker ---------- */
@@ -4383,8 +4434,7 @@ html.day-theme-active .mr-ep-credit-note {
   opacity: 0;
   pointer-events: none;
   z-index: 0;
-  will-change: opacity;
-  transition: opacity 0.85s ease-in-out;
+  transition: opacity 0.55s ease-in-out;
   -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.98) 0%, rgba(0, 0, 0, 0.88) 58%, rgba(0, 0, 0, 0.34) 86%, transparent 100%);
   mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.98) 0%, rgba(0, 0, 0, 0.88) 58%, rgba(0, 0, 0, 0.34) 86%, transparent 100%);
 }
@@ -4440,7 +4490,7 @@ html.day-theme-active .mr-req-bg-tint {
 .mr-req-hero-row .mr-hero-score,
 .mr-req-hero-row .mr-hero-votes,
 .mr-req-hero-row .mr-req-hero-plot {
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.98), 0 0 10px rgba(0, 0, 0, 0.90), 0 0 18px rgba(0, 0, 0, 0.70);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.96);
 }
 
 html.day-theme-active .mr-req-hero-row .mr-req-title,
@@ -4449,7 +4499,7 @@ html.day-theme-active .mr-req-hero-row .mr-hero-eyebrow,
 html.day-theme-active .mr-req-hero-row .mr-hero-score,
 html.day-theme-active .mr-req-hero-row .mr-hero-votes,
 html.day-theme-active .mr-req-hero-row .mr-req-hero-plot {
-  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.99), 0 0 10px rgba(255, 255, 255, 0.96), 0 0 18px rgba(255, 255, 255, 0.88);
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.96);
 }
 
 /* Poster-Derived Adaptive Spatial Theme on Individual Request Cards (Night + Day) */
@@ -4782,7 +4832,14 @@ html.is-tab-hidden .mr-sand-bot,
 html.is-tab-hidden .mr-sand-stream,
 html.is-tab-hidden .mr-status-svg *,
 html.is-tab-hidden .mr-req-user-pill.is-overflowing .mr-req-user-txt,
-html.is-tab-hidden [data-mr-ep-title-scroll].is-overflowing .mr-ep-name-hit {
+html.is-tab-hidden [data-mr-ep-title-scroll].is-overflowing .mr-ep-name-hit,
+#movie-portal-overlay.is-bg-paused .mr-sand-svg,
+#movie-portal-overlay.is-bg-paused .mr-sand-top,
+#movie-portal-overlay.is-bg-paused .mr-sand-bot,
+#movie-portal-overlay.is-bg-paused .mr-sand-stream,
+#movie-portal-overlay.is-bg-paused .mr-status-svg *,
+#movie-portal-overlay.is-bg-paused .mr-req-user-pill.is-overflowing .mr-req-user-txt,
+#movie-portal-overlay.is-bg-paused [data-mr-ep-title-scroll].is-overflowing .mr-ep-name-track {
   animation-play-state: paused !important;
 }
 
@@ -5043,6 +5100,7 @@ html.day-theme-active .mr-req-hero-row .mr-hero-votes {
 .mr-req-ep-card {
   padding: 6px 7px;
   gap: 4px;
+  contain: layout style;
 }
 
 .mr-req-ep-title,
@@ -5091,7 +5149,6 @@ html.day-theme-active .mr-req-hero-row .mr-hero-votes {
 }
 
 [data-mr-ep-title-scroll].is-overflowing .mr-ep-name-track {
-  will-change: transform;
   animation: mr-ep-marquee var(--mr-ep-dur, 7.5s) linear infinite;
 }
 
@@ -5304,7 +5361,6 @@ html.day-theme-active .mr-req-hero-rtools .mr-ep-flip-slot {
 .mr-ep-flip-val {
   display: inline-block;
   transition: opacity 0.14s ease, transform 0.14s ease;
-  will-change: opacity, transform;
 }
 
 .mr-ep-flip-val.is-flip-out {

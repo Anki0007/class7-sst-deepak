@@ -40,16 +40,23 @@ function parseWorkerCsvRows(csvText) {
   if (val.length > 0 || row.length > 0) { row.push(val); rows.push(row); }
   return rows;
 }
+function parseSheetRowMovieTargets(colA) {
+  const lines = String(colA || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  const out = [];
+  for (const raw of lines) {
+    const idM = raw.match(/\b(tt\d{6,10})\b/i);
+    if (!idM) continue;
+    const imdbId = idM[1].toLowerCase();
+    const epM = raw.match(/\b(?:s|season)\s*0*(\d{1,3})\s*[._:\-\s]*\s*(?:e|ep|episode)\s*0*(\d{1,4})\b/i);
+    if (epM) { out.push({ imdbId, seasonNum: parseInt(epM[1], 10), episodeNum: parseInt(epM[2], 10) }); continue; }
+    const sOnlyM = raw.match(/\b(?:s|season)\s*0*(\d{1,3})\b/i);
+    if (sOnlyM) { out.push({ imdbId, seasonNum: parseInt(sOnlyM[1], 10), episodeNum: null }); continue; }
+    out.push({ imdbId, seasonNum: null, episodeNum: null });
+  }
+  return out;
+}
 function parseSheetRowMovieTarget(colA) {
-  const raw = String(colA || "").trim();
-  const idM = raw.match(/\b(tt\d{6,10})\b/i);
-  if (!idM) return null;
-  const imdbId = idM[1].toLowerCase();
-  const epM = raw.match(/\b(?:s|season)\s*0*(\d{1,3})\s*[._:\-\s]*\s*(?:e|ep|episode)\s*0*(\d{1,4})\b/i);
-  if (epM) return { imdbId, seasonNum: parseInt(epM[1], 10), episodeNum: parseInt(epM[2], 10) };
-  const sOnlyM = raw.match(/\b(?:s|season)\s*0*(\d{1,3})\b/i);
-  if (sOnlyM) return { imdbId, seasonNum: parseInt(sOnlyM[1], 10), episodeNum: null };
-  return { imdbId, seasonNum: null, episodeNum: null };
+  return parseSheetRowMovieTargets(colA)[0] || null;
 }
 function parseWorkerExpiryMs(colL) {
   const t = String(colL || "").trim();
@@ -77,15 +84,21 @@ async function getMovieSheetLinksIndex(env) {
     const byMovieKey = {}, byEpKey = {}, bySeasonKey = {};
     for (const r of rows) {
       if (!r || !r.length) continue;
-      const tgt = parseSheetRowMovieTarget(r[0]);
-      if (!tgt) continue;
+      const targets = parseSheetRowMovieTargets(r[0]);
+      if (!targets.length) continue;
       const linksRaw = String(r[6] || "").trim();
       if (!linksRaw || !/https?:\/\/|drive\.google\.com|\/d\/[A-Za-z0-9_-]{10,}/i.test(linksRaw)) continue;
       const expMs = parseWorkerExpiryMs(r[11]);
       if (expMs !== null && expMs < now) continue;
-      if (tgt.seasonNum && tgt.episodeNum) byEpKey[`${tgt.imdbId}:${tgt.seasonNum}:${tgt.episodeNum}`] = true;
-      else if (tgt.seasonNum) bySeasonKey[`${tgt.imdbId}:${tgt.seasonNum}`] = true;
-      else byMovieKey[tgt.imdbId] = true;
+      const colGLines = String(r[6] || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      for (let ti = 0; ti < targets.length; ti++) {
+        const tgt = targets[ti];
+        const lineLink = targets.length > 1 ? (colGLines[ti] || "") : linksRaw;
+        if (targets.length > 1 && colGLines.length > 1 && (!lineLink || !/https?:\/\/|drive\.google\.com|\/d\/[A-Za-z0-9_-]{10,}/i.test(lineLink))) continue;
+        if (tgt.seasonNum && tgt.episodeNum) byEpKey[`${tgt.imdbId}:${tgt.seasonNum}:${tgt.episodeNum}`] = true;
+        else if (tgt.seasonNum) bySeasonKey[`${tgt.imdbId}:${tgt.seasonNum}`] = true;
+        else byMovieKey[tgt.imdbId] = true;
+      }
     }
     const idx = { byMovieKey, byEpKey, bySeasonKey };
     _movieSheetIndexCache = { ts: now, data: idx };
@@ -2718,7 +2731,7 @@ export class AdminSessionLock {
                 status: "approved",
                 everApproved: true,
                 approvedAt: Number(reqItem.approvedAt || now),
-                adminMessage: reqItem.adminMessage || "✅ Show add ho gaya hai! Play ya Download karein.",
+                adminMessage: reqItem.adminMessage || "",
                 reviewedAt: now,
                 reviewedBy: "G-Sheet",
                 sheetAutoApproved: true,
