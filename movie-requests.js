@@ -4749,6 +4749,57 @@
     }).catch(() => {});
   }
 
+  let detailEpLayoutRaf = 0;
+  function syncSingleLineTitleBoxes(rootEl) {
+    if (!rootEl || !rootEl.isConnected) return;
+    rootEl.querySelectorAll("[data-mr-ep-title-scroll]").forEach(box => {
+      if (box.clientWidth <= 0) return;
+      box.classList.remove("is-overflowing");
+      box.style.removeProperty("--mr-ep-dx");
+      const hit = box.querySelector(".mr-ep-name-hit");
+      if (!hit) return;
+      const overflow = Math.ceil(hit.scrollWidth - box.clientWidth + 6);
+      if (overflow > 3) {
+        box.style.setProperty("--mr-ep-dx", `-${overflow}px`);
+        box.classList.add("is-overflowing");
+      }
+    });
+  }
+  function clampFloatFlowBlocks(rootEl, containerSel, imgSel, plotSel, fallbackLineH = 14) {
+    if (!rootEl || !rootEl.isConnected) return;
+    rootEl.querySelectorAll(containerSel).forEach(flow => {
+      const img = flow.querySelector(imgSel);
+      const plot = flow.querySelector(plotSel);
+      if (!plot || plot.classList.contains("is-empty")) {
+        flow.style.removeProperty("--mr-flow-max");
+        return;
+      }
+      if (!img || img.offsetHeight <= 0) return;
+      const lineH = Math.round(parseFloat(window.getComputedStyle(plot).lineHeight || "")) || fallbackLineH;
+      const imgMarginB = parseFloat(window.getComputedStyle(img).marginBottom || "") || 0;
+      const floatBottom = img.offsetTop + img.offsetHeight + imgMarginB;
+      const plotTop = plot.offsetTop;
+      const besideCount = floatBottom > plotTop + 2 ? Math.ceil((floatBottom - plotTop) / lineH) : 0;
+      const targetLines = besideCount + 1;
+      const flowMax = Math.max(img.offsetHeight + img.offsetTop + 2, plotTop + targetLines * lineH);
+      flow.style.setProperty("--mr-flow-max", `${flowMax}px`);
+      plot.classList.toggle("is-trunc", plot.offsetTop + (plot.scrollHeight || plot.offsetHeight) > flowMax + 2);
+    });
+  }
+  function syncDetailEpLayouts(rootEl) {
+    if (!rootEl || !rootEl.isConnected) return;
+    syncSingleLineTitleBoxes(rootEl);
+    clampFloatFlowBlocks(rootEl, ".mr-ep-card .mr-ep-flow", ".mr-ep-thumb", ".mr-ep-plot", 14);
+  }
+  function scheduleDetailEpLayoutSync(rootEl) {
+    syncDetailEpLayouts(rootEl);
+    if (detailEpLayoutRaf) cancelAnimationFrame(detailEpLayoutRaf);
+    detailEpLayoutRaf = requestAnimationFrame(() => {
+      detailEpLayoutRaf = 0;
+      syncDetailEpLayouts(rootEl);
+    });
+  }
+
   function formatSummaryForCopy(item) {
     const st = item.status || "pending";
     const parts = [String(item.type || "movie").toUpperCase()];
@@ -4851,7 +4902,8 @@
       const renderPosterCornerRatingHTML = (val, extraAttr = "", cornerCls = "") => {
         const num = Number(val);
         if (!Number.isFinite(num) || num <= 0) return extraAttr ? `<span class="mr-poster-imdb-corner${cornerCls ? ` ${cornerCls}` : ""} is-empty" ${extraAttr}></span>` : "";
-        return `<span class="mr-poster-imdb-corner${cornerCls ? ` ${cornerCls}` : ""}" ${extraAttr} aria-label="Rating ${num.toFixed(1)}">★ ${num.toFixed(1)}</span>`;
+        const txt = String(cornerCls || "").includes("is-ep-") ? num.toFixed(1) : `★ ${num.toFixed(1)}`;
+        return `<span class="mr-poster-imdb-corner${cornerCls ? ` ${cornerCls}` : ""}" ${extraAttr} aria-label="Rating ${num.toFixed(1)}">${txt}</span>`;
       };
 
       const renderSingleCard = (req) => {
@@ -5160,20 +5212,6 @@
       <div class="mr-scroll" data-mr-req-list>${buildCardsHtml()}</div>`;
 
     let reqLayoutRaf = 0;
-    const syncSingleLineTitleScroll = (rootEl) => {
-      if (!rootEl || !rootEl.isConnected) return;
-      rootEl.querySelectorAll("[data-mr-ep-title-scroll]").forEach(box => {
-        box.classList.remove("is-overflowing");
-        box.style.removeProperty("--mr-ep-dx");
-        const hit = box.querySelector(".mr-ep-name-hit");
-        if (!hit) return;
-        const overflow = Math.ceil(hit.scrollWidth - box.clientWidth + 6);
-        if (overflow > 3 && box.clientWidth > 0) {
-          box.style.setProperty("--mr-ep-dx", `-${overflow}px`);
-          box.classList.add("is-overflowing");
-        }
-      });
-    };
     const syncRequestCardLayouts = (rootEl) => {
       if (!rootEl || !rootEl.isConnected) return;
       rootEl.querySelectorAll("[data-mr-user-scroll]").forEach(pill => {
@@ -5187,29 +5225,9 @@
           pill.classList.add("is-overflowing");
         }
       });
-      syncSingleLineTitleScroll(rootEl);
-      const clampFlow = (containerSel, imgSel, plotSel, fallbackLineH) => {
-        rootEl.querySelectorAll(containerSel).forEach(flow => {
-          const img = flow.querySelector(imgSel);
-          const plot = flow.querySelector(plotSel);
-          if (!img || !plot || plot.classList.contains("is-empty")) {
-            flow.style.removeProperty("--mr-flow-max");
-            return;
-          }
-          const lineH = Math.round(parseFloat(window.getComputedStyle(plot).lineHeight || "")) || fallbackLineH;
-          const imgMarginB = parseFloat(window.getComputedStyle(img).marginBottom || "") || 0;
-          const floatBottom = img.offsetTop + img.offsetHeight + imgMarginB;
-          const plotTop = plot.offsetTop;
-          // Count lines that start alongside the float, plus strictly 1 full edge-to-edge line below it!
-          const besideCount = floatBottom > plotTop + 2 ? Math.ceil((floatBottom - plotTop) / lineH) : 0;
-          const targetLines = besideCount + 1;
-          const flowMax = Math.max(img.offsetHeight + img.offsetTop + 2, plotTop + targetLines * lineH);
-          flow.style.setProperty("--mr-flow-max", `${flowMax}px`);
-          plot.classList.toggle("is-trunc", plot.offsetTop + (plot.scrollHeight || plot.offsetHeight) > flowMax + 2);
-        });
-      };
-      clampFlow(".mr-req-hero-row.is-float-flow", ".mr-req-poster", ".mr-req-hero-plot", 14);
-      clampFlow(".mr-req-ep-flow", ".mr-req-ep-thumb", ".mr-req-ep-plot", 14);
+      syncSingleLineTitleBoxes(rootEl);
+      clampFloatFlowBlocks(rootEl, ".mr-req-hero-row.is-float-flow", ".mr-req-poster", ".mr-req-hero-plot", 14);
+      clampFloatFlowBlocks(rootEl, ".mr-req-ep-flow", ".mr-req-ep-thumb", ".mr-req-ep-plot", 14);
     };
     const scheduleReqLayoutSync = (rootEl) => {
       syncRequestCardLayouts(rootEl);
@@ -5278,7 +5296,7 @@
                 const prevH = epHydrateCache.get(epK) || {};
                 epHydrateCache.set(epK, { ...prevH, rating: reqEp.rating });
                 const rEl = panel.querySelector(`[data-mr-req-ep-rate="${cssEsc(reqEp.id)}"]`);
-                if (rEl) { rEl.textContent = `★ ${Number(reqEp.rating).toFixed(1)}`; rEl.classList.remove("is-empty"); }
+                if (rEl) { rEl.textContent = Number(reqEp.rating).toFixed(1); rEl.classList.remove("is-empty"); }
               }
             }
           }
@@ -5352,7 +5370,7 @@
                     updatedEpAny = true;
                     const rEl = panel.querySelector(`[data-mr-req-ep-rate="${cssEsc(reqEp.id)}"]`);
                     if (rEl) {
-                      rEl.textContent = `★ ${mRate.toFixed(1)}`;
+                      rEl.textContent = mRate.toFixed(1);
                       rEl.classList.remove("is-empty");
                     }
                   }
@@ -6241,23 +6259,7 @@
       if (em.cls) em.cls.split(/\s+/).filter(Boolean).forEach(c => rb.classList.add(c));
       rb.textContent = em.icon;
     });
-    const syncDetailEpTitleScroll = () => {
-      requestAnimationFrame(() => {
-        if (!body.isConnected) return;
-        body.querySelectorAll("[data-mr-ep-title-scroll]").forEach(box => {
-          box.classList.remove("is-overflowing");
-          box.style.removeProperty("--mr-ep-dx");
-          const hit = box.querySelector(".mr-ep-name-hit");
-          if (!hit) return;
-          const overflow = Math.ceil(hit.scrollWidth - box.clientWidth + 6);
-          if (overflow > 3 && box.clientWidth > 0) {
-            box.style.setProperty("--mr-ep-dx", `-${overflow}px`);
-            box.classList.add("is-overflowing");
-          }
-        });
-      });
-    };
-    syncDetailEpTitleScroll();
+    scheduleDetailEpLayoutSync(body);
     alignDetailWarningArrows(body);
     requestAnimationFrame(() => alignDetailWarningArrows(body));
     startAgeCountdown(item, body);
@@ -6558,7 +6560,10 @@
       }
       const sMapNow = buildSeasonMap(state.activeDetailItem);
       const epListNow = body.querySelector("[data-mr-ep-list]");
-      if (sMapNow && epListNow) epListNow.innerHTML = renderEpisodeCardsHTML(state.activeDetailItem, sMapNow);
+      if (sMapNow && epListNow) {
+        epListNow.innerHTML = renderEpisodeCardsHTML(state.activeDetailItem, sMapNow);
+        scheduleDetailEpLayoutSync(body);
+      }
     }).catch(() => {});
     if (needBgAgeRetry) scheduleBackgroundAgeRetry(state.activeDetailItem, body, signal);
     loadRelatedShowsForItem(state.activeDetailItem, body, signal);
@@ -6606,18 +6611,21 @@
       const summary = stripHtml(ep.summary || "");
       const epMediaHtml = buildSheetMediaButtonsHTML(item.imdbId, ep.season, ep.number, { title: `${item.title} ${code} · ${ep.name}`, showTitle: item.title });
       return `<div class="mr-ep-card ${item.seasonNum === ep.season && item.episodeNum === ep.number ? "highlight" : ""} ${upcoming ? "upcoming" : ""}" data-mr-ep-card>
-        <div class="mr-ep-thumb">${renderThumbImg(ep.image?.medium, code, getEpisodeBlurState(ep, item))}${rateVal ? `<span class="mr-poster-imdb-corner is-ep-tl" aria-label="Rating ${rateVal}">★ ${rateVal}</span>` : ""}</div>
-        <div class="mr-ep-info">
-          <div class="mr-ep-head"><div class="mr-ep-name is-ep-single-line" data-mr-ep-title-scroll><span class="mr-ep-name-hit"><span class="mr-ep-code">${code}</span>${esc(ep.name)}</span></div>
+        <div class="mr-ep-flow">
+          <div class="mr-ep-thumb">${renderThumbImg(ep.image?.medium, code, getEpisodeBlurState(ep, item))}${rateVal ? `<span class="mr-poster-imdb-corner is-ep-tl" aria-label="Rating ${rateVal}">${rateVal}</span>` : ""}</div>
+          <div class="mr-ep-rtools">
             <button type="button" class="mr-ep-req ${epBtnCls}" data-mr-ep-req="${esc(epUid)}" data-ep-s="${ep.season}" data-ep-n="${ep.number}" data-ep-name="${esc(ep.name)}" data-ep-air="${esc(ep.airdate || "")}" data-ep-rt="${esc(durText || "")}" data-ep-rate="${esc(rateVal || "")}" data-ep-rsrc="${esc(rateSrc)}" data-ep-img="${esc(ep.image?.medium || "")}" data-ep-plot="${esc(summary.slice(0, 1800))}">${epBtnTxt}</button>
           </div>
-          <div class="mr-ep-chips">
-            ${durText ? `<span class="mr-ep-chip">⏱ ${esc(durText)}</span>` : ""}
-            ${upcoming ? `<span class="mr-ep-chip tba">⏳ TBA${ep.airdate ? ` · ${esc(formatShortDate(ep.airdate))}` : ""}</span>` : `<span class="mr-ep-chip">${esc(formatShortDate(ep.airdate))}</span>`}
+          <div class="mr-ep-name is-ep-single-line" data-mr-ep-title-scroll><span class="mr-ep-name-hit"><span class="mr-ep-code">${code}</span>${esc(ep.name)}</span></div>
+          <div class="mr-ep-metaline">
+            <div class="mr-ep-chips">
+              ${durText ? `<span class="mr-ep-chip">⏱ ${esc(durText)}</span>` : ""}
+              ${upcoming ? `<span class="mr-ep-chip tba">⏳ TBA${ep.airdate ? ` · ${esc(formatShortDate(ep.airdate))}` : ""}</span>` : `<span class="mr-ep-chip">${esc(formatShortDate(ep.airdate))}</span>`}
+            </div>
           </div>
-          ${epMediaHtml}
           ${summary ? `<div class="mr-ep-plot">${esc(summary)}</div>` : ""}
         </div>
+        ${epMediaHtml}
       </div>`;
     }).join("");
     const rem = visAll.length - vis.length;
@@ -6882,23 +6890,7 @@
       }
     }
 
-    const syncDetailEpTitleScroll = () => {
-      requestAnimationFrame(() => {
-        if (!body.isConnected) return;
-        body.querySelectorAll("[data-mr-ep-title-scroll]").forEach(box => {
-          box.classList.remove("is-overflowing");
-          box.style.removeProperty("--mr-ep-dx");
-          const hit = box.querySelector(".mr-ep-name-hit");
-          if (!hit) return;
-          const overflow = Math.ceil(hit.scrollWidth - box.clientWidth + 6);
-          if (overflow > 3 && box.clientWidth > 0) {
-            box.style.setProperty("--mr-ep-dx", `-${overflow}px`);
-            box.classList.add("is-overflowing");
-          }
-        });
-      });
-    };
-    syncDetailEpTitleScroll();
+    scheduleDetailEpLayoutSync(body);
     alignDetailWarningArrows(body);
     requestAnimationFrame(() => alignDetailWarningArrows(body));
     startAgeCountdown(item, body);
@@ -7147,7 +7139,7 @@
         }
         if (epList) {
           epList.innerHTML = renderEpisodeCardsHTML(state.activeDetailItem, seasonMap);
-          syncDetailEpTitleScroll();
+          scheduleDetailEpLayoutSync(body);
         }
       };
 
@@ -7187,21 +7179,29 @@
         state.activeDetailState.epFilter = e.target.value;
         state.activeDetailState.epLimit = 30;
         epList.innerHTML = renderEpisodeCardsHTML(state.activeDetailItem, seasonMap);
-        syncDetailEpTitleScroll();
+        scheduleDetailEpLayoutSync(body);
       };
       if (epSort && epList) epSort.onclick = () => {
         state.activeDetailState.epSort = state.activeDetailState.epSort === "asc" ? "desc" : (state.activeDetailState.epSort === "desc" ? "rating" : "asc");
         state.activeDetailState.epLimit = 30;
         epSort.textContent = `Sort: ${state.activeDetailState.epSort === "asc" ? "1→N" : (state.activeDetailState.epSort === "desc" ? "N→1" : "★ Top")}`;
         epList.innerHTML = renderEpisodeCardsHTML(state.activeDetailItem, seasonMap);
-        syncDetailEpTitleScroll();
+        scheduleDetailEpLayoutSync(body);
       };
+      if (epList && !epList.dataset.mrCvBound) {
+        epList.dataset.mrCvBound = "1";
+        epList.addEventListener("contentvisibilityautostatechange", ev => {
+          if (ev.skipped) return;
+          const cardEl = ev.target?.closest?.("[data-mr-ep-card]");
+          if (cardEl) syncDetailEpLayouts(cardEl);
+        });
+      }
       if (epList) epList.onclick = async (e) => {
         if (handleSheetMediaClick(e)) return;
         if (e.target.closest("[data-mr-ep-more]")) {
           state.activeDetailState.epLimit = Number(state.activeDetailState.epLimit || 30) + 30;
           epList.innerHTML = renderEpisodeCardsHTML(state.activeDetailItem, seasonMap);
-          syncDetailEpTitleScroll();
+          scheduleDetailEpLayoutSync(body);
           return;
         }
         const rb = e.target.closest("[data-mr-ep-req]");
