@@ -3452,6 +3452,64 @@
   const ICON_TRASH = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2m-9 4v8m4-8v8m4-8v8M5 6l1 14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-14"/></svg>`;
   const ICON_REFRESH = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>`;
 
+  function getOttLogoSvg(platformRaw) {
+    const p = String(platformRaw || "").trim().toLowerCase();
+    if (!p) return "";
+    if (/hotstar|jiohotstar/.test(p)) {
+      return `<svg class="mr-ott-ico" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#1e1b4b"/><path d="M8 2.3l1.35 3.65L13 7.3l-3.65 1.35L8 12.3 6.65 8.65 3 7.3l3.65-1.35z" fill="#38bdf8"/></svg>`;
+    }
+    if (/disney/.test(p)) {
+      return `<svg class="mr-ott-ico" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#0f3d91"/><path d="M3 7.6C5 4.2 11 4.2 13 7.6" fill="none" stroke="#7dd3fc" stroke-width="1.3" stroke-linecap="round"/><text x="8" y="12.2" text-anchor="middle" fill="#fff" font-size="6.4" font-weight="900" font-family="sans-serif">D+</text></svg>`;
+    }
+    if (/netflix/.test(p)) {
+      return `<svg class="mr-ott-ico" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#b91c1c"/><path d="M4.6 13V3h2.1l2.6 6V3h2.1v10h-2.1L6.7 7v6z" fill="#fff"/></svg>`;
+    }
+    if (/minitv|mini\s*tv/.test(p)) {
+      return `<svg class="mr-ott-ico" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#e11d48"/><polygon points="6,4.5 12,8 6,11.5" fill="#fff"/></svg>`;
+    }
+    if (/prime\s*video|amazon/.test(p)) {
+      return `<svg class="mr-ott-ico" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#0284c7"/><polygon points="5.2,4.3 11.2,7.3 5.2,10.3" fill="#fff"/><path d="M4.2 11.8c2.4 1.3 5.3 1.3 7.6 0" fill="none" stroke="#bae6fd" stroke-width="1.4" stroke-linecap="round"/></svg>`;
+    }
+    if (/sonyliv|sony\s*liv/.test(p)) {
+      return `<svg class="mr-ott-ico" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#4f46e5"/><text x="8" y="10.8" text-anchor="middle" fill="#fde047" font-size="6.2" font-weight="900" font-family="sans-serif">LIV</text></svg>`;
+    }
+    if (/zee\s*5/.test(p)) {
+      return `<svg class="mr-ott-ico" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#18181b"/><circle cx="8" cy="8" r="5.3" fill="none" stroke="#c084fc" stroke-width="1.3"/><text x="8" y="10.4" text-anchor="middle" fill="#fff" font-size="6.8" font-weight="900" font-family="sans-serif">5</text></svg>`;
+    }
+    if (/apple\s*tv/.test(p)) {
+      return `<svg class="mr-ott-ico" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#111827"/><text x="8" y="10.5" text-anchor="middle" fill="#f8fafc" font-size="6" font-weight="900" font-family="sans-serif">TV+</text></svg>`;
+    }
+    if (/hbo|max\b/.test(p)) {
+      return `<svg class="mr-ott-ico" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#1d4ed8"/><text x="8" y="10.4" text-anchor="middle" fill="#fff" font-size="5.6" font-weight="900" font-family="sans-serif">MAX</text></svg>`;
+    }
+    if (/jiocinema|jio\s*cinema/.test(p)) {
+      return `<svg class="mr-ott-ico" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#db2777"/><polygon points="6.2,4.5 11.8,8 6.2,11.5" fill="#fff"/></svg>`;
+    }
+    if (/mx\s*player/.test(p)) {
+      return `<svg class="mr-ott-ico" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#2563eb"/><polygon points="6,4.5 11.8,8 6,11.5" fill="#fff"/></svg>`;
+    }
+    if (/crunchyroll/.test(p)) {
+      return `<svg class="mr-ott-ico" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#ea580c"/><circle cx="7.5" cy="8.5" r="4" fill="#fff"/><circle cx="9.2" cy="8" r="2.2" fill="#ea580c"/></svg>`;
+    }
+    if (/hulu/.test(p)) {
+      return `<svg class="mr-ott-ico" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#15803d"/><text x="8" y="11" text-anchor="middle" fill="#86efac" font-size="7.2" font-weight="900" font-family="sans-serif">hulu</text></svg>`;
+    }
+    if (/youtube/.test(p)) {
+      return `<svg class="mr-ott-ico" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#dc2626"/><polygon points="6.3,4.8 11.4,8 6.3,11.2" fill="#fff"/></svg>`;
+    }
+    if (/paramount/.test(p)) {
+      return `<svg class="mr-ott-ico" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#0369a1"/><polygon points="8,3.6 12.6,12 3.4,12" fill="#fff"/></svg>`;
+    }
+    return `<svg class="mr-ott-ico" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#334155"/><rect x="3" y="4.2" width="10" height="7" rx="1.4" fill="none" stroke="#38bdf8" stroke-width="1.3"/><path d="M5.5 13h5" stroke="#38bdf8" stroke-width="1.3" stroke-linecap="round"/></svg>`;
+  }
+
+  function renderOttInlineHTML(platformRaw, prefix = "") {
+    const cleanName = String(platformRaw || "").trim();
+    if (!cleanName) return "";
+    const logoSvg = getOttLogoSvg(cleanName);
+    return `<span class="mr-ott-badge">${prefix ? `${esc(prefix)}` : ""}${logoSvg}<span>${esc(cleanName)}</span></span>`;
+  }
+
   const matchesTypeFilter = (item, f) => !f || f === "all" ? true : (f === "anime" ? (item.type === "anime" || item.type === "anime movie") : item.type === f);
   const getRawUserReqForUid = (uid) => {
     const admin = isAdminNow();
@@ -3575,13 +3633,13 @@
     if (item.matchedSeasonInfo) badges.push(`<span class="mr-badge b-ep">${esc(item.matchedSeasonInfo)}</span>`);
     else if (seStr) badges.push(`<span class="mr-badge b-seasons">${esc(seStr)}</span>`);
 
-    const subParts = [];
-    if (isEp && item.parentShow) subParts.push(item.parentShow);
-    if (yearStr) subParts.push(yearStr);
-    if (item.genres?.length) subParts.push(item.genres.slice(0, 2).join(" · "));
-    if (item.runtime) subParts.push(item.runtime);
-    if (item.network) subParts.push(item.network);
-    if (item.airDate && isEp) subParts.push(isUpcomingDate(item.airDate) ? `TBA · ${formatShortDate(item.airDate)}` : formatShortDate(item.airDate));
+    const subPartsHtml = [];
+    if (isEp && item.parentShow) subPartsHtml.push(esc(item.parentShow));
+    if (yearStr) subPartsHtml.push(esc(yearStr));
+    if (item.genres?.length) subPartsHtml.push(esc(item.genres.slice(0, 2).join(" · ")));
+    if (item.runtime) subPartsHtml.push(esc(item.runtime));
+    if (item.network) subPartsHtml.push(renderOttInlineHTML(item.network));
+    if (item.airDate && isEp) subPartsHtml.push(esc(isUpcomingDate(item.airDate) ? `TBA · ${formatShortDate(item.airDate)}` : formatShortDate(item.airDate)));
     const castNames = item.cast?.length ? item.cast.slice(0, 3).join(", ") : "";
 
     const btnMeta = resolveActionBtnMeta(item.uid, item);
@@ -3591,7 +3649,7 @@
         <button type="button" class="mr-req-btn ${btnMeta.cls}" data-mr-toggle="${esc(item.uid)}" aria-label="${esc(btnMeta.label)}">${btnMeta.icon}</button>
       </div>
       <div class="mr-badges">${badges.join("")}</div>
-      ${subParts.length ? `<div class="mr-card-meta">${esc(subParts.join(" · "))}</div>` : ""}
+      ${subPartsHtml.length ? `<div class="mr-card-meta">${subPartsHtml.join(" · ")}</div>` : ""}
       ${castNames ? `<div class="mr-card-cast"><b>Cast:</b> ${esc(castNames)}</div>` : ""}`;
   }
   const buildCardLoadingHTML = () => `<div class="mr-load-panel"><div class="mr-load-row"><span class="mr-spin"></span><span>Loading info...</span></div><div class="mr-skel w70"></div><div class="mr-skel w50"></div><div class="mr-skel w85"></div></div>`;
@@ -7096,7 +7154,8 @@
       const em = resolveActionBtnMeta(rb.dataset.mrEpReq, item, { savedTxt: "Req'd", forceTxt: "Force", readyTxt: "↻ Req", defaultTxt: "+ Req" });
       rb.classList.remove("saved", "locked", "force", "cooldown", "quota-locked");
       if (em.cls) em.cls.split(/\s+/).filter(Boolean).forEach(c => rb.classList.add(c));
-      rb.textContent = em.icon;
+      rb.innerHTML = em.icon;
+      rb.setAttribute("aria-label", em.label || "Request");
     });
     syncDetailEpLayouts(body);
     document.getElementById("movie-detail-sheet")?._syncDock?.();
@@ -7194,6 +7253,149 @@
         }
       }, 3600);
     }, 650);
+  }
+
+  async function loadUniverseConnectionsForItem(item, body, signal) {
+    if (!item || !body) return;
+    const sec = body.querySelector("[data-mr-universe-section]");
+    const strip = body.querySelector("[data-mr-universe-strip]");
+    const metaEl = body.querySelector("[data-mr-universe-meta]");
+    const badgeEl = body.querySelector("[data-mr-universe-badge]");
+    if (!sec || !strip) return;
+
+    const targetUid = item.uid;
+    const imdbId = String(item.imdbId || "").trim().toLowerCase();
+    if (!/^tt\d{6,10}$/.test(imdbId)) return;
+
+    const formatRelLabel = (rawRel, itemType) => {
+      const s = String(rawRel || "").trim();
+      if (/^prequel$/i.test(s)) return { text: "PREQUEL", cls: "is-prequel" };
+      if (/^sequel$/i.test(s)) return { text: "SEQUEL", cls: "is-sequel" };
+      if (/^(?:spin-off|adaptation)$/i.test(s)) return { text: s.toUpperCase(), cls: "is-spinoff" };
+      if (itemType === "series") return { text: "SERIES", cls: "" };
+      if (itemType === "anime") return { text: "ANIME", cls: "" };
+      if (/^series entry$/i.test(s)) return { text: "PART", cls: "is-sequel" };
+      return { text: "MOVIE", cls: "" };
+    };
+
+    const paintUniverse = (data) => {
+      if (signal?.aborted || !body.isConnected || state.activeDetailItem?.uid !== targetUid) return;
+      const list = Array.isArray(data?.items) ? data.items : [];
+      if (!list.length) return;
+      item._universeData = data;
+      sec.classList.remove("hidden");
+      if (badgeEl) {
+        if (data.groupName) {
+          badgeEl.textContent = data.groupName;
+          badgeEl.hidden = false;
+        } else {
+          badgeEl.hidden = true;
+        }
+      }
+      if (metaEl) metaEl.textContent = `${list.length} ${list.length === 1 ? "title" : "titles"}`;
+      strip.innerHTML = list.map(it => {
+        const tag = formatRelLabel(it._univRelation, it.type);
+        const typeTxt = it.type === "anime" ? "Anime" : (it.type === "series" ? "Series" : "Movie");
+        return `
+        <div class="mr-trend-card" data-mr-univ-uid="${esc(it.uid)}" role="button" tabindex="0" aria-label="Open ${esc(it.title)}">
+          <div class="mr-trend-poster">
+            ${renderPosterInner(it.posterPool || it.poster, it.title, it.year || "", 200, it.imdbId, it)}
+            ${it.rating ? `<span class="mr-poster-rating">★ ${Number(it.rating).toFixed(1)}</span>` : ""}
+            <span class="mr-univ-rel-tag ${tag.cls}">${esc(tag.text)}</span>
+          </div>
+          <div class="mr-trend-title">${esc(it.title)}</div>
+          <div class="mr-trend-sub">${esc([it.year, typeTxt].filter(Boolean).join(" · "))}</div>
+        </div>`;
+      }).join("");
+      strip.onclick = (e) => {
+        const card = e.target.closest("[data-mr-univ-uid]");
+        if (!card) return;
+        const picked = list.find(x => x.uid === card.dataset.mrUnivUid);
+        if (picked) openDetailSheet(picked);
+      };
+    };
+
+    const normalizeList = (rawItems, groupName) => {
+      const seen = new Set([imdbId]);
+      const items = [];
+      for (const c of (Array.isArray(rawItems) ? rawItems : [])) {
+        const cid = String(c?.imdbId || "").trim().toLowerCase();
+        if (!/^tt\d{6,10}$/.test(cid) || seen.has(cid) || !c?.title) continue;
+        seen.add(cid);
+        const poster = cleanImgUrl(c.poster || "");
+        items.push({
+          uid: `imdb_${cid}`,
+          imdbId: cid,
+          title: String(c.title).trim(),
+          year: c.year ? Number(c.year) : null,
+          type: c.type || "movie",
+          poster,
+          posterPool: poster ? [poster] : [],
+          rating: c.rating ? Number(c.rating) : null,
+          _univRelation: c.relation || "Same Universe"
+        });
+      }
+      return { groupName: String(groupName || "").trim(), items };
+    };
+
+    const cacheKey = `univ_${imdbId}`;
+    const cached = item._universeData || enrichCache.get(cacheKey);
+    if (cached && Array.isArray(cached.items)) {
+      if (cached.items.length) paintUniverse(cached);
+      return;
+    }
+
+    if (!navigator.onLine || signal?.aborted) return;
+    try {
+      const effT = (item.type === "series" || item.type === "anime" || item.type === "tv") ? "series" : "movie";
+      const data = await fetchJSON(
+        `${getWorkerBase()}?action=show_universe&id=${encodeURIComponent(imdbId)}&t=${encodeURIComponent(effT)}&q=${encodeURIComponent(item.title || "")}`,
+        signal,
+        5500
+      );
+      if (!data?.success || signal?.aborted || state.activeDetailItem?.uid !== targetUid) return;
+      const normalized = normalizeList(data.items, data.groupName);
+      enrichCache.set(cacheKey, normalized);
+      if (!normalized.items.length) return;
+      paintUniverse(normalized);
+
+      // Lazily fill any uncached card posters beyond Worker's subrequest budget cleanly without layout thrash
+      const needPosters = normalized.items.filter(x => !x.poster).slice(0, 16);
+      if (needPosters.length && navigator.onLine) {
+        const batchSize = 4;
+        for (let i = 0; i < needPosters.length; i += batchSize) {
+          if (signal?.aborted || !body.isConnected || state.activeDetailItem?.uid !== targetUid) break;
+          await Promise.allSettled(needPosters.slice(i, i + batchSize).map(async (it) => {
+            const sg = await fetchJSON(`https://v2.sg.media-imdb.com/suggestion/x/${encodeURIComponent(it.imdbId)}.json`, signal, 2200).catch(() => null);
+            const h = Array.isArray(sg?.d) ? (sg.d.find(x => String(x?.id || "").toLowerCase() === it.imdbId) || sg.d[0]) : null;
+            if (!h || signal?.aborted || !strip.isConnected) return;
+            const rawImg = cleanImgUrl(h?.i?.imageUrl || "");
+            if (rawImg) {
+              const sized = rawImg.replace(/(@?\._V1_)[^/]*\.(jpg|jpeg|png|webp)$/i, "$1QL75_UX240_.$2");
+              it.poster = sized;
+              it.posterPool = [sized];
+              const cardEl = strip.querySelector(`[data-mr-univ-uid="${it.uid}"] .mr-trend-poster`);
+              if (cardEl) {
+                const imgEl = cardEl.querySelector("img");
+                if (imgEl) {
+                  imgEl.src = sized;
+                } else {
+                  const tagEl = cardEl.querySelector(".mr-univ-rel-tag");
+                  const newImg = document.createElement("img");
+                  newImg.src = sized;
+                  newImg.alt = it.title;
+                  newImg.loading = "lazy";
+                  newImg.decoding = "async";
+                  newImg.referrerPolicy = "no-referrer";
+                  cardEl.querySelector(".mr-poster-fallback")?.remove();
+                  cardEl.insertBefore(newImg, tagEl || cardEl.firstChild);
+                }
+              }
+            }
+          }));
+        }
+      }
+    } catch {}
   }
 
   async function loadRelatedShowsForItem(item, body, signal) {
@@ -7436,6 +7638,7 @@
         }
       }).catch(() => {});
     }
+    loadUniverseConnectionsForItem(state.activeDetailItem, body, signal);
     loadRelatedShowsForItem(state.activeDetailItem, body, signal);
   }
 
@@ -7541,12 +7744,12 @@
     const crewRows = [];
     if (item.directors?.length) crewRows.push({ label: "Director", people: item.directors.slice(0, 12) });
     if (item.writers?.length) crewRows.push({ label: "Writer", people: item.writers.slice(0, 12) });
-    if (item.network) crewRows.push({ label: "Platform", text: item.network });
+    if (item.network) crewRows.push({ label: "Platform", html: renderOttInlineHTML(item.network) });
     if (st) crewRows.push({ label: "Status", text: st.label });
     if (item.countries?.length) crewRows.push({ label: "Country", text: item.countries.slice(0, 3).join(", ") });
     if (item.languages?.length) crewRows.push({ label: "Language", text: item.languages.slice(0, 3).join(", ") });
     if (!castList.length && !crewRows.length) return "";
-    return `<div class="mr-ed-head"><span class="mr-ed-title">Cast &amp; Crew</span>${castList.length ? `<span class="mr-ed-meta" data-mr-cast-count>${castList.length} artists</span>` : ""}</div>${castList.length ? `<div class="mr-cast-strip" data-mr-cast-strip>${castList.map(c => `<div class="mr-cast-card" role="button" tabindex="0" data-mr-person="${esc(c.name)}"><div class="mr-cast-photo" data-mr-cast-slot="${esc(castPersonKey(c.name))}" style="background:${fallbackTone(c.name)}">${renderCastPhoto(c.photos?.length ? c.photos : c.photo, c.name, c.role)}</div><div class="mr-cast-meta"><div class="mr-cast-name">${esc(c.name)}</div>${c.role ? `<div class="mr-cast-role">${esc(c.role)}</div>` : ""}</div></div>`).join("")}</div>` : ""}${crewRows.length ? `<div class="mr-crew-chips">${crewRows.map(row => `<div class="mr-crew-chip"><b>${esc(row.label)}</b><span>${row.people ? row.people.map(p => `<button type="button" class="mr-crew-person-pill" data-mr-person="${esc(p)}">${esc(p)}</button>`).join(", ") : esc(row.text)}</span></div>`).join("")}</div>` : ""}`;
+    return `<div class="mr-ed-head"><span class="mr-ed-title">Cast &amp; Crew</span>${castList.length ? `<span class="mr-ed-meta" data-mr-cast-count>${castList.length} artists</span>` : ""}</div>${castList.length ? `<div class="mr-cast-strip" data-mr-cast-strip>${castList.map(c => `<div class="mr-cast-card" role="button" tabindex="0" data-mr-person="${esc(c.name)}"><div class="mr-cast-photo" data-mr-cast-slot="${esc(castPersonKey(c.name))}" style="background:${fallbackTone(c.name)}">${renderCastPhoto(c.photos?.length ? c.photos : c.photo, c.name, c.role)}</div><div class="mr-cast-meta"><div class="mr-cast-name">${esc(c.name)}</div>${c.role ? `<div class="mr-cast-role">${esc(c.role)}</div>` : ""}</div></div>`).join("")}</div>` : ""}${crewRows.length ? `<div class="mr-crew-chips">${crewRows.map(row => `<div class="mr-crew-chip"><b>${esc(row.label)}</b><span>${row.html ? row.html : (row.people ? row.people.map(p => `<button type="button" class="mr-crew-person-pill" data-mr-person="${esc(p)}">${esc(p)}</button>`).join(", ") : esc(row.text))}</span></div>`).join("")}</div>` : ""}`;
   }
   function patchDetailCastUI(item, body) {
     if (!item || !body || !body.isConnected) return;
@@ -7608,7 +7811,7 @@
     const ratingSub = item.ratingVotes ? formatVotes(item.ratingVotes) : (item.rating ? (isImdbRating ? "Official Score" : `${item.ratingSource} Score`) : "No score yet");
     const seasonStatTitle = isSeriesLike ? "Seasons & Episodes" : "Duration / Format";
     const seasonStatVal = isSeriesLike ? (item.seasonsCount || item.episodesCount ? `${item.seasonsCount ? `${item.seasonsCount}S` : ""}${item.seasonsCount && item.episodesCount ? " · " : ""}${item.episodesCount ? `${item.episodesCount} Eps` : ""}` : "Series Info") : (item.runtime || "Feature Film");
-    const seasonStatSub = isSeriesLike ? (item.network ? `On ${item.network}` : (st?.label || "Total count")) : (item.genres?.[0] || "Movie");
+    const seasonStatSubHtml = item.network ? renderOttInlineHTML(item.network, "On ") : esc(isSeriesLike ? (st?.label || "Total count") : (item.genres?.[0] || "Movie"));
     const existingTrailerSlot = body.querySelector("[data-mr-trailer-slot]");
     const keepTrailerNode = (state.activeDetailState.trailerOpen && existingTrailerSlot && existingTrailerSlot.firstElementChild) ? existingTrailerSlot.firstElementChild : null;
 
@@ -7714,7 +7917,7 @@
           <div class="mr-score-cell">
             <span class="mr-score-k">${isSeriesLike ? "Episodes" : "Length"}</span>
             <span class="mr-score-v" data-mr-score-ep style="color:${isSeriesLike ? "var(--mr-cyan)" : "var(--mr-text)"}">${esc(seasonStatVal)}</span>
-            <span class="mr-score-sub">${esc(seasonStatSub)}</span>
+            <span class="mr-score-sub">${seasonStatSubHtml}</span>
           </div>
         </div>
         ${existingReq && existingReq.adminMessage ? `<div class="mr-admin-msg-box ${existingReq.status || "pending"}" style="margin-bottom:10px;"><b>Admin message (${esc((existingReq.status === "disapproved" ? "REJECTED" : (existingReq.status || "pending").toUpperCase()))})</b>${esc(existingReq.adminMessage)}</div>` : ""}
@@ -7722,6 +7925,10 @@
         ${item.plot ? `<div class="mr-ed-section"><div class="mr-ed-head"><span class="mr-ed-title">Storyline</span></div><div class="mr-info-text" data-mr-plot-text>${formatStorylineInlineHTML(item.plot, state.activeDetailState.plotExpanded)}</div></div>` : ""}
         ${castHtml}
         ${seasonsHtml}
+        <div class="mr-ed-section mr-universe-section hidden" data-mr-universe-section>
+          <div class="mr-ed-head"><span class="mr-ed-title">Story Universe &amp; Sequels</span><span class="mr-univ-badge" data-mr-universe-badge hidden></span><span class="mr-ed-meta" data-mr-universe-meta></span></div>
+          <div class="mr-trend-strip" data-mr-universe-strip></div>
+        </div>
         <div class="mr-ed-section mr-related-section hidden" data-mr-related-section>
           <div class="mr-ed-head"><span class="mr-ed-title">Related &amp; Similar</span><span class="mr-ed-meta" data-mr-related-meta></span></div>
           <div class="mr-trend-strip" data-mr-related-strip></div>
@@ -8159,7 +8366,8 @@
           const emAfter = resolveActionBtnMeta(epUid, item, { savedTxt: "Req'd", forceTxt: "Force", readyTxt: "↻ Req", defaultTxt: "+ Req" });
           rb.classList.remove("saved", "force", "locked", "cooldown", "quota-locked");
           if (emAfter.cls) emAfter.cls.split(/\s+/).filter(Boolean).forEach(c => rb.classList.add(c));
-          rb.textContent = emAfter.icon;
+          rb.innerHTML = emAfter.icon;
+          rb.setAttribute("aria-label", emAfter.label || "Request");
           patchDetailAgeUI(state.activeDetailItem, body, Boolean(state.activeDetailItem?._ageRetrying));
           return;
         }

@@ -2647,6 +2647,21 @@ html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cta-req.is-quota-lo
   color: var(--mr-text);
   line-height: 1.25;
 }
+.mr-ott-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3.5px;
+  vertical-align: -2px;
+  max-width: 100%;
+}
+.mr-ott-ico {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
+  border-radius: 3px;
+  display: inline-block;
+  vertical-align: middle;
+}
 .mr-crew-person-pill {
   border: 0;
   background: none;
@@ -2665,6 +2680,55 @@ html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cta-req.is-quota-lo
   touch-action: manipulation;
 }
 .mr-crew-person-pill:active { opacity: 0.72; }
+.mr-universe-section {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--mr-border);
+}
+.mr-universe-section.hidden {
+  display: none !important;
+}
+.mr-univ-badge {
+  display: inline-flex;
+  align-items: center;
+  max-width: 170px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: var(--mr-cyan, #38bdf8);
+  font-size: 9.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mr-univ-badge[hidden] { display: none !important; }
+.mr-univ-rel-tag {
+  position: absolute;
+  left: 5px;
+  bottom: 5px;
+  z-index: 2;
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: rgba(8, 12, 24, 0.86);
+  border: 1px solid rgba(148, 163, 184, 0.36);
+  color: #f8fafc;
+  font-size: 8.5px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  line-height: 1.1;
+  pointer-events: none;
+}
+.mr-univ-rel-tag.is-prequel { border-color: rgba(251, 191, 36, 0.6); color: #fde68a; }
+.mr-univ-rel-tag.is-sequel { border-color: rgba(52, 211, 153, 0.65); color: #a7f3d0; }
+.mr-univ-rel-tag.is-spinoff { border-color: rgba(192, 132, 252, 0.65); color: #e9d5ff; }
+html.day-theme-active .mr-univ-badge {
+  background: rgba(2, 132, 199, 0.10);
+  border-color: rgba(2, 132, 199, 0.32);
+  color: #0369a1;
+}
 .mr-related-section {
   margin-top: 4px;
   padding-top: 10px;
@@ -3275,6 +3339,10 @@ html.day-theme-active .mr-ep-code {
   color: #2563eb;
 }
 .mr-ep-req {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
   flex: 0 0 auto;
   height: 22px;
   padding: 0 7px;
