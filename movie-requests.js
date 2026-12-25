@@ -25,6 +25,40 @@
     return { dayIndex, dayStartMs, nextResetAt: dayStartMs + 86400000 };
   }
 
+  const castErrorQueue = new Set();
+  const hydrateCastImgOnError = (img) => {
+    const cName = String(img?.getAttribute?.("data-cast-name") || "").trim();
+    if (!cName || img.dataset.castRetried || !navigator.onLine) { img.remove(); return; }
+    img.dataset.castRetried = "1";
+    const nk = normStr(cName);
+    const cached = wikiCastPhotoCache.get(nk);
+    if (cached && cached !== img.src) { img.src = cached; return; }
+    if (castErrorQueue.has(nk)) { img.remove(); return; }
+    castErrorQueue.add(nk);
+    const roleHint = /director|writer|producer|creator/i.test(img.getAttribute("data-cast-role") || "") ? "filmmaker" : "actor";
+    const tryWiki = fetchJSON(`https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(cName)}&prop=pageimages&pithumbsize=240&redirects=1&format=json&origin=*`, null, 2800)
+      .then(d => Object.values(d?.query?.pages || {}).find(p => p?.thumbnail?.source)?.thumbnail?.source || "")
+      .catch(() => "");
+    const tryWorker = fetchJSON(`${getWorkerBase()}?action=cast_photos&names=${encodeURIComponent(cName)}`, null, 2800)
+      .then(r => {
+        const map = r?.photos || {};
+        return map[cName] || Object.values(map)[0] || "";
+      }).catch(() => "");
+    Promise.all([tryWiki, tryWorker]).then(async ([wUrl, wkUrl]) => {
+      let picked = cleanImgUrl(wUrl) || cleanImgUrl(wkUrl);
+      if (!picked) {
+        const gRes = await fetchJSON(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(`${cName} ${roleHint}`)}&gsrlimit=3&prop=pageimages&pithumbsize=240&format=json&origin=*`, null, 2500).catch(() => null);
+        picked = cleanImgUrl(Object.values(gRes?.query?.pages || {}).find(p => p?.thumbnail?.source && stringSimilarity(cName, p.title.replace(/\s*\([^)]*\)/g, "")) >= 0.72)?.thumbnail?.source || "");
+      }
+      if (picked && picked !== img.src && img.isConnected) {
+        wikiCastPhotoCache.set(nk, picked);
+        img.src = picked;
+      } else if (img.isConnected) {
+        img.remove();
+      }
+    }).catch(() => { if (img.isConnected) img.remove(); });
+  };
+
   window.__movieImgFallback = function (img) {
     const raw = img.getAttribute("data-fallbacks");
     if (raw) {
@@ -34,6 +68,7 @@
       else img.removeAttribute("data-fallbacks");
       if (next && next !== img.src) { img.src = next; return; }
     }
+    if (img.hasAttribute("data-cast-name")) { hydrateCastImgOnError(img); return; }
     img.remove();
   };
 
@@ -554,6 +589,7 @@
   const enrichCache = new Map();
   const seasonImdbCache = new Map();
   const wikiCastPhotoCache = new Map();
+  const epHydrateCache = new Map();
   const wikiInfoboxCache = new Map();
   const trendingRankMap = new Map();
   let trendingFeed = { india: [], world: [], indiaSource: "", indiaFailed: false, loaded: false, loading: false };
@@ -659,13 +695,21 @@
     const rest = cands.slice(1);
     return `${fb}<img src="${esc(cands[0])}"${rest.length ? ` data-fallbacks="${esc(rest.join("||"))}"` : ""} class="${ad.blur ? "mr-adult-blur" : ""}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="window.__movieImgFallback(this)" />`;
   }
-  function renderCastPhoto(rawUrl, name) {
+  function renderCastPhoto(rawUrlOrList, name, role = "") {
     const init = esc((String(name || "?").trim()[0] || "?").toUpperCase());
+    const nk = normStr(name);
+    const cachedUrl = wikiCastPhotoCache.get(nk) || "";
     const base = `<span class="mr-cast-init">${init}</span>`;
-    const cands = buildImageCandidates(rawUrl, 220, null);
-    if (!cands.length) return base;
+    const listIn = [...(Array.isArray(rawUrlOrList) ? rawUrlOrList : [rawUrlOrList]), cachedUrl].filter(Boolean);
+    const cands = buildImageCandidates(listIn, 220, null);
+    if (!cands.length) {
+      if (name && navigator.onLine) {
+        return `${base}<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" style="opacity:0;" onload="if(this.naturalWidth<=2){this.style.opacity='';window.__movieImgFallback(this);}" data-cast-name="${esc(name)}"${role ? ` data-cast-role="${esc(role)}"` : ""} alt="${esc(name)}" decoding="async" referrerpolicy="no-referrer" />`;
+      }
+      return base;
+    }
     const rest = cands.slice(1);
-    return `${base}<img src="${esc(cands[0])}"${rest.length ? ` data-fallbacks="${esc(rest.join("||"))}"` : ""} alt="${esc(name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="window.__movieImgFallback(this)" />`;
+    return `${base}<img src="${esc(cands[0])}"${rest.length ? ` data-fallbacks="${esc(rest.join("||"))}"` : ""} data-cast-name="${esc(name)}"${role ? ` data-cast-role="${esc(role)}"` : ""} alt="${esc(name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="window.__movieImgFallback(this)" />`;
   }
   function renderThumbImg(rawUrl, code, blurAdult = false) {
     const base = `<span>${esc(code)}</span>`;
@@ -1131,14 +1175,17 @@
   function cleanWikiValue(raw) {
     return String(raw || "")
       .replace(/<ref[^>]*>[\s\S]*?<\/ref>/gi, "").replace(/<ref[^>]*\/>/gi, "").replace(/<!--[\s\S]*?-->/g, "")
-      .replace(/\{\{\s*(?:Plainlist|ubl|unbulleted list|flatlist|hlist|comma separated entries|cslist)\s*\|/gi, " ")
+      .replace(/\{\{\s*(?:Plain\s*list|ubl|unbulleted\s*list|flat\s*list|h\s*list|comma\s*separated\s*entries|cslist|br\s*separated\s*entries|ordered\s*list|collapsible\s*list)\s*(?:\|([^}]*))?\}\}/gi, (_, inner) => inner ? `, ${inner.replace(/\|/g, ", ")} ` : " ")
+      .replace(/\{\{\s*(?:Plain\s*list|ubl|unbulleted\s*list|flat\s*list|h\s*list|comma\s*separated\s*entries|cslist)\s*\|/gi, " ")
       .replace(/\{\{[^}]*\}\}/g, " ").replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g, "$2").replace(/\[\[([^\]]+)\]\]/g, "$1")
       .replace(/'''?|''/g, "").replace(/<br\s*\/?>/gi, ", ").replace(/<[^>]*>/g, " ").replace(/\n\s*\*+\s*/g, ", ").replace(/\n+/g, ", ")
       .replace(/[|{}[\]]+/g, " ").replace(/\s*,\s*(?:,\s*)+/g, ", ").replace(/^[\s,*]+|[\s,*]+$/g, "").replace(/\s+/g, " ").trim();
   }
   function splitWikiList(raw) {
     const cleaned = cleanWikiValue(raw); if (!cleaned) return [];
-    return cleaned.split(/\s*,\s*/).map(s => s.replace(/\s*\([^)]*\)\s*/g, "").trim()).filter(s => s.length >= 2 && s.length <= 42 && !/^\d+$/.test(s)).slice(0, 14);
+    return cleaned.split(/\s*,\s*/).map(s => s.replace(/\s*\([^)]*\)\s*/g, "").trim())
+      .filter(s => s.length >= 2 && s.length <= 48 && !/^\d+$/.test(s) && !/^(?:plain\s*list|unbulleted\s*list|flat\s*list|h\s*list|ubl|hlist|collapsible\s*list|br\s*separated\s*entries|ordered\s*list|small|nowrap|none|n\/a|unknown|various|see\s*below|citation\s*needed)$/i.test(s))
+      .slice(0, 50);
   }
   function extractWikiField(wt, fields) {
     for (const f of fields) {
@@ -1193,67 +1240,87 @@
   }
   async function fillCastPhotosFromWikipedia(castList, signal) {
     if (!Array.isArray(castList) || !castList.length) return castList;
-    const missing = castList.filter(c => c?.name && !c.photo).slice(0, 14);
+    const missing = castList.filter(c => c?.name && !c.photo).slice(0, 42);
     if (!missing.length) return castList;
     const toQuery = [];
     for (const c of missing) {
       const nk = normStr(c.name);
-      if (wikiCastPhotoCache.has(nk)) { const u = wikiCastPhotoCache.get(nk); if (u) c.photo = u; }
-      else toQuery.push(c);
+      if (wikiCastPhotoCache.has(nk)) {
+        const u = wikiCastPhotoCache.get(nk);
+        if (u) {
+          c.photo = u;
+          c.photos = Array.isArray(c.photos) ? [...new Set([u, ...c.photos])] : [u];
+        }
+      } else toQuery.push(c);
     }
     if (!toQuery.length) return castList;
 
-    // 1. Batched Wikipedia pageimages + Batched Worker IMDb headshots in parallel (2 ultra-light calls for all 14 people!)
-    await Promise.allSettled([
-      fetchJSON(`https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(toQuery.map(c => c.name.trim()).join("|"))}&prop=pageimages&pithumbsize=240&redirects=1&format=json&origin=*`, signal, 3200)
+    // 1. Batched Wikipedia pageimages + Batched Worker IMDb headshots in chunks of 14 across all missing artists
+    const chunks = [];
+    for (let i = 0; i < toQuery.length; i += 14) chunks.push(toQuery.slice(i, i + 14));
+    await Promise.allSettled(chunks.flatMap(chunk => [
+      fetchJSON(`https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(chunk.map(c => c.name.trim()).join("|"))}&prop=pageimages&pithumbsize=240&redirects=1&format=json&origin=*`, signal, 3400)
         .then(data => {
           const q = data?.query || {}, normMap = new Map(), redirMap = new Map();
           (q.normalized || []).forEach(n => normMap.set(n.to, n.from));
           (q.redirects || []).forEach(r => redirMap.set(r.to, r.from));
           Object.values(q.pages || {}).forEach(p => {
             if (!p?.thumbnail?.source) return;
-            const src = p.thumbnail.source, targets = new Set([p.title]);
+            const src = cleanImgUrl(p.thumbnail.source); if (!src) return;
+            const targets = new Set([p.title]);
             if (redirMap.has(p.title)) targets.add(redirMap.get(p.title));
             [...targets].forEach(t => { if (normMap.has(t)) targets.add(normMap.get(t)); });
-            for (const c of toQuery) for (const t of targets) {
+            for (const c of chunk) for (const t of targets) {
               if (normStr(c.name) === normStr(t.replace(/\s*\([^)]*\)/g, ""))) {
-                c.photo = src;
-                wikiCastPhotoCache.set(normStr(c.name), src);
+                c.photo = c.photo || src;
+                c.photos = Array.isArray(c.photos) ? (c.photos.includes(src) ? c.photos : [...c.photos, src]) : [src];
+                wikiCastPhotoCache.set(normStr(c.name), c.photo);
               }
             }
           });
         }).catch(() => {}),
-      fetchJSON(`${getWorkerBase()}?action=cast_photos&names=${encodeURIComponent(toQuery.map(c => c.name.trim()).join("|"))}`, signal, 3200)
+      fetchJSON(`${getWorkerBase()}?action=cast_photos&names=${encodeURIComponent(chunk.map(c => c.name.trim()).join("|"))}`, signal, 3400)
         .then(res => {
           const map = res?.photos || {};
-          for (const c of toQuery) {
-            if (c.photo) continue;
-            const u = map[c.name] || Object.entries(map).find(([k]) => normStr(k) === normStr(c.name))?.[1];
-            if (isValidImgUrl(u)) {
-              c.photo = cleanImgUrl(u);
+          for (const c of chunk) {
+            const u = cleanImgUrl(map[c.name] || Object.entries(map).find(([k]) => normStr(k) === normStr(c.name))?.[1]);
+            if (u) {
+              c.photo = c.photo || u;
+              c.photos = Array.isArray(c.photos) ? (c.photos.includes(u) ? c.photos : [...c.photos, u]) : [u];
               wikiCastPhotoCache.set(normStr(c.name), c.photo);
             }
           }
         }).catch(() => {})
-    ]);
+    ]));
 
     // 2. Fallback for any remaining people (e.g. mononyms like "Yash", or TV actors): Wikipedia role-aware search + TVMaze People
-    const stillMissing = toQuery.filter(c => !c.photo).slice(0, 8);
+    const stillMissing = toQuery.filter(c => !c.photo).slice(0, 16);
     if (stillMissing.length) {
       await Promise.allSettled(stillMissing.map(async c => {
         const kw = /director|writer|producer|creator/i.test(c.role || "") ? "filmmaker" : "actor";
         try {
-          const d = await fetchJSON(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(`${c.name} ${kw}`)}&gsrlimit=3&prop=pageimages&pithumbsize=240&format=json&origin=*`, signal, 2500);
+          const d = await fetchJSON(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(`${c.name} ${kw}`)}&gsrlimit=3&prop=pageimages&pithumbsize=240&format=json&origin=*`, signal, 2600);
           const hit = Object.values(d?.query?.pages || {}).find(p => p?.thumbnail?.source && stringSimilarity(c.name, p.title.replace(/\s*\([^)]*\)/g, "")) >= 0.72);
-          if (hit?.thumbnail?.source) { c.photo = hit.thumbnail.source; wikiCastPhotoCache.set(normStr(c.name), hit.thumbnail.source); return; }
+          if (hit?.thumbnail?.source) {
+            const src = cleanImgUrl(hit.thumbnail.source);
+            if (src) {
+              c.photo = src;
+              c.photos = Array.isArray(c.photos) ? (c.photos.includes(src) ? c.photos : [...c.photos, src]) : [src];
+              wikiCastPhotoCache.set(normStr(c.name), src);
+              return;
+            }
+          }
         } catch {}
         try {
-          const ppl = await fetchJSON(`https://api.tvmaze.com/search/people?q=${encodeURIComponent(c.name)}`, signal, 2200);
+          const ppl = await fetchJSON(`https://api.tvmaze.com/search/people?q=${encodeURIComponent(c.name)}`, signal, 2400);
           const pHit = (Array.isArray(ppl) ? ppl : []).find(x => x?.person?.image?.medium && normStr(x.person.name) === normStr(c.name))
             || (Array.isArray(ppl) ? ppl : []).find(x => x?.person?.image?.medium && stringSimilarity(c.name, x.person.name) >= 0.8);
           if (pHit?.person?.image?.medium) {
             c.photo = cleanImgUrl(pHit.person.image.medium);
-            wikiCastPhotoCache.set(normStr(c.name), c.photo);
+            if (c.photo) {
+              c.photos = Array.isArray(c.photos) ? (c.photos.includes(c.photo) ? c.photos : [...c.photos, c.photo]) : [c.photo];
+              wikiCastPhotoCache.set(normStr(c.name), c.photo);
+            }
           }
         } catch {}
       }));
@@ -1263,26 +1330,64 @@
 
   function mergeCastDetailed(existing, incoming) {
     const map = new Map();
+    const cleanRoleStr = (r) => String(r || "").replace(/\s*\(uncredited\)/gi, "").replace(/\s+/g, " ").trim();
     const add = (arr) => {
       if (!Array.isArray(arr)) return;
       for (const c of arr) {
         if (!c?.name) continue;
-        const k = normStr(c.name); if (!k) continue;
+        const cleanNm = String(c.name).trim();
+        if (!cleanNm || /^(?:plain\s*list|unbulleted\s*list|flat\s*list|ubl|hlist|unknown|various)$/i.test(cleanNm)) continue;
+        const k = normStr(cleanNm); if (!k) continue;
+        const incRole = cleanRoleStr(c.role);
+        const incPhotos = [...new Set([
+          ...(Array.isArray(c.photos) ? c.photos : []),
+          c.photo
+        ].map(cleanImgUrl).filter(Boolean))];
         const prev = map.get(k);
-        if (!prev) map.set(k, { name: c.name, role: c.role || "", photo: cleanImgUrl(c.photo) });
-        else {
-          if (!prev.photo && c.photo) prev.photo = cleanImgUrl(c.photo);
-          if ((!prev.role || /^cast$/i.test(prev.role)) && c.role) prev.role = c.role;
+        if (!prev) {
+          map.set(k, { name: cleanNm, role: incRole, photo: incPhotos[0] || null, photos: incPhotos });
+        } else {
+          for (const pu of incPhotos) {
+            if (!prev.photos.includes(pu)) prev.photos.push(pu);
+          }
+          if (!prev.photo && prev.photos.length) prev.photo = prev.photos[0];
+          if (incRole && (!prev.role || /^cast$/i.test(prev.role))) {
+            prev.role = incRole;
+          } else if (incRole && prev.role && normStr(incRole) !== normStr(prev.role)) {
+            const np = normStr(prev.role), ni = normStr(incRole);
+            if (ni.includes(np) && ni.length > np.length && ni.length <= 48) prev.role = incRole;
+            else if (/^(director|writer|creator|producer)$/i.test(incRole) && !new RegExp(`\\b${incRole}\\b`, "i").test(prev.role)) {
+              prev.role = `${prev.role} · ${incRole}`;
+            }
+          }
         }
       }
     };
     add(existing); add(incoming);
+    // Secondary pass: deduplicate identical (character + similar-name) entries from different sources without dropping distinct actors
+    const deduped = [];
+    const seenCharKeys = new Map();
+    for (const c of map.values()) {
+      const cr = normStr(c.role);
+      const isGenericRole = !cr || /^(cast|actor|actress|guest|director|writer|creator|producer|self)$/i.test(cr);
+      if (!isGenericRole) {
+        const dup = seenCharKeys.get(cr);
+        if (dup && (normStr(dup.name).includes(normStr(c.name)) || normStr(c.name).includes(normStr(dup.name)) || stringSimilarity(dup.name, c.name) >= 0.78)) {
+          for (const pu of (c.photos || [])) if (!dup.photos.includes(pu)) dup.photos.push(pu);
+          if (!dup.photo && dup.photos.length) dup.photo = dup.photos[0];
+          if (c.name.length > dup.name.length) dup.name = c.name;
+          continue;
+        }
+        seenCharKeys.set(cr, c);
+      }
+      deduped.push(c);
+    }
     const isCrewRole = (r) => /^(director|writer|creator|producer)$/i.test(String(r || "").trim());
-    return [...map.values()].sort((a, b) => {
+    return deduped.sort((a, b) => {
       const ac = isCrewRole(a.role) ? 1 : 0, bc = isCrewRole(b.role) ? 1 : 0;
       if (ac !== bc) return ac - bc;
       return (b.photo ? 1 : 0) - (a.photo ? 1 : 0);
-    }).slice(0, 16);
+    }).slice(0, 50);
   }
   function classifyEpisodeScheme(arr) {
     if (!Array.isArray(arr) || !arr.length) return { kind: "empty", seasons: 0, count: 0, yearSeasons: 0 };
@@ -1669,9 +1774,31 @@
         : [];
       const seasonsArrLen = cleanSeasonsArr.length || yearSeasonsArr.length;
       const castEdges = main?.cast?.edges || top?.cast?.edges || [];
-      const castDetailed = Array.isArray(castEdges) ? castEdges.slice(0, 14).map(e => ({
+      const castDetailed = Array.isArray(castEdges) ? castEdges.slice(0, 50).map(e => ({
         name: e?.node?.name?.nameText?.text || "", role: e?.node?.characters?.[0]?.name || "", photo: e?.node?.name?.primaryImage?.url || null
       })).filter(c => c.name) : [];
+      const dirSet = new Map();
+      const writSet = new Map();
+      const pushCrewName = (m, nm) => { const s = String(nm || "").trim(); if (s) m.set(normStr(s), s); };
+      if (Array.isArray(s?.director)) s.director.forEach(d => pushCrewName(dirSet, d?.name));
+      if (Array.isArray(s?.creator)) s.creator.filter(w => w?.["@type"] === "Person").forEach(w => pushCrewName(writSet, w?.name));
+      if (Array.isArray(s?.author)) s.author.filter(w => w?.["@type"] === "Person").forEach(w => pushCrewName(writSet, w?.name));
+      for (const pc of (Array.isArray(main?.principalCredits) ? main.principalCredits : (Array.isArray(top?.principalCredits) ? top.principalCredits : []))) {
+        const cat = String(pc?.category?.text || pc?.category?.id || "");
+        const creds = Array.isArray(pc?.credits) ? pc.credits : [];
+        for (const cr of creds) {
+          const nm = cr?.name?.nameText?.text || "";
+          const photo = cr?.name?.primaryImage?.url || null;
+          if (!nm) continue;
+          if (/director/i.test(cat)) {
+            pushCrewName(dirSet, nm);
+            castDetailed.push({ name: nm, role: "Director", photo });
+          } else if (/writer|creator/i.test(cat)) {
+            pushCrewName(writSet, nm);
+            castDetailed.push({ name: nm, role: /creator/i.test(cat) ? "Creator" : "Writer", photo });
+          }
+        }
+      }
       const gallery = [];
       for (const edges of [main?.titleMainImages?.edges, top?.titleMainImages?.edges, data?.images?.edges]) {
         if (Array.isArray(edges)) {
@@ -1691,8 +1818,8 @@
         countPrio: 90,
         cast: castDetailed.length ? castDetailed.map(c => c.name) : (Array.isArray(s?.actor) ? s.actor.map(a => a?.name).filter(Boolean) : []),
         castDetailed,
-        directors: Array.isArray(s?.director) ? s.director.map(d => d?.name).filter(Boolean) : [],
-        writers: Array.isArray(s?.creator) ? s.creator.filter(w => w?.["@type"] === "Person").map(w => w?.name).filter(Boolean) : [],
+        directors: [...dirSet.values()],
+        writers: [...writSet.values()],
         genres: Array.isArray(s?.genre) ? s.genre : (typeof s?.genre === "string" ? [s.genre] : (top?.genres?.genres || []).map(g => g.text).filter(Boolean)),
         runtime: (top?.runtime?.seconds || main?.runtime?.seconds) ? formatRuntimeMinutes(Math.round((top?.runtime?.seconds || main?.runtime?.seconds) / 60)) : formatRuntimeMinutes(s?.duration),
         plot: stripHtml(top?.plot?.plotText?.plainText || s?.description || alt?.plot || ""),
@@ -1800,7 +1927,7 @@
         ];
         if (Array.isArray(m.links)) m.links.forEach(lk => { if (lk?.category && /cert|rating|age|maturity/i.test(lk.category) && lk.name) certCands.push({ val: lk.name, src: "TMDB-Pub" }); });
         const age = pickFirstValidAge(certCands, "TMDB-Pub");
-        const castDetailed = Array.isArray(m.app_extras?.cast) ? m.app_extras.cast.slice(0, 14).map(c => ({ name: c?.name || "", role: c?.character || c?.role || "", photo: cleanImgUrl(c?.photo || c?.image || null) })).filter(c => c.name) : [];
+        const castDetailed = Array.isArray(m.app_extras?.cast) ? m.app_extras.cast.slice(0, 50).map(c => ({ name: c?.name || "", role: c?.character || c?.role || "", photo: cleanImgUrl(c?.photo || c?.image || null) })).filter(c => c.name) : [];
         const rVal = m.imdbRating && !isNaN(Number(m.imdbRating)) ? Number(m.imdbRating) : null;
         const { year, endYear } = parseYearFromReleaseInfo(m.releaseInfo);
         const ytId = extractYouTubeId((m.trailerStreams || []).find(tr => tr?.ytId)?.ytId || (m.trailers || []).find(tr => tr?.source)?.source || "");
@@ -1857,7 +1984,7 @@
           if (episodes.length) seasonsCount = new Set(episodes.map(e => e.season)).size;
         }
         const rawExtraCast = Array.isArray(m.app_extras?.cast) ? m.app_extras.cast : (Array.isArray(m.credits_cast) ? m.credits_cast : []);
-        const castDetailed = rawExtraCast.slice(0, 14).map(c => ({
+        const castDetailed = rawExtraCast.slice(0, 50).map(c => ({
           name: c?.name || "", role: c?.character || c?.role || "", photo: cleanImgUrl(c?.photo || c?.image || null)
         })).filter(c => c.name);
         const res = {
@@ -1993,7 +2120,7 @@
       const emb = data?._embedded || {};
       const seasons = Array.isArray(emb.seasons) ? emb.seasons : [];
       const episodes = Array.isArray(emb.episodes) ? emb.episodes.map(e => ({ ...e, rating: e.rating?.average ? { average: Number(e.rating.average), source: "TVMaze" } : null })) : [];
-      const castDetailed = Array.isArray(emb.cast) ? emb.cast.slice(0, 16).map(c => ({ name: c?.person?.name || "", role: c?.character?.name || "", photo: c?.person?.image?.medium || c?.person?.image?.original || null })).filter(c => c.name) : [];
+      const castDetailed = Array.isArray(emb.cast) ? emb.cast.slice(0, 50).map(c => ({ name: c?.person?.name || "", role: c?.character?.name || "", photo: c?.person?.image?.medium || c?.person?.image?.original || null })).filter(c => c.name) : [];
       const tvImages = Array.isArray(emb.images) ? emb.images
         .filter(im => im?.type !== "typography")
         .map(im => cleanImgUrl(im?.resolutions?.medium?.url || im?.resolutions?.original?.url || ""))
@@ -2569,10 +2696,24 @@
         }
       }
     }
+    const mergePeopleList = (cur, inc) => {
+      const m = new Map();
+      const pushN = (arr) => {
+        if (!Array.isArray(arr)) return;
+        for (const raw of arr) {
+          const clean = String(raw || "").trim();
+          if (!clean || /^(?:plain\s*list|unbulleted\s*list|flat\s*list|h\s*list|ubl|hlist|none|n\/a|unknown|various)$/i.test(clean)) continue;
+          const k = normStr(clean);
+          if (k && !m.has(k)) m.set(k, clean);
+        }
+      };
+      pushN(cur); pushN(inc);
+      return [...m.values()];
+    };
     if (data.castDetailed?.length) item.castDetailed = mergeCastDetailed(item.castDetailed, data.castDetailed);
-    if (data.cast?.length && (!item.cast?.length || data.cast.length > item.cast.length)) item.cast = data.cast;
-    if (data.directors?.length && !item.directors?.length) item.directors = data.directors;
-    if (data.writers?.length && !item.writers?.length) item.writers = data.writers;
+    if (data.cast?.length) item.cast = mergePeopleList(item.cast, data.cast);
+    if (data.directors?.length) item.directors = mergePeopleList(item.directors, data.directors);
+    if (data.writers?.length) item.writers = mergePeopleList(item.writers, data.writers);
     if (data.genres?.length && !item.genres?.length) item.genres = data.genres;
     if (data.countries?.length && !item.countries?.length) item.countries = data.countries;
     if (data.languages?.length && !item.languages?.length) item.languages = data.languages;
@@ -3018,8 +3159,10 @@
       if (wc) applyEnrichmentToItem(item, wc);
     }
 
-    if (!item.castDetailed?.length && item.cast?.length) item.castDetailed = item.cast.slice(0, 14).map(name => ({ name, role: "", photo: null }));
-    else if (item.cast?.length) item.castDetailed = mergeCastDetailed(item.castDetailed, item.cast.slice(0, 14).map(name => ({ name, role: "", photo: null })));
+    if (!item.castDetailed?.length && item.cast?.length) item.castDetailed = item.cast.slice(0, 50).map(name => ({ name, role: "", photo: null }));
+    else if (item.cast?.length) item.castDetailed = mergeCastDetailed(item.castDetailed, item.cast.slice(0, 50).map(name => ({ name, role: "", photo: null })));
+    if (item.directors?.length) item.castDetailed = mergeCastDetailed(item.castDetailed, item.directors.map(name => ({ name, role: "Director", photo: null })));
+    if (item.writers?.length) item.castDetailed = mergeCastDetailed(item.castDetailed, item.writers.map(name => ({ name, role: "Writer", photo: null })));
 
     const f2 = [];
     if (item.castDetailed?.length) f2.push(fillCastPhotosFromWikipedia(item.castDetailed, signal));
@@ -4037,15 +4180,16 @@
       network: item.network || "",
       statusObj: item.statusObj || null,
       genres: (item.genres || []).slice(0, 4),
-      cast: (item.cast || []).slice(0, 8),
-      directors: (item.directors || []).slice(0, 3),
-      writers: (item.writers || []).slice(0, 3),
-      castDetailed: (Array.isArray(item.castDetailed) ? item.castDetailed : []).slice(0, 8).map(c => ({
+      cast: (item.cast || []).slice(0, 18),
+      directors: (item.directors || []).slice(0, 8),
+      writers: (item.writers || []).slice(0, 8),
+      castDetailed: (Array.isArray(item.castDetailed) ? item.castDetailed : []).slice(0, 18).map(c => ({
         name: String(c?.name || "").trim().slice(0, 48),
         role: String(c?.role || "").trim().slice(0, 48),
         photo: cleanImgUrl(c?.photo || "") || ""
       })).filter(c => c.name),
-      plot: String(item.plot || "").slice(0, 360),
+      plot: String(item.plot || "").slice(0, 2400),
+      parentPlot: String(item.parentPlot || "").slice(0, 2400),
       trailerUrl: cleanImgUrl(item.trailerUrl) || "",
       userNote: String(userNote || "").trim().slice(0, 300)
     };
@@ -4154,9 +4298,12 @@
         const mergedServer = res.data.requests.map(sr => {
           const prev = prevById.get(sr.id);
           const cachedCc = enrichCache.get(`cc_${sr.uid || sr.imdbId || normStr(sr.title)}`);
-          const src = (prev && prev.castDetailed?.some(c => c?.photo)) ? prev : (cachedCc || null);
+          const epHydKey = sr.seasonNum && sr.episodeNum ? `${sr.imdbId || normStr(sr.parentShow || sr.title)}_s${Number(sr.seasonNum)}_e${Number(sr.episodeNum)}` : "";
+          const epHyd = epHydKey ? epHydrateCache.get(epHydKey) : null;
+          if (!prev && !cachedCc && !epHyd) return sr;
+          const copy = { ...sr };
+          const src = (prev && prev.castDetailed?.some(c => c?.photo)) ? prev : (cachedCc || prev || null);
           if (src) {
-            const copy = { ...sr };
             if (!copy.castDetailed?.some(c => c?.photo) && src.castDetailed?.length) copy.castDetailed = src.castDetailed;
             if ((!copy.cast || copy.cast.length < (src.cast?.length || 0)) && src.cast?.length) copy.cast = src.cast;
             if (!copy.directors?.length && src.directors?.length) copy.directors = src.directors;
@@ -4164,9 +4311,19 @@
             if (!copy.genres?.length && src.genres?.length) copy.genres = src.genres;
             if (!copy.runtime && src.runtime) copy.runtime = src.runtime;
             if (copy.castDetailed?.some(c => c?.photo)) copy._ccHydrated = true;
-            return copy;
           }
-          return sr;
+          // Preserve locally hydrated plot / parentPlot / rating / backdrops so cloud sync never erases them after 1-2s!
+          const bestPlot = [sr.plot, prev?.plot, epHyd?.plot].filter(Boolean).sort((a, b) => b.length - a.length)[0] || "";
+          if (bestPlot) copy.plot = bestPlot;
+          const bestPPlot = [sr.parentPlot, prev?.parentPlot].filter(Boolean).sort((a, b) => b.length - a.length)[0] || "";
+          if (bestPPlot) copy.parentPlot = bestPPlot;
+          if (!copy.rating && (prev?.rating || epHyd?.rating)) copy.rating = prev?.rating || epHyd?.rating;
+          if (!copy.ratingVotes && prev?.ratingVotes) copy.ratingVotes = prev.ratingVotes;
+          if (!copy.backdrop && prev?.backdrop) copy.backdrop = prev.backdrop;
+          if ((!copy.backdrops || !copy.backdrops.length) && prev?.backdrops?.length) copy.backdrops = prev.backdrops;
+          if (!copy.tagline && prev?.tagline) copy.tagline = prev.tagline;
+          if (!copy.age && prev?.age) copy.age = prev.age;
+          return copy;
         });
         savedRequests = [...localPending, ...mergedServer];
         if (res.data.quota || res.data.disapproveCooldowns) {
@@ -4708,17 +4865,24 @@
         const yearStr = req.year ? formatYearDisplay(req) : "";
         const cleanReqAge = sanitizeAgeDisplay(req.age || heroMeta.age);
         const taglineTxt = String(req.tagline || heroMeta.tagline || "").trim();
-        const slideList = [...new Set([
+        const posterFb = cleanImgUrl(req.poster);
+        const primaryDrops = [...new Set([
           ...(Array.isArray(heroMeta.backdrops) ? heroMeta.backdrops : []),
           ...(Array.isArray(req.backdrops) ? req.backdrops : []),
-          req.backdrop, heroMeta.backdrop, req.poster
-        ].map(cleanImgUrl).filter(Boolean))].slice(0, 6);
+          req.backdrop, heroMeta.backdrop
+        ].map(cleanImgUrl).filter(Boolean).filter(u => u !== posterFb))];
+        const secondaryDrop = req.imdbId ? cleanImgUrl(`https://images.metahub.space/background/medium/${req.imdbId}/img`) : "";
+        const slideList = [...new Set([
+          ...primaryDrops,
+          ...(secondaryDrop && secondaryDrop !== posterFb ? [secondaryDrop] : []),
+          ...(!primaryDrops.length && !secondaryDrop && posterFb ? [posterFb] : [])
+        ].filter(Boolean))].slice(0, 6);
         const bgUrl = slideList[0] || "";
         const secondBg = slideList[1] || "";
         const ratingVal = req.rating || heroMeta.rating || null;
         const genresArr = (req.genres?.length ? req.genres : (heroMeta.genres || [])).slice(0, 3);
         const showSt = req.statusObj || heroMeta.statusObj || null;
-        const mPlotTxt = String(req.plot || heroMeta.plot || "").trim();
+        const mPlotTxt = String([req.plot, heroMeta.plot].filter(Boolean).sort((a, b) => b.length - a.length)[0] || "").trim();
         const genreHtml = genresArr.map(g => `<span class="mr-genre-pill">${esc(g)}</span>`).join("");
         const eyebrowText = [typeLabel, yearStr, req.runtime].filter(Boolean).map(esc).join(" · ");
 
@@ -4750,12 +4914,12 @@
         const hKey = req.imdbId || `id_${req.id}`;
 
         return `<article class="mr-req-card is-hero-card status-${st}" data-mr-req-id="${esc(req.id)}" data-mr-hero-key="${esc(hKey)}">
-        <div class="mr-req-hero" role="button" tabindex="0" data-mr-open-req="${esc(req.id)}" data-mr-req-slides="${esc(JSON.stringify(slideList))}" data-slide-idx="0" aria-label="Open ${esc(req.title)} details">
+        <div class="mr-req-hero" data-mr-hero-expand="${esc(req.id)}" data-mr-req-slides="${esc(JSON.stringify(slideList))}" data-mr-poster-fb="${esc(posterFb || "")}" data-slide-idx="0">
           <img class="mr-req-bg-img is-layer-a${bgUrl ? " is-loaded" : ""}" data-mr-req-bg="${esc(hKey)}"${bgUrl ? ` src="${esc(bgUrl)}"` : ""} alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />
           <img class="mr-req-bg-img is-layer-b" data-mr-req-bg-b="${esc(hKey)}"${secondBg ? ` src="${esc(secondBg)}"` : ""} alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />
           <div class="mr-req-bg-scrim" aria-hidden="true"></div>
           <div class="mr-req-hero-row is-float-flow">
-            <div class="mr-req-poster">
+            <div class="mr-req-poster" role="button" tabindex="0" data-mr-open-req="${esc(req.id)}" aria-label="Open ${esc(req.title)} details">
               ${renderPosterInner(req.poster, req.title, yearStr || req.type, 240, req.imdbId, req)}
               ${renderPosterCornerRatingHTML(ratingVal, `data-mr-req-score="${esc(hKey)}"`)}
             </div>
@@ -4770,13 +4934,13 @@
                 ${userDelBtn}
               </div>
             </div>
-            <div class="mr-hero-eyebrow">
+            <div class="mr-hero-eyebrow" role="button" tabindex="0" data-mr-open-req="${esc(req.id)}">
               <span>${eyebrowText}</span>
               ${showSt ? `<span class="mr-status-dot ${showSt.cls}">● ${esc(showSt.label)}</span>` : ""}
             </div>
-            <div class="mr-req-title" data-mr-req-title="${esc(hKey)}">${esc(req.title)}${cleanReqAge?.short ? ` <span class="mr-age-chip ${cleanReqAge.tier} is-inline-title">${esc(cleanReqAge.short)}</span>` : ""}</div>
-            <p class="mr-hero-tagline mr-req-tagline${taglineTxt ? "" : " hidden"}" data-mr-req-tagline="${esc(hKey)}">${esc(taglineTxt)}</p>
-            ${genreHtml ? `<div class="mr-genre-row" data-mr-req-genres="${esc(hKey)}">${genreHtml}</div>` : `<div class="mr-genre-row hidden" data-mr-req-genres="${esc(hKey)}"></div>`}
+            <div class="mr-req-title" role="button" tabindex="0" data-mr-req-title="${esc(hKey)}" data-mr-open-req="${esc(req.id)}">${esc(req.title)}${cleanReqAge?.short ? ` <span class="mr-age-chip ${cleanReqAge.tier} is-inline-title">${esc(cleanReqAge.short)}</span>` : ""}</div>
+            <p class="mr-hero-tagline mr-req-tagline${taglineTxt ? "" : " hidden"}" role="button" tabindex="0" data-mr-req-tagline="${esc(hKey)}" data-mr-open-req="${esc(req.id)}">${esc(taglineTxt)}</p>
+            ${genreHtml ? `<div class="mr-genre-row" role="button" tabindex="0" data-mr-req-genres="${esc(hKey)}" data-mr-open-req="${esc(req.id)}">${genreHtml}</div>` : `<div class="mr-genre-row hidden" role="button" tabindex="0" data-mr-req-genres="${esc(hKey)}" data-mr-open-req="${esc(req.id)}"></div>`}
             <div class="mr-req-hero-plot${mPlotTxt ? "" : " is-empty"}" data-mr-req-mplot="${esc(hKey)}" data-mr-plot-toggle>${esc(mPlotTxt)}</div>
           </div>
         </div>
@@ -4816,18 +4980,25 @@
         const yearStr = grp.year ? String(grp.year) : (heroMeta.year ? String(heroMeta.year) : "");
         const cleanGrpAge = sanitizeAgeDisplay(grp.age || heroMeta.age);
         const taglineTxt = String(grp.tagline || grp.firstReq?.tagline || heroMeta.tagline || "").trim();
-        const slideList = [...new Set([
+        const grpPosterFb = cleanImgUrl(grp.poster);
+        const grpPrimaryDrops = [...new Set([
           ...(Array.isArray(heroMeta.backdrops) ? heroMeta.backdrops : []),
           ...(Array.isArray(grp.firstReq?.backdrops) ? grp.firstReq.backdrops : []),
-          grp.backdrop, grp.firstReq?.backdrop, heroMeta.backdrop, grp.poster
-        ].map(cleanImgUrl).filter(Boolean))].slice(0, 6);
+          grp.backdrop, grp.firstReq?.backdrop, heroMeta.backdrop
+        ].map(cleanImgUrl).filter(Boolean).filter(u => u !== grpPosterFb))];
+        const grpSecondaryDrop = grp.imdbId ? cleanImgUrl(`https://images.metahub.space/background/medium/${grp.imdbId}/img`) : "";
+        const slideList = [...new Set([
+          ...grpPrimaryDrops,
+          ...(grpSecondaryDrop && grpSecondaryDrop !== grpPosterFb ? [grpSecondaryDrop] : []),
+          ...(!grpPrimaryDrops.length && !grpSecondaryDrop && grpPosterFb ? [grpPosterFb] : [])
+        ].filter(Boolean))].slice(0, 6);
         const bgUrl = slideList[0] || "";
         const secondBg = slideList[1] || "";
         const ratingVal = grp.rating || heroMeta.rating || null;
         const showSt = grp.firstReq?.statusObj || heroMeta.statusObj || null;
         const genresArr = (grp.genres?.length ? grp.genres : (heroMeta.genres || [])).slice(0, 3);
         const genreHtml = genresArr.map(g => `<span class="mr-genre-pill">${esc(g)}</span>`).join("");
-        const sPlotTxt = String(heroMeta.plot || grp.parentPlot || grp.firstReq?.parentPlot || "").trim();
+        const sPlotTxt = String([heroMeta.plot, grp.parentPlot, grp.firstReq?.parentPlot].filter(Boolean).sort((a, b) => b.length - a.length)[0] || "").trim();
         const sTypeWord = grp.firstReq?.type === "anime" ? "ANIME" : "SERIES";
         const hKey = grp.imdbId || `grp_${normStr(grp.showTitle)}`;
 
@@ -4844,9 +5015,11 @@
               ? renderPendingSandBadge(0, "Pending")
               : `<span class="mr-req-status is-xs ${st}">${st === "approved" ? "✅" : "❌"} ${stLabel}</span>`;
             const epCode = `S${String(ep.seasonNum || sNum).padStart(2, "0")}E${String(ep.episodeNum || 1).padStart(2, "0")}`;
-            const epRate = ep.rating ? Number(ep.rating).toFixed(1) : "";
+            const epHyd = epHydrateCache.get(`${ep.imdbId || grp.imdbId || normStr(grp.showTitle)}_s${Number(ep.seasonNum || sNum)}_e${Number(ep.episodeNum || 1)}`) || {};
+            const epRateRaw = ep.rating || epHyd.rating || null;
+            const epRate = epRateRaw ? Number(epRateRaw).toFixed(1) : "";
             const epDate = ep.airDate ? formatShortDate(ep.airDate) : formatReqTime(ep.createdAt);
-            const epPlot = String(ep.plot || "").trim();
+            const epPlot = String(ep.plot || epHyd.plot || "").trim();
             const epMediaHtml = buildSheetMediaButtonsHTML(ep.imdbId || grp.imdbId, ep.seasonNum || sNum, ep.episodeNum, { title: `${grp.showTitle} ${epCode} · ${ep.title}`, showTitle: grp.showTitle });
             const epAdminMsg = ep.adminMessage
               ? `<div class="mr-admin-msg-box ${st} is-ep"><b>${admin ? "💬 Sent" : "💬 Admin"}</b><span>${esc(ep.adminMessage)}</span></div>`
@@ -4875,17 +5048,17 @@
               <div class="mr-req-ep-flow">
                 <div class="mr-ep-thumb mr-req-ep-thumb" role="button" tabindex="0" data-mr-open-req="${esc(ep.id)}" aria-label="Open ${esc(ep.title)}">
                   ${renderThumbImg(ep.poster, epCode, getAdultBlurState(ep).blur)}
-                  ${renderPosterCornerRatingHTML(epRate, "", "is-ep-tr")}
+                  ${renderPosterCornerRatingHTML(epRate, `data-mr-req-ep-rate="${esc(ep.id)}"`, "is-ep-tl")}
                 </div>
                 <div class="mr-req-ep-rtools">
-                  <div class="mr-req-rtools-stack">
+                  <div class="mr-req-rtools-top">
                     ${epStHtml}
-                    ${renderReqTimeFlipSlotHTML(ep.createdAt, ep.expiresAt)}
+                    ${userEpDel}
                   </div>
-                  ${userEpDel}
+                  ${renderReqTimeFlipSlotHTML(ep.createdAt, ep.expiresAt)}
                 </div>
                 <div class="mr-ep-name mr-req-ep-title" role="button" tabindex="0" data-mr-open-req="${esc(ep.id)}"><span class="mr-ep-code">${epCode}</span>${esc(ep.title)}</div>
-                ${(ep.runtime || epDate) ? `<div class="mr-req-ep-metaline">
+                ${(ep.runtime || epDate) ? `<div class="mr-req-ep-metaline" role="button" tabindex="0" data-mr-open-req="${esc(ep.id)}">
                   <span class="mr-req-ep-chips">
                     ${ep.runtime ? `<span class="mr-ep-chip">⏱ ${esc(ep.runtime)}</span>` : ""}
                     ${epDate ? `<span class="mr-ep-chip">${esc(epDate)}</span>` : ""}
@@ -4911,12 +5084,12 @@
         }).join("");
 
         return `<article class="mr-req-card is-hero-card is-series-group status-${aggSt}" data-mr-series-grp="${esc(grp.key)}" data-mr-hero-key="${esc(hKey)}">
-          <div class="mr-req-hero" role="button" tabindex="0" data-mr-open-parent="${esc(grp.firstReq.id)}" data-mr-req-slides="${esc(JSON.stringify(slideList))}" data-slide-idx="0" aria-label="Open ${esc(grp.showTitle)} series details">
+          <div class="mr-req-hero" data-mr-hero-expand="${esc(grp.firstReq.id)}" data-mr-req-slides="${esc(JSON.stringify(slideList))}" data-mr-poster-fb="${esc(grpPosterFb || "")}" data-slide-idx="0">
             <img class="mr-req-bg-img is-layer-a${bgUrl ? " is-loaded" : ""}" data-mr-req-bg="${esc(hKey)}"${bgUrl ? ` src="${esc(bgUrl)}"` : ""} alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />
             <img class="mr-req-bg-img is-layer-b" data-mr-req-bg-b="${esc(hKey)}"${secondBg ? ` src="${esc(secondBg)}"` : ""} alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />
             <div class="mr-req-bg-scrim" aria-hidden="true"></div>
             <div class="mr-req-hero-row is-float-flow">
-              <div class="mr-req-poster">
+              <div class="mr-req-poster" role="button" tabindex="0" data-mr-open-parent="${esc(grp.firstReq.id)}" aria-label="Open ${esc(grp.showTitle)} series details">
                 ${renderPosterInner(grp.poster, grp.showTitle, yearStr || "Series", 240, grp.imdbId, grp.firstReq)}
                 ${renderPosterCornerRatingHTML(ratingVal, `data-mr-req-score="${esc(hKey)}"`)}
               </div>
@@ -4926,13 +5099,13 @@
                   ${admin ? `<span class="mr-req-user-pill" data-mr-user-scroll><span class="mr-req-user-txt">👤 ${esc(grp.requester)}</span></span>` : ""}
                 </div>
               </div>
-              <div class="mr-hero-eyebrow">
+              <div class="mr-hero-eyebrow" role="button" tabindex="0" data-mr-open-parent="${esc(grp.firstReq.id)}">
                 <span>${sTypeWord} · ${sortedSeasons.length}S · ${eps.length} ${eps.length === 1 ? "EP" : "EPS"}${yearStr ? ` · ${esc(yearStr)}` : ""}</span>
                 ${showSt ? `<span class="mr-status-dot ${showSt.cls}">● ${esc(showSt.label)}</span>` : ""}
               </div>
-              <div class="mr-req-title" data-mr-req-title="${esc(hKey)}">${esc(grp.showTitle)}${cleanGrpAge?.short ? ` <span class="mr-age-chip ${cleanGrpAge.tier} is-inline-title">${esc(cleanGrpAge.short)}</span>` : ""}</div>
-              <p class="mr-hero-tagline mr-req-tagline${taglineTxt ? "" : " hidden"}" data-mr-req-tagline="${esc(hKey)}">${esc(taglineTxt)}</p>
-              ${genreHtml ? `<div class="mr-genre-row" data-mr-req-genres="${esc(hKey)}">${genreHtml}</div>` : `<div class="mr-genre-row hidden" data-mr-req-genres="${esc(hKey)}"></div>`}
+              <div class="mr-req-title" role="button" tabindex="0" data-mr-req-title="${esc(hKey)}" data-mr-open-parent="${esc(grp.firstReq.id)}">${esc(grp.showTitle)}${cleanGrpAge?.short ? ` <span class="mr-age-chip ${cleanGrpAge.tier} is-inline-title">${esc(cleanGrpAge.short)}</span>` : ""}</div>
+              <p class="mr-hero-tagline mr-req-tagline${taglineTxt ? "" : " hidden"}" role="button" tabindex="0" data-mr-req-tagline="${esc(hKey)}" data-mr-open-parent="${esc(grp.firstReq.id)}">${esc(taglineTxt)}</p>
+              ${genreHtml ? `<div class="mr-genre-row" role="button" tabindex="0" data-mr-req-genres="${esc(hKey)}" data-mr-open-parent="${esc(grp.firstReq.id)}">${genreHtml}</div>` : `<div class="mr-genre-row hidden" role="button" tabindex="0" data-mr-req-genres="${esc(hKey)}" data-mr-open-parent="${esc(grp.firstReq.id)}"></div>`}
               <div class="mr-req-hero-plot${sPlotTxt ? "" : " is-empty"}" data-mr-req-mplot="${esc(hKey)}" data-mr-plot-toggle>${esc(sPlotTxt)}</div>
             </div>
           </div>
@@ -5052,9 +5225,48 @@
         const refReq = savedRequests.find(x => x.id === sampleId) || baseList.find(x => (x.imdbId || `grp_${normStr(x.parentShow || x.title)}`) === hk);
         if (!refReq) return;
         const cK = `reqh_${refReq.imdbId || normStr(refReq.parentShow || refReq.title)}`;
-        if (enrichCache.has(cK)) return;
-        if (refReq.backdrops?.length > 1 && refReq.tagline && refReq.ratingVotes) {
-          enrichCache.set(cK, { backdrop: refReq.backdrop, backdrops: refReq.backdrops, tagline: refReq.tagline, rating: refReq.rating, ratingVotes: refReq.ratingVotes, ratingSource: refReq.ratingSource, genres: refReq.genres, age: refReq.age, statusObj: refReq.statusObj });
+        const isSerRef = refReq.type === "episode" || refReq.type === "series" || refReq.type === "anime";
+        const grpEpsCheck = isSerRef ? baseList.filter(r => r && (r.type === "episode" || r.seasonNum) && (!refReq.imdbId || r.imdbId === refReq.imdbId) && normStr(r.parentShow || r.title) === normStr(refReq.parentShow || refReq.title)) : [];
+        const epsNeedHydrate = grpEpsCheck.some(e => !String(e.plot || "").trim() || !e.rating);
+        const heroPlotShort = !String((isSerRef ? (refReq.parentPlot || "") : (refReq.plot || "")) || "").trim();
+        if (enrichCache.has(cK)) {
+          const cachedH = enrichCache.get(cK);
+          // Re-apply cached hero/episode plots & ratings immediately if syncRequestsFromCloud refreshed the list
+          let touchedCached = false;
+          if (cachedH?.plot) {
+            panel.querySelectorAll(`[data-mr-req-mplot="${cssEsc(hk)}"]`).forEach(mpEl => {
+              if (cachedH.plot.length > mpEl.textContent.trim().length) {
+                mpEl.textContent = cachedH.plot;
+                mpEl.classList.remove("is-empty");
+                touchedCached = true;
+              }
+            });
+          }
+          if (grpEpsCheck.length && Array.isArray(cachedH?.episodes) && cachedH.episodes.length) {
+            for (const reqEp of grpEpsCheck) {
+              const mEp = cachedH.episodes.find(x => Number(x.season) === Number(reqEp.seasonNum) && Number(x.number) === Number(reqEp.episodeNum));
+              if (!mEp) continue;
+              const epK = `${refReq.imdbId || normStr(refReq.parentShow || refReq.title)}_s${Number(reqEp.seasonNum)}_e${Number(reqEp.episodeNum)}`;
+              if (mEp.summary && stripHtml(mEp.summary).length > String(reqEp.plot || "").trim().length) {
+                reqEp.plot = stripHtml(mEp.summary).slice(0, 2400);
+                const prevH = epHydrateCache.get(epK) || {};
+                epHydrateCache.set(epK, { ...prevH, plot: reqEp.plot });
+                const pEl = panel.querySelector(`[data-mr-req-ep-plot="${cssEsc(reqEp.id)}"]`);
+                if (pEl) { pEl.textContent = reqEp.plot; pEl.classList.remove("is-empty"); touchedCached = true; }
+              }
+              if (!reqEp.rating && mEp.rating?.average) {
+                reqEp.rating = Number(mEp.rating.average);
+                const prevH = epHydrateCache.get(epK) || {};
+                epHydrateCache.set(epK, { ...prevH, rating: reqEp.rating });
+                const rEl = panel.querySelector(`[data-mr-req-ep-rate="${cssEsc(reqEp.id)}"]`);
+                if (rEl) { rEl.textContent = `★ ${Number(reqEp.rating).toFixed(1)}`; rEl.classList.remove("is-empty"); }
+              }
+            }
+          }
+          if (touchedCached) scheduleReqLayoutSync(panel);
+          if (!epsNeedHydrate && (!heroPlotShort || cachedH?.plot)) return;
+        } else if (refReq.backdrops?.length > 1 && refReq.tagline && refReq.ratingVotes && !epsNeedHydrate && !heroPlotShort) {
+          enrichCache.set(cK, { backdrop: refReq.backdrop, backdrops: refReq.backdrops, tagline: refReq.tagline, rating: refReq.rating, ratingVotes: refReq.ratingVotes, ratingSource: refReq.ratingSource, genres: refReq.genres, age: refReq.age, statusObj: refReq.statusObj, plot: isSerRef ? refReq.parentPlot : refReq.plot });
           return;
         }
         seenHeroK.add(hk);
@@ -5076,9 +5288,10 @@
               if (tmp.imdbId) {
                 jobs.push(fetchIMDbDetails(tmp.imdbId, null, false));
                 jobs.push(fetchCinemetaMeta(tmp.imdbId, tType, null));
+                jobs.push(fetchTMDBAddonMeta(tmp.imdbId, tType, null));
               }
               const groupEps = isSer ? baseList.filter(r => r && (r.type === "episode" || r.seasonNum) && (!tmp.imdbId || r.imdbId === tmp.imdbId) && normStr(r.parentShow || r.title) === normStr(tQ)) : [];
-              const seasonsNeeded = [...new Set(groupEps.filter(e => !String(e.plot || "").trim() && e.seasonNum).map(e => Number(e.seasonNum)))].slice(0, 3);
+              const seasonsNeeded = [...new Set(groupEps.filter(e => (!String(e.plot || "").trim() || !e.rating) && e.seasonNum).map(e => Number(e.seasonNum)))].slice(0, 4);
               if (tmp.imdbId && seasonsNeeded.length) {
                 for (const sn of seasonsNeeded) {
                   jobs.push(fetchIMDbSeasonEpisodes(tmp.imdbId, sn, null).then(eps => { if (eps?.length) tmp._epHydrateList = [...(tmp._epHydrateList || []), ...eps]; }));
@@ -5086,43 +5299,72 @@
               }
               if (seasonsNeeded.length && refReq.tvmazeId) {
                 jobs.push(fetchTVMazeFull(refReq.tvmazeId, null).then(tv => { if (tv?.episodes?.length) tmp._epHydrateList = [...(tmp._epHydrateList || []), ...tv.episodes]; }));
+              } else if (isSer && tmp.imdbId) {
+                jobs.push(fetchJSON(`https://api.tvmaze.com/lookup/shows?imdb=${encodeURIComponent(tmp.imdbId)}`, null, 2600)
+                  .then(tv => tv?.id ? fetchTVMazeFull(tv.id, null).then(full => { if (full?.episodes?.length) tmp._epHydrateList = [...(tmp._epHydrateList || []), ...full.episodes]; return full; }) : null)
+                  .catch(() => null));
               }
-              const resArr = await withCap(Promise.allSettled(jobs), 3200);
+              const resArr = await withCap(Promise.allSettled(jobs), 3800);
               for (const r of (resArr || [])) if (r?.status === "fulfilled" && r.value) applyEnrichmentToItem(tmp, r.value);
-              const fetchedEps = [...(tmp._episodes || []), ...(tmp._epHydrateList || [])];
+              const fetchedEps = mergeEpisodes(tmp._episodes, tmp._epHydrateList);
               if (groupEps.length && fetchedEps.length && panel.isConnected) {
-                let updatedPlotAny = false;
+                let updatedEpAny = false;
                 for (const reqEp of groupEps) {
-                  if (String(reqEp.plot || "").trim()) continue;
-                  const matchEp = fetchedEps.find(x => Number(x.season) === Number(reqEp.seasonNum) && Number(x.number) === Number(reqEp.episodeNum) && String(x.summary || "").trim());
-                  if (matchEp) {
-                    const cleanP = stripHtml(matchEp.summary).slice(0, 360);
-                    if (cleanP) {
-                      reqEp.plot = cleanP;
-                      updatedPlotAny = true;
-                      const pEl = panel.querySelector(`[data-mr-req-ep-plot="${cssEsc(reqEp.id)}"]`);
-                      if (pEl) {
-                        pEl.textContent = cleanP;
-                        pEl.classList.remove("is-empty");
-                        scheduleReqLayoutSync(panel);
-                      }
+                  const matchEp = fetchedEps.find(x => Number(x.season) === Number(reqEp.seasonNum) && Number(x.number) === Number(reqEp.episodeNum));
+                  if (!matchEp) continue;
+                  const epK = `${tmp.imdbId || normStr(tQ)}_s${Number(reqEp.seasonNum)}_e${Number(reqEp.episodeNum)}`;
+                  const epHydCur = epHydrateCache.get(epK) || {};
+                  const cleanP = stripHtml(matchEp.summary || "").slice(0, 2400);
+                  if (cleanP && cleanP.length > String(reqEp.plot || "").trim().length) {
+                    reqEp.plot = cleanP;
+                    epHydCur.plot = cleanP;
+                    updatedEpAny = true;
+                    const pEl = panel.querySelector(`[data-mr-req-ep-plot="${cssEsc(reqEp.id)}"]`);
+                    if (pEl) {
+                      pEl.textContent = cleanP;
+                      pEl.classList.remove("is-empty");
+                      scheduleReqLayoutSync(panel);
                     }
                   }
+                  const mRate = matchEp.rating?.average ? Number(matchEp.rating.average) : null;
+                  if (mRate && (!reqEp.rating || Number(reqEp.rating) <= 0)) {
+                    reqEp.rating = mRate;
+                    epHydCur.rating = mRate;
+                    updatedEpAny = true;
+                    const rEl = panel.querySelector(`[data-mr-req-ep-rate="${cssEsc(reqEp.id)}"]`);
+                    if (rEl) {
+                      rEl.textContent = `★ ${mRate.toFixed(1)}`;
+                      rEl.classList.remove("is-empty");
+                    }
+                  }
+                  if (epHydCur.plot || epHydCur.rating) epHydrateCache.set(epK, epHydCur);
                 }
-                if (updatedPlotAny) persistLocalRequests();
+                if (updatedEpAny) persistLocalRequests();
               }
-              const allDrops = [...new Set([
-                ...(Array.isArray(refReq.backdrops) ? refReq.backdrops : []),
-                cleanImgUrl(refReq.backdrop),
+              const refPosterFb = cleanImgUrl(refReq.poster);
+              const t1Drops = [
                 ...(Array.isArray(tmp.olaBackdrops) ? tmp.olaBackdrops : []),
+                ...(Array.isArray(refReq.backdrops) ? refReq.backdrops : []),
+                cleanImgUrl(refReq.backdrop)
+              ].filter(Boolean).filter(u => u !== refPosterFb);
+              const t2Drops = [
+                ...(Array.isArray(tmp.backgrounds) ? tmp.backgrounds : []),
+                ...(Array.isArray(tmp.gallery) ? tmp.gallery : []),
                 cleanImgUrl(tmp.backdrop),
-                cleanImgUrl(refReq.poster)
+                tmp.imdbId ? cleanImgUrl(`https://images.metahub.space/background/medium/${tmp.imdbId}/img`) : ""
+              ].filter(Boolean).filter(u => u !== refPosterFb);
+              const allDrops = [...new Set([
+                ...t1Drops,
+                ...t2Drops,
+                ...(!t1Drops.length && !t2Drops.length && refPosterFb ? [refPosterFb] : [])
               ].filter(Boolean))].slice(0, 6);
+              const fullHeroPlot = String(tmp.plot || (!isSer ? refReq.plot : (refReq.parentPlot || "")) || "").trim().slice(0, 2400);
               const meta = {
                 backdrop: allDrops[0] || "",
                 backdrops: allDrops,
                 tagline: String(tmp.tagline || "").trim(),
-                plot: String(tmp.plot || (!isSer ? refReq.plot : (refReq.parentPlot || "")) || "").trim().slice(0, 360),
+                plot: fullHeroPlot,
+                episodes: fetchedEps,
                 rating: tmp.rating || refReq.rating || null,
                 ratingVotes: tmp.ratingVotes || refReq.ratingVotes || null,
                 ratingSource: tmp.ratingSource || refReq.ratingSource || "IMDb",
@@ -5131,7 +5373,7 @@
                 statusObj: normalizeShowStatus(tmp.statusRaw, tmp),
                 year: tmp.year || null
               };
-              if (meta.backdrop || meta.tagline || meta.ratingVotes || meta.plot) enrichCache.set(cK, meta);
+              if (meta.backdrop || meta.tagline || meta.ratingVotes || meta.plot || fetchedEps.length) enrichCache.set(cK, meta);
               if (!panel.isConnected) break;
               let needRelayout = false;
               panel.querySelectorAll(`[data-mr-hero-key="${cssEsc(hk)}"]`).forEach(cardEl => {
@@ -5144,6 +5386,10 @@
                   const bgEl = cardEl.querySelector(`[data-mr-req-bg="${cssEsc(hk)}"]`);
                   if (bgEl && (!bgEl.getAttribute("src") || !(bgEl.complete && bgEl.naturalWidth >= 20)) && bgEl.getAttribute("src") !== meta.backdrop) {
                     bgEl.onload = () => { if (bgEl.isConnected && bgEl.naturalWidth >= 20) bgEl.classList.add("is-loaded"); };
+                    bgEl.onerror = () => {
+                      const pFb = heroBox?.getAttribute("data-mr-poster-fb") || "";
+                      if (pFb && bgEl.getAttribute("src") !== pFb) bgEl.src = pFb;
+                    };
                     bgEl.src = meta.backdrop;
                   }
                 }
@@ -5153,7 +5399,7 @@
                 }
                 if (meta.plot) {
                   const mpEl = cardEl.querySelector(`[data-mr-req-mplot="${cssEsc(hk)}"]`);
-                  if (mpEl && mpEl.classList.contains("is-empty")) {
+                  if (mpEl && (mpEl.classList.contains("is-empty") || meta.plot.length > mpEl.textContent.trim().length)) {
                     mpEl.textContent = meta.plot;
                     mpEl.classList.remove("is-empty");
                     needRelayout = true;
@@ -5334,9 +5580,17 @@
         }
         return;
       }
-      // Tapping anywhere else on an episode card (not inputs/buttons/thumb/title) stretches that episode card to reveal full description
+      // Tapping vacant space inside a Hero card or its description expands/collapses description without leaving card
+      const heroExpEl = e.target.closest("[data-mr-hero-expand]");
+      if (heroExpEl && !e.target.closest("button, a, input, textarea, select, [data-mr-open-req], [data-mr-open-parent]")) {
+        e.stopPropagation();
+        const mp = heroExpEl.querySelector(".mr-req-hero-plot");
+        if (mp && !mp.classList.contains("is-empty")) mp.classList.toggle("is-plot-expanded");
+        return;
+      }
+      // Tapping anywhere else on an episode card (not inputs/buttons/thumb/title/chips) stretches that episode card to reveal full description
       const expCard = e.target.closest("[data-mr-ep-expandable]");
-      if (expCard && !e.target.closest("button, a, input, textarea, select")) {
+      if (expCard && !e.target.closest("button, a, input, textarea, select, [data-mr-open-req]")) {
         expCard.classList.toggle("is-ep-expanded");
       }
     };
@@ -6303,13 +6557,12 @@
       const summary = stripHtml(ep.summary || "");
       const epMediaHtml = buildSheetMediaButtonsHTML(item.imdbId, ep.season, ep.number, { title: `${item.title} ${code} · ${ep.name}`, showTitle: item.title });
       return `<div class="mr-ep-card ${item.seasonNum === ep.season && item.episodeNum === ep.number ? "highlight" : ""} ${upcoming ? "upcoming" : ""}" data-mr-ep-card>
-        <div class="mr-ep-thumb">${renderThumbImg(ep.image?.medium, code, getEpisodeBlurState(ep, item))}</div>
+        <div class="mr-ep-thumb">${renderThumbImg(ep.image?.medium, code, getEpisodeBlurState(ep, item))}${rateVal ? `<span class="mr-poster-imdb-corner is-ep-tl" aria-label="Rating ${rateVal}">★ ${rateVal}</span>` : ""}</div>
         <div class="mr-ep-info">
           <div class="mr-ep-head"><div class="mr-ep-name"><span class="mr-ep-code">${code}</span>${esc(ep.name)}</div>
-            <button type="button" class="mr-ep-req ${epBtnCls}" data-mr-ep-req="${esc(epUid)}" data-ep-s="${ep.season}" data-ep-n="${ep.number}" data-ep-name="${esc(ep.name)}" data-ep-air="${esc(ep.airdate || "")}" data-ep-rt="${esc(durText || "")}" data-ep-rate="${esc(rateVal || "")}" data-ep-rsrc="${esc(rateSrc)}" data-ep-img="${esc(ep.image?.medium || "")}" data-ep-plot="${esc(summary.slice(0, 360))}">${epBtnTxt}</button>
+            <button type="button" class="mr-ep-req ${epBtnCls}" data-mr-ep-req="${esc(epUid)}" data-ep-s="${ep.season}" data-ep-n="${ep.number}" data-ep-name="${esc(ep.name)}" data-ep-air="${esc(ep.airdate || "")}" data-ep-rt="${esc(durText || "")}" data-ep-rate="${esc(rateVal || "")}" data-ep-rsrc="${esc(rateSrc)}" data-ep-img="${esc(ep.image?.medium || "")}" data-ep-plot="${esc(summary.slice(0, 1800))}">${epBtnTxt}</button>
           </div>
           <div class="mr-ep-chips">
-            ${rateVal ? `<span class="mr-ep-chip rate">★ ${rateVal} ${esc(rateSrc)}</span>` : ""}
             ${durText ? `<span class="mr-ep-chip">⏱ ${esc(durText)}</span>` : ""}
             ${upcoming ? `<span class="mr-ep-chip tba">⏳ TBA${ep.airdate ? ` · ${esc(formatShortDate(ep.airdate))}` : ""}</span>` : `<span class="mr-ep-chip">${esc(formatShortDate(ep.airdate))}</span>`}
           </div>
@@ -6334,8 +6587,23 @@
       seen.add(k);
       urls.push(u);
     };
+    // Tier 1: Primary OlaMovies backdrops
     if (Array.isArray(item?.olaBackdrops)) {
       for (const u of item.olaBackdrops) { push(u); if (urls.length >= 28) break; }
+    }
+    // Tier 2: Secondary backdrops/gallery from TMDB, Cinemeta, IMDb, TVMaze
+    if (Array.isArray(item?.backgrounds)) for (const u of item.backgrounds) push(u);
+    if (Array.isArray(item?.backdrops)) for (const u of item.backdrops) push(u);
+    if (Array.isArray(item?.gallery)) for (const u of item.gallery) push(u);
+    if (item?.background) push(item.background);
+    if (item?.backdrop) push(item.backdrop);
+    if (!urls.length && item?.imdbId && /^tt\d{6,10}$/i.test(item.imdbId)) {
+      push(`https://images.metahub.space/background/medium/${item.imdbId}/img`);
+    }
+    // Tier 3 (last resort): Poster image fallback
+    if (!urls.length) {
+      if (Array.isArray(item?.posterPool)) for (const u of item.posterPool) push(u);
+      if (item?.poster) push(item.poster);
     }
     return urls;
   }
@@ -6383,14 +6651,14 @@
 
     const castList = item.castDetailed?.length ? item.castDetailed : (item.cast || []).map(name => ({ name, role: "", photo: null }));
     const crewRows = [];
-    if (item.directors?.length) crewRows.push({ label: "Director", people: item.directors.slice(0, 3) });
-    if (item.writers?.length) crewRows.push({ label: "Writer", people: item.writers.slice(0, 3) });
+    if (item.directors?.length) crewRows.push({ label: "Director", people: item.directors.slice(0, 12) });
+    if (item.writers?.length) crewRows.push({ label: "Writer", people: item.writers.slice(0, 12) });
     if (item.network) crewRows.push({ label: "Platform", text: item.network });
     if (st) crewRows.push({ label: "Status", text: st.label });
     if (item.countries?.length) crewRows.push({ label: "Country", text: item.countries.slice(0, 3).join(", ") });
     if (item.languages?.length) crewRows.push({ label: "Language", text: item.languages.slice(0, 3).join(", ") });
 
-    const castHtml = (castList.length || crewRows.length) ? `<div class="mr-ed-section"><div class="mr-ed-head"><span class="mr-ed-title">Cast &amp; Crew</span>${castList.length ? `<span class="mr-ed-meta">${castList.length} artists</span>` : ""}</div>${castList.length ? `<div class="mr-cast-strip">${castList.map(c => `<div class="mr-cast-card" role="button" tabindex="0" data-mr-person="${esc(c.name)}"><div class="mr-cast-photo" style="background:${fallbackTone(c.name)}">${renderCastPhoto(c.photo, c.name)}</div><div class="mr-cast-meta"><div class="mr-cast-name">${esc(c.name)}</div>${c.role ? `<div class="mr-cast-role">${esc(c.role)}</div>` : ""}</div></div>`).join("")}</div>` : ""}${crewRows.length ? `<div class="mr-crew-chips">${crewRows.map(row => `<div class="mr-crew-chip"><b>${esc(row.label)}</b><span>${row.people ? row.people.map(p => `<button type="button" class="mr-crew-person-pill" data-mr-person="${esc(p)}">${esc(p)}</button>`).join(", ") : esc(row.text)}</span></div>`).join("")}</div>` : ""}</div>` : "";
+    const castHtml = (castList.length || crewRows.length) ? `<div class="mr-ed-section"><div class="mr-ed-head"><span class="mr-ed-title">Cast &amp; Crew</span>${castList.length ? `<span class="mr-ed-meta">${castList.length} artists</span>` : ""}</div>${castList.length ? `<div class="mr-cast-strip">${castList.map(c => `<div class="mr-cast-card" role="button" tabindex="0" data-mr-person="${esc(c.name)}"><div class="mr-cast-photo" style="background:${fallbackTone(c.name)}">${renderCastPhoto(c.photos?.length ? c.photos : c.photo, c.name, c.role)}</div><div class="mr-cast-meta"><div class="mr-cast-name">${esc(c.name)}</div>${c.role ? `<div class="mr-cast-role">${esc(c.role)}</div>` : ""}</div></div>`).join("")}</div>` : ""}${crewRows.length ? `<div class="mr-crew-chips">${crewRows.map(row => `<div class="mr-crew-chip"><b>${esc(row.label)}</b><span>${row.people ? row.people.map(p => `<button type="button" class="mr-crew-person-pill" data-mr-person="${esc(p)}">${esc(p)}</button>`).join(", ") : esc(row.text)}</span></div>`).join("")}</div>` : ""}</div>` : "";
 
     let seasonsHtml = "", seasonMap = buildSeasonMap(item);
     if (seasonMap && seasonMap.size) {
@@ -6500,12 +6768,18 @@
     if (bgA && heroSlides.length) {
       let sIdx = 0;
       const validSlides = [...heroSlides];
+      const posterFallbacks = [...new Set([...(item.posterPool || []), item.poster].map(cleanImgUrl).filter(Boolean).filter(u => !validSlides.includes(u)))];
+      let triedPosterFb = false;
       let activeLayer = bgA;
       let standbyLayer = bgB || null;
       const attachInit = (layer) => {
         layer.onload = () => {
           if (!layer.naturalWidth || layer.naturalWidth < 20) {
             validSlides.splice(sIdx, 1);
+            if (!validSlides.length && !triedPosterFb && posterFallbacks.length) {
+              triedPosterFb = true;
+              validSlides.push(...posterFallbacks);
+            }
             if (validSlides.length) layer.src = validSlides[sIdx % validSlides.length];
             return;
           }
@@ -6513,6 +6787,10 @@
         };
         layer.onerror = () => {
           validSlides.splice(sIdx, 1);
+          if (!validSlides.length && !triedPosterFb && posterFallbacks.length) {
+            triedPosterFb = true;
+            validSlides.push(...posterFallbacks);
+          }
           if (!validSlides.length) { layer.remove(); standbyLayer?.remove(); clearHeroSlideTimer(); return; }
           layer.src = validSlides[sIdx % validSlides.length];
         };
@@ -6874,9 +7152,10 @@
               cast: item.cast || [], directors: item.directors || [], writers: item.writers || [],
               castDetailed: item.castDetailed || [],
               plot: rb.dataset.epPlot || item.plot || "",
+              parentPlot: String(item.plot || "").slice(0, 2400),
               imdbId: item.imdbId, tvmazeId: item.tvmazeId, poster: rb.dataset.epImg || item.poster,
-              backdrop: cleanImgUrl(item.olaBackdrops?.[0] || item.backdrop || "") || "",
-              backdrops: (Array.isArray(item.olaBackdrops) ? item.olaBackdrops : []).slice(0, 6).map(cleanImgUrl).filter(Boolean),
+              backdrop: cleanImgUrl(heroSlides[0] || item.backdrop || "") || "",
+              backdrops: heroSlides.slice(0, 6),
               tagline: String(item.tagline || "").trim().slice(0, 220),
               ratingVotes: item.ratingVotes || null,
               trailerUrl: item.trailerUrl || "",

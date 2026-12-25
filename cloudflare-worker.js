@@ -233,7 +233,8 @@ function sanitizeMovieRequestPayload(raw, requester, isAdminUser) {
           return { name: nm, role: cleanMovieReqText(c?.role, 48), photo: cleanMovieReqUrl(c?.photo) };
         }).filter(Boolean)
       : [],
-    plot: cleanMovieReqText(raw.plot, 360),
+    plot: cleanMovieReqText(raw.plot, 2400),
+    parentPlot: cleanMovieReqText(raw.parentPlot, 2400),
     trailerUrl: cleanMovieReqUrl(raw.trailerUrl),
     userNote: cleanMovieReqText(raw.userNote, 300),
     status: "pending",
@@ -1525,7 +1526,7 @@ export default {
 
       if (action === "cast_photos") {
         if (method !== "GET") return json({ error: "Use GET" }, 405, cors);
-        const rawNames = String(url.searchParams.get("names") || "").split("|").map(s => cleanMovieReqText(s, 64)).filter(Boolean).slice(0, 14);
+        const rawNames = String(url.searchParams.get("names") || "").split("|").map(s => cleanMovieReqText(s, 64)).filter(Boolean).slice(0, 30);
         if (!rawNames.length) return json({ error: "Names required" }, 400, cors);
 
         const normKey = rawNames.map(n => normMediaTitle(n)).join("|");

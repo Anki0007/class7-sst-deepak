@@ -13366,7 +13366,7 @@ function renderMonths(year) {
         html.day-theme-active #tracker-homework-notice .notice-foot{border-top-color:#cbd5e1 !important;background:#f8fafc !important;color:#475569 !important}
         #tracker-homework-notice .notice-card{position:relative;overflow:hidden;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px 10px;padding:8px 9px;margin:0 0 8px;border:1.5px solid rgba(148,163,184,.16);border-radius:12px;background:linear-gradient(130deg,rgba(30,41,59,.68),rgba(15,23,42,.78))}
         #tracker-homework-notice .notice-card > :not(.notice-bg){position:relative;z-index:2}
-        #tracker-homework-notice .notice-card.has-notice-bg::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(120deg,rgba(7,11,22,.82) 0%,rgba(9,14,26,.72) 56%,rgba(7,11,22,.56) 100%)}
+        #tracker-homework-notice .notice-card.has-notice-bg::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(120deg,rgba(7,11,22,.64) 0%,rgba(9,14,26,.52) 56%,rgba(7,11,22,.40) 100%)}
         #tracker-homework-notice .notice-bg{position:absolute;inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px);max-width:none;max-height:none;box-sizing:border-box;object-fit:fill;object-position:center;z-index:0;pointer-events:none;user-select:none;transition:opacity .36s ease}
         #tracker-homework-notice .notice-bg.is-cover-active{opacity:1}
         #tracker-homework-notice .notice-bg.is-cover-idle{opacity:0}
@@ -16473,7 +16473,7 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1}
         const MOVIE_NOTIF_STORAGE_KEY = 'cinespace_movie_notifs_v1';
         const MOVIE_NOTIF_CHECK_KEY = 'cinespace_movie_notif_chk_v1';
         const MOVIE_REQ_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-        const ASSET_VER = '20261225-v47';
+        const ASSET_VER = '20261225-v48';
         const MOVIE_SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTqsWVwkzMK3Q3rgy9o-VKdgiM2kLS4M2Mci5eqkJhDc7zS7P7bYxTXN5Khra9axNMD59WkPvzjz1jC/pub?output=csv';
         const MOVIE_SHEET_META_CACHE_KEY = 'tracker_movie_sheet_meta_v1';
         let portalLoadPromise = null;
