@@ -2953,6 +2953,7 @@ html.day-theme-active .mr-age-gate-box.is-close .mr-age-cd-sub {
   font-size: 11.5px;
   line-height: 1.48;
   color: var(--mr-text-2);
+  text-align: justify;
 }
 .mr-cast-strip {
   display: flex;
@@ -2972,6 +2973,7 @@ html.day-theme-active .mr-age-gate-box.is-close .mr-age-cd-sub {
   border: 1px solid var(--mr-border);
   cursor: pointer;
   touch-action: manipulation;
+  contain: layout style paint;
 }
 .mr-cast-card:active { transform: scale(0.96); }
 .mr-cast-photo {
@@ -5072,4 +5074,46 @@ html.day-theme-active .mr-dock-top-btn {
   stroke-width: 2.4;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+.mr-sync-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.mr-credit-float-pop {
+  position: fixed;
+  z-index: 2147483000;
+  pointer-events: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 900;
+  line-height: 1.2;
+  color: #ffffff;
+  white-space: nowrap;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 6px 16px rgba(2, 6, 23, 0.42);
+  transform: translate3d(-50%, 0, 0);
+  will-change: transform, opacity;
+  animation: mr-credit-btn-pop 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.mr-credit-float-pop.is-plus {
+  background: #059669;
+}
+.mr-credit-float-pop.is-minus {
+  background: #e11d48;
+}
+@keyframes mr-credit-btn-pop {
+  0% { opacity: 0; transform: translate3d(-50%, 4px, 0) scale(0.8); }
+  16% { opacity: 1; transform: translate3d(-50%, -10px, 0) scale(1.06); }
+  72% { opacity: 1; transform: translate3d(-50%, -18px, 0) scale(1); }
+  100% { opacity: 0; transform: translate3d(-50%, -28px, 0) scale(0.94); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mr-credit-float-pop {
+    animation: none !important;
+    transform: translate3d(-50%, -14px, 0) !important;
+  }
 }

@@ -142,9 +142,23 @@ function normMediaTitle(value) {
 function cleanMovieReqText(value, maxLen = 200) {
   return String(value ?? "").normalize("NFKC").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim().slice(0, maxLen);
 }
+function decodeOlaText(s) {
+  return decodeHtmlAttribute(
+    String(s || "")
+      .replace(/\\u0026/gi, "&").replace(/\\u0027/gi, "'").replace(/\\u0022/gi, '"')
+      .replace(/\\u201[89]/gi, "'").replace(/\\u201[cd]/gi, '"')
+      .replace(/\\'/g, "'").replace(/\\"/g, '"')
+      .replace(/&nbsp;/gi, " ").replace(/&rsquo;|&lsquo;/gi, "'")
+      .replace(/&rdquo;|&ldquo;/gi, '"').replace(/&mdash;/gi, "—")
+      .replace(/&ndash;/gi, "–").replace(/&hellip;/gi, "...")
+      .replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
+  ).replace(/\s+/g, " ").trim();
+}
 function cleanMovieReqUrl(value) {
-  const raw = String(value ?? "").trim();
+  let raw = String(value ?? "").trim();
   if (!raw || raw.length > 1000) return "";
+  if (/^\/\//.test(raw)) raw = "https:" + raw;
+  else if (/^http:\/\/(?!(?:127\.0\.0\.1|localhost)(?:[:/]|$))/i.test(raw)) raw = raw.replace(/^http:\/\//i, "https://");
   try {
     const u = new URL(raw);
     return u.protocol === "https:" ? u.href : "";
@@ -854,17 +868,6 @@ export default {
           t = t.replace(/\b(?:Season\s*\d+|S\d{1,2}(?:-S\d{1,2})?|480p|720p|1080p|2160p|4K|WEB-DL|BluRay|HDRip|UNCENSORED|REMASTERED|HYBRID|IMAX)\b[\s\S]*$/i, "");
           return t.trim();
         };
-        const decodeOlaText = (s) => decodeHtmlAttribute(
-          String(s || "")
-            .replace(/\\u0026/gi, "&").replace(/\\u0027/gi, "'").replace(/\\u0022/gi, '"')
-            .replace(/\\u201[89]/gi, "'").replace(/\\u201[cd]/gi, '"')
-            .replace(/\\'/g, "'").replace(/\\"/g, '"')
-            .replace(/&nbsp;/gi, " ").replace(/&rsquo;|&lsquo;/gi, "'")
-            .replace(/&rdquo;|&ldquo;/gi, '"').replace(/&mdash;/gi, "—")
-            .replace(/&ndash;/gi, "–").replace(/&hellip;/gi, "...")
-            .replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
-        ).replace(/\s+/g, " ").trim();
-
         let matchedPost = null;
         let trailerYtId = "";
         let tagline = "";
@@ -1525,13 +1528,14 @@ export default {
         });
       }
 
-      if (action === "cast_photos") {
+      if (action === "show_credits") {
         if (method !== "GET") return json({ error: "Use GET" }, 405, cors);
-        const rawNames = String(url.searchParams.get("names") || "").split("|").map(s => cleanMovieReqText(s, 64)).filter(Boolean).slice(0, 30);
-        if (!rawNames.length) return json({ error: "Names required" }, 400, cors);
+        const rawId = cleanMovieReqText(url.searchParams.get("id") || "", 20).toLowerCase();
+        const imdbId = /^tt\d{6,10}$/.test(rawId) ? rawId : "";
+        const typeParam = cleanMovieReqText(url.searchParams.get("t") || "", 16).toLowerCase();
+        if (!imdbId) return json({ error: "Valid IMDb ID required" }, 400, cors);
 
-        const normKey = rawNames.map(n => normMediaTitle(n)).join("|");
-        const edgeCacheKey = new Request(`https://cast-photos-cache.internal/v1?names=${encodeURIComponent(normKey)}`);
+        const edgeCacheKey = new Request(`https://show-credits-cache.internal/v1?id=${encodeURIComponent(imdbId)}&t=${encodeURIComponent(typeParam)}`);
         const edgeCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
         if (edgeCache) {
           const cachedRes = await edgeCache.match(edgeCacheKey).catch(() => null);
@@ -1542,47 +1546,303 @@ export default {
           }
         }
 
-        const tmdbKey = String(env.TMDB_API_KEY || "").trim();
-        const photos = {};
-        await Promise.allSettled(rawNames.map(async (name) => {
-          const nTarget = normMediaTitle(name);
-          if (!nTarget) return;
-          const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 64) || "a";
-          const firstChar = /^[a-z0-9]/.test(slug) ? slug[0] : "x";
-          let foundUrl = "";
-          try {
-            const sg = await fetch(`https://v3.sg.media-imdb.com/suggestion/${firstChar}/${encodeURIComponent(slug)}.json`, {
-              headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" },
-              cf: { cacheTtl: 86400, cacheEverything: true }
-            }).then(r => r.ok ? r.json() : null).catch(() => null);
-            const list = (Array.isArray(sg?.d) ? sg.d : []).filter(h => /^nm\d+$/i.test(String(h?.id || "")) && typeof h?.i?.imageUrl === "string");
-            const exact = list.find(h => normMediaTitle(h.l || "") === nTarget)
-              || list.find(h => normMediaTitle(h.l || "").startsWith(nTarget + " "))
-              || list[0];
-            if (exact?.i?.imageUrl) {
-              foundUrl = String(exact.i.imageUrl).replace(/@\._V1_\.jpg$/i, "@._V1_QL75_UX240_.jpg");
-            }
-          } catch {}
-          if (!foundUrl && tmdbKey) {
-            try {
-              const tr = await fetch(`https://api.themoviedb.org/3/search/person?query=${encodeURIComponent(name)}&api_key=${encodeURIComponent(tmdbKey)}`, {
-                cf: { cacheTtl: 86400, cacheEverything: true }
-              }).then(r => r.ok ? r.json() : null).catch(() => null);
-              const pList = (Array.isArray(tr?.results) ? tr.results : []).filter(p => p?.profile_path);
-              const hit = pList.find(p => normMediaTitle(p.name || "") === nTarget) || pList[0];
-              if (hit?.profile_path) foundUrl = `https://image.tmdb.org/t/p/w185${hit.profile_path}`;
-            } catch {}
+        const castPersonKey = (val) => normMediaTitle(val).replace(/\b([a-z])\s+(?=[a-z]\b)/g, "$1");
+        const normImg = (u) => {
+          const cl = cleanMovieReqUrl(u);
+          if (!cl) return "";
+          if (/media-amazon\.com\/images\/M\//i.test(cl)) {
+            return cl.replace(/(@?\._V1_)[^/]*\.(jpg|jpeg|png|webp)$/i, "$1QL75_UX240_.$2");
           }
-          if (foundUrl) photos[name] = foundUrl;
-        }));
+          return cl;
+        };
+        const creditMap = new Map();
+        const dirMap = new Map();
+        const writMap = new Map();
+        const sources = [];
+        const addSourceTag = (s) => { if (s && !sources.includes(s)) sources.push(s); };
+        const pushCredit = (nameRaw, roleRaw = "", photoRaw = "") => {
+          const name = cleanMovieReqText(decodeOlaText(nameRaw), 64);
+          if (!name || /^(?:unknown|various|none|n\/a)$/i.test(name)) return;
+          const k = castPersonKey(name);
+          if (!k) return;
+          const role = cleanMovieReqText(decodeOlaText(roleRaw), 64).replace(/\s*\(uncredited\)/gi, "").trim();
+          const ph = normImg(photoRaw);
+          const prev = creditMap.get(k);
+          if (!prev) {
+            creditMap.set(k, { name, role, photo: ph || null, photos: ph ? [ph] : [] });
+          } else {
+            if (ph && !prev.photos.includes(ph)) {
+              prev.photos.push(ph);
+              if (!prev.photo) prev.photo = ph;
+            }
+            if (role && (!prev.role || /^(?:cast|actor|actress)$/i.test(prev.role))) {
+              prev.role = role;
+            } else if (role && prev.role && castPersonKey(role) !== castPersonKey(prev.role)) {
+              const nr = castPersonKey(prev.role), ni = castPersonKey(role);
+              if (ni.includes(nr) && role.length <= 56) prev.role = role;
+              else if (!nr.includes(ni) && `${prev.role} · ${role}`.length <= 64) prev.role = `${prev.role} · ${role}`;
+            }
+          }
+          if (/director/i.test(role) && !dirMap.has(k)) dirMap.set(k, name);
+          if (/(?:writer|creator|screenplay|story)/i.test(role) && !writMap.has(k)) writMap.set(k, name);
+        };
 
-        const ttl = Object.keys(photos).length ? 86400 : 300;
-        const respToCache = new Response(JSON.stringify({ success: true, photos }), {
+        const tmdbKey = String(env.TMDB_API_KEY || "").trim();
+        const wantsSeries = typeParam === "series" || typeParam === "anime" || typeParam === "tv";
+        const hdrs = {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+          "Accept-Language": "en-US,en;q=0.9"
+        };
+
+        await Promise.allSettled([
+          // 1. TMDB official credits / aggregate_credits (if key configured)
+          (tmdbKey ? (async () => {
+            const fRes = await fetch(`https://api.themoviedb.org/3/find/${encodeURIComponent(imdbId)}?external_source=imdb_id&api_key=${encodeURIComponent(tmdbKey)}`, {
+              cf: { cacheTtl: 86400, cacheEverything: true }
+            });
+            if (!fRes.ok) return;
+            const fj = await fRes.json().catch(() => null);
+            const tv = fj?.tv_results?.[0], mov = fj?.movie_results?.[0];
+            const tType = (wantsSeries && tv?.id) ? "tv" : ((!wantsSeries && mov?.id) ? "movie" : (tv?.id ? "tv" : (mov?.id ? "movie" : "")));
+            const tId = tType === "tv" ? tv?.id : mov?.id;
+            if (!tId) return;
+            const ep = tType === "tv" ? `https://api.themoviedb.org/3/tv/${tId}/aggregate_credits?api_key=${encodeURIComponent(tmdbKey)}` : `https://api.themoviedb.org/3/movie/${tId}/credits?api_key=${encodeURIComponent(tmdbKey)}`;
+            const cRes = await fetch(ep, { cf: { cacheTtl: 86400, cacheEverything: true } });
+            if (!cRes.ok) return;
+            const cj = await cRes.json().catch(() => null);
+            const cArr = Array.isArray(cj?.cast) ? cj.cast : [];
+            const krArr = Array.isArray(cj?.crew) ? cj.crew : [];
+            if (cArr.length || krArr.length) addSourceTag("TMDB");
+            for (const c of cArr.slice(0, 140)) {
+              const ch = c?.character || (Array.isArray(c?.roles) ? c.roles.map(r => r?.character).filter(Boolean).slice(0, 2).join(" / ") : "");
+              pushCredit(c?.name, ch || "Cast", c?.profile_path ? `https://image.tmdb.org/t/p/w185${c.profile_path}` : "");
+            }
+            for (const cr of krArr.slice(0, 80)) {
+              const job = cr?.job || (Array.isArray(cr?.jobs) ? cr.jobs.map(j => j?.job).find(Boolean) : "");
+              if (/^(?:director|writer|screenplay|story|creator|executive producer|producer)$/i.test(String(job || ""))) {
+                pushCredit(cr?.name, job, cr?.profile_path ? `https://image.tmdb.org/t/p/w185${cr.profile_path}` : "");
+              }
+            }
+          })().catch(() => {}) : Promise.resolve()),
+
+          // 2. TVMaze show cast + crew (free, includes portraits & characters)
+          (async () => {
+            const lk = await fetch(`https://api.tvmaze.com/lookup/shows?imdb=${encodeURIComponent(imdbId)}`, {
+              cf: { cacheTtl: 86400, cacheEverything: true }
+            });
+            if (!lk.ok) return;
+            const show = await lk.json().catch(() => null);
+            if (!show?.id) return;
+            const fullRes = await fetch(`https://api.tvmaze.com/shows/${show.id}?embed[]=cast&embed[]=crew`, {
+              cf: { cacheTtl: 86400, cacheEverything: true }
+            });
+            if (!fullRes.ok) return;
+            const full = await fullRes.json().catch(() => null);
+            const emb = full?._embedded || {};
+            if (Array.isArray(emb.cast) && emb.cast.length) addSourceTag("TVMaze");
+            for (const c of (Array.isArray(emb.cast) ? emb.cast : []).slice(0, 140)) {
+              pushCredit(c?.person?.name, c?.character?.name || "Cast", c?.person?.image?.medium || c?.person?.image?.original || "");
+            }
+            for (const cr of (Array.isArray(emb.crew) ? emb.crew : []).slice(0, 60)) {
+              pushCredit(cr?.person?.name, cr?.type || "Crew", cr?.person?.image?.medium || cr?.person?.image?.original || "");
+            }
+          })().catch(() => {}),
+
+          // 3. Wikidata SPARQL (free, never WAF-blocked, Wikimedia Commons portraits + roles)
+          (async () => {
+            const sparql = `SELECT ?pLabel ?roleLabel ?charLabel ?img WHERE { ?item wdt:P345 "${imdbId}" . { ?item p:P161 ?st . ?st ps:P161 ?p . OPTIONAL { ?st pq:P453 ?char } BIND("Cast" AS ?role) } UNION { ?item wdt:P57 ?p . BIND("Director" AS ?role) } UNION { ?item wdt:P58 ?p . BIND("Writer" AS ?role) } OPTIONAL { ?p wdt:P18 ?img } SERVICE wikibase:label { bd:serviceParam wikibase:language "en,hi" . } } LIMIT 140`;
+            const wdRes = await fetch(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(sparql)}`, {
+              headers: { "Accept": "application/sparql-results+json", "User-Agent": "CineSpaceBot/1.0" },
+              cf: { cacheTtl: 86400, cacheEverything: true }
+            });
+            if (!wdRes.ok) return;
+            const wd = await wdRes.json().catch(() => null);
+            const rows = Array.isArray(wd?.results?.bindings) ? wd.results.bindings : [];
+            if (rows.length) addSourceTag("Wikidata");
+            for (const b of rows) {
+              const pName = b?.pLabel?.value || "";
+              if (!pName || /^Q\d+$/i.test(pName)) continue;
+              const cRole = b?.charLabel?.value && !/^Q\d+$/i.test(b.charLabel.value) ? b.charLabel.value : (b?.roleLabel?.value || "Cast");
+              let imgU = b?.img?.value || "";
+              if (imgU && /^http:\/\//i.test(imgU)) imgU = imgU.replace(/^http:\/\//i, "https://");
+              if (imgU && imgU.includes("Special:FilePath") && !imgU.includes("width=")) imgU += (imgU.includes("?") ? "&" : "?") + "width=240";
+              pushCredit(pName, cRole, imgU);
+            }
+          })().catch(() => {}),
+
+          // 4. IMDb /fullcredits/ HTML (best-effort when not WAF 202)
+          (async () => {
+            const fcRes = await fetch(`https://www.imdb.com/title/${imdbId}/fullcredits/`, {
+              headers: { ...hdrs, "Accept": "text/html,application/xhtml+xml" },
+              cf: { cacheTtl: 86400, cacheEverything: true }
+            });
+            if (!fcRes.ok) return;
+            const html = await fcRes.text();
+            if (!html || html.length < 2500) return;
+            let gotAny = false;
+            const ndMatch = html.match(/<script[^>]*id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/i);
+            if (ndMatch?.[1]) {
+              try {
+                const nd = JSON.parse(ndMatch[1]);
+                const cats = nd?.props?.pageProps?.contentData?.categories || nd?.props?.pageProps?.categories || [];
+                for (const cat of (Array.isArray(cats) ? cats : [])) {
+                  const catName = String(cat?.name || cat?.id || "");
+                  const isDir = /director/i.test(catName), isWrit = /writer|creator/i.test(catName);
+                  const items = cat?.section?.items || [];
+                  for (const it of items.slice(0, 120)) {
+                    const nm = it?.rowTitle || it?.nameText || "";
+                    const ch = it?.characters?.[0] || it?.attributes || (isDir ? "Director" : (isWrit ? "Writer" : "Cast"));
+                    const im = it?.imageProps?.imageModel?.url || "";
+                    if (nm) { pushCredit(nm, ch, im); gotAny = true; }
+                  }
+                }
+              } catch {}
+            }
+            const rows = html.match(/<tr[^>]*class="(?:odd|even)"[\s\S]*?<\/tr>/gi) || [];
+            for (const row of rows.slice(0, 140)) {
+              const nmM = row.match(/<a[^>]+href="\/name\/nm\d+[^"]*"[^>]*>\s*([^<]{2,64})\s*<\/a>/i) || row.match(/alt="([^"]{2,64})"[^>]+title="/i);
+              if (!nmM?.[1]) continue;
+              const imgM = row.match(/loadlate="([^"]+)"/i) || row.match(/<img[^>]+src="(https:\/\/m\.media-amazon\.com\/images\/M\/[^"]+)"/i);
+              const chM = row.match(/class="character"[\s\S]*?<a[^>]*>([\s\S]*?)<\/a>/i) || row.match(/class="character"[^>]*>([\s\S]*?)<\/td>/i);
+              const roleTxt = chM?.[1] ? chM[1].replace(/<[^>]+>/g, " ").replace(/\(\d+\s*episodes?.*?\)/gi, "").replace(/\s+/g, " ").trim() : "Cast";
+              pushCredit(nmM[1], roleTxt, imgM?.[1] || "");
+              gotAny = true;
+            }
+            if (gotAny) addSourceTag("IMDb");
+          })().catch(() => {})
+        ]);
+
+        const castDetailed = [...creditMap.values()].slice(0, 180);
+        const payload = {
+          success: true,
+          imdbId,
+          castDetailed,
+          directors: [...dirMap.values()],
+          writers: [...writMap.values()],
+          sources
+        };
+        const ttl = castDetailed.length ? 86400 : 300;
+        const respToCache = new Response(JSON.stringify(payload), {
           status: 200,
           headers: { ...JSON_HEADERS, "Cache-Control": `public, max-age=${ttl}` }
         });
         if (edgeCache) await edgeCache.put(edgeCacheKey, respToCache.clone()).catch(() => {});
         return new Response(respToCache.body, {
+          status: 200,
+          headers: { ...JSON_HEADERS, ...cors, "Cache-Control": `public, max-age=${ttl}` }
+        });
+      }
+
+      if (action === "cast_photos") {
+        if (method !== "GET") return json({ error: "Use GET" }, 405, cors);
+        const rawNames = String(url.searchParams.get("names") || "").split("|").map(s => cleanMovieReqText(s, 64)).filter(Boolean).slice(0, 30);
+        if (!rawNames.length) return json({ error: "Names required" }, 400, cors);
+
+        const edgeCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
+        const tmdbKey = String(env.TMDB_API_KEY || "").trim();
+        const photos = {};
+        const missingNames = [];
+
+        // Check per-person Edge Cache so 1 failed actor never poisons 24h cache for other actors
+        await Promise.allSettled(rawNames.map(async (name) => {
+          const nTarget = normMediaTitle(name);
+          if (!nTarget) return;
+          if (edgeCache) {
+            const cKey = new Request(`https://cast-photos-cache.internal/v2?p=${encodeURIComponent(nTarget)}`);
+            const hit = await edgeCache.match(cKey).catch(() => null);
+            if (hit) {
+              const d = await hit.json().catch(() => null);
+              if (d?.url) { photos[name] = d.url; return; }
+            }
+          }
+          missingNames.push(name);
+        }));
+
+        if (missingNames.length) {
+          // 1. Batched Wikipedia pageimages (single request across all uncached names)
+          const wikiBatchPromise = fetch(
+            `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(missingNames.join("|"))}&prop=pageimages&pithumbsize=240&redirects=1&format=json`,
+            { headers: { "User-Agent": "CineSpaceBot/1.0" }, cf: { cacheTtl: 86400, cacheEverything: true } }
+          ).then(r => r.ok ? r.json() : null).catch(() => null);
+
+          const wikiRes = await wikiBatchPromise;
+          if (wikiRes?.query?.pages) {
+            const q = wikiRes.query, normM = new Map(), redirM = new Map();
+            (q.normalized || []).forEach(n => normM.set(n.to, n.from));
+            (q.redirects || []).forEach(r => redirM.set(r.to, r.from));
+            for (const p of Object.values(q.pages)) {
+              const src = cleanMovieReqUrl(p?.thumbnail?.source || "");
+              if (!src) continue;
+              const tgs = new Set([p.title]);
+              if (redirM.has(p.title)) tgs.add(redirM.get(p.title));
+              for (const t of [...tgs]) if (normM.has(t)) tgs.add(normM.get(t));
+              for (const nm of missingNames) {
+                const nt = normMediaTitle(nm);
+                if ([...tgs].some(t => normMediaTitle(String(t).replace(/\s*\([^)]*\)/g, "")) === nt)) {
+                  if (!photos[nm]) photos[nm] = src;
+                }
+              }
+            }
+          }
+
+          // 2. Per-person IMDb Suggestion -> TMDB -> TVMaze People fallback for remaining missing names
+          await Promise.allSettled(missingNames.map(async (name) => {
+            if (photos[name]) return;
+            const nTarget = normMediaTitle(name);
+            if (!nTarget) return;
+            const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 64) || "a";
+            const firstChar = /^[a-z0-9]/.test(slug) ? slug[0] : "x";
+            let foundUrl = "";
+            try {
+              const sg = await fetch(`https://v3.sg.media-imdb.com/suggestion/${firstChar}/${encodeURIComponent(slug)}.json`, {
+                headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" },
+                cf: { cacheTtl: 86400, cacheEverything: true }
+              }).then(r => r.ok ? r.json() : null).catch(() => null);
+              const list = (Array.isArray(sg?.d) ? sg.d : []).filter(h => /^nm\d+$/i.test(String(h?.id || "")) && typeof h?.i?.imageUrl === "string");
+              const exact = list.find(h => normMediaTitle(h.l || "") === nTarget)
+                || list.find(h => normMediaTitle(h.l || "").startsWith(nTarget + " "))
+                || list[0];
+              if (exact?.i?.imageUrl) {
+                foundUrl = String(exact.i.imageUrl).replace(/(@?\._V1_)[^/]*\.(jpg|jpeg|png|webp)$/i, "$1QL75_UX240_.$2");
+              }
+            } catch {}
+            if (!foundUrl && tmdbKey) {
+              try {
+                const tr = await fetch(`https://api.themoviedb.org/3/search/person?query=${encodeURIComponent(name)}&api_key=${encodeURIComponent(tmdbKey)}`, {
+                  cf: { cacheTtl: 86400, cacheEverything: true }
+                }).then(r => r.ok ? r.json() : null).catch(() => null);
+                const pList = (Array.isArray(tr?.results) ? tr.results : []).filter(p => p?.profile_path);
+                const hit = pList.find(p => normMediaTitle(p.name || "") === nTarget) || pList[0];
+                if (hit?.profile_path) foundUrl = `https://image.tmdb.org/t/p/w185${hit.profile_path}`;
+              } catch {}
+            }
+            if (!foundUrl) {
+              try {
+                const tvRes = await fetch(`https://api.tvmaze.com/search/people?q=${encodeURIComponent(name)}`, {
+                  cf: { cacheTtl: 86400, cacheEverything: true }
+                }).then(r => r.ok ? r.json() : null).catch(() => null);
+                const tvList = (Array.isArray(tvRes) ? tvRes : []).filter(x => x?.person?.image?.medium);
+                const tvHit = tvList.find(x => normMediaTitle(x.person.name || "") === nTarget) || tvList[0];
+                if (tvHit?.person?.image?.medium) foundUrl = cleanMovieReqUrl(tvHit.person.image.medium) || "";
+              } catch {}
+            }
+            if (foundUrl) photos[name] = foundUrl;
+          }));
+
+          if (edgeCache) {
+            for (const [nm, pUrl] of Object.entries(photos)) {
+              const nTarget = normMediaTitle(nm);
+              if (!nTarget || !pUrl) continue;
+              const cKey = new Request(`https://cast-photos-cache.internal/v2?p=${encodeURIComponent(nTarget)}`);
+              await edgeCache.put(cKey, new Response(JSON.stringify({ url: pUrl }), {
+                headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=86400" }
+              })).catch(() => {});
+            }
+          }
+        }
+
+        const ttl = Object.keys(photos).length ? 3600 : 120;
+        return new Response(JSON.stringify({ success: true, photos }), {
           status: 200,
           headers: { ...JSON_HEADERS, ...cors, "Cache-Control": `public, max-age=${ttl}` }
         });

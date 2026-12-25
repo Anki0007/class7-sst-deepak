@@ -301,15 +301,9 @@
   let creditDeltaSeq = 0;
   let creditDeltaFlash = { dev: 0, user: 0, seq: 0, until: 0 };
   let creditDeltaClearTid = 0;
+  let pendingOptimisticDelta = null;
 
-  function triggerCreditDeltaIfChanged(prevSnap, nextSnap) {
-    if (isAdminNow() || !prevSnap?.known || !nextSnap?.known) return;
-    if (prevSnap.dayIndex != null && nextSnap.dayIndex != null && Number(prevSnap.dayIndex) !== Number(nextSnap.dayIndex)) return;
-    const dDelta = Number(nextSnap.deviceRemaining ?? 0) - Number(prevSnap.deviceRemaining ?? 0);
-    const uDelta = Number(nextSnap.userRemaining ?? 0) - Number(prevSnap.userRemaining ?? 0);
-    if (!dDelta && !uDelta) return;
-    creditDeltaSeq += 1;
-    creditDeltaFlash = { dev: dDelta, user: uDelta, seq: creditDeltaSeq, until: Date.now() + 2300 };
+  function scheduleCreditFlashClear() {
     if (creditDeltaClearTid) clearTimeout(creditDeltaClearTid);
     creditDeltaClearTid = window.setTimeout(() => {
       creditDeltaClearTid = 0;
@@ -318,6 +312,70 @@
         document.querySelectorAll(".mr-quota-delta").forEach(el => el.remove());
       }
     }, 2400);
+  }
+  function clearOptimisticCreditPreview() {
+    pendingOptimisticDelta = null;
+    creditDeltaFlash = { dev: 0, user: 0, seq: creditDeltaFlash.seq, until: 0 };
+    if (creditDeltaClearTid) { clearTimeout(creditDeltaClearTid); creditDeltaClearTid = 0; }
+    document.querySelectorAll(".mr-credit-float-pop, .mr-quota-delta").forEach(el => el.remove());
+  }
+  function spawnCreditFloatPopup(delta, anchorEl = null) {
+    if (isAdminNow() || !delta) return;
+    document.querySelectorAll(".mr-credit-float-pop").forEach(el => el.remove());
+    const pop = document.createElement("div");
+    pop.className = `mr-credit-float-pop ${delta > 0 ? "is-plus" : "is-minus"}`;
+    const absN = Math.abs(delta);
+    pop.textContent = `${delta > 0 ? `+${delta}` : delta} ${absN === 1 ? "Credit" : "Credits"}`;
+    const vw = window.innerWidth || 360;
+    const vh = window.innerHeight || 640;
+    let cx = vw / 2, cy = Math.min(120, vh * 0.25);
+    const rect = anchorEl?.getBoundingClientRect?.();
+    if (rect && (rect.width > 0 || rect.height > 0)) {
+      cx = Math.max(54, Math.min(vw - 54, rect.left + rect.width / 2));
+      cy = Math.max(46, Math.min(vh - 30, rect.top - 10));
+    }
+    pop.style.left = `${Math.round(cx)}px`;
+    pop.style.top = `${Math.round(cy)}px`;
+    document.body.appendChild(pop);
+    window.setTimeout(() => { if (pop.isConnected) pop.remove(); }, 1200);
+  }
+  function estimatePendingSameDayRefund(reqList, ownerKey = "") {
+    if (isAdminNow() || !Array.isArray(reqList) || !reqList.length) return 0;
+    const qSnap = getClientQuotaSnapshot(ownerKey);
+    if (!qSnap || qSnap.unlimited || !qSnap.known) return 0;
+    const curDayIdx = getIstDayBounds(getAlignedClientNow()).dayIndex;
+    let elig = 0;
+    for (const r of reqList) {
+      if (!r || (r.status || "pending") !== "pending") continue;
+      const cAt = Number(r.createdAt || 0);
+      if (cAt > 0 && getIstDayBounds(cAt).dayIndex === curDayIdx) elig++;
+    }
+    return Math.min(elig, Number(qSnap.deviceUsed || 0));
+  }
+  function applyOptimisticCreditPop(delta, anchorEl = null, ownerKey = "") {
+    if (isAdminNow() || !delta) return;
+    spawnCreditFloatPopup(delta, anchorEl);
+    pendingOptimisticDelta = { delta, ownerKey, until: Date.now() + 5000 };
+    creditDeltaSeq += 1;
+    creditDeltaFlash = { dev: delta, user: delta, seq: creditDeltaSeq, until: Date.now() + 2300 };
+    scheduleCreditFlashClear();
+    refreshVisibleQuotaUI();
+  }
+  function triggerCreditDeltaIfChanged(prevSnap, nextSnap) {
+    if (isAdminNow() || !prevSnap?.known || !nextSnap?.known) return;
+    if (prevSnap.dayIndex != null && nextSnap.dayIndex != null && Number(prevSnap.dayIndex) !== Number(nextSnap.dayIndex)) return;
+    const dDelta = Number(nextSnap.deviceRemaining ?? 0) - Number(prevSnap.deviceRemaining ?? 0);
+    const uDelta = Number(nextSnap.userRemaining ?? 0) - Number(prevSnap.userRemaining ?? 0);
+    const opt = pendingOptimisticDelta && Date.now() < pendingOptimisticDelta.until ? pendingOptimisticDelta : null;
+    pendingOptimisticDelta = null;
+    if (!dDelta && !uDelta) {
+      if (opt) clearOptimisticCreditPreview();
+      return;
+    }
+    if (opt && (dDelta === opt.delta || uDelta === opt.delta)) return;
+    creditDeltaSeq += 1;
+    creditDeltaFlash = { dev: dDelta, user: uDelta, seq: creditDeltaSeq, until: Date.now() + 2300 };
+    scheduleCreditFlashClear();
   }
 
   function syncQuotaFromServer(serverQuota, ownerKey = "", serverCooldowns = null) {
@@ -538,11 +596,8 @@
     };
     const devChip = `<span class="mr-qchip" title="Device daily credits">${ICON_DEVICE_CREDIT}<span class="mr-qchip-lbl">Device</span><b>${qSnap.deviceRemaining}/${qSnap.deviceLimit}</b>${renderDelta(flash?.dev)}</span>`;
     const accChip = `<span class="mr-qchip" title="Account daily credits">${ICON_ACCOUNT_CREDIT}<span class="mr-qchip-lbl">Account</span><b>${qSnap.userRemaining}/${qSnap.userLimit}</b>${renderDelta(flash?.user)}</span>`;
-    if (qSnap.blockedBy === "device") {
-      return `<div class="${cls}"><span class="mr-quota-chips">${devChip}${accChip}</span><span>Limit in ${renderWatchHTML(qSnap.retryAfterMs, "data-mr-quota-banner-cd")}</span></div>`;
-    }
-    if (qSnap.blockedBy === "user") {
-      return `<div class="${cls}"><span class="mr-quota-chips">${devChip}${accChip}</span><span>Account full · ${renderWatchHTML(qSnap.retryAfterMs, "data-mr-quota-banner-cd")}</span></div>`;
+    if (qSnap.blockedBy === "device" || qSnap.blockedBy === "user") {
+      return `<div class="${cls}"><span class="mr-quota-chips">${devChip}${accChip}</span><span>Resets in ${renderWatchHTML(qSnap.retryAfterMs, "data-mr-quota-banner-cd")}</span></div>`;
     }
     return `<div class="${cls}"><span class="mr-quota-lead">Credits left</span><span class="mr-quota-chips">${devChip}${accChip}</span></div>`;
   }
@@ -766,12 +821,7 @@
     const base = `<span class="mr-cast-init">${init}</span>`;
     const listIn = [...(Array.isArray(rawUrlOrList) ? rawUrlOrList : [rawUrlOrList]), cachedUrl].filter(Boolean);
     const cands = buildImageCandidates(listIn, 220, null);
-    if (!cands.length) {
-      if (name && navigator.onLine) {
-        return `${base}<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" style="opacity:0;" onload="if(this.naturalWidth<=2){this.style.opacity='';window.__movieImgFallback(this);}" data-cast-name="${esc(name)}"${role ? ` data-cast-role="${esc(role)}"` : ""} alt="${esc(name)}" decoding="async" referrerpolicy="no-referrer" />`;
-      }
-      return base;
-    }
+    if (!cands.length) return base;
     const rest = cands.slice(1);
     return `${base}<img src="${esc(cands[0])}"${rest.length ? ` data-fallbacks="${esc(rest.join("||"))}"` : ""} data-cast-name="${esc(name)}"${role ? ` data-cast-role="${esc(role)}"` : ""} alt="${esc(name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="window.__movieImgFallback(this)" />`;
   }
@@ -1249,7 +1299,7 @@
     const cleaned = cleanWikiValue(raw); if (!cleaned) return [];
     return cleaned.split(/\s*,\s*/).map(s => s.replace(/\s*\([^)]*\)\s*/g, "").trim())
       .filter(s => s.length >= 2 && s.length <= 48 && !/^\d+$/.test(s) && !/^(?:plain\s*list|unbulleted\s*list|flat\s*list|h\s*list|ubl|hlist|collapsible\s*list|br\s*separated\s*entries|ordered\s*list|small|nowrap|none|n\/a|unknown|various|see\s*below|citation\s*needed)$/i.test(s))
-      .slice(0, 50);
+      .slice(0, 150);
   }
   function extractWikiField(wt, fields) {
     for (const f of fields) {
@@ -1257,6 +1307,29 @@
       if (m && m[1] && cleanWikiValue(m[1])) return m[1];
     }
     return "";
+  }
+  function extractWikiCastSection(wt) {
+    const m = String(wt || "").match(/==+\s*(?:Cast(?:\s+and\s+characters)?|Voice\s+cast|Starring|Main\s+cast|Recurring\s+cast)\s*==+\s*([\s\S]*?)(?=\n==+[^=]|\n\[\[Category:|$)/i);
+    if (!m?.[1]) return [];
+    const lines = m[1].split(/\n/).slice(0, 160);
+    const out = [];
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!/^\*+/.test(line)) continue;
+      let cleaned = cleanWikiValue(line.replace(/^\*+\s*/, ""));
+      if (!cleaned || cleaned.length < 2) continue;
+      let actorName = "", roleName = "";
+      const splitM = cleaned.match(/^([^:–—\-]{2,50}?)\s+(?:as|–|—|-|:)\s+(.{2,64})$/i);
+      if (splitM) {
+        actorName = splitM[1].trim();
+        roleName = splitM[2].replace(/\s*\([^)]*\)\s*/g, " ").trim();
+      } else {
+        actorName = cleaned.split(",")[0].replace(/\s*\([^)]*\)\s*/g, "").trim();
+      }
+      if (!actorName || actorName.length < 2 || actorName.length > 48 || /^\d+$/.test(actorName) || /^(?:main|recurring|guest|supporting|cameo|cast|voice)/i.test(actorName)) continue;
+      out.push({ name: actorName, role: roleName || "Cast", photo: null });
+    }
+    return out;
   }
   async function fetchWikipediaShowInfo(title, year, type, signal) {
     const key = `wiki_box_${normStr(title)}_${year || ""}_${type}`;
@@ -1268,31 +1341,37 @@
       const nT = normStr(title);
       const pick = (sr?.query?.search || []).find(h => { const ht = normStr(h.title.replace(/\s*\([^)]*\)/g, "")); return ht === nT || stringSimilarity(nT, ht) >= 0.78; });
       if (!pick) return null;
-      const parsed = await fetchJSON(`https://en.wikipedia.org/w/api.php?action=parse&page=${encodeURIComponent(pick.title)}&prop=wikitext&section=0&redirects=1&format=json&origin=*`, signal, 3200);
+      const parsed = await fetchJSON(`https://en.wikipedia.org/w/api.php?action=parse&page=${encodeURIComponent(pick.title)}&prop=wikitext&redirects=1&format=json&origin=*`, signal, 3400);
       const wt = parsed?.parse?.wikitext?.["*"] || ""; if (!wt) return null;
       const hasFilmBox = /\{\{\s*Infobox\s+film\b/i.test(wt);
       const hasTvBox = /\{\{\s*Infobox\s+(?:television|animanga|anime)\b/i.test(wt);
       if (isTV && hasFilmBox && !hasTvBox) return null;
       if (!isTV && type === "movie" && hasTvBox && !hasFilmBox) return null;
-      const cast = splitWikiList(extractWikiField(wt, ["starring", "voices"]));
-      const directors = splitWikiList(extractWikiField(wt, ["director", "directors", "directed by"])).slice(0, 4);
-      const writers = splitWikiList(extractWikiField(wt, ["writer", "writers", "creator", "created by", "screenplay", "written by"])).slice(0, 4);
-      const networkClean = cleanWikiValue(extractWikiField(wt, ["network", "channel", "distributor", "released by"])).split(",")[0] || null;
-      const countries = splitWikiList(extractWikiField(wt, ["country", "countries"])).slice(0, 3);
-      const languages = splitWikiList(extractWikiField(wt, ["language", "languages"])).slice(0, 3);
-      const sNum = (!isTV && type === "movie") ? null : (cleanWikiValue(extractWikiField(wt, ["num_seasons", "seasons"])).replace(/,/g, "").match(/\d+/) || [])[0];
-      const eNum = (!isTV && type === "movie") ? null : (cleanWikiValue(extractWikiField(wt, ["num_episodes", "episodes"])).replace(/,/g, "").match(/\d+/) || [])[0];
-      const rtClean = formatRuntimeMinutes(cleanWikiValue(extractWikiField(wt, ["runtime", "running time"])));
-      const certRaw = extractWikiField(wt, ["rating", "certificate", "content_rating", "age_rating"]);
+      const introBox = wt.slice(0, 6500);
+      const infoboxCast = splitWikiList(extractWikiField(introBox, ["starring", "voices"]));
+      const sectionCast = extractWikiCastSection(wt);
+      const castDetailed = mergeCastDetailed(
+        infoboxCast.map(name => ({ name, role: "Cast", photo: null })),
+        sectionCast
+      );
+      const directors = splitWikiList(extractWikiField(introBox, ["director", "directors", "directed by"]));
+      const writers = splitWikiList(extractWikiField(introBox, ["writer", "writers", "creator", "created by", "screenplay", "written by"]));
+      const networkClean = cleanWikiValue(extractWikiField(introBox, ["network", "channel", "distributor", "released by"])).split(",")[0] || null;
+      const countries = splitWikiList(extractWikiField(introBox, ["country", "countries"])).slice(0, 3);
+      const languages = splitWikiList(extractWikiField(introBox, ["language", "languages"])).slice(0, 3);
+      const sNum = (!isTV && type === "movie") ? null : (cleanWikiValue(extractWikiField(introBox, ["num_seasons", "seasons"])).replace(/,/g, "").match(/\d+/) || [])[0];
+      const eNum = (!isTV && type === "movie") ? null : (cleanWikiValue(extractWikiField(introBox, ["num_episodes", "episodes"])).replace(/,/g, "").match(/\d+/) || [])[0];
+      const rtClean = formatRuntimeMinutes(cleanWikiValue(extractWikiField(introBox, ["runtime", "running time"])));
+      const certRaw = extractWikiField(introBox, ["rating", "certificate", "content_rating", "age_rating"]);
       const ageFromBox = certRaw ? normalizeAge(cleanWikiValue(certRaw), "Wikipedia") : null;
       let ageFromText = null;
       if (!ageFromBox) {
-        const plainIntro = cleanWikiValue(wt.slice(wt.indexOf("}}") > 0 ? wt.indexOf("}}") + 2 : 0));
+        const plainIntro = cleanWikiValue(introBox.slice(introBox.indexOf("}}") > 0 ? introBox.indexOf("}}") + 2 : 0));
         const am = plainIntro.match(/\b(U\/A\s*16\+|UA\s*16\+|U\/A\s*13\+|UA\s*13\+|U\/A\s*7\+|TV-MA|TV-14|TV-PG|PG-13|NC-17|18\+|16\+|CBFC\s+(?:U\/A|U|A))\b/i);
         if (am) ageFromText = normalizeAge(am[1], "Wikipedia");
       }
       const res = {
-        cast, castDetailed: cast.map(name => ({ name, role: "", photo: null })), directors, writers,
+        cast: castDetailed.map(c => c.name), castDetailed, directors, writers,
         network: networkClean && networkClean.length <= 36 ? networkClean : null, countries, languages,
         runtime: rtClean && rtClean.length <= 24 ? rtClean : null,
         seasonsCount: sNum ? parseInt(sNum, 10) : null, episodesCount: eNum ? parseInt(eNum, 10) : null,
@@ -1302,11 +1381,12 @@
       return res;
     } catch { return null; }
   }
-  async function fillCastPhotosFromWikipedia(castList, signal) {
+  async function fillCastPhotosFromWikipedia(castList, signal, onBatchReady = null) {
     if (!Array.isArray(castList) || !castList.length) return castList;
-    const missing = castList.filter(c => c?.name && !c.photo).slice(0, 42);
+    const missing = castList.filter(c => c?.name && !c.photo).slice(0, 140);
     if (!missing.length) return castList;
     const toQuery = [];
+    let resolvedAny = false;
     for (const c of missing) {
       const nk = normStr(c.name);
       if (wikiCastPhotoCache.has(nk)) {
@@ -1314,12 +1394,14 @@
         if (u) {
           c.photo = u;
           c.photos = Array.isArray(c.photos) ? [...new Set([u, ...c.photos])] : [u];
+          resolvedAny = true;
         }
       } else toQuery.push(c);
     }
-    if (!toQuery.length) return castList;
+    if (resolvedAny) onBatchReady?.();
+    if (!toQuery.length || signal?.aborted) return castList;
 
-    // 1. Batched Wikipedia pageimages + Batched Worker IMDb headshots in chunks of 14 across all missing artists
+    // 1. Batched Wikipedia pageimages + Batched Worker (IMDb + TMDB + TVMaze + Wiki) in chunks of 14 across all missing artists
     const chunks = [];
     for (let i = 0; i < toQuery.length; i += 14) chunks.push(toQuery.slice(i, i + 14));
     await Promise.allSettled(chunks.flatMap(chunk => [
@@ -1328,6 +1410,7 @@
           const q = data?.query || {}, normMap = new Map(), redirMap = new Map();
           (q.normalized || []).forEach(n => normMap.set(n.to, n.from));
           (q.redirects || []).forEach(r => redirMap.set(r.to, r.from));
+          let hitNow = false;
           Object.values(q.pages || {}).forEach(p => {
             if (!p?.thumbnail?.source) return;
             const src = cleanImgUrl(p.thumbnail.source); if (!src) return;
@@ -1335,32 +1418,39 @@
             if (redirMap.has(p.title)) targets.add(redirMap.get(p.title));
             [...targets].forEach(t => { if (normMap.has(t)) targets.add(normMap.get(t)); });
             for (const c of chunk) for (const t of targets) {
-              if (normStr(c.name) === normStr(t.replace(/\s*\([^)]*\)/g, ""))) {
+              if (castPersonKey(c.name) === castPersonKey(t.replace(/\s*\([^)]*\)/g, ""))) {
                 c.photo = c.photo || src;
                 c.photos = Array.isArray(c.photos) ? (c.photos.includes(src) ? c.photos : [...c.photos, src]) : [src];
                 wikiCastPhotoCache.set(normStr(c.name), c.photo);
+                hitNow = true;
               }
             }
           });
+          if (hitNow) onBatchReady?.();
         }).catch(() => {}),
-      fetchJSON(`${getWorkerBase()}?action=cast_photos&names=${encodeURIComponent(chunk.map(c => c.name.trim()).join("|"))}`, signal, 3400)
+      fetchJSON(`${getWorkerBase()}?action=cast_photos&names=${encodeURIComponent(chunk.map(c => c.name.trim()).join("|"))}`, signal, 3800)
         .then(res => {
           const map = res?.photos || {};
+          let hitNow = false;
           for (const c of chunk) {
-            const u = cleanImgUrl(map[c.name] || Object.entries(map).find(([k]) => normStr(k) === normStr(c.name))?.[1]);
+            const u = cleanImgUrl(map[c.name] || Object.entries(map).find(([k]) => castPersonKey(k) === castPersonKey(c.name))?.[1]);
             if (u) {
               c.photo = c.photo || u;
               c.photos = Array.isArray(c.photos) ? (c.photos.includes(u) ? c.photos : [...c.photos, u]) : [u];
               wikiCastPhotoCache.set(normStr(c.name), c.photo);
+              hitNow = true;
             }
           }
+          if (hitNow) onBatchReady?.();
         }).catch(() => {})
     ]));
 
-    // 2. Fallback for any remaining people (e.g. mononyms like "Yash", or TV actors): Wikipedia role-aware search + TVMaze People
-    const stillMissing = toQuery.filter(c => !c.photo).slice(0, 16);
-    if (stillMissing.length) {
-      await Promise.allSettled(stillMissing.map(async c => {
+    // 2. Fallback across ALL still-missing people in polite waves of 8 (role-aware Wikipedia search + TVMaze People)
+    const stillMissing = toQuery.filter(c => !c.photo);
+    for (let wi = 0; wi < stillMissing.length && !signal?.aborted; wi += 8) {
+      const wave = stillMissing.slice(wi, wi + 8);
+      let waveHit = false;
+      await Promise.allSettled(wave.map(async c => {
         const kw = /director|writer|producer|creator/i.test(c.role || "") ? "filmmaker" : "actor";
         try {
           const d = await fetchJSON(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(`${c.name} ${kw}`)}&gsrlimit=3&prop=pageimages&pithumbsize=240&format=json&origin=*`, signal, 2600);
@@ -1371,27 +1461,33 @@
               c.photo = src;
               c.photos = Array.isArray(c.photos) ? (c.photos.includes(src) ? c.photos : [...c.photos, src]) : [src];
               wikiCastPhotoCache.set(normStr(c.name), src);
+              waveHit = true;
               return;
             }
           }
         } catch {}
         try {
           const ppl = await fetchJSON(`https://api.tvmaze.com/search/people?q=${encodeURIComponent(c.name)}`, signal, 2400);
-          const pHit = (Array.isArray(ppl) ? ppl : []).find(x => x?.person?.image?.medium && normStr(x.person.name) === normStr(c.name))
-            || (Array.isArray(ppl) ? ppl : []).find(x => x?.person?.image?.medium && stringSimilarity(c.name, x.person.name) >= 0.8);
+          const pHit = (Array.isArray(ppl) ? ppl : []).find(x => x?.person?.image?.medium && castPersonKey(x.person.name) === castPersonKey(c.name))
+            || (Array.isArray(ppl) ? ppl : []).find(x => x?.person?.image?.medium && stringSimilarity(c.name, x.person.name) >= 0.78);
           if (pHit?.person?.image?.medium) {
             c.photo = cleanImgUrl(pHit.person.image.medium);
             if (c.photo) {
               c.photos = Array.isArray(c.photos) ? (c.photos.includes(c.photo) ? c.photos : [...c.photos, c.photo]) : [c.photo];
               wikiCastPhotoCache.set(normStr(c.name), c.photo);
+              waveHit = true;
             }
           }
         } catch {}
       }));
+      if (waveHit) onBatchReady?.();
     }
     return castList;
   }
 
+  function castPersonKey(val) {
+    return normStr(val).replace(/\b([a-z])\s+(?=[a-z]\b)/g, "$1");
+  }
   function mergeCastDetailed(existing, incoming) {
     const map = new Map();
     const cleanRoleStr = (r) => String(r || "").replace(/\s*\(uncredited\)/gi, "").replace(/\s+/g, " ").trim();
@@ -1400,8 +1496,8 @@
       for (const c of arr) {
         if (!c?.name) continue;
         const cleanNm = String(c.name).trim();
-        if (!cleanNm || /^(?:plain\s*list|unbulleted\s*list|flat\s*list|ubl|hlist|unknown|various)$/i.test(cleanNm)) continue;
-        const k = normStr(cleanNm); if (!k) continue;
+        if (!cleanNm || /^(?:plain\s*list|unbulleted\s*list|flat\s*list|h\s*list|ubl|hlist|none|n\/a|unknown|various)$/i.test(cleanNm)) continue;
+        const k = castPersonKey(cleanNm); if (!k) continue;
         const incRole = cleanRoleStr(c.role);
         const incPhotos = [...new Set([
           ...(Array.isArray(c.photos) ? c.photos : []),
@@ -1411,24 +1507,28 @@
         if (!prev) {
           map.set(k, { name: cleanNm, role: incRole, photo: incPhotos[0] || null, photos: incPhotos });
         } else {
+          if (cleanNm.length > prev.name.length && cleanNm.length <= 48 && normStr(cleanNm).includes(normStr(prev.name))) prev.name = cleanNm;
           for (const pu of incPhotos) {
             if (!prev.photos.includes(pu)) prev.photos.push(pu);
           }
           if (!prev.photo && prev.photos.length) prev.photo = prev.photos[0];
-          if (incRole && (!prev.role || /^cast$/i.test(prev.role))) {
+          if (incRole && (!prev.role || /^(?:cast|actor|actress)$/i.test(prev.role))) {
             prev.role = incRole;
           } else if (incRole && prev.role && normStr(incRole) !== normStr(prev.role)) {
             const np = normStr(prev.role), ni = normStr(incRole);
-            if (ni.includes(np) && ni.length > np.length && ni.length <= 48) prev.role = incRole;
+            if (/^(?:cast|actor|actress)$/i.test(ni)) { /* keep richer existing role */ }
+            else if (ni.includes(np) && incRole.length <= 54) prev.role = incRole;
             else if (/^(director|writer|creator|producer)$/i.test(incRole) && !new RegExp(`\\b${incRole}\\b`, "i").test(prev.role)) {
               prev.role = `${prev.role} · ${incRole}`;
+            } else if (!np.includes(ni) && `${prev.role} / ${incRole}`.length <= 64) {
+              prev.role = `${prev.role} / ${incRole}`;
             }
           }
         }
       }
     };
     add(existing); add(incoming);
-    // Secondary pass: deduplicate identical (character + similar-name) entries from different sources without dropping distinct actors
+    // Secondary pass: deduplicate identical (character + similar-name) entries across different sources without dropping distinct actors
     const deduped = [];
     const seenCharKeys = new Map();
     for (const c of map.values()) {
@@ -1436,7 +1536,7 @@
       const isGenericRole = !cr || /^(cast|actor|actress|guest|director|writer|creator|producer|self)$/i.test(cr);
       if (!isGenericRole) {
         const dup = seenCharKeys.get(cr);
-        if (dup && (normStr(dup.name).includes(normStr(c.name)) || normStr(c.name).includes(normStr(dup.name)) || stringSimilarity(dup.name, c.name) >= 0.78)) {
+        if (dup && (castPersonKey(dup.name).includes(castPersonKey(c.name)) || castPersonKey(c.name).includes(castPersonKey(dup.name)) || stringSimilarity(dup.name, c.name) >= 0.72)) {
           for (const pu of (c.photos || [])) if (!dup.photos.includes(pu)) dup.photos.push(pu);
           if (!dup.photo && dup.photos.length) dup.photo = dup.photos[0];
           if (c.name.length > dup.name.length) dup.name = c.name;
@@ -1449,9 +1549,8 @@
     const isCrewRole = (r) => /^(director|writer|creator|producer)$/i.test(String(r || "").trim());
     return deduped.sort((a, b) => {
       const ac = isCrewRole(a.role) ? 1 : 0, bc = isCrewRole(b.role) ? 1 : 0;
-      if (ac !== bc) return ac - bc;
-      return (b.photo ? 1 : 0) - (a.photo ? 1 : 0);
-    }).slice(0, 50);
+      return ac - bc;
+    }).slice(0, 180);
   }
   function classifyEpisodeScheme(arr) {
     if (!Array.isArray(arr) || !arr.length) return { kind: "empty", seasons: 0, count: 0, yearSeasons: 0 };
@@ -1838,7 +1937,7 @@
         : [];
       const seasonsArrLen = cleanSeasonsArr.length || yearSeasonsArr.length;
       const castEdges = main?.cast?.edges || top?.cast?.edges || [];
-      const castDetailed = Array.isArray(castEdges) ? castEdges.slice(0, 50).map(e => ({
+      const castDetailed = Array.isArray(castEdges) ? castEdges.slice(0, 160).map(e => ({
         name: e?.node?.name?.nameText?.text || "", role: e?.node?.characters?.[0]?.name || "", photo: e?.node?.name?.primaryImage?.url || null
       })).filter(c => c.name) : [];
       const dirSet = new Map();
@@ -1991,7 +2090,7 @@
         ];
         if (Array.isArray(m.links)) m.links.forEach(lk => { if (lk?.category && /cert|rating|age|maturity/i.test(lk.category) && lk.name) certCands.push({ val: lk.name, src: "TMDB-Pub" }); });
         const age = pickFirstValidAge(certCands, "TMDB-Pub");
-        const castDetailed = Array.isArray(m.app_extras?.cast) ? m.app_extras.cast.slice(0, 50).map(c => ({ name: c?.name || "", role: c?.character || c?.role || "", photo: cleanImgUrl(c?.photo || c?.image || null) })).filter(c => c.name) : [];
+        const castDetailed = Array.isArray(m.app_extras?.cast) ? m.app_extras.cast.slice(0, 160).map(c => ({ name: c?.name || "", role: c?.character || c?.role || "", photo: cleanImgUrl(c?.photo || c?.image || null) })).filter(c => c.name) : [];
         const rVal = m.imdbRating && !isNaN(Number(m.imdbRating)) ? Number(m.imdbRating) : null;
         const { year, endYear } = parseYearFromReleaseInfo(m.releaseInfo);
         const ytId = extractYouTubeId((m.trailerStreams || []).find(tr => tr?.ytId)?.ytId || (m.trailers || []).find(tr => tr?.source)?.source || "");
@@ -2048,9 +2147,19 @@
           if (episodes.length) seasonsCount = new Set(episodes.map(e => e.season)).size;
         }
         const rawExtraCast = Array.isArray(m.app_extras?.cast) ? m.app_extras.cast : (Array.isArray(m.credits_cast) ? m.credits_cast : []);
-        const castDetailed = rawExtraCast.slice(0, 50).map(c => ({
-          name: c?.name || "", role: c?.character || c?.role || "", photo: cleanImgUrl(c?.photo || c?.image || null)
-        })).filter(c => c.name);
+        const linkCast = Array.isArray(m.links)
+          ? m.links.filter(lk => lk?.name && /cast|actor|actress|director|writer|creator/i.test(String(lk?.category || ""))).map(lk => ({
+              name: lk.name,
+              role: /director/i.test(lk.category) ? "Director" : (/writer|creator/i.test(lk.category) ? "Writer" : "Cast"),
+              photo: null
+            }))
+          : [];
+        const castDetailed = mergeCastDetailed(
+          rawExtraCast.slice(0, 160).map(c => ({
+            name: c?.name || "", role: c?.character || c?.role || "", photo: cleanImgUrl(c?.photo || c?.image || null)
+          })).filter(c => c.name),
+          linkCast
+        );
         const res = {
           title: m.name, rating: rVal, ratingSource: rVal ? "IMDb" : null, age: pickFirstValidAge([m.certification, m.contentRating, m.rated], "Cinemeta"),
           year, endYear, releaseInfo: m.releaseInfo || null, type: t, poster: m.poster || `https://images.metahub.space/poster/medium/${imdbId}/img`,
@@ -2180,11 +2289,15 @@
     if (!tvmazeId) return null;
     const key = `tvmaze_full_${tvmazeId}`; if (enrichCache.has(key)) return enrichCache.get(key);
     try {
-      const data = await fetchJSON(`https://api.tvmaze.com/shows/${tvmazeId}?embed[]=cast&embed[]=seasons&embed[]=episodes&embed[]=images`, signal, 3600);
+      const data = await fetchJSON(`https://api.tvmaze.com/shows/${tvmazeId}?embed[]=cast&embed[]=crew&embed[]=seasons&embed[]=episodes&embed[]=images`, signal, 3600);
       const emb = data?._embedded || {};
       const seasons = Array.isArray(emb.seasons) ? emb.seasons : [];
       const episodes = Array.isArray(emb.episodes) ? emb.episodes.map(e => ({ ...e, rating: e.rating?.average ? { average: Number(e.rating.average), source: "TVMaze" } : null })) : [];
-      const castDetailed = Array.isArray(emb.cast) ? emb.cast.slice(0, 50).map(c => ({ name: c?.person?.name || "", role: c?.character?.name || "", photo: c?.person?.image?.medium || c?.person?.image?.original || null })).filter(c => c.name) : [];
+      const tvCast = Array.isArray(emb.cast) ? emb.cast.slice(0, 160).map(c => ({ name: c?.person?.name || "", role: c?.character?.name || "", photo: c?.person?.image?.medium || c?.person?.image?.original || null })).filter(c => c.name) : [];
+      const tvCrew = Array.isArray(emb.crew) ? emb.crew.slice(0, 60).map(cr => ({ name: cr?.person?.name || "", role: cr?.type || "Crew", photo: cr?.person?.image?.medium || cr?.person?.image?.original || null })).filter(c => c.name) : [];
+      const castDetailed = mergeCastDetailed(tvCast, tvCrew);
+      const tvDirs = tvCrew.filter(c => /director/i.test(c.role)).map(c => c.name);
+      const tvWrits = tvCrew.filter(c => /writer|creator/i.test(c.role)).map(c => c.name);
       const tvImages = Array.isArray(emb.images) ? emb.images
         .filter(im => im?.type !== "typography")
         .map(im => cleanImgUrl(im?.resolutions?.medium?.url || im?.resolutions?.original?.url || ""))
@@ -2199,6 +2312,7 @@
         isYearSeasonScheme: epSch.kind === "year",
         countPrio: epSch.kind === "year" ? 30 : 55,
         episodes, castDetailed, cast: castDetailed.map(c => c.name),
+        directors: tvDirs, writers: tvWrits,
         rating: rVal, ratingSource: rVal ? "TVMaze" : null, imdbId: data?.externals?.imdb || null, poster: data?.image?.medium || data?.image?.original || null,
         gallery: tvImages,
         network: data?.network?.name || data?.webChannel?.name || null, statusRaw: data?.status || null,
@@ -2675,6 +2789,29 @@
       if (out.length || people.length) enrichCache.set(k, res);
       return res;
     } catch { return { personFound: false, people: [], items: [] }; }
+  }
+  async function fetchWorkerShowCredits(imdbId, itemType, signal) {
+    if (!imdbId || !/^tt\d{6,10}$/i.test(imdbId) || !navigator.onLine) return null;
+    const effT = (itemType === "series" || itemType === "anime" || itemType === "tv") ? "series" : "movie";
+    const key = `w_sc_${imdbId}_${effT}`;
+    if (enrichCache.has(key)) return enrichCache.get(key);
+    try {
+      const data = await fetchJSON(`${getWorkerBase()}?action=show_credits&id=${encodeURIComponent(imdbId)}&t=${encodeURIComponent(effT)}`, signal, 4800);
+      if (!data?.success) return null;
+      const castDetailed = Array.isArray(data.castDetailed) ? data.castDetailed.filter(c => c?.name) : [];
+      const directors = Array.isArray(data.directors) ? data.directors : [];
+      const writers = Array.isArray(data.writers) ? data.writers : [];
+      if (!castDetailed.length && !directors.length && !writers.length) return null;
+      const res = {
+        cast: castDetailed.map(c => c.name),
+        castDetailed,
+        directors,
+        writers,
+        sources: Array.isArray(data.sources) && data.sources.length ? data.sources : ["WorkerCredits"]
+      };
+      enrichCache.set(key, res);
+      return res;
+    } catch { return null; }
   }
   async function fetchOMDbById(imdbId, signal, fullPlot = false) {
     if (!omdbApiKey || !imdbId) return null;
@@ -3199,8 +3336,9 @@
     const effTitle = (item.type === "episode" && item.parentShow) ? item.parentShow : item.title;
     const effYear = (item.type === "episode" && item.parentYear) ? item.parentYear : item.year;
     if (item.imdbId) {
-      // IMDb prioritized first; fallback sources run alongside so failure auto-switches instantly
+      // IMDb prioritized first; Worker multi-source credits (TMDB/TVMaze/Wikidata/IMDb fullcredits) + Cinemeta + TMDB-Pub run alongside
       jobs.push(fetchIMDbDetails(item.imdbId, signal, true).then(d => applyEnrichmentToItem(item, d)));
+      jobs.push(fetchWorkerShowCredits(item.imdbId, effType, signal).then(d => { if (d) applyEnrichmentToItem(item, d); }));
       jobs.push(fetchCinemetaMeta(item.imdbId, effType, signal).then(d => applyEnrichmentToItem(item, d)));
       jobs.push(fetchTMDBAddonMeta(item.imdbId, effType, signal).then(d => applyEnrichmentToItem(item, d)));
       jobs.push(fetchWikidataCerts(item.imdbId, signal).then(d => applyEnrichmentToItem(item, d)));
@@ -3217,19 +3355,27 @@
     jobs.push(fetchWikipediaShowInfo(effTitle, effYear, effType, signal).then(w => { if (w) applyEnrichmentToItem(item, w); }));
     if ((!item.age || !item.poster) && effType !== "episode") jobs.push(fetchItunesMetadataForItem({ ...item, title: effTitle, year: effYear, type: effType }, signal).then(d => applyEnrichmentToItem(item, d)));
     if (omdbApiKey && item.imdbId) jobs.push(fetchOMDbById(item.imdbId, signal, true).then(d => { if (d) applyEnrichmentToItem(item, d); }));
-    await withCap(Promise.allSettled(jobs), 4200);
+    let jobsSettled = false;
+    const allJobsDone = Promise.allSettled(jobs).then(() => { jobsSettled = true; });
+    await withCap(allJobsDone, 4200);
     if (!item.age && (item.imdbId || item.title) && !signal?.aborted) {
       const wc = await withCap(fetchWorkerCerts(item, signal, 4400), 4600);
       if (wc) applyEnrichmentToItem(item, wc);
     }
 
-    if (!item.castDetailed?.length && item.cast?.length) item.castDetailed = item.cast.slice(0, 50).map(name => ({ name, role: "", photo: null }));
-    else if (item.cast?.length) item.castDetailed = mergeCastDetailed(item.castDetailed, item.cast.slice(0, 50).map(name => ({ name, role: "", photo: null })));
-    if (item.directors?.length) item.castDetailed = mergeCastDetailed(item.castDetailed, item.directors.map(name => ({ name, role: "Director", photo: null })));
-    if (item.writers?.length) item.castDetailed = mergeCastDetailed(item.castDetailed, item.writers.map(name => ({ name, role: "Writer", photo: null })));
+    const rebuildMergedCast = () => {
+      if (item.cast?.length) item.castDetailed = mergeCastDetailed(item.castDetailed, item.cast.map(name => ({ name, role: "", photo: null })));
+      if (item.directors?.length) item.castDetailed = mergeCastDetailed(item.castDetailed, item.directors.map(name => ({ name, role: "Director", photo: null })));
+      if (item.writers?.length) item.castDetailed = mergeCastDetailed(item.castDetailed, item.writers.map(name => ({ name, role: "Writer", photo: null })));
+    };
+    rebuildMergedCast();
 
     const f2 = [];
-    if (item.castDetailed?.length) f2.push(fillCastPhotosFromWikipedia(item.castDetailed, signal));
+    let photoBgPromise = null;
+    if (item.castDetailed?.length) {
+      photoBgPromise = fillCastPhotosFromWikipedia(item.castDetailed, signal, item._onCastProgress || null);
+      f2.push(photoBgPromise);
+    }
     if (item.imdbId && (item.type === "series" || item.type === "anime" || item.seasonsCount || item._episodes?.length)) {
       const sNum = targetSeason || item.matchedSeasonNum || item.seasonNum || (item._episodes?.length ? Math.min(...item._episodes.map(e => e.season)) : 1);
       f2.push(fetchIMDbSeasonEpisodes(item.imdbId, sNum, signal).then(eps => {
@@ -3245,6 +3391,18 @@
       }));
     }
     if (f2.length) await withCap(Promise.allSettled(f2), 3600);
+    // Keep reference to any still-running cast/photo jobs so openDetail patches Cast & Crew live when they finish
+    item._pendingCastContinuation = (!jobsSettled || photoBgPromise)
+      ? Promise.allSettled([allJobsDone, photoBgPromise || Promise.resolve()]).then(async () => {
+          if (signal?.aborted) return;
+          rebuildMergedCast();
+          if (item.castDetailed?.some(c => !c.photo)) {
+            await fillCastPhotosFromWikipedia(item.castDetailed, signal, item._onCastProgress || null);
+          }
+          item._fullCastChecked = true;
+        })
+      : null;
+    if (jobsSettled && !item.castDetailed?.some(c => !c.photo)) item._fullCastChecked = true;
     if (item.imdbId && !item.poster) mergePosterPools(item, { poster: `https://images.metahub.space/poster/medium/${item.imdbId}/img` });
     item.statusObj = normalizeShowStatus(item.statusRaw, item);
     item._infoReady = true;
@@ -4229,6 +4387,7 @@
       const okForce = confirm(`${gate.text}\n\nAap is age (${gate.minAge}+) ke close ho. Kya aap Force Request Now karna chahte hain?`);
       if (!okForce) return false;
     }
+    if (!admin) applyOptimisticCreditPop(-1, options.anchorEl || null, requesterKey);
 
     const now = Date.now();
     const payload = {
@@ -4294,12 +4453,17 @@
       syncQuotaFromServer(res.data.quota, requesterKey);
       refreshSearchToggleButtons();
       refreshVisibleQuotaUI();
+    } else if (!admin && pendingOptimisticDelta) {
+      clearOptimisticCreditPreview();
+      refreshVisibleQuotaUI();
     }
     if (res.status === 429 && res.data?.code === "DISAPPROVED_COOLDOWN" && res.data?.unlockAt) {
       setLocalDisapproveCooldown(item.uid, res.data.unlockAt, requesterKey, res.data.serverNow);
       refreshSearchToggleButtons();
     }
     if (res.status === 429 || res.status === 400 || res.status === 401 || res.status === 403 || res.status === 507 || res.authError) {
+      if (!admin) clearOptimisticCreditPreview();
+      refreshVisibleQuotaUI();
       if (state.mode === "requests") renderRequestsContent();
       showToast(res.error || "Request submit nahi hui.", res.status === 429 ? 5400 : 3400);
       return false;
@@ -4419,11 +4583,11 @@
           movieNotifs = [];
         }
         state.reqSyncStatus = "synced";
-        state.reqSyncNote = isAdminNow() ? `All users · 7-day auto-clear` : `Synced · 7-day auto-clear`;
+        state.reqSyncNote = "";
         persistLocalRequests();
       } else if (!quiet) {
         state.reqSyncStatus = res.offline ? "offline" : "error";
-        state.reqSyncNote = res.error || "Showing local cache (7-day)";
+        state.reqSyncNote = res.error || "Cloud offline";
         persistLocalRequests();
       }
       refreshSearchToggleButtons();
@@ -4448,7 +4612,7 @@
     return true;
   }
 
-  async function deleteMovieRequest(reqObj, skipConfirm = false) {
+  async function deleteMovieRequest(reqObj, skipConfirm = false, anchorEl = null) {
     if (!reqObj) return;
     const admin = isAdminNow();
     if (!skipConfirm) {
@@ -4457,6 +4621,8 @@
         : `"${reqObj.title}" request remove karein?`;
       if (!confirm(msg)) return;
     }
+    const expRefund = !admin ? estimatePendingSameDayRefund([reqObj], reqObj.requesterKey) : 0;
+    if (expRefund > 0) applyOptimisticCreditPop(expRefund, anchorEl, reqObj.requesterKey);
     if (reqObj._pendingSync || String(reqObj.id || "").startsWith("loc_") || !String(reqObj.id || "").startsWith("mr_")) {
       if (!admin && reqObj.status === "pending") refundOfflineQuotaHit(reqObj.requesterKey);
       savedRequests = savedRequests.filter(r => r.id !== reqObj.id && !(r.uid === reqObj.uid && r.requesterKey === reqObj.requesterKey));
@@ -4469,6 +4635,7 @@
     }
     const res = await callMovieWorker("movie_request_delete", "POST", { id: reqObj.id });
     if (!res.ok) {
+      if (expRefund > 0) { clearOptimisticCreditPreview(); refreshVisibleQuotaUI(); }
       showToast(res.error || "Delete fail ho gaya.");
       return;
     }
@@ -4488,7 +4655,7 @@
     showToast(admin ? "Admin & User dono se delete ho gaya!" : `"${reqObj.title}" removed.${refMsg}`);
   }
 
-  async function deleteMovieSeason(ids = [], label = "Season") {
+  async function deleteMovieSeason(ids = [], label = "Season", anchorEl = null) {
     const idList = [...new Set((ids || []).map(x => String(x || "").trim()).filter(Boolean))];
     if (!idList.length) return;
     const admin = isAdminNow();
@@ -4497,12 +4664,16 @@
       : `"${label}" ke ${idList.length} ${idList.length === 1 ? "episode" : "episodes"} request list se remove karein?`;
     if (!confirm(msg)) return;
     const targets = savedRequests.filter(r => idList.includes(r.id));
+    const ownerSample = targets.find(t => t.requesterKey)?.requesterKey || "";
+    const expRefund = !admin ? estimatePendingSameDayRefund(targets, ownerSample) : 0;
+    if (expRefund > 0) applyOptimisticCreditPop(expRefund, anchorEl, ownerSample);
     const cloudIds = targets.filter(r => !r._pendingSync && String(r.id || "").startsWith("mr_")).map(r => r.id);
     let serverQuotaAfter = null;
     let refundedCnt = 0;
     if (cloudIds.length) {
       const res = await callMovieWorker("movie_request_delete", "POST", { ids: cloudIds });
       if (!res.ok) {
+        if (expRefund > 0) { clearOptimisticCreditPreview(); refreshVisibleQuotaUI(); }
         showToast(res.error || "Season delete fail ho gaya.");
         return;
       }
@@ -4510,7 +4681,6 @@
       refundedCnt = Number(res.data?.refundedCredits || 0);
     }
     if (!admin) {
-      const ownerSample = targets.find(t => t.requesterKey)?.requesterKey || "";
       targets.filter(r => r._pendingSync && r.status === "pending").forEach(r => refundOfflineQuotaHit(r.requesterKey || ownerSample));
       if (serverQuotaAfter) syncQuotaFromServer(serverQuotaAfter, ownerSample);
       for (const r of targets) {
@@ -4650,7 +4820,7 @@
         e.stopPropagation();
         const uid = tog.dataset.mrToggle;
         const existing = getUserReqForUid(uid);
-        if (existing) deleteMovieRequest(existing);
+        if (existing) deleteMovieRequest(existing, false, tog);
         else {
           const f = state.currentResults.find(x => x.uid === uid);
           if (f) {
@@ -4658,7 +4828,7 @@
               showToast("📺 1 episode = 1 credit. Episode list se single episode select karein.", 3800);
               openDetailSheet(f, false, { scrollToEpisodes: true });
             } else {
-              submitMovieRequest(f, "");
+              submitMovieRequest(f, "", { anchorEl: tog });
             }
           }
         }
@@ -5076,13 +5246,14 @@
     const baseList = admin ? savedRequests : savedRequests.filter(r => !r.requesterKey || r.requesterKey === myKey);
     const counts = { total: baseList.length, pending: 0, approved: 0, disapproved: 0 };
     baseList.forEach(r => { if (r.status === "approved") counts.approved++; else if (r.status === "disapproved") counts.disapproved++; else counts.pending++; });
-    const dotCls = state.reqSyncStatus === "synced" ? "" : ((state.reqSyncStatus === "offline" || state.reqSyncStatus === "idle" || state.reqLoading) ? "warn" : "err");
-    const rawNote = state.reqSyncNote || "7-day auto-clear";
+    const dotCls = (state.reqSyncStatus === "offline" || state.reqLoading) ? "warn" : (state.reqSyncStatus === "error" ? "err" : "");
+    const rawNote = String(state.reqSyncNote || "").trim();
+    const hasSyncErr = state.reqLoading || state.reqSyncStatus === "offline" || state.reqSyncStatus === "error";
     const syncText = state.reqLoading
-      ? "Syncing Cloudflare..."
-      : (/failed to fetch|load failed|networkerror/i.test(rawNote)
-        ? "Cloud offline — check net or deploy Worker"
-        : rawNote);
+      ? "Syncing..."
+      : (hasSyncErr
+        ? (/failed to fetch|load failed|networkerror/i.test(rawNote) ? "Cloud offline" : (rawNote || "Offline"))
+        : "");
 
       const buildCardsHtml = () => {
       const nameFilter = state.adminNameFilter.trim().toLowerCase();
@@ -5202,7 +5373,7 @@
 
         const adminMsgBlock = req.adminMessage
           ? `<div class="mr-admin-msg-box ${st}"><b>${admin ? "💬 Message sent to user" : "💬 Admin Message"}</b><span>${esc(req.adminMessage)}</span></div>`
-          : (!admin && st !== "pending" ? `<div class="mr-admin-msg-box ${st}"><b>Status Update</b><span>Request ${stLabel.toLowerCase()} ki gayi hai.</span></div>` : "");
+          : "";
 
         const adminCtrl = admin ? `
         <div class="mr-admin-controls is-ep-compact">
@@ -5334,7 +5505,7 @@
             const epMediaHtml = buildSheetMediaButtonsHTML(ep.imdbId || grp.imdbId, ep.seasonNum || sNum, ep.episodeNum, { title: `${grp.showTitle} ${epCode} · ${ep.title}`, showTitle: grp.showTitle });
             const epAdminMsg = ep.adminMessage
               ? `<div class="mr-admin-msg-box ${st} is-ep"><b>${admin ? "💬 Sent" : "💬 Admin"}</b><span>${esc(ep.adminMessage)}</span></div>`
-              : (!admin && st !== "pending" ? `<div class="mr-admin-msg-box ${st} is-ep"><b>Status</b><span>Episode ${stLabel.toLowerCase()} ki gayi hai.</span></div>` : "");
+              : "";
             let epReReq = "";
             if (!admin && st === "disapproved" && ep.uid) {
               const cdSt = getShowReqState(ep.uid);
@@ -5450,16 +5621,20 @@
     const qSnap = !admin ? getClientQuotaSnapshot(myKey) : null;
     const quotaHtml = qSnap ? buildQuotaSummaryHTML(qSnap, false) : "";
 
-    panel.innerHTML = `
+    const showActionBar = Boolean(syncText || baseList.length);
+    const syncBarHtml = showActionBar ? `
       <div class="mr-sync-bar" style="margin-top:6px;">
-        <span class="mr-sync-left"><span class="mr-sync-dot ${dotCls}"></span><span>${esc(syncText)}</span></span>
+        ${syncText ? `<span class="mr-sync-left"><span class="mr-sync-dot ${dotCls}"></span><span>${esc(syncText)}</span></span>` : ""}
         <span class="mr-sync-actions">
           ${baseList.length ? `<button type="button" class="mr-link-btn" data-mr-copy-all>Copy</button>` : ""}
           ${admin && baseList.length ? `<button type="button" class="mr-link-btn danger" data-mr-del-all>Delete All</button>` : ""}
         </span>
-      </div>
-      <div data-mr-quota-req>${quotaHtml}</div>
+      </div>` : "";
+
+    panel.innerHTML = `
       ${notifHtml}
+      ${syncBarHtml}
+      <div data-mr-quota-req${showActionBar ? "" : ' style="margin-top:6px;"'}>${quotaHtml}</div>
       <div class="mr-kpi-grid">
         <button type="button" class="mr-kpi-card${state.activeReqFilter === "all" ? " active" : ""}" data-mr-req-filter="all"><b>${counts.total}</b><span>All</span></button>
         <button type="button" class="mr-kpi-card is-pend${state.activeReqFilter === "pending" ? " active" : ""}" data-mr-req-filter="pending"><b>${counts.pending}</b><span>Pending</span></button>
@@ -5744,7 +5919,7 @@
       if (delSeasonBtn) {
         e.stopPropagation();
         const ids = String(delSeasonBtn.dataset.delIds || "").split(",").map(s => s.trim()).filter(Boolean);
-        await deleteMovieSeason(ids, delSeasonBtn.dataset.mrDelSeason || "Season");
+        await deleteMovieSeason(ids, delSeasonBtn.dataset.mrDelSeason || "Season", delSeasonBtn);
         return;
       }
       const ccBtn = e.target.closest("[data-mr-cc-person]");
@@ -5790,7 +5965,7 @@
         const found = savedRequests.find(r => r.id === reReqBtn.dataset.mrRereq);
         if (found) {
           reReqBtn.disabled = true;
-          await submitMovieRequest({ ...found }, found.userNote || "");
+          await submitMovieRequest({ ...found }, found.userNote || "", { anchorEl: reReqBtn });
           if (reReqBtn.isConnected) reReqBtn.disabled = false;
         }
         return;
@@ -5799,7 +5974,7 @@
       if (delBtn) {
         e.stopPropagation();
         const found = savedRequests.find(r => r.id === delBtn.dataset.mrDel);
-        if (found) deleteMovieRequest(found);
+        if (found) deleteMovieRequest(found, false, delBtn);
         return;
       }
       const heroPlotEl = e.target.closest("[data-mr-plot-toggle]");
@@ -6769,9 +6944,14 @@
 
     const targetUid = item.uid;
     let themePromise = extractShowSpatialTheme(state.activeDetailItem, signal, 1500);
-    const hasFull = !forceFresh && item._detailLoaded && item._olaChecked && item.castDetailed?.some(c => c.photo);
+    const hasFull = !forceFresh && item._detailLoaded && item._olaChecked && item._fullCastChecked && item.castDetailed?.some(c => c.photo);
     const loadingMarkup = `<div class="mr-cinema-hero"><div class="mr-cinema-row"><div class="mr-hero-poster">${renderPosterInner([...(item.posterPool || []), item.poster].filter(Boolean), item.title, item.year || "", 360, item.imdbId, item)}</div><div class="mr-load-panel" style="flex:1;min-width:0;padding-bottom:12px;"><div class="mr-load-row"><span class="mr-spin"></span><span>Loading show...</span></div><div class="mr-skel w85"></div><div class="mr-skel w70"></div><div class="mr-skel w50"></div></div></div></div><div class="mr-det-body-pad"><div class="mr-center-box"><div class="mr-center-desc">Cast photos, age limit, IMDb rating &amp; episodes load ho rahe hain...</div></div></div>`;
 
+    state.activeDetailItem._onCastProgress = () => {
+      if (!signal?.aborted && state.activeDetailItem?.uid === targetUid && body.isConnected && body.querySelector("[data-mr-cast-section]")) {
+        patchDetailCastUI(state.activeDetailItem, body);
+      }
+    };
     if (!hasFull) {
       body.innerHTML = loadingMarkup;
       await enrichDetailFull(state.activeDetailItem, signal, state.activeDetailState.season);
@@ -6825,6 +7005,21 @@
       }
     }).catch(() => {});
     if (needBgAgeRetry) scheduleBackgroundAgeRetry(state.activeDetailItem, body, signal);
+    if (state.activeDetailItem._pendingCastContinuation) {
+      state.activeDetailItem._pendingCastContinuation.then(() => {
+        if (!signal?.aborted && state.activeDetailItem?.uid === targetUid && body.isConnected) {
+          patchDetailCastUI(state.activeDetailItem, body);
+          const orig = state.currentResults.find(x => x.uid === targetUid);
+          if (orig) Object.assign(orig, state.activeDetailItem);
+        }
+      }).catch(() => {});
+    } else if (state.activeDetailItem.castDetailed?.some(c => !c.photo) && navigator.onLine) {
+      fillCastPhotosFromWikipedia(state.activeDetailItem.castDetailed, signal, () => {
+        if (!signal?.aborted && state.activeDetailItem?.uid === targetUid && body.isConnected) {
+          patchDetailCastUI(state.activeDetailItem, body);
+        }
+      }).catch(() => {});
+    }
     loadRelatedShowsForItem(state.activeDetailItem, body, signal);
   }
 
@@ -6924,6 +7119,47 @@
     return urls;
   }
 
+  function buildDetailCastSectionInner(item) {
+    const st = item.statusObj || normalizeShowStatus(item.statusRaw, item);
+    const castList = item.castDetailed?.length ? item.castDetailed : (item.cast || []).map(name => ({ name, role: "", photo: null }));
+    const crewRows = [];
+    if (item.directors?.length) crewRows.push({ label: "Director", people: item.directors.slice(0, 12) });
+    if (item.writers?.length) crewRows.push({ label: "Writer", people: item.writers.slice(0, 12) });
+    if (item.network) crewRows.push({ label: "Platform", text: item.network });
+    if (st) crewRows.push({ label: "Status", text: st.label });
+    if (item.countries?.length) crewRows.push({ label: "Country", text: item.countries.slice(0, 3).join(", ") });
+    if (item.languages?.length) crewRows.push({ label: "Language", text: item.languages.slice(0, 3).join(", ") });
+    if (!castList.length && !crewRows.length) return "";
+    return `<div class="mr-ed-head"><span class="mr-ed-title">Cast &amp; Crew</span>${castList.length ? `<span class="mr-ed-meta" data-mr-cast-count>${castList.length} artists</span>` : ""}</div>${castList.length ? `<div class="mr-cast-strip" data-mr-cast-strip>${castList.map(c => `<div class="mr-cast-card" role="button" tabindex="0" data-mr-person="${esc(c.name)}"><div class="mr-cast-photo" data-mr-cast-slot="${esc(castPersonKey(c.name))}" style="background:${fallbackTone(c.name)}">${renderCastPhoto(c.photos?.length ? c.photos : c.photo, c.name, c.role)}</div><div class="mr-cast-meta"><div class="mr-cast-name">${esc(c.name)}</div>${c.role ? `<div class="mr-cast-role">${esc(c.role)}</div>` : ""}</div></div>`).join("")}</div>` : ""}${crewRows.length ? `<div class="mr-crew-chips">${crewRows.map(row => `<div class="mr-crew-chip"><b>${esc(row.label)}</b><span>${row.people ? row.people.map(p => `<button type="button" class="mr-crew-person-pill" data-mr-person="${esc(p)}">${esc(p)}</button>`).join(", ") : esc(row.text)}</span></div>`).join("")}</div>` : ""}`;
+  }
+  function patchDetailCastUI(item, body) {
+    if (!item || !body || !body.isConnected) return;
+    const sec = body.querySelector("[data-mr-cast-section]");
+    if (!sec) return;
+    const castList = item.castDetailed?.length ? item.castDetailed : (item.cast || []).map(name => ({ name, role: "", photo: null }));
+    const strip = sec.querySelector("[data-mr-cast-strip]");
+    const prevCards = strip ? [...strip.querySelectorAll("[data-mr-person]")] : [];
+    // Fast path: same artist order/count -> patch only missing photos in-place (zero scroll jump/flicker!)
+    if (strip && prevCards.length === castList.length && prevCards.length > 0 && prevCards.every((el, idx) => castPersonKey(el.dataset.mrPerson) === castPersonKey(castList[idx].name))) {
+      for (const c of castList) {
+        const slot = strip.querySelector(`[data-mr-cast-slot="${cssEsc(castPersonKey(c.name))}"]`);
+        if (!slot) continue;
+        const cands = buildImageCandidates([...(c.photos || []), c.photo, wikiCastPhotoCache.get(normStr(c.name))].filter(Boolean), 220, null);
+        if (cands.length && !slot.querySelector("img")) {
+          slot.innerHTML = renderCastPhoto(cands, c.name, c.role);
+        }
+      }
+      return;
+    }
+    const prevScrollLeft = strip ? strip.scrollLeft : 0;
+    const nextInner = buildDetailCastSectionInner(item);
+    if (!nextInner) { sec.classList.add("hidden"); sec.innerHTML = ""; return; }
+    sec.classList.remove("hidden");
+    sec.innerHTML = nextInner;
+    const newStrip = sec.querySelector("[data-mr-cast-strip]");
+    if (newStrip && prevScrollLeft > 0) newStrip.scrollLeft = prevScrollLeft;
+  }
+
   function renderDetailContent(item) {
     clearAgeCountdownTimer();
     clearHeroSlideTimer();
@@ -6965,16 +7201,8 @@
     const ageGateBanner = (!saved && gate.state !== "allowed") ? buildAgeGateBoxHTML(gate) : "";
     const quotaSlots = buildQuotaDetailSlots(detMeta.quota);
 
-    const castList = item.castDetailed?.length ? item.castDetailed : (item.cast || []).map(name => ({ name, role: "", photo: null }));
-    const crewRows = [];
-    if (item.directors?.length) crewRows.push({ label: "Director", people: item.directors.slice(0, 12) });
-    if (item.writers?.length) crewRows.push({ label: "Writer", people: item.writers.slice(0, 12) });
-    if (item.network) crewRows.push({ label: "Platform", text: item.network });
-    if (st) crewRows.push({ label: "Status", text: st.label });
-    if (item.countries?.length) crewRows.push({ label: "Country", text: item.countries.slice(0, 3).join(", ") });
-    if (item.languages?.length) crewRows.push({ label: "Language", text: item.languages.slice(0, 3).join(", ") });
-
-    const castHtml = (castList.length || crewRows.length) ? `<div class="mr-ed-section"><div class="mr-ed-head"><span class="mr-ed-title">Cast &amp; Crew</span>${castList.length ? `<span class="mr-ed-meta">${castList.length} artists</span>` : ""}</div>${castList.length ? `<div class="mr-cast-strip">${castList.map(c => `<div class="mr-cast-card" role="button" tabindex="0" data-mr-person="${esc(c.name)}"><div class="mr-cast-photo" style="background:${fallbackTone(c.name)}">${renderCastPhoto(c.photos?.length ? c.photos : c.photo, c.name, c.role)}</div><div class="mr-cast-meta"><div class="mr-cast-name">${esc(c.name)}</div>${c.role ? `<div class="mr-cast-role">${esc(c.role)}</div>` : ""}</div></div>`).join("")}</div>` : ""}${crewRows.length ? `<div class="mr-crew-chips">${crewRows.map(row => `<div class="mr-crew-chip"><b>${esc(row.label)}</b><span>${row.people ? row.people.map(p => `<button type="button" class="mr-crew-person-pill" data-mr-person="${esc(p)}">${esc(p)}</button>`).join(", ") : esc(row.text)}</span></div>`).join("")}</div>` : ""}</div>` : "";
+    const castInnerHtml = buildDetailCastSectionInner(item);
+    const castHtml = `<div class="mr-ed-section${castInnerHtml ? "" : " hidden"}" data-mr-cast-section>${castInnerHtml}</div>`;
 
     let seasonsHtml = "", seasonMap = buildSeasonMap(item);
     if (seasonMap && seasonMap.size) {
@@ -7275,8 +7503,8 @@
       }
       const btn = e.currentTarget;
       btn.disabled = true;
-      if (curExisting) await deleteMovieRequest(curExisting);
-      else await submitMovieRequest(item, "");
+      if (curExisting) await deleteMovieRequest(curExisting, false, btn);
+      else await submitMovieRequest(item, "", { anchorEl: btn });
       btn.disabled = false;
       patchDetailAgeUI(state.activeDetailItem, body, Boolean(state.activeDetailItem?._ageRetrying));
     };
@@ -7325,7 +7553,7 @@
           trailerUrl: item.trailerUrl || ""
         };
         manBtn.disabled = true;
-        await submitMovieRequest(epItem, "");
+        await submitMovieRequest(epItem, "", { anchorEl: manBtn });
         manBtn.disabled = false;
       };
     }
@@ -7487,7 +7715,7 @@
           const epUid = rb.dataset.mrEpReq;
           const ex = getUserReqForUid(epUid);
           if (ex) {
-            await deleteMovieRequest(ex);
+            await deleteMovieRequest(ex, false, rb);
           } else {
             const epItem = {
               uid: epUid, title: rb.dataset.epName, parentShow: item.title,
@@ -7512,7 +7740,7 @@
               ratingSource: rb.dataset.epRate ? (rb.dataset.epRsrc || "IMDb") : item.ratingSource,
               age: cleanAge || item.age, runtime: rb.dataset.epRt || ""
             };
-            await submitMovieRequest(epItem, "");
+            await submitMovieRequest(epItem, "", { anchorEl: rb });
           }
           const emAfter = resolveActionBtnMeta(epUid, item, { savedTxt: "Req'd", forceTxt: "Force", readyTxt: "↻ Req", defaultTxt: "+ Req" });
           rb.classList.remove("saved", "force", "locked", "cooldown", "quota-locked");
