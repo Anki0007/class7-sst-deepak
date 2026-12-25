@@ -16473,7 +16473,7 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1}
         const MOVIE_NOTIF_STORAGE_KEY = 'cinespace_movie_notifs_v1';
         const MOVIE_NOTIF_CHECK_KEY = 'cinespace_movie_notif_chk_v1';
         const MOVIE_REQ_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-        const ASSET_VER = '20261225-v53';
+        const ASSET_VER = '20261225-v54';
         const MOVIE_SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTqsWVwkzMK3Q3rgy9o-VKdgiM2kLS4M2Mci5eqkJhDc7zS7P7bYxTXN5Khra9axNMD59WkPvzjz1jC/pub?output=csv';
         const MOVIE_SHEET_META_CACHE_KEY = 'tracker_movie_sheet_meta_v1';
         let portalLoadPromise = null;
@@ -17017,15 +17017,14 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1}
         const checkMovieNotifsLight = async () => {
             if (notifCheckBusy || !navigator.onLine || location.protocol !== 'https:') return;
             const admin = Boolean(window.isAdmin && localStorage.getItem('admin_token'));
-            const student = admin ? '' : String(window.studentName || localStorage.getItem('tracker_student_name') || '').trim();
-            if (!admin && !student) return;
+            if (!admin) return;
             const lastAt = Number(localStorage.getItem(MOVIE_NOTIF_CHECK_KEY) || 0);
             if (Date.now() - lastAt < 3 * 60 * 1000) return;
             notifCheckBusy = true;
             try { localStorage.setItem(MOVIE_NOTIF_CHECK_KEY, String(Date.now())); } catch (_) {}
             try {
                 const base = String(window.WORKER_URL || 'https://ankits-cloud.minaserver8457.workers.dev/').replace(/\/+$/, '') + '/';
-                const headers = admin ? { Authorization: 'Bearer ' + localStorage.getItem('admin_token') } : { 'X-Student-Key': encodeURIComponent(student) };
+                const headers = { Authorization: 'Bearer ' + localStorage.getItem('admin_token') };
                 const fetcher = window.trackerFetchWithTimeout || ((u, o) => fetch(u, o));
                 const res = await fetcher(base + '?action=movie_requests_list', { method: 'GET', headers, cache: 'no-store' }, 8000);
                 if (!res.ok) return;
@@ -17034,8 +17033,9 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1}
                 const prevUnread = new Set(pruneMovieItems(localStorage.getItem(MOVIE_NOTIF_STORAGE_KEY)).filter(n => !n.read).map(n => n.id));
                 try { localStorage.setItem(MOVIE_REQ_STORAGE_KEY, JSON.stringify(data.requests)); } catch (_) {}
                 if (Array.isArray(data.notifications)) {
-                    try { localStorage.setItem(MOVIE_NOTIF_STORAGE_KEY, JSON.stringify(data.notifications)); } catch (_) {}
-                    const fresh = pruneMovieItems(JSON.stringify(data.notifications)).filter(n => !n.read && !prevUnread.has(n.id));
+                    const admNotifs = pruneMovieItems(JSON.stringify(data.notifications)).filter(n => n.eventType === 'user_deleted');
+                    try { localStorage.setItem(MOVIE_NOTIF_STORAGE_KEY, JSON.stringify(admNotifs)); } catch (_) {}
+                    const fresh = admNotifs.filter(n => !n.read && !prevUnread.has(n.id));
                     if (fresh.length) showMovieActionToast(formatMovieNotifToast(fresh[0]), true);
                 }
                 syncMovieReqBadges();

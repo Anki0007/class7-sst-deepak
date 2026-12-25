@@ -296,6 +296,30 @@
     const { dayStartMs } = getIstDayBounds(refNow);
     return (Array.isArray(arr) ? arr : []).map(Number).filter(t => Number.isFinite(t) && t >= dayStartMs && t <= refNow + 60000).sort((a, b) => a - b);
   }
+  const ICON_DEVICE_CREDIT = `<svg class="mr-qchip-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>`;
+  const ICON_ACCOUNT_CREDIT = `<svg class="mr-qchip-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>`;
+  let creditDeltaSeq = 0;
+  let creditDeltaFlash = { dev: 0, user: 0, seq: 0, until: 0 };
+  let creditDeltaClearTid = 0;
+
+  function triggerCreditDeltaIfChanged(prevSnap, nextSnap) {
+    if (isAdminNow() || !prevSnap?.known || !nextSnap?.known) return;
+    if (prevSnap.dayIndex != null && nextSnap.dayIndex != null && Number(prevSnap.dayIndex) !== Number(nextSnap.dayIndex)) return;
+    const dDelta = Number(nextSnap.deviceRemaining ?? 0) - Number(prevSnap.deviceRemaining ?? 0);
+    const uDelta = Number(nextSnap.userRemaining ?? 0) - Number(prevSnap.userRemaining ?? 0);
+    if (!dDelta && !uDelta) return;
+    creditDeltaSeq += 1;
+    creditDeltaFlash = { dev: dDelta, user: uDelta, seq: creditDeltaSeq, until: Date.now() + 2300 };
+    if (creditDeltaClearTid) clearTimeout(creditDeltaClearTid);
+    creditDeltaClearTid = window.setTimeout(() => {
+      creditDeltaClearTid = 0;
+      if (Date.now() >= creditDeltaFlash.until) {
+        creditDeltaFlash = { dev: 0, user: 0, seq: creditDeltaFlash.seq, until: 0 };
+        document.querySelectorAll(".mr-quota-delta").forEach(el => el.remove());
+      }
+    }, 2400);
+  }
+
   function syncQuotaFromServer(serverQuota, ownerKey = "", serverCooldowns = null) {
     const hasQ = serverQuota && typeof serverQuota === "object" && !serverQuota.unlimited;
     const hasCd = serverCooldowns && typeof serverCooldowns === "object";
@@ -306,6 +330,7 @@
     const prevUsers = (prev.users && typeof prev.users === "object") ? { ...prev.users } : {};
     const prevCooldowns = (prev.cooldowns && typeof prev.cooldowns === "object") ? { ...prev.cooldowns } : {};
     const uk = ownerKey || currentStudentName().normalize("NFKC").replace(/\s+/g, "").toLowerCase();
+    const prevSnap = hasQ ? getClientQuotaSnapshot(uk) : null;
     if (hasQ && uk) {
       prevUsers[uk] = {
         limit: Number(serverQuota.userLimit || QUOTA_USER_LIMIT),
@@ -343,7 +368,10 @@
       cooldowns: prevCooldowns
     };
     saveQuotaState(merged);
-    return hasQ ? getClientQuotaSnapshot(uk) : null;
+    if (!hasQ) return null;
+    const nextSnap = getClientQuotaSnapshot(uk);
+    triggerCreditDeltaIfChanged(prevSnap, nextSnap);
+    return nextSnap;
   }
   function setLocalDisapproveCooldown(uid, unlockAt, ownerKey = "", serverNow = null) {
     if (!uid || !unlockAt) return;
@@ -383,6 +411,7 @@
     const prev = (quotaCache && typeof quotaCache === "object") ? quotaCache : { clockOffsetMs: 0, lastClientAt: nowLocal, users: {}, device: { localAddedTs: [] } };
     const estNow = nowLocal + Number(prev.clockOffsetMs || 0);
     const uk = ownerKey || currentStudentName().normalize("NFKC").replace(/\s+/g, "").toLowerCase();
+    const prevSnap = getClientQuotaSnapshot(uk);
     const users = { ...(prev.users || {}) };
     if (uk) {
       const u = users[uk] || { used: 0, remaining: QUOTA_USER_LIMIT, localAddedTs: [] };
@@ -392,6 +421,31 @@
     const dev = prev.device || { used: 0, remaining: QUOTA_DEVICE_LIMIT, localAddedTs: [] };
     const dTs = pruneQuotaArr([...(dev.localAddedTs || []), estNow], estNow);
     saveQuotaState({ ...prev, lastClientAt: nowLocal, users, device: { ...dev, localAddedTs: dTs } });
+    triggerCreditDeltaIfChanged(prevSnap, getClientQuotaSnapshot(uk));
+  }
+  function refundOfflineQuotaHit(ownerKey = "") {
+    if (!quotaCache || typeof quotaCache !== "object") return;
+    const nowLocal = Date.now();
+    const estNow = nowLocal + Number(quotaCache.clockOffsetMs || 0);
+    const uk = ownerKey || currentStudentName().normalize("NFKC").replace(/\s+/g, "").toLowerCase();
+    const prevSnap = getClientQuotaSnapshot(uk);
+    const users = { ...(quotaCache.users || {}) };
+    if (uk && users[uk]) {
+      const u = users[uk];
+      const uTs = pruneQuotaArr(u.localAddedTs || [], estNow);
+      if (uTs.length) users[uk] = { ...u, localAddedTs: uTs.slice(0, -1) };
+      else if (Number(u.used || 0) > 0) users[uk] = { ...u, used: Math.max(0, Number(u.used) - 1), remaining: Math.min(QUOTA_USER_LIMIT, Number(u.remaining || 0) + 1), nextUnlockAt: null };
+    }
+    const dev = { ...(quotaCache.device || {}) };
+    const dTs = pruneQuotaArr(dev.localAddedTs || [], estNow);
+    if (dTs.length) dev.localAddedTs = dTs.slice(0, -1);
+    else if (Number(dev.used || 0) > 0) {
+      dev.used = Math.max(0, Number(dev.used) - 1);
+      dev.remaining = Math.min(QUOTA_DEVICE_LIMIT, Number(dev.remaining || 0) + 1);
+      dev.nextUnlockAt = null;
+    }
+    saveQuotaState({ ...quotaCache, lastClientAt: nowLocal, users, device: dev });
+    triggerCreditDeltaIfChanged(prevSnap, getClientQuotaSnapshot(uk));
   }
   function getClientQuotaSnapshot(ownerKey = "") {
     if (isAdminNow()) return { unlimited: true, userRemaining: 99, deviceRemaining: 99, effectiveRemaining: 99 };
@@ -474,13 +528,23 @@
   function buildQuotaSummaryHTML(qSnap, compact = false) {
     if (!qSnap || qSnap.unlimited || !qSnap.known) return "";
     const cls = `mr-quota-banner${compact ? " is-compact" : ""}${qSnap.blockedBy ? " is-full" : ""}`;
+    const flash = (creditDeltaFlash && Date.now() < creditDeltaFlash.until && (creditDeltaFlash.dev || creditDeltaFlash.user))
+      ? creditDeltaFlash
+      : null;
+    const renderDelta = (val) => {
+      if (!flash || !val) return "";
+      const txt = val > 0 ? `+${val}` : String(val);
+      return `<span class="mr-quota-delta ${val > 0 ? "is-plus" : "is-minus"}" data-delta-seq="${flash.seq}">${txt}</span>`;
+    };
+    const devChip = `<span class="mr-qchip" title="Device daily credits">${ICON_DEVICE_CREDIT}<span class="mr-qchip-lbl">Device</span><b>${qSnap.deviceRemaining}/${qSnap.deviceLimit}</b>${renderDelta(flash?.dev)}</span>`;
+    const accChip = `<span class="mr-qchip" title="Account daily credits">${ICON_ACCOUNT_CREDIT}<span class="mr-qchip-lbl">Account</span><b>${qSnap.userRemaining}/${qSnap.userLimit}</b>${renderDelta(flash?.user)}</span>`;
     if (qSnap.blockedBy === "device") {
-      return `<div class="${cls}"><span>Daily limit reached on this device (${qSnap.deviceLimit}/${qSnap.deviceLimit} credits used). Try again in ${renderWatchHTML(qSnap.retryAfterMs, "data-mr-quota-banner-cd")}</span></div>`;
+      return `<div class="${cls}"><span class="mr-quota-chips">${devChip}${accChip}</span><span>Limit in ${renderWatchHTML(qSnap.retryAfterMs, "data-mr-quota-banner-cd")}</span></div>`;
     }
     if (qSnap.blockedBy === "user") {
-      return `<div class="${cls}"><span>Maximum limit reached on your account (${qSnap.userLimit}/${qSnap.userLimit} credits used). Try again in ${renderWatchHTML(qSnap.retryAfterMs, "data-mr-quota-banner-cd")}</span></div>`;
+      return `<div class="${cls}"><span class="mr-quota-chips">${devChip}${accChip}</span><span>Account full · ${renderWatchHTML(qSnap.retryAfterMs, "data-mr-quota-banner-cd")}</span></div>`;
     }
-    return `<div class="${cls}"><span>Credits left today: <b>${qSnap.deviceRemaining}/${qSnap.deviceLimit}</b> on this device · <b>${qSnap.userRemaining}/${qSnap.userLimit}</b> on your account</span></div>`;
+    return `<div class="${cls}"><span class="mr-quota-lead">Credits left</span><span class="mr-quota-chips">${devChip}${accChip}</span></div>`;
   }
   function buildQuotaDetailSlots(qSnap) {
     if (!qSnap || qSnap.unlimited || !qSnap.blockedBy) return { topHtml: "" };
@@ -4067,16 +4131,33 @@
     }, 1000);
   }
   function refreshVisibleQuotaUI() {
-    if (!isAdminNow()) {
-      const qSnap = getClientQuotaSnapshot();
-      const sBox = state.searchMount?.querySelector("[data-mr-quota-search]");
-      if (sBox) {
-        const html = buildQuotaSummaryHTML(qSnap, true);
-        sBox.style.display = html ? "" : "none";
-        sBox.innerHTML = html;
+    const admin = isAdminNow();
+    const qSnap = !admin ? getClientQuotaSnapshot() : null;
+    const setQuotaSlot = (box, html) => {
+      if (!box) return;
+      if (html) {
+        box.style.display = "";
+        box.classList.remove("hidden");
+        if (box.innerHTML !== html) box.innerHTML = html;
+      } else {
+        box.style.display = "none";
+        box.classList.add("hidden");
+        if (box.innerHTML) box.innerHTML = "";
       }
-      const rBox = document.querySelector("[data-mr-quota-req]");
-      if (rBox) rBox.innerHTML = buildQuotaSummaryHTML(qSnap, false);
+    };
+    const compactHtml = !admin ? buildQuotaSummaryHTML(qSnap, true) : "";
+    document.querySelectorAll("[data-mr-quota-search]").forEach(sBox => setQuotaSlot(sBox, compactHtml));
+    const detQBox = document.querySelector("#movie-detail-sheet [data-mr-quota-detail]");
+    if (detQBox) {
+      const detStageOpen = !document.querySelector("#movie-detail-sheet [data-mr-det-search-stage]")?.classList.contains("hidden");
+      detQBox.classList.toggle("hidden", admin || !compactHtml || detStageOpen);
+      if (!admin && compactHtml && detQBox.innerHTML !== compactHtml) detQBox.innerHTML = compactHtml;
+      else if (admin || !compactHtml) detQBox.innerHTML = "";
+    }
+    const rBox = document.querySelector("[data-mr-quota-req]");
+    if (rBox) {
+      const fullHtml = !admin ? buildQuotaSummaryHTML(qSnap, false) : "";
+      if (rBox.innerHTML !== fullHtml) rBox.innerHTML = fullHtml;
     }
     syncBannerQuotaTimer();
     if (state.activeDetailItem) {
@@ -4329,11 +4410,13 @@
         if (res.data.quota || res.data.disapproveCooldowns) {
           syncQuotaFromServer(res.data.quota, "", res.data.disapproveCooldowns);
         }
-        if (Array.isArray(res.data.notifications)) {
+        if (isAdminNow() && Array.isArray(res.data.notifications)) {
           const prevUnreadIds = new Set(movieNotifs.filter(n => !n.read).map(n => n.id));
-          movieNotifs = pruneExpired(res.data.notifications);
+          movieNotifs = pruneExpired(res.data.notifications).filter(n => n.eventType === "user_deleted");
           const freshUnread = movieNotifs.filter(n => !n.read && !prevUnreadIds.has(n.id));
           if (freshUnread.length && state.mode !== "requests") showToast(formatNotifLine(freshUnread[0]));
+        } else if (!isAdminNow()) {
+          movieNotifs = [];
         }
         state.reqSyncStatus = "synced";
         state.reqSyncNote = isAdminNow() ? `All users · 7-day auto-clear` : `Synced · 7-day auto-clear`;
@@ -4375,9 +4458,11 @@
       if (!confirm(msg)) return;
     }
     if (reqObj._pendingSync || String(reqObj.id || "").startsWith("loc_") || !String(reqObj.id || "").startsWith("mr_")) {
+      if (!admin && reqObj.status === "pending") refundOfflineQuotaHit(reqObj.requesterKey);
       savedRequests = savedRequests.filter(r => r.id !== reqObj.id && !(r.uid === reqObj.uid && r.requesterKey === reqObj.requesterKey));
       persistLocalRequests();
       refreshSearchToggleButtons();
+      refreshVisibleQuotaUI();
       if (state.mode === "requests") renderRequestsContent();
       showToast(`"${reqObj.title}" removed.`);
       return;
@@ -4387,6 +4472,7 @@
       showToast(res.error || "Delete fail ho gaya.");
       return;
     }
+    if (!admin && res.data?.quota) syncQuotaFromServer(res.data.quota, reqObj.requesterKey);
     if (!admin && reqObj.status === "disapproved" && reqObj.uid) {
       const dAt = Number(reqObj.reviewedAt || reqObj.updatedAt || reqObj.createdAt || 0);
       if (dAt > 0 && dAt + QUOTA_WINDOW_MS > getAlignedClientNow()) {
@@ -4396,8 +4482,10 @@
     savedRequests = savedRequests.filter(r => r.id !== reqObj.id);
     persistLocalRequests();
     refreshSearchToggleButtons();
+    refreshVisibleQuotaUI();
     if (state.mode === "requests") renderRequestsContent();
-    showToast(admin ? "Admin & User dono se delete ho gaya!" : `"${reqObj.title}" removed.`);
+    const refMsg = (!admin && Number(res.data?.refundedCredits || 0) > 0) ? " (+1 credit returned)" : "";
+    showToast(admin ? "Admin & User dono se delete ho gaya!" : `"${reqObj.title}" removed.${refMsg}`);
   }
 
   async function deleteMovieSeason(ids = [], label = "Season") {
@@ -4410,14 +4498,21 @@
     if (!confirm(msg)) return;
     const targets = savedRequests.filter(r => idList.includes(r.id));
     const cloudIds = targets.filter(r => !r._pendingSync && String(r.id || "").startsWith("mr_")).map(r => r.id);
+    let serverQuotaAfter = null;
+    let refundedCnt = 0;
     if (cloudIds.length) {
       const res = await callMovieWorker("movie_request_delete", "POST", { ids: cloudIds });
       if (!res.ok) {
         showToast(res.error || "Season delete fail ho gaya.");
         return;
       }
+      serverQuotaAfter = res.data?.quota || null;
+      refundedCnt = Number(res.data?.refundedCredits || 0);
     }
     if (!admin) {
+      const ownerSample = targets.find(t => t.requesterKey)?.requesterKey || "";
+      targets.filter(r => r._pendingSync && r.status === "pending").forEach(r => refundOfflineQuotaHit(r.requesterKey || ownerSample));
+      if (serverQuotaAfter) syncQuotaFromServer(serverQuotaAfter, ownerSample);
       for (const r of targets) {
         if (r.status === "disapproved" && r.uid) {
           const dAt = Number(r.reviewedAt || r.updatedAt || r.createdAt || 0);
@@ -4431,8 +4526,10 @@
     savedRequests = savedRequests.filter(r => !delSet.has(r.id));
     persistLocalRequests();
     refreshSearchToggleButtons();
+    refreshVisibleQuotaUI();
     if (state.mode === "requests") renderRequestsContent();
-    showToast(`${label} (${idList.length} ${idList.length === 1 ? "ep" : "eps"}) deleted!`);
+    const refNote = (!admin && refundedCnt > 0) ? ` (+${refundedCnt} credit${refundedCnt > 1 ? "s" : ""} returned)` : "";
+    showToast(`${label} (${idList.length} ${idList.length === 1 ? "ep" : "eps"}) deleted!${refNote}`);
   }
 
   async function clearMovieNotifs(mode = "read", id = "") {
@@ -4825,12 +4922,15 @@
       const clip = box.querySelector(".mr-ep-name-clip") || box;
       if (clip.clientWidth <= 0) return;
       box.classList.remove("is-overflowing");
-      box.style.removeProperty("--mr-ep-dx");
+      box.style.removeProperty("--mr-ep-loop-dx");
+      box.style.removeProperty("--mr-ep-dur");
       const hit = box.querySelector(".mr-ep-name-hit");
       if (!hit) return;
-      const overflow = Math.ceil(hit.scrollWidth - clip.clientWidth + 6);
-      if (overflow > 3) {
-        box.style.setProperty("--mr-ep-dx", `-${overflow}px`);
+      const singleW = Math.ceil(hit.scrollWidth);
+      if (singleW > clip.clientWidth + 2) {
+        const loopDist = singleW + 28;
+        box.style.setProperty("--mr-ep-loop-dx", `-${loopDist}px`);
+        box.style.setProperty("--mr-ep-dur", `${Math.max(4.5, Math.min(14, loopDist / 34)).toFixed(2)}s`);
         box.classList.add("is-overflowing");
       }
     });
@@ -5261,14 +5361,12 @@
                   ${renderThumbImg(ep.poster, epCode, getAdultBlurState(ep).blur)}
                   ${renderPosterCornerRatingHTML(epRate, `data-mr-req-ep-rate="${esc(ep.id)}"`, "is-ep-tl")}
                 </div>
-                <div class="mr-req-ep-rtools">
-                  <div class="mr-req-rtools-top">
-                    ${epStHtml}
-                    ${userEpDel}
-                  </div>
-                  ${renderReqTimeFlipSlotHTML(ep.createdAt, ep.expiresAt)}
+                <div class="mr-req-rtools-top">
+                  ${epStHtml}
+                  ${userEpDel}
                 </div>
-                <div class="mr-ep-name mr-req-ep-title" data-mr-ep-title-scroll><span class="mr-ep-code" role="button" tabindex="0" data-mr-open-req="${esc(ep.id)}">${epCode}</span><span class="mr-ep-name-clip"><span class="mr-ep-name-hit" role="button" tabindex="0" data-mr-open-req="${esc(ep.id)}">${esc(ep.title)}</span></span></div>
+                <div class="mr-ep-name mr-req-ep-title" data-mr-ep-title-scroll><span class="mr-ep-code" role="button" tabindex="0" data-mr-open-req="${esc(ep.id)}">${epCode}</span><span class="mr-ep-name-clip"><span class="mr-ep-name-track"><span class="mr-ep-name-hit" role="button" tabindex="0" data-mr-open-req="${esc(ep.id)}">${esc(ep.title)}</span><span class="mr-ep-name-dup" aria-hidden="true">${esc(ep.title)}</span></span></span></div>
+                ${renderReqTimeFlipSlotHTML(ep.createdAt, ep.expiresAt)}
                 ${(ep.runtime || epDate) ? `<div class="mr-req-ep-metaline">
                   <span class="mr-req-ep-chips">
                     ${ep.runtime ? `<span class="mr-ep-chip" role="button" tabindex="0" data-mr-open-req="${esc(ep.id)}">⏱ ${esc(ep.runtime)}</span>` : ""}
@@ -5326,8 +5424,8 @@
       return entries.map(e => e.kind === "series" ? renderSeriesGroupCard(e) : renderSingleCard(e.req)).join("");
     };
 
-    const unreadNotifCount = movieNotifs.filter(n => !n.read).length;
-    const notifHtml = movieNotifs.length ? `
+    const unreadNotifCount = admin ? movieNotifs.filter(n => !n.read).length : 0;
+    const notifHtml = (admin && movieNotifs.length) ? `
       <div class="mr-notif-box">
         <div class="mr-notif-head">
           <span>🔔 Updates ${unreadNotifCount ? `<b class="mr-notif-pill">${unreadNotifCount} NEW</b>` : ""}</span>
@@ -5853,7 +5951,7 @@
     sh.setAttribute("role", "dialog");
     sh.setAttribute("aria-modal", "true");
     sh.setAttribute("data-ui-overlay", "true");
-    sh.innerHTML = `<div class="mr-detail-head-wrap"><div class="mr-overlay-pill is-movie-search-open"><div class="mr-pill-search-wrap">${ICON_SEARCH}<input type="search" class="mr-pill-input" data-mr-det-search placeholder="Search movie, series, anime..." autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" /><button type="button" class="mr-pill-clear" data-mr-det-clear aria-label="Clear">×</button><button type="button" class="mr-pill-go" data-mr-det-go>Go</button></div><button type="button" class="mr-circle-btn is-amber" data-mr-det-reqs aria-label="Request List" title="Request List">${ICON_LIST}<span class="mr-det-req-badge" data-movie-req-count hidden>0</span></button><button type="button" class="mr-circle-btn is-close" data-mr-det-close aria-label="Close details">×</button></div></div><div class="mr-det-search-stage hidden" data-mr-det-search-stage><div class="mr-det-back-row"><button type="button" class="mr-back-show-pill" data-mr-back-show>← Back to Show</button></div><div class="mr-det-search-inner" data-mr-det-search-mount></div></div><div class="mr-detail-scroll" data-mr-det-body></div><div class="mr-portal-foot" data-mr-portal-foot="det"></div>`;
+    sh.innerHTML = `<div class="mr-detail-head-wrap"><div class="mr-overlay-pill is-movie-search-open"><div class="mr-pill-search-wrap">${ICON_SEARCH}<input type="search" class="mr-pill-input" data-mr-det-search placeholder="Search movie, series, anime..." autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" /><button type="button" class="mr-pill-clear" data-mr-det-clear aria-label="Clear">×</button><button type="button" class="mr-pill-go" data-mr-det-go>Go</button></div><button type="button" class="mr-circle-btn is-amber" data-mr-det-reqs aria-label="Request List" title="Request List">${ICON_LIST}<span class="mr-det-req-badge" data-movie-req-count hidden>0</span></button><button type="button" class="mr-circle-btn is-close" data-mr-det-close aria-label="Close details">×</button></div><div class="mr-det-quota-bar hidden" data-mr-quota-detail></div></div><div class="mr-det-search-stage hidden" data-mr-det-search-stage><div class="mr-det-back-row"><button type="button" class="mr-back-show-pill" data-mr-back-show>← Back to Show</button></div><div class="mr-det-search-inner" data-mr-det-search-mount></div></div><div class="mr-detail-scroll" data-mr-det-body></div><div class="mr-portal-foot" data-mr-portal-foot="det"></div>`;
     sh.querySelector("[data-mr-det-close]").onclick = closeDetailSheet;
     sh.querySelector("[data-mr-det-reqs]").onclick = () => { closeDetailSheet(); openRequestsView(); };
     const detInp = sh.querySelector("[data-mr-det-search]");
@@ -5874,10 +5972,12 @@
       detBody?.classList.remove("hidden");
       if (searchMount) searchMount.innerHTML = "";
       if (restorePrev) restoreDetailReturnState();
+      refreshVisibleQuotaUI();
       sh._syncDock?.();
     };
 
     const openDetailSearch = (prefillQ = "") => {
+      sh.querySelector("[data-mr-quota-detail]")?.classList.add("hidden");
       if (!detailReturnSnapshot && state.mode !== "detail-search") {
         const prevGo = (state.searchMount?.closest("#movie-portal-overlay")?.querySelector(".mr-pill-go"))
           || document.getElementById("subject-overview-popup")?.querySelector(".mr-pill-go")
@@ -6663,6 +6763,7 @@
     clearShowThemeColor(sh);
     sh.classList.remove("hidden");
     if (!navOpts.fromBack) pushPortalHistory(prevVisible ? "movie-detail-nested" : "movie-detail");
+    refreshVisibleQuotaUI();
     ensureQuotaSynced();
     window.SceneActivity?.refresh?.();
 
@@ -6774,7 +6875,7 @@
           <div class="mr-ep-rtools">
             <button type="button" class="mr-ep-req ${epBtnCls}" data-mr-ep-req="${esc(epUid)}" data-ep-s="${ep.season}" data-ep-n="${ep.number}" data-ep-name="${esc(ep.name)}" data-ep-air="${esc(ep.airdate || "")}" data-ep-rt="${esc(durText || "")}" data-ep-rate="${esc(rateVal || "")}" data-ep-rsrc="${esc(rateSrc)}" data-ep-img="${esc(ep.image?.medium || "")}" data-ep-plot="${esc(summary.slice(0, 1800))}">${epBtnTxt}</button>
           </div>
-          <div class="mr-ep-name is-ep-single-line" data-mr-ep-title-scroll><span class="mr-ep-code">${code}</span><span class="mr-ep-name-clip"><span class="mr-ep-name-hit">${esc(ep.name)}</span></span></div>
+          <div class="mr-ep-name is-ep-single-line" data-mr-ep-title-scroll><span class="mr-ep-code">${code}</span><span class="mr-ep-name-clip"><span class="mr-ep-name-track"><span class="mr-ep-name-hit">${esc(ep.name)}</span><span class="mr-ep-name-dup" aria-hidden="true">${esc(ep.name)}</span></span></span></div>
           <div class="mr-ep-metaline">
             <div class="mr-ep-chips">
               ${durText ? `<span class="mr-ep-chip">⏱ ${esc(durText)}</span>` : ""}

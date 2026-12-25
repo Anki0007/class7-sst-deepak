@@ -651,6 +651,24 @@ export default {
         }));
         return json({ records: results.flat(), students: visibleNames, nextPage: (page + 1) * pageSize < names.length ? page + 1 : null, studentCount: visibleNames.length }, 200, cors);
       }
+      const extractMovieQuotaKeys = async (request, url, bodyObj, studentName) => {
+        const devId = normalizeDeviceId(bodyObj?.deviceId || url.searchParams.get("did") || request.headers.get("X-Device-Id"));
+        const devFp = normalizeDeviceFp(bodyObj?.deviceFp || url.searchParams.get("fp") || request.headers.get("X-Device-Fp"));
+        const devShape = normalizeDeviceShape(bodyObj?.deviceShape || url.searchParams.get("ds") || request.headers.get("X-Device-Shape"));
+        const clientIp = (request.headers.get("CF-Connecting-IP") || "").trim();
+        const uaOs = extractUaOsFamily(request.headers.get("User-Agent"));
+        return {
+          devId,
+          devFp,
+          quotaKeys: {
+            userKey: nameKey(studentName),
+            didHash: devId ? await sha256Hex("did:" + devId) : "",
+            fpHash: devFp ? await sha256Hex("fp:" + devFp) : "",
+            ipShapeHash: clientIp ? await sha256Hex(`ip:${clientIp}|${uaOs}|${devShape || "na"}`) : ""
+          }
+        };
+      };
+
       if (action === "movie_requests_list") {
         if (method !== "GET") return json({ error: "Use GET" }, 405, cors);
         if (!env.ADMIN_LOCK) return json({ error: "ADMIN_LOCK binding required" }, 503, cors);
@@ -658,17 +676,7 @@ export default {
         if (!admin && tokenFrom(request, url)) return json({ error: "Admin session expired" }, 401, cors);
         const student = admin ? "Admin" : studentCredentialFrom(request);
         if (!admin && (!validStudentName(student) || !hasStudentCredential(request, student))) return json({ error: "Login required to view requests" }, 401, cors);
-        const devId = normalizeDeviceId(url.searchParams.get("did") || request.headers.get("X-Device-Id"));
-        const devFp = normalizeDeviceFp(url.searchParams.get("fp") || request.headers.get("X-Device-Fp"));
-        const devShape = normalizeDeviceShape(url.searchParams.get("ds") || request.headers.get("X-Device-Shape"));
-        const clientIp = (request.headers.get("CF-Connecting-IP") || "").trim();
-        const uaOs = extractUaOsFamily(request.headers.get("User-Agent"));
-        const quotaKeys = !admin ? {
-          userKey: nameKey(student),
-          didHash: devId ? await sha256Hex("did:" + devId) : "",
-          fpHash: devFp ? await sha256Hex("fp:" + devFp) : "",
-          ipShapeHash: clientIp ? await sha256Hex(`ip:${clientIp}|${uaOs}|${devShape || "na"}`) : ""
-        } : null;
+        const { quotaKeys } = !admin ? await extractMovieQuotaKeys(request, url, null, student) : { quotaKeys: null };
         const sheetLinks = await getMovieSheetLinksIndex(env);
         const stub = env.ADMIN_LOCK.get(env.ADMIN_LOCK.idFromName("movie-requests-v1"));
         const res = await stub.fetch("https://movie-requests/movie-requests/list", {
@@ -687,9 +695,9 @@ export default {
         const body = await readJson(request, 24 * 1024);
         const student = admin ? "Admin" : (studentCredentialFrom(request) || cleanMovieReqText(body.student, 120));
         if (!admin && (!validStudentName(student) || !hasStudentCredential(request, student))) return json({ error: "Login required to submit a request" }, 401, cors);
-        const devId = normalizeDeviceId(body.deviceId || request.headers.get("X-Device-Id"));
-        const devFp = normalizeDeviceFp(body.deviceFp || request.headers.get("X-Device-Fp"));
-        const devShape = normalizeDeviceShape(body.deviceShape || request.headers.get("X-Device-Shape"));
+        const { devId, devFp, quotaKeys } = !admin
+          ? await extractMovieQuotaKeys(request, url, body, student)
+          : { devId: "", devFp: "", quotaKeys: null };
         if (!admin && (!devId || !devFp)) {
           return json({ error: "Device verification required. Page reload karke retry karein." }, 400, cors);
         }
@@ -701,14 +709,6 @@ export default {
             code: "SERIES_EPISODE_REQUIRED"
           }, 400, cors);
         }
-        const clientIp = (request.headers.get("CF-Connecting-IP") || "").trim();
-        const uaOs = extractUaOsFamily(request.headers.get("User-Agent"));
-        const quotaKeys = !admin ? {
-          userKey: sanitized.requesterKey,
-          didHash: await sha256Hex("did:" + devId),
-          fpHash: await sha256Hex("fp:" + devFp),
-          ipShapeHash: clientIp ? await sha256Hex(`ip:${clientIp}|${uaOs}|${devShape || "na"}`) : ""
-        } : null;
         const stub = env.ADMIN_LOCK.get(env.ADMIN_LOCK.idFromName("movie-requests-v1"));
         const res = await stub.fetch("https://movie-requests/movie-requests/create", {
           method: "POST",
@@ -744,11 +744,12 @@ export default {
         const student = admin ? "Admin" : studentCredentialFrom(request);
         if (!admin && (!validStudentName(student) || !hasStudentCredential(request, student))) return json({ error: "Login required to remove a request" }, 401, cors);
         const body = await readJson(request, 16 * 1024);
+        const { quotaKeys } = !admin ? await extractMovieQuotaKeys(request, url, body, student) : { quotaKeys: null };
         const stub = env.ADMIN_LOCK.get(env.ADMIN_LOCK.idFromName("movie-requests-v1"));
         const res = await stub.fetch("https://movie-requests/movie-requests/delete", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ admin, student, id: body.id, ids: body.ids, all: body.all === true })
+          body: JSON.stringify({ admin, student, quotaKeys, id: body.id, ids: body.ids, all: body.all === true })
         });
         return json(await res.json(), res.status, cors);
       }
@@ -2277,10 +2278,17 @@ export class AdminSessionLock {
         await this.state.storage.put("mnotif:" + nid, recN);
         return recN;
       };
-      const getVisibleNotifs = (isAdm, ownerKey) => [...activeNotifs.values()]
-        .filter(n => (isAdm && n.targetRole === "admin") || (!isAdm && n.targetRole === "student" && n.targetKey === ownerKey))
-        .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
-        .slice(0, 40);
+      const getVisibleNotifs = (isAdm) => isAdm
+        ? [...activeNotifs.values()]
+            .filter(n => n.targetRole === "admin" && n.eventType === "user_deleted")
+            .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
+            .slice(0, 40)
+        : [];
+      const stripReqInternal = (r) => {
+        if (!r || typeof r !== "object" || !r._q) return r;
+        const { _q, ...pub } = r;
+        return pub;
+      };
       const makeCounts = (list) => {
         const c = { total: list.length, pending: 0, approved: 0, disapproved: 0 };
         for (const r of list) {
@@ -2364,6 +2372,37 @@ export class AdminSessionLock {
         const { _userStoreKey, _uArr, _devArrays, ...pub } = q;
         return pub;
       };
+      const refundQuotaForRequest = async (storageOrTxn, reqItem) => {
+        if (!reqItem || reqItem.isAdminRequester || !reqItem._q || reqItem._q.refunded) return false;
+        const qMeta = reqItem._q;
+        if (Number(qMeta.dayIndex) !== dayIndex) {
+          reqItem._q = { ...qMeta, refunded: true };
+          return false;
+        }
+        const { userKey, devKeys } = buildQuotaStoreKeys({
+          userKey: qMeta.uKey,
+          didHash: qMeta.did,
+          fpHash: qMeta.fp,
+          ipShapeHash: qMeta.ip
+        });
+        let changed = false;
+        if (userKey) {
+          const uArr = pruneQuotaTs(await storageOrTxn.get(userKey));
+          if (uArr.length > 0) {
+            await storageOrTxn.put(userKey, uArr.slice(0, -1));
+            changed = true;
+          }
+        }
+        for (const dk of devKeys) {
+          const dArr = pruneQuotaTs(await storageOrTxn.get(dk));
+          if (dArr.length > 0) {
+            await storageOrTxn.put(dk, dArr.slice(0, -1));
+            changed = true;
+          }
+        }
+        reqItem._q = { ...qMeta, refunded: true };
+        return changed;
+      };
 
       if (path === "/movie-requests/list" && request.method === "POST") {
         const isAdm = body.admin === true;
@@ -2391,26 +2430,14 @@ export class AdminSessionLock {
               };
               active.set(k, updated);
               await this.state.storage.put(k, updated);
-              if (!updated.isAdminRequester && updated.requesterKey && updated.requesterKey !== "admin") {
-                const nTitle = updated.seasonNum && updated.episodeNum
-                  ? `${updated.parentShow || updated.title} S${String(updated.seasonNum).padStart(2, "0")}E${String(updated.episodeNum).padStart(2, "0")} (${updated.title})`
-                  : updated.title;
-                await pushNotif({
-                  targetRole: "student",
-                  targetKey: updated.requesterKey,
-                  eventType: "approved",
-                  title: nTitle,
-                  actor: "Admin",
-                  message: updated.adminMessage
-                });
-              }
             }
           }
         }
         const items = [...active.values()]
           .filter(r => isAdm || r.requesterKey === ownerKey)
-          .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
-        const notifications = getVisibleNotifs(isAdm, ownerKey);
+          .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
+          .map(stripReqInternal);
+        const notifications = getVisibleNotifs(isAdm);
         const unreadNotifCount = notifications.filter(n => !n.read).length;
         const quota = await evaluateQuota(this.state.storage, body.quotaKeys, isAdm);
         // Cleanly prune stale >24h quota & disapprove cooldown keys, and return active cooldowns for user
@@ -2489,7 +2516,7 @@ export class AdminSessionLock {
           };
           await this.state.storage.put("mreq:" + dup.id, merged);
           const curQuota = await evaluateQuota(this.state.storage, qk, isAdm);
-          return json({ success: true, duplicate: true, request: merged, quota: stripQuotaInternal(curQuota), ttlMs: MOVIE_REQ_TTL_MS });
+          return json({ success: true, duplicate: true, request: stripReqInternal(merged), quota: stripQuotaInternal(curQuota), ttlMs: MOVIE_REQ_TTL_MS });
         }
         if (active.size >= MOVIE_REQ_MAX_GLOBAL) {
           return json({ error: "Request queue is full. Please try later." }, 507);
@@ -2501,6 +2528,7 @@ export class AdminSessionLock {
 
         const wasReRequest = Boolean((dup && dup.status === "disapproved") || mdisRec);
         let txResult = null;
+        let storedRec = rec;
         await this.state.storage.transaction(async txn => {
           const qState = await evaluateQuota(txn, qk, isAdm);
           if (!isAdm && qState.blockedBy) {
@@ -2513,10 +2541,21 @@ export class AdminSessionLock {
             for (const [dk, dArr] of qState._devArrays.entries()) {
               await txn.put(dk, [...dArr, now].slice(-MOVIE_REQ_MAX_PER_DEVICE_24H));
             }
+            storedRec = {
+              ...rec,
+              _q: {
+                dayIndex,
+                uKey: qk.userKey,
+                did: qk.didHash,
+                fp: qk.fpHash,
+                ip: qk.ipShapeHash,
+                refunded: false
+              }
+            };
           }
           if (dup && dup.status === "disapproved") await txn.delete("mreq:" + dup.id);
           await txn.delete(mdisKey);
-          await txn.put("mreq:" + rec.id, rec);
+          await txn.put("mreq:" + rec.id, storedRec);
           const afterQ = await evaluateQuota(txn, qk, isAdm);
           txResult = { blocked: false, quota: stripQuotaInternal(afterQ) };
         });
@@ -2530,10 +2569,7 @@ export class AdminSessionLock {
           return json({ error: errMsg, code: qPub.blockedBy === "device" ? "DEVICE_QUOTA_FULL" : "USER_QUOTA_FULL", quota: qPub }, 429);
         }
 
-        if (!isAdm) {
-          await pushNotif({ targetRole: "admin", targetKey: "admin", eventType: "created", title: rec.title, actor: rec.requester, message: rec.userNote || "" });
-        }
-        return json({ success: true, duplicate: false, rerequested: wasReRequest, replacedId: dup?.status === "disapproved" ? dup.id : "", clearedCooldownUid: rec.uid, request: rec, quota: txResult?.quota || null, ttlMs: MOVIE_REQ_TTL_MS });
+        return json({ success: true, duplicate: false, rerequested: wasReRequest, replacedId: dup?.status === "disapproved" ? dup.id : "", clearedCooldownUid: rec.uid, request: stripReqInternal(storedRec), quota: txResult?.quota || null, ttlMs: MOVIE_REQ_TTL_MS });
       }
 
       if (path === "/movie-requests/review" && request.method === "POST") {
@@ -2553,24 +2589,19 @@ export class AdminSessionLock {
           manualDisapprovedAt: nextStatus === "disapproved" ? now : null,
           updatedAt: now
         };
-        await this.state.storage.put(key, next);
         const mdisKey = `mdis:${existing.requesterKey}:${existing.uid}`;
-        if (nextStatus === "disapproved") {
-          await this.state.storage.put(mdisKey, { reviewedAt: now, unlockAt: now + MOVIE_REQ_DISAPPROVE_COOLDOWN_MS, title: existing.title });
-        } else if (nextStatus === "approved") {
-          await this.state.storage.delete(mdisKey);
-        }
-        if (!existing.isAdminRequester && existing.requesterKey && existing.requesterKey !== "admin" && (nextStatus === "approved" || nextStatus === "disapproved")) {
-          await pushNotif({
-            targetRole: "student",
-            targetKey: existing.requesterKey,
-            eventType: nextStatus,
-            title: existing.title,
-            actor: "Admin",
-            message: nextMsg
-          });
-        }
-        return json({ success: true, request: next });
+        await this.state.storage.transaction(async txn => {
+          if (nextStatus === "disapproved" && existing.status !== "disapproved") {
+            await refundQuotaForRequest(txn, next);
+          }
+          await txn.put(key, next);
+          if (nextStatus === "disapproved") {
+            await txn.put(mdisKey, { reviewedAt: now, unlockAt: now + MOVIE_REQ_DISAPPROVE_COOLDOWN_MS, title: existing.title });
+          } else if (nextStatus === "approved") {
+            await txn.delete(mdisKey);
+          }
+        });
+        return json({ success: true, request: stripReqInternal(next) });
       }
 
       if (path === "/movie-requests/delete" && request.method === "POST") {
@@ -2588,11 +2619,6 @@ export class AdminSessionLock {
           for (let i = 0; i < disKeys.length; i += 100) {
             await this.state.storage.delete(disKeys.slice(i, i + 100));
           }
-          for (const [, existing] of entries.slice(0, 30)) {
-            if (!existing.isAdminRequester && existing.requesterKey && existing.requesterKey !== "admin") {
-              await pushNotif({ targetRole: "student", targetKey: existing.requesterKey, eventType: "admin_deleted", title: existing.title, actor: "Admin" });
-            }
-          }
           return json({ success: true, deleted: allKeys.length });
         }
         const ids = Array.isArray(body.ids)
@@ -2600,21 +2626,43 @@ export class AdminSessionLock {
           : (body.id ? [String(body.id).replace(/[^A-Za-z0-9_-]/g, "")] : []);
         if (!ids.length) return json({ error: "Request ID required" }, 400);
         let deleted = 0;
-        for (const id of ids) {
-          const key = "mreq:" + id;
-          const existing = active.get(key);
-          if (!existing) continue;
-          if (!isAdm && existing.requesterKey !== ownerKey) continue;
-          await this.state.storage.delete(key);
-          if (isAdm) await this.state.storage.delete(`mdis:${existing.requesterKey}:${existing.uid}`);
-          deleted++;
-          if (!isAdm) {
-            await pushNotif({ targetRole: "admin", targetKey: "admin", eventType: "user_deleted", title: existing.title, actor: existing.requester || body.student || "User" });
-          } else if (!existing.isAdminRequester && existing.requesterKey && existing.requesterKey !== "admin") {
-            await pushNotif({ targetRole: "student", targetKey: existing.requesterKey, eventType: "admin_deleted", title: existing.title, actor: "Admin" });
+        let refundedCredits = 0;
+        let afterQ = null;
+        const userDeletedNotifs = [];
+        await this.state.storage.transaction(async txn => {
+          for (const id of ids) {
+            const key = "mreq:" + id;
+            const existing = active.get(key);
+            if (!existing) continue;
+            if (!isAdm && existing.requesterKey !== ownerKey) continue;
+            // Refund only when user withdraws an unreacted (pending) request from today's quota
+            if (!isAdm && existing.status === "pending") {
+              const didRefund = await refundQuotaForRequest(txn, existing);
+              if (didRefund) refundedCredits++;
+            }
+            await txn.delete(key);
+            if (isAdm) await txn.delete(`mdis:${existing.requesterKey}:${existing.uid}`);
+            deleted++;
+            if (!isAdm) {
+              userDeletedNotifs.push({
+                targetRole: "admin",
+                targetKey: "admin",
+                eventType: "user_deleted",
+                title: existing.seasonNum && existing.episodeNum
+                  ? `${existing.parentShow || existing.title} S${String(existing.seasonNum).padStart(2, "0")}E${String(existing.episodeNum).padStart(2, "0")} (${existing.title})`
+                  : existing.title,
+                actor: existing.requester || body.student || "User"
+              });
+            }
           }
+          if (!isAdm && body.quotaKeys) {
+            afterQ = stripQuotaInternal(await evaluateQuota(txn, body.quotaKeys, false));
+          }
+        });
+        for (const n of userDeletedNotifs) {
+          await pushNotif(n);
         }
-        return json({ success: true, deleted });
+        return json({ success: true, deleted, refundedCredits, quota: afterQ });
       }
 
       if (path === "/movie-requests/notifs-clear" && request.method === "POST") {
