@@ -812,11 +812,11 @@ export default {
         if (method !== "GET") return json({ error: "Use GET" }, 405, cors);
         const q = cleanMovieReqText(url.searchParams.get("q") || "", 120);
         if (!q || q.length < 2) return json({ error: "Query required" }, 400, cors);
-        const ytUrl = "https://www.youtube.com/results?hl=en&search_query=" + encodeURIComponent(q);
+        const ytUrl = "https://www.youtube.com/results?hl=en&gl=IN&search_query=" + encodeURIComponent(q);
         const up = await fetch(ytUrl, {
           headers: {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
-            "Accept-Language": "en-US,en;q=0.9"
+            "Accept-Language": "en-IN,en-US;q=0.9,en;q=0.8"
           },
           cf: { cacheTtl: 86400, cacheEverything: true }
         });
@@ -837,14 +837,14 @@ export default {
           if (/official\s+(?:trailer|teaser)/i.test(vTitle)) score += 6;
           else if (/trailer/i.test(vTitle)) score += 4;
           else if (/teaser/i.test(vTitle)) score += 2;
-          if (/hindi|india/i.test(vTitle)) score += 1;
+          if (/hindi|india|netflix india|prime video|t-series|sony|jiocinema|hotstar/i.test(vTitle + " " + chunk)) score += 2;
           if (/reaction|review|explained|ending|breakdown|interview/i.test(vTitle)) score -= 5;
           scored.push({ id, title: vTitle, score });
-          if (scored.length >= 12) break;
+          if (scored.length >= 16) break;
         }
         scored.sort((a, b) => b.score - a.score);
         for (const item of scored) {
-          if (item.score >= -1 && found.length < 5) found.push(item.id);
+          if (item.score >= -1 && found.length < 6) found.push(item.id);
         }
         if (!found.length) {
           for (const m of html.matchAll(/"videoId":"([A-Za-z0-9_-]{11})"/g)) {
@@ -893,6 +893,11 @@ export default {
         };
         let matchedPost = null;
         let trailerYtId = "";
+        let trailerYtIds = [];
+        const addWorkerYtId = (raw) => {
+          const id = String(raw || "").trim();
+          if (/^[A-Za-z0-9_-]{11}$/.test(id) && !trailerYtIds.includes(id)) trailerYtIds.push(id);
+        };
         let tagline = "";
         let backdrops = [];
         let coverImage = "";
@@ -1051,10 +1056,13 @@ export default {
               if (dRes.ok) {
                 const dJson = await dRes.json().catch(() => null);
                 if (!tagline && dJson?.tagline) tagline = decodeOlaText(dJson.tagline).slice(0, 220);
-                if (!trailerYtId && Array.isArray(dJson?.videos?.results)) {
+                if (Array.isArray(dJson?.videos?.results)) {
                   const vids = dJson.videos.results.filter(v => v?.site === "YouTube" && /^[A-Za-z0-9_-]{11}$/.test(v?.key || ""));
-                  const pick = vids.find(v => v.type === "Trailer" && v.official) || vids.find(v => v.type === "Trailer") || vids[0];
-                  if (pick?.key) trailerYtId = pick.key;
+                  vids.filter(v => v.type === "Trailer" && v.official).forEach(v => addWorkerYtId(v.key));
+                  vids.filter(v => v.type === "Trailer").forEach(v => addWorkerYtId(v.key));
+                  vids.filter(v => /teaser/i.test(v.type || "")).forEach(v => addWorkerYtId(v.key));
+                  vids.forEach(v => addWorkerYtId(v.key));
+                  if (!trailerYtId && trailerYtIds.length) trailerYtId = trailerYtIds[0];
                 }
                 if (!backdrops.length) {
                   const bds = Array.isArray(dJson?.images?.backdrops) ? dJson.images.backdrops : (dJson?.backdrop_path ? [{ file_path: dJson.backdrop_path }] : []);
@@ -1074,6 +1082,7 @@ export default {
         if (!backdrops.length && coverImage) backdrops.push(coverImage);
         backdrops = backdrops.slice(0, 28);
 
+        const allWorkerTrailerIds = [...new Set([trailerYtId, ...trailerYtIds].filter(Boolean))].slice(0, 6);
         const foundAny = Boolean(matchedPost || backdrops.length || trailerYtId || tagline);
         const ttl = foundAny ? 86400 : 600;
         const payload = {
@@ -1084,6 +1093,7 @@ export default {
           matchedUrl: matchedPost?.url || "",
           imdbId: matchedPost?.imdbId || imdbId || "",
           trailerYtId: trailerYtId || "",
+          trailerYtIds: allWorkerTrailerIds,
           tagline: tagline || "",
           backdrops,
           coverImage
@@ -2459,7 +2469,7 @@ export default {
 
         const addCert = (country, rating) => {
           const r = String(rating || "").replace(/&amp;/g, "&").replace(/&#x2F;/gi, "/").replace(/\s+/g, " ").trim().slice(0, 32);
-          if (!r || /^(not rated|unrated|nr|none|tbd|tba|n\/a|na|unknown)$/i.test(r)) return;
+          if (!r || /^(not rated|unrated|nr|none|tbd|tba|n\/a|na|unknown|[QP]\d{3,})$/i.test(r)) return;
           const k = `${country}:${r}`.toLowerCase();
           if (seenCert.has(k)) return;
           seenCert.add(k);

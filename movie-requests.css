@@ -2914,6 +2914,19 @@ html.day-theme-active .mr-univ-badge {
   border: 0;
   display: block;
 }
+.mr-trailer-cover {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: #09090b;
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 700;
+  z-index: 2;
+}
 .mr-ep-more-btn {
   width: 100%;
   height: 34px;
