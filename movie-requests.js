@@ -7671,10 +7671,72 @@
   }
 
   let activeTrailerTeardown = null;
+  let miniGameTimer = 0;
+  function clearMiniGameTimer() {
+    if (miniGameTimer) { clearInterval(miniGameTimer); miniGameTimer = 0; }
+  }
+  function mountLoadingMiniGame(bodyEl) {
+    clearMiniGameTimer();
+    const grid = bodyEl?.querySelector("[data-mr-game-grid]");
+    if (!grid) return;
+    const scoreEl = bodyEl.querySelector("[data-mr-game-score]");
+    const bestEl = bodyEl.querySelector("[data-mr-game-best]");
+    const tiles = [...grid.querySelectorAll("[data-mr-game-tile]")];
+    if (!tiles.length) return;
+    const BEST_KEY = "mr_mini_best_v1";
+    let score = 0;
+    let best = 0;
+    try { best = Math.max(0, parseInt(localStorage.getItem(BEST_KEY) || "0", 10) || 0); } catch {}
+    if (bestEl) bestEl.textContent = String(best);
+    let activeIdx = Math.floor(Math.random() * tiles.length);
+    const setHot = (nextIdx) => {
+      tiles.forEach((t, i) => t.classList.toggle("is-hot", i === nextIdx));
+      activeIdx = nextIdx;
+    };
+    const pickNextIdx = () => {
+      if (tiles.length <= 1) return 0;
+      let next = Math.floor(Math.random() * (tiles.length - 1));
+      if (next >= activeIdx) next += 1;
+      return next;
+    };
+    const startHopTimer = () => {
+      clearMiniGameTimer();
+      miniGameTimer = window.setInterval(() => {
+        if (!grid.isConnected) { clearMiniGameTimer(); return; }
+        setHot(pickNextIdx());
+      }, 950);
+    };
+    setHot(activeIdx);
+    startHopTimer();
+    grid.addEventListener("click", (ev) => {
+      const btn = ev.target.closest("[data-mr-game-tile]");
+      if (!btn) return;
+      const idx = Number(btn.dataset.mrGameTile);
+      if (idx === activeIdx) {
+        score += 1;
+        if (scoreEl) scoreEl.textContent = String(score);
+        if (score > best) {
+          best = score;
+          if (bestEl) bestEl.textContent = String(best);
+          try { localStorage.setItem(BEST_KEY, String(best)); } catch {}
+        }
+        btn.classList.remove("is-pop");
+        void btn.offsetWidth;
+        btn.classList.add("is-pop");
+        setHot(pickNextIdx());
+        startHopTimer();
+      } else {
+        btn.classList.remove("is-miss");
+        void btn.offsetWidth;
+        btn.classList.add("is-miss");
+      }
+    });
+  }
   function closeDetailSheet() {
     clearAgeCountdownTimer();
     clearAgeRetryTimer();
     clearHeroSlideTimer();
+    clearMiniGameTimer();
     if (typeof activeTrailerTeardown === "function") { try { activeTrailerTeardown(); } catch {} activeTrailerTeardown = null; }
     if (state.detailController) { state.detailController.abort(); state.detailController = null; }
     if (state.seasonController) { state.seasonController.abort(); state.seasonController = null; }
@@ -7700,6 +7762,7 @@
     clearAgeCountdownTimer();
     clearAgeRetryTimer();
     clearHeroSlideTimer();
+    clearMiniGameTimer();
     if (typeof activeTrailerTeardown === "function") { try { activeTrailerTeardown(); } catch {} activeTrailerTeardown = null; }
     if (state.enrichController) { state.enrichController.abort(); state.enrichController = null; }
     if (state.detailController) state.detailController.abort();
@@ -7746,7 +7809,7 @@
     const targetUid = item.uid;
     let themePromise = extractShowSpatialTheme(state.activeDetailItem, signal, 1500);
     const hasFull = !forceFresh && item._detailLoaded && item._olaChecked && item._fullCastChecked && item.castDetailed?.some(c => c.photo);
-    const loadingMarkup = `<div class="mr-cinema-hero"><div class="mr-cinema-row"><div class="mr-hero-poster">${renderPosterInner([...(item.posterPool || []), item.poster].filter(Boolean), item.title, item.year || "", 360, item.imdbId, item, { eager: true })}</div><div class="mr-load-panel" style="flex:1;min-width:0;padding-bottom:6px;">${item.title ? `<div class="mr-hero-title" style="font-size:17px;margin-bottom:4px;">${esc(item.title)}</div>` : ""}<div class="mr-skel w85"></div><div class="mr-skel w70"></div><div class="mr-skel w50"></div></div></div><div class="mr-det-load-cta"><span class="mr-skel-btn"></span><span class="mr-skel-btn is-primary"></span><span class="mr-skel-btn is-ico"></span></div></div><div class="mr-det-body-pad"><div class="mr-det-load-screen" role="status" aria-live="polite" aria-label="Loading show details"><div class="mr-score-ribbon mr-score-ribbon-skel" aria-hidden="true"><div class="mr-score-cell"><span class="mr-skel w50"></span><span class="mr-skel w70"></span></div><div class="mr-score-cell"><span class="mr-skel w50"></span><span class="mr-skel w70"></span></div><div class="mr-score-cell"><span class="mr-skel w50"></span><span class="mr-skel w70"></span></div><div class="mr-score-cell"><span class="mr-skel w50"></span><span class="mr-skel w70"></span></div></div><div class="mr-det-load-status"><span class="mr-spin lg" aria-hidden="true"></span><span>Loading show...</span></div><div class="mr-det-load-card" aria-hidden="true"><span class="mr-skel w50"></span><span class="mr-skel w85"></span><span class="mr-skel w70"></span></div><div class="mr-det-load-cast" aria-hidden="true"><span class="mr-skel-circle"></span><span class="mr-skel-circle"></span><span class="mr-skel-circle"></span><span class="mr-skel-circle"></span><span class="mr-skel-circle"></span></div></div></div>`;
+    const loadingMarkup = `<div class="mr-cinema-hero"><div class="mr-cinema-row"><div class="mr-hero-poster">${renderPosterInner([...(item.posterPool || []), item.poster].filter(Boolean), item.title, item.year || "", 360, item.imdbId, item, { eager: true })}</div><div class="mr-hero-info"><div class="mr-hero-eyebrow"><span class="mr-skel mr-skel-sm w40"></span></div>${item.title ? `<h2 class="mr-hero-title" style="margin-bottom:5px;">${esc(item.title)}</h2>` : `<div class="mr-skel mr-skel-lg w85" style="margin-bottom:6px;"></div>`}<div class="mr-det-load-rate"><span class="mr-skel mr-skel-tag"></span><span class="mr-skel w35"></span></div><div class="mr-det-load-pills"><span class="mr-skel mr-skel-chip"></span></div></div></div><div class="mr-det-load-genres" aria-hidden="true"><span class="mr-skel mr-skel-pill"></span><span class="mr-skel mr-skel-pill"></span><span class="mr-skel mr-skel-pill"></span></div><div class="mr-det-load-cta" aria-hidden="true"><span class="mr-skel-btn"></span><span class="mr-skel-btn is-primary"></span><span class="mr-skel-btn is-ico"></span></div></div><div class="mr-det-body-pad"><div class="mr-det-load-screen"><div class="mr-score-ribbon mr-score-ribbon-skel" aria-hidden="true"><div class="mr-score-cell"><span class="mr-skel mr-skel-tag is-gold"></span><span class="mr-skel mr-skel-val w55"></span><span class="mr-skel mr-skel-sub w70"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w40"></span><span class="mr-skel mr-skel-val w45"></span><span class="mr-skel mr-skel-sub w75"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w45"></span><span class="mr-skel mr-skel-val w50"></span><span class="mr-skel mr-skel-sub w65"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w50"></span><span class="mr-skel mr-skel-val w60"></span><span class="mr-skel mr-skel-sub w70"></span></div></div><div class="mr-det-load-status mr-det-load-game" role="region" aria-label="Quick tap mini game while loading"><div class="mr-game-top"><span class="mr-game-lbl"><span class="mr-spin" aria-hidden="true"></span><span>Loading show... Tap glowing icon!</span></span><span class="mr-game-stats">Score <b data-mr-game-score>0</b> · Best <b data-mr-game-best>0</b></span></div><div class="mr-game-grid" data-mr-game-grid><button type="button" class="mr-game-tile" data-mr-game-tile="0" aria-label="Target 1">🍿</button><button type="button" class="mr-game-tile" data-mr-game-tile="1" aria-label="Target 2">🎬</button><button type="button" class="mr-game-tile" data-mr-game-tile="2" aria-label="Target 3">⭐</button><button type="button" class="mr-game-tile" data-mr-game-tile="3" aria-label="Target 4">🎟️</button><button type="button" class="mr-game-tile" data-mr-game-tile="4" aria-label="Target 5">🥤</button></div></div><div class="mr-det-load-sec" aria-hidden="true"><div class="mr-det-load-head"><span class="mr-skel mr-skel-head w35"></span></div><div class="mr-det-load-card"><span class="mr-skel w95"></span><span class="mr-skel w85"></span><span class="mr-skel w65"></span></div></div><div class="mr-det-load-sec" aria-hidden="true"><div class="mr-det-load-head is-split"><span class="mr-skel mr-skel-head w40"></span><span class="mr-skel mr-skel-sub w25"></span></div><div class="mr-det-load-cast"><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div></div></div></div></div>`;
 
     state.activeDetailItem._onCastProgress = () => {
       if (!signal?.aborted && state.activeDetailItem?.uid === targetUid && body.isConnected && body.querySelector("[data-mr-cast-section]")) {
@@ -7755,7 +7818,9 @@
     };
     if (!hasFull) {
       body.innerHTML = loadingMarkup;
+      mountLoadingMiniGame(body);
       await enrichDetailFull(state.activeDetailItem, signal, state.activeDetailState.season);
+      clearMiniGameTimer();
       if (signal.aborted || !state.activeDetailItem || state.activeDetailItem.uid !== targetUid) return;
       const orig = state.currentResults.find(x => x.uid === targetUid);
       if (orig) { Object.assign(orig, state.activeDetailItem); revealCardBodyInPlace(orig); }
