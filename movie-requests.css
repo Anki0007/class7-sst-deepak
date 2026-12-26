@@ -454,14 +454,25 @@ html.day-theme-active .mr-circle-btn.is-violet {
   display: flex;
 }
 .mr-spell-pill {
-  padding: 3px 8px;
-  border-radius: 999px;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 12px;
   border: 1px solid var(--mr-violet-bd);
   background: var(--mr-violet-bg);
   color: var(--mr-violet);
   font-size: 11px;
   font-weight: 700;
+  text-align: left;
+  max-width: 100%;
   cursor: pointer;
+}
+.mr-spell-meta {
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.85;
 }
 .mr-controls-row {
   margin-bottom: 7px;
@@ -2147,54 +2158,6 @@ html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cta-req.primary {
 
 .mr-detail-scroll.hidden {
   display: none !important;
-}
-.mr-det-search-stage {
-  flex: 1 1 auto;
-  min-height: 0;
-  width: 100%;
-  max-width: 424px;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  position: relative;
-  z-index: 5;
-}
-.mr-det-search-stage.hidden {
-  display: none !important;
-}
-.mr-det-back-row {
-  padding: 2px 12px 6px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex: 0 0 auto;
-}
-.mr-inline-mount .mr-det-search-stage.is-req-stage .mr-det-back-row {
-  padding: 2px 0 6px;
-}
-.mr-back-show-pill {
-  border: 1px solid var(--mr-border-hi);
-  background: var(--mr-cyan-bg);
-  color: var(--mr-cyan);
-  border-radius: 999px;
-  height: 26px;
-  padding: 0 11px;
-  font-family: inherit;
-  font-size: 10.5px;
-  font-weight: 800;
-  cursor: pointer;
-  touch-action: manipulation;
-  max-width: 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.mr-back-show-pill:active { transform: scale(0.96); }
-.mr-det-search-inner {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
 }
 /* Legacy fallback hidden */
 .mr-det-suggest-wrap {

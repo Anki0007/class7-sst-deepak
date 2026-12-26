@@ -1274,16 +1274,79 @@
     }
     return prev[n];
   }
+  function phoneticNorm(s) {
+    return normStr(s)
+      .replace(/ph/g, "f")
+      .replace(/gh/g, "g")
+      .replace(/kh/g, "k")
+      .replace(/bh/g, "b")
+      .replace(/dh/g, "d")
+      .replace(/th/g, "t")
+      .replace(/sh/g, "s")
+      .replace(/ch/g, "c")
+      .replace(/zh|z/g, "j")
+      .replace(/q/g, "k")
+      .replace(/w/g, "v")
+      .replace(/x/g, "ks")
+      .replace(/ce|ci/g, "se")
+      .replace(/ck/g, "k")
+      .replace(/aa+/g, "a")
+      .replace(/ee+|ii+/g, "i")
+      .replace(/oo+|uu+/g, "u")
+      .replace(/([a-z])\1+/g, "$1")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+  function consonantSkel(s) {
+    return phoneticNorm(s).split(" ").filter(Boolean).map(w => w.length <= 2 ? w : (w[0] + w.slice(1).replace(/[aeiou]/g, ""))).join(" ");
+  }
+  function isOrderedSubseq(shortStr, longStr) {
+    if (!shortStr || !longStr || shortStr.length > longStr.length || shortStr[0] !== longStr[0]) return false;
+    let i = 0;
+    for (let j = 0; j < longStr.length && i < shortStr.length; j++) {
+      if (shortStr[i] === longStr[j]) i++;
+    }
+    return i === shortStr.length;
+  }
   function stringSimilarity(a, b) { const na = normStr(a), nb = normStr(b); if (!na || !nb) return 0; if (na === nb) return 1; return Math.max(0, 1 - levenshtein(na, nb) / Math.max(na.length, nb.length)); }
+  function bestPhoneticSimilarity(a, b) {
+    const na = normStr(a), nb = normStr(b);
+    if (!na || !nb) return 0;
+    if (na === nb) return 1;
+    let best = Math.max(0, 1 - levenshtein(na, nb) / Math.max(na.length, nb.length));
+    const pa = phoneticNorm(na), pb = phoneticNorm(nb);
+    if (pa && pb) {
+      if (pa === pb) best = Math.max(best, 0.96);
+      else best = Math.max(best, (1 - levenshtein(pa, pb) / Math.max(pa.length, pb.length)) * 0.95);
+    }
+    const ca = consonantSkel(na), cb = consonantSkel(nb);
+    if (ca && cb && ca.replace(/\s+/g, "").length >= 3 && ca === cb) best = Math.max(best, 0.88);
+    return best;
+  }
   function tokenMatchScore(q, t) {
     const qt = tokenize(q), tt = tokenize(t); if (!qt.length || !tt.length) return 0;
     let matched = 0;
     for (const a of qt) {
+      const pa = phoneticNorm(a), ca = consonantSkel(a);
       let best = 0;
       for (const b of tt) {
         if (b === a) { best = 1; break; }
-        if (b.startsWith(a) && a.length >= 2) best = Math.max(best, 0.88);
-        else if (a.length >= 4 && b.length >= 4) { const sim = 1 - levenshtein(a, b) / Math.max(a.length, b.length); if (sim >= 0.70) best = Math.max(best, sim * 0.88); }
+        if (b.startsWith(a) && a.length >= 2) best = Math.max(best, 0.90);
+        else {
+          const pb = phoneticNorm(b), cb = consonantSkel(b);
+          if (pa && pb && pa === pb && pa.length >= 3) best = Math.max(best, 0.90);
+          else if (pa && pb && pa.length >= 3 && pb.startsWith(pa)) best = Math.max(best, 0.84);
+          else if (ca && cb && ca.length >= 3 && ca === cb) best = Math.max(best, 0.84);
+          else if (a.length >= 3 && b.length >= 3) {
+            const sim = 1 - levenshtein(a, b) / Math.max(a.length, b.length);
+            const pSim = (pa && pb) ? (1 - levenshtein(pa, pb) / Math.max(pa.length, pb.length)) : 0;
+            const maxS = Math.max(sim, pSim * 0.96);
+            if (maxS >= 0.66) best = Math.max(best, maxS * 0.90);
+            else if (pa && pb && pa.length >= 3 && pa.length / pb.length >= 0.5 && isOrderedSubseq(pa, pb)) {
+              best = Math.max(best, 0.74);
+            }
+          }
+        }
       }
       matched += best;
     }
@@ -2961,8 +3024,8 @@
     if (data.directors?.length) item.directors = mergePeopleList(item.directors, data.directors);
     if (data.writers?.length) item.writers = mergePeopleList(item.writers, data.writers);
     if (data.genres?.length && !item.genres?.length) item.genres = data.genres;
-    if (data.countries?.length && !item.countries?.length) item.countries = data.countries;
-    if (data.languages?.length && !item.languages?.length) item.languages = data.languages;
+    if (data.countries?.length) item.countries = [...new Set([...(item.countries || []), ...data.countries].map(s => String(s || "").trim()).filter(Boolean))];
+    if (data.languages?.length) item.languages = [...new Set([...(item.languages || []), ...data.languages].map(s => String(s || "").trim()).filter(Boolean))];
     if (data.awards && !item.awards) item.awards = data.awards;
     if (data.tagline) {
       const cleanTag = String(data.tagline).trim();
@@ -3087,79 +3150,197 @@
     if (item.year && item.year >= new Date().getFullYear() - 3) p += 40;
     return p;
   }
+  const LANG_NAME_MAP = { hi: "Hindi", hin: "Hindi", en: "English", eng: "English", ta: "Tamil", tam: "Tamil", te: "Telugu", tel: "Telugu", ml: "Malayalam", mal: "Malayalam", kn: "Kannada", kan: "Kannada", mr: "Marathi", mar: "Marathi", bn: "Bengali", ben: "Bengali", pa: "Punjabi", pan: "Punjabi", gu: "Gujarati", guj: "Gujarati", ur: "Urdu", urd: "Urdu", ja: "Japanese", jpn: "Japanese", ko: "Korean", kor: "Korean", es: "Spanish", spa: "Spanish", fr: "French", fre: "French", de: "German", ger: "German", zh: "Chinese", zho: "Chinese" };
+  const COUNTRY_NAME_MAP = { in: "India", ind: "India", us: "USA", usa: "USA", "united states": "USA", "united states of america": "USA", gb: "UK", uk: "UK", "united kingdom": "UK", "great britain": "UK", jp: "Japan", jpn: "Japan", kr: "South Korea", kor: "South Korea", "south korea": "South Korea", ca: "Canada", au: "Australia", fr: "France", de: "Germany", es: "Spain", cn: "China" };
+  function cleanLangLabel(raw) {
+    const s = String(raw || "").trim();
+    if (!s) return "";
+    return LANG_NAME_MAP[s.toLowerCase()] || s;
+  }
+  function cleanCountryLabel(raw) {
+    const s = String(raw || "").trim();
+    if (!s) return "";
+    return COUNTRY_NAME_MAP[s.toLowerCase()] || s;
+  }
+  function formatLangCountryMeta(item) {
+    if (!item) return "";
+    const rawLangs = Array.isArray(item.languages) ? item.languages : [];
+    const rawCtrys = Array.isArray(item.countries) ? item.countries : [];
+    const langs = [...new Set(rawLangs.map(cleanLangLabel).filter(Boolean))].slice(0, 2);
+    const ctrys = [...new Set(rawCtrys.map(cleanCountryLabel).filter(Boolean))].slice(0, 2);
+    if (!langs.length && (item.type === "anime" || item.type === "anime movie")) langs.push("Japanese");
+    if (!ctrys.length && (item.type === "anime" || item.type === "anime movie")) ctrys.push("Japan");
+    return [item.year ? String(item.year) : "", langs.join("/"), ctrys.join("/")].filter(Boolean).join(" · ");
+  }
+  function matchesIndiaFilter(item) {
+    if (!item) return false;
+    const ctrys = Array.isArray(item.countries) ? item.countries : [];
+    if (ctrys.some(c => /^(?:in|ind|india)$/i.test(String(c || "").trim()))) return true;
+    const hay = `${item.plot || ""} ${(item.sources || []).join(" ")} ${item.network || ""}`;
+    if (/\b(?:indian\s+(?:film|movie|television|tv|web\s*series|drama|cinema)|bollywood|tollywood|kollywood|indiastreams)\b/i.test(hay)) return true;
+    if (Array.isArray(item.languages) && item.languages.some(l => /^(?:hindi|hi|hin|hindustani|tamil|ta|tam|telugu|te|tel|malayalam|ml|mal|kannada|kn|kan|marathi|mr|mar|bengali|bn|ben|punjabi|pa|pan|gujarati|gu|guj|bhojpuri)$/i.test(String(l || "").trim()))) return true;
+    return false;
+  }
+  function matchesHindiFilter(item) {
+    if (!item) return false;
+    const langs = Array.isArray(item.languages) ? item.languages : [];
+    if (langs.some(l => /^(?:hindi|hi|hin|hindustani)$/i.test(String(l || "").trim()))) return true;
+    const txt = `${item.title || ""} ${item.altTitle || ""} ${item.plot || ""}`;
+    return /[\u0900-\u097F]|\b(?:hindi[\s-]*(?:language|dubbed|film|movie|series)|bollywood)\b/i.test(txt);
+  }
   function scoreAndFilter(items, parsed, correctedQuery = null, personModeHint = false) {
-    const qMain = parsed.baseTitle, nq = normStr(qMain), nCorr = correctedQuery ? normStr(correctedQuery) : null;
+    const qMain = parsed.baseTitle, nq = normStr(qMain), rawCorr = correctedQuery ? normStr(correctedQuery) : null;
+    const useCorr = Boolean(rawCorr && rawCorr !== nq && nq.length >= 3 && (bestPhoneticSimilarity(nq, rawCorr) >= 0.48 || tokenMatchScore(nq, rawCorr) >= 0.56));
+    const nCorr = useCorr ? rawCorr : null;
+    const qChars = new Set(nq.replace(/\s+/g, "").split(""));
+    const sharesAnyCharWithQ = (txt) => {
+      if (!qChars.size) return false;
+      const clean = normStr(txt).replace(/\s+/g, "");
+      for (let i = 0; i < clean.length; i++) if (qChars.has(clean[i])) return true;
+      return false;
+    };
     const anyCredit = personModeHint || items.some(x => x._creditMatch);
     const scored = [];
     for (const item of items) {
-      if (parsed.imdbId && item.imdbId === parsed.imdbId) { scored.push({ ...item, _score: 5000, _exact: true }); continue; }
-      if (item.isExactEpisodeHit) { scored.push({ ...item, _score: 4200, _exact: true }); continue; }
-      const titles = [item.title]; if (item.altTitle) titles.push(item.altTitle); if (item.parentShow) titles.push(`${item.parentShow} ${item.title}`);
-      let bestSim = 0, bestTok = 0, exactMatch = false, startsMatch = false, containsMatch = false;
-      for (const qTest of (nCorr && nCorr !== nq ? [qMain, correctedQuery] : [qMain])) {
+      if (parsed.imdbId && item.imdbId === parsed.imdbId) {
+        scored.push({ ...item, _score: 60000, _rel: 6000, _relTier: 6, _relBand: 240, _pop: computePopularityScore(item), _exact: true });
+        continue;
+      }
+      if (item.isExactEpisodeHit) {
+        scored.push({ ...item, _score: 52000, _rel: 5200, _relTier: 5, _relBand: 208, _pop: computePopularityScore(item), _exact: true });
+        continue;
+      }
+      const titles = [item.title];
+      if (item.altTitle) titles.push(item.altTitle);
+      if (item.parentShow) titles.push(`${item.parentShow} ${item.title}`);
+      let bestSim = 0, bestTok = 0, exactMain = false, exactCorr = false, startsMain = false, startsAny = false, containsMain = false, containsAny = false, bestMatchedTitle = item.title || "";
+      const qTests = nCorr ? [qMain, correctedQuery] : [qMain];
+      for (const qTest of qTests) {
+        const isCorr = qTest === correctedQuery;
         const nqt = normStr(qTest); if (!nqt) continue;
+        const pen = isCorr ? 0.94 : 1;
         for (const t of titles) {
           const nt = normStr(t); if (!nt) continue;
-          if (nt === nqt) exactMatch = true;
-          if (nt.startsWith(nqt + " ") || nt.startsWith(nqt)) startsMatch = true;
-          if (nqt.length >= 3 && nt.includes(nqt)) containsMatch = true;
-          const pen = qTest === correctedQuery ? 0.94 : 1;
-          bestSim = Math.max(bestSim, stringSimilarity(nqt, nt) * pen);
-          bestTok = Math.max(bestTok, tokenMatchScore(nqt, nt) * pen);
+          if (nt === nqt) { if (!isCorr) exactMain = true; else exactCorr = true; }
+          if (nt.startsWith(nqt + " ") || (nqt.length >= 2 && nt.startsWith(nqt))) { if (!isCorr) startsMain = true; startsAny = true; }
+          if (nqt.length >= 2 && nt.includes(nqt)) { if (!isCorr) containsMain = true; containsAny = true; }
+          const s = bestPhoneticSimilarity(nqt, nt) * pen;
+          const tk = tokenMatchScore(nqt, nt) * pen;
+          if (s > bestSim) { bestSim = s; bestMatchedTitle = t; }
+          if (tk > bestTok) bestTok = tk;
         }
       }
+      const titleBlob = titles.join(" ");
       const creditList = [...(item.cast || []), ...(item.directors || []), ...(item.writers || [])];
       const matchesCreditField = nq.length >= 3 && creditList.some(c => {
         const nc = normStr(c);
-        return nc === nq || (nq.split(" ").length >= 2 && (nc.includes(nq) || tokenMatchScore(nq, nc) >= 0.88));
+        return nc === nq || nc.startsWith(nq + " ") || nc.includes(" " + nq) || (nq.split(" ").length >= 2 && (nc.includes(nq) || tokenMatchScore(nq, nc) >= 0.85));
       });
-      const isCreditMatch = Boolean(item._creditMatch || matchesCreditField);
-      if (anyCredit && item.isWikiFallback && !item._creditMatch && normStr(item.title) === nq) continue;
+      const mcp = normStr(item.matchedCreditPerson || "");
+      const creditPersonOk = Boolean(item._creditMatch && (!mcp || mcp === nq || mcp.startsWith(nq + " ") || (nq.length >= 3 && (mcp.includes(nq) || bestPhoneticSimilarity(nq, mcp) >= 0.72 || tokenMatchScore(nq, mcp) >= 0.78))));
+      const isCreditMatch = Boolean(creditPersonOk || matchesCreditField);
+      if (anyCredit && item.isWikiFallback && !isCreditMatch && normStr(item.title) === nq) continue;
 
-      const trusted = (item.sources || []).length >= 2 || (Boolean(item.imdbId) && !anyCredit && (bestSim >= 0.28 || bestTok >= 0.25 || Boolean(item.cinemetaPos) || Boolean(item.imdbRank)));
-      if (!exactMatch && !item.isSeasonEpHit && !containsMatch && !isCreditMatch) {
-        if (anyCredit) continue;
-        if (bestTok < 0.36 && bestSim < 0.40 && !trusted) continue;
-        if (nq.length <= 3 && !startsMatch && bestSim < 0.50 && !trusted) continue;
+      const hasOverlap = sharesAnyCharWithQ(titleBlob) || (isCreditMatch && sharesAnyCharWithQ(creditList.join(" ") + " " + mcp));
+      if (!hasOverlap && !nCorr) continue;
+
+      if (!exactMain && !exactCorr && !item.isSeasonEpHit && !isCreditMatch) {
+        if (anyCredit && !startsMain && bestTok < 0.72) continue;
+        if (nq.length === 1) {
+          const hit1 = titles.some(t => tokenize(t).some(w => w.startsWith(nq)));
+          if (!hit1) continue;
+        } else if (nq.length === 2) {
+          const hit2 = startsMain || titles.some(t => tokenize(t).some(w => w.startsWith(nq))) || (containsMain && normStr(bestMatchedTitle).length <= 16) || bestSim >= 0.66;
+          if (!hit2) continue;
+        } else {
+          const lenOkContains = containsAny && (nCorr || nq.length >= 3);
+          const strongFuzzy = bestTok >= 0.56 || bestSim >= 0.55;
+          if (!startsAny && !lenOkContains && !strongFuzzy) continue;
+        }
       }
+
+      let relTier = 0;
+      if (exactMain) relTier = 5;
+      else if (exactCorr || (startsMain && bestTok >= 0.90)) relTier = 4;
+      else if (startsAny || (containsMain && bestTok >= 0.78) || bestTok >= 0.88) relTier = 3;
+      else if (containsAny || bestTok >= 0.66 || bestSim >= 0.68) relTier = 2;
+      else if (isCreditMatch) relTier = 1;
+      if (parsed.year && item.year === parsed.year && relTier >= 2) relTier = Math.min(5, relTier + 1);
+
+      const lenDiffPen = Math.min(45, Math.abs(normStr(bestMatchedTitle).length - nq.length));
+      let rel = relTier * 200 + bestTok * 240 + bestSim * 210 - lenDiffPen;
+      if (exactMain) rel += 260;
+      else if (exactCorr) rel += 160;
+      else if (startsMain) rel += 140;
+      else if (containsMain) rel += 70;
+      if (isCreditMatch && relTier === 1) rel += 90;
+      if (parsed.year) { if (item.year === parsed.year) rel += 120; else if (item.year && Math.abs(item.year - parsed.year) === 1) rel += 30; else if (item.year) rel -= 80; }
+      if (parsed.wantsEpisode && item.type === "episode") rel += 90;
+      if (parsed.wantsSeries && (item.type === "series" || item.type === "anime")) rel += 60;
+      if (item.matchedSeasonInfo) rel += 75;
+      if (item.isWikiFallback && (item.sources || []).length === 1 && !isCreditMatch) rel -= 90;
+      if (!item.poster && !item.imdbId) rel -= 45;
+
       const pop = computePopularityScore(item);
-      let rel = 0;
-      if (exactMatch) rel += 420; else if (startsMatch) rel += 310; else if (containsMatch) rel += 190;
-      else if (isCreditMatch) rel += 270;
-      rel += bestTok * 160 + bestSim * 120;
-      let score = pop + rel;
-      if (parsed.year) { if (item.year === parsed.year) score += 360; else if (item.year && Math.abs(item.year - parsed.year) === 1) score += 60; else if (item.year) score -= 180; }
-      if (parsed.wantsEpisode && item.type === "episode") score += 260;
-      if (parsed.wantsSeries && (item.type === "series" || item.type === "anime")) score += 160;
-      if (item.matchedSeasonInfo) score += 180;
-      if (item.isWikiFallback && (item.sources || []).length === 1 && !item._creditMatch) score -= 180;
-      if (!item.poster && !item.imdbId) score -= 120;
+      const relBand = Math.round(rel / 35);
+      const rateVal = Number(item.rating || 0);
+      const score = relTier * 10000 + relBand * 250 + rateVal * 22 + Math.max(0, rel) * 0.1;
       scored.push({
-        ...item, _creditMatch: isCreditMatch, _score: score, _pop: pop, _exact: exactMatch,
+        ...item, _creditMatch: isCreditMatch, _score: score, _rel: rel, _relTier: relTier, _relBand: relBand, _pop: pop, _exact: exactMain,
         _isTrending: Boolean((item.trendingRank && item.trendingRank <= 60) || (item.imdbRank && item.imdbRank <= 300) || (item.ratingVotes && item.ratingVotes >= 80000))
       });
     }
-    scored.sort((a, b) => b._score - a._score);
+    scored.sort((a, b) =>
+      (b._relTier - a._relTier)
+      || (b._relBand - a._relBand)
+      || ((Number(b.rating) || 0) - (Number(a.rating) || 0))
+      || (b._rel - a._rel)
+      || ((Number(b.ratingVotes) || 0) - (Number(a.ratingVotes) || 0))
+      || ((a.poster ? 0 : 1) - (b.poster ? 0 : 1))
+    );
     return scored;
   }
   function buildSpellingSuggestions(parsed, rankedItems, wikiSuggestion) {
     if (parsed.imdbId || rankedItems.some(x => x._creditMatch)) return [];
     const nq = normStr(parsed.baseTitle);
     if (nq.length < 3 || rankedItems.some(x => normStr(x.title) === nq && !x.isWikiFallback)) return [];
+    const pool = [...rankedItems.slice(0, 20), ...(trendingFeed.india || []), ...(trendingFeed.world || [])];
     const cands = [], seen = new Set();
-    for (const item of rankedItems.slice(0, 6)) {
-      if (item.type === "episode") continue;
-      const nt = normStr(item.title); if (nt === nq) continue;
-      if (stringSimilarity(nq, nt) >= 0.54 || tokenMatchScore(nq, nt) >= 0.65) {
+    for (const item of pool) {
+      if (!item?.title || item.type === "episode") continue;
+      const nt = normStr(item.title); if (!nt || nt === nq) continue;
+      const sim = bestPhoneticSimilarity(nq, nt);
+      const tok = tokenMatchScore(nq, nt);
+      const isWikiMatch = wikiSuggestion && normStr(wikiSuggestion.replace(/\s*\([^)]*\)\s*/g, "")) === nt;
+      if (sim >= 0.48 || tok >= 0.60 || isWikiMatch) {
         const k = `${nt}_${item.year || ""}`;
-        if (!seen.has(k)) { seen.add(k); cands.push({ title: item.title, year: item.year }); }
+        if (!seen.has(k)) {
+          seen.add(k);
+          const matchRank = Math.max(sim, tok * 0.95) + (isWikiMatch ? 0.15 : 0) + (item.imdbId ? 0.06 : 0) + (Number(item.rating || 0) * 0.008);
+          cands.push({ title: item.title, year: item.year, languages: item.languages || [], countries: item.countries || [], itemRef: item, _s: matchRank });
+        }
       }
-      if (cands.length >= 3) break;
     }
     if (wikiSuggestion) {
       const clean = wikiSuggestion.replace(/\s*\([^)]*\)\s*/g, "").trim(), ns = normStr(clean);
-      if (ns && ns !== nq && !cands.some(c => normStr(c.title) === ns)) cands.unshift({ title: clean, year: rankedItems.find(r => normStr(r.title) === ns)?.year || null });
+      const wikiClose = ns && ns !== nq && (bestPhoneticSimilarity(nq, ns) >= 0.44 || tokenMatchScore(nq, ns) >= 0.55);
+      const coveredByCand = cands.some(c => {
+        const cn = normStr(c.title);
+        return cn === ns || cn.startsWith(`${ns} `) || (c.languages?.length && cn.includes(ns));
+      });
+      if (wikiClose && !coveredByCand) {
+        const matchObj = pool.find(r => normStr(r.title) === ns) || pool.find(r => normStr(r.title).startsWith(`${ns} `)) || null;
+        cands.push({
+          title: matchObj?.title || clean,
+          year: matchObj?.year || null,
+          languages: matchObj?.languages || [],
+          countries: matchObj?.countries || [],
+          itemRef: matchObj,
+          _s: Math.max(bestPhoneticSimilarity(nq, ns), tokenMatchScore(nq, ns) * 0.95) + 0.22 + (matchObj?.imdbId ? 0.06 : 0)
+        });
+      }
     }
+    cands.sort((a, b) => b._s - a._s);
     return cands.slice(0, 3);
   }
 
@@ -3468,8 +3649,10 @@
   }
 
   // ---------- Portal State ----------
+  let searchReturnContext = null; // null | { type: "requests" } | { type: "detail", detailOpenedFromRequests: boolean }
+  let detailOpenedFromRequests = false;
   const state = {
-    mode: null, // 'subject-search' | 'home-search' | 'requests'
+    mode: null, // 'home-search' | 'requests'
     searchMount: null,
     activeInput: null,
     activeClearBtn: null,
@@ -3484,6 +3667,8 @@
     resultsLimit: 25,
     activeSort: "best",
     activeFilter: "all",
+    filterIndia: false,
+    filterHindi: false,
     activeReqFilter: "all",
     adminNameFilter: "",
     reqLoading: false,
@@ -3604,10 +3789,29 @@
     return { cls: "primary", text: "+ Request Now", reqState: st, gate, quota: null };
   }
   function getVisibleResults(items) {
-    const list = items.filter(it => matchesTypeFilter(it, state.activeFilter));
-    if (state.activeSort === "rating") list.sort((a, b) => (b.rating || 0) - (a.rating || 0) || (b._score || 0) - (a._score || 0));
-    else if (state.activeSort === "newest") list.sort((a, b) => (b.year || 0) - (a.year || 0) || (b._score || 0) - (a._score || 0));
-    else if (state.activeSort === "series") list.sort((a, b) => (((b.type === "series" || b.type === "episode" || b.type === "anime") ? 1 : 0) - ((a.type === "series" || a.type === "episode" || a.type === "anime") ? 1 : 0)) || (b._score || 0) - (a._score || 0));
+    const list = items.filter(it =>
+      matchesTypeFilter(it, state.activeFilter)
+      && (!state.filterIndia || matchesIndiaFilter(it))
+      && (!state.filterHindi || matchesHindiFilter(it))
+    );
+    if (state.activeSort === "trending") {
+      list.sort((a, b) => (b._pop || 0) - (a._pop || 0) || (b._score || 0) - (a._score || 0));
+    } else if (state.activeSort === "rating") {
+      list.sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0) || (b._relTier || 0) - (a._relTier || 0) || (b._score || 0) - (a._score || 0));
+    } else if (state.activeSort === "newest") {
+      list.sort((a, b) => (b.year || 0) - (a.year || 0) || (b._score || 0) - (a._score || 0));
+    } else if (state.activeSort === "series") {
+      list.sort((a, b) => (((b.type === "series" || b.type === "episode" || b.type === "anime") ? 1 : 0) - ((a.type === "series" || a.type === "episode" || a.type === "anime") ? 1 : 0)) || (b._score || 0) - (a._score || 0));
+    } else {
+      // Default ("best"): closest match to typed query first, then Rating highest
+      list.sort((a, b) =>
+        ((b._relTier || 0) - (a._relTier || 0))
+        || ((b._relBand || 0) - (a._relBand || 0))
+        || ((Number(b.rating) || 0) - (Number(a.rating) || 0))
+        || ((b._rel || 0) - (a._rel || 0))
+        || ((b._score || 0) - (a._score || 0))
+      );
+    }
     return list;
   }
 
@@ -3656,7 +3860,14 @@
     </article>`;
   }
 
-  // ---------- Search Panel Rendering ----------
+  // ---------- Unified Top Search Pill & Search Panel Rendering ----------
+  function buildSearchPillMarkup(opts = {}) {
+    const inpAttr = opts.inputAttr ? ` ${opts.inputAttr}` : " data-mr-search";
+    const clrAttr = opts.clearAttr ? ` ${opts.clearAttr}` : " data-mr-search-clear";
+    const goAttr = opts.goAttr ? ` ${opts.goAttr}` : " data-mr-search-go";
+    const ph = opts.placeholder || "Search movie, series, anime...";
+    return `<div class="mr-pill-search-wrap">${ICON_SEARCH}<input type="search" class="mr-pill-input"${inpAttr} placeholder="${esc(ph)}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" /><button type="button" class="mr-pill-clear"${clrAttr} aria-label="Clear">×</button><button type="button" class="mr-pill-go"${goAttr}>Go</button></div>`;
+  }
   function buildSearchPanelMarkup(includeQuota = false) {
     const qHtml = (includeQuota && !isAdminNow()) ? buildQuotaSummaryHTML(getClientQuotaSnapshot(), true) : "";
     return `
@@ -3668,8 +3879,10 @@
           <div class="mr-spell-box" data-mr-spell><span>Did you mean:</span><div class="mr-chip-wrap" data-mr-spell-pills></div></div>
           <div class="mr-controls-row hidden" data-mr-controls>
             <div class="mr-chip-strip" data-mr-sortbar>
-              <button type="button" class="mr-pill-btn ${state.activeSort === "best" ? "active" : ""}" data-mr-sort="best">🔥 Trending</button>
+              <button type="button" class="mr-pill-btn ${state.activeSort === "trending" ? "active" : ""}" data-mr-sort="trending">🔥 Trending</button>
               <button type="button" class="mr-pill-btn ${state.activeSort === "rating" ? "active" : ""}" data-mr-sort="rating">★ Rating</button>
+              <button type="button" class="mr-pill-btn ${state.filterIndia ? "active" : ""}" data-mr-toggle-attr="india">🇮🇳 India</button>
+              <button type="button" class="mr-pill-btn ${state.filterHindi ? "active" : ""}" data-mr-toggle-attr="hindi">Hindi</button>
               <button type="button" class="mr-pill-btn ${state.activeSort === "newest" ? "active" : ""}" data-mr-sort="newest">Newest</button>
               <button type="button" class="mr-pill-btn ${state.activeSort === "series" ? "active" : ""}" data-mr-sort="series">Series</button>
               <button type="button" class="mr-pill-btn ${state.activeFilter === "all" ? "active" : ""}" data-mr-filter="all">All</button>
@@ -3679,7 +3892,7 @@
             </div>
             <div class="mr-meta-bar"><span data-mr-count></span><span data-mr-latency></span></div>
           </div>
-          <div class="mr-center-box hidden" data-mr-init-load><span class="mr-spin lg"></span><div class="mr-center-title">Searching sources...</div><div class="mr-center-desc">Posters aur trending order load ho rahe hain</div></div>
+          <div class="mr-center-box hidden" data-mr-init-load><span class="mr-spin lg"></span><div class="mr-center-title">Searching sources...</div><div class="mr-center-desc">Best match aur rating order load ho rahe hain</div></div>
           <div data-mr-home></div>
           <div class="mr-results" data-mr-results></div>
         </div>
@@ -3913,7 +4126,11 @@
     const box = sEl("[data-mr-spell]"), pills = sEl("[data-mr-spell-pills]");
     if (!box || !pills) return;
     if (!suggestions.length) { box.classList.remove("visible"); pills.innerHTML = ""; return; }
-    pills.innerHTML = suggestions.map(s => `<button type="button" class="mr-spell-pill" data-mr-fill="${esc(s.year ? `${s.title} ${s.year}` : s.title)}">${esc(s.title)}${s.year ? ` (${s.year})` : ""}</button>`).join("");
+    pills.innerHTML = suggestions.map(s => {
+      const metaStr = formatLangCountryMeta(s);
+      const fillTxt = s.year ? `${s.title} ${s.year}` : s.title;
+      return `<button type="button" class="mr-spell-pill" data-mr-fill="${esc(fillTxt)}"><span>${esc(s.title)}</span>${metaStr ? `<span class="mr-spell-meta">(${esc(metaStr)})</span>` : ""}</button>`;
+    }).join("");
     box.classList.add("visible");
   }
   function reorderDOMCards(items) {
@@ -3966,10 +4183,16 @@
     if (!listEl) return;
     if (!items.length) {
       listEl.innerHTML = "";
-      if (state.currentResults.length && state.activeFilter !== "all" && home) {
+      const hasAttrFilter = Boolean(state.filterIndia || state.filterHindi || (state.activeFilter && state.activeFilter !== "all"));
+      if (state.currentResults.length && hasAttrFilter && home) {
         controls?.classList.remove("hidden");
-        if (cnt) cnt.textContent = `0 ${state.activeFilter} matches`;
-        home.innerHTML = `<div class="mr-center-box"><div class="mr-center-title">Is filter mein koi match nahi</div><div class="mr-center-desc">"All" tap karein sabhi results dekhne ke liye.</div></div>`;
+        const activeLabels = [
+          state.filterIndia ? "India" : "",
+          state.filterHindi ? "Hindi" : "",
+          state.activeFilter !== "all" ? state.activeFilter : ""
+        ].filter(Boolean).join(" · ");
+        if (cnt) cnt.textContent = `0 ${activeLabels} matches`;
+        home.innerHTML = `<div class="mr-center-box"><div class="mr-center-title">Is filter (${esc(activeLabels)}) mein koi match nahi</div><div class="mr-center-desc">Filter chips off karein ya "All" tap karein sabhi results dekhne ke liye.</div></div>`;
         home.classList.remove("hidden");
       }
       return;
@@ -4049,6 +4272,7 @@
 
     const startedEnrichUids = new Set();
     const enrichedByUid = new Map();
+    const inFlightEnrich = new Map();
     const hasBasicCardInfo = (it) => Boolean(it && (it.rating || sanitizeAgeDisplay(it.age) || (it.cast && it.cast.length) || (it.genres && it.genres.length) || it.seasonsCount || it.plot));
     let flushTimer = 0, tasksSettled = false;
 
@@ -4087,7 +4311,7 @@
       for (const item of ranked.slice(0, 8)) {
         if (startedEnrichUids.has(item.uid) || enrichSig.aborted) continue;
         startedEnrichUids.add(item.uid);
-        enrichCardFast(item, enrichSig).then(() => {
+        const pEnrich = enrichCardFast(item, enrichSig).then(() => {
           if (searchId !== state.searchId || enrichSig.aborted) return;
           item._infoReady = true;
           enrichedByUid.set(item.uid, item);
@@ -4098,6 +4322,7 @@
           }
           revealCardBodyInPlace(curMatch || item);
         }).catch(() => {});
+        inFlightEnrich.set(item.uid, pEnrich);
       }
       if (forceSync) {
         ranked.forEach(it => { if (!it._infoReady) { it._infoReady = true; revealCardBodyInPlace(it); } });
@@ -4154,15 +4379,29 @@
     clearTimeout(flushTimer); flushTimer = 0;
     if (searchId !== state.searchId) return;
 
-    let rankedNow = scoreAndFilter(mergeItems(collected), parsed, wikiSuggestion, personDetected);
-    if (!rankedNow.some(x => x._exact || x._creditMatch) && !parsed.imdbId && wikiSuggestion && normStr(wikiSuggestion) !== normStr(searchTerm)) {
-      await withCap(Promise.allSettled([
-        fetchCinemetaSearch(wikiSuggestion, "movie", signal).then(r => collected.push(...r)),
-        fetchCinemetaSearch(wikiSuggestion, "series", signal).then(r => collected.push(...r)),
-        fetchIMDb(wikiSuggestion, signal, true).then(r => collected.push(...r))
-      ]), 3000);
-      if (searchId !== state.searchId) return;
-      rankedNow = scoreAndFilter(mergeItems(collected), parsed, wikiSuggestion, personDetected);
+    let bestCorrQuery = wikiSuggestion;
+    let rankedNow = scoreAndFilter(mergeItems(collected), parsed, bestCorrQuery, personDetected);
+    if (!rankedNow.some(x => x._exact || x._creditMatch) && !parsed.imdbId) {
+      const nBase = normStr(parsed.baseTitle);
+      const wikiClose = wikiSuggestion && (bestPhoneticSimilarity(nBase, normStr(wikiSuggestion)) >= 0.46 || tokenMatchScore(nBase, normStr(wikiSuggestion)) >= 0.56);
+      if (!wikiClose) {
+        const preSpell = buildSpellingSuggestions(parsed, rankedNow, null);
+        if (preSpell[0]?.title && bestPhoneticSimilarity(nBase, normStr(preSpell[0].title)) >= 0.50) {
+          bestCorrQuery = preSpell[0].title;
+        } else {
+          bestCorrQuery = null;
+        }
+      }
+      if (bestCorrQuery && normStr(bestCorrQuery) !== normStr(searchTerm)) {
+        await withCap(Promise.allSettled([
+          fetchCinemetaSearch(bestCorrQuery, "movie", signal).then(r => collected.push(...r)),
+          fetchCinemetaSearch(bestCorrQuery, "series", signal).then(r => collected.push(...r)),
+          fetchIMDb(bestCorrQuery, signal, true).then(r => collected.push(...r)),
+          fetchOMDb(bestCorrQuery, parsed.year, signal).then(r => collected.push(...r))
+        ]), 2600);
+        if (searchId !== state.searchId) return;
+        rankedNow = scoreAndFilter(mergeItems(collected), parsed, bestCorrQuery, personDetected);
+      }
     }
 
     sEl("[data-mr-init-load]")?.classList.add("hidden");
@@ -4175,35 +4414,77 @@
       return;
     }
 
-    rankedNow.forEach(it => { it._infoReady = Boolean(it._infoReady || hasBasicCardInfo(it)); });
+    rankedNow.forEach(it => {
+      const prevEn = enrichedByUid.get(it.uid);
+      if (prevEn) applyEnrichmentToItem(it, prevEn);
+      it._infoReady = Boolean(it._infoReady || prevEn?._infoReady || hasBasicCardInfo(it));
+    });
     state.currentResults = rankedNow;
-    reorderDOMCards(getVisibleResults(rankedNow));
+    const visNow = getVisibleResults(rankedNow);
+    reorderDOMCards(visNow);
     sEl("[data-mr-controls]")?.classList.remove("hidden");
     const cnt = sEl("[data-mr-count]");
-    if (cnt) cnt.textContent = `${getVisibleResults(rankedNow).length} results`;
-    const spellSuggestions = buildSpellingSuggestions(parsed, rankedNow, wikiSuggestion);
+    if (cnt) cnt.textContent = `${visNow.length} result${visNow.length === 1 ? "" : "s"}`;
+    let spellSuggestions = buildSpellingSuggestions(parsed, rankedNow, bestCorrQuery);
     renderSpellBox(spellSuggestions);
 
-    const remainingTop = rankedNow.slice(0, 8).filter(it => !startedEnrichUids.has(it.uid));
-    rankedNow.slice(8).forEach(it => { it._infoReady = true; revealCardBodyInPlace(it); });
-    if (remainingTop.length) {
-      await withCap(Promise.allSettled(remainingTop.map(async item => {
+    const enrichCap = (state.filterIndia || state.filterHindi) ? 14 : 8;
+    const remainingTop = rankedNow.slice(0, enrichCap).filter(it => !startedEnrichUids.has(it.uid));
+    let extraSpellEnrich = 0;
+    for (const sp of spellSuggestions) {
+      const ref = sp?.itemRef;
+      if (!ref || !ref.uid || startedEnrichUids.has(ref.uid) || remainingTop.some(x => x.uid === ref.uid)) continue;
+      if ((!ref.languages?.length || !ref.countries?.length) && extraSpellEnrich < 2) {
+        remainingTop.push(ref);
+        extraSpellEnrich++;
+      }
+    }
+    const enrichUids = new Set(remainingTop.map(x => x.uid));
+    const pendingInFlight = [];
+    for (const it of rankedNow.slice(0, enrichCap)) {
+      if (inFlightEnrich.has(it.uid)) pendingInFlight.push(inFlightEnrich.get(it.uid));
+    }
+    for (const sp of spellSuggestions) {
+      const u = sp?.itemRef?.uid;
+      if (u && inFlightEnrich.has(u)) pendingInFlight.push(inFlightEnrich.get(u));
+    }
+    rankedNow.forEach(it => { if (!enrichUids.has(it.uid) && !inFlightEnrich.has(it.uid)) { it._infoReady = true; revealCardBodyInPlace(it); } });
+    if (remainingTop.length || pendingInFlight.length) {
+      const newJobs = remainingTop.map(async item => {
         startedEnrichUids.add(item.uid);
         await enrichCardFast(item, enrichSig);
         if (searchId !== state.searchId) return;
         item._infoReady = true;
-        revealCardBodyInPlace(item);
-      })), 2600);
+        enrichedByUid.set(item.uid, item);
+        const matchRanked = rankedNow.find(x => x.uid === item.uid);
+        if (matchRanked && matchRanked !== item) {
+          applyEnrichmentToItem(matchRanked, item);
+          matchRanked._infoReady = true;
+        }
+        revealCardBodyInPlace(matchRanked || item);
+      });
+      await withCap(Promise.allSettled([...newJobs, ...pendingInFlight]), 2600);
     }
     if (searchId !== state.searchId) return;
 
     tasksSettled = true;
-    const finalRanked = scoreAndFilter(mergeItems(rankedNow), parsed, wikiSuggestion, personDetected);
-    finalRanked.forEach(it => { it._infoReady = true; });
+    rankedNow.forEach(it => {
+      const prevEn = enrichedByUid.get(it.uid);
+      if (prevEn) applyEnrichmentToItem(it, prevEn);
+    });
+    const finalRanked = scoreAndFilter(mergeItems(rankedNow), parsed, bestCorrQuery, personDetected);
+    finalRanked.forEach(it => {
+      const prevEn = enrichedByUid.get(it.uid);
+      if (prevEn) applyEnrichmentToItem(it, prevEn);
+      it._infoReady = true;
+    });
     state.currentResults = finalRanked;
-    reorderDOMCards(getVisibleResults(finalRanked));
+    const visFinal = getVisibleResults(finalRanked);
+    reorderDOMCards(visFinal);
+    spellSuggestions = buildSpellingSuggestions(parsed, finalRanked, bestCorrQuery);
+    renderSpellBox(spellSuggestions);
     sEl("[data-mr-progress]")?.classList.remove("active");
-    if (cnt) cnt.textContent = `${getVisibleResults(finalRanked).length} result${getVisibleResults(finalRanked).length > 1 ? "s" : ""}`;
+    if (cnt) cnt.textContent = `${visFinal.length} result${visFinal.length === 1 ? "" : "s"}`;
     const lat = sEl("[data-mr-latency]"); if (lat) lat.textContent = `${((performance.now() - t0) / 1000).toFixed(1)}s`;
     searchCache.set(cacheKey, { ranked: finalRanked, spellSuggestions });
     if (searchCache.size > 30) searchCache.delete(searchCache.keys().next().value);
@@ -4880,10 +5161,42 @@
       if (sp) { inputEl.value = sp.dataset.mrFill; clearBtnEl?.classList.add("visible"); sEl("[data-mr-spell]")?.classList.remove("visible"); runSearch(sp.dataset.mrFill, true); return; }
       const sb = e.target.closest("[data-mr-sort]");
       if (sb) {
-        state.activeSort = sb.dataset.mrSort;
+        const nextSort = sb.dataset.mrSort;
+        state.activeSort = (state.activeSort === nextSort) ? "best" : nextSort;
         state.resultsLimit = 25;
-        panelEl.querySelectorAll("[data-mr-sort]").forEach(p => p.classList.toggle("active", p === sb));
+        panelEl.querySelectorAll("[data-mr-sort]").forEach(p => p.classList.toggle("active", p.dataset.mrSort === state.activeSort));
         if (state.currentResults.length) renderResultsList(getVisibleResults(state.currentResults), 0, false);
+        return;
+      }
+      const ab = e.target.closest("[data-mr-toggle-attr]");
+      if (ab) {
+        const attr = ab.dataset.mrToggleAttr;
+        if (attr === "india") state.filterIndia = !state.filterIndia;
+        else if (attr === "hindi") state.filterHindi = !state.filterHindi;
+        state.resultsLimit = 25;
+        panelEl.querySelectorAll("[data-mr-toggle-attr]").forEach(p => {
+          const a = p.dataset.mrToggleAttr;
+          p.classList.toggle("active", (a === "india" && state.filterIndia) || (a === "hindi" && state.filterHindi));
+        });
+        if (state.currentResults.length) {
+          renderResultsList(getVisibleResults(state.currentResults), 0, false);
+          if ((state.filterIndia || state.filterHindi) && state.searchMount) {
+            const needEnrich = state.currentResults.slice(0, 18).filter(it => !it._attrHydrated && (!it.countries?.length || !it.languages?.length)).slice(0, 8);
+            if (needEnrich.length) {
+              const sid = state.searchId;
+              const ctrl = state.enrichController || new AbortController();
+              if (!state.enrichController) state.enrichController = ctrl;
+              withCap(Promise.allSettled(needEnrich.map(it => {
+                it._attrHydrated = true;
+                return enrichCardFast(it, ctrl.signal);
+              })), 2400).then(() => {
+                if (sid === state.searchId && state.searchMount) {
+                  renderResultsList(getVisibleResults(state.currentResults), 0, false);
+                }
+              }).catch(() => {});
+            }
+          }
+        }
         return;
       }
       const fb = e.target.closest("[data-mr-filter]");
@@ -5011,6 +5324,10 @@
   }
 
   // ---------- Portal Overlay (Home Search & Request List) ----------
+  function handlePortalOverlayDismiss() {
+    if (searchReturnContext) returnFromSearchOverlay();
+    else closePortalOverlay();
+  }
   function ensurePortalOverlay() {
     let ov = document.getElementById("movie-portal-overlay");
     if (ov) return ov;
@@ -5021,9 +5338,9 @@
     ov.setAttribute("aria-modal", "true");
     ov.setAttribute("data-ui-overlay", "true");
     ov.innerHTML = `<div class="mr-ambient-glow" aria-hidden="true"></div><div class="mr-overlay-head" data-mr-ov-head></div><div class="mr-inline-mount" data-mr-ov-body></div><div class="mr-portal-foot" data-mr-portal-foot="ov"></div>`;
-    ov.addEventListener("click", (e) => { if (e.target === ov) closePortalOverlay(); });
+    ov.addEventListener("click", (e) => { if (e.target === ov) handlePortalOverlayDismiss(); });
     document.body.appendChild(ov);
-    ov._syncDock = mountPortalFooterDock(ov.querySelector("[data-mr-portal-foot='ov']"), () => (ov._isReqSearching?.() ? ov.querySelector("[data-mr-req-search-mount] .mr-scroll") : ov.querySelector("[data-mr-req-panel] .mr-scroll")) || ov.querySelector(".mr-scroll"), "overlay");
+    ov._syncDock = mountPortalFooterDock(ov.querySelector("[data-mr-portal-foot='ov']"), () => (ov.querySelector("[data-mr-req-panel] .mr-scroll")) || ov.querySelector(".mr-scroll"), "overlay");
     return ov;
   }
   function clearSearchState(clearDom = false) {
@@ -5032,14 +5349,54 @@
     state.resultsLimit = 25;
     state.activeSort = "best";
     state.activeFilter = "all";
-    detailReturnSnapshot = null;
+    state.filterIndia = false;
+    state.filterHindi = false;
     if (clearDom) {
       if (state.activeInput) state.activeInput.value = "";
       state.activeClearBtn?.classList.remove("visible");
       if (state.searchMount) resetSearchUI();
     }
   }
+  function returnFromSearchOverlay() {
+    const ctx = searchReturnContext;
+    searchReturnContext = null;
+    if (!ctx) { closePortalOverlay(); return false; }
+    clearBannerQuotaTimer();
+    if (state.activeController) state.activeController.abort();
+    if (state.enrichController) state.enrichController.abort();
+    clearTimeout(state.debounceTimer);
+    clearSearchState(true);
+    const ov = document.getElementById("movie-portal-overlay");
+    if (ctx.type === "requests") {
+      openRequestsView({ skipPush: true });
+      return true;
+    }
+    if (ctx.type === "detail") {
+      const sh = document.getElementById("movie-detail-sheet");
+      if (ctx.detailOpenedFromRequests) {
+        openRequestsView({ skipPush: true, backgroundPaused: true });
+      } else if (ov) {
+        ov.classList.add("hidden");
+        state.mode = null;
+        state.searchMount = null;
+        state.activeInput = null;
+        state.activeClearBtn = null;
+      }
+      if (sh && state.activeDetailItem) {
+        sh.classList.remove("hidden");
+        detailOpenedFromRequests = Boolean(ctx.detailOpenedFromRequests);
+        refreshVisibleQuotaUI();
+        sh._syncDock?.();
+      }
+      window.SceneActivity?.refresh?.();
+      window.SharedJumpTop?.schedule?.();
+      return true;
+    }
+    closePortalOverlay();
+    return true;
+  }
   function closePortalOverlay() {
+    searchReturnContext = null;
     closeDetailSheet();
     clearBannerQuotaTimer();
     const ov = document.getElementById("movie-portal-overlay");
@@ -5049,11 +5406,8 @@
     clearTimeout(state.debounceTimer);
     clearSearchState(true);
     ov.classList.add("hidden");
-    ov._hideReqSearch?.(false);
-    ov._isReqSearching = null;
-    ov._hideReqSearch = null;
-    ov._openReqSearch = null;
-    if (state.mode === "home-search" || state.mode === "requests" || state.mode === "requests-search") {
+    ov.classList.remove("is-bg-paused");
+    if (state.mode === "home-search" || state.mode === "requests") {
       state.mode = null;
       state.searchMount = null;
       state.activeInput = null;
@@ -5063,106 +5417,60 @@
     window.SharedJumpTop?.schedule?.();
   }
 
-  function isSubjectPopupActive() {
-    const popup = document.getElementById("subject-overview-popup");
-    return Boolean(popup && popup.style.pointerEvents !== "none" && popup.classList.contains("opacity-100"));
-  }
-
-  // ---------- Subject Inline Search Mode ----------
-  function openSubjectSearch() {
-    const popup = document.getElementById("subject-overview-popup");
-    const pill = popup?.querySelector(".subject-popup-pill");
-    if (!popup || !pill || !isSubjectPopupActive()) { openHomeSearch(); return; }
-    closePortalOverlay();
-    clearSearchState(false);
-
-    popup.classList.add("is-movie-search-open");
-    pill.classList.add("is-movie-search-open");
-
-    let wrap = pill.querySelector(".mr-pill-search-wrap");
-    if (!wrap) {
-      wrap = document.createElement("div");
-      wrap.className = "mr-pill-search-wrap";
-      wrap.innerHTML = `${ICON_SEARCH}<input type="search" class="mr-pill-input" placeholder="Search movie, series, anime..." autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" /><button type="button" class="mr-pill-clear" aria-label="Clear">×</button><button type="button" class="mr-pill-go">Go</button>`;
-      const actionsBox = pill.querySelector(":scope > div:last-child") || pill.lastElementChild;
-      pill.insertBefore(wrap, actionsBox);
-    }
-
-    let subjQuotaBar = pill?.parentElement?.querySelector("[data-mr-quota-search]");
-    if (!subjQuotaBar && pill?.parentElement) {
-      subjQuotaBar = document.createElement("div");
-      subjQuotaBar.className = "mr-det-quota-bar is-subj hidden";
-      subjQuotaBar.setAttribute("data-mr-quota-search", "");
-      pill.parentElement.appendChild(subjQuotaBar);
-    }
-
-    let mount = popup.querySelector("#movie-inline-panel");
-    if (!mount) {
-      mount = document.createElement("div");
-      mount.id = "movie-inline-panel";
-      mount.className = "mr-inline-mount";
-      popup.appendChild(mount);
-    }
-    mount.classList.remove("hidden");
-    mount.innerHTML = `${buildSearchPanelMarkup(false)}<div class="mr-portal-foot is-inline" data-mr-portal-foot="subj"></div>`;
-    mountPortalFooterDock(mount.querySelector("[data-mr-portal-foot='subj']"), () => mount.querySelector(".mr-scroll"), "subject");
-    state.mode = "subject-search";
-
-    const inp = wrap.querySelector(".mr-pill-input");
-    const clr = wrap.querySelector(".mr-pill-clear");
-    const go = wrap.querySelector(".mr-pill-go");
-    if (inp) inp.value = "";
-    clr?.classList.remove("visible");
-    attachSearchEvents(mount, inp, clr, go);
-    refreshVisibleQuotaUI();
-    pushPortalHistory("movie-search-subject");
-    syncBannerQuotaTimer();
-    ensureQuotaSynced();
-    window.SceneActivity?.refresh?.();
-    window.SharedJumpTop?.schedule?.();
-    setTimeout(() => inp?.focus(), 60);
-  }
-
   function closeSubjectSearch() {
     const popup = document.getElementById("subject-overview-popup");
     if (!popup) return false;
     const pill = popup.querySelector(".subject-popup-pill");
     const wasOpen = popup.classList.contains("is-movie-search-open") || pill?.classList.contains("is-movie-search-open");
     if (!wasOpen) return false;
-    closeDetailSheet();
-    clearBannerQuotaTimer();
-    if (state.activeController) state.activeController.abort();
-    if (state.enrichController) state.enrichController.abort();
-    clearTimeout(state.debounceTimer);
-    clearSearchState(true);
     popup.classList.remove("is-movie-search-open", "has-credits");
     pill?.classList.remove("is-movie-search-open");
     pill?.querySelector(".mr-pill-search-wrap")?.remove();
     pill?.parentElement?.querySelector("[data-mr-quota-search]")?.remove();
     const mp = popup.querySelector("#movie-inline-panel");
     if (mp) { mp.classList.add("hidden"); mp.innerHTML = ""; }
-    if (state.mode === "subject-search") { state.mode = null; state.searchMount = null; state.activeInput = null; state.activeClearBtn = null; }
-    window.SceneActivity?.refresh?.();
-    window.SharedJumpTop?.schedule?.();
     return true;
   }
+  function openSubjectSearch(opts = {}) {
+    openHomeSearch(opts);
+  }
 
-  // ---------- Home Search Overlay ----------
-  function openHomeSearch() {
+  // ---------- Unified Trending Search Overlay (Single Search Bar Everywhere) ----------
+  function openHomeSearch(opts = {}) {
+    const optObj = (opts && typeof opts === "object") ? opts : {};
+    const prefill = String(optObj.prefill || "").trim();
+    const returnTo = optObj.returnTo || (state.mode === "requests" ? "requests" : null);
+    if (returnTo === "detail") {
+      const sh = document.getElementById("movie-detail-sheet");
+      sh?.classList.add("hidden");
+      searchReturnContext = { type: "detail", detailOpenedFromRequests };
+    } else if (returnTo === "requests") {
+      searchReturnContext = { type: "requests" };
+    } else {
+      searchReturnContext = null;
+    }
+    closeSubjectSearch();
     const ov = ensurePortalOverlay();
+    ov.classList.remove("is-bg-paused");
     const head = ov.querySelector("[data-mr-ov-head]");
     const body = ov.querySelector("[data-mr-ov-body]");
     clearSearchState(false);
-    head.innerHTML = `<div class="mr-search-credit-shell"><div class="mr-overlay-pill is-movie-search-open"><div class="mr-pill-search-wrap">${ICON_SEARCH}<input type="search" class="mr-pill-input" placeholder="Search movie, series, anime..." autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" /><button type="button" class="mr-pill-clear" aria-label="Clear">×</button><button type="button" class="mr-pill-go">Go</button></div><button type="button" class="mr-circle-btn is-close" data-mr-close-ov aria-label="Close search">×</button></div><div class="mr-det-quota-bar hidden" data-mr-quota-search></div></div>`;
+    const closeLabel = searchReturnContext?.type === "detail"
+      ? "Back to show"
+      : (searchReturnContext?.type === "requests" ? "Back to requests" : "Close search");
+    head.innerHTML = `<div class="mr-search-credit-shell"><div class="mr-overlay-pill is-movie-search-open">${buildSearchPillMarkup()}<button type="button" class="mr-circle-btn is-close" data-mr-close-ov aria-label="${closeLabel}" title="${closeLabel}">×</button></div><div class="mr-det-quota-bar hidden" data-mr-quota-search></div></div>`;
     body.innerHTML = buildSearchPanelMarkup(false);
     ov.classList.remove("hidden");
     state.mode = "home-search";
-    head.querySelector("[data-mr-close-ov]").onclick = closePortalOverlay;
+    head.querySelector("[data-mr-close-ov]").onclick = handlePortalOverlayDismiss;
     const inp = head.querySelector(".mr-pill-input");
     const clr = head.querySelector(".mr-pill-clear");
-    if (inp) inp.value = "";
-    clr?.classList.remove("visible");
+    if (inp) inp.value = prefill;
+    clr?.classList.toggle("visible", Boolean(prefill));
     attachSearchEvents(body, inp, clr, head.querySelector(".mr-pill-go"));
+    if (prefill && optObj.autoSearch !== false) {
+      runSearch(prefill, true);
+    }
     refreshVisibleQuotaUI();
     pushPortalHistory("movie-search-home");
     syncBannerQuotaTimer();
@@ -5170,93 +5478,40 @@
     ov._syncDock?.();
     window.SceneActivity?.refresh?.();
     window.SharedJumpTop?.schedule?.();
-    setTimeout(() => inp?.focus(), 60);
+    if (!prefill || optObj.autoSearch === false) {
+      try { inp?.focus({ preventScroll: true }); } catch {}
+      setTimeout(() => { try { if (inp && document.activeElement !== inp) inp.focus({ preventScroll: true }); } catch {} }, 60);
+    }
   }
 
   // ---------- Requests Overlay (User & Admin) ----------
-  function openRequestsView() {
+  function openRequestsView(opts = {}) {
+    searchReturnContext = null;
     const ov = ensurePortalOverlay();
     const head = ov.querySelector("[data-mr-ov-head]");
     const body = ov.querySelector("[data-mr-ov-body]");
     const prevLoadedImgs = collectLoadedImgMap(body);
     clearSearchState(false);
-    head.innerHTML = `<div class="mr-search-credit-shell"><div class="mr-overlay-pill is-movie-search-open"><div class="mr-pill-search-wrap">${ICON_SEARCH}<input type="search" class="mr-pill-input" data-mr-req-search placeholder="Search movie, series, anime..." autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" /><button type="button" class="mr-pill-clear" data-mr-req-clear aria-label="Clear">×</button><button type="button" class="mr-pill-go" data-mr-req-go>Go</button></div><button type="button" class="mr-circle-btn" data-mr-req-refresh aria-label="Refresh requests" title="Refresh">${ICON_REFRESH}</button><button type="button" class="mr-circle-btn is-close" data-mr-close-ov aria-label="Close requests">×</button></div><div class="mr-det-quota-bar hidden" data-mr-quota-req></div></div>`;
-    body.innerHTML = `<div class="mr-det-search-stage is-req-stage hidden" data-mr-req-search-stage><div class="mr-det-back-row"><button type="button" class="mr-back-show-pill" data-mr-back-reqs>← Back to Requests</button></div><div class="mr-det-search-inner" data-mr-req-search-mount></div></div><div class="mr-panel-root" data-mr-req-panel></div>`;
+    head.innerHTML = `<div class="mr-search-credit-shell"><div class="mr-overlay-pill is-movie-search-open">${buildSearchPillMarkup({ inputAttr: "data-mr-req-search", clearAttr: "data-mr-req-clear", goAttr: "data-mr-req-go" })}<button type="button" class="mr-circle-btn" data-mr-req-refresh aria-label="Refresh requests" title="Refresh">${ICON_REFRESH}</button><button type="button" class="mr-circle-btn is-close" data-mr-close-ov aria-label="Close requests">×</button></div><div class="mr-det-quota-bar hidden" data-mr-quota-req></div></div>`;
+    body.innerHTML = `<div class="mr-panel-root" data-mr-req-panel></div>`;
     ov.classList.remove("hidden");
+    ov.classList.toggle("is-bg-paused", Boolean(opts?.backgroundPaused));
     state.mode = "requests";
-    pushPortalHistory("movie-requests");
+    if (!opts?.skipPush) pushPortalHistory("movie-requests");
 
     const reqInp = head.querySelector("[data-mr-req-search]");
-    const reqClr = head.querySelector("[data-mr-req-clear]");
     const reqGo = head.querySelector("[data-mr-req-go]");
-    const reqSearchStage = body.querySelector("[data-mr-req-search-stage]");
-    const reqSearchMount = body.querySelector("[data-mr-req-search-mount]");
-    const reqPanel = body.querySelector("[data-mr-req-panel]");
-    const backReqsBtn = body.querySelector("[data-mr-back-reqs]");
-
-    const hideReqSearch = (restoreMode = true) => {
-      if (state.mode === "requests-search") {
-        if (state.activeController) state.activeController.abort();
-        if (state.enrichController) state.enrichController.abort();
-        clearTimeout(state.debounceTimer);
-      }
-      reqSearchStage?.classList.add("hidden");
-      reqPanel?.classList.remove("hidden");
-      if (reqSearchMount) reqSearchMount.innerHTML = "";
+    const launchReqSearch = (autoSearch = false) => {
+      const val = String(reqInp?.value || "");
       if (reqInp) reqInp.value = "";
-      reqClr?.classList.remove("visible");
-      detailReturnSnapshot = null;
-      if (restoreMode && !ov.classList.contains("hidden")) {
-        state.mode = "requests";
-        state.searchMount = null;
-        state.activeInput = null;
-        state.activeClearBtn = null;
-        refreshVisibleQuotaUI();
-        ov._syncDock?.();
-        window.SceneActivity?.refresh?.();
-        window.SharedJumpTop?.schedule?.();
-      }
+      openHomeSearch({ prefill: val, autoSearch, returnTo: "requests" });
     };
-
-    const openReqSearch = (prefillQ = "") => {
-      const q = String(prefillQ || "").trim();
-      reqPanel?.classList.add("hidden");
-      reqSearchStage?.classList.remove("hidden");
-      reqSearchMount.innerHTML = buildSearchPanelMarkup(false);
-      state.mode = "requests-search";
-      state.lastQuery = q;
-      state.currentResults = [];
-      state.resultsLimit = 25;
-      if (reqInp) reqInp.value = q;
-      reqClr?.classList.toggle("visible", Boolean(q));
-      attachSearchEvents(reqSearchMount, reqInp, reqClr, reqGo);
-      refreshVisibleQuotaUI();
-      ov._syncDock?.();
-      pushPortalHistory("movie-requests-search");
-      ensureQuotaSynced();
-      if (q) runSearch(q, true);
-    };
-
-    ov._openReqSearch = openReqSearch;
-    ov._hideReqSearch = hideReqSearch;
-    ov._isReqSearching = () => Boolean(reqSearchStage && !reqSearchStage.classList.contains("hidden"));
-
-    if (backReqsBtn) backReqsBtn.onclick = () => hideReqSearch(true);
-    reqInp.addEventListener("focus", () => {
-      if (reqSearchStage.classList.contains("hidden")) openReqSearch(reqInp.value);
-    });
-    reqInp.addEventListener("input", () => {
-      if (reqSearchStage.classList.contains("hidden") && reqInp.value.trim()) openReqSearch(reqInp.value);
-    });
-    reqGo.addEventListener("click", () => {
-      if (reqSearchStage.classList.contains("hidden")) openReqSearch(reqInp.value);
-    });
+    reqInp.addEventListener("click", () => launchReqSearch(false));
+    reqInp.addEventListener("input", () => { if (reqInp.value.trim()) launchReqSearch(false); });
+    reqGo.addEventListener("click", () => launchReqSearch(true));
 
     head.querySelector("[data-mr-close-ov]").onclick = closePortalOverlay;
-    head.querySelector("[data-mr-req-refresh]").onclick = () => {
-      if (ov._isReqSearching?.()) hideReqSearch(true);
-      syncRequestsFromCloud();
-    };
+    head.querySelector("[data-mr-req-refresh]").onclick = () => syncRequestsFromCloud();
     renderRequestsContent({ imgPool: prevLoadedImgs });
     refreshVisibleQuotaUI();
     ensureQuotaSynced();
@@ -5265,7 +5520,7 @@
     window.SharedJumpTop?.schedule?.();
     syncRequestsFromCloud();
     window.MovieSheetSync?.refreshIndex?.().then(() => {
-      if ((state.mode === "requests" || state.mode === "requests-search") && document.getElementById("movie-portal-overlay") && !document.getElementById("movie-portal-overlay").classList.contains("hidden")) {
+      if (state.mode === "requests" && document.getElementById("movie-portal-overlay") && !document.getElementById("movie-portal-overlay").classList.contains("hidden")) {
         renderRequestsContent();
       }
     }).catch(() => {});
@@ -6228,22 +6483,11 @@
       if (ccBtn) {
         e.stopPropagation();
         const pName = String(ccBtn.dataset.mrCcPerson || "").trim();
-        if (pName) {
-          if (isSubjectPopupActive()) { closePortalOverlay(); openSubjectSearch(); }
-          else openHomeSearch();
-          if (state.activeInput) {
-            state.activeInput.value = pName;
-            state.activeClearBtn?.classList.add("visible");
-            runSearch(pName, true);
-          }
-        }
+        if (pName) openHomeSearch({ prefill: pName, autoSearch: true, returnTo: "requests" });
         return;
       }
       if (e.target.closest("[data-mr-empty-discover]")) {
-        const ovEl = document.getElementById("movie-portal-overlay");
-        if (ovEl?._openReqSearch) ovEl._openReqSearch("");
-        else if (isSubjectPopupActive()) { closePortalOverlay(); openSubjectSearch(); }
-        else openHomeSearch();
+        openHomeSearch({ returnTo: "requests" });
         return;
       }
       if (e.target.closest("[data-mr-notif-read-all]")) { clearMovieNotifs("read"); return; }
@@ -6380,7 +6624,6 @@
   }
 
   // ---------- Detail Sheet ----------
-  let detailReturnSnapshot = null;
   let detailHistoryStack = [];
   function pushPortalHistory(tag) {
     if (window.AppHistory?.push) {
@@ -6402,24 +6645,6 @@
       }
     } catch {}
   }
-  function restoreDetailReturnState() {
-    if (!detailReturnSnapshot) return;
-    const snap = detailReturnSnapshot;
-    detailReturnSnapshot = null;
-    state.mode = snap.mode;
-    state.searchMount = snap.searchMount;
-    state.activeInput = snap.activeInput;
-    state.activeClearBtn = snap.activeClearBtn;
-    state.lastQuery = snap.lastQuery;
-    state.currentResults = snap.currentResults;
-    state.resultsLimit = snap.resultsLimit;
-    state.activeSort = snap.activeSort;
-    state.activeFilter = snap.activeFilter;
-    if (state.searchMount && state.activeInput && snap.goBtnEl) {
-      attachSearchEvents(state.searchMount, state.activeInput, state.activeClearBtn, snap.goBtnEl);
-    }
-    refreshSearchToggleButtons();
-  }
   function ensureDetailSheet() {
     let sh = document.getElementById("movie-detail-sheet");
     if (sh) return sh;
@@ -6429,87 +6654,23 @@
     sh.setAttribute("role", "dialog");
     sh.setAttribute("aria-modal", "true");
     sh.setAttribute("data-ui-overlay", "true");
-    sh.innerHTML = `<div class="mr-detail-head-wrap"><div class="mr-search-credit-shell"><div class="mr-overlay-pill is-movie-search-open"><div class="mr-pill-search-wrap">${ICON_SEARCH}<input type="search" class="mr-pill-input" data-mr-det-search placeholder="Search movie, series, anime..." autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" /><button type="button" class="mr-pill-clear" data-mr-det-clear aria-label="Clear">×</button><button type="button" class="mr-pill-go" data-mr-det-go>Go</button></div><button type="button" class="mr-circle-btn is-amber" data-mr-det-reqs aria-label="Request List" title="Request List">${ICON_LIST}<span class="mr-det-req-badge" data-movie-req-count hidden>0</span></button><button type="button" class="mr-circle-btn is-close" data-mr-det-close aria-label="Close details">×</button></div><div class="mr-det-quota-bar hidden" data-mr-quota-detail></div></div></div><div class="mr-det-search-stage hidden" data-mr-det-search-stage><div class="mr-det-back-row"><button type="button" class="mr-back-show-pill" data-mr-back-show>← Back to Show</button></div><div class="mr-det-search-inner" data-mr-det-search-mount></div></div><div class="mr-detail-scroll" data-mr-det-body></div><div class="mr-portal-foot" data-mr-portal-foot="det"></div>`;
+    sh.innerHTML = `<div class="mr-detail-head-wrap"><div class="mr-search-credit-shell"><div class="mr-overlay-pill is-movie-search-open">${buildSearchPillMarkup({ inputAttr: "data-mr-det-search", clearAttr: "data-mr-det-clear", goAttr: "data-mr-det-go" })}<button type="button" class="mr-circle-btn is-amber" data-mr-det-reqs aria-label="Request List" title="Request List">${ICON_LIST}<span class="mr-det-req-badge" data-movie-req-count hidden>0</span></button><button type="button" class="mr-circle-btn is-close" data-mr-det-close aria-label="Close details">×</button></div><div class="mr-det-quota-bar hidden" data-mr-quota-detail></div></div></div><div class="mr-detail-scroll" data-mr-det-body></div><div class="mr-portal-foot" data-mr-portal-foot="det"></div>`;
     sh.querySelector("[data-mr-det-close]").onclick = closeDetailSheet;
-    sh.querySelector("[data-mr-det-reqs]").onclick = () => { closeDetailSheet(); openRequestsView(); };
+    sh.querySelector("[data-mr-det-reqs]").onclick = () => { detailOpenedFromRequests = false; closeDetailSheet(); openRequestsView(); };
     const detInp = sh.querySelector("[data-mr-det-search]");
-    const detClr = sh.querySelector("[data-mr-det-clear]");
     const detGo = sh.querySelector("[data-mr-det-go]");
-    const searchStage = sh.querySelector("[data-mr-det-search-stage]");
-    const searchMount = sh.querySelector("[data-mr-det-search-mount]");
-    const backShowBtn = sh.querySelector("[data-mr-back-show]");
     const detBody = sh.querySelector("[data-mr-det-body]");
 
-    const hideDetailSearch = (restorePrev = true) => {
-      if (state.mode === "detail-search") {
-        if (state.activeController) state.activeController.abort();
-        if (state.enrichController) state.enrichController.abort();
-        clearTimeout(state.debounceTimer);
-      }
-      searchStage?.classList.add("hidden");
-      detBody?.classList.remove("hidden");
-      if (searchMount) searchMount.innerHTML = "";
-      if (restorePrev) restoreDetailReturnState();
-      refreshVisibleQuotaUI();
-      sh._syncDock?.();
+    const launchDetSearch = (autoSearch = false) => {
+      const val = String(detInp?.value || "");
+      if (detInp) detInp.value = "";
+      openHomeSearch({ prefill: val, autoSearch, returnTo: "detail" });
     };
+    detInp.addEventListener("click", () => launchDetSearch(false));
+    detInp.addEventListener("input", () => { if (detInp.value.trim()) launchDetSearch(false); });
+    detGo.addEventListener("click", () => launchDetSearch(true));
 
-    const openDetailSearch = (prefillQ = "") => {
-      if (!detailReturnSnapshot && state.mode !== "detail-search") {
-        const prevGo = (state.searchMount?.closest("#movie-portal-overlay")?.querySelector(".mr-pill-go"))
-          || document.getElementById("subject-overview-popup")?.querySelector(".mr-pill-go")
-          || null;
-        detailReturnSnapshot = {
-          mode: state.mode,
-          searchMount: state.searchMount,
-          activeInput: state.activeInput,
-          activeClearBtn: state.activeClearBtn,
-          goBtnEl: prevGo,
-          lastQuery: state.lastQuery,
-          currentResults: state.currentResults,
-          resultsLimit: state.resultsLimit,
-          activeSort: state.activeSort,
-          activeFilter: state.activeFilter
-        };
-      }
-      const q = String(prefillQ || "").trim();
-      detBody?.classList.add("hidden");
-      searchStage?.classList.remove("hidden");
-      if (backShowBtn) {
-        const sTitle = state.activeDetailItem?.title || "Show";
-        backShowBtn.textContent = `← Back to ${sTitle.length > 26 ? sTitle.slice(0, 24) + "..." : sTitle}`;
-      }
-      searchMount.innerHTML = buildSearchPanelMarkup(false);
-      state.mode = "detail-search";
-      state.lastQuery = q;
-      state.currentResults = [];
-      state.resultsLimit = 25;
-      if (detInp) detInp.value = q;
-      detClr?.classList.toggle("visible", Boolean(q));
-      attachSearchEvents(searchMount, detInp, detClr, detGo);
-      sh._syncDock?.();
-      pushPortalHistory("movie-detail-search");
-      if (q) runSearch(q, true);
-    };
-
-    if (backShowBtn) backShowBtn.onclick = () => {
-      if (detInp) { detInp.value = ""; detClr?.classList.remove("visible"); }
-      hideDetailSearch(true);
-    };
-    detInp.addEventListener("focus", () => {
-      if (searchStage.classList.contains("hidden")) openDetailSearch(detInp.value);
-    });
-    detInp.addEventListener("input", () => {
-      if (searchStage.classList.contains("hidden") && detInp.value.trim()) openDetailSearch(detInp.value);
-    });
-    detGo.addEventListener("click", () => {
-      if (searchStage.classList.contains("hidden")) openDetailSearch(detInp.value);
-    });
-
-    sh._openDetailSearch = openDetailSearch;
-    sh._hideSuggestions = hideDetailSearch;
-    sh._isSearching = () => Boolean(searchStage && !searchStage.classList.contains("hidden"));
-    sh._syncDock = mountPortalFooterDock(sh.querySelector("[data-mr-portal-foot='det']"), () => (searchStage && !searchStage.classList.contains("hidden")) ? searchMount?.querySelector(".mr-scroll") : detBody, "detail");
+    sh._syncDock = mountPortalFooterDock(sh.querySelector("[data-mr-portal-foot='det']"), () => detBody, "detail");
     document.body.appendChild(sh);
     window.syncMovieReqBadges?.();
     return sh;
@@ -7345,6 +7506,7 @@
     if (state.detailController) { state.detailController.abort(); state.detailController = null; }
     if (state.seasonController) { state.seasonController.abort(); state.seasonController = null; }
     detailHistoryStack = [];
+    detailOpenedFromRequests = false;
     state.activeDetailItem = null;
     state.activeDetailState.trailerOpen = false;
     const sh = document.getElementById("movie-detail-sheet");
@@ -7352,8 +7514,6 @@
     const detClr = sh?.querySelector("[data-mr-det-clear]");
     if (detInp) detInp.value = "";
     detClr?.classList.remove("visible");
-    sh?._hideSuggestions?.(true);
-    restoreDetailReturnState();
     clearShowThemeColor(sh);
     const trSlot = sh?.querySelector("[data-mr-trailer-slot]");
     if (trSlot) trSlot.innerHTML = "";
@@ -7374,14 +7534,22 @@
     const signal = state.detailController.signal;
 
     const sh = ensureDetailSheet();
-    const prevVisible = !sh.classList.contains("hidden");
+    const wasReturningFromDetailSearch = searchReturnContext?.type === "detail";
+    if (!navOpts.fromBack && state.mode === "requests") {
+      const ovNow = document.getElementById("movie-portal-overlay");
+      if (ovNow && !ovNow.classList.contains("hidden")) detailOpenedFromRequests = true;
+    } else if (wasReturningFromDetailSearch) {
+      detailOpenedFromRequests = Boolean(searchReturnContext.detailOpenedFromRequests);
+    }
+    searchReturnContext = null;
+
+    const prevVisible = !sh.classList.contains("hidden") || wasReturningFromDetailSearch;
     if (!navOpts.fromBack && prevVisible && state.activeDetailItem && state.activeDetailItem.uid !== item?.uid) {
       detailHistoryStack.push({ ...state.activeDetailItem });
       if (detailHistoryStack.length > 8) detailHistoryStack.shift();
     }
     const detInp = sh.querySelector("[data-mr-det-search]");
     const detClr = sh.querySelector("[data-mr-det-clear]");
-    sh._hideSuggestions?.(false);
     if (detInp) {
       detInp.value = "";
       detClr?.classList.remove("visible");
@@ -8070,17 +8238,8 @@
       const pName = String(name || "").trim();
       if (!pName) return;
       const detSh = document.getElementById("movie-detail-sheet");
-      if (detSh && !detSh.classList.contains("hidden") && detSh._openDetailSearch) {
-        detSh._openDetailSearch(pName);
-      } else {
-        closeDetailSheet();
-        if (isSubjectPopupActive()) openSubjectSearch(); else openHomeSearch();
-        if (state.activeInput) {
-          state.activeInput.value = pName;
-          state.activeClearBtn?.classList.add("visible");
-          runSearch(pName, true);
-        }
-      }
+      const fromDet = Boolean(detSh && !detSh.classList.contains("hidden"));
+      openHomeSearch({ prefill: pName, autoSearch: true, returnTo: fromDet ? "detail" : null });
     };
     body.querySelectorAll("[data-mr-person]").forEach(el => {
       el.onclick = (ev) => {
@@ -8237,21 +8396,11 @@
     const det = document.getElementById("movie-detail-sheet");
     if (det && !det.classList.contains("hidden")) return true;
     const ov = document.getElementById("movie-portal-overlay");
-    if (ov && !ov.classList.contains("hidden")) return true;
-    const subj = document.getElementById("subject-overview-popup");
-    return Boolean(subj && subj.classList.contains("is-movie-search-open"));
+    return Boolean(ov && !ov.classList.contains("hidden"));
   }
   function handlePortalBack() {
     const det = document.getElementById("movie-detail-sheet");
     if (det && !det.classList.contains("hidden")) {
-      if (det._isSearching?.()) {
-        const detInp = det.querySelector("[data-mr-det-search]");
-        const detClr = det.querySelector("[data-mr-det-clear]");
-        if (detInp) detInp.value = "";
-        detClr?.classList.remove("visible");
-        det._hideSuggestions?.(true);
-        return true;
-      }
       if (detailHistoryStack.length) {
         const prevItem = detailHistoryStack.pop();
         if (prevItem) { openDetailSheet(prevItem, false, { fromBack: true }); return true; }
@@ -8261,11 +8410,7 @@
     }
     const ov = document.getElementById("movie-portal-overlay");
     if (ov && !ov.classList.contains("hidden")) {
-      if (ov._isReqSearching?.()) {
-        ov._hideReqSearch?.(true);
-        return true;
-      }
-      closePortalOverlay();
+      handlePortalOverlayDismiss();
       return true;
     }
     return closeSubjectSearch();
@@ -8297,7 +8442,7 @@
 
   window.MoviePortal = {
     __ready: true,
-    openSearch: (ctx = "home") => (ctx === "subject" ? openSubjectSearch() : openHomeSearch()),
+    openSearch: () => openHomeSearch(),
     openRequests: () => openRequestsView(),
     openShowById: (imdbId, opts) => openShowByImdbId(imdbId, opts),
     closeSearch: () => closeSubjectSearch(),
