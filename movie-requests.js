@@ -8409,6 +8409,8 @@
       const iframeEl = trSlot.querySelector("[data-mr-tr-iframe]");
       const coverEl = trSlot.querySelector("[data-mr-tr-cover]");
       let settledFrame = false;
+      let playableConfirmed = false;
+      let autoAdvanced = false;
       let gotYtMsg = false;
       let pingTimer = 0;
       let fallbackTimer = 0;
@@ -8421,22 +8423,40 @@
       };
       activeTrailerTeardown = cleanupGuard;
 
-      const revealPlayable = () => {
+      const postYtCmd = (func, args = "") => {
+        try {
+          iframeEl?.contentWindow?.postMessage(JSON.stringify({ event: "command", func, args }), "*");
+        } catch {}
+      };
+      const revealPlayable = (markConfirmed = true) => {
+        if (markConfirmed) playableConfirmed = true;
         if (settledFrame) return;
         settledFrame = true;
-        cleanupGuard();
-        if (activeTrailerTeardown === cleanupGuard) activeTrailerTeardown = null;
+        clearTimeout(pingTimer);
+        clearTimeout(fallbackTimer);
         coverEl?.remove();
       };
       const rejectAndSwitch = () => {
-        if (settledFrame) return;
+        if (settledFrame || autoAdvanced) return;
         settledFrame = true;
         cleanupGuard();
         if (activeTrailerTeardown === cleanupGuard) activeTrailerTeardown = null;
         tryAdvanceFromBlockedTrailer(ytId, list);
       };
+      const triggerAutoNextTrailer = () => {
+        if (autoAdvanced || !state.activeDetailState.trailerOpen || state.activeDetailItem?.uid !== item.uid) return;
+        const liveList = (state.activeDetailState.trailerIds || []).filter(x => x && !badTrailerIds.has(x));
+        if (liveList.length <= 1) return;
+        autoAdvanced = true;
+        cleanupGuard();
+        if (activeTrailerTeardown === cleanupGuard) activeTrailerTeardown = null;
+        const curPos = liveList.indexOf(ytId);
+        const nextIdx = (curPos >= 0 ? curPos + 1 : 1) % liveList.length;
+        state.activeDetailState.trailerIdx = nextIdx;
+        mountInlineTrailerFrame(liveList, nextIdx);
+      };
       const onYtMessage = (ev) => {
-        if (settledFrame || !iframeEl?.isConnected) return;
+        if (autoAdvanced || !iframeEl?.isConnected) return;
         const orig = String(ev.origin || "");
         const fromYt = orig.includes("youtube.com") || orig.includes("youtube-nocookie.com") || (iframeEl.contentWindow && ev.source === iframeEl.contentWindow);
         if (!fromYt) return;
@@ -8447,20 +8467,38 @@
         if (!payload || typeof payload !== "object") return;
         gotYtMsg = true;
         if (payload.event === "onError") {
-          rejectAndSwitch();
+          if (!playableConfirmed) rejectAndSwitch();
+          else triggerAutoNextTrailer();
           return;
+        }
+        if (payload.event === "onReady") {
+          postYtCmd("playVideo", "");
+        }
+        if (payload.event === "onStateChange") {
+          const stEv = Number(payload.info);
+          if (stEv === 1 || stEv === 2 || stEv === 3) {
+            revealPlayable(true);
+            return;
+          }
+          if (stEv === 0 && playableConfirmed) {
+            triggerAutoNextTrailer();
+            return;
+          }
         }
         const info = payload.info;
         if (info && typeof info === "object") {
-          if (info.videoData?.errorCode) {
+          if (info.videoData?.errorCode && !playableConfirmed) {
             rejectAndSwitch();
             return;
           }
-          const st = Number(info.playerState);
+          const hasSt = Object.prototype.hasOwnProperty.call(info, "playerState") && info.playerState != null;
+          const st = hasSt ? Number(info.playerState) : NaN;
           const dur = Number(info.duration || 0);
           if (st === 1 || st === 2 || st === 3 || dur > 0) {
-            revealPlayable();
-            return;
+            revealPlayable(true);
+          }
+          if (st === 0 && playableConfirmed) {
+            triggerAutoNextTrailer();
           }
         }
       };
@@ -8469,6 +8507,8 @@
       const sendListening = () => {
         try {
           iframeEl?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: msgChanId }), "*");
+          postYtCmd("addEventListener", ["onStateChange"]);
+          postYtCmd("playVideo", "");
         } catch {}
       };
       if (iframeEl) {
@@ -8480,7 +8520,7 @@
             if (settledFrame) return;
             if (!gotYtMsg) {
               // No postMessage API telemetry available in this browser: reveal only because oEmbed already passed
-              revealPlayable();
+              revealPlayable(false);
             } else {
               // YouTube initialized JS API without playable state or duration (likely region/age/embed block)
               rejectAndSwitch();
@@ -8490,7 +8530,7 @@
       }
       fallbackTimer = setTimeout(() => {
         if (settledFrame) return;
-        if (!gotYtMsg) revealPlayable();
+        if (!gotYtMsg) revealPlayable(false);
         else rejectAndSwitch();
       }, 4200);
     };
