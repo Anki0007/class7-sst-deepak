@@ -3579,12 +3579,19 @@
       return res;
     } catch { return null; }
   }
-  async function fetchWorkerTrailerIds(query, signal) {
+  async function fetchWorkerTrailerIds(query, signal, meta = null) {
     if (!query || !navigator.onLine) return [];
-    const k = `w_tr_${normStr(query)}`;
+    const titleStr = String(meta?.title || "").replace(/\s*\(\s*(?:19|20)\d{2}\s*\)\s*$/, "").trim();
+    const yearStr = meta?.year ? String(meta.year).trim() : "";
+    const typeStr = meta?.type ? String(meta.type).trim().toLowerCase() : "";
+    const k = `w_tr_${normStr(query)}_${typeStr}_${yearStr}`;
     if (enrichCache.has(k)) return enrichCache.get(k);
     try {
-      const data = await fetchJSON(`${getWorkerBase()}?action=trailer_search&q=${encodeURIComponent(query)}`, signal, 4500);
+      const qs = new URLSearchParams({ action: "trailer_search", q: query });
+      if (titleStr) qs.set("title", titleStr);
+      if (yearStr) qs.set("y", yearStr);
+      if (typeStr) qs.set("t", typeStr);
+      const data = await fetchJSON(`${getWorkerBase()}?${qs.toString()}`, signal, 4500);
       const ids = Array.isArray(data?.ytIds) ? data.ytIds.map(extractYouTubeId).filter(Boolean) : [];
       if (ids.length) enrichCache.set(k, ids);
       return ids;
@@ -3801,6 +3808,10 @@
   }
 
   // ---------- Portal State ----------
+  const AUTO_NEXT_TRAILER_KEY = "mr_trailer_autonext_v1";
+  const loadTrailerAutoNextPref = () => {
+    try { return localStorage.getItem(AUTO_NEXT_TRAILER_KEY) !== "0"; } catch { return true; }
+  };
   let searchReturnContext = null; // null | { type: "requests" } | { type: "detail", detailOpenedFromRequests: boolean }
   let detailOpenedFromRequests = false;
   const state = {
@@ -3812,6 +3823,7 @@
     enrichController: null,
     detailController: null,
     seasonController: null,
+    trailerAutoNext: loadTrailerAutoNextPref(),
     searchId: 0,
     debounceTimer: 0,
     lastQuery: "",
@@ -8209,12 +8221,60 @@
       const yrPart = it?.year ? ` (${it.year})` : "";
       return `${cleanBase}${yrPart} Trailer`;
     };
+    const buildWorkerTrailerQuery = (it) => {
+      const cleanBase = String(it?.title || "").replace(/\s*\(\s*(?:19|20)\d{2}\s*\)\s*$/, "").trim() || "Show";
+      const yrPart = it?.year ? ` ${it.year}` : "";
+      const effT = String(it?.type || "").toLowerCase();
+      const typeKw = (effT === "series" || effT === "episode") ? " Series" : ((effT === "anime" || effT === "anime movie") ? " Anime" : " Movie");
+      return `${cleanBase}${yrPart}${typeKw} Official Trailer`;
+    };
     const ICON_YT_LOGO = `<svg width="15" height="11" viewBox="0 0 24 17" aria-hidden="true"><rect width="24" height="17" rx="4.2" fill="#FFFFFF"/><path d="M9.6 4.7L16.1 8.5L9.6 12.3V4.7Z" fill="#DC2626"/></svg>`;
     const badTrailerIds = item._badTrailerIds instanceof Set ? item._badTrailerIds : (item._badTrailerIds = new Set());
+    const searchDerivedTrailerIds = item._searchTrailerIds instanceof Set ? item._searchTrailerIds : (item._searchTrailerIds = new Set());
+    const isTrailerMetaValidForShow = (metaTitle, metaAuthor, isFromSearch) => {
+      const vt = String(metaTitle || "").trim();
+      const va = String(metaAuthor || "").trim();
+      if (!vt) return true;
+      const blob = `${vt} ${va}`;
+      const showT = String(item?.title || "");
+      const spamWords = /\b(?:vlog|vlogging|daily\s*vlog|mini\s*vlog|my\s+vlog|travel\s+vlog|blog|blogger|gameplay|walkthrough|let'?s\s*play|unboxing|reaction|review|explained|ending\s+explained|breakdown|roast|podcast|interview|whatsapp\s+status|lyrical|full\s+song|jukebox|audio\s+song|fan\s*made|fan\s*film|spoof|parody|tik\s*tok|#shorts)\b/i;
+      if (spamWords.test(blob) && !spamWords.test(showT)) return false;
+      if (!isFromSearch) return true;
+      const effT = String(item?.type || "").toLowerCase();
+      const isSeriesShow = effT === "series" || effT === "episode";
+      if (isSeriesShow && /\b(?:official\s+)?(?:movie\s+trailer|feature\s+film|theatrical\s+trailer)\b/i.test(vt) && !/\b(?:series|season|episode|web\s*series|tv\s*show|netflix|prime|hotstar|hbo|max|minitv|apple\s*tv)\b/i.test(blob)) {
+        return false;
+      }
+      if (effT === "movie" && /\b(?:season\s*\d+|web\s*series|tv\s*series|miniseries|episode\s*\d+)\b/i.test(vt) && !/\b(?:season|series)\b/i.test(showT)) {
+        return false;
+      }
+      if (item?.year) {
+        const yrMatches = [...vt.matchAll(/\b(19\d{2}|20[0-3]\d)\b/g)].map(m => parseInt(m[1], 10));
+        if (yrMatches.length && !yrMatches.some(y => Math.abs(y - Number(item.year)) <= 2)) return false;
+      }
+      const nShow = normStr(showT).split(" ").filter(w => w && !SEARCH_STOP_WORDS.has(w));
+      const nVid = normStr(vt);
+      if (nShow.length) {
+        const hits = nShow.filter(w => nVid.includes(w)).length;
+        if (hits / nShow.length < 0.72) return false;
+      }
+      const hasTrailerSignal = /\b(?:trailer|teaser|official|promo|glimpse|first\s*look|sneak\s*peek|preview)\b/i.test(vt)
+        || /\b(?:netflix|prime\s*video|amazon|disney|hotstar|jio|hbo|max|warner|universal|sony|paramount|lionsgate|a24|marvel|dc|t-series|yrf|dharma|red\s*chillies|zeestudio|zee5|sonyliv|tvf|minitv|crunchyroll|aniplex)\b/i.test(blob);
+      return hasTrailerSignal;
+    };
     const checkYouTubeEmbedOk = async (ytId, sig) => {
       if (!ytId || badTrailerIds.has(ytId)) return false;
-      const oeKey = `yt_oe_${ytId}`;
-      if (enrichCache.has(oeKey)) return enrichCache.get(oeKey);
+      const isFromSearch = searchDerivedTrailerIds.has(ytId);
+      const oeKey = `yt_oe_v2_${ytId}`;
+      if (enrichCache.has(oeKey)) {
+        const cached = enrichCache.get(oeKey);
+        if (!cached?.ok) { badTrailerIds.add(ytId); return false; }
+        if (cached.title && !isTrailerMetaValidForShow(cached.title, cached.author, isFromSearch)) {
+          badTrailerIds.add(ytId);
+          return false;
+        }
+        return true;
+      }
       const ctrl = new AbortController();
       const tmr = setTimeout(() => ctrl.abort(), 2000);
       const onOuter = () => ctrl.abort();
@@ -8225,12 +8285,19 @@
       try {
         const res = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${ytId}`)}&format=json`, { signal: ctrl.signal });
         if (res.status === 401 || res.status === 403 || res.status === 404 || res.status === 400) {
-          enrichCache.set(oeKey, false);
+          enrichCache.set(oeKey, { ok: false });
           badTrailerIds.add(ytId);
           return false;
         }
         if (res.ok) {
-          enrichCache.set(oeKey, true);
+          const j = await res.json().catch(() => null);
+          const vTitle = String(j?.title || "").trim();
+          const vAuthor = String(j?.author_name || "").trim();
+          enrichCache.set(oeKey, { ok: true, title: vTitle, author: vAuthor });
+          if (vTitle && !isTrailerMetaValidForShow(vTitle, vAuthor, isFromSearch)) {
+            badTrailerIds.add(ytId);
+            return false;
+          }
           return true;
         }
         return true;
@@ -8269,13 +8336,31 @@
             if (d) { applyEnrichmentToItem(item, d); addIdFn(d.olaTrailerYtId); addIdFn(d.trailerYtId); addIdFn(d.trailerUrl); (d.trailerIds || []).forEach(addIdFn); }
           }).catch(() => {}));
         }
-        const workerJob = fetchWorkerTrailerIds(ytSearchQ, sig).catch(() => []);
+        const workerJob = fetchWorkerTrailerIds(buildWorkerTrailerQuery(item), sig, {
+          title: item.title,
+          year: item.year,
+          type: item.type === "episode" ? "series" : (item.type || "movie")
+        }).catch(() => []);
         const settled = await withCap(Promise.allSettled([...srcJobs, workerJob]), 4400).catch(() => []);
         const workerIds = settled?.[settled.length - 1]?.status === "fulfilled" && Array.isArray(settled[settled.length - 1].value)
           ? settled[settled.length - 1].value
           : [];
-        for (const wid of workerIds) addIdFn(wid);
-        const mergedItemIds = [...new Set([...(item.trailerIds || []), ...poolRef])];
+        const newSearchCands = [];
+        for (const wid of workerIds) {
+          const cleanW = extractYouTubeId(wid);
+          if (!cleanW || badTrailerIds.has(cleanW)) continue;
+          if (!poolRef.includes(cleanW)) {
+            searchDerivedTrailerIds.add(cleanW);
+            newSearchCands.push(cleanW);
+          }
+        }
+        if (newSearchCands.length) {
+          const validated = await withCap(Promise.allSettled(newSearchCands.slice(0, 6).map(async (cid) => ({ cid, ok: await checkYouTubeEmbedOk(cid, sig) }))), 2400).catch(() => []);
+          for (const vr of (validated || [])) {
+            if (vr?.status === "fulfilled" && vr.value?.ok) addIdFn(vr.value.cid);
+          }
+        }
+        const mergedItemIds = [...new Set([...(item.trailerIds || []), ...poolRef])].filter(x => x && !badTrailerIds.has(x));
         item.trailerIds = mergedItemIds;
         if (mergedItemIds.length) {
           item.trailerYtId = mergedItemIds[0];
@@ -8292,14 +8377,27 @@
       return runP;
     };
     const buildTrailerBarInnerHTML = (curIdx, totalCount) => {
+      const autoOn = state.trailerAutoNext !== false;
+      const autoBtn = `<button type="button" class="mr-trailer-ext mr-trailer-auto${autoOn ? " is-on" : ""}" data-mr-trailer-auto aria-pressed="${autoOn ? "true" : "false"}" title="Autoplay next trailer (${autoOn ? "ON" : "OFF"})">${autoOn ? "Auto: ON" : "Auto: OFF"}</button>`;
       const navHtml = totalCount > 1
         ? `<button type="button" class="mr-trailer-ext" data-mr-trailer-prev aria-label="Previous trailer">◂ Prev</button><button type="button" class="mr-trailer-ext" data-mr-trailer-next aria-label="Next trailer">Next ▸</button>`
         : "";
-      return `<span>▶ Trailer${totalCount > 1 ? ` (${curIdx + 1}/${totalCount})` : ""}</span><span class="mr-trailer-bar-actions">${navHtml}<button type="button" class="mr-trailer-x" data-mr-trailer-close aria-label="Close trailer">×</button></span>`;
+      return `<span>▶ Trailer${totalCount > 1 ? ` (${curIdx + 1}/${totalCount})` : ""}</span><span class="mr-trailer-bar-actions">${autoBtn}${navHtml}<button type="button" class="mr-trailer-x" data-mr-trailer-close aria-label="Close trailer">×</button></span>`;
     };
     const bindTrailerBarEvents = (rootEl) => {
       if (!rootEl) return;
       rootEl.querySelector("[data-mr-trailer-close]")?.addEventListener("click", closeInlineTrailer);
+      rootEl.querySelector("[data-mr-trailer-auto]")?.addEventListener("click", () => {
+        state.trailerAutoNext = !state.trailerAutoNext;
+        try { localStorage.setItem(AUTO_NEXT_TRAILER_KEY, state.trailerAutoNext ? "1" : "0"); } catch {}
+        const curList = (state.activeDetailState.trailerIds || []).filter(x => x && !badTrailerIds.has(x));
+        const safeIdx = Math.min(Math.max(0, Number(state.activeDetailState.trailerIdx || 0)), Math.max(0, curList.length - 1));
+        const barEl = trSlot?.querySelector(".mr-trailer-bar");
+        if (barEl) {
+          barEl.innerHTML = buildTrailerBarInnerHTML(safeIdx, Math.max(1, curList.length));
+          bindTrailerBarEvents(barEl);
+        }
+      });
       rootEl.querySelector("[data-mr-trailer-prev]")?.addEventListener("click", () => {
         const curList = (state.activeDetailState.trailerIds || []).filter(x => x && !badTrailerIds.has(x));
         if (curList.length <= 1) return;
@@ -8444,7 +8542,7 @@
         tryAdvanceFromBlockedTrailer(ytId, list);
       };
       const triggerAutoNextTrailer = () => {
-        if (autoAdvanced || !state.activeDetailState.trailerOpen || state.activeDetailItem?.uid !== item.uid) return;
+        if (!state.trailerAutoNext || autoAdvanced || !state.activeDetailState.trailerOpen || state.activeDetailItem?.uid !== item.uid) return;
         const liveList = (state.activeDetailState.trailerIds || []).filter(x => x && !badTrailerIds.has(x));
         if (liveList.length <= 1) return;
         autoAdvanced = true;

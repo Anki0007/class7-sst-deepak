@@ -2880,6 +2880,16 @@ html.day-theme-active .mr-univ-badge {
   font-weight: 800;
   text-decoration: none;
   line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mr-trailer-auto {
+  color: var(--mr-muted);
+}
+.mr-trailer-auto.is-on {
+  border-color: var(--mr-border-hi);
+  background: var(--mr-cyan-bg);
+  color: var(--mr-cyan);
 }
 .mr-trailer-x {
   width: 20px;

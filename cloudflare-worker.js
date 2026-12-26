@@ -811,6 +811,10 @@ export default {
       if (action === "trailer_search") {
         if (method !== "GET") return json({ error: "Use GET" }, 405, cors);
         const q = cleanMovieReqText(url.searchParams.get("q") || "", 120);
+        const showTitle = cleanMovieReqText(url.searchParams.get("title") || "", 100);
+        const typeParam = cleanMovieReqText(url.searchParams.get("t") || "", 16).toLowerCase();
+        const yearNum = parseInt(url.searchParams.get("y") || "", 10);
+        const targetYear = Number.isFinite(yearNum) && yearNum >= 1900 && yearNum <= 2100 ? yearNum : null;
         if (!q || q.length < 2) return json({ error: "Query required" }, 400, cors);
         const ytUrl = "https://www.youtube.com/results?hl=en&gl=IN&search_query=" + encodeURIComponent(q);
         const up = await fetch(ytUrl, {
@@ -825,32 +829,47 @@ export default {
         const found = [];
         const seen = new Set();
         const scored = [];
-        for (const m of html.matchAll(/"(?:videoRenderer|videoWithContextRenderer)":\{"videoId":"([A-Za-z0-9_-]{11})"([\s\S]{0,520})/g)) {
+        const trStopWords = new Set(["the", "a", "an", "of", "and", "or", "in", "on", "to", "for", "movie", "series", "anime", "official", "trailer", "teaser"]);
+        const baseTitleNorm = normMediaTitle(showTitle || q.replace(/\b(?:official|trailer|teaser|movie|series|anime|(?:19|20)\d{2})\b/gi, " "));
+        const coreTokens = baseTitleNorm.split(" ").filter(w => w && !trStopWords.has(w));
+        const spamRe = /#shorts|\b(?:vlog|vlogging|daily\s*vlog|mini\s*vlog|blog|blogger|gameplay|walkthrough|unboxing|reaction|review|explained|ending\s+explained|breakdown|roast|podcast|interview|whatsapp\s+status|lyrical|full\s+song|jukebox|audio\s+song|music\s+video|fan\s*made|fan\s*film|spoof|parody)\b/i;
+        const rawTitleHasSpam = spamRe.test(baseTitleNorm);
+        for (const m of html.matchAll(/"(?:videoRenderer|videoWithContextRenderer)":\{"videoId":"([A-Za-z0-9_-]{11})"([\s\S]{0,650})/g)) {
           const id = m[1];
           if (seen.has(id)) continue;
           seen.add(id);
           const chunk = m[2] || "";
-          const tMatch = chunk.match(/"title":\{"runs":\[\{"text":"([^"]{1,140})"/);
+          const tMatch = chunk.match(/"title":\{"runs":\[\{"text":"([^"]{1,150})"/);
           const vTitle = tMatch ? tMatch[1] : "";
-          if (/#shorts/i.test(vTitle)) continue;
+          const chanMatch = chunk.match(/"(?:ownerText|longBylineText)":\{"runs":\[\{"text":"([^"]{1,80})"/);
+          const chanName = chanMatch ? chanMatch[1] : "";
+          if (!vTitle) continue;
+          if (!rawTitleHasSpam && spamRe.test(`${vTitle} ${chanName}`)) continue;
+          const nVt = normMediaTitle(vTitle);
+          if (coreTokens.length) {
+            const hits = coreTokens.filter(w => nVt.includes(w)).length;
+            if (hits / coreTokens.length < 0.72) continue;
+          }
+          const isSeries = typeParam === "series" || typeParam === "episode" || typeParam === "tv";
+          const isMovie = typeParam === "movie";
+          if (isSeries && /\b(?:movie\s+trailer|feature\s+film|theatrical\s+trailer)\b/i.test(vTitle) && !/\b(?:series|season|episode|web\s*series|tv|netflix|prime|hotstar|hbo|max|minitv|apple\s*tv)\b/i.test(`${vTitle} ${chanName}`)) continue;
+          if (isMovie && /\b(?:season\s*\d+|web\s*series|tv\s*series|miniseries)\b/i.test(vTitle) && !/\b(?:season|series)\b/i.test(baseTitleNorm)) continue;
+          if (targetYear) {
+            const yHits = [...vTitle.matchAll(/\b(19\d{2}|20[0-3]\d)\b/g)].map(y => parseInt(y[1], 10));
+            if (yHits.length && !yHits.some(y => Math.abs(y - targetYear) <= 2)) continue;
+          }
           let score = 0;
           if (/official\s+(?:trailer|teaser)/i.test(vTitle)) score += 6;
-          else if (/trailer/i.test(vTitle)) score += 4;
-          else if (/teaser/i.test(vTitle)) score += 2;
-          if (/hindi|india|netflix india|prime video|t-series|sony|jiocinema|hotstar/i.test(vTitle + " " + chunk)) score += 2;
-          if (/reaction|review|explained|ending|breakdown|interview/i.test(vTitle)) score -= 5;
-          scored.push({ id, title: vTitle, score });
+          else if (/\btrailer\b/i.test(vTitle)) score += 4;
+          else if (/\b(?:teaser|promo|first\s*look|sneak\s*peek|glimpse)\b/i.test(vTitle)) score += 3;
+          if (isSeries && /\b(?:series|season|hbo|netflix|prime|hotstar|minitv)\b/i.test(`${vTitle} ${chanName}`)) score += 2;
+          if (/\b(?:hindi|india|netflix india|prime video|t-series|sony|jiocinema|hotstar|tvf|minitv)\b/i.test(`${vTitle} ${chanName}`)) score += 2;
+          if (score >= 3) scored.push({ id, title: vTitle, score });
           if (scored.length >= 16) break;
         }
         scored.sort((a, b) => b.score - a.score);
         for (const item of scored) {
-          if (item.score >= -1 && found.length < 6) found.push(item.id);
-        }
-        if (!found.length) {
-          for (const m of html.matchAll(/"videoId":"([A-Za-z0-9_-]{11})"/g)) {
-            if (!found.includes(m[1])) found.push(m[1]);
-            if (found.length >= 4) break;
-          }
+          if (found.length < 6) found.push(item.id);
         }
         return new Response(JSON.stringify({ success: true, ytIds: found }), {
           status: 200,
