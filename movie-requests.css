@@ -651,32 +651,71 @@ html.day-theme-active .mr-spot-card {
   margin-bottom: 8px;
 }
 .mr-kpi-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1px;
-  padding: 7px 3px;
+  gap: 3px;
+  min-width: 0;
+  padding: 6px 2px 6px;
   border-radius: 12px;
   border: 1px solid var(--mr-border);
-  background: var(--mr-surface);
+  border-top: 2.5px solid var(--mr-border);
+  background: linear-gradient(180deg, rgba(148, 163, 184, 0.06) 0%, var(--mr-surface) 72%);
   color: var(--mr-text);
   font-family: inherit;
+  overflow: hidden;
   cursor: pointer;
   touch-action: manipulation;
 }
-.mr-kpi-card:active { transform: scale(0.95); }
+.mr-kpi-card:active { transform: scale(0.96); }
+.mr-kpi-top {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3.5px;
+  height: 19px;
+  min-width: 0;
+  max-width: 100%;
+}
+.mr-kpi-all-ico {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  color: var(--mr-cyan);
+}
+.mr-kpi-top .mr-status-svg {
+  width: 14px;
+  height: 14px;
+}
+.mr-kpi-top .mr-sand-svg {
+  width: 13px;
+  height: 15px;
+}
+.mr-kpi-card.is-pend .mr-kpi-top { color: var(--mr-gold); }
+.mr-kpi-card.is-ok .mr-kpi-top { color: var(--mr-green); }
+.mr-kpi-card.is-no .mr-kpi-top { color: var(--mr-red); }
+.mr-kpi-card.is-pend { border-top-color: var(--mr-gold-bd); }
+.mr-kpi-card.is-ok { border-top-color: var(--mr-green-bd); }
+.mr-kpi-card.is-no { border-top-color: var(--mr-red-bd); }
+.mr-kpi-card.is-all { border-top-color: var(--mr-cyan); }
 .mr-kpi-card b {
-  font-size: 16px;
+  font-size: clamp(13px, 3.8vw, 15.5px);
   font-weight: 900;
-  line-height: 1.05;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
 }
+.mr-kpi-lbl,
 .mr-kpi-card span {
-  font-size: 8.5px;
+  display: block;
+  max-width: 100%;
+  font-size: clamp(7.2px, 2.15vw, 9px);
   font-weight: 800;
+  line-height: 1.1;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.015em;
+  white-space: nowrap;
   color: var(--mr-muted);
 }
 .mr-kpi-card.is-pend b { color: var(--mr-gold); }
@@ -686,6 +725,7 @@ html.day-theme-active .mr-spot-card {
   background: var(--mr-cyan-bg);
   border-color: var(--mr-border-hi);
 }
+.mr-kpi-card.active .mr-kpi-lbl { color: var(--mr-text); }
 .mr-kpi-card.is-pend.active {
   background: var(--mr-gold-bg);
   border-color: var(--mr-gold-bd);
@@ -1251,6 +1291,9 @@ html.day-theme-active .mr-badge.b-trending { background: #ffedd5; border-color: 
   content-visibility: auto;
   contain-intrinsic-size: auto 210px;
   contain: layout style;
+}
+.mr-req-card:nth-child(-n+3) {
+  content-visibility: visible;
 }
 .mr-req-card.status-pending {
   border-top-color: #f59e0b;
@@ -4777,41 +4820,41 @@ html.day-theme-active .mr-req-hero-row .mr-req-poster {
   display: none;
 }
 
-/* Animated Sand Clock Pending Pill (exact status pill height, pure compositor CSS animation) */
+/* Animated Sand Clock Pending / Approved / Rejected Indicators (boundary-free exact 19px height, pure CSS compositor animation) */
 .mr-req-status.is-xs.is-sandclock {
   height: 19px;
   min-width: 24px;
-  padding: 0 6px;
-  gap: 3px;
+  width: 24px;
+  padding: 0 !important;
+  gap: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-}
-
-.mr-req-status.is-xs.is-sandclock:not(.has-st-word) {
-  width: 24px;
-  height: 19px;
-  padding: 0;
-  gap: 0;
   background: transparent !important;
   border-color: transparent !important;
   border-width: 0 !important;
 }
 
-.mr-req-status.is-xs.is-sandclock:not(.has-st-word) > .mr-status-svg {
+.mr-req-status.is-xs.is-sandclock.has-st-cnt {
+  width: auto;
+  min-width: 24px;
+  padding: 0 !important;
+  gap: 2.5px;
+}
+
+.mr-req-status.is-xs.is-sandclock > .mr-status-svg {
   width: 19px;
   height: 19px;
 }
 
-.mr-req-status.is-xs.is-sandclock:not(.has-st-word) > .mr-sand-svg {
+.mr-req-status.is-xs.is-sandclock > .mr-sand-svg {
   width: 17px;
   height: 19px;
 }
 
-.mr-req-status.is-xs.is-sandclock.has-st-word {
-  padding: 0 6px;
-  gap: 3px;
+.mr-req-hero-top .mr-req-top-left {
+  gap: 7px;
 }
 
 .mr-st-word {
@@ -4887,9 +4930,15 @@ html.day-theme-active #movie-detail-sheet.has-show-theme .mr-plot-more-link {
 }
 
 .mr-sand-cnt {
-  font-size: 9.2px;
+  font-size: 11px;
   font-weight: 900;
-  line-height: 1;
+  line-height: 19px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.72);
+}
+
+html.day-theme-active .mr-sand-cnt {
+  text-shadow: 0 0 4px rgba(255, 255, 255, 0.96), 0 1px 1px rgba(255, 255, 255, 0.92);
 }
 
 .mr-sand-svg {

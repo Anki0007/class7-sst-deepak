@@ -5536,6 +5536,25 @@
         ? (/failed to fetch|load failed|networkerror/i.test(rawNote) ? "Cloud offline" : (rawNote || "Offline"))
         : "");
 
+    const renderStatusAnimSVG = (st) => {
+      if (st === "approved") {
+        return `<svg class="mr-status-svg is-approved" width="11" height="12" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle class="mr-st-ring" cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="mr-st-check" d="M4.8 8.3 L7.1 10.6 L11.4 5.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" pathLength="10" stroke-dasharray="10"/></svg>`;
+      }
+      if (st === "disapproved" || st === "rejected") {
+        return `<svg class="mr-status-svg is-rejected" width="11" height="12" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle class="mr-st-ring" cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="mr-st-x1" d="M5.4 5.4 L10.6 10.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" pathLength="10" stroke-dasharray="10"/><path class="mr-st-x2" d="M10.6 5.4 L5.4 10.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" pathLength="10" stroke-dasharray="10"/></svg>`;
+      }
+      return `<svg class="mr-sand-svg" width="11" height="12" viewBox="0 0 16 18" aria-hidden="true" focusable="false"><rect x="2.4" y="1" width="11.2" height="1.7" rx="0.85" fill="currentColor"/><rect x="2.4" y="15.3" width="11.2" height="1.7" rx="0.85" fill="currentColor"/><path d="M4.1 2.7 L11.9 2.7 L11.9 5 L8.9 9 L11.9 13 L11.9 15.3 L4.1 15.3 L4.1 13 L7.1 9 L4.1 5 Z" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/><g class="mr-sand-top"><path d="M4.9 3.7 L11.1 3.7 L8 8.1 Z" fill="currentColor"/></g><rect class="mr-sand-stream" x="7.5" y="8.2" width="1" height="5.8" rx="0.5" fill="currentColor"/><g class="mr-sand-bot"><path d="M8 9.9 L11.1 14.3 L4.9 14.3 Z" fill="currentColor"/></g></svg>`;
+    };
+    const renderStatusBadgeHTML = (st, opts = {}) => {
+      const normSt = st === "approved" ? "approved" : (st === "disapproved" ? "disapproved" : "pending");
+      const word = normSt === "approved" ? "Approved" : (normSt === "disapproved" ? "Rejected" : "Pending");
+      const cnt = Number(opts.count || 0);
+      const showCnt = cnt > 0 && (Boolean(opts.forceCount) || cnt > 1);
+      const title = opts.title || (cnt > 0 ? `${cnt} ${word}` : word);
+      const countPart = showCnt ? `<b class="mr-sand-cnt">${cnt}</b>` : "";
+      return `<span class="mr-req-status is-xs ${normSt} is-sandclock${showCnt ? " has-st-cnt" : ""}" role="img" aria-label="${esc(title)}" title="${esc(title)}">${renderStatusAnimSVG(normSt)}${countPart}</span>`;
+    };
+
       const buildCardsHtml = () => {
       const nameFilter = state.adminNameFilter.trim().toLowerCase();
       const visible = baseList.filter(r => {
@@ -5597,25 +5616,6 @@
         if (expAt && (!grp.earliestExp || expAt < grp.earliestExp)) grp.earliestExp = expAt;
       }
 
-      const renderStatusAnimSVG = (st) => {
-        if (st === "approved") {
-          return `<svg class="mr-status-svg is-approved" width="11" height="12" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle class="mr-st-ring" cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="mr-st-check" d="M4.8 8.3 L7.1 10.6 L11.4 5.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" pathLength="10" stroke-dasharray="10"/></svg>`;
-        }
-        if (st === "disapproved" || st === "rejected") {
-          return `<svg class="mr-status-svg is-rejected" width="11" height="12" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle class="mr-st-ring" cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="mr-st-x1" d="M5.4 5.4 L10.6 10.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" pathLength="10" stroke-dasharray="10"/><path class="mr-st-x2" d="M10.6 5.4 L5.4 10.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" pathLength="10" stroke-dasharray="10"/></svg>`;
-        }
-        return `<svg class="mr-sand-svg" width="11" height="12" viewBox="0 0 16 18" aria-hidden="true" focusable="false"><rect x="2.4" y="1" width="11.2" height="1.7" rx="0.85" fill="currentColor"/><rect x="2.4" y="15.3" width="11.2" height="1.7" rx="0.85" fill="currentColor"/><path d="M4.1 2.7 L11.9 2.7 L11.9 5 L8.9 9 L11.9 13 L11.9 15.3 L4.1 15.3 L4.1 13 L7.1 9 L4.1 5 Z" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/><g class="mr-sand-top"><path d="M4.9 3.7 L11.1 3.7 L8 8.1 Z" fill="currentColor"/></g><rect class="mr-sand-stream" x="7.5" y="8.2" width="1" height="5.8" rx="0.5" fill="currentColor"/><g class="mr-sand-bot"><path d="M8 9.9 L11.1 14.3 L4.9 14.3 Z" fill="currentColor"/></g></svg>`;
-      };
-      const renderStatusBadgeHTML = (st, opts = {}) => {
-        const normSt = st === "approved" ? "approved" : (st === "disapproved" ? "disapproved" : "pending");
-        const word = normSt === "approved" ? "Approved" : (normSt === "disapproved" ? "Rejected" : "Pending");
-        const cnt = Number(opts.count || 0);
-        const withText = Boolean(opts.withText);
-        const title = opts.title || (cnt > 1 ? `${cnt} ${word}` : word);
-        const countPart = cnt > 1 || (opts.forceCount && cnt > 0) ? `<b class="mr-sand-cnt">${cnt}</b>` : "";
-        const wordPart = withText ? `<span class="mr-st-word">${word}</span>` : "";
-        return `<span class="mr-req-status is-xs ${normSt} is-sandclock${withText ? " has-st-word" : ""}" role="img" aria-label="${esc(title)}" title="${esc(title)}">${renderStatusAnimSVG(normSt)}${countPart}${wordPart}</span>`;
-      };
       const renderPosterCornerRatingHTML = (val, extraAttr = "", cornerCls = "") => {
         const num = Number(val);
         if (!Number.isFinite(num) || num <= 0) return extraAttr ? `<span class="mr-poster-imdb-corner${cornerCls ? ` ${cornerCls}` : ""} is-empty" ${extraAttr}></span>` : "";
@@ -5626,7 +5626,7 @@
         const heroMeta = enrichCache.get(`reqh_${req.imdbId || normStr(req.title)}`) || {};
         const st = req.status || "pending";
         const stLabel = st === "approved" ? "Approved" : (st === "disapproved" ? "Rejected" : "Pending");
-        const singleStHtml = renderStatusBadgeHTML(st, { withText: true });
+        const singleStHtml = renderStatusBadgeHTML(st, { title: stLabel });
         const typeLabel = String(req.type || "movie").toUpperCase();
         const yearStr = req.year ? formatYearDisplay(req) : "";
         const cleanReqAge = sanitizeAgeDisplay(req.age || heroMeta.age);
@@ -5731,9 +5731,9 @@
         });
         const aggSt = aCnt === eps.length ? "approved" : (dCnt === eps.length ? "disapproved" : "pending");
         const sumPills = [];
-        if (aCnt) sumPills.push(renderStatusBadgeHTML("approved", { count: aCnt, forceCount: aCnt > 1, withText: true, title: `${aCnt} Approved` }));
-        if (pCnt) sumPills.push(renderStatusBadgeHTML("pending", { count: pCnt, forceCount: pCnt > 1, withText: true, title: `${pCnt} Pending` }));
-        if (dCnt) sumPills.push(renderStatusBadgeHTML("disapproved", { count: dCnt, forceCount: dCnt > 1, withText: true, title: `${dCnt} Rejected` }));
+        if (aCnt) sumPills.push(renderStatusBadgeHTML("approved", { count: aCnt, forceCount: true, title: `${aCnt} Approved` }));
+        if (pCnt) sumPills.push(renderStatusBadgeHTML("pending", { count: pCnt, forceCount: true, title: `${pCnt} Pending` }));
+        if (dCnt) sumPills.push(renderStatusBadgeHTML("disapproved", { count: dCnt, forceCount: true, title: `${dCnt} Rejected` }));
 
         // Arrange episodes strictly by Season ASC, Episode ASC
         const seasonBuckets = new Map();
@@ -5906,10 +5906,10 @@
     panel.innerHTML = `
       ${notifHtml}
       <div class="mr-kpi-grid"${notifHtml ? "" : ' style="margin-top:6px;"'}>
-        <button type="button" class="mr-kpi-card${state.activeReqFilter === "all" ? " active" : ""}" data-mr-req-filter="all"><b>${counts.total}</b><span>All</span></button>
-        <button type="button" class="mr-kpi-card is-pend${state.activeReqFilter === "pending" ? " active" : ""}" data-mr-req-filter="pending"><b>${counts.pending}</b><span>Pending</span></button>
-        <button type="button" class="mr-kpi-card is-ok${state.activeReqFilter === "approved" ? " active" : ""}" data-mr-req-filter="approved"><b>${counts.approved}</b><span>Approved</span></button>
-        <button type="button" class="mr-kpi-card is-no${state.activeReqFilter === "disapproved" ? " active" : ""}" data-mr-req-filter="disapproved"><b>${counts.disapproved}</b><span>Rejected</span></button>
+        <button type="button" class="mr-kpi-card is-all${state.activeReqFilter === "all" ? " active" : ""}" data-mr-req-filter="all"><div class="mr-kpi-top"><svg class="mr-kpi-all-ico" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1.2"/><rect x="9" y="2" width="5" height="5" rx="1.2"/><rect x="2" y="9" width="5" height="5" rx="1.2"/><rect x="9" y="9" width="5" height="5" rx="1.2"/></svg><b>${counts.total}</b></div><span class="mr-kpi-lbl">All</span></button>
+        <button type="button" class="mr-kpi-card is-pend${state.activeReqFilter === "pending" ? " active" : ""}" data-mr-req-filter="pending"><div class="mr-kpi-top">${renderStatusAnimSVG("pending")}<b>${counts.pending}</b></div><span class="mr-kpi-lbl">Pending</span></button>
+        <button type="button" class="mr-kpi-card is-ok${state.activeReqFilter === "approved" ? " active" : ""}" data-mr-req-filter="approved"><div class="mr-kpi-top">${renderStatusAnimSVG("approved")}<b>${counts.approved}</b></div><span class="mr-kpi-lbl">Approved</span></button>
+        <button type="button" class="mr-kpi-card is-no${state.activeReqFilter === "disapproved" ? " active" : ""}" data-mr-req-filter="disapproved"><div class="mr-kpi-top">${renderStatusAnimSVG("disapproved")}<b>${counts.disapproved}</b></div><span class="mr-kpi-lbl">Rejected</span></button>
       </div>
       ${admin && baseList.length > 0 ? `<input type="search" class="mr-admin-search" data-mr-admin-search placeholder="User name ya show filter karein..." value="${esc(state.adminNameFilter)}" />` : ""}
       <div class="mr-scroll" data-mr-req-list>${buildCardsHtml()}</div>`;
@@ -5935,9 +5935,9 @@
           p.pill.classList.add("is-overflowing");
         }
       }
-      syncSingleLineTitleBoxes(rootEl);
       clampFloatFlowBlocks(rootEl, ".mr-req-hero-row.is-float-flow", ".mr-req-poster", ".mr-req-hero-plot", 14);
       clampFloatFlowBlocks(rootEl, ".mr-req-ep-flow", ".mr-req-ep-thumb", ".mr-req-ep-plot", 14);
+      syncSingleLineTitleBoxes(rootEl);
     };
     const scheduleReqLayoutSync = (rootEl) => {
       if (!rootEl || !rootEl.isConnected) return;
@@ -6269,7 +6269,9 @@
             } catch {}
           }
         };
-        Promise.allSettled([runHeroWorker(), runHeroWorker()]).catch(() => {});
+        Promise.allSettled([runHeroWorker(), runHeroWorker()]).finally(() => {
+          if (panel.isConnected) scheduleReqLayoutSync(panel);
+        }).catch(() => {});
       }
     }
 
