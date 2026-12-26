@@ -568,7 +568,7 @@
     const wait = formatHoursMinutesLeft(q?.retryAfterMs || QUOTA_WINDOW_MS);
     if (q?.blockedBy === "device") {
       const lim = Number(q?.deviceLimit || QUOTA_DEVICE_LIMIT);
-      return `⏳ Daily limit reached on this device (${lim}/${lim} credits used today). Account change karne par bhi is device se aur credits nahi milenge. Try again in ${wait}.`;
+      return `⏳ Daily limit reached on this device (${lim}/${lim} credits used today). Try again in ${wait}.`;
     }
     const lim = Number(q?.userLimit || QUOTA_USER_LIMIT);
     return `⏳ Maximum limit reached on your account (${lim}/${lim} credits used today). Try again in ${wait}.`;
@@ -916,6 +916,131 @@
     const yOnly = String(airdate).match(/^(\d{4})$/);
     if (yOnly) return parseInt(yOnly[1], 10) > new Date().getFullYear();
     return true;
+  }
+
+  function buildEpReleaseProbe(parentItem, epData) {
+    return {
+      type: "episode",
+      _isEpisodeCheck: true,
+      title: epData?.name || "",
+      airDate: epData?.airdate || epData?.airDate || "",
+      parentYear: parentItem?.year || null,
+      parentStatus: parentItem?.status || "",
+      parentStatusKey: parentItem?.statusObj?.key || ""
+    };
+  }
+
+  function getUnreleasedInfo(item) {
+    const ok = { blocked: false, reason: "", label: "", btnText: "", msg: "" };
+    if (!item) return ok;
+    const now = new Date();
+    const curYr = now.getFullYear();
+    const todayIso = `${curYr}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const parseIsoDay = (raw) => {
+      const m = String(raw || "").trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+      return m ? `${m[1]}-${m[2]}-${m[3]}` : "";
+    };
+    const parseYear = (raw) => {
+      const m = String(raw || "").trim().match(/^(\d{4})(?:-\d{2}-\d{2})?$/);
+      return m ? parseInt(m[1], 10) : 0;
+    };
+    const isEp = item.type === "episode" || item._isEpisodeCheck === true;
+    const rawAir = String(item.airDate || item.airdate || item.released || "").trim();
+    const airIso = parseIsoDay(rawAir);
+    const airYr = parseYear(rawAir);
+
+    if (isEp) {
+      const titleStr = String(item.title || item.name || "").trim();
+      const parentStKey = String(item.parentStatusKey || item.statusObj?.key || "").toLowerCase();
+      const parentStatusRaw = String(item.parentStatus || item.status || "").trim();
+      const parentYr = parseInt(item.parentYear || item.year || 0, 10) || 0;
+      const isTbaName = /^(?:tba|tbd|to be announced)$/i.test(titleStr);
+      let blocked = false;
+      let dateLabel = "";
+      if (airIso) {
+        if (airIso > todayIso) {
+          blocked = true;
+          dateLabel = formatShortDate(airIso) || airIso;
+        }
+      } else if (airYr) {
+        if (airYr > curYr) {
+          blocked = true;
+          dateLabel = String(airYr);
+        }
+      } else {
+        const parentTbd = parentStKey === "tbd" || /\b(upcoming|in development|planned|announced|tbd)\b/i.test(parentStatusRaw);
+        if (parentTbd || parentYr > curYr || (isTbaName && parentStKey !== "ended")) {
+          blocked = true;
+          if (parentYr > curYr) dateLabel = String(parentYr);
+        }
+      }
+      if (!blocked) return ok;
+      const whenTxt = dateLabel ? ` (${dateLabel} ko release hoga)` : "";
+      return {
+        blocked: true,
+        reason: "episode-unreleased",
+        dateLabel,
+        label: dateLabel ? `Unreleased (${dateLabel})` : "Unreleased episode",
+        btnText: "⏳ Soon",
+        msg: `⏳ Ye episode abhi release nahi hua hai${whenTxt}. Release hone ke baad hi request kar sakte hain.`
+      };
+    }
+
+    const eps = Array.isArray(item._episodes) ? item._episodes : [];
+    const hasAiredEp = eps.some(ep => {
+      const d = parseIsoDay(ep?.airdate || ep?.airDate);
+      if (d) return d <= todayIso;
+      const ey = parseYear(ep?.airdate || ep?.airDate);
+      return ey > 0 && ey < curYr;
+    });
+    if (hasAiredEp) return ok;
+
+    const hasFutureEp = eps.some(ep => {
+      const d = parseIsoDay(ep?.airdate || ep?.airDate);
+      if (d) return d > todayIso;
+      const ey = parseYear(ep?.airdate || ep?.airDate);
+      return ey > curYr;
+    });
+    const yr = parseInt(item.year || 0, 10) || 0;
+    const rawStatus = String(item.status || item.releaseInfo || "").trim();
+    const stKey = String(item.statusObj?.key || "").toLowerCase();
+    const kindWord = item.type === "movie" ? "movie" : "show";
+    let blocked = false;
+    let dateLabel = "";
+
+    if (airIso && airIso > todayIso) {
+      blocked = true;
+      dateLabel = formatShortDate(airIso) || airIso;
+    } else if (airYr && airYr > curYr) {
+      blocked = true;
+      dateLabel = String(airYr);
+    } else if (yr > curYr) {
+      blocked = true;
+      dateLabel = String(yr);
+    } else if (stKey === "tbd" || /\b(in development|in production|post production|pre-production|planned|rumored|announced|upcoming|to be determined)\b/i.test(rawStatus)) {
+      blocked = true;
+      if (airIso) dateLabel = formatShortDate(airIso) || airIso;
+      else if (yr >= curYr) dateLabel = String(yr);
+    } else if ((item.type === "series" || item.type === "anime") && eps.length > 0 && (hasFutureEp || yr >= curYr)) {
+      blocked = true;
+      const firstFuture = eps.find(ep => {
+        const d = parseIsoDay(ep?.airdate || ep?.airDate);
+        return d && d > todayIso;
+      });
+      if (firstFuture) dateLabel = formatShortDate(firstFuture.airdate || firstFuture.airDate) || "";
+      else if (yr >= curYr) dateLabel = String(yr);
+    }
+
+    if (!blocked) return ok;
+    const whenTxt = dateLabel ? ` (${dateLabel})` : "";
+    return {
+      blocked: true,
+      reason: "title-unreleased",
+      dateLabel,
+      label: dateLabel ? `Upcoming (${dateLabel})` : "Not yet released",
+      btnText: dateLabel ? `⏳ Upcoming (${dateLabel})` : "⏳ Upcoming",
+      msg: `⏳ Ye ${kindWord} abhi theaters ya OTT pe release nahi hui hai${whenTxt}. Release hone ke baad hi request kar sakte hain.`
+    };
   }
   function formatShortDate(dateStr) {
     if (!dateStr) return "TBA";
@@ -3887,6 +4012,19 @@
     if (st.state === "cooldown") {
       return { state: "cooldown", cls: "cooldown", icon: "⏳", label: `Re-request in ${formatExactClockLeft(st.remainingMs)}`, req: st.req, reqState: st };
     }
+    const unrelTarget = opts.unreleasedItem || itemForGate;
+    const unrel = unrelTarget ? getUnreleasedInfo(unrelTarget) : { blocked: false };
+    if (unrel.blocked) {
+      return {
+        state: "unreleased",
+        cls: "locked is-unreleased",
+        icon: opts.unreleasedTxt || "⏳",
+        label: unrel.label || "Not yet released",
+        req: st.req,
+        reqState: st,
+        unreleased: unrel
+      };
+    }
     const gate = itemForGate ? getAgeGateInfo(itemForGate) : { state: "allowed" };
     if (gate.state === "locked") return { state: "locked", cls: "locked", icon: ICON_LOCK, label: "Age restricted", req: st.req, reqState: st };
     const qSnap = !isAdminNow() ? getClientQuotaSnapshot() : null;
@@ -3908,6 +4046,20 @@
     return { state: "allowed", cls: "", icon: opts.defaultTxt || ICON_PLUS, label: "Request Now", req: null, reqState: st };
   }
   function getDetailReqButtonState(item) {
+    const stPre = item ? getShowReqState(item.uid) : { state: "none" };
+    if (stPre.state !== "active") {
+      const unrel = getUnreleasedInfo(item);
+      if (unrel.blocked) {
+        return {
+          cls: "locked is-unreleased",
+          text: unrel.btnText || "⏳ Upcoming",
+          reqState: stPre,
+          gate: { state: "allowed", text: "" },
+          quota: null,
+          unreleased: unrel
+        };
+      }
+    }
     if (isBulkSeriesItem(item)) {
       const gate = getAgeGateInfo(item);
       if (gate.state === "locked") return { cls: "locked", text: `🔒 Locked (${gate.minAge}+)`, reqState: { state: "none" }, gate, quota: null };
@@ -4811,7 +4963,7 @@
       if (!btn || !uid) return;
       const item = state.currentResults.find(x => x.uid === uid);
       const m = resolveActionBtnMeta(uid, item);
-      btn.classList.remove("saved", "locked", "force", "cooldown", "quota-locked");
+      btn.classList.remove("saved", "locked", "is-unreleased", "force", "cooldown", "quota-locked");
       if (m.cls) m.cls.split(/\s+/).filter(Boolean).forEach(c => btn.classList.add(c));
       btn.innerHTML = m.icon;
       btn.setAttribute("aria-label", m.label);
@@ -4829,6 +4981,11 @@
   }
   async function submitMovieRequest(item, userNote = "", options = {}) {
     if (!item || !item.title) return false;
+    const unrel = getUnreleasedInfo(item);
+    if (unrel.blocked) {
+      showToast(unrel.msg, 4600);
+      return false;
+    }
     if (isBulkSeriesItem(item)) {
       showToast("Poori series ya season ek saath request nahi kar sakte. 1 episode chunein (1 episode = 1 credit).", 4200);
       return false;
@@ -5411,6 +5568,11 @@
         else {
           const f = state.currentResults.find(x => x.uid === uid);
           if (f) {
+            const unrel = getUnreleasedInfo(f);
+            if (unrel.blocked) {
+              showToast(unrel.msg, 4600);
+              return;
+            }
             if (isBulkSeriesItem(f)) {
               showToast("📺 1 episode = 1 credit. Episode list se single episode select karein.", 3800);
               openDetailSheet(f, false, { scrollToEpisodes: true });
@@ -7329,8 +7491,8 @@
     }
 
     body.querySelectorAll("[data-mr-ep-req]").forEach(rb => {
-      const em = resolveActionBtnMeta(rb.dataset.mrEpReq, item, { savedTxt: "Req'd", forceTxt: "Force", readyTxt: "↻ Req", defaultTxt: "+ Req" });
-      rb.classList.remove("saved", "locked", "force", "cooldown", "quota-locked");
+      const em = resolveActionBtnMeta(rb.dataset.mrEpReq, item, { savedTxt: "Req'd", forceTxt: "Force", readyTxt: "↻ Req", defaultTxt: "+ Req", unreleasedItem: buildEpReleaseProbe(item, { name: rb.dataset.epName, airdate: rb.dataset.epAir }) });
+      rb.classList.remove("saved", "locked", "is-unreleased", "force", "cooldown", "quota-locked");
       if (em.cls) em.cls.split(/\s+/).filter(Boolean).forEach(c => rb.classList.add(c));
       rb.innerHTML = em.icon;
       rb.setAttribute("aria-label", em.label || "Request");
@@ -7672,47 +7834,97 @@
 
   let activeTrailerTeardown = null;
   let miniGameTimer = 0;
+  let miniGameTeardown = null;
   function clearMiniGameTimer() {
     if (miniGameTimer) { clearInterval(miniGameTimer); miniGameTimer = 0; }
+    if (typeof miniGameTeardown === "function") { try { miniGameTeardown(); } catch {} miniGameTeardown = null; }
   }
   function mountLoadingMiniGame(bodyEl) {
     clearMiniGameTimer();
-    const grid = bodyEl?.querySelector("[data-mr-game-grid]");
-    if (!grid) return;
+    const track = bodyEl?.querySelector("[data-mr-game-track]");
+    const playerEl = bodyEl?.querySelector("[data-mr-game-player]");
+    const obsEl = bodyEl?.querySelector("[data-mr-game-obs]");
+    if (!track || !playerEl || !obsEl) return;
     const scoreEl = bodyEl.querySelector("[data-mr-game-score]");
     const bestEl = bodyEl.querySelector("[data-mr-game-best]");
-    const tiles = [...grid.querySelectorAll("[data-mr-game-tile]")];
-    if (!tiles.length) return;
-    const BEST_KEY = "mr_mini_best_v1";
+    const sheetEl = document.getElementById("movie-detail-sheet") || bodyEl;
+    const BEST_KEY = "mr_dino_best_v1";
     let score = 0;
     let best = 0;
     try { best = Math.max(0, parseInt(localStorage.getItem(BEST_KEY) || "0", 10) || 0); } catch {}
     if (bestEl) bestEl.textContent = String(best);
-    let activeIdx = Math.floor(Math.random() * tiles.length);
-    const setHot = (nextIdx) => {
-      tiles.forEach((t, i) => t.classList.toggle("is-hot", i === nextIdx));
-      activeIdx = nextIdx;
+
+    const trackW = Math.max(220, track.clientWidth || 300);
+    let playerY = 0;
+    let velY = 0;
+    let obsX = trackW + 30;
+    let obsPassed = false;
+    let dead = false;
+    let lastTapMs = 0;
+
+    const renderFrame = () => {
+      playerEl.style.transform = `translate3d(0, ${-Math.round(playerY)}px, 0)`;
+      obsEl.style.transform = `translate3d(${Math.round(obsX)}px, 0, 0)`;
     };
-    const pickNextIdx = () => {
-      if (tiles.length <= 1) return 0;
-      let next = Math.floor(Math.random() * (tiles.length - 1));
-      if (next >= activeIdx) next += 1;
-      return next;
+
+    const doJump = (ev) => {
+      if (ev) {
+        if (ev.target?.closest?.(".mr-detail-head-wrap, .mr-portal-foot, a, input")) return;
+        const now = performance.now();
+        if (now - lastTapMs < 110) return;
+        lastTapMs = now;
+        if (ev.type === "pointerdown") ev.preventDefault?.();
+      }
+      if (dead) {
+        dead = false;
+        score = 0;
+        playerY = 0;
+        velY = 0;
+        obsX = trackW + 25;
+        obsPassed = false;
+        if (scoreEl) scoreEl.textContent = "0";
+        track.classList.remove("is-dead");
+        renderFrame();
+        return;
+      }
+      if (playerY <= 2) {
+        velY = 10.2;
+        renderFrame();
+      }
     };
-    const startHopTimer = () => {
-      clearMiniGameTimer();
-      miniGameTimer = window.setInterval(() => {
-        if (!grid.isConnected) { clearMiniGameTimer(); return; }
-        setHot(pickNextIdx());
-      }, 950);
+    const onKeyJump = (e) => {
+      if (e.code === "Space" || e.code === "ArrowUp" || e.key === " ") {
+        if (document.activeElement?.tagName === "INPUT") return;
+        e.preventDefault();
+        doJump();
+      }
     };
-    setHot(activeIdx);
-    startHopTimer();
-    grid.addEventListener("click", (ev) => {
-      const btn = ev.target.closest("[data-mr-game-tile]");
-      if (!btn) return;
-      const idx = Number(btn.dataset.mrGameTile);
-      if (idx === activeIdx) {
+
+    sheetEl.addEventListener("pointerdown", doJump);
+    sheetEl.addEventListener("click", doJump);
+    document.addEventListener("keydown", onKeyJump);
+    miniGameTeardown = () => {
+      sheetEl.removeEventListener("pointerdown", doJump);
+      sheetEl.removeEventListener("click", doJump);
+      document.removeEventListener("keydown", onKeyJump);
+    };
+
+    renderFrame();
+    miniGameTimer = window.setInterval(() => {
+      if (!track.isConnected) { clearMiniGameTimer(); return; }
+      if (dead) return;
+      if (playerY > 0 || velY !== 0) {
+        playerY += velY;
+        velY -= 1.15;
+        if (playerY <= 0) {
+          playerY = 0;
+          velY = 0;
+        }
+      }
+      const speed = Math.min(9.5, 4.8 + score * 0.25);
+      obsX -= speed;
+      if (!obsPassed && obsX < 18) {
+        obsPassed = true;
         score += 1;
         if (scoreEl) scoreEl.textContent = String(score);
         if (score > best) {
@@ -7720,17 +7932,17 @@
           if (bestEl) bestEl.textContent = String(best);
           try { localStorage.setItem(BEST_KEY, String(best)); } catch {}
         }
-        btn.classList.remove("is-pop");
-        void btn.offsetWidth;
-        btn.classList.add("is-pop");
-        setHot(pickNextIdx());
-        startHopTimer();
-      } else {
-        btn.classList.remove("is-miss");
-        void btn.offsetWidth;
-        btn.classList.add("is-miss");
       }
-    });
+      if (obsX < -28) {
+        obsX = trackW + 20 + Math.floor(Math.random() * 55);
+        obsPassed = false;
+      }
+      if (obsX < 44 && obsX + 16 > 28 && playerY < 16) {
+        dead = true;
+        track.classList.add("is-dead");
+      }
+      renderFrame();
+    }, 33);
   }
   function closeDetailSheet() {
     clearAgeCountdownTimer();
@@ -7809,7 +8021,9 @@
     const targetUid = item.uid;
     let themePromise = extractShowSpatialTheme(state.activeDetailItem, signal, 1500);
     const hasFull = !forceFresh && item._detailLoaded && item._olaChecked && item._fullCastChecked && item.castDetailed?.some(c => c.photo);
-    const loadingMarkup = `<div class="mr-cinema-hero"><div class="mr-cinema-row"><div class="mr-hero-poster">${renderPosterInner([...(item.posterPool || []), item.poster].filter(Boolean), item.title, item.year || "", 360, item.imdbId, item, { eager: true })}</div><div class="mr-hero-info"><div class="mr-hero-eyebrow"><span class="mr-skel mr-skel-sm w40"></span></div>${item.title ? `<h2 class="mr-hero-title" style="margin-bottom:5px;">${esc(item.title)}</h2>` : `<div class="mr-skel mr-skel-lg w85" style="margin-bottom:6px;"></div>`}<div class="mr-det-load-rate"><span class="mr-skel mr-skel-tag"></span><span class="mr-skel w35"></span></div><div class="mr-det-load-pills"><span class="mr-skel mr-skel-chip"></span></div></div></div><div class="mr-det-load-genres" aria-hidden="true"><span class="mr-skel mr-skel-pill"></span><span class="mr-skel mr-skel-pill"></span><span class="mr-skel mr-skel-pill"></span></div><div class="mr-det-load-cta" aria-hidden="true"><span class="mr-skel-btn"></span><span class="mr-skel-btn is-primary"></span><span class="mr-skel-btn is-ico"></span></div></div><div class="mr-det-body-pad"><div class="mr-det-load-screen"><div class="mr-score-ribbon mr-score-ribbon-skel" aria-hidden="true"><div class="mr-score-cell"><span class="mr-skel mr-skel-tag is-gold"></span><span class="mr-skel mr-skel-val w55"></span><span class="mr-skel mr-skel-sub w70"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w40"></span><span class="mr-skel mr-skel-val w45"></span><span class="mr-skel mr-skel-sub w75"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w45"></span><span class="mr-skel mr-skel-val w50"></span><span class="mr-skel mr-skel-sub w65"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w50"></span><span class="mr-skel mr-skel-val w60"></span><span class="mr-skel mr-skel-sub w70"></span></div></div><div class="mr-det-load-status mr-det-load-game" role="region" aria-label="Quick tap mini game while loading"><div class="mr-game-top"><span class="mr-game-lbl"><span class="mr-spin" aria-hidden="true"></span><span>Loading show... Tap glowing icon!</span></span><span class="mr-game-stats">Score <b data-mr-game-score>0</b> · Best <b data-mr-game-best>0</b></span></div><div class="mr-game-grid" data-mr-game-grid><button type="button" class="mr-game-tile" data-mr-game-tile="0" aria-label="Target 1">🍿</button><button type="button" class="mr-game-tile" data-mr-game-tile="1" aria-label="Target 2">🎬</button><button type="button" class="mr-game-tile" data-mr-game-tile="2" aria-label="Target 3">⭐</button><button type="button" class="mr-game-tile" data-mr-game-tile="3" aria-label="Target 4">🎟️</button><button type="button" class="mr-game-tile" data-mr-game-tile="4" aria-label="Target 5">🥤</button></div></div><div class="mr-det-load-sec" aria-hidden="true"><div class="mr-det-load-head"><span class="mr-skel mr-skel-head w35"></span></div><div class="mr-det-load-card"><span class="mr-skel w95"></span><span class="mr-skel w85"></span><span class="mr-skel w65"></span></div></div><div class="mr-det-load-sec" aria-hidden="true"><div class="mr-det-load-head is-split"><span class="mr-skel mr-skel-head w40"></span><span class="mr-skel mr-skel-sub w25"></span></div><div class="mr-det-load-cast"><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div></div></div></div></div>`;
+    const DINO_SVG = `<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 3h6v4h2v2h-3v1h-2v2h2v3h-2v4h-2v-3h-3v3H9v-4H7v-2H5v-3H3v-2h2v1h2V9h2V7h2V5h2V3zm3 2v1h1V5h-1z"/></svg>`;
+    const CACTUS_SVG = `<svg width="16" height="22" viewBox="0 0 16 22" fill="currentColor" aria-hidden="true"><path d="M6 2h4v7h2V5h2v7h-2v2H9v6H6v-8H3v-2H1V4h2v4h3V2z"/></svg>`;
+    const loadingMarkup = `<div class="mr-cinema-hero"><div class="mr-cinema-row"><div class="mr-hero-poster">${renderPosterInner([...(item.posterPool || []), item.poster].filter(Boolean), item.title, item.year || "", 360, item.imdbId, item, { eager: true })}</div><div class="mr-hero-info"><div class="mr-hero-eyebrow"><span class="mr-skel mr-skel-sm w40"></span></div>${item.title ? `<h2 class="mr-hero-title" style="margin-bottom:5px;">${esc(item.title)}</h2>` : `<div class="mr-skel mr-skel-lg w85" style="margin-bottom:6px;"></div>`}<div class="mr-det-load-rate"><span class="mr-skel mr-skel-tag"></span><span class="mr-skel w35"></span></div><div class="mr-det-load-pills"><span class="mr-skel mr-skel-chip"></span></div></div></div><div class="mr-det-load-genres" aria-hidden="true"><span class="mr-skel mr-skel-pill"></span><span class="mr-skel mr-skel-pill"></span><span class="mr-skel mr-skel-pill"></span></div><div class="mr-det-load-cta" aria-hidden="true"><span class="mr-skel-btn"></span><span class="mr-skel-btn is-primary"></span><span class="mr-skel-btn is-ico"></span></div></div><div class="mr-det-body-pad"><div class="mr-det-load-screen"><div class="mr-score-ribbon mr-score-ribbon-skel" aria-hidden="true"><div class="mr-score-cell"><span class="mr-skel mr-skel-tag is-gold"></span><span class="mr-skel mr-skel-val w55"></span><span class="mr-skel mr-skel-sub w70"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w40"></span><span class="mr-skel mr-skel-val w45"></span><span class="mr-skel mr-skel-sub w75"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w45"></span><span class="mr-skel mr-skel-val w50"></span><span class="mr-skel mr-skel-sub w65"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w50"></span><span class="mr-skel mr-skel-val w60"></span><span class="mr-skel mr-skel-sub w70"></span></div></div><div class="mr-det-load-game" role="region" aria-label="Mini game"><div class="mr-det-load-status mr-game-top"><span class="mr-game-stats">Score <b data-mr-game-score>0</b> · Best <b data-mr-game-best>0</b></span></div><div class="mr-run-track" data-mr-game-track><div class="mr-run-obs-clip" aria-hidden="true"><div class="mr-run-obs" data-mr-game-obs>${CACTUS_SVG}</div></div><div class="mr-run-player" data-mr-game-player>${DINO_SVG}</div><div class="mr-run-ground" aria-hidden="true"></div></div></div><div class="mr-det-load-sec" aria-hidden="true"><div class="mr-det-load-head"><span class="mr-skel mr-skel-head w35"></span></div><div class="mr-det-load-card"><span class="mr-skel w95"></span><span class="mr-skel w85"></span><span class="mr-skel w65"></span></div></div><div class="mr-det-load-sec" aria-hidden="true"><div class="mr-det-load-head is-split"><span class="mr-skel mr-skel-head w40"></span><span class="mr-skel mr-skel-sub w25"></span></div><div class="mr-det-load-cast"><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div></div></div></div></div>`;
 
     state.activeDetailItem._onCastProgress = () => {
       if (!signal?.aborted && state.activeDetailItem?.uid === targetUid && body.isConnected && body.querySelector("[data-mr-cast-section]")) {
@@ -7934,7 +8148,7 @@
       const code = `S${String(ep.season).padStart(2, "0")}E${String(ep.number).padStart(2, "0")}`;
       const epUid = `ep_${item.imdbId || item.tvmazeId || normStr(item.title)}_${code}`;
       const upcoming = isUpcomingDate(ep.airdate);
-      const em = resolveActionBtnMeta(epUid, item, { savedTxt: "Req'd", forceTxt: "Force", readyTxt: "↻ Req", defaultTxt: "+ Req" });
+      const em = resolveActionBtnMeta(epUid, item, { savedTxt: "Req'd", forceTxt: "Force", readyTxt: "↻ Req", defaultTxt: "+ Req", unreleasedItem: buildEpReleaseProbe(item, ep) });
       const epBtnCls = em.cls, epBtnTxt = em.icon;
       const durText = formatRuntimeMinutes(ep.runtime), rateVal = ep.rating?.average ? Number(ep.rating.average).toFixed(1) : null, rateSrc = ep.rating?.source || "IMDb";
       const summary = stripHtml(ep.summary || "");
@@ -8749,6 +8963,13 @@
     body.onclick = (ev) => { handleSheetMediaClick(ev); };
 
     body.querySelector("[data-mr-det-req]").onclick = async (e) => {
+      if (isBulkSeriesItem(item) || !getUserReqForUid(item.uid)) {
+        const curUnrel = getUnreleasedInfo(item);
+        if (curUnrel.blocked) {
+          showToast(curUnrel.msg, 4600);
+          return;
+        }
+      }
       if (isBulkSeriesItem(item)) {
         const curGate = getAgeGateInfo(item);
         if (curGate.state === "locked") {
@@ -8796,16 +9017,36 @@
       manEInp.addEventListener("input", syncManualLbl);
       syncManualLbl();
       manBtn.onclick = async () => {
+        const showUnrel = getUnreleasedInfo(item);
+        if (showUnrel.blocked) {
+          showToast(showUnrel.msg, 4600);
+          return;
+        }
         const s = Math.max(1, Math.min(100, parseInt(manSInp.value || "1", 10) || 1));
         const ep = Math.max(1, Math.min(2000, parseInt(manEInp.value || "1", 10) || 1));
         const code = `S${String(s).padStart(2, "0")}E${String(ep).padStart(2, "0")}`;
+        const matchedEp = Array.isArray(item._episodes)
+          ? item._episodes.find(x => Number(x?.season) === s && Number(x?.number) === ep)
+          : null;
+        if (!matchedEp && Array.isArray(item._episodes) && item._episodes.length > 0) {
+          const seasonEps = item._episodes.filter(x => Number(x?.season) === s);
+          const hasSeasonAired = seasonEps.some(x => x?.airdate && !isUpcomingDate(x.airdate));
+          const hasSeasonFuture = seasonEps.some(x => !x?.airdate || isUpcomingDate(x.airdate));
+          if (seasonEps.length > 0 && !hasSeasonAired && hasSeasonFuture) {
+            showToast(`⏳ Season ${s} abhi release nahi hua hai. Release hone ke baad hi episode request kar sakte hain.`, 4600);
+            return;
+          }
+        }
         const epUid = `ep_${item.imdbId || item.tvmazeId || normStr(item.title)}_${code}`;
         const epItem = {
           uid: epUid,
-          title: `${item.title} ${code}`,
+          title: matchedEp?.name ? `${item.title} ${code} · ${matchedEp.name}` : `${item.title} ${code}`,
           parentShow: item.title,
           parentPoster: cleanImgUrl(item.poster) || "",
           parentYear: item.year || null,
+          parentStatus: item.status || "",
+          parentStatusKey: item.statusObj?.key || "",
+          airDate: matchedEp?.airdate || matchedEp?.airDate || "",
           year: item.year || null,
           type: "episode",
           seasonNum: s,
@@ -8987,7 +9228,7 @@
               parentPoster: cleanImgUrl(item.poster) || "",
               parentYear: item.year || null,
               year: rb.dataset.epAir ? parseInt(rb.dataset.epAir.slice(0, 4), 10) : item.year,
-              airDate: rb.dataset.epAir || "", type: "episode",
+              airDate: rb.dataset.epAir || "", type: "episode", parentStatusKey: item.statusObj?.key || "", parentStatus: item.status || "",
               seasonNum: parseInt(rb.dataset.epS, 10), episodeNum: parseInt(rb.dataset.epN, 10),
               seasonsCount: item.seasonsCount || null, episodesCount: item.episodesCount || null,
               genres: item.genres || [],
@@ -9007,7 +9248,7 @@
             };
             await submitMovieRequest(epItem, "", { anchorEl: rb });
           }
-          const emAfter = resolveActionBtnMeta(epUid, item, { savedTxt: "Req'd", forceTxt: "Force", readyTxt: "↻ Req", defaultTxt: "+ Req" });
+          const emAfter = resolveActionBtnMeta(epUid, item, { savedTxt: "Req'd", forceTxt: "Force", readyTxt: "↻ Req", defaultTxt: "+ Req", unreleasedItem: buildEpReleaseProbe(item, { name: rb.dataset.epName, airdate: rb.dataset.epAir }) });
           rb.classList.remove("saved", "force", "locked", "cooldown", "quota-locked");
           if (emAfter.cls) emAfter.cls.split(/\s+/).filter(Boolean).forEach(c => rb.classList.add(c));
           rb.innerHTML = emAfter.icon;
