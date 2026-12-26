@@ -1324,7 +1324,6 @@
     html.day-theme-active #tracker-homework-notice .notice-box { color:#132033 !important; border-color:#cbd5e1 !important; background:#fff !important;  }
     html.day-theme-active #tracker-homework-notice .notice-list { color:#132033; }
     html.day-theme-active #tracker-homework-notice .notice-card { color:#132033; border-color:#cbd5e1; background:linear-gradient(130deg,rgba(255,255,255,.98),rgba(241,245,249,.96)); }
-    html.day-theme-active #tracker-homework-notice .notice-card.has-notice-bg::before { background:linear-gradient(120deg,rgba(248,250,252,.84),rgba(241,245,249,.74) 56%,rgba(226,232,240,.62)); }
     html.day-theme-active #tracker-homework-notice .notice-chip { color:#1e293b; border-color:#cbd5e1; background:rgba(248,250,252,.95); }
     html.day-theme-active #tracker-homework-notice .notice-subject { color:#1e293b; background:#dbeafe; }
     html.day-theme-active #tracker-homework-notice .notice-subject-tag { color:#075985; background:rgba(14,165,233,.14); }
@@ -1666,8 +1665,6 @@
     }
     html:not(.day-theme-active) #tracker-homework-notice .notice-card:not(.has-flash), html.day-theme-active #tracker-homework-notice .notice-card:not(.has-flash) { color:var(--ui-text) !important; border-color:var(--ui-border) !important; background:linear-gradient(135deg,var(--ui-surface-raised),var(--ui-surface-soft)) !important; }
     html:not(.day-theme-active) #tracker-homework-notice .notice-card.has-flash, html.day-theme-active #tracker-homework-notice .notice-card.has-flash { color:var(--ui-text) !important; background:linear-gradient(135deg,var(--ui-surface-raised),var(--ui-surface-soft)) !important; }
-    html:not(.day-theme-active) #tracker-homework-notice .notice-card.has-notice-bg::before, html.day-theme-active #tracker-homework-notice .notice-card.has-notice-bg::before { background:linear-gradient(120deg,rgba(7,11,18,.8),rgba(7,11,18,.58)) !important; }
-    html.day-theme-active #tracker-homework-notice .notice-card.has-notice-bg::before { background:linear-gradient(120deg,rgba(246,249,253,.76),rgba(237,242,248,.54)) !important; }
     html:not(.day-theme-active) #tracker-homework-notice, html:not(.day-theme-active) #tracker-homework-notice *,
     html.day-theme-active #tracker-homework-notice, html.day-theme-active #tracker-homework-notice * {  !important;  }
     html:not(.day-theme-active) #tracker-homework-notice .notice-chip, html.day-theme-active #tracker-homework-notice .notice-chip { color:var(--ui-text) !important; border-color:var(--ui-border) !important; background:var(--ui-surface) !important; }
@@ -1942,12 +1939,6 @@
     html.day-theme-active #tracker-homework-notice .notice-box > header button[data-notice-close] { background:#fee2e2 !important; border-color:#ef4444 !important; color:#b91c1c !important; }
     html.day-theme-active #tracker-homework-notice .notice-card:not(.has-flash) { border-width:1.5px !important; border-color:#7b92ae !important; background:#ffffff !important; }
     html.day-theme-active #tracker-homework-notice .notice-card.has-flash { background:#ffffff !important; }
-    html.day-theme-active #tracker-homework-notice .notice-card.has-notice-bg::before { background:linear-gradient(110deg,rgba(255,255,255,.46) 0%,rgba(248,250,252,.34) 55%,rgba(241,245,249,.2) 100%) !important; }
-    html.day-theme-active #tracker-homework-notice .notice-card.has-notice-bg .notice-chip { background:rgba(255,255,255,.88) !important; }
-    html.day-theme-active #tracker-homework-notice .notice-card.has-notice-bg .notice-upload { background:rgba(241,245,249,.88) !important; }
-    html.day-theme-active #tracker-homework-notice .notice-card.has-notice-bg .notice-title,
-    html.day-theme-active #tracker-homework-notice .notice-card.has-notice-bg .notice-topic,
-    html.day-theme-active #tracker-homework-notice .notice-card.has-notice-bg .notice-page {  }
     html.day-theme-active #tracker-homework-notice .notice-copy > b,
     html.day-theme-active #tracker-homework-notice .notice-title { color:#0b1628 !important; font-weight:900 !important; }
     html.day-theme-active #tracker-homework-notice .notice-copy > b > span,
@@ -13360,12 +13351,7 @@ function renderMonths(year) {
         #tracker-homework-notice .notice-foot{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:50px;padding:4px 62px 4px 12px;border-top:1px solid rgba(255,255,255,.08);background:rgba(15,23,42,.58);color:#94a3b8;font-size:10px;font-weight:800}
         #tracker-homework-notice .notice-foot[hidden]{display:none !important}
         html.day-theme-active #tracker-homework-notice .notice-foot{border-top-color:#cbd5e1 !important;background:#f8fafc !important;color:#475569 !important}
-        #tracker-homework-notice .notice-card{position:relative;overflow:hidden;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px 10px;padding:8px 9px;margin:0 0 8px;border:1.5px solid rgba(148,163,184,.16);border-radius:12px;background:linear-gradient(130deg,rgba(30,41,59,.68),rgba(15,23,42,.78))}
-        #tracker-homework-notice .notice-card > :not(.notice-bg){position:relative;z-index:2}
-        #tracker-homework-notice .notice-card.has-notice-bg::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(120deg,rgba(7,11,22,.64) 0%,rgba(9,14,26,.52) 56%,rgba(7,11,22,.40) 100%)}
-        #tracker-homework-notice .notice-bg{position:absolute;inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px);max-width:none;max-height:none;box-sizing:border-box;object-fit:fill;object-position:center;z-index:0;pointer-events:none;user-select:none;transition:opacity .36s ease}
-        #tracker-homework-notice .notice-bg.is-cover-active{opacity:1}
-        #tracker-homework-notice .notice-bg.is-cover-idle{opacity:0}
+        #tracker-homework-notice .notice-card{position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px 10px;padding:8px 9px;margin:0 0 8px;border:1.5px solid rgba(148,163,184,.16);border-radius:12px;background:linear-gradient(130deg,rgba(30,41,59,.68),rgba(15,23,42,.78))}
         #tracker-homework-notice .notice-card:has(.notice-image){grid-template-columns:minmax(0,57%) minmax(0,1fr)}
         #tracker-homework-notice .notice-card:has(.notice-image) .notice-image{justify-self:end}
         #tracker-homework-notice .notice-copy{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
@@ -13411,15 +13397,6 @@ function renderMonths(year) {
         #tracker-homework-notice .notice-flash-item{display:inline-block;flex:none;white-space:nowrap}
         html.tracker-tab-hidden #tracker-homework-notice .notice-card.has-flash,html.tracker-tab-hidden #tracker-homework-notice .notice-flash-bar,.ui-bg-locked #tracker-homework-notice .notice-card.has-flash,[inert] #tracker-homework-notice .notice-card.has-flash{animation-play-state:paused !important}
 #tracker-homework-notice .notice-card.is-movie-notice{border-color:rgba(56,189,248,.42);padding:7px 9px}
-#tracker-homework-notice .notice-card.is-movie-notice .notice-bg{object-fit:fill;opacity:.78;-webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,.98) 0%,rgba(0,0,0,.88) 58%,rgba(0,0,0,.34) 86%,transparent 100%);mask-image:linear-gradient(180deg,rgba(0,0,0,.98) 0%,rgba(0,0,0,.88) 58%,rgba(0,0,0,.34) 86%,transparent 100%)}
-#tracker-homework-notice .notice-card.is-movie-notice .notice-bg.is-cover-idle{opacity:0 !important}
-#tracker-homework-notice .notice-card.is-movie-notice .notice-bg.is-cover-active.is-portrait-bg{object-fit:cover;object-position:center 22%;opacity:.32;filter:blur(4px) saturate(1.15)}
-html.day-theme-active #tracker-homework-notice .notice-card.is-movie-notice .notice-bg{opacity:.72;-webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,.98) 0%,rgba(0,0,0,.92) 62%,rgba(0,0,0,.44) 88%,transparent 100%);mask-image:linear-gradient(180deg,rgba(0,0,0,.98) 0%,rgba(0,0,0,.92) 62%,rgba(0,0,0,.44) 88%,transparent 100%)}
-html.day-theme-active #tracker-homework-notice .notice-card.is-movie-notice .notice-bg.is-cover-active.is-portrait-bg{opacity:.24}
-html:not(.day-theme-active) #tracker-homework-notice .notice-card.is-movie-notice.has-notice-bg::before{background:linear-gradient(180deg,rgba(6,9,18,.28) 0%,rgba(6,9,18,.14) 58%,transparent 100%) !important}
-html.day-theme-active #tracker-homework-notice .notice-card.is-movie-notice.has-notice-bg::before{background:linear-gradient(180deg,rgba(248,250,252,.52) 0%,rgba(248,250,252,.28) 58%,transparent 100%) !important}
-html:not(.day-theme-active) #tracker-homework-notice .notice-card.is-movie-notice .notice-title,html:not(.day-theme-active) #tracker-homework-notice .notice-card.is-movie-notice .notice-topic{text-shadow:0 1px 3px rgba(0,0,0,.96)}
-html.day-theme-active #tracker-homework-notice .notice-card.is-movie-notice .notice-title,html.day-theme-active #tracker-homework-notice .notice-card.is-movie-notice .notice-topic{text-shadow:0 1px 2px rgba(255,255,255,.98),0 0 8px rgba(255,255,255,.92),0 0 14px rgba(255,255,255,.78)}
 #tracker-homework-notice .notice-card.is-movie-notice .notice-row{min-height:18px;gap:3.5px}
 #tracker-homework-notice .notice-card.is-movie-notice .notice-row+.notice-row{margin-top:3px}
 #tracker-homework-notice .notice-card.is-movie-notice .notice-title{margin-top:3px;font-size:12px;line-height:1.25}
@@ -13857,19 +13834,13 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                     if(Array.isArray(meta.genres)&&meta.genres.length)metaRowParts.push(`<span class="notice-topic" style="display:inline;margin:0;font-size:9.5px;">${esc(meta.genres.slice(0,2).join(' · '))}</span>`);
                     const subChipsHtml=metaRowParts.length?`<div class="notice-row">${metaRowParts.join('')}</div>`:'';
                     const epLineHtml=item.episodeSummary?`<div class="notice-movie-eps">📺 ${esc(item.episodeSummary)}</div>`:'';
-                    const dropList=[...(Array.isArray(meta.backdrops)?meta.backdrops:[]),meta.backdrop].map(u=>String(u||'').trim()).filter(u=>u&&u!==mPoster);
-                    const dedupDrops=[];
-                    for(const u of dropList){if(!dedupDrops.includes(u))dedupDrops.push(u);}
-                    const coverList=[...dedupDrops.slice(0,5),...(mPoster?[mPoster]:[])];
-                    const firstBg=coverList[0]||'';
-                    const bgHtml=firstBg?`<img class="notice-bg is-cover-active" src="${esc(firstBg)}" data-covers="${esc(JSON.stringify(coverList))}" alt="" aria-hidden="true" loading="eager" decoding="async" referrerpolicy="no-referrer"><img class="notice-bg is-cover-idle" alt="" aria-hidden="true" loading="eager" decoding="async" referrerpolicy="no-referrer">`:'';
                     const previewItems=mPoster?[{url:mPoster,fallback:''}]:[];
                     const imageHtml=previewItems.length?`<div class="notice-image-stack" data-preview-items="${esc(JSON.stringify(previewItems))}"><img class="notice-image is-preview-active" src="${esc(mPoster)}" alt="${esc(mTitle)}" loading="lazy" decoding="async" referrerpolicy="no-referrer"><img class="notice-image is-preview-idle" alt="" aria-hidden="true" decoding="async"></div>`:'';
-                    return `<article class="notice-card is-movie-notice${firstBg?' has-notice-bg':''}" data-notice-open="${item.index}" data-notice-movie-id="${esc(item.imdbId)}" data-notice-movie-season="${item.primarySeason||''}" data-notice-movie-ep="${item.primaryEpisode||''}" data-notice-movie-title="${esc(mTitle)}" role="button" tabindex="0" aria-label="Open ${esc(mTitle)}">${bgHtml}<div class="notice-copy"><div class="notice-row">${topChips.join('')}</div><b class="notice-title">${esc(mTitle)}${mYear?` <span style="opacity:.78;font-weight:700">(${esc(mYear)})</span>`:''}</b>${epLineHtml}${subChipsHtml}${upload}</div>${imageHtml}</article>`;
+                    return `<article class="notice-card is-movie-notice" data-notice-open="${item.index}" data-notice-movie-id="${esc(item.imdbId)}" data-notice-movie-season="${item.primarySeason||''}" data-notice-movie-ep="${item.primaryEpisode||''}" data-notice-movie-title="${esc(mTitle)}" role="button" tabindex="0" aria-label="Open ${esc(mTitle)}"><div class="notice-copy"><div class="notice-row">${topChips.join('')}</div><b class="notice-title">${esc(mTitle)}${mYear?` <span style="opacity:.78;font-weight:700">(${esc(mYear)})</span>`:''}</b>${epLineHtml}${subChipsHtml}${upload}</div>${imageHtml}</article>`;
                 }
                 const r=item.row,subjectCell=window.parseHomeworkLabel(r[0],'Subject'),sub=(subjectCell.custom?subjectCell.label:subjectCell.value)||'Other',type=String(r[8]||'').trim(),f=family(sub);
                 const chapterSections=window.parseHomeworkSections(r[1],'Chapter','chapterNumber'),titleSections=window.parseHomeworkSections(r[2],'','chapterName'),pageSections=window.parseHomeworkSections(r[3],'Page No.','page'),topicSections=window.parseHomeworkSections(r[4],'Topic','topic');
-                const firstChNum=chapterSections[0]?.lines[0]||'',firstTitle=titleSections[0]?.lines[0]||'',date=uploadDate(r[12]),images=rowImages(r[13]),previewItems=images.popupOnly.length?images.popupOnly:(images.covers[0]?[{url:images.covers[0],fallback:''}]:[]),coverImages=images.covers,bgImage=images.bg||'';
+                const firstChNum=chapterSections[0]?.lines[0]||'',firstTitle=titleSections[0]?.lines[0]||'',date=uploadDate(r[12]),images=rowImages(r[13]),previewItems=images.popupOnly.length?images.popupOnly:(images.covers[0]?[{url:images.covers[0],fallback:''}]:[]);
                 const flashEntries=parseFlashEntries(r[14]);
                 const firstFlash=flashEntries[0]||null;
                 const hasFlash=flashEntries.length>0,flashTone=hasFlash?((flashToneCounter++)%6):-1;
@@ -13885,11 +13856,10 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                 const titleHtml=titleSections.length?titleSections.map((sec,idx)=>`<b class="notice-title"${idx===0?'':' style="margin-top:4px"'}>${sec.label?`<span class="notice-title-label">${esc(sec.label)}:</span>`:''}${sec.lines.map(esc).join('<br>')}</b>`).join(''):`<b class="notice-title">Study item</b>`;
                 const firstTopicHtml=topicSections.length>=2?(()=>{const sec=topicSections[0],prefix=sec.custom?(sec.label?`<span class="notice-topic-label">${esc(sec.label)}: </span>`:''):`<span class="notice-topic-label">Topic: </span>`;return`<span class="notice-topic">${prefix}${sec.lines.map(esc).join('<br>')}</span>`;})():'';
                 const pageHtml=pageSections.map((sec,idx)=>{const prefix=sec.custom?(sec.label?esc(sec.label)+': ':''):'Page No. ';return`<span class="notice-page"${idx===0?'':' style="margin-top:4px"'}>${prefix}${sec.lines.map(esc).join('<br>')}</span>`;}).join('');
-                const bgHtml=bgImage?`<img class="notice-bg is-cover-active" src="${esc(bgImage)}" data-covers="${esc(JSON.stringify(coverImages))}" alt="" aria-hidden="true" loading="eager" decoding="async"><img class="notice-bg is-cover-idle" src="${esc(bgImage)}" alt="" aria-hidden="true" loading="eager" decoding="async">`:'';
                 const imageHtml=previewItems.length?`<div class="notice-image-stack" data-preview-items="${esc(JSON.stringify(previewItems))}"><img class="notice-image is-preview-active" src="${esc(previewItems[0].url)}" alt="Study material" loading="lazy" decoding="async"><img class="notice-image is-preview-idle" alt="" aria-hidden="true" decoding="async"></div>`:'';
                 const tone=date.relative==='Uploaded Today'?'today':date.relative==='Uploaded Yesterday'?'yesterday':'old';
                 const upload=`<div class="notice-upload is-${tone}"><span class="notice-upload-rel">${esc(date.relative)}</span>${date.full?`<span class="notice-upload-date">${esc(date.full)}</span><span class="notice-upload-day">${esc(date.weekday)}</span>`:''}</div>`;
-                return `<article class="notice-card${bgImage?' has-notice-bg':''}${hasFlash?' has-flash':''}"${hasFlash?` data-flash-tone="${flashTone}"`:''} data-notice-open="${item.index}" data-notice-subject="${esc(sub)}" data-notice-title="${esc(firstTitle||firstChNum||'')}" role="button" tabindex="0" aria-label="Open ${esc(subject)} homework update">${bgHtml}<div class="notice-copy">${subjectRow}${chapterRow}${titleHtml}${firstTopicHtml}${pageHtml}${upload}</div>${imageHtml}${flashHtml}</article>`;
+                return `<article class="notice-card${hasFlash?' has-flash':''}"${hasFlash?` data-flash-tone="${flashTone}"`:''} data-notice-open="${item.index}" data-notice-subject="${esc(sub)}" data-notice-title="${esc(firstTitle||firstChNum||'')}" role="button" tabindex="0" aria-label="Open ${esc(subject)} homework update"><div class="notice-copy">${subjectRow}${chapterRow}${titleHtml}${firstTopicHtml}${pageHtml}${upload}</div>${imageHtml}${flashHtml}</article>`;
             }).join('');
             const clockParts=typeof window.getFormattedClockParts==='function'?window.getFormattedClockParts():{timeText:new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}).toUpperCase(),dateText:new Date().toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short',year:'numeric'})};
             const noticeAcctName=window.isAdmin?'Admin':(window.studentName||localStorage.getItem('tracker_student_name')||'User');
@@ -13952,14 +13922,11 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                 setTimeout(()=>{if(noticeRoot.isConnected)openHomeworkInPlace(subject,rowIndex,titleHint);},100);
             });
             noticeRoot.addEventListener('keydown',event=>{if((event.key==='Enter'||event.key===' ')&&event.target.matches('.notice-card[data-notice-open]')){event.preventDefault();event.target.click();}});
-            const rotateCover=card=>{let urls=[];try{urls=JSON.parse(card.querySelector('.notice-bg.is-cover-active[data-covers]')?.dataset.covers||'[]');}catch{}let active=card.querySelector('.notice-bg.is-cover-active'),idle=card.querySelector('.notice-bg.is-cover-idle');const isMovie=card.classList.contains('is-movie-notice');const fitMovieBg=img=>{if(!isMovie||!img||!img.naturalWidth)return;img.classList.toggle('is-portrait-bg',img.naturalHeight>img.naturalWidth*1.05);};const disable=()=>{card.classList.remove('has-notice-bg');card.querySelectorAll('.notice-bg').forEach(img=>img.remove());};if(!active||!idle||!urls.length){disable();return;}let current=Math.max(0,urls.indexOf(active.getAttribute('src'))),swapping=false,activeErrorHandler=null;const failed=new Set();const attachActiveError=()=>{if(isMovie){if(active.complete&&active.naturalWidth)fitMovieBg(active);else active.addEventListener('load',()=>fitMovieBg(active),{once:true});}activeErrorHandler=()=>{failed.add(current);if(failed.size>=urls.length)disable();else next();};active.addEventListener('error',activeErrorHandler,{once:true});};const next=()=>{if(!card.isConnected||swapping)return;for(let step=1;step<=urls.length;step++){const idx=(current+step)%urls.length;if(idx===current||failed.has(idx))continue;swapping=true;let settled=false;const loaded=()=>{if(settled)return;settled=true;idle.removeEventListener('error',errored);if(!card.isConnected){swapping=false;return;}fitMovieBg(idle);requestAnimationFrame(()=>{if(!card.isConnected){swapping=false;return;}active.removeEventListener('error',activeErrorHandler);activeErrorHandler=null;active.classList.remove('is-cover-active');active.classList.add('is-cover-idle');idle.classList.remove('is-cover-idle');idle.classList.add('is-cover-active');const previous=active;active=idle;idle=previous;current=idx;attachActiveError();swapping=false;});};const errored=()=>{if(settled)return;settled=true;idle.removeEventListener('load',loaded);failed.add(idx);swapping=false;if(failed.size>=urls.length)disable();else next();};idle.addEventListener('load',loaded,{once:true});idle.addEventListener('error',errored,{once:true});if(idle.getAttribute('src')===urls[idx]&&idle.complete&&idle.naturalWidth){loaded();return;}idle.src=urls[idx];return;}if(failed.size>=urls.length)disable();};card._coverNext=next;attachActiveError();};
-            noticeRoot.querySelectorAll('.notice-card.has-notice-bg').forEach(rotateCover);
             const previewStacks=[...noticeRoot.querySelectorAll('.notice-image-stack')];previewStacks.forEach(startNoticeImageCycle);
             const setNoticeInterval=(fn,ms)=>window.SceneActivity?.setVisibleInterval ? window.SceneActivity.setVisibleInterval(noticeRoot, fn, ms) : setInterval(fn, ms);
             const clearNoticeInterval=t=>{if(!t)return;if(typeof t==='object'&&window.SceneActivity?.clearVisibleInterval)window.SceneActivity.clearVisibleInterval(t);else clearInterval(t);};
             noticeRoot._clearNoticeInterval=clearNoticeInterval;
             if(previewStacks.some(stack=>{try{return JSON.parse(stack.dataset.previewItems||'[]').length>1;}catch{return false;}}))noticeRoot._previewCycleTimer=setNoticeInterval(()=>previewStacks.forEach(stack=>stack._nextPreview?.()),2500);
-            noticeRoot._coverCycleTimer=setNoticeInterval(()=>noticeRoot.querySelectorAll('.notice-card.has-notice-bg').forEach(card=>card._coverNext?.()),2500);
             const refitAll=()=>{document.querySelectorAll('#tracker-homework-notice .notice-image.is-preview-active').forEach(img=>{if(img.complete&&img.naturalWidth)fitImage(img);});syncNoticeFoot();};
             document.querySelectorAll('#tracker-homework-notice .notice-image.is-preview-active').forEach(img=>{if(img.complete&&img.naturalWidth)requestAnimationFrame(()=>{fitImage(img);syncNoticeFoot();});else img.addEventListener('load',()=>requestAnimationFrame(()=>{fitImage(img);syncNoticeFoot();}),{once:true});});
             noticeRoot._onResize=()=>requestAnimationFrame(()=>{refitAll();window.syncOverflowMarquee?.(noticeRoot);window.syncRtlMarquee?.(noticeRoot);window.syncWeatherFlippers?.(noticeRoot,true);syncNoticeFlashBars(noticeRoot,true);});
@@ -13969,7 +13936,7 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
             const rotating=[...document.querySelectorAll('#tracker-homework-notice .notice-subject-tag[data-tags]')];if(rotating.length)tagTimer=setNoticeInterval(()=>rotating.forEach(chip=>{let tags=[];try{tags=JSON.parse(chip.dataset.tags||'[]');}catch{}if(tags.length<2)return;const index=(Number(chip.dataset.index||0)+1)%tags.length;chip.classList.add('is-flipping');setTimeout(()=>{chip.textContent=tags[index];chip.dataset.index=String(index);chip.classList.remove('is-flipping');},110);}),2600);
             window.SceneActivity?.refresh?.();
         }
-        function closeNotice(root=document.getElementById('tracker-homework-notice')){if(root?._onResize)window.removeEventListener('resize',root._onResize);if(root?._onVisibility)document.removeEventListener('visibilitychange',root._onVisibility);root?.querySelectorAll?.('.notice-flash-bar')?.forEach(clearNoticeFlashBar);const clearFn=root?._clearNoticeInterval||(t=>clearInterval(t));if(root?._coverCycleTimer)clearFn(root._coverCycleTimer);if(root?._previewCycleTimer)clearFn(root._previewCycleTimer);if(tagTimer){clearFn(tagTimer);tagTimer=0;}root?._jumpTopRecord?.cleanup?.();root?.remove();window.syncNoticeBottomBarLock?.(false);window.SharedJumpTop?.schedule?.();window.SceneActivity?.refresh?.();}
+        function closeNotice(root=document.getElementById('tracker-homework-notice')){if(root?._onResize)window.removeEventListener('resize',root._onResize);if(root?._onVisibility)document.removeEventListener('visibilitychange',root._onVisibility);root?.querySelectorAll?.('.notice-flash-bar')?.forEach(clearNoticeFlashBar);const clearFn=root?._clearNoticeInterval||(t=>clearInterval(t));if(root?._previewCycleTimer)clearFn(root._previewCycleTimer);if(tagTimer){clearFn(tagTimer);tagTimer=0;}root?._jumpTopRecord?.cleanup?.();root?.remove();window.syncNoticeBottomBarLock?.(false);window.SharedJumpTop?.schedule?.();window.SceneActivity?.refresh?.();}
         window.closeHomeworkNotice = closeNotice;
         window.openHomeNotificationsFromBell = async function() {
             if (!hasTrackerAccess()) return;
@@ -16498,7 +16465,7 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
         const MOVIE_NOTIF_STORAGE_KEY = 'cinespace_movie_notifs_v1';
         const MOVIE_NOTIF_CHECK_KEY = 'cinespace_movie_notif_chk_v1';
         const MOVIE_REQ_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-        const ASSET_VER = '20261225-v69';
+        const ASSET_VER = '20261226-v73';
         const MOVIE_SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTqsWVwkzMK3Q3rgy9o-VKdgiM2kLS4M2Mci5eqkJhDc7zS7P7bYxTXN5Khra9axNMD59WkPvzjz1jC/pub?output=csv';
         const MOVIE_SHEET_META_CACHE_KEY = 'tracker_movie_sheet_meta_v1';
         let portalLoadPromise = null;
@@ -16861,7 +16828,6 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                     const c = cache[it.imdbId];
                     if (c && now - Number(c.at || 0) < 24 * 60 * 60 * 1000) {
                         it.movieMeta = c;
-                        if (!c.hasBackdropCheck) missing.push(it);
                     } else {
                         missing.push(it);
                     }
@@ -16881,9 +16847,8 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                     const id = it.imdbId;
                     const prev = cache[id];
                     let meta = (prev && typeof prev === 'object')
-                        ? { ...prev, backdrops: Array.isArray(prev.backdrops) ? [...prev.backdrops] : [], backdrop: prev.backdrop || '' }
-                        : { imdbId: id, title: it.titleHint || id.toUpperCase(), year: null, poster: '', backdrop: '', backdrops: [], rating: null, genres: [], age: '', type: cmType, at: now };
-                    const olaDrops = [], cmDrops = [];
+                        ? { ...prev }
+                        : { imdbId: id, title: it.titleHint || id.toUpperCase(), year: null, poster: '', rating: null, genres: [], age: '', type: cmType, at: now };
                     const fetcher = window.trackerFetchWithTimeout || ((u, opts) => fetch(u, opts));
                     const jobs = [
                         fetcher(`https://v3-cinemeta.strem.io/meta/${cmType}/${id}.json`, {}, 2100)
@@ -16892,7 +16857,6 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                                 if (!m) return;
                                 if (m.name) meta.title = m.name;
                                 if (m.poster) meta.poster = m.poster;
-                                if (m.background && m.background !== m.poster && !/\/poster\//i.test(m.background)) cmDrops.push(m.background);
                                 const ym = String(m.releaseInfo || m.year || '').match(/\b(19\d\d|20\d\d)\b/);
                                 if (ym) meta.year = Number(ym[1]);
                                 if (m.imdbRating && !Number.isNaN(Number(m.imdbRating))) meta.rating = Number(m.imdbRating);
@@ -16907,22 +16871,9 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                                 if (h.y && !meta.year) meta.year = Number(h.y);
                                 if (h.i?.imageUrl && !meta.poster) meta.poster = h.i.imageUrl;
                                 if (h.qid && !meta.type) meta.type = /tv/i.test(h.qid) ? 'series' : 'movie';
-                            }).catch(() => {}),
-                        (typeof WORKER_ORIGIN === 'string' && WORKER_ORIGIN
-                            ? fetcher(`${WORKER_ORIGIN}/?action=olamovies_media&id=${encodeURIComponent(id)}&t=${cmType}${it.titleHint ? `&q=${encodeURIComponent(it.titleHint)}` : ''}`, {}, 2200)
-                                .then(r => r && r.ok ? r.json() : null).then(d => {
-                                    if (Array.isArray(d?.backdrops)) d.backdrops.slice(0, 5).forEach(u => { if (u && typeof u === 'string') olaDrops.push(u.trim()); });
-                                }).catch(() => {})
-                            : Promise.resolve())
+                            }).catch(() => {})
                     ];
                     await Promise.allSettled(jobs);
-                    const mergedDrops = [];
-                    for (const u of [...olaDrops, ...cmDrops, ...(meta.backdrops || [])]) {
-                        if (u && u !== meta.poster && !mergedDrops.includes(u)) mergedDrops.push(u);
-                    }
-                    meta.backdrops = mergedDrops.slice(0, 6);
-                    meta.backdrop = meta.backdrops[0] || '';
-                    meta.hasBackdropCheck = true;
                     meta.at = Date.now();
                     cache[id] = meta;
                     it.movieMeta = meta;
@@ -16932,7 +16883,7 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                     new Promise(r => setTimeout(r, 2400))
                 ]);
                 saveMetaCache(cache);
-                return missing.some(it => Boolean(it.movieMeta?.title && it.movieMeta.title !== it.imdbId.toUpperCase()) || Boolean(it.movieMeta?.poster) || Boolean(it.movieMeta?.backdrop));
+                return missing.some(it => Boolean(it.movieMeta?.title && it.movieMeta.title !== it.imdbId.toUpperCase()) || Boolean(it.movieMeta?.poster));
             };
 
             const directPlay = (entry, meta = {}) => {

@@ -210,7 +210,6 @@
             const c = cache[it.imdbId];
             if (c && now - Number(c.at || 0) < META_TTL_MS) {
                 it.movieMeta = c;
-                if (!c.hasBackdropCheck) missing.push(it);
             } else {
                 missing.push(it);
             }
@@ -242,17 +241,14 @@
             const id = it.imdbId;
             const prev = cache[id];
             const meta = (prev && typeof prev === 'object')
-                ? { ...prev, backdrops: Array.isArray(prev.backdrops) ? [...prev.backdrops] : [], backdrop: prev.backdrop || '' }
-                : { imdbId: id, title: it.titleHint || id.toUpperCase(), year: null, poster: '', backdrop: '', backdrops: [], rating: null, genres: [], age: '', type: cmType, at: now };
-            const olaDrops = [];
-            const cmDrops = [];
+                ? { ...prev }
+                : { imdbId: id, title: it.titleHint || id.toUpperCase(), year: null, poster: '', rating: null, genres: [], age: '', type: cmType, at: now };
             await Promise.allSettled([
                 fetchJsonTimeout(`https://v3-cinemeta.strem.io/meta/${cmType}/${id}.json`, 2100).then(d => {
                     const m = d?.meta;
                     if (!m) return;
                     if (m.name) meta.title = m.name;
                     if (m.poster) meta.poster = m.poster;
-                    if (m.background && m.background !== m.poster && !/\/poster\//i.test(m.background)) cmDrops.push(m.background);
                     const ym = String(m.releaseInfo || m.year || '').match(/\b(19\d\d|20\d\d)\b/);
                     if (ym) meta.year = Number(ym[1]);
                     if (m.imdbRating && !Number.isNaN(Number(m.imdbRating))) meta.rating = Number(m.imdbRating);
@@ -266,22 +262,8 @@
                     if (h.y && !meta.year) meta.year = Number(h.y);
                     if (h.i?.imageUrl && !meta.poster) meta.poster = h.i.imageUrl;
                     if (h.qid && !meta.type) meta.type = /tv/i.test(h.qid) ? 'series' : 'movie';
-                }),
-                fetchJsonTimeout(`${WORKER_ORIGIN}/?action=olamovies_media&id=${encodeURIComponent(id)}&t=${cmType}${it.titleHint ? `&q=${encodeURIComponent(it.titleHint)}` : ''}`, 2200).then(d => {
-                    if (Array.isArray(d?.backdrops)) {
-                        d.backdrops.slice(0, 5).forEach(u => {
-                            if (u && typeof u === 'string') olaDrops.push(u.trim());
-                        });
-                    }
                 })
             ]);
-            const mergedDrops = [];
-            for (const u of [...olaDrops, ...cmDrops, ...(meta.backdrops || [])]) {
-                if (u && u !== meta.poster && !mergedDrops.includes(u)) mergedDrops.push(u);
-            }
-            meta.backdrops = mergedDrops.slice(0, 6);
-            meta.backdrop = meta.backdrops[0] || '';
-            meta.hasBackdropCheck = true;
             meta.at = Date.now();
             cache[id] = meta;
             it.movieMeta = meta;
@@ -291,7 +273,7 @@
             new Promise(r => setTimeout(r, 2400))
         ]);
         saveMetaCache(cache);
-        return missing.some(it => Boolean(it.movieMeta?.title && it.movieMeta.title !== it.imdbId.toUpperCase()) || Boolean(it.movieMeta?.poster) || Boolean(it.movieMeta?.backdrop));
+        return missing.some(it => Boolean(it.movieMeta?.title && it.movieMeta.title !== it.imdbId.toUpperCase()) || Boolean(it.movieMeta?.poster));
     }
 
     function ensureStyles() {
@@ -301,17 +283,10 @@
         style.textContent = `
 #summary-homework-popup .summary-homework-card.is-movie-notice{border-color:rgba(56,189,248,.42);padding:7px 9px;cursor:pointer}
 #summary-homework-popup .summary-homework-card.is-movie-notice:has(.summary-homework-image){grid-template-columns:minmax(0,57%) minmax(0,1fr)}
-#summary-homework-popup .summary-homework-card.is-movie-notice .summary-homework-bg{object-fit:fill;opacity:.78;-webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,.98) 0%,rgba(0,0,0,.88) 58%,rgba(0,0,0,.34) 86%,transparent 100%);mask-image:linear-gradient(180deg,rgba(0,0,0,.98) 0%,rgba(0,0,0,.88) 58%,rgba(0,0,0,.34) 86%,transparent 100%)}
-#summary-homework-popup .summary-homework-card.is-movie-notice .summary-homework-bg.is-portrait-bg{object-fit:cover;object-position:center 22%;opacity:.32;filter:blur(4px) saturate(1.15)}
-body.day-theme #summary-homework-popup .summary-homework-card.is-movie-notice .summary-homework-bg{opacity:.72;-webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,.98) 0%,rgba(0,0,0,.92) 62%,rgba(0,0,0,.44) 88%,transparent 100%);mask-image:linear-gradient(180deg,rgba(0,0,0,.98) 0%,rgba(0,0,0,.92) 62%,rgba(0,0,0,.44) 88%,transparent 100%)}
-body.day-theme #summary-homework-popup .summary-homework-card.is-movie-notice .summary-homework-bg.is-portrait-bg{opacity:.24}
-body:not(.day-theme) #summary-homework-popup .summary-homework-card.is-movie-notice.has-homework-bg::before{background:linear-gradient(180deg,rgba(6,9,18,.28) 0%,rgba(6,9,18,.14) 58%,transparent 100%) !important}
-body.day-theme #summary-homework-popup .summary-homework-card.is-movie-notice.has-homework-bg::before{background:linear-gradient(180deg,rgba(248,250,252,.52) 0%,rgba(248,250,252,.28) 58%,transparent 100%) !important}
 #summary-homework-popup .summary-homework-card.is-movie-notice .summary-homework-meta-row{min-height:18px;gap:3.5px}
 #summary-homework-popup .summary-homework-card.is-movie-notice .summary-homework-meta-row+.summary-homework-meta-row{margin-top:3px}
-#summary-homework-popup .summary-movie-title{display:block;margin-top:3px;color:#f8fafc;font-size:12px;font-weight:900;line-height:1.25;white-space:normal;overflow-wrap:anywhere;word-break:break-word;text-shadow:0 1px 3px rgba(0,0,0,.96)}
-body.day-theme #summary-homework-popup .summary-movie-title{color:#0f172a;text-shadow:0 1px 2px rgba(255,255,255,.98),0 0 8px rgba(255,255,255,.92),0 0 14px rgba(255,255,255,.78)}
-body.day-theme #summary-homework-popup .summary-homework-card.is-movie-notice .summary-homework-topic{text-shadow:0 1px 2px rgba(255,255,255,.98),0 0 8px rgba(255,255,255,.92)}
+#summary-homework-popup .summary-movie-title{display:block;margin-top:3px;color:#f8fafc;font-size:12px;font-weight:900;line-height:1.25;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
+body.day-theme #summary-homework-popup .summary-movie-title{color:#0f172a}
 #summary-homework-popup .summary-mov-chip{display:inline-flex;max-width:100%;min-height:18px;align-items:center;border:1px solid rgba(203,213,225,.28);border-radius:6px;padding:1px 6px;font-size:9.5px;line-height:1.2;font-weight:900;letter-spacing:.015em;white-space:nowrap}
 #summary-homework-popup .summary-mov-chip.is-mov-type{background:rgba(99,102,241,.28);border-color:rgba(129,140,248,.5);color:#e0e7ff}
 #summary-homework-popup .summary-mov-chip.is-mov-rate{background:rgba(2,6,23,.82);border-color:rgba(245,197,24,.55);color:#fde68a;gap:4px}
@@ -370,16 +345,6 @@ body.day-theme #summary-homework-popup .summary-movie-eps{background:rgba(2,132,
         const subChipsHtml = metaRowParts.length ? `<div class="summary-homework-meta-row">${metaRowParts.join('')}</div>` : '';
         const epLineHtml = item.episodeSummary ? `<div class="summary-movie-eps">📺 ${escapeHtml(item.episodeSummary)}</div>` : '';
 
-        const dropList = [...(Array.isArray(meta.backdrops) ? meta.backdrops : []), meta.backdrop]
-            .map(u => String(u || '').trim())
-            .filter(u => u && u !== mPoster);
-        const dedupDrops = [];
-        for (const u of dropList) {
-            if (!dedupDrops.includes(u)) dedupDrops.push(u);
-        }
-        const coverList = [...dedupDrops.slice(0, 5), ...(mPoster ? [mPoster] : [])];
-        const firstBg = coverList[0] || '';
-        const bgHtml = firstBg ? `<img class="summary-homework-bg" src="${escapeHtml(firstBg)}" data-covers="${escapeHtml(JSON.stringify(coverList))}" alt="" aria-hidden="true" loading="eager" decoding="async" referrerpolicy="no-referrer">` : '';
         const previewItems = mPoster ? [{ url: mPoster, fallback: '' }] : [];
         const imageHtml = previewItems.length ? `<div class="summary-homework-image-stack" data-preview-items="${escapeHtml(JSON.stringify(previewItems))}"><img class="summary-homework-image is-preview-active" src="${escapeHtml(mPoster)}" alt="${escapeHtml(mTitle)}" loading="lazy" decoding="async" referrerpolicy="no-referrer"><img class="summary-homework-image is-preview-idle" alt="" aria-hidden="true" decoding="async"></div>` : '';
 
@@ -390,20 +355,10 @@ body.day-theme #summary-homework-popup .summary-movie-eps{background:rgba(2,132,
         if (item.primaryEpisode) destUrl.searchParams.set('ep', String(item.primaryEpisode));
         if (mTitle && mTitle !== item.imdbId.toUpperCase()) destUrl.searchParams.set('mtitle', mTitle.slice(0, 80));
 
-        return `<article class="summary-homework-card is-movie-notice${firstBg ? ' has-homework-bg' : ''}" data-summary-open="${escapeHtml(destUrl.href)}" data-summary-movie-id="${escapeHtml(item.imdbId)}" role="link" tabindex="0" aria-label="Open ${escapeHtml(mTitle)}">${bgHtml}<div class="summary-homework-copy"><div class="summary-homework-meta-row">${topChips.join('')}</div><b class="summary-movie-title">${escapeHtml(mTitle)}${mYear ? ` <span style="opacity:.78;font-weight:700">(${escapeHtml(mYear)})</span>` : ''}</b>${epLineHtml}${subChipsHtml}${uploadHtml}</div>${imageHtml}</article>`;
+        return `<article class="summary-homework-card is-movie-notice" data-summary-open="${escapeHtml(destUrl.href)}" data-summary-movie-id="${escapeHtml(item.imdbId)}" role="link" tabindex="0" aria-label="Open ${escapeHtml(mTitle)}"><div class="summary-homework-copy"><div class="summary-homework-meta-row">${topChips.join('')}</div><b class="summary-movie-title">${escapeHtml(mTitle)}${mYear ? ` <span style="opacity:.78;font-weight:700">(${escapeHtml(mYear)})</span>` : ''}</b>${epLineHtml}${subChipsHtml}${uploadHtml}</div>${imageHtml}</article>`;
     }
 
-    function wireMovieBgCards(popupRoot) {
-        if (!popupRoot) return;
-        const applyOrientation = (img) => {
-            if (!img || !img.naturalWidth) return;
-            img.classList.toggle('is-portrait-bg', img.naturalHeight > img.naturalWidth * 1.05);
-        };
-        popupRoot.querySelectorAll('.summary-homework-card.is-movie-notice .summary-homework-bg').forEach(img => {
-            if (img.complete && img.naturalWidth) applyOrientation(img);
-            img.addEventListener('load', () => applyOrientation(img));
-        });
-    }
+    function wireMovieBgCards() {}
 
     function splitRows(rows) {
         const academicRows = [];

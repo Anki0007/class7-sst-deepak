@@ -808,14 +808,15 @@
     if (!ep) return false;
     return isExplicitMediaText(`${ep.name || ""} ${ep.summary || ""}`);
   }
-  function renderPosterInner(rawUrls, fallbackText, subText = "", targetWidth = 240, imdbId = null, adultItem = null) {
+  function renderPosterInner(rawUrls, fallbackText, subText = "", targetWidth = 240, imdbId = null, adultItem = null, imgOpts = null) {
     const init = (String(fallbackText || "?").trim()[0] || "?").toUpperCase();
     const fb = `<div class="mr-poster-fb" style="background:${fallbackTone(fallbackText)}"><b>${esc(init)}</b>${subText ? `<span>${esc(subText)}</span>` : ""}</div>`;
     const cands = buildImageCandidates(rawUrls, targetWidth, imdbId);
     const ad = adultItem ? getAdultBlurState(adultItem) : { blur: false };
     if (!cands.length) return fb;
     const rest = cands.slice(1);
-    return `${fb}<img src="${esc(cands[0])}"${rest.length ? ` data-fallbacks="${esc(rest.join("||"))}"` : ""} class="${ad.blur ? "mr-adult-blur" : ""}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="window.__movieImgFallback(this)" />`;
+    const eager = Boolean(imgOpts?.eager);
+    return `${fb}<img src="${esc(cands[0])}"${rest.length ? ` data-fallbacks="${esc(rest.join("||"))}"` : ""} class="${ad.blur ? "mr-adult-blur" : ""}" alt="" loading="${eager ? "eager" : "lazy"}" decoding="${eager ? "sync" : "async"}" referrerpolicy="no-referrer" onerror="window.__movieImgFallback(this)" />`;
   }
   function renderCastPhoto(rawUrlOrList, name, role = "") {
     const init = esc((String(name || "?").trim()[0] || "?").toUpperCase());
@@ -828,13 +829,54 @@
     const rest = cands.slice(1);
     return `${base}<img src="${esc(cands[0])}"${rest.length ? ` data-fallbacks="${esc(rest.join("||"))}"` : ""} data-cast-name="${esc(name)}"${role ? ` data-cast-role="${esc(role)}"` : ""} alt="${esc(name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="window.__movieImgFallback(this)" />`;
   }
-  function renderThumbImg(rawUrl, code, blurAdult = false) {
+  function renderThumbImg(rawUrl, code, blurAdult = false, imgOpts = null) {
     const base = `<span>${esc(code)}</span>`;
     const cands = buildImageCandidates(rawUrl, 200, null);
     if (!cands.length) return base;
     const rest = cands.slice(1);
     const useBlur = Boolean(!isAdminNow() && blurAdult);
-    return `${base}<img src="${esc(cands[0])}"${rest.length ? ` data-fallbacks="${esc(rest.join("||"))}"` : ""} class="${useBlur ? "mr-adult-blur" : ""}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="window.__movieImgFallback(this)" />`;
+    const eager = Boolean(imgOpts?.eager);
+    return `${base}<img src="${esc(cands[0])}"${rest.length ? ` data-fallbacks="${esc(rest.join("||"))}"` : ""} class="${useBlur ? "mr-adult-blur" : ""}" alt="" loading="${eager ? "eager" : "lazy"}" decoding="${eager ? "sync" : "async"}" referrerpolicy="no-referrer" onerror="window.__movieImgFallback(this)" />`;
+  }
+
+  const PRESERVABLE_IMG_SEL = ".mr-req-poster img, .mr-ep-thumb img, .mr-hero-poster img, .mr-card-poster img";
+  function collectLoadedImgMap(rootEl, poolOut = null) {
+    const pool = poolOut || new Map();
+    if (!rootEl || typeof rootEl.querySelectorAll !== "function") return pool;
+    rootEl.querySelectorAll(PRESERVABLE_IMG_SEL).forEach(img => {
+      const src = img.getAttribute("src") || "";
+      if (!src || !img.complete || img.naturalWidth <= 0) return;
+      let arr = pool.get(src);
+      if (!arr) { arr = []; pool.set(src, arr); }
+      arr.push(img);
+    });
+    return pool;
+  }
+  function mountHtmlPreservingLoadedImgs(container, nextHtml, externalPool = null) {
+    if (!container) return;
+    const pool = new Map();
+    if (externalPool && externalPool.size) {
+      externalPool.forEach((arr, k) => { if (arr?.length) pool.set(k, [...arr]); });
+    }
+    collectLoadedImgMap(container, pool);
+    const tmp = document.createElement("div");
+    tmp.innerHTML = nextHtml;
+    if (pool.size) {
+      tmp.querySelectorAll(PRESERVABLE_IMG_SEL).forEach(newImg => {
+        const src = newImg.getAttribute("src") || "";
+        const q = pool.get(src);
+        const oldImg = q && q.length ? q.shift() : null;
+        if (!oldImg) return;
+        oldImg.className = newImg.className;
+        oldImg.alt = newImg.alt || "";
+        if (newImg.hasAttribute("data-fallbacks")) oldImg.setAttribute("data-fallbacks", newImg.getAttribute("data-fallbacks"));
+        else oldImg.removeAttribute("data-fallbacks");
+        oldImg.setAttribute("loading", newImg.getAttribute("loading") || "eager");
+        oldImg.setAttribute("decoding", newImg.getAttribute("decoding") || "sync");
+        newImg.replaceWith(oldImg);
+      });
+    }
+    container.replaceChildren(...tmp.childNodes);
   }
 
   function formatVotes(n) {
@@ -4178,84 +4220,14 @@
     const bannerEls = [...document.querySelectorAll("[data-mr-quota-banner-cd]")];
     const disEls = [...document.querySelectorAll("[data-mr-dis-cd]")];
     const flipEls = [...document.querySelectorAll("[data-mr-ep-flip]")];
-    const reqHeroes = [...document.querySelectorAll("[data-mr-req-slides]")];
-    if (!bannerEls.length && !disEls.length && !flipEls.length && !reqHeroes.length) return;
+    if (!bannerEls.length && !disEls.length && !flipEls.length) return;
     bannerQuotaTimer = window.setInterval(() => {
       if (document.hidden) return;
       const liveBanners = bannerEls.filter(el => el.isConnected);
       const liveDis = disEls.filter(el => el.isConnected);
       const liveFlips = flipEls.filter(el => el.isConnected);
-      const liveHeroes = reqHeroes.filter(el => el.isConnected);
-      if (!liveBanners.length && !liveDis.length && !liveFlips.length && !liveHeroes.length) { clearBannerQuotaTimer(); return; }
+      if (!liveBanners.length && !liveDis.length && !liveFlips.length) { clearBannerQuotaTimer(); return; }
       flipCycleTick = (flipCycleTick + 1) % 3000;
-      // Cycle dual-layer backdrops smoothly across multi-slide Request Card heroes every 4s
-      if (liveHeroes.length && (flipCycleTick % 4) === 0 && flipCycleTick > 0) {
-        for (let i = 0; i < liveHeroes.length; i++) {
-          const hero = liveHeroes[i];
-          if (hero._bgSwapping) continue;
-          let slides = hero._slidesArr;
-          if (!slides) {
-            try { slides = JSON.parse(hero.getAttribute("data-mr-req-slides") || "[]"); } catch { slides = []; }
-            hero._slidesArr = Array.isArray(slides) ? slides : [];
-          }
-          if (hero._slidesArr.length < 2) continue;
-          const curLayer = hero.querySelector('.mr-req-bg-img.is-loaded');
-          const nextLayer = [...hero.querySelectorAll('.mr-req-bg-img')].find(img => img !== curLayer);
-          if (!curLayer || !nextLayer) continue;
-          const nxtIdx = ((Number(hero.dataset.slideIdx || 0) + 1) % hero._slidesArr.length);
-          hero.dataset.slideIdx = String(nxtIdx);
-          const nextSrc = hero._slidesArr[nxtIdx];
-          hero._bgSwapping = true;
-          const finishSwap = () => {
-            hero._bgSwapping = false;
-            if (!nextLayer.isConnected || !curLayer.isConnected) return;
-            nextLayer.style.zIndex = "1";
-            curLayer.style.zIndex = "0";
-            let swapCleaned = false;
-            let swapFallbackTid = 0;
-            const cleanupSwap = () => {
-              if (swapCleaned) return;
-              swapCleaned = true;
-              if (swapFallbackTid) { clearTimeout(swapFallbackTid); swapFallbackTid = 0; }
-              nextLayer.removeEventListener("transitionend", onSwapEnd);
-              if (nextLayer.isConnected) {
-                // If compositor stalled/deferred transition off-screen, finalize .is-loaded target opacity cleanly before hiding curLayer
-                if (parseFloat(window.getComputedStyle(nextLayer).opacity || "0") < 0.35) {
-                  nextLayer.style.transition = "none";
-                  void window.getComputedStyle(nextLayer).opacity;
-                  nextLayer.style.transition = "";
-                }
-                nextLayer.style.zIndex = "0";
-              }
-              if (curLayer.isConnected) curLayer.classList.remove("is-loaded");
-            };
-            const onSwapEnd = (ev) => {
-              if (ev.target === nextLayer && ev.propertyName === "opacity") cleanupSwap();
-            };
-            requestAnimationFrame(() => {
-              if (!nextLayer.isConnected || !curLayer.isConnected) return;
-              void nextLayer.offsetWidth;
-              nextLayer.addEventListener("transitionend", onSwapEnd);
-              nextLayer.classList.add("is-loaded");
-              void window.getComputedStyle(nextLayer).opacity;
-              swapFallbackTid = window.setTimeout(cleanupSwap, 920);
-            });
-          };
-          nextLayer.removeAttribute("loading");
-          nextLayer.onload = () => {
-            if (nextLayer.isConnected && nextLayer.naturalWidth >= 20) {
-              nextLayer.classList.toggle("is-portrait-bg", nextLayer.naturalHeight > nextLayer.naturalWidth * 1.05);
-            }
-            finishSwap();
-          };
-          nextLayer.onerror = () => {
-            hero._bgSwapping = false;
-            hero._slidesArr = (hero._slidesArr || []).filter(u => u !== nextSrc);
-          };
-          if (nextLayer.getAttribute("src") === nextSrc && nextLayer.complete && nextLayer.naturalWidth >= 20) finishSwap();
-          else nextLayer.src = nextSrc;
-        }
-      }
       if (liveBanners.length && !isAdminNow()) {
         const freshQ = getClientQuotaSnapshot();
         if (!freshQ.blockedBy) {
@@ -4564,7 +4536,8 @@
       if (!quiet) {
         state.reqLoading = true;
         const overlay = document.getElementById("movie-portal-overlay");
-        if (overlay && state.mode === "requests") renderRequestsContent();
+        const panelEl = overlay?.querySelector("[data-mr-req-panel]");
+        if (overlay && state.mode === "requests" && panelEl && !panelEl.children.length) renderRequestsContent();
       }
 
       // Flush any pending offline-created items first
@@ -5205,6 +5178,7 @@
     const ov = ensurePortalOverlay();
     const head = ov.querySelector("[data-mr-ov-head]");
     const body = ov.querySelector("[data-mr-ov-body]");
+    const prevLoadedImgs = collectLoadedImgMap(body);
     clearSearchState(false);
     head.innerHTML = `<div class="mr-search-credit-shell"><div class="mr-overlay-pill is-movie-search-open"><div class="mr-pill-search-wrap">${ICON_SEARCH}<input type="search" class="mr-pill-input" data-mr-req-search placeholder="Search movie, series, anime..." autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" /><button type="button" class="mr-pill-clear" data-mr-req-clear aria-label="Clear">×</button><button type="button" class="mr-pill-go" data-mr-req-go>Go</button></div><button type="button" class="mr-circle-btn" data-mr-req-refresh aria-label="Refresh requests" title="Refresh">${ICON_REFRESH}</button><button type="button" class="mr-circle-btn is-close" data-mr-close-ov aria-label="Close requests">×</button></div><div class="mr-det-quota-bar hidden" data-mr-quota-req></div></div>`;
     body.innerHTML = `<div class="mr-det-search-stage is-req-stage hidden" data-mr-req-search-stage><div class="mr-det-back-row"><button type="button" class="mr-back-show-pill" data-mr-back-reqs>← Back to Requests</button></div><div class="mr-det-search-inner" data-mr-req-search-mount></div></div><div class="mr-panel-root" data-mr-req-panel></div>`;
@@ -5283,7 +5257,7 @@
       if (ov._isReqSearching?.()) hideReqSearch(true);
       syncRequestsFromCloud();
     };
-    renderRequestsContent();
+    renderRequestsContent({ imgPool: prevLoadedImgs });
     refreshVisibleQuotaUI();
     ensureQuotaSynced();
     ov._syncDock?.();
@@ -5518,13 +5492,45 @@
     ta.remove();
   }
 
-  function renderRequestsContent() {
+  function renderRequestsContent(renderOpts = {}) {
     const panel = document.querySelector("[data-mr-req-panel]");
     if (!panel) return;
     savedRequests = pruneExpired(savedRequests);
     const admin = isAdminNow();
     const myKey = currentStudentName().normalize("NFKC").replace(/\s+/g, "").toLowerCase();
     const baseList = admin ? savedRequests : savedRequests.filter(r => !r.requesterKey || r.requesterKey === myKey);
+    const unreadNotifCount = admin ? movieNotifs.filter(n => !n.read).length : 0;
+    const sheetMatchSigFor = (imdbId, sNum, eNum) => {
+      const ms = window.MovieSheetSync?.getMatchesForShow?.(imdbId, sNum, eNum) || [];
+      return ms.slice(0, 6).map(m => `${m.url || ""}|${m.label || ""}|${m.size || ""}|${m.driveId || ""}`).join(",");
+    };
+    const seenSigs = new Set();
+    const reqSig = [
+      admin ? 1 : 0,
+      myKey,
+      state.activeReqFilter,
+      state.adminNameFilter,
+      unreadNotifCount,
+      admin ? movieNotifs.slice(0, 12).map(n => `${n.id}:${n.read ? 1 : 0}:${n.expiresAt || 0}`).join(",") : "",
+      baseList.map(r => {
+        const isEp = r.type === "episode" || Boolean(r.seasonNum && r.episodeNum);
+        const hK = `reqh_${r.imdbId || normStr(isEp ? (r.parentShow || r.title) : r.title)}`;
+        const hMeta = enrichCache.get(hK);
+        const epHyd = isEp ? epHydrateCache.get(`${r.imdbId || normStr(r.parentShow || r.title)}_s${Number(r.seasonNum || 1)}_e${Number(r.episodeNum || 1)}`) : null;
+        let smSig = "";
+        const smKey = `${r.imdbId || ""}|${r.seasonNum || ""}|${r.episodeNum || ""}`;
+        if (r.imdbId && !seenSigs.has(smKey)) {
+          seenSigs.add(smKey);
+          smSig = isEp
+            ? `${sheetMatchSigFor(r.imdbId, r.seasonNum, r.episodeNum)}~${sheetMatchSigFor(r.imdbId, r.seasonNum, null)}`
+            : sheetMatchSigFor(r.imdbId, null, null);
+        }
+        return `${r.id}|${r.status || ""}|${r.title || ""}|${r.parentShow || ""}|${r.poster || ""}|${r.parentPoster || ""}|${r.seasonNum || ""}|${r.episodeNum || ""}|${r.rating || ""}|${r.tagline || ""}|${r.adminMessage || ""}|${r.userNote || ""}|${r._pendingSync ? 1 : 0}|${r.expiresAt || ""}|${String(r.plot || "").length}|${String(r.parentPlot || "").length}|${hMeta ? (hMeta.tagline || "") + ":" + (hMeta.rating || "") + ":" + String(hMeta.plot || "").length : ""}|${epHyd ? (epHyd.rating || "") + ":" + String(epHyd.plot || "").length : ""}|${smSig}`;
+      }).join(";")
+    ].join("||");
+    if (!renderOpts.force && panel._lastReqSig === reqSig && panel.querySelector(".mr-kpi-grid")) return;
+    panel._lastReqSig = reqSig;
+    const prevReqScrollTop = panel.querySelector("[data-mr-req-list]")?.scrollTop || 0;
     const counts = { total: baseList.length, pending: 0, approved: 0, disapproved: 0 };
     baseList.forEach(r => { if (r.status === "approved") counts.approved++; else if (r.status === "disapproved") counts.disapproved++; else counts.pending++; });
     const dotCls = (state.reqSyncStatus === "offline" || state.reqLoading) ? "warn" : (state.reqSyncStatus === "error" ? "err" : "");
@@ -5631,20 +5637,6 @@
         const yearStr = req.year ? formatYearDisplay(req) : "";
         const cleanReqAge = sanitizeAgeDisplay(req.age || heroMeta.age);
         const taglineTxt = String(req.tagline || heroMeta.tagline || "").trim();
-        const posterFb = cleanImgUrl(req.poster);
-        const primaryDrops = [...new Set([
-          ...(Array.isArray(heroMeta.backdrops) ? heroMeta.backdrops : []),
-          ...(Array.isArray(req.backdrops) ? req.backdrops : []),
-          req.backdrop, heroMeta.backdrop
-        ].map(cleanImgUrl).filter(Boolean).filter(u => u !== posterFb))];
-        const secondaryDrop = req.imdbId ? cleanImgUrl(`https://images.metahub.space/background/medium/${req.imdbId}/img`) : "";
-        const slideList = [...new Set([
-          ...primaryDrops,
-          ...(secondaryDrop && secondaryDrop !== posterFb ? [secondaryDrop] : []),
-          ...(!primaryDrops.length && !secondaryDrop && posterFb ? [posterFb] : [])
-        ].filter(Boolean))].slice(0, 6);
-        const bgUrl = slideList[0] || "";
-        const secondBg = slideList[1] || "";
         const ratingVal = req.rating || heroMeta.rating || null;
         const genresArr = (req.genres?.length ? req.genres : (heroMeta.genres || [])).slice(0, 3);
         const showSt = req.statusObj || heroMeta.statusObj || null;
@@ -5680,14 +5672,10 @@
         const hKey = req.imdbId || `id_${req.id}`;
 
         return `<article class="mr-req-card is-hero-card status-${st}" data-mr-req-id="${esc(req.id)}" data-mr-hero-key="${esc(hKey)}">
-        <div class="mr-req-hero" data-mr-hero-expand="${esc(req.id)}" data-mr-req-slides="${esc(JSON.stringify(slideList))}" data-mr-poster-fb="${esc(posterFb || "")}" data-slide-idx="0">
-          <img class="mr-req-bg-img is-layer-a${bgUrl ? " is-loaded" : ""}" data-mr-req-bg="${esc(hKey)}"${bgUrl ? ` src="${esc(bgUrl)}"` : ""} alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />
-          <img class="mr-req-bg-img is-layer-b" data-mr-req-bg-b="${esc(hKey)}"${secondBg ? ` src="${esc(secondBg)}"` : ""} alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />
-          <div class="mr-req-bg-scrim" aria-hidden="true"></div>
-          <div class="mr-req-bg-tint" aria-hidden="true"></div>
+        <div class="mr-req-hero" data-mr-hero-expand="${esc(req.id)}">
           <div class="mr-req-hero-row is-float-flow">
             <div class="mr-req-poster" role="button" tabindex="0" data-mr-open-req="${esc(req.id)}" aria-label="Open ${esc(req.title)} details">
-              ${renderPosterInner(req.poster, req.title, yearStr || req.type, 240, req.imdbId, req)}
+              ${renderPosterInner(req.poster, req.title, yearStr || req.type, 240, req.imdbId, req, { eager: true })}
               ${renderPosterCornerRatingHTML(ratingVal, `data-mr-req-score="${esc(hKey)}"`)}
             </div>
             <div class="mr-req-hero-top">
@@ -5746,22 +5734,6 @@
         const yearStr = grp.year ? String(grp.year) : (heroMeta.year ? String(heroMeta.year) : "");
         const cleanGrpAge = sanitizeAgeDisplay(grp.age || heroMeta.age);
         const taglineTxt = String(grp.tagline || grp.firstReq?.tagline || heroMeta.tagline || "").trim();
-        const grpPosterFb = cleanImgUrl(grp.poster);
-        const grpPrimaryDrops = [...new Set([
-          ...(Array.isArray(heroMeta.backdrops) ? heroMeta.backdrops : []),
-          ...(Array.isArray(grp.firstReq?.backdrops) ? grp.firstReq.backdrops : []),
-          grp.backdrop, grp.firstReq?.backdrop, heroMeta.backdrop
-        ].map(cleanImgUrl).filter(Boolean).filter(u => u !== grpPosterFb && !/\/poster\//i.test(u)))];
-        const grpEpStills = eps.map(ep => cleanImgUrl(ep?.poster)).filter(u => u && u !== grpPosterFb && !/\/poster\//i.test(u)).slice(0, 4);
-        const grpSecondaryDrop = grp.imdbId ? cleanImgUrl(`https://images.metahub.space/background/medium/${grp.imdbId}/img`) : "";
-        const slideList = [...new Set([
-          ...grpPrimaryDrops,
-          ...grpEpStills,
-          ...(grpSecondaryDrop && grpSecondaryDrop !== grpPosterFb ? [grpSecondaryDrop] : []),
-          ...(!grpPrimaryDrops.length && !grpEpStills.length && !grpSecondaryDrop && grpPosterFb ? [grpPosterFb] : [])
-        ].filter(Boolean))].slice(0, 6);
-        const bgUrl = slideList[0] || "";
-        const secondBg = slideList[1] || "";
         const ratingVal = grp.rating || heroMeta.rating || null;
         const showSt = grp.firstReq?.statusObj || heroMeta.statusObj || null;
         const genresArr = (grp.genres?.length ? grp.genres : (heroMeta.genres || [])).slice(0, 3);
@@ -5813,7 +5785,7 @@
             return `<div class="mr-req-ep-card status-${st}" data-mr-req-id="${esc(ep.id)}" data-mr-ep-expandable>
               <div class="mr-req-ep-flow">
                 <div class="mr-ep-thumb mr-req-ep-thumb" role="button" tabindex="0" data-mr-open-req="${esc(ep.id)}" aria-label="Open ${esc(ep.title)}">
-                  ${renderThumbImg(ep.poster, epCode, getAdultBlurState(ep).blur)}
+                  ${renderThumbImg(ep.poster, epCode, getAdultBlurState(ep).blur, { eager: true })}
                   ${renderPosterCornerRatingHTML(epRate, `data-mr-req-ep-rate="${esc(ep.id)}"`, "is-ep-tl")}
                 </div>
                 <div class="mr-req-rtools-top">
@@ -5848,14 +5820,10 @@
         }).join("");
 
         return `<article class="mr-req-card is-hero-card is-series-group status-${aggSt}" data-mr-series-grp="${esc(grp.key)}" data-mr-hero-key="${esc(hKey)}">
-          <div class="mr-req-hero" data-mr-hero-expand="${esc(grp.firstReq.id)}" data-mr-req-slides="${esc(JSON.stringify(slideList))}" data-mr-poster-fb="${esc(grpPosterFb || "")}" data-slide-idx="0">
-            <img class="mr-req-bg-img is-layer-a${bgUrl ? " is-loaded" : ""}" data-mr-req-bg="${esc(hKey)}"${bgUrl ? ` src="${esc(bgUrl)}"` : ""} alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />
-            <img class="mr-req-bg-img is-layer-b" data-mr-req-bg-b="${esc(hKey)}"${secondBg ? ` src="${esc(secondBg)}"` : ""} alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />
-            <div class="mr-req-bg-scrim" aria-hidden="true"></div>
-            <div class="mr-req-bg-tint" aria-hidden="true"></div>
+          <div class="mr-req-hero" data-mr-hero-expand="${esc(grp.firstReq.id)}">
             <div class="mr-req-hero-row is-float-flow">
               <div class="mr-req-poster" role="button" tabindex="0" data-mr-open-parent="${esc(grp.firstReq.id)}" aria-label="Open ${esc(grp.showTitle)} series details">
-                ${renderPosterInner(grp.poster, grp.showTitle, yearStr || "Series", 240, grp.imdbId, grp.firstReq)}
+                ${renderPosterInner(grp.poster, grp.showTitle, yearStr || "Series", 240, grp.imdbId, grp.firstReq, { eager: true })}
                 ${renderPosterCornerRatingHTML(ratingVal, `data-mr-req-score="${esc(hKey)}"`)}
               </div>
               <div class="mr-req-hero-top">
@@ -5880,7 +5848,6 @@
       return entries.map(e => e.kind === "series" ? renderSeriesGroupCard(e) : renderSingleCard(e.req)).join("");
     };
 
-    const unreadNotifCount = admin ? movieNotifs.filter(n => !n.read).length : 0;
     const notifHtml = (admin && movieNotifs.length) ? `
       <div class="mr-notif-box">
         <div class="mr-notif-head">
@@ -5903,16 +5870,21 @@
         </div>
       </div>` : "";
 
-    panel.innerHTML = `
+    const nextPanelHtml = `
       ${notifHtml}
       <div class="mr-kpi-grid"${notifHtml ? "" : ' style="margin-top:6px;"'}>
-        <button type="button" class="mr-kpi-card is-all${state.activeReqFilter === "all" ? " active" : ""}" data-mr-req-filter="all"><div class="mr-kpi-top"><svg class="mr-kpi-all-ico" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1.2"/><rect x="9" y="2" width="5" height="5" rx="1.2"/><rect x="2" y="9" width="5" height="5" rx="1.2"/><rect x="9" y="9" width="5" height="5" rx="1.2"/></svg><b>${counts.total}</b></div><span class="mr-kpi-lbl">All</span></button>
-        <button type="button" class="mr-kpi-card is-pend${state.activeReqFilter === "pending" ? " active" : ""}" data-mr-req-filter="pending"><div class="mr-kpi-top">${renderStatusAnimSVG("pending")}<b>${counts.pending}</b></div><span class="mr-kpi-lbl">Pending</span></button>
-        <button type="button" class="mr-kpi-card is-ok${state.activeReqFilter === "approved" ? " active" : ""}" data-mr-req-filter="approved"><div class="mr-kpi-top">${renderStatusAnimSVG("approved")}<b>${counts.approved}</b></div><span class="mr-kpi-lbl">Approved</span></button>
-        <button type="button" class="mr-kpi-card is-no${state.activeReqFilter === "disapproved" ? " active" : ""}" data-mr-req-filter="disapproved"><div class="mr-kpi-top">${renderStatusAnimSVG("disapproved")}<b>${counts.disapproved}</b></div><span class="mr-kpi-lbl">Rejected</span></button>
+        <button type="button" class="mr-kpi-card is-all${counts.total === 0 ? " is-zero" : ""}${state.activeReqFilter === "all" ? " active" : ""}" data-mr-req-filter="all"><div class="mr-kpi-top"><svg class="mr-kpi-all-ico" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1.2"/><rect x="9" y="2" width="5" height="5" rx="1.2"/><rect x="2" y="9" width="5" height="5" rx="1.2"/><rect x="9" y="9" width="5" height="5" rx="1.2"/></svg><b>${counts.total}</b></div><span class="mr-kpi-lbl">All</span></button>
+        <button type="button" class="mr-kpi-card is-pend${counts.pending === 0 ? " is-zero" : ""}${state.activeReqFilter === "pending" ? " active" : ""}" data-mr-req-filter="pending"><div class="mr-kpi-top">${renderStatusAnimSVG("pending")}<b>${counts.pending}</b></div><span class="mr-kpi-lbl">Pending</span></button>
+        <button type="button" class="mr-kpi-card is-ok${counts.approved === 0 ? " is-zero" : ""}${state.activeReqFilter === "approved" ? " active" : ""}" data-mr-req-filter="approved"><div class="mr-kpi-top">${renderStatusAnimSVG("approved")}<b>${counts.approved}</b></div><span class="mr-kpi-lbl">Approved</span></button>
+        <button type="button" class="mr-kpi-card is-no${counts.disapproved === 0 ? " is-zero" : ""}${state.activeReqFilter === "disapproved" ? " active" : ""}" data-mr-req-filter="disapproved"><div class="mr-kpi-top">${renderStatusAnimSVG("disapproved")}<b>${counts.disapproved}</b></div><span class="mr-kpi-lbl">Rejected</span></button>
       </div>
       ${admin && baseList.length > 0 ? `<input type="search" class="mr-admin-search" data-mr-admin-search placeholder="User name ya show filter karein..." value="${esc(state.adminNameFilter)}" />` : ""}
       <div class="mr-scroll" data-mr-req-list>${buildCardsHtml()}</div>`;
+    mountHtmlPreservingLoadedImgs(panel, nextPanelHtml, renderOpts.imgPool || null);
+    if (prevReqScrollTop > 0) {
+      const nextListEl = panel.querySelector("[data-mr-req-list]");
+      if (nextListEl) nextListEl.scrollTop = prevReqScrollTop;
+    }
 
     let reqLayoutRaf = 0;
     const syncRequestCardLayouts = (rootEl) => {
@@ -5948,57 +5920,17 @@
       });
     };
 
-    const bindReqHeroBgHandlers = (rootEl) => {
-      if (!rootEl || !rootEl.isConnected) return;
-      rootEl.querySelectorAll(".mr-req-hero").forEach(heroBox => {
-        const layerA = heroBox.querySelector(".mr-req-bg-img.is-layer-a");
-        if (!layerA || layerA.dataset.mrBgBound) return;
-        layerA.dataset.mrBgBound = "1";
-        let slides = [];
-        try { slides = JSON.parse(heroBox.getAttribute("data-mr-req-slides") || "[]"); } catch {}
-        if (!Array.isArray(slides)) slides = [];
-        heroBox._slidesArr = slides;
-        const pFb = heroBox.getAttribute("data-mr-poster-fb") || "";
-        const tried = new Set();
-        const curInit = layerA.getAttribute("src") || "";
-        if (curInit) tried.add(curInit);
-        const applyImgFit = () => {
-          if (!layerA.isConnected || layerA.naturalWidth < 20) return;
-          layerA.classList.toggle("is-portrait-bg", layerA.naturalHeight > layerA.naturalWidth * 1.05);
-          layerA.classList.add("is-loaded");
-        };
-        const advanceNext = () => {
-          if (!heroBox.isConnected || !layerA.isConnected) return;
-          layerA.classList.remove("is-loaded");
-          const pool = [...(Array.isArray(heroBox._slidesArr) ? heroBox._slidesArr : slides), ...(pFb ? [pFb] : [])];
-          const nextUrl = pool.find(u => u && !tried.has(u));
-          if (!nextUrl) return;
-          tried.add(nextUrl);
-          layerA.src = nextUrl;
-        };
-        layerA._mrAdvanceBg = advanceNext;
-        layerA.addEventListener("load", applyImgFit);
-        layerA.addEventListener("error", advanceNext);
-        if (layerA.complete) {
-          if (layerA.naturalWidth >= 20) applyImgFit();
-          else if (curInit) advanceNext();
-        }
-      });
-    };
-
     const admInput = panel.querySelector("[data-mr-admin-search]");
     const listBox = panel.querySelector("[data-mr-req-list]");
     if (admInput && listBox) {
       admInput.addEventListener("input", () => {
         state.adminNameFilter = admInput.value;
-        listBox.innerHTML = buildCardsHtml();
-        bindReqHeroBgHandlers(panel);
+        mountHtmlPreservingLoadedImgs(listBox, buildCardsHtml());
         syncBannerQuotaTimer();
         syncRequestCardLayouts(panel);
       });
     }
     refreshVisibleQuotaUI();
-    bindReqHeroBgHandlers(panel);
     syncBannerQuotaTimer();
     syncRequestCardLayouts(panel);
     scheduleReqLayoutSync(panel);
@@ -6088,11 +6020,9 @@
             }
           }
           if (touchedCached) scheduleReqLayoutSync(panel);
-          const refP = cleanImgUrl(refReq.parentPoster || refReq.poster);
-          const hasRealBg = cachedH?.backdrop && cachedH.backdrop !== refP && !String(cachedH.backdrop).includes("images.metahub.space/background/");
-          if (!epsNeedHydrate && (!heroPlotShort || cachedH?.plot) && hasRealBg) return;
-        } else if (refReq.backdrops?.length > 1 && refReq.tagline && refReq.ratingVotes && !epsNeedHydrate && !heroPlotShort && refReq.backdrops[0] !== (refReq.parentPoster || refReq.poster) && !String(refReq.backdrops[0] || "").includes("images.metahub.space/background/")) {
-          enrichCache.set(cK, { backdrop: refReq.backdrop, backdrops: refReq.backdrops, tagline: refReq.tagline, rating: refReq.rating, ratingVotes: refReq.ratingVotes, ratingSource: refReq.ratingSource, genres: refReq.genres, age: refReq.age, statusObj: refReq.statusObj, plot: isSerRef ? refReq.parentPlot : refReq.plot });
+          if (!epsNeedHydrate && (!heroPlotShort || cachedH?.plot)) return;
+        } else if (refReq.tagline && refReq.ratingVotes && !epsNeedHydrate && !heroPlotShort) {
+          enrichCache.set(cK, { tagline: refReq.tagline, rating: refReq.rating, ratingVotes: refReq.ratingVotes, ratingSource: refReq.ratingSource, genres: refReq.genres, age: refReq.age, statusObj: refReq.statusObj, plot: isSerRef ? refReq.parentPlot : refReq.plot });
           return;
         }
         seenHeroK.add(hk);
@@ -6108,9 +6038,10 @@
             const tQ = isSer ? (refReq.parentShow || refReq.title) : refReq.title;
             const yQ = isSer ? (refReq.parentYear || refReq.year) : refReq.year;
             const tType = isSer ? "series" : "movie";
-            const tmp = { imdbId: refReq.imdbId || "", title: tQ, year: yQ, type: tType, tagline: refReq.tagline || "", backdrop: refReq.backdrop || "", genres: refReq.genres || [] };
+            const tmp = { imdbId: refReq.imdbId || "", title: tQ, year: yQ, type: tType, tagline: refReq.tagline || "", genres: refReq.genres || [] };
             try {
-              const jobs = [fetchOlaMoviesMedia(tmp, null, 4200)];
+              const jobs = [];
+              if (!String(tmp.tagline || "").trim()) jobs.push(fetchOlaMoviesMedia(tmp, null, 4200));
               if (tmp.imdbId) {
                 jobs.push(fetchIMDbDetails(tmp.imdbId, null, false));
                 jobs.push(fetchCinemetaMeta(tmp.imdbId, tType, null));
@@ -6163,33 +6094,8 @@
                 }
                 if (updatedEpAny) persistLocalRequests();
               }
-              const refPosterFb = cleanImgUrl(refReq.parentPoster || refReq.poster);
-              const isWeakBg = (u) => !u || u === refPosterFb || /\/poster\//i.test(u) || u.includes("images.metahub.space/background/");
-              const t1Drops = [
-                ...(Array.isArray(tmp.olaBackdrops) ? tmp.olaBackdrops : []),
-                ...(Array.isArray(refReq.backdrops) ? refReq.backdrops : []),
-                cleanImgUrl(refReq.backdrop)
-              ].filter(u => u && !isWeakBg(u));
-              const t2Drops = [
-                ...(Array.isArray(tmp.backgrounds) ? tmp.backgrounds : []),
-                ...(Array.isArray(tmp.gallery) ? tmp.gallery : []),
-                cleanImgUrl(tmp.backdrop)
-              ].filter(u => u && !isWeakBg(u));
-              const t3EpStills = isSer && Array.isArray(fetchedEps)
-                ? fetchedEps.map(ep => cleanImgUrl(ep?.image?.original || ep?.image?.medium || "")).filter(u => u && u !== refPosterFb).slice(0, 4)
-                : [];
-              const metahubBg = tmp.imdbId ? cleanImgUrl(`https://images.metahub.space/background/medium/${tmp.imdbId}/img`) : "";
-              const allDrops = [...new Set([
-                ...t1Drops,
-                ...t2Drops,
-                ...t3EpStills,
-                ...(metahubBg && metahubBg !== refPosterFb ? [metahubBg] : []),
-                ...(!t1Drops.length && !t2Drops.length && !t3EpStills.length && !metahubBg && refPosterFb ? [refPosterFb] : [])
-              ].filter(Boolean))].slice(0, 6);
               const fullHeroPlot = String(tmp.plot || (!isSer ? refReq.plot : (refReq.parentPlot || "")) || "").trim().slice(0, 2400);
               const meta = {
-                backdrop: allDrops[0] || "",
-                backdrops: allDrops,
                 tagline: String(tmp.tagline || "").trim(),
                 plot: fullHeroPlot,
                 episodes: fetchedEps,
@@ -6201,26 +6107,10 @@
                 statusObj: normalizeShowStatus(tmp.statusRaw, tmp),
                 year: tmp.year || null
               };
-              if (meta.backdrop || meta.tagline || meta.ratingVotes || meta.plot || fetchedEps.length) enrichCache.set(cK, meta);
+              if (meta.tagline || meta.ratingVotes || meta.plot || meta.genres.length || fetchedEps.length) enrichCache.set(cK, meta);
               if (!panel.isConnected) break;
               let needRelayout = false;
               panel.querySelectorAll(`[data-mr-hero-key="${cssEsc(hk)}"]`).forEach(cardEl => {
-                const heroBox = cardEl.querySelector(".mr-req-hero");
-                if (heroBox && allDrops.length) {
-                  heroBox._slidesArr = allDrops;
-                  heroBox.setAttribute("data-mr-req-slides", JSON.stringify(allDrops));
-                }
-                if (meta.backdrop) {
-                  const bgEl = cardEl.querySelector(`[data-mr-req-bg="${cssEsc(hk)}"]`);
-                  const curBgSrc = bgEl?.getAttribute("src") || "";
-                  const curIsFallback = !curBgSrc || curBgSrc === refPosterFb || curBgSrc === (heroBox?.getAttribute("data-mr-poster-fb") || "") || curBgSrc.includes("images.metahub.space/background/") || bgEl.classList.contains("is-portrait-bg") || !(bgEl.complete && bgEl.naturalWidth >= 20);
-                  if (bgEl && curIsFallback && curBgSrc !== meta.backdrop) {
-                    bgEl.classList.remove("is-loaded", "is-portrait-bg");
-                    bgEl.src = meta.backdrop;
-                  }
-                }
-                const bgBEl = cardEl.querySelector(`[data-mr-req-bg-b="${cssEsc(hk)}"]`);
-                if (bgBEl && allDrops[1] && !bgBEl.getAttribute("src")) bgBEl.src = allDrops[1];
                 if (meta.tagline) {
                   const tlEl = cardEl.querySelector(`[data-mr-req-tagline="${cssEsc(hk)}"]`);
                   const tlHit = tlEl?.querySelector(".mr-req-tagline-hit") || tlEl;
@@ -7514,7 +7404,7 @@
     const targetUid = item.uid;
     let themePromise = extractShowSpatialTheme(state.activeDetailItem, signal, 1500);
     const hasFull = !forceFresh && item._detailLoaded && item._olaChecked && item._fullCastChecked && item.castDetailed?.some(c => c.photo);
-    const loadingMarkup = `<div class="mr-cinema-hero"><div class="mr-cinema-row"><div class="mr-hero-poster">${renderPosterInner([...(item.posterPool || []), item.poster].filter(Boolean), item.title, item.year || "", 360, item.imdbId, item)}</div><div class="mr-load-panel" style="flex:1;min-width:0;padding-bottom:12px;"><div class="mr-load-row"><span class="mr-spin"></span><span>Loading show...</span></div><div class="mr-skel w85"></div><div class="mr-skel w70"></div><div class="mr-skel w50"></div></div></div></div><div class="mr-det-body-pad"><div class="mr-center-box"><div class="mr-center-desc">Cast photos, age limit, IMDb rating &amp; episodes load ho rahe hain...</div></div></div>`;
+    const loadingMarkup = `<div class="mr-cinema-hero"><div class="mr-cinema-row"><div class="mr-hero-poster">${renderPosterInner([...(item.posterPool || []), item.poster].filter(Boolean), item.title, item.year || "", 360, item.imdbId, item, { eager: true })}</div><div class="mr-load-panel" style="flex:1;min-width:0;padding-bottom:6px;">${item.title ? `<div class="mr-hero-title" style="font-size:17px;margin-bottom:4px;">${esc(item.title)}</div>` : ""}<div class="mr-skel w85"></div><div class="mr-skel w70"></div><div class="mr-skel w50"></div></div></div><div class="mr-det-load-cta"><span class="mr-skel-btn"></span><span class="mr-skel-btn is-primary"></span><span class="mr-skel-btn is-ico"></span></div></div><div class="mr-det-body-pad"><div class="mr-det-load-screen" role="status" aria-live="polite" aria-label="Loading show details"><div class="mr-score-ribbon mr-score-ribbon-skel" aria-hidden="true"><div class="mr-score-cell"><span class="mr-skel w50"></span><span class="mr-skel w70"></span></div><div class="mr-score-cell"><span class="mr-skel w50"></span><span class="mr-skel w70"></span></div><div class="mr-score-cell"><span class="mr-skel w50"></span><span class="mr-skel w70"></span></div><div class="mr-score-cell"><span class="mr-skel w50"></span><span class="mr-skel w70"></span></div></div><div class="mr-det-load-status"><span class="mr-spin lg" aria-hidden="true"></span><span>Loading show...</span></div><div class="mr-det-load-card" aria-hidden="true"><span class="mr-skel w50"></span><span class="mr-skel w85"></span><span class="mr-skel w70"></span></div><div class="mr-det-load-cast" aria-hidden="true"><span class="mr-skel-circle"></span><span class="mr-skel-circle"></span><span class="mr-skel-circle"></span><span class="mr-skel-circle"></span><span class="mr-skel-circle"></span></div></div></div>`;
 
     state.activeDetailItem._onCastProgress = () => {
       if (!signal?.aborted && state.activeDetailItem?.uid === targetUid && body.isConnected && body.querySelector("[data-mr-cast-section]")) {
@@ -7633,7 +7523,7 @@
     if (!visAll.length) return `<div style="font-size:11px;color:var(--mr-muted);padding:8px 2px;">${fn ? "Is filter se koi episode match nahi hua." : "Episodes abhi announce nahi hue (TBA)."}</div>`;
     const cap = Math.max(30, Number(state.activeDetailState.epLimit || 30));
     const vis = visAll.slice(0, cap);
-    const cardsHtml = vis.map(ep => {
+    const cardsHtml = vis.map((ep, epIdx) => {
       const code = `S${String(ep.season).padStart(2, "0")}E${String(ep.number).padStart(2, "0")}`;
       const epUid = `ep_${item.imdbId || item.tvmazeId || normStr(item.title)}_${code}`;
       const upcoming = isUpcomingDate(ep.airdate);
@@ -7645,7 +7535,7 @@
       const isEpHighlighted = (item.highlightSeasonNum || item.seasonNum) === ep.season && (item.highlightEpisodeNum || item.episodeNum) === ep.number;
       return `<div class="mr-ep-card ${isEpHighlighted ? "highlight" : ""} ${upcoming ? "upcoming" : ""}" data-mr-ep-card>
         <div class="mr-ep-flow">
-          <div class="mr-ep-thumb">${renderThumbImg(ep.image?.medium, code, getEpisodeBlurState(ep, item))}${rateVal ? `<span class="mr-poster-imdb-corner is-ep-tl" aria-label="Rating ${rateVal}">★ ${rateVal}</span>` : ""}</div>
+          <div class="mr-ep-thumb">${renderThumbImg(ep.image?.medium, code, getEpisodeBlurState(ep, item), epIdx < 8 ? { eager: true } : null)}${rateVal ? `<span class="mr-poster-imdb-corner is-ep-tl" aria-label="Rating ${rateVal}">★ ${rateVal}</span>` : ""}</div>
           <div class="mr-ep-rtools">
             <button type="button" class="mr-ep-req ${epBtnCls}" data-mr-ep-req="${esc(epUid)}" data-ep-s="${ep.season}" data-ep-n="${ep.number}" data-ep-name="${esc(ep.name)}" data-ep-air="${esc(ep.airdate || "")}" data-ep-rt="${esc(durText || "")}" data-ep-rate="${esc(rateVal || "")}" data-ep-rsrc="${esc(rateSrc)}" data-ep-img="${esc(ep.image?.medium || "")}" data-ep-plot="${esc(summary.slice(0, 1800))}">${epBtnTxt}</button>
           </div>
@@ -7825,14 +7715,14 @@
     if (item.seasonNum && item.episodeNum) eyebrowParts.push(`S${String(item.seasonNum).padStart(2, "0")}E${String(item.episodeNum).padStart(2, "0")}`);
     if (item.runtime) eyebrowParts.push(esc(item.runtime));
 
-    body.innerHTML = `
+    const detailHtml = `
       <div class="mr-cinema-hero${state.activeDetailState.trailerOpen ? " has-trailer-open" : ""}">
         ${heroBgHtml}
         <div class="mr-cinema-bg-scrim" aria-hidden="true"></div>
         <div class="mr-cinema-bg-tint" aria-hidden="true"></div>
         <div class="mr-cinema-row">
           <div class="mr-hero-poster" data-mr-hero-poster>
-            ${renderPosterInner([...(item.posterPool || []), item.poster].filter(Boolean), item.title, item.year || item.type, 400, item.imdbId, item)}
+            ${renderPosterInner([...(item.posterPool || []), item.poster].filter(Boolean), item.title, item.year || item.type, 400, item.imdbId, item, { eager: true })}
           </div>
           <div class="mr-hero-info">
             <div class="mr-hero-eyebrow">
@@ -7894,6 +7784,7 @@
           <div class="mr-trend-strip" data-mr-related-strip></div>
         </div>
       </div>`;
+    mountHtmlPreservingLoadedImgs(body, detailHtml);
 
     // Dual-layer GPU opacity crossfade stretched backdrop slideshow (silky smooth on low-end Android!)
     const bgA = body.querySelector('[data-mr-hero-bg="a"]');
