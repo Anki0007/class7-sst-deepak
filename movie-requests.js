@@ -753,7 +753,7 @@
     return m ? m[1] : "";
   }
   const stripHtml = (h) => String(h || "").replace(/<br\s*\/?>/gi, " ").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
-  const normStr = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/&/g, " and ").replace(/['’`]/g, "").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+  const normStr = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\b([a-z])\.(?=[a-z](?:\.|\b))/g, "$1").replace(/&/g, " and ").replace(/['’`]/g, "").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
   const tokenize = (s) => normStr(s).split(" ").filter(Boolean);
   const stripSeasonSuffix = (t) => String(t || "").replace(/\s*[,:\-–—(]\s*(?:the\s+)?(?:complete\s+|full\s+)?(?:season|series|vol(?:ume)?\.?|part|book|chapter)\s*(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|first|second|third|fourth|fifth).*$/i, "").replace(/\s*\((?:uncensored|extended|original|uk|us|hindi|english|subbed|dubbed|\d{4})\)\s*$/i, "").trim();
   const isValidImgUrl = (u) => { if (!u || typeof u !== "string") return false; const s = u.trim(); return s.length > 8 && s !== "N/A" && !s.startsWith("data:") && !/nopicture|placeholder|no_image/i.test(s); };
@@ -1261,18 +1261,35 @@
 
   function levenshtein(a, b) {
     if (a === b) return 0;
-    if (a.length > 48) a = a.slice(0, 48);
-    if (b.length > 48) b = b.slice(0, 48);
+    if (a.length > 40) a = a.slice(0, 40);
+    if (b.length > 40) b = b.slice(0, 40);
     const m = a.length, n = b.length;
     if (!m) return n; if (!n) return m;
-    let prev = new Array(n + 1), curr = new Array(n + 1);
+    let prev2 = new Array(n + 1).fill(0);
+    let prev = new Array(n + 1);
+    let curr = new Array(n + 1);
     for (let j = 0; j <= n; j++) prev[j] = j;
     for (let i = 1; i <= m; i++) {
       curr[0] = i;
-      for (let j = 1; j <= n; j++) curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-      [prev, curr] = [curr, prev];
+      for (let j = 1; j <= n; j++) {
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        let v = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+          v = Math.min(v, prev2[j - 2] + cost);
+        }
+        curr[j] = v;
+      }
+      const tmp = prev2; prev2 = prev; prev = curr; curr = tmp;
     }
     return prev[n];
+  }
+  function foldMediaNumbers(s) {
+    return String(s || "")
+      .replace(/\bii\b/g, "2")
+      .replace(/\biii\b/g, "3")
+      .replace(/\biv\b/g, "4")
+      .replace(/\bvi\b/g, "6")
+      .replace(/\bvii\b/g, "7");
   }
   function phoneticNorm(s) {
     return normStr(s)
@@ -1282,69 +1299,53 @@
       .replace(/bh/g, "b")
       .replace(/dh/g, "d")
       .replace(/th/g, "t")
-      .replace(/sh/g, "s")
-      .replace(/ch/g, "c")
-      .replace(/zh|z/g, "j")
-      .replace(/q/g, "k")
-      .replace(/w/g, "v")
-      .replace(/x/g, "ks")
-      .replace(/ce|ci/g, "se")
       .replace(/ck/g, "k")
+      .replace(/q/g, "k")
       .replace(/aa+/g, "a")
-      .replace(/ee+|ii+/g, "i")
+      .replace(/ee+/g, "i")
       .replace(/oo+|uu+/g, "u")
       .replace(/([a-z])\1+/g, "$1")
       .replace(/\s+/g, " ")
       .trim();
   }
-  function consonantSkel(s) {
-    return phoneticNorm(s).split(" ").filter(Boolean).map(w => w.length <= 2 ? w : (w[0] + w.slice(1).replace(/[aeiou]/g, ""))).join(" ");
-  }
-  function isOrderedSubseq(shortStr, longStr) {
-    if (!shortStr || !longStr || shortStr.length > longStr.length || shortStr[0] !== longStr[0]) return false;
-    let i = 0;
-    for (let j = 0; j < longStr.length && i < shortStr.length; j++) {
-      if (shortStr[i] === longStr[j]) i++;
-    }
-    return i === shortStr.length;
-  }
   function stringSimilarity(a, b) { const na = normStr(a), nb = normStr(b); if (!na || !nb) return 0; if (na === nb) return 1; return Math.max(0, 1 - levenshtein(na, nb) / Math.max(na.length, nb.length)); }
   function bestPhoneticSimilarity(a, b) {
-    const na = normStr(a), nb = normStr(b);
+    const na = foldMediaNumbers(normStr(a)), nb = foldMediaNumbers(normStr(b));
     if (!na || !nb) return 0;
     if (na === nb) return 1;
+    const sa = na.replace(/\s+/g, ""), sb = nb.replace(/\s+/g, "");
+    if (sa && sb && sa === sb) return 0.99;
     let best = Math.max(0, 1 - levenshtein(na, nb) / Math.max(na.length, nb.length));
+    if (sa && sb && Math.min(sa.length, sb.length) >= 4) {
+      best = Math.max(best, (1 - levenshtein(sa, sb) / Math.max(sa.length, sb.length)) * 0.97);
+    }
     const pa = phoneticNorm(na), pb = phoneticNorm(nb);
     if (pa && pb) {
       if (pa === pb) best = Math.max(best, 0.96);
       else best = Math.max(best, (1 - levenshtein(pa, pb) / Math.max(pa.length, pb.length)) * 0.95);
     }
-    const ca = consonantSkel(na), cb = consonantSkel(nb);
-    if (ca && cb && ca.replace(/\s+/g, "").length >= 3 && ca === cb) best = Math.max(best, 0.88);
     return best;
   }
   function tokenMatchScore(q, t) {
-    const qt = tokenize(q), tt = tokenize(t); if (!qt.length || !tt.length) return 0;
+    const qt = foldMediaNumbers(normStr(q)).split(" ").filter(Boolean);
+    const tt = foldMediaNumbers(normStr(t)).split(" ").filter(Boolean);
+    if (!qt.length || !tt.length) return 0;
     let matched = 0;
     for (const a of qt) {
-      const pa = phoneticNorm(a), ca = consonantSkel(a);
+      const pa = phoneticNorm(a);
       let best = 0;
       for (const b of tt) {
         if (b === a) { best = 1; break; }
         if (b.startsWith(a) && a.length >= 2) best = Math.max(best, 0.90);
         else {
-          const pb = phoneticNorm(b), cb = consonantSkel(b);
-          if (pa && pb && pa === pb && pa.length >= 3) best = Math.max(best, 0.90);
+          const pb = phoneticNorm(b);
+          if (pa && pb && pa === pb && pa.length >= 3) best = Math.max(best, 0.91);
           else if (pa && pb && pa.length >= 3 && pb.startsWith(pa)) best = Math.max(best, 0.84);
-          else if (ca && cb && ca.length >= 3 && ca === cb) best = Math.max(best, 0.84);
           else if (a.length >= 3 && b.length >= 3) {
             const sim = 1 - levenshtein(a, b) / Math.max(a.length, b.length);
             const pSim = (pa && pb) ? (1 - levenshtein(pa, pb) / Math.max(pa.length, pb.length)) : 0;
             const maxS = Math.max(sim, pSim * 0.96);
-            if (maxS >= 0.66) best = Math.max(best, maxS * 0.90);
-            else if (pa && pb && pa.length >= 3 && pa.length / pb.length >= 0.5 && isOrderedSubseq(pa, pb)) {
-              best = Math.max(best, 0.74);
-            }
+            if (maxS >= 0.69) best = Math.max(best, maxS * 0.90);
           }
         }
       }
@@ -2679,10 +2680,10 @@
           }
           const hWords = nt.split(" ").filter(Boolean);
           const nameHit = nt === nq
-            || (qWords.length === 1 && nq.length >= 3 && (hWords.some(w => w.startsWith(nq)) || nt.startsWith(nq + " ")))
             || (qWords.length >= 2 && (nt.includes(nq) || stringSimilarity(nq, nt) >= 0.85 || tokenMatchScore(nq, nt) >= 0.85));
+          const cinemaBioRe = /\b(actor|actress|filmmaker|film director|screenwriter|playback singer|composer|animator|cinematographer)\b/i;
           const explicitPersonParen = /\((?:actor|actress|director|filmmaker|writer|screenwriter|producer|composer|singer|presenter|entertainer|voice actor|comedian)\b[^)]*\)/i.test(h.title);
-          if ((nameHit || explicitPersonParen) && (bioRe.test(cleanSnip) || explicitPersonParen) && !/\((?:\d{4}\s+)?(?:film|TV|web|series|miniseries|anime|album|song)\b|\bdisambiguation\b/i.test(h.title)) {
+          if ((nameHit || explicitPersonParen) && (cinemaBioRe.test(cleanSnip) || explicitPersonParen) && !/\((?:\d{4}\s+)?(?:film|TV|web|series|miniseries|anime|album|song)\b|\bdisambiguation\b/i.test(h.title)) {
             personPageTitle = personPageTitle || h.title;
             personDetected = true;
             if (!personCandMap.has(h.title) && personCandMap.size < 6) {
@@ -2796,7 +2797,7 @@
         const yr = yrD ? parseInt(yrD[1], 10) : (yrT ? parseInt(yrT[1], 10) : (yrS ? parseInt(yrS[1], 10) : null));
         const isTv = /\b(series|miniseries|sitcom|season|television|tv)\b/i.test(desc + " " + cand.title + " " + cand.snippet);
         const poster = pm?.thumbnail?.source || null;
-        const isCreditHit = Boolean(cand.fromCredit || personDetected);
+        const isCreditHit = Boolean(cand.fromCredit);
         const pKeys = cand.personKey ? [cand.personKey] : (wikiPeople.length === 1 && isCreditHit ? [wikiPeople[0].key] : []);
         items.push({
           uid: `wiki_${pm?.pageid || cand.pageid || normStr(cleanTitle)}`,
@@ -2890,7 +2891,7 @@
           matchedCreditRole: c.matchedCreditRole || data.personRole || "",
           personKeys: itemPersonKey ? [itemPersonKey] : [],
           personRolesByKey: (itemPersonKey && c.matchedCreditRole) ? { [itemPersonKey]: c.matchedCreditRole } : {},
-          sources: [c.imdbId && /^tt/i.test(c.imdbId) && !c.genres?.length ? "IMDb" : "OlaMovies"]
+          sources: [c.imdbId && /^tt/i.test(c.imdbId) ? "IMDb" : "StreamDB"]
         });
       }
       const res = { personFound: Boolean(data.personFound || people.length), people, items: out };
@@ -3188,48 +3189,108 @@
     const txt = `${item.title || ""} ${item.altTitle || ""} ${item.plot || ""}`;
     return /[\u0900-\u097F]|\b(?:hindi[\s-]*(?:language|dubbed|film|movie|series)|bollywood)\b/i.test(txt);
   }
+  const SEARCH_STOP_WORDS = new Set(["the", "a", "an", "of", "and", "or", "in", "on", "at", "to", "for", "by", "movie", "film", "series", "show"]);
   function scoreAndFilter(items, parsed, correctedQuery = null, personModeHint = false) {
-    const qMain = parsed.baseTitle, nq = normStr(qMain), rawCorr = correctedQuery ? normStr(correctedQuery) : null;
-    const useCorr = Boolean(rawCorr && rawCorr !== nq && nq.length >= 3 && (bestPhoneticSimilarity(nq, rawCorr) >= 0.48 || tokenMatchScore(nq, rawCorr) >= 0.56));
+    const qMain = parsed.baseTitle;
+    const nq = foldMediaNumbers(normStr(qMain));
+    const nqNoSpace = nq.replace(/\s+/g, "");
+    const rawCorr = correctedQuery ? foldMediaNumbers(normStr(correctedQuery)) : null;
+    const useCorr = Boolean(rawCorr && rawCorr !== nq && nq.length >= 3 && (bestPhoneticSimilarity(nq, rawCorr) >= 0.50 || tokenMatchScore(nq, rawCorr) >= 0.62));
     const nCorr = useCorr ? rawCorr : null;
-    const qChars = new Set(nq.replace(/\s+/g, "").split(""));
+    const qTokensAll = nq.split(" ").filter(Boolean);
+    const qTokensFiltered = qTokensAll.filter(w => !SEARCH_STOP_WORDS.has(w));
+    const qKeyTokens = qTokensFiltered.length ? qTokensFiltered : qTokensAll;
+    const userAskedNoise = /\b(?:making of|behind the scenes|soundtrack|featurette|interview|parody|blooper|recap|shorts)\b/i.test(qMain);
+    const qChars = new Set(nqNoSpace.split(""));
     const sharesAnyCharWithQ = (txt) => {
       if (!qChars.size) return false;
       const clean = normStr(txt).replace(/\s+/g, "");
       for (let i = 0; i < clean.length; i++) if (qChars.has(clean[i])) return true;
       return false;
     };
-    const anyCredit = personModeHint || items.some(x => x._creditMatch);
+    const hasWordOrPrefixMatch = (nt, qStr) => {
+      if (!nt || !qStr || qStr.length < 2) return false;
+      if (nt === qStr || nt.startsWith(qStr + " ") || nt.includes(" " + qStr + " ") || nt.endsWith(" " + qStr)) return true;
+      const words = nt.split(" ").filter(Boolean);
+      return words.some(w => w.startsWith(qStr));
+    };
+    const maxSingleTokenScore = (qTok, tWords) => {
+      const pq = phoneticNorm(qTok);
+      let best = 0;
+      for (const tw of tWords) {
+        if (tw === qTok) return 1;
+        if (qTok.length >= 2 && tw.startsWith(qTok)) best = Math.max(best, 0.90);
+        else {
+          const ptw = phoneticNorm(tw);
+          if (pq && ptw && pq === ptw && pq.length >= 3) best = Math.max(best, 0.91);
+          else if (pq && ptw && pq.length >= 3 && ptw.startsWith(pq)) best = Math.max(best, 0.84);
+          else if (qTok.length >= 3 && tw.length >= 3) {
+            const d = 1 - levenshtein(qTok, tw) / Math.max(qTok.length, tw.length);
+            const pd = (pq && ptw) ? (1 - levenshtein(pq, ptw) / Math.max(pq.length, ptw.length)) : 0;
+            best = Math.max(best, d, pd * 0.96);
+          }
+        }
+      }
+      return best;
+    };
     const scored = [];
     for (const item of items) {
       if (parsed.imdbId && item.imdbId === parsed.imdbId) {
-        scored.push({ ...item, _score: 60000, _rel: 6000, _relTier: 6, _relBand: 240, _pop: computePopularityScore(item), _exact: true });
+        scored.push({ ...item, _score: 900000, _rel: 9000, _relTier: 7, _credTier: 1, _effRating: Number(item.rating || 0), _pop: computePopularityScore(item), _exact: true });
         continue;
       }
       if (item.isExactEpisodeHit) {
-        scored.push({ ...item, _score: 52000, _rel: 5200, _relTier: 5, _relBand: 208, _pop: computePopularityScore(item), _exact: true });
+        scored.push({ ...item, _score: 820000, _rel: 8200, _relTier: 6, _credTier: 1, _effRating: Number(item.rating || 0), _pop: computePopularityScore(item), _exact: true });
         continue;
       }
       const titles = [item.title];
       if (item.altTitle) titles.push(item.altTitle);
       if (item.parentShow) titles.push(`${item.parentShow} ${item.title}`);
-      let bestSim = 0, bestTok = 0, exactMain = false, exactCorr = false, startsMain = false, startsAny = false, containsMain = false, containsAny = false, bestMatchedTitle = item.title || "";
+      let bestSim = 0, bestTok = 0, exactMain = false, exactCorr = false, startsMain = false, startsAny = false, phraseMain = false, phraseAny = false, wordHitMain = false, wordHitAny = false;
+      let bestMatchedTitle = item.title || "";
+      let bestCoveredCount = 0, bestMinTok = 0;
       const qTests = nCorr ? [qMain, correctedQuery] : [qMain];
       for (const qTest of qTests) {
         const isCorr = qTest === correctedQuery;
-        const nqt = normStr(qTest); if (!nqt) continue;
+        const nqt = foldMediaNumbers(normStr(qTest)); if (!nqt) continue;
+        const nqtNoSp = nqt.replace(/\s+/g, "");
+        const qtAll = nqt.split(" ").filter(Boolean);
+        const qtClean = qtAll.filter(w => !SEARCH_STOP_WORDS.has(w));
+        const keyToks = qtClean.length ? qtClean : qtAll;
         const pen = isCorr ? 0.94 : 1;
         for (const t of titles) {
-          const nt = normStr(t); if (!nt) continue;
-          if (nt === nqt) { if (!isCorr) exactMain = true; else exactCorr = true; }
-          if (nt.startsWith(nqt + " ") || (nqt.length >= 2 && nt.startsWith(nqt))) { if (!isCorr) startsMain = true; startsAny = true; }
-          if (nqt.length >= 2 && nt.includes(nqt)) { if (!isCorr) containsMain = true; containsAny = true; }
+          const nt = foldMediaNumbers(normStr(t)); if (!nt) continue;
+          const ntNoSp = nt.replace(/\s+/g, "");
+          const tWords = nt.split(" ").filter(Boolean);
+          if (nt === nqt || (nqtNoSp.length >= 4 && ntNoSp === nqtNoSp)) { if (!isCorr) exactMain = true; else exactCorr = true; }
+          if (nt.startsWith(nqt + " ") || (nqt.length >= 2 && ntNoSp.startsWith(nqtNoSp) && Math.abs(ntNoSp.length - nqtNoSp.length) <= 12)) {
+            if (!isCorr) startsMain = true; startsAny = true;
+          }
+          if (nt === nqt || nt.startsWith(nqt + " ") || nt.includes(" " + nqt + " ") || nt.endsWith(" " + nqt)) {
+            if (!isCorr) phraseMain = true; phraseAny = true;
+          }
+          if (hasWordOrPrefixMatch(nt, nqt)) { if (!isCorr) wordHitMain = true; wordHitAny = true; }
           const s = bestPhoneticSimilarity(nqt, nt) * pen;
-          const tk = tokenMatchScore(nqt, nt) * pen;
-          if (s > bestSim) { bestSim = s; bestMatchedTitle = t; }
+          const tk = tokenMatchScore(keyToks.join(" "), nt) * pen;
+          if (!isCorr || s > bestSim) {
+            if (s > bestSim) { bestSim = s; bestMatchedTitle = t; }
+          }
           if (tk > bestTok) bestTok = tk;
+          if (keyToks.length >= 2) {
+            let cov = 0, minT = 1;
+            for (const qk of keyToks) {
+              const sc = maxSingleTokenScore(qk, tWords);
+              if (sc >= 0.65) cov++;
+              if (sc < minT) minT = sc;
+            }
+            if (cov > bestCoveredCount || (cov === bestCoveredCount && minT > bestMinTok)) {
+              bestCoveredCount = cov;
+              bestMinTok = minT;
+            }
+          }
         }
       }
+
       const titleBlob = titles.join(" ");
       const creditList = [...(item.cast || []), ...(item.directors || []), ...(item.writers || [])];
       const matchesCreditField = nq.length >= 3 && creditList.some(c => {
@@ -3237,63 +3298,98 @@
         return nc === nq || nc.startsWith(nq + " ") || nc.includes(" " + nq) || (nq.split(" ").length >= 2 && (nc.includes(nq) || tokenMatchScore(nq, nc) >= 0.85));
       });
       const mcp = normStr(item.matchedCreditPerson || "");
-      const creditPersonOk = Boolean(item._creditMatch && (!mcp || mcp === nq || mcp.startsWith(nq + " ") || (nq.length >= 3 && (mcp.includes(nq) || bestPhoneticSimilarity(nq, mcp) >= 0.72 || tokenMatchScore(nq, mcp) >= 0.78))));
+      const creditPersonOk = Boolean(item._creditMatch && mcp && (mcp === nq || mcp.startsWith(nq + " ") || (nq.length >= 4 && (mcp.includes(nq) || bestPhoneticSimilarity(nq, mcp) >= 0.78 || tokenMatchScore(nq, mcp) >= 0.82))));
       const isCreditMatch = Boolean(creditPersonOk || matchesCreditField);
-      if (anyCredit && item.isWikiFallback && !isCreditMatch && normStr(item.title) === nq) continue;
 
       const hasOverlap = sharesAnyCharWithQ(titleBlob) || (isCreditMatch && sharesAnyCharWithQ(creditList.join(" ") + " " + mcp));
       if (!hasOverlap && !nCorr) continue;
 
+      // Drop obvious non-show noise unless specifically requested
+      if (!userAskedNoise && /\b(?:making of|behind the scenes|soundtrack album|featurette|blooper|unofficial parody|#shorts)\b/i.test(item.title || "")) {
+        continue;
+      }
+
       if (!exactMain && !exactCorr && !item.isSeasonEpHit && !isCreditMatch) {
-        if (anyCredit && !startsMain && bestTok < 0.72) continue;
         if (nq.length === 1) {
           const hit1 = titles.some(t => tokenize(t).some(w => w.startsWith(nq)));
           if (!hit1) continue;
         } else if (nq.length === 2) {
-          const hit2 = startsMain || titles.some(t => tokenize(t).some(w => w.startsWith(nq))) || (containsMain && normStr(bestMatchedTitle).length <= 16) || bestSim >= 0.66;
+          const hit2 = startsMain || phraseMain || titles.some(t => tokenize(t).some(w => w.startsWith(nq))) || bestSim >= 0.70;
           if (!hit2) continue;
+        } else if (qKeyTokens.length >= 2 && !startsMain && !phraseMain) {
+          // Multi-word coherence gate: prevent 1-word mismatches ("Chocolate Factory" for "Kota Factory")
+          const fullSpacelessMatch = nqNoSpace.length >= 5 && bestSim >= 0.72;
+          const allTokensFound = qKeyTokens.length <= 3
+            ? (bestCoveredCount === qKeyTokens.length && bestMinTok >= 0.50)
+            : (bestCoveredCount >= Math.ceil(qKeyTokens.length * 0.75) && bestTok >= 0.74);
+          if (!allTokensFound && !fullSpacelessMatch) continue;
         } else {
-          const lenOkContains = containsAny && (nCorr || nq.length >= 3);
-          const strongFuzzy = bestTok >= 0.56 || bestSim >= 0.55;
-          if (!startsAny && !lenOkContains && !strongFuzzy) continue;
+          const strongFuzzy = bestTok >= 0.72 || bestSim >= 0.62;
+          if (!startsAny && !phraseAny && !wordHitAny && !strongFuzzy) continue;
         }
       }
 
+      const normBestT = foldMediaNumbers(normStr(bestMatchedTitle));
+      const bestWords = normBestT.split(" ").filter(Boolean);
+      const extraWords = Math.max(0, bestWords.length - Math.max(1, qKeyTokens.length));
+
       let relTier = 0;
-      if (exactMain) relTier = 5;
-      else if (exactCorr || (startsMain && bestTok >= 0.90)) relTier = 4;
-      else if (startsAny || (containsMain && bestTok >= 0.78) || bestTok >= 0.88) relTier = 3;
-      else if (containsAny || bestTok >= 0.66 || bestSim >= 0.68) relTier = 2;
+      if (exactMain) relTier = 7;
+      else if (exactCorr || (startsMain && extraWords <= 1 && bestTok >= 0.88)) relTier = 6;
+      else if (startsMain && bestTok >= 0.86) relTier = 5;
+      else if (phraseMain || bestSim >= 0.82) relTier = 4;
+      else if ((qKeyTokens.length >= 2 && bestCoveredCount === qKeyTokens.length) || startsAny || (wordHitMain && bestTok >= 0.78)) relTier = 3;
+      else if (wordHitAny || bestTok >= 0.72 || bestSim >= 0.62) relTier = 2;
       else if (isCreditMatch) relTier = 1;
-      if (parsed.year && item.year === parsed.year && relTier >= 2) relTier = Math.min(5, relTier + 1);
+      if (parsed.year && item.year === parsed.year && relTier >= 2 && relTier < 7) relTier = Math.min(6, relTier + 1);
 
-      const lenDiffPen = Math.min(45, Math.abs(normStr(bestMatchedTitle).length - nq.length));
-      let rel = relTier * 200 + bestTok * 240 + bestSim * 210 - lenDiffPen;
-      if (exactMain) rel += 260;
-      else if (exactCorr) rel += 160;
-      else if (startsMain) rel += 140;
-      else if (containsMain) rel += 70;
-      if (isCreditMatch && relTier === 1) rel += 90;
-      if (parsed.year) { if (item.year === parsed.year) rel += 120; else if (item.year && Math.abs(item.year - parsed.year) === 1) rel += 30; else if (item.year) rel -= 80; }
-      if (parsed.wantsEpisode && item.type === "episode") rel += 90;
-      if (parsed.wantsSeries && (item.type === "series" || item.type === "anime")) rel += 60;
-      if (item.matchedSeasonInfo) rel += 75;
-      if (item.isWikiFallback && (item.sources || []).length === 1 && !isCreditMatch) rel -= 90;
-      if (!item.poster && !item.imdbId) rel -= 45;
+      const lenDiffPen = extraWords * 18 + Math.min(22, Math.abs(normBestT.length - nq.length) * 0.5);
+      let closeness = relTier * 220 + bestTok * 240 + bestSim * 220 - lenDiffPen;
+      if (exactMain) closeness += 320;
+      else if (exactCorr) closeness += 220;
+      else if (startsMain) closeness += 160;
+      else if (phraseMain) closeness += 110;
+      if (isCreditMatch && relTier === 1) closeness += 75;
+      if (parsed.year) { if (item.year === parsed.year) closeness += 140; else if (item.year && Math.abs(item.year - parsed.year) === 1) closeness += 35; else if (item.year) closeness -= 90; }
+      if (parsed.wantsEpisode && item.type === "episode") closeness += 90;
+      if (parsed.wantsSeries && (item.type === "series" || item.type === "anime")) closeness += 70;
+      if (item.matchedSeasonInfo) closeness += 80;
 
+      const isVerifiedMedia = Boolean(
+        item.imdbId
+        || item.tmdbId
+        || item.tvmazeId
+        || item.malId
+        || (item.sources || []).some(s => /IMDb|Cinemeta|TMDB|AniList|MAL|TVMaze|OMDb/i.test(String(s || "")))
+      );
+      const credTier = (isVerifiedMedia && !item.isWikiFallback) ? 1 : ((item.poster && item.rating) ? 1 : 0);
+      if (item.isWikiFallback && !item.imdbId) closeness -= 85;
+      if (!item.poster && !item.imdbId) closeness -= 55;
+
+      const rawRate = Number(item.rating || 0);
+      const votes = Number(item.ratingVotes || 0);
+      const effRating = (rawRate > 0 && votes > 0 && votes < 25)
+        ? ((rawRate * votes + 6.4 * 25) / (votes + 25))
+        : rawRate;
       const pop = computePopularityScore(item);
-      const relBand = Math.round(rel / 35);
-      const rateVal = Number(item.rating || 0);
-      const score = relTier * 10000 + relBand * 250 + rateVal * 22 + Math.max(0, rel) * 0.1;
+      const score = relTier * 100000 + credTier * 10000 + effRating * 220 + Math.max(0, closeness) * 0.1;
       scored.push({
-        ...item, _creditMatch: isCreditMatch, _score: score, _rel: rel, _relTier: relTier, _relBand: relBand, _pop: pop, _exact: exactMain,
-        _isTrending: Boolean((item.trendingRank && item.trendingRank <= 60) || (item.imdbRank && item.imdbRank <= 300) || (item.ratingVotes && item.ratingVotes >= 80000))
+        ...item,
+        _creditMatch: isCreditMatch,
+        _score: score,
+        _rel: closeness,
+        _relTier: relTier,
+        _credTier: credTier,
+        _effRating: effRating,
+        _pop: pop,
+        _exact: exactMain,
+        _isTrending: Boolean((item.trendingRank && item.trendingRank <= 60) || (item.imdbRank && item.imdbRank <= 300) || votes >= 80000)
       });
     }
     scored.sort((a, b) =>
       (b._relTier - a._relTier)
-      || (b._relBand - a._relBand)
-      || ((Number(b.rating) || 0) - (Number(a.rating) || 0))
+      || (b._credTier - a._credTier)
+      || ((b._effRating || 0) - (a._effRating || 0))
       || (b._rel - a._rel)
       || ((Number(b.ratingVotes) || 0) - (Number(a.ratingVotes) || 0))
       || ((a.poster ? 0 : 1) - (b.poster ? 0 : 1))
@@ -3421,7 +3517,7 @@
         trailerYtId: olaYt || null,
         trailerUrl: olaYt ? `https://www.youtube.com/watch?v=${olaYt}` : null,
         tagline: tagline || null,
-        sources: [data?.source || "OlaMovies"]
+        sources: [data?.source && !/olamovies/i.test(data.source) ? data.source : "StreamDB"]
       };
       enrichCache.set(k, res);
       return res;
@@ -3803,11 +3899,11 @@
     } else if (state.activeSort === "series") {
       list.sort((a, b) => (((b.type === "series" || b.type === "episode" || b.type === "anime") ? 1 : 0) - ((a.type === "series" || a.type === "episode" || a.type === "anime") ? 1 : 0)) || (b._score || 0) - (a._score || 0));
     } else {
-      // Default ("best"): closest match to typed query first, then Rating highest
+      // Default ("best"): closest match to typed query first, then verified credibility + Rating highest
       list.sort((a, b) =>
         ((b._relTier || 0) - (a._relTier || 0))
-        || ((b._relBand || 0) - (a._relBand || 0))
-        || ((Number(b.rating) || 0) - (Number(a.rating) || 0))
+        || ((b._credTier || 0) - (a._credTier || 0))
+        || ((b._effRating ?? (Number(b.rating) || 0)) - (a._effRating ?? (Number(a.rating) || 0)))
         || ((b._rel || 0) - (a._rel || 0))
         || ((b._score || 0) - (a._score || 0))
       );
@@ -4381,23 +4477,31 @@
 
     let bestCorrQuery = wikiSuggestion;
     let rankedNow = scoreAndFilter(mergeItems(collected), parsed, bestCorrQuery, personDetected);
-    if (!rankedNow.some(x => x._exact || x._creditMatch) && !parsed.imdbId) {
+    if (!rankedNow.some(x => x._relTier >= 5 || x._creditMatch) && !parsed.imdbId) {
       const nBase = normStr(parsed.baseTitle);
-      const wikiClose = wikiSuggestion && (bestPhoneticSimilarity(nBase, normStr(wikiSuggestion)) >= 0.46 || tokenMatchScore(nBase, normStr(wikiSuggestion)) >= 0.56);
-      if (!wikiClose) {
-        const preSpell = buildSpellingSuggestions(parsed, rankedNow, null);
-        if (preSpell[0]?.title && bestPhoneticSimilarity(nBase, normStr(preSpell[0].title)) >= 0.50) {
-          bestCorrQuery = preSpell[0].title;
-        } else {
-          bestCorrQuery = null;
-        }
+      const candPool = [];
+      const pushCorr = (rawT, bonus = 0) => {
+        const cleanT = String(rawT || "").replace(/\s*\([^)]*\)\s*$/g, "").trim();
+        const nt = normStr(cleanT);
+        if (!cleanT || !nt || nt === nBase) return;
+        const sim = bestPhoneticSimilarity(nBase, nt);
+        const tok = tokenMatchScore(nBase, nt);
+        const score = Math.max(sim, tok * 0.95) + bonus;
+        if (sim >= 0.50 || tok >= 0.62) candPool.push({ title: cleanT, score });
+      };
+      if (wikiSuggestion) pushCorr(wikiSuggestion, 0.14);
+      for (const s of buildSpellingSuggestions(parsed, rankedNow, null)) pushCorr(s.title, 0.10);
+      for (const item of [...collected, ...(trendingFeed.india || []), ...(trendingFeed.world || []), ...(savedRequests || [])]) {
+        if (item?.title && item.type !== "episode") pushCorr(item.title, item.imdbId ? 0.08 : 0);
       }
+      candPool.sort((a, b) => b.score - a.score);
+      bestCorrQuery = candPool[0]?.title || null;
       if (bestCorrQuery && normStr(bestCorrQuery) !== normStr(searchTerm)) {
         await withCap(Promise.allSettled([
           fetchCinemetaSearch(bestCorrQuery, "movie", signal).then(r => collected.push(...r)),
           fetchCinemetaSearch(bestCorrQuery, "series", signal).then(r => collected.push(...r)),
           fetchIMDb(bestCorrQuery, signal, true).then(r => collected.push(...r)),
-          fetchOMDb(bestCorrQuery, parsed.year, signal).then(r => collected.push(...r))
+          omdbApiKey ? fetchOMDb(bestCorrQuery, parsed.year, signal).then(r => collected.push(...r)) : Promise.resolve()
         ]), 2600);
         if (searchId !== state.searchId) return;
         rankedNow = scoreAndFilter(mergeItems(collected), parsed, bestCorrQuery, personDetected);
@@ -8042,6 +8146,12 @@
       trBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
       trBtn.textContent = isOpen ? "■ Hide Trailer" : "▶ Watch Trailer";
     };
+    const buildYouTubeTrailerQuery = (it) => {
+      const cleanBase = String(it?.title || "").replace(/\s*\(\s*(?:19|20)\d{2}\s*\)\s*$/, "").trim() || "Show";
+      const yrPart = it?.year ? ` (${it.year})` : "";
+      return `${cleanBase}${yrPart} Trailer`;
+    };
+    const ICON_YT_LOGO = `<svg width="15" height="11" viewBox="0 0 24 17" aria-hidden="true"><rect width="24" height="17" rx="4.2" fill="#FFFFFF"/><path d="M9.6 4.7L16.1 8.5L9.6 12.3V4.7Z" fill="#DC2626"/></svg>`;
     const closeInlineTrailer = () => {
       state.activeDetailState.trailerOpen = false;
       if (trSlot) trSlot.innerHTML = "";
@@ -8062,10 +8172,9 @@
           mountInlineTrailerFrame(list, state.activeDetailState.trailerIdx);
         });
       } else {
-        const emptyMsg = item._olaUnknownAction
-          ? "Worker par naya OlaMovies endpoint deploy hone ke baad trailer yahi play hoga."
-          : "Is title ka trailer abhi OlaMovies source par nahi mila.";
-        trSlot.innerHTML = `<div class="mr-trailer-card"><div class="mr-trailer-bar"><span>Trailer unavailable</span><button type="button" class="mr-trailer-x" data-mr-trailer-close aria-label="Close trailer">×</button></div><div class="mr-trailer-empty"><span>${emptyMsg}</span></div></div>`;
+        const ytSearchQ = buildYouTubeTrailerQuery(item);
+        const ytHref = `https://www.youtube.com/results?search_query=${encodeURIComponent(ytSearchQ)}`;
+        trSlot.innerHTML = `<div class="mr-trailer-card"><div class="mr-trailer-bar"><span>Trailer unavailable</span><button type="button" class="mr-trailer-x" data-mr-trailer-close aria-label="Close trailer">×</button></div><div class="mr-trailer-empty"><span>Direct trailer nahi mila.</span><a class="mr-trailer-fallback-link" href="${esc(ytHref)}" target="_blank" rel="noopener noreferrer" aria-label="Search on YouTube: ${esc(ytSearchQ)}">${ICON_YT_LOGO}<span>Search on YouTube</span></a></div></div>`;
       }
       trSlot.querySelector("[data-mr-trailer-close]")?.addEventListener("click", closeInlineTrailer);
     };
@@ -8080,6 +8189,8 @@
       const idPool = [];
       const addId = (raw) => { const x = extractYouTubeId(raw); if (x && !idPool.includes(x)) idPool.push(x); };
       addId(item.olaTrailerYtId);
+      addId(item.trailerYtId);
+      addId(item.trailerUrl);
       if (idPool.length) {
         state.activeDetailState.trailerIds = idPool;
         state.activeDetailState.trailerIdx = 0;
@@ -8091,18 +8202,35 @@
         trSlot.querySelector("[data-mr-trailer-close]")?.addEventListener("click", closeInlineTrailer);
       }
       const sig = state.detailController?.signal || null;
-      const olaRes = await withCap(fetchOlaMoviesMedia(item, sig, 5200), 5400).catch(() => null);
-      if (!state.activeDetailState.trailerOpen || state.activeDetailItem?.uid !== item.uid) return;
-      if (olaRes) {
-        applyEnrichmentToItem(item, olaRes);
-        addId(olaRes.olaTrailerYtId || olaRes.trailerYtId);
+      const ytSearchQ = buildYouTubeTrailerQuery(item);
+      const srcJobs = [];
+      if (item.imdbId) {
+        srcJobs.push(fetchCinemetaMeta(item.imdbId, item.type, sig).then(d => { if (d) { applyEnrichmentToItem(item, d); addId(d.trailerYtId || d.trailerUrl); } }).catch(() => {}));
+        srcJobs.push(fetchTMDBAddonMeta(item.imdbId, item.type, sig, 3200).then(d => { if (d) { applyEnrichmentToItem(item, d); addId(d.trailerYtId || d.trailerUrl); } }).catch(() => {}));
       }
+      if (item.type === "anime" || item.type === "anime movie") {
+        srcJobs.push(fetchAniList(item.title, sig).then(list => {
+          const nT = normStr(item.title);
+          const match = (list || []).find(a => normStr(a.title) === nT || (a.altTitle && normStr(a.altTitle) === nT)) || list?.[0];
+          if (match?.trailerUrl) addId(match.trailerUrl);
+        }).catch(() => {}));
+      }
+      if (!item._olaChecked) {
+        srcJobs.push(fetchOlaMoviesMedia(item, sig, 3600).then(d => {
+          if (d) { applyEnrichmentToItem(item, d); addId(d.olaTrailerYtId || d.trailerYtId || d.trailerUrl); }
+        }).catch(() => {}));
+      }
+      const workerJob = fetchWorkerTrailerIds(ytSearchQ, sig).catch(() => []);
+      const settled = await withCap(Promise.allSettled([...srcJobs, workerJob]), 4400).catch(() => []);
+      if (!state.activeDetailState.trailerOpen || state.activeDetailItem?.uid !== item.uid) return;
+      const workerIds = settled?.[settled.length - 1]?.status === "fulfilled" && Array.isArray(settled[settled.length - 1].value)
+        ? settled[settled.length - 1].value
+        : [];
+      for (const wid of workerIds) addId(wid);
       if (idPool.length) {
-        item.olaTrailerYtId = idPool[0];
         item.trailerYtId = idPool[0];
         item.trailerUrl = `https://www.youtube.com/watch?v=${idPool[0]}`;
         if (state.activeDetailItem) {
-          state.activeDetailItem.olaTrailerYtId = idPool[0];
           state.activeDetailItem.trailerYtId = idPool[0];
           state.activeDetailItem.trailerUrl = item.trailerUrl;
         }

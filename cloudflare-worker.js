@@ -815,7 +815,7 @@ export default {
         const ytUrl = "https://www.youtube.com/results?hl=en&search_query=" + encodeURIComponent(q);
         const up = await fetch(ytUrl, {
           headers: {
-            "User-Agent": "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36",
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
             "Accept-Language": "en-US,en;q=0.9"
           },
           cf: { cacheTtl: 86400, cacheEverything: true }
@@ -825,7 +825,7 @@ export default {
         const found = [];
         const seen = new Set();
         const scored = [];
-        for (const m of html.matchAll(/"videoRenderer":\{"videoId":"([A-Za-z0-9_-]{11})"([\s\S]{0,520})/g)) {
+        for (const m of html.matchAll(/"(?:videoRenderer|videoWithContextRenderer)":\{"videoId":"([A-Za-z0-9_-]{11})"([\s\S]{0,520})/g)) {
           const id = m[1];
           if (seen.has(id)) continue;
           seen.add(id);
