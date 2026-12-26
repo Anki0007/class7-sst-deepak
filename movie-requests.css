@@ -2647,21 +2647,6 @@ html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cta-req.is-quota-lo
   color: var(--mr-text);
   line-height: 1.25;
 }
-.mr-ott-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 3.5px;
-  vertical-align: -2px;
-  max-width: 100%;
-}
-.mr-ott-ico {
-  width: 12px;
-  height: 12px;
-  flex: 0 0 12px;
-  border-radius: 3px;
-  display: inline-block;
-  vertical-align: middle;
-}
 .mr-crew-person-pill {
   border: 0;
   background: none;
@@ -4802,6 +4787,26 @@ html.day-theme-active .mr-req-hero-row .mr-req-poster {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+
+.mr-req-status.is-xs.is-sandclock:not(.has-st-word) {
+  width: 24px;
+  height: 19px;
+  padding: 0;
+  gap: 0;
+  background: transparent !important;
+  border-color: transparent !important;
+  border-width: 0 !important;
+}
+
+.mr-req-status.is-xs.is-sandclock:not(.has-st-word) > .mr-status-svg {
+  width: 19px;
+  height: 19px;
+}
+
+.mr-req-status.is-xs.is-sandclock:not(.has-st-word) > .mr-sand-svg {
+  width: 17px;
+  height: 19px;
 }
 
 .mr-req-status.is-xs.is-sandclock.has-st-word {

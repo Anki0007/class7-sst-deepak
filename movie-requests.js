@@ -3253,6 +3253,14 @@
   }
 
   const isBulkSeriesItem = (it) => Boolean(it && !it.episodeNum && (it.type === "series" || it.type === "anime"));
+  const hasMultiEpisodePlaylist = (it, sMap = null) => {
+    if (!it) return false;
+    if (isBulkSeriesItem(it)) return true;
+    if (sMap && sMap.size > 0) return true;
+    if (Array.isArray(it._episodes) && it._episodes.length > 1) return true;
+    if ((it.type === "series" || it.type === "anime") && it.type !== "episode" && Number(it.episodesCount || 0) !== 1) return true;
+    return false;
+  };
 
   function buildSheetMediaButtonsHTML(imdbId, seasonNum = null, episodeNum = null, meta = {}) {
     const idLow = String(imdbId || "").trim().toLowerCase();
@@ -3452,64 +3460,6 @@
   const ICON_TRASH = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2m-9 4v8m4-8v8m4-8v8M5 6l1 14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-14"/></svg>`;
   const ICON_REFRESH = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>`;
 
-  function getOttLogoSvg(platformRaw) {
-    const p = String(platformRaw || "").trim().toLowerCase();
-    if (!p) return "";
-    if (/hotstar|jiohotstar/.test(p)) {
-      return `<svg class="mr-ott-ico" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#1e1b4b"/><path d="M8 2.3l1.35 3.65L13 7.3l-3.65 1.35L8 12.3 6.65 8.65 3 7.3l3.65-1.35z" fill="#38bdf8"/></svg>`;
-    }
-    if (/disney/.test(p)) {
-      return `<svg class="mr-ott-ico" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#0f3d91"/><path d="M3 7.6C5 4.2 11 4.2 13 7.6" fill="none" stroke="#7dd3fc" stroke-width="1.3" stroke-linecap="round"/><text x="8" y="12.2" text-anchor="middle" fill="#fff" font-size="6.4" font-weight="900" font-family="sans-serif">D+</text></svg>`;
-    }
-    if (/netflix/.test(p)) {
-      return `<svg class="mr-ott-ico" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#b91c1c"/><path d="M4.6 13V3h2.1l2.6 6V3h2.1v10h-2.1L6.7 7v6z" fill="#fff"/></svg>`;
-    }
-    if (/minitv|mini\s*tv/.test(p)) {
-      return `<svg class="mr-ott-ico" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#e11d48"/><polygon points="6,4.5 12,8 6,11.5" fill="#fff"/></svg>`;
-    }
-    if (/prime\s*video|amazon/.test(p)) {
-      return `<svg class="mr-ott-ico" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#0284c7"/><polygon points="5.2,4.3 11.2,7.3 5.2,10.3" fill="#fff"/><path d="M4.2 11.8c2.4 1.3 5.3 1.3 7.6 0" fill="none" stroke="#bae6fd" stroke-width="1.4" stroke-linecap="round"/></svg>`;
-    }
-    if (/sonyliv|sony\s*liv/.test(p)) {
-      return `<svg class="mr-ott-ico" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#4f46e5"/><text x="8" y="10.8" text-anchor="middle" fill="#fde047" font-size="6.2" font-weight="900" font-family="sans-serif">LIV</text></svg>`;
-    }
-    if (/zee\s*5/.test(p)) {
-      return `<svg class="mr-ott-ico" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#18181b"/><circle cx="8" cy="8" r="5.3" fill="none" stroke="#c084fc" stroke-width="1.3"/><text x="8" y="10.4" text-anchor="middle" fill="#fff" font-size="6.8" font-weight="900" font-family="sans-serif">5</text></svg>`;
-    }
-    if (/apple\s*tv/.test(p)) {
-      return `<svg class="mr-ott-ico" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#111827"/><text x="8" y="10.5" text-anchor="middle" fill="#f8fafc" font-size="6" font-weight="900" font-family="sans-serif">TV+</text></svg>`;
-    }
-    if (/hbo|max\b/.test(p)) {
-      return `<svg class="mr-ott-ico" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#1d4ed8"/><text x="8" y="10.4" text-anchor="middle" fill="#fff" font-size="5.6" font-weight="900" font-family="sans-serif">MAX</text></svg>`;
-    }
-    if (/jiocinema|jio\s*cinema/.test(p)) {
-      return `<svg class="mr-ott-ico" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#db2777"/><polygon points="6.2,4.5 11.8,8 6.2,11.5" fill="#fff"/></svg>`;
-    }
-    if (/mx\s*player/.test(p)) {
-      return `<svg class="mr-ott-ico" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#2563eb"/><polygon points="6,4.5 11.8,8 6,11.5" fill="#fff"/></svg>`;
-    }
-    if (/crunchyroll/.test(p)) {
-      return `<svg class="mr-ott-ico" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#ea580c"/><circle cx="7.5" cy="8.5" r="4" fill="#fff"/><circle cx="9.2" cy="8" r="2.2" fill="#ea580c"/></svg>`;
-    }
-    if (/hulu/.test(p)) {
-      return `<svg class="mr-ott-ico" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#15803d"/><text x="8" y="11" text-anchor="middle" fill="#86efac" font-size="7.2" font-weight="900" font-family="sans-serif">hulu</text></svg>`;
-    }
-    if (/youtube/.test(p)) {
-      return `<svg class="mr-ott-ico" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#dc2626"/><polygon points="6.3,4.8 11.4,8 6.3,11.2" fill="#fff"/></svg>`;
-    }
-    if (/paramount/.test(p)) {
-      return `<svg class="mr-ott-ico" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#0369a1"/><polygon points="8,3.6 12.6,12 3.4,12" fill="#fff"/></svg>`;
-    }
-    return `<svg class="mr-ott-ico" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#334155"/><rect x="3" y="4.2" width="10" height="7" rx="1.4" fill="none" stroke="#38bdf8" stroke-width="1.3"/><path d="M5.5 13h5" stroke="#38bdf8" stroke-width="1.3" stroke-linecap="round"/></svg>`;
-  }
-
-  function renderOttInlineHTML(platformRaw, prefix = "") {
-    const cleanName = String(platformRaw || "").trim();
-    if (!cleanName) return "";
-    const logoSvg = getOttLogoSvg(cleanName);
-    return `<span class="mr-ott-badge">${prefix ? `${esc(prefix)}` : ""}${logoSvg}<span>${esc(cleanName)}</span></span>`;
-  }
-
   const matchesTypeFilter = (item, f) => !f || f === "all" ? true : (f === "anime" ? (item.type === "anime" || item.type === "anime movie") : item.type === f);
   const getRawUserReqForUid = (uid) => {
     const admin = isAdminNow();
@@ -3633,13 +3583,13 @@
     if (item.matchedSeasonInfo) badges.push(`<span class="mr-badge b-ep">${esc(item.matchedSeasonInfo)}</span>`);
     else if (seStr) badges.push(`<span class="mr-badge b-seasons">${esc(seStr)}</span>`);
 
-    const subPartsHtml = [];
-    if (isEp && item.parentShow) subPartsHtml.push(esc(item.parentShow));
-    if (yearStr) subPartsHtml.push(esc(yearStr));
-    if (item.genres?.length) subPartsHtml.push(esc(item.genres.slice(0, 2).join(" · ")));
-    if (item.runtime) subPartsHtml.push(esc(item.runtime));
-    if (item.network) subPartsHtml.push(renderOttInlineHTML(item.network));
-    if (item.airDate && isEp) subPartsHtml.push(esc(isUpcomingDate(item.airDate) ? `TBA · ${formatShortDate(item.airDate)}` : formatShortDate(item.airDate)));
+    const subParts = [];
+    if (isEp && item.parentShow) subParts.push(item.parentShow);
+    if (yearStr) subParts.push(yearStr);
+    if (item.genres?.length) subParts.push(item.genres.slice(0, 2).join(" · "));
+    if (item.runtime) subParts.push(item.runtime);
+    if (item.network) subParts.push(item.network);
+    if (item.airDate && isEp) subParts.push(isUpcomingDate(item.airDate) ? `TBA · ${formatShortDate(item.airDate)}` : formatShortDate(item.airDate));
     const castNames = item.cast?.length ? item.cast.slice(0, 3).join(", ") : "";
 
     const btnMeta = resolveActionBtnMeta(item.uid, item);
@@ -3649,7 +3599,7 @@
         <button type="button" class="mr-req-btn ${btnMeta.cls}" data-mr-toggle="${esc(item.uid)}" aria-label="${esc(btnMeta.label)}">${btnMeta.icon}</button>
       </div>
       <div class="mr-badges">${badges.join("")}</div>
-      ${subPartsHtml.length ? `<div class="mr-card-meta">${subPartsHtml.join(" · ")}</div>` : ""}
+      ${subParts.length ? `<div class="mr-card-meta">${esc(subParts.join(" · "))}</div>` : ""}
       ${castNames ? `<div class="mr-card-cast"><b>Cast:</b> ${esc(castNames)}</div>` : ""}`;
   }
   const buildCardLoadingHTML = () => `<div class="mr-load-panel"><div class="mr-load-row"><span class="mr-spin"></span><span>Loading info...</span></div><div class="mr-skel w70"></div><div class="mr-skel w50"></div><div class="mr-skel w85"></div></div>`;
@@ -6051,6 +6001,10 @@
     bindReqHeroBgHandlers(panel);
     syncBannerQuotaTimer();
     syncRequestCardLayouts(panel);
+    scheduleReqLayoutSync(panel);
+    if (document.fonts?.status === "loading") {
+      document.fonts.ready.then(() => { if (panel.isConnected) scheduleReqLayoutSync(panel); }).catch(() => {});
+    }
 
     // Lightweight per-card spatial poster theme application (cached sync + bounded async queue)
     {
@@ -6494,10 +6448,10 @@
               writers: [],
               castDetailed: [],
               matchedSeasonNum: found.seasonNum || 1,
-              seasonNum: found.seasonNum || null,
-              episodeNum: found.episodeNum || null
+              highlightSeasonNum: found.seasonNum || null,
+              highlightEpisodeNum: found.episodeNum || null
             };
-            openDetailSheet(pItem, true);
+            openDetailSheet(pItem, true, { scrollToEpisodes: Boolean(found.seasonNum || found.episodeNum) });
           } else {
             openDetailSheet({ ...found }, false);
           }
@@ -7609,8 +7563,11 @@
       if (!state.activeDetailItem || state.activeDetailItem.uid !== targetUid || !body.isConnected) return;
       const postSheetSig = JSON.stringify((window.MovieSheetSync?.getMatchesForShow?.(state.activeDetailItem.imdbId, null, null) || []).map(x => `${x.url}|${x.seasonNum}|${x.episodeNum}|${x.label}|${x.size}`));
       const detMediaMount = body.querySelector("[data-mr-det-sheet-media]");
-      if (detMediaMount && !isBulkSeriesItem(state.activeDetailItem)) {
-        const nextBtnHtml = buildSheetMediaButtonsHTML(state.activeDetailItem.imdbId, state.activeDetailItem.seasonNum || null, state.activeDetailItem.episodeNum || null, { title: state.activeDetailItem.title, showTitle: state.activeDetailItem.parentShow || state.activeDetailItem.title });
+      if (detMediaMount) {
+        const sMapNowMedia = buildSeasonMap(state.activeDetailItem);
+        const nextBtnHtml = !hasMultiEpisodePlaylist(state.activeDetailItem, sMapNowMedia)
+          ? buildSheetMediaButtonsHTML(state.activeDetailItem.imdbId, state.activeDetailItem.seasonNum || null, state.activeDetailItem.episodeNum || null, { title: state.activeDetailItem.title, showTitle: state.activeDetailItem.parentShow || state.activeDetailItem.title })
+          : "";
         if (detMediaMount.innerHTML !== nextBtnHtml) detMediaMount.innerHTML = nextBtnHtml;
       }
       if (preSheetSig !== postSheetSig || state.activeDetailState.season) {
@@ -7683,7 +7640,8 @@
       const durText = formatRuntimeMinutes(ep.runtime), rateVal = ep.rating?.average ? Number(ep.rating.average).toFixed(1) : null, rateSrc = ep.rating?.source || "IMDb";
       const summary = stripHtml(ep.summary || "");
       const epMediaHtml = buildSheetMediaButtonsHTML(item.imdbId, ep.season, ep.number, { title: `${item.title} ${code} · ${ep.name}`, showTitle: item.title });
-      return `<div class="mr-ep-card ${item.seasonNum === ep.season && item.episodeNum === ep.number ? "highlight" : ""} ${upcoming ? "upcoming" : ""}" data-mr-ep-card>
+      const isEpHighlighted = (item.highlightSeasonNum || item.seasonNum) === ep.season && (item.highlightEpisodeNum || item.episodeNum) === ep.number;
+      return `<div class="mr-ep-card ${isEpHighlighted ? "highlight" : ""} ${upcoming ? "upcoming" : ""}" data-mr-ep-card>
         <div class="mr-ep-flow">
           <div class="mr-ep-thumb">${renderThumbImg(ep.image?.medium, code, getEpisodeBlurState(ep, item))}${rateVal ? `<span class="mr-poster-imdb-corner is-ep-tl" aria-label="Rating ${rateVal}">★ ${rateVal}</span>` : ""}</div>
           <div class="mr-ep-rtools">
@@ -7744,12 +7702,12 @@
     const crewRows = [];
     if (item.directors?.length) crewRows.push({ label: "Director", people: item.directors.slice(0, 12) });
     if (item.writers?.length) crewRows.push({ label: "Writer", people: item.writers.slice(0, 12) });
-    if (item.network) crewRows.push({ label: "Platform", html: renderOttInlineHTML(item.network) });
+    if (item.network) crewRows.push({ label: "Platform", text: item.network });
     if (st) crewRows.push({ label: "Status", text: st.label });
     if (item.countries?.length) crewRows.push({ label: "Country", text: item.countries.slice(0, 3).join(", ") });
     if (item.languages?.length) crewRows.push({ label: "Language", text: item.languages.slice(0, 3).join(", ") });
     if (!castList.length && !crewRows.length) return "";
-    return `<div class="mr-ed-head"><span class="mr-ed-title">Cast &amp; Crew</span>${castList.length ? `<span class="mr-ed-meta" data-mr-cast-count>${castList.length} artists</span>` : ""}</div>${castList.length ? `<div class="mr-cast-strip" data-mr-cast-strip>${castList.map(c => `<div class="mr-cast-card" role="button" tabindex="0" data-mr-person="${esc(c.name)}"><div class="mr-cast-photo" data-mr-cast-slot="${esc(castPersonKey(c.name))}" style="background:${fallbackTone(c.name)}">${renderCastPhoto(c.photos?.length ? c.photos : c.photo, c.name, c.role)}</div><div class="mr-cast-meta"><div class="mr-cast-name">${esc(c.name)}</div>${c.role ? `<div class="mr-cast-role">${esc(c.role)}</div>` : ""}</div></div>`).join("")}</div>` : ""}${crewRows.length ? `<div class="mr-crew-chips">${crewRows.map(row => `<div class="mr-crew-chip"><b>${esc(row.label)}</b><span>${row.html ? row.html : (row.people ? row.people.map(p => `<button type="button" class="mr-crew-person-pill" data-mr-person="${esc(p)}">${esc(p)}</button>`).join(", ") : esc(row.text))}</span></div>`).join("")}</div>` : ""}`;
+    return `<div class="mr-ed-head"><span class="mr-ed-title">Cast &amp; Crew</span>${castList.length ? `<span class="mr-ed-meta" data-mr-cast-count>${castList.length} artists</span>` : ""}</div>${castList.length ? `<div class="mr-cast-strip" data-mr-cast-strip>${castList.map(c => `<div class="mr-cast-card" role="button" tabindex="0" data-mr-person="${esc(c.name)}"><div class="mr-cast-photo" data-mr-cast-slot="${esc(castPersonKey(c.name))}" style="background:${fallbackTone(c.name)}">${renderCastPhoto(c.photos?.length ? c.photos : c.photo, c.name, c.role)}</div><div class="mr-cast-meta"><div class="mr-cast-name">${esc(c.name)}</div>${c.role ? `<div class="mr-cast-role">${esc(c.role)}</div>` : ""}</div></div>`).join("")}</div>` : ""}${crewRows.length ? `<div class="mr-crew-chips">${crewRows.map(row => `<div class="mr-crew-chip"><b>${esc(row.label)}</b><span>${row.people ? row.people.map(p => `<button type="button" class="mr-crew-person-pill" data-mr-person="${esc(p)}">${esc(p)}</button>`).join(", ") : esc(row.text)}</span></div>`).join("")}</div>` : ""}`;
   }
   function patchDetailCastUI(item, body) {
     if (!item || !body || !body.isConnected) return;
@@ -7811,7 +7769,7 @@
     const ratingSub = item.ratingVotes ? formatVotes(item.ratingVotes) : (item.rating ? (isImdbRating ? "Official Score" : `${item.ratingSource} Score`) : "No score yet");
     const seasonStatTitle = isSeriesLike ? "Seasons & Episodes" : "Duration / Format";
     const seasonStatVal = isSeriesLike ? (item.seasonsCount || item.episodesCount ? `${item.seasonsCount ? `${item.seasonsCount}S` : ""}${item.seasonsCount && item.episodesCount ? " · " : ""}${item.episodesCount ? `${item.episodesCount} Eps` : ""}` : "Series Info") : (item.runtime || "Feature Film");
-    const seasonStatSubHtml = item.network ? renderOttInlineHTML(item.network, "On ") : esc(isSeriesLike ? (st?.label || "Total count") : (item.genres?.[0] || "Movie"));
+    const seasonStatSub = isSeriesLike ? (item.network ? `On ${item.network}` : (st?.label || "Total count")) : (item.genres?.[0] || "Movie");
     const existingTrailerSlot = body.querySelector("[data-mr-trailer-slot]");
     const keepTrailerNode = (state.activeDetailState.trailerOpen && existingTrailerSlot && existingTrailerSlot.firstElementChild) ? existingTrailerSlot.firstElementChild : null;
 
@@ -7898,7 +7856,7 @@
           <button type="button" class="mr-btn mr-cta-req ${reqBtnCls}" data-mr-det-req>${reqBtnContent}</button>
           ${item.imdbId ? `<button type="button" class="mr-btn mr-cta-icon" data-mr-det-copy aria-label="Copy ID" title="Copy IMDb ID">ID</button>` : ""}
         </div>
-        <div data-mr-det-sheet-media style="position:relative;z-index:3;">${!isBulkSeriesItem(item) ? buildSheetMediaButtonsHTML(item.imdbId, item.seasonNum || null, item.episodeNum || null, { title: item.title, showTitle: item.parentShow || item.title }) : ""}</div>
+        <div data-mr-det-sheet-media style="position:relative;z-index:3;">${!hasMultiEpisodePlaylist(item, seasonMap) ? buildSheetMediaButtonsHTML(item.imdbId, item.seasonNum || null, item.episodeNum || null, { title: item.title, showTitle: item.parentShow || item.title }) : ""}</div>
         <div class="mr-trailer-slot" style="position:relative;z-index:3;" data-mr-trailer-slot></div>
       </div>
       <div class="mr-det-body-pad">
@@ -7917,7 +7875,7 @@
           <div class="mr-score-cell">
             <span class="mr-score-k">${isSeriesLike ? "Episodes" : "Length"}</span>
             <span class="mr-score-v" data-mr-score-ep style="color:${isSeriesLike ? "var(--mr-cyan)" : "var(--mr-text)"}">${esc(seasonStatVal)}</span>
-            <span class="mr-score-sub">${seasonStatSubHtml}</span>
+            <span class="mr-score-sub">${esc(seasonStatSub)}</span>
           </div>
         </div>
         ${existingReq && existingReq.adminMessage ? `<div class="mr-admin-msg-box ${existingReq.status || "pending"}" style="margin-bottom:10px;"><b>Admin message (${esc((existingReq.status === "disapproved" ? "REJECTED" : (existingReq.status || "pending").toUpperCase()))})</b>${esc(existingReq.adminMessage)}</div>` : ""}
@@ -8437,8 +8395,8 @@
       type: isSeries ? "series" : "movie",
       typeUncertain: true,
       matchedSeasonNum: opts.seasonNum ? Number(opts.seasonNum) : null,
-      seasonNum: opts.seasonNum ? Number(opts.seasonNum) : null,
-      episodeNum: opts.episodeNum ? Number(opts.episodeNum) : null
+      highlightSeasonNum: opts.seasonNum ? Number(opts.seasonNum) : null,
+      highlightEpisodeNum: opts.episodeNum ? Number(opts.episodeNum) : null
     };
     closePortalOverlay();
     openDetailSheet(seed, true, { scrollToEpisodes: Boolean(opts.seasonNum || opts.episodeNum) });
