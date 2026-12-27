@@ -6050,3 +6050,40 @@ html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-bg-img {
   -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 88%, rgba(0,0,0,.82) 94%, rgba(0,0,0,.4) 98%, transparent 100%);
   mask-image: linear-gradient(180deg, #000 0%, #000 88%, rgba(0,0,0,.82) 94%, rgba(0,0,0,.4) 98%, transparent 100%);
 }
+#movie-detail-sheet.has-show-theme .mr-cinema-bg-img,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-bg-img {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 76%, rgba(0,0,0,.82) 88%, rgba(0,0,0,.4) 95%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 76%, rgba(0,0,0,.82) 88%, rgba(0,0,0,.4) 95%, transparent 100%);
+}
+#movie-detail-sheet.has-show-theme .mr-cinema-bg-tint,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-bg-tint {
+  display: block !important;
+  inset: 0;
+  z-index: 2;
+  background:
+    linear-gradient(90deg, var(--mr-mid-base) 0%, transparent 4%, transparent 96%, var(--mr-mid-base) 100%),
+    linear-gradient(180deg, var(--mr-mid-base) 0%, transparent 6%, transparent 100%);
+}
+#movie-detail-sheet.has-show-theme .mr-cinema-bg-tint::after,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-bg-tint::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 64%;
+  bottom: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent 0%, var(--mr-mid-base) 100%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 30%, #000 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 30%, #000 100%);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  #movie-detail-sheet.has-show-theme .mr-cinema-bg-tint::after,
+  html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-bg-tint::after {
+    -webkit-backdrop-filter: blur(5px);
+    backdrop-filter: blur(5px);
+  }
+}
