@@ -6178,3 +6178,187 @@ html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-bg-img {
 html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-bg-img {
   object-fit: fill;
 }
+/* Consistent translucent, readable hero labels in both day and night themes. */
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-hero-title,
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-hero-tagline,
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-hero-eyebrow,
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-hero-alt,
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-hero-parent,
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-hero-score,
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-hero-score small,
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-hero-votes {
+  color: #fff !important;
+  text-shadow: 0 1px 3px rgba(0,0,0,.96), 0 0 8px rgba(0,0,0,.82) !important;
+}
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-genre-pill,
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-status-dot,
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-age-chip {
+  background: rgba(8, 13, 24, .78) !important;
+  border: 1px solid rgba(255, 255, 255, .5) !important;
+  color: #fff !important;
+  text-shadow: 0 1px 2px rgba(0,0,0,.9);
+}
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-status-dot.st-ongoing,
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-age-chip.all {
+  border-color: rgba(74, 222, 128, .82) !important;
+  color: #bbf7d0 !important;
+}
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-status-dot.st-ended,
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-age-chip.adult {
+  border-color: rgba(248, 113, 113, .86) !important;
+  color: #fecaca !important;
+}
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-status-dot.st-tbd,
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-age-chip.teen {
+  border-color: rgba(250, 204, 21, .86) !important;
+  color: #fef08a !important;
+}
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-status-dot.st-released {
+  border-color: rgba(56, 189, 248, .86) !important;
+  color: #bae6fd !important;
+}
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-imdb-logo {
+  background: rgba(245, 197, 24, .86) !important;
+  border: 1px solid rgba(255,255,255,.5);
+  color: #111827 !important;
+}
+#movie-detail-sheet.has-show-theme .mr-age-gate-box,
+#movie-detail-sheet.has-show-theme .mr-age-gate-box.is-close {
+  background: rgba(8, 13, 24, .78) !important;
+  border-color: rgba(248, 113, 113, .82) !important;
+  color: #fecaca !important;
+}
+#movie-detail-sheet.has-show-theme .mr-age-gate-box.is-close {
+  border-color: rgba(250, 204, 21, .82) !important;
+  color: #fef08a !important;
+}
+#movie-detail-sheet.has-show-theme .mr-age-cd-bar {
+  background: rgba(8, 13, 24, .88) !important;
+  border-color: rgba(203, 213, 225, .58) !important;
+  color: #f8fafc !important;
+}
+/* Frosted glass for translucent detail labels and panels in both themes. */
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-genre-pill,
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-status-dot,
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-age-chip,
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-imdb-logo,
+#movie-detail-sheet.has-show-theme .mr-age-gate-box,
+#movie-detail-sheet.has-show-theme .mr-age-cd-bar,
+#movie-detail-sheet.has-show-theme .mr-score-ribbon {
+  -webkit-backdrop-filter: blur(7px) saturate(125%);
+  backdrop-filter: blur(7px) saturate(125%);
+}
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-genre-pill,
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-status-dot,
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-age-chip {
+  background-color: rgba(8, 13, 24, .52) !important;
+  border-color: rgba(255, 255, 255, .58) !important;
+  color: #fff !important;
+  text-shadow: 0 1px 2px rgba(0,0,0,.88) !important;
+}
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-genre-pill,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-status-dot,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-age-chip {
+  background-color: rgba(241, 245, 249, .58) !important;
+  border-color: rgba(30, 64, 88, .56) !important;
+  color: #101b2b !important;
+  text-shadow: 0 1px 1px rgba(255,255,255,.45) !important;
+}
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-status-dot.st-ongoing,
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-age-chip.all {
+  background-color: rgba(20, 83, 45, .54) !important;
+  border-color: rgba(74, 222, 128, .82) !important;
+  color: #dcfce7 !important;
+}
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-status-dot.st-ongoing,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-age-chip.all {
+  background-color: rgba(220, 252, 231, .68) !important;
+  color: #14532d !important;
+}
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-status-dot.st-ended,
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-age-chip.adult {
+  background-color: rgba(127, 29, 29, .54) !important;
+  border-color: rgba(248, 113, 113, .84) !important;
+  color: #fee2e2 !important;
+}
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-status-dot.st-ended,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-age-chip.adult {
+  background-color: rgba(254, 226, 226, .72) !important;
+  color: #7f1d1d !important;
+}
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-status-dot.st-tbd,
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-age-chip.teen {
+  background-color: rgba(113, 63, 18, .54) !important;
+  border-color: rgba(250, 204, 21, .84) !important;
+  color: #fef3c7 !important;
+}
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-status-dot.st-tbd,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-age-chip.teen {
+  background-color: rgba(254, 243, 199, .74) !important;
+  color: #713f12 !important;
+}
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-status-dot.st-released {
+  background-color: rgba(12, 74, 110, .54) !important;
+  border-color: rgba(56, 189, 248, .84) !important;
+  color: #e0f2fe !important;
+}
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-status-dot.st-released {
+  background-color: rgba(224, 242, 254, .74) !important;
+  color: #0c4a6e !important;
+}
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-imdb-logo {
+  background-color: rgba(245, 197, 24, .72) !important;
+}
+#movie-detail-sheet.has-show-theme .mr-age-gate-box,
+#movie-detail-sheet.has-show-theme .mr-age-gate-box.is-close {
+  background: rgba(48, 14, 23, .62) !important;
+  border-color: rgba(248, 113, 113, .82) !important;
+  color: #ffe4e6 !important;
+  text-shadow: 0 1px 2px rgba(0,0,0,.76);
+}
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-age-gate-box,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-age-gate-box.is-close {
+  background: rgba(255, 241, 242, .68) !important;
+  border-color: rgba(225, 29, 72, .76) !important;
+  color: #881337 !important;
+  text-shadow: 0 1px 1px rgba(255,255,255,.55);
+}
+#movie-detail-sheet.has-show-theme .mr-age-gate-box.is-close {
+  background: rgba(62, 43, 10, .62) !important;
+  border-color: rgba(250, 204, 21, .82) !important;
+  color: #fef3c7 !important;
+}
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-age-gate-box.is-close {
+  background: rgba(255, 251, 235, .7) !important;
+  border-color: rgba(202, 138, 4, .76) !important;
+  color: #713f12 !important;
+}
+#movie-detail-sheet.has-show-theme .mr-age-cd-bar {
+  background: rgba(8, 13, 24, .78) !important;
+  border-color: rgba(203, 213, 225, .66) !important;
+  color: #f8fafc !important;
+}
+#movie-detail-sheet.has-show-theme .mr-score-ribbon {
+  background-color: rgba(10, 18, 32, .38);
+}
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-score-ribbon {
+  background-color: rgba(241, 245, 249, .42);
+}
+@media (prefers-reduced-transparency: reduce) {
+  #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-genre-pill,
+  #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-status-dot,
+  #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-age-chip,
+  #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-imdb-logo,
+  #movie-detail-sheet.has-show-theme .mr-age-gate-box,
+  #movie-detail-sheet.has-show-theme .mr-age-cd-bar,
+  #movie-detail-sheet.has-show-theme .mr-score-ribbon {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+#movie-detail-sheet.has-show-theme .mr-age-cd-sub {
+  color: #fecdd3 !important;
+}
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-age-cd-sub {
+  color: #881337 !important;
+}
