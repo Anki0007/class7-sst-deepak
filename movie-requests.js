@@ -9074,7 +9074,7 @@
         }, 4200);
       }
     }
-    ensureGlobalPosterTicker();
+    ensureGlobalPosterTicker(!item._curHeroPosterSrc);
 
     syncDetailEpLayouts(body);
     document.getElementById("movie-detail-sheet")?._syncDock?.();
