@@ -6027,3 +6027,16 @@ html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-her
   color: #fff !important;
   text-shadow: 0 1px 3px rgba(0,0,0,.98), 0 0 9px rgba(0,0,0,.86);
 }
+#movie-detail-sheet.has-show-theme .mr-cinema-bg-img {
+  -webkit-mask-image: radial-gradient(ellipse farthest-side at 50% 50%, #000 76%, rgba(0,0,0,.64) 90%, transparent 100%);
+  mask-image: radial-gradient(ellipse farthest-side at 50% 50%, #000 76%, rgba(0,0,0,.64) 90%, transparent 100%);
+}
+#movie-detail-sheet.has-show-theme .mr-hero-score small {
+  color: var(--mr-acc-text) !important;
+  text-shadow: inherit;
+  font-weight: 850;
+}
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-bg-img {
+  -webkit-mask-image: radial-gradient(ellipse farthest-side at 50% 50%, #000 76%, rgba(0,0,0,.64) 90%, transparent 100%);
+  mask-image: radial-gradient(ellipse farthest-side at 50% 50%, #000 76%, rgba(0,0,0,.64) 90%, transparent 100%);
+}
