@@ -238,8 +238,9 @@ function sanitizeMovieRequestPayload(raw, requester, isAdminUser) {
     tmdbId: intOrNull(raw.tmdbId, 1, 99999999),
     poster: cleanMovieReqUrl(raw.poster),
     parentPoster: cleanMovieReqUrl(raw.parentPoster),
+    posters: Array.isArray(raw.posters) ? raw.posters.slice(0, 8).map(cleanMovieReqUrl).filter(Boolean) : [],
     backdrop: cleanMovieReqUrl(raw.backdrop),
-    backdrops: Array.isArray(raw.backdrops) ? raw.backdrops.slice(0, 6).map(cleanMovieReqUrl).filter(Boolean) : [],
+    backdrops: Array.isArray(raw.backdrops) ? raw.backdrops.slice(0, 12).map(cleanMovieReqUrl).filter(Boolean) : [],
     parentYear: intOrNull(raw.parentYear, 1880, 2100),
     tagline: cleanMovieReqText(raw.tagline, 220),
     rating: numOrNull(raw.rating, 0.1, 10),
@@ -919,6 +920,16 @@ export default {
         };
         let tagline = "";
         let backdrops = [];
+        let posters = [];
+        const seenWorkerPosters = new Set();
+        const addWorkerPoster = (rawUrl) => {
+          const clean = String(rawUrl || "").trim();
+          if (!/^https:\/\/[^"'<>\s]+$/i.test(clean)) return;
+          const k = (clean.match(/(\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp))$/i)?.[1] || clean.split("?")[0]).toLowerCase();
+          if (seenWorkerPosters.has(k) || posters.length >= 12) return;
+          seenWorkerPosters.add(k);
+          posters.push(clean);
+        };
         let coverImage = "";
         let sourceUsed = "OlaMovies";
 
@@ -1004,6 +1015,9 @@ export default {
           if (typeof bestCandidate.image === "string" && /^https:\/\/[^"'<>\s]+$/i.test(bestCandidate.image)) {
             coverImage = bestCandidate.image;
           }
+          if (typeof bestCandidate.poster === "string" && /^https:\/\/[^"'<>\s]+$/i.test(bestCandidate.poster)) {
+            addWorkerPoster(bestCandidate.poster);
+          }
           try {
             const pRes = await fetch(matchedPost.url, {
               headers: olaHeaders,
@@ -1011,48 +1025,55 @@ export default {
             });
             if (pRes.ok) {
               const html = await pRes.text();
-              const trM = html.match(/(?:\\?"trailerKey\\?"\s*:\s*\\?")([A-Za-z0-9_-]{11})(?:\\?")/);
-              if (trM?.[1]) trailerYtId = trM[1];
+              const htmlImdbs = [...new Set([...html.matchAll(/(?:imdb\.com\/title|\/posters)\/(tt\d{6,10})/gi)].map(m => m[1].toLowerCase()))];
+              if (imdbId && !bestCandidate._candImdb && htmlImdbs.length && !htmlImdbs.includes(imdbId)) {
+                matchedPost = null;
+                coverImage = "";
+                posters = [];
+              } else {
+                const trM = html.match(/(?:\\?"trailerKey\\?"\s*:\s*\\?")([A-Za-z0-9_-]{11})(?:\\?")/);
+                if (trM?.[1]) trailerYtId = trM[1];
 
-              const tagHtmlM = html.match(/<p[^>]*data-hero-fade[^>]*>(?:\s|<!--[\s\S]*?-->|<span[^>]*data-hero-text[^>]*>)+([^<]{2,220})<\/span>(?:\s|<!--[\s\S]*?-->)*<\/p>/i);
-              const tagRscM = !tagHtmlM ? html.match(/\\"data-hero-fade\\":\\"\\"[\s\S]{0,160}?\\"data-hero-text\\":\\"\\",\\"children\\":\\"([^"\\]{2,220})\\"/) : null;
-              const rawTag = decodeOlaText(tagHtmlM?.[1] || tagRscM?.[1] || "");
-              if (rawTag && !/^\d+\s+releases\b/i.test(rawTag) && !/^\d+(?:\.\d+)?\s*(?:MB|GB|TB)$/i.test(rawTag)) {
-                tagline = rawTag.slice(0, 220);
-              }
+                const tagHtmlM = html.match(/<p[^>]*data-hero-fade[^>]*>(?:\s|<!--[\s\S]*?-->|<span[^>]*data-hero-text[^>]*>)+([^<]{2,220})<\/span>(?:\s|<!--[\s\S]*?-->)*<\/p>/i);
+                const tagRscM = !tagHtmlM ? html.match(/\\"data-hero-fade\\":\\"\\"[\s\S]{0,160}?\\"data-hero-text\\":\\"\\",\\"children\\":\\"([^"\\]{2,220})\\"/) : null;
+                const rawTag = decodeOlaText(tagHtmlM?.[1] || tagRscM?.[1] || "");
+                if (rawTag && !/^\d+\s+releases\b/i.test(rawTag) && !/^\d+(?:\.\d+)?\s*(?:MB|GB|TB)$/i.test(rawTag)) {
+                  tagline = rawTag.slice(0, 220);
+                }
 
-              const seenPaths = new Set();
-              const addTmdbPath = (p) => {
-                const cleanP = String(p || "").trim();
-                if (!/^\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$/i.test(cleanP) || seenPaths.has(cleanP)) return;
-                seenPaths.add(cleanP);
-                backdrops.push(`https://image.tmdb.org/t/p/w780${cleanP}`);
-              };
+                const seenPaths = new Set();
+                const addTmdbPath = (p) => {
+                  const cleanP = String(p || "").trim();
+                  if (!/^\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$/i.test(cleanP) || seenPaths.has(cleanP)) return;
+                  seenPaths.add(cleanP);
+                  backdrops.push(`https://image.tmdb.org/t/p/w780${cleanP}`);
+                };
 
-              for (const m of html.matchAll(/https:\/\/image\.tmdb\.org\/t\/p\/w1280(\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp))/gi)) {
-                addTmdbPath(m[1]);
-              }
+                for (const m of html.matchAll(/https:\/\/image\.tmdb\.org\/t\/p\/w1280(\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp))/gi)) {
+                  addTmdbPath(m[1]);
+                }
 
-              const moreM = html.match(/(?:\\?"more\\?"\s*:\s*\\?")(\/api\/posts\/\d+\/backdrops(?:\?[^"\\]+)?)(?:\\?")/);
-              if (moreM?.[1]) {
-                try {
-                  const mRes = await fetch(`https://v8.olamovies.mov${moreM[1].replace(/&amp;/g, "&")}`, {
-                    headers: { ...olaHeaders, "Accept": "application/json" },
-                    cf: { cacheTtl: 86400, cacheEverything: true }
-                  });
-                  if (mRes.ok) {
-                    const mJson = await mRes.json().catch(() => null);
-                    if (Array.isArray(mJson?.backdrops)) mJson.backdrops.forEach(addTmdbPath);
-                  }
-                } catch {}
+                const moreM = html.match(/(?:\\?"more\\?"\s*:\s*\\?")(\/api\/posts\/\d+\/backdrops(?:\?[^"\\]+)?)(?:\\?")/);
+                if (moreM?.[1]) {
+                  try {
+                    const mRes = await fetch(`https://v8.olamovies.mov${moreM[1].replace(/&amp;/g, "&")}`, {
+                      headers: { ...olaHeaders, "Accept": "application/json" },
+                      cf: { cacheTtl: 86400, cacheEverything: true }
+                    });
+                    if (mRes.ok) {
+                      const mJson = await mRes.json().catch(() => null);
+                      if (Array.isArray(mJson?.backdrops)) mJson.backdrops.forEach(addTmdbPath);
+                    }
+                  } catch {}
+                }
               }
             }
           } catch {}
         }
 
-        // Optional TMDB API fallback when TMDB_API_KEY is configured and OlaMovies lacked fields
+        // Optional TMDB API enrichment when TMDB_API_KEY is configured (merges additional official backdrops & posters)
         const tmdbKey = String(env.TMDB_API_KEY || "").trim();
-        if (tmdbKey && (!backdrops.length || !trailerYtId || !tagline) && (imdbId || titleQ)) {
+        if (tmdbKey && (backdrops.length < 10 || posters.length < 5 || !trailerYtId || !tagline) && (imdbId || titleQ)) {
           try {
             let tmdbType = wantsSeries ? "tv" : "movie";
             let tmdbId = null;
@@ -1083,13 +1104,24 @@ export default {
                   vids.forEach(v => addWorkerYtId(v.key));
                   if (!trailerYtId && trailerYtIds.length) trailerYtId = trailerYtIds[0];
                 }
-                if (!backdrops.length) {
-                  const bds = Array.isArray(dJson?.images?.backdrops) ? dJson.images.backdrops : (dJson?.backdrop_path ? [{ file_path: dJson.backdrop_path }] : []);
-                  for (const b of bds.slice(0, 28)) {
-                    if (b?.file_path && /^\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$/i.test(b.file_path)) {
-                      const u = `https://image.tmdb.org/t/p/w780${b.file_path}`;
-                      if (!backdrops.includes(u)) backdrops.push(u);
-                    }
+                if (dJson?.poster_path && /^\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$/i.test(dJson.poster_path)) {
+                  addWorkerPoster(`https://image.tmdb.org/t/p/w500${dJson.poster_path}`);
+                }
+                const tmdbPosters = Array.isArray(dJson?.images?.posters) ? dJson.images.posters : [];
+                const sortedPosters = [...tmdbPosters].sort((a, b) => {
+                  const rankLang = l => (l === "en" ? 0 : (l === "hi" ? 1 : (!l ? 2 : 3)));
+                  return rankLang(a?.iso_639_1) - rankLang(b?.iso_639_1) || (Number(b?.vote_average || 0) - Number(a?.vote_average || 0));
+                });
+                for (const p of sortedPosters.slice(0, 14)) {
+                  if (p?.file_path && /^\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$/i.test(p.file_path)) {
+                    addWorkerPoster(`https://image.tmdb.org/t/p/w500${p.file_path}`);
+                  }
+                }
+                const bds = Array.isArray(dJson?.images?.backdrops) ? dJson.images.backdrops : (dJson?.backdrop_path ? [{ file_path: dJson.backdrop_path }] : []);
+                for (const b of bds.slice(0, 28)) {
+                  if (b?.file_path && /^\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$/i.test(b.file_path)) {
+                    const u = `https://image.tmdb.org/t/p/w780${b.file_path}`;
+                    if (!backdrops.includes(u) && backdrops.length < 28) backdrops.push(u);
                   }
                 }
                 if (!matchedPost) sourceUsed = "TMDB";
@@ -1102,7 +1134,7 @@ export default {
         backdrops = backdrops.slice(0, 28);
 
         const allWorkerTrailerIds = [...new Set([trailerYtId, ...trailerYtIds].filter(Boolean))].slice(0, 6);
-        const foundAny = Boolean(matchedPost || backdrops.length || trailerYtId || tagline);
+        const foundAny = Boolean(matchedPost || backdrops.length || posters.length || trailerYtId || tagline);
         const ttl = foundAny ? 86400 : 600;
         const payload = {
           success: true,
@@ -1115,6 +1147,7 @@ export default {
           trailerYtIds: allWorkerTrailerIds,
           tagline: tagline || "",
           backdrops,
+          posters,
           coverImage
         };
         const respToCache = new Response(JSON.stringify(payload), {

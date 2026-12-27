@@ -2110,6 +2110,7 @@ html.day-theme-active .mr-det-quota-bar {
   --mr-cyan: var(--mr-acc-text);
   --mr-cyan-bg: hsla(var(--mr-show-h2), 78%, 52%, 0.22);
   background: var(--mr-mid-base);
+  transition: background-color 0.72s ease, border-color 0.72s ease, color 0.52s ease;
 }
 #movie-detail-sheet.has-show-theme::before {
   content: "";
@@ -2448,7 +2449,8 @@ html.day-theme-active .mr-det-suggest-wrap {
   opacity: 0;
   z-index: 0;
   pointer-events: none;
-  transition: opacity 0.55s ease-in-out;
+  will-change: opacity;
+  transition: opacity 0.88s ease-in-out;
 }
 .mr-cinema-bg-img.is-loaded {
   opacity: 0.74;
@@ -2566,6 +2568,25 @@ html.day-theme-active .mr-hero-poster {
   height: 100%;
   object-fit: cover;
   display: block;
+}
+.mr-rot-standby {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  opacity: 0;
+  z-index: 2;
+  pointer-events: none;
+  will-change: opacity;
+  transition: opacity 0.72s ease-in-out;
+}
+.mr-rot-standby.is-rot-in {
+  opacity: 1;
+}
+.mr-rot-standby.no-trans {
+  transition: none !important;
 }
 .mr-hero-info {
   flex: 1 1 auto;
@@ -4787,6 +4808,7 @@ html.day-theme-active .mr-ep-credit-note {
   --mr-muted: #cfd9e8;
   --mr-accent-hi: var(--mr-acc-text);
   border-color: var(--mr-bar-bd);
+  transition: background-color 0.72s ease, border-color 0.72s ease, color 0.52s ease;
   background:
     radial-gradient(ellipse 86% 42% at 6% 10%, var(--mr-tl) 0%, transparent 70%),
     radial-gradient(ellipse 86% 42% at 94% 12%, var(--mr-tr) 0%, transparent 70%),
@@ -4817,6 +4839,7 @@ html.day-theme-active .mr-req-card.is-hero-card.has-show-theme {
   --mr-muted: #1e2d44;
   --mr-accent-hi: var(--mr-acc-text);
   border-color: var(--mr-bar-bd);
+  transition: background-color 0.72s ease, border-color 0.72s ease, color 0.52s ease;
   background:
     radial-gradient(ellipse 88% 44% at 6% 10%, var(--mr-tl) 0%, transparent 72%),
     radial-gradient(ellipse 88% 44% at 94% 12%, var(--mr-tr) 0%, transparent 72%),
@@ -4839,18 +4862,22 @@ html.day-theme-active .mr-req-card.is-hero-card.has-show-theme.status-disapprove
 }
 .mr-req-card.is-hero-card.has-show-theme .mr-req-poster {
   border-color: var(--mr-cta-bd);
+  transition: border-color 0.7s ease;
 }
 .mr-req-card.is-hero-card.has-show-theme .mr-genre-pill {
   background: linear-gradient(135deg, var(--mr-surf-l) 0%, var(--mr-surf-r) 100%);
   border-color: var(--mr-bar-bd);
+  transition: border-color 0.68s ease, color 0.52s ease;
 }
 .mr-req-card.is-hero-card.has-show-theme .mr-req-season-blk {
   background: linear-gradient(135deg, var(--mr-surf-l) 0%, var(--mr-surf-r) 100%);
   border-color: var(--mr-bar-bd);
+  transition: border-color 0.68s ease;
 }
 .mr-req-card.is-hero-card.has-show-theme .mr-req-ep-card {
   background: rgba(6, 10, 20, 0.42);
   border-color: var(--mr-bar-bd);
+  transition: border-color 0.68s ease;
 }
 html.day-theme-active .mr-req-card.is-hero-card.has-show-theme .mr-req-ep-card {
   background: rgba(255, 255, 255, 0.72);

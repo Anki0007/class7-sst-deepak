@@ -758,6 +758,97 @@
   const stripSeasonSuffix = (t) => String(t || "").replace(/\s*[,:\-–—(]\s*(?:the\s+)?(?:complete\s+|full\s+)?(?:season|series|vol(?:ume)?\.?|part|book|chapter)\s*(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|first|second|third|fourth|fifth).*$/i, "").replace(/\s*\((?:uncensored|extended|original|uk|us|hindi|english|subbed|dubbed|\d{4})\)\s*$/i, "").trim();
   const isValidImgUrl = (u) => { if (!u || typeof u !== "string") return false; const s = u.trim(); return s.length > 8 && s !== "N/A" && !s.startsWith("data:") && !/nopicture|placeholder|no_image/i.test(s); };
   const cleanImgUrl = (raw) => { if (!isValidImgUrl(raw)) return null; let u = raw.trim(); if (u.startsWith("//")) u = "https:" + u; else if (/^http:\/\/(?!(?:127\.0\.0\.1|localhost)(?:[:/]|$))/i.test(u)) u = u.replace(/^http:\/\//i, "https://"); return u; };
+  function visualImgKey(rawUrl) {
+    const u = cleanImgUrl(rawUrl);
+    if (!u) return "";
+    const amz = u.match(/(MV5[A-Za-z0-9]+)[._]/i);
+    if (amz) return `amz_${amz[1].toLowerCase()}`;
+    const tmdb = u.match(/image\.tmdb\.org\/t\/p\/[^/]+(\/[^?]+)/i);
+    if (tmdb) return `tmdb_${tmdb[1].toLowerCase()}`;
+    const mh = u.match(/images\.metahub\.space\/(poster|background)\/[^/]+\/(tt\d+)/i);
+    if (mh) return `mh_${mh[1].toLowerCase()}_${mh[2].toLowerCase()}`;
+    const tvm = u.match(/static\.tvmaze\.com\/uploads\/images\/[^/]+\/(.+?)(?:\?|$)/i);
+    if (tvm) return `tvm_${tvm[1].toLowerCase()}`;
+    return u.split("?")[0].toLowerCase();
+  }
+  function resizeMediaUrl(rawUrl, targetWidth = 360) {
+    const url = cleanImgUrl(rawUrl);
+    if (!url) return null;
+    if (/media-amazon\.com\/images\/M\//i.test(url)) {
+      return url.replace(/\._V1_.*?\.(jpg|jpeg|png|webp)$/i, `._V1_QL75_UX${targetWidth}_.$1`);
+    }
+    if (/mzstatic\.com/i.test(url)) {
+      return url.replace(/\/\d+x\d+bb\./i, targetWidth >= 320 ? "/400x600bb." : "/300x300bb.");
+    }
+    return url;
+  }
+  function shuffleUnpredictable(arr) {
+    const out = Array.isArray(arr) ? [...arr] : [];
+    for (let i = out.length - 1; i > 0; i--) {
+      let r = Math.random();
+      try {
+        if (window.crypto?.getRandomValues) {
+          const buf = new Uint32Array(1);
+          window.crypto.getRandomValues(buf);
+          r = buf[0] / 4294967296;
+        }
+      } catch {}
+      const j = Math.floor(r * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+  }
+  const predecodedUrlSet = new Set();
+  const predecodeInFlight = new Map();
+  function predecodeImg(url, minW = 20) {
+    const u = cleanImgUrl(url);
+    if (!u) return Promise.resolve(false);
+    if (predecodedUrlSet.has(u)) return Promise.resolve(true);
+    if (predecodeInFlight.has(u)) return predecodeInFlight.get(u);
+    const p = new Promise((resolve) => {
+      let settled = false;
+      const done = (ok) => {
+        if (settled) return;
+        settled = true;
+        predecodeInFlight.delete(u);
+        if (ok) {
+          if (predecodedUrlSet.size > 140) predecodedUrlSet.delete(predecodedUrlSet.values().next().value);
+          predecodedUrlSet.add(u);
+        }
+        resolve(ok);
+      };
+      try {
+        const im = new Image();
+        im.referrerPolicy = "no-referrer";
+        im.decoding = "async";
+        const t = window.setTimeout(() => done(false), 7500);
+        im.onload = () => {
+          window.clearTimeout(t);
+          if (!im.naturalWidth || im.naturalWidth < minW) { done(false); return; }
+          if (typeof im.decode === "function") im.decode().then(() => done(true)).catch(() => done(true));
+          else done(true);
+        };
+        im.onerror = () => { window.clearTimeout(t); done(false); };
+        im.src = u;
+      } catch { done(false); }
+    });
+    predecodeInFlight.set(u, p);
+    return p;
+  }
+  function collectDistinctPosters(rawInput, targetWidth = 360, shuffleAll = true) {
+    const map = new Map();
+    const list = Array.isArray(rawInput) ? rawInput : [rawInput];
+    for (const raw of list) {
+      const sized = resizeMediaUrl(raw, targetWidth);
+      if (!sized) continue;
+      const vk = visualImgKey(sized);
+      if (!vk || map.has(vk)) continue;
+      map.set(vk, sized);
+      if (map.size >= 10) break;
+    }
+    const vals = [...map.values()];
+    return (shuffleAll && vals.length > 1) ? shuffleUnpredictable(vals) : vals;
+  }
 
   function buildImageCandidates(itemOrUrl, targetWidth = 240, imdbId = null) {
     const urls = [];
@@ -811,12 +902,14 @@
   function renderPosterInner(rawUrls, fallbackText, subText = "", targetWidth = 240, imdbId = null, adultItem = null, imgOpts = null) {
     const init = (String(fallbackText || "?").trim()[0] || "?").toUpperCase();
     const fb = `<div class="mr-poster-fb" style="background:${fallbackTone(fallbackText)}"><b>${esc(init)}</b>${subText ? `<span>${esc(subText)}</span>` : ""}</div>`;
-    const cands = buildImageCandidates(rawUrls, targetWidth, imdbId);
+    const distinctRot = collectDistinctPosters(rawUrls, targetWidth, true);
+    const cands = buildImageCandidates(distinctRot.length ? [...distinctRot, ...(Array.isArray(rawUrls) ? rawUrls : [rawUrls])] : rawUrls, targetWidth, imdbId);
     const ad = adultItem ? getAdultBlurState(adultItem) : { blur: false };
     if (!cands.length) return fb;
     const rest = cands.slice(1);
     const eager = Boolean(imgOpts?.eager);
-    return `${fb}<img src="${esc(cands[0])}"${rest.length ? ` data-fallbacks="${esc(rest.join("||"))}"` : ""} class="${ad.blur ? "mr-adult-blur" : ""}" alt="" loading="${eager ? "eager" : "lazy"}" decoding="${eager ? "sync" : "async"}" referrerpolicy="no-referrer" onerror="window.__movieImgFallback(this)" />`;
+    const rotAttr = distinctRot.length > 1 ? ` data-mr-rot-pool="${esc(JSON.stringify(distinctRot))}"` : "";
+    return `${fb}<img src="${esc(cands[0])}"${rest.length ? ` data-fallbacks="${esc(rest.join("||"))}"` : ""}${rotAttr} class="${ad.blur ? "mr-adult-blur" : ""}" alt="" loading="${eager ? "eager" : "lazy"}" decoding="${eager ? "sync" : "async"}" referrerpolicy="no-referrer" onerror="window.__movieImgFallback(this)" />`;
   }
   function renderCastPhoto(rawUrlOrList, name, role = "") {
     const init = esc((String(name || "?").trim()[0] || "?").toUpperCase());
@@ -839,7 +932,7 @@
     return `${base}<img src="${esc(cands[0])}"${rest.length ? ` data-fallbacks="${esc(rest.join("||"))}"` : ""} class="${useBlur ? "mr-adult-blur" : ""}" alt="" loading="${eager ? "eager" : "lazy"}" decoding="${eager ? "sync" : "async"}" referrerpolicy="no-referrer" onerror="window.__movieImgFallback(this)" />`;
   }
 
-  const PRESERVABLE_IMG_SEL = ".mr-req-poster img, .mr-ep-thumb img, .mr-hero-poster img, .mr-card-poster img";
+  const PRESERVABLE_IMG_SEL = ".mr-req-poster img:not(.mr-rot-standby), .mr-ep-thumb img, .mr-hero-poster img:not(.mr-rot-standby), .mr-card-poster img:not(.mr-rot-standby)";
   function collectLoadedImgMap(rootEl, poolOut = null) {
     const pool = poolOut || new Map();
     if (!rootEl || typeof rootEl.querySelectorAll !== "function") return pool;
@@ -871,6 +964,7 @@
         oldImg.alt = newImg.alt || "";
         if (newImg.hasAttribute("data-fallbacks")) oldImg.setAttribute("data-fallbacks", newImg.getAttribute("data-fallbacks"));
         else oldImg.removeAttribute("data-fallbacks");
+        if (newImg.hasAttribute("data-mr-rot-pool") && !oldImg.hasAttribute("data-mr-rot-pool")) oldImg.setAttribute("data-mr-rot-pool", newImg.getAttribute("data-mr-rot-pool"));
         oldImg.setAttribute("loading", newImg.getAttribute("loading") || "eager");
         oldImg.setAttribute("decoding", newImg.getAttribute("decoding") || "sync");
         newImg.replaceWith(oldImg);
@@ -2203,11 +2297,27 @@
         }
       }
       const gallery = [];
+      const imdbPosters = [];
+      const imdbBgs = [];
+      const pushImdbPoster = (raw) => {
+        const u = resizeMediaUrl(raw, 380);
+        if (u && !imdbPosters.some(x => visualImgKey(x) === visualImgKey(u))) imdbPosters.push(u);
+      };
+      [s?.image, top?.primaryImage?.url, main?.primaryImage?.url, fake?.["#IMG_POSTER"], alt?.poster].forEach(pushImdbPoster);
       for (const edges of [main?.titleMainImages?.edges, top?.titleMainImages?.edges, data?.images?.edges]) {
         if (Array.isArray(edges)) {
           for (const e of edges) {
-            const u = cleanImgUrl(e?.node?.url || e?.url || "");
-            if (u && !gallery.includes(u)) gallery.push(u);
+            const node = e?.node || e;
+            const rawU = cleanImgUrl(node?.url || "");
+            if (!rawU) continue;
+            const w = Number(node?.width || 0), h = Number(node?.height || 0);
+            if (w && h && h >= w * 1.15 && imdbPosters.length < 7) {
+              pushImdbPoster(rawU);
+            } else {
+              const sizedBg = resizeMediaUrl(rawU, 780);
+              if (sizedBg && !imdbBgs.some(x => visualImgKey(x) === visualImgKey(sizedBg)) && imdbBgs.length < 12) imdbBgs.push(sizedBg);
+              if (sizedBg && !gallery.includes(sizedBg) && gallery.length < 14) gallery.push(sizedBg);
+            }
           }
         }
       }
@@ -2226,7 +2336,9 @@
         genres: Array.isArray(s?.genre) ? s.genre : (typeof s?.genre === "string" ? [s.genre] : (top?.genres?.genres || []).map(g => g.text).filter(Boolean)),
         runtime: (top?.runtime?.seconds || main?.runtime?.seconds) ? formatRuntimeMinutes(Math.round((top?.runtime?.seconds || main?.runtime?.seconds) / 60)) : formatRuntimeMinutes(s?.duration),
         plot: stripHtml(top?.plot?.plotText?.plainText || s?.description || alt?.plot || ""),
-        poster: s?.image || top?.primaryImage?.url || main?.primaryImage?.url || fake?.["#IMG_POSTER"] || alt?.poster || null,
+        poster: imdbPosters[0] || null,
+        posterPool: imdbPosters,
+        backgrounds: imdbBgs,
         gallery,
         trailerUrl: s?.trailer?.url || s?.trailer?.embedUrl || null,
         countries: Array.isArray(top?.countriesOfOrigin?.countries) ? top.countriesOfOrigin.countries.map(c => c?.text || c?.id).filter(Boolean) : [],
@@ -2356,7 +2468,10 @@
         }
         const res = {
           title: m.name, rating: rVal, ratingSource: rVal ? "IMDb" : null, age, year, endYear, releaseInfo: m.releaseInfo || null,
-          type: t, poster: m.poster || null, background: cleanImgUrl(m.background) || null, plot: stripHtml(m.description || ""), genres: Array.isArray(m.genres) ? m.genres : [],
+          type: t, poster: m.poster || null, posterPool: [m.poster, ...(Array.isArray(m.posters) ? m.posters : [])].filter(Boolean),
+          background: cleanImgUrl(m.background) || null,
+          backgrounds: [m.background, ...(Array.isArray(m.backgrounds) ? m.backgrounds : []), ...(Array.isArray(m.backdrops) ? m.backdrops : [])].map(cleanImgUrl).filter(Boolean),
+          plot: stripHtml(m.description || ""), genres: Array.isArray(m.genres) ? m.genres : [],
           runtime: formatRuntimeMinutes(m.runtime), cast: castDetailed.length ? castDetailed.map(c => c.name) : (Array.isArray(m.cast) ? m.cast : []),
           castDetailed, directors: Array.isArray(m.director) ? m.director : (typeof m.director === "string" ? [m.director] : []),
           writers: Array.isArray(m.writer) ? m.writer : [], countries: m.country ? String(m.country).split(",").map(s => s.trim()).filter(Boolean) : [],
@@ -2418,7 +2533,9 @@
         const res = {
           title: m.name, rating: rVal, ratingSource: rVal ? "IMDb" : null, age: pickFirstValidAge([m.certification, m.contentRating, m.rated], "Cinemeta"),
           year, endYear, releaseInfo: m.releaseInfo || null, type: t, poster: m.poster || `https://images.metahub.space/poster/medium/${imdbId}/img`,
+          posterPool: [m.poster, ...(Array.isArray(m.posters) ? m.posters : []), `https://images.metahub.space/poster/medium/${imdbId}/img`].filter(Boolean),
           background: cleanImgUrl(m.background) || `https://images.metahub.space/background/medium/${imdbId}/img`,
+          backgrounds: [m.background, ...(Array.isArray(m.backgrounds) ? m.backgrounds : []), ...(Array.isArray(m.backdrops) ? m.backdrops : []), `https://images.metahub.space/background/medium/${imdbId}/img`].map(cleanImgUrl).filter(Boolean),
           plot: stripHtml(m.description || ""), genres: Array.isArray(m.genres) ? m.genres : [], runtime: formatRuntimeMinutes(m.runtime),
           cast: castDetailed.length ? castDetailed.map(c => c.name) : (Array.isArray(m.cast) ? m.cast : []), castDetailed,
           directors: Array.isArray(m.director) ? m.director : (typeof m.director === "string" ? [m.director] : []),
@@ -2553,10 +2670,26 @@
       const castDetailed = mergeCastDetailed(tvCast, tvCrew);
       const tvDirs = tvCrew.filter(c => /director/i.test(c.role)).map(c => c.name);
       const tvWrits = tvCrew.filter(c => /writer|creator/i.test(c.role)).map(c => c.name);
-      const tvImages = Array.isArray(emb.images) ? emb.images
-        .filter(im => im?.type !== "typography")
-        .map(im => cleanImgUrl(im?.resolutions?.medium?.url || im?.resolutions?.original?.url || ""))
-        .filter(Boolean) : [];
+      const tvPosters = [data?.image?.medium, data?.image?.original].filter(Boolean);
+      const tvBackdrops = [];
+      const tvImages = [];
+      if (Array.isArray(emb.images)) {
+        for (const im of emb.images) {
+          if (!im || im.type === "typography") continue;
+          const uOrig = cleanImgUrl(im?.resolutions?.original?.url || "");
+          const uMed = cleanImgUrl(im?.resolutions?.medium?.url || "");
+          if (im.type === "poster") {
+            const pu = uMed || uOrig;
+            if (pu && tvPosters.length < 8) tvPosters.push(pu);
+          } else if (im.type === "background" || im.type === "banner") {
+            const bu = uOrig || uMed;
+            if (bu && tvBackdrops.length < 12) tvBackdrops.push(bu);
+          } else {
+            const gu = uOrig || uMed;
+            if (gu && tvImages.length < 10) tvImages.push(gu);
+          }
+        }
+      }
       const epSch = classifyEpisodeScheme(episodes);
       const rVal = data?.rating?.average ? Number(data.rating.average) : null;
       const validSeasonsLen = seasons.filter(s => { const n = Number(s?.number); return Number.isFinite(n) && n > 0; }).length;
@@ -2568,8 +2701,8 @@
         countPrio: epSch.kind === "year" ? 30 : 55,
         episodes, castDetailed, cast: castDetailed.map(c => c.name),
         directors: tvDirs, writers: tvWrits,
-        rating: rVal, ratingSource: rVal ? "TVMaze" : null, imdbId: data?.externals?.imdb || null, poster: data?.image?.medium || data?.image?.original || null,
-        gallery: tvImages,
+        rating: rVal, ratingSource: rVal ? "TVMaze" : null, imdbId: data?.externals?.imdb || null,
+        poster: tvPosters[0] || null, posterPool: tvPosters, backgrounds: tvBackdrops, gallery: tvImages,
         network: data?.network?.name || data?.webChannel?.name || null, statusRaw: data?.status || null,
         languages: data?.language ? [data.language] : [], countries: data?.network?.country?.name ? [data.network.country.name] : [], tvmazeWeight: data?.weight || 0, sources: ["TVMaze"]
       };
@@ -3086,9 +3219,18 @@
   // ---------- Merge & Trending Ranking ----------
   function mergePosterPools(target, incoming) {
     const pool = Array.isArray(target.posterPool) ? [...target.posterPool] : [];
-    if (isValidImgUrl(target.poster) && !pool.includes(target.poster)) pool.push(target.poster);
-    if (Array.isArray(incoming.posterPool)) incoming.posterPool.forEach(u => { if (isValidImgUrl(u) && !pool.includes(u)) pool.push(u); });
-    if (isValidImgUrl(incoming.poster) && !pool.includes(incoming.poster)) pool.push(incoming.poster);
+    const seen = new Set(pool.map(visualImgKey).filter(Boolean));
+    const pushP = (raw) => {
+      const c = cleanImgUrl(raw);
+      if (!c) return;
+      const vk = visualImgKey(c);
+      if (!vk || seen.has(vk) || pool.length >= 12) return;
+      seen.add(vk);
+      pool.push(c);
+    };
+    pushP(target.poster);
+    if (Array.isArray(incoming.posterPool)) incoming.posterPool.forEach(pushP);
+    pushP(incoming.poster);
     target.posterPool = pool;
     if (!target.poster && pool.length) target.poster = pool[0];
   }
@@ -3219,19 +3361,30 @@
     if (data.airDate && !item.airDate) item.airDate = data.airDate;
     if (data.runtime && !item.runtime) item.runtime = data.runtime;
     if (data.plot && data.plot.length > (item.plot || "").length) item.plot = data.plot;
-    if (data.poster) mergePosterPools(item, { poster: data.poster, posterPool: data.posterPool });
-    if (data.background) {
-      const bg = cleanImgUrl(data.background);
-      if (bg) {
-        item.backgrounds = Array.isArray(item.backgrounds) ? item.backgrounds : [];
-        if (!item.backgrounds.includes(bg)) item.backgrounds.push(bg);
-      }
+    if (data.poster || data.posterPool?.length) mergePosterPools(item, { poster: data.poster, posterPool: data.posterPool });
+    {
+      item.backgrounds = Array.isArray(item.backgrounds) ? item.backgrounds : [];
+      const seenBgs = new Set(item.backgrounds.map(visualImgKey).filter(Boolean));
+      const pushBg = (raw) => {
+        const bg = cleanImgUrl(raw);
+        if (!bg) return;
+        const vk = visualImgKey(bg);
+        if (!vk || seenBgs.has(vk) || item.backgrounds.length >= 28) return;
+        seenBgs.add(vk);
+        item.backgrounds.push(bg);
+      };
+      if (data.background) pushBg(data.background);
+      if (Array.isArray(data.backgrounds)) data.backgrounds.forEach(pushBg);
+      if (Array.isArray(data.backdrops)) data.backdrops.forEach(pushBg);
     }
     if (Array.isArray(data.gallery) && data.gallery.length) {
       item.gallery = Array.isArray(item.gallery) ? item.gallery : [];
+      const seenGal = new Set(item.gallery.map(visualImgKey).filter(Boolean));
       for (const raw of data.gallery) {
         const u = cleanImgUrl(raw);
-        if (u && !item.gallery.includes(u)) item.gallery.push(u);
+        if (!u) continue;
+        const vk = visualImgKey(u);
+        if (vk && !seenGal.has(vk) && item.gallery.length < 18) { seenGal.add(vk); item.gallery.push(u); }
       }
     }
     if (data.imdbId && !item.imdbId) item.imdbId = data.imdbId;
@@ -3683,16 +3836,20 @@
         const u = cleanImgUrl(raw);
         if (u && !olaBackdrops.includes(u) && olaBackdrops.length < 28) olaBackdrops.push(u);
       }
+      const rawPosters = Array.isArray(data?.posters) ? data.posters : [];
+      const olaPosters = collectDistinctPosters(rawPosters, 360, false);
       const olaIds = [];
       const addOlaId = (raw) => { const x = extractYouTubeId(raw); if (x && !olaIds.includes(x)) olaIds.push(x); };
       addOlaId(data?.trailerYtId || "");
       if (Array.isArray(data?.trailerYtIds)) data.trailerYtIds.forEach(addOlaId);
       const olaYt = olaIds[0] || "";
       const tagline = data?.tagline ? String(data.tagline).trim() : "";
-      if (!olaBackdrops.length && !olaYt && !tagline) return null;
+      if (!olaBackdrops.length && !olaPosters.length && !olaYt && !tagline) return null;
       const res = {
         fromOlaMovies: true,
         olaBackdrops,
+        poster: olaPosters[0] || null,
+        posterPool: olaPosters,
         olaTrailerYtId: olaYt || null,
         trailerYtId: olaYt || null,
         trailerIds: olaIds,
@@ -4490,7 +4647,11 @@
     }
     if (poster) {
       const ad = getAdultBlurState(item);
-      poster.querySelector("img")?.classList.toggle("mr-adult-blur", ad.blur);
+      const pIm = poster.querySelector("img:not(.mr-rot-standby)");
+      if (pIm) {
+        pIm.classList.toggle("mr-adult-blur", ad.blur);
+        if (Array.isArray(item.posterPool) && item.posterPool.length > 1) applyRotPoolToImg(pIm, item.posterPool, 240);
+      }
     }
   }
   function renderResultsList(items, ms, loadingMode = false) {
@@ -4521,6 +4682,7 @@
     const rem = items.length - vis.length;
     const moreHtml = rem > 0 ? `<button type="button" class="mr-ep-more-btn" data-mr-res-more>Load ${Math.min(25, rem)} More Results (${vis.length}/${items.length} shown)</button>` : "";
     listEl.innerHTML = vis.map(it => buildCardHTML(it, loadingMode && !it._infoReady)).join("") + moreHtml;
+    if (listEl.querySelector("img[data-mr-rot-pool]")) ensureGlobalPosterTicker();
   }
   function resetSearchUI() {
     if (state.activeController) state.activeController.abort();
@@ -5044,8 +5206,9 @@
       tvmazeId: item.tvmazeId || null,
       tmdbId: item.tmdbId || null,
       poster: cleanImgUrl(item.poster) || "",
-      backdrop: cleanImgUrl(item.olaBackdrops?.[0] || item.backdrop || "") || "",
-      backdrops: (Array.isArray(item.olaBackdrops) ? item.olaBackdrops : []).slice(0, 6).map(cleanImgUrl).filter(Boolean),
+      posters: collectDistinctPosters([...(item.posterPool || []), item.poster], 360, false).slice(0, 8),
+      backdrop: cleanImgUrl(item.olaBackdrops?.[0] || item.backgrounds?.[0] || item.backdrop || "") || "",
+      backdrops: [...new Set([...(Array.isArray(item.olaBackdrops) ? item.olaBackdrops : []), ...(Array.isArray(item.backgrounds) ? item.backgrounds : []), ...(Array.isArray(item.backdrops) ? item.backdrops : [])].map(cleanImgUrl).filter(Boolean))].slice(0, 12),
       tagline: String(item.tagline || "").trim().slice(0, 220),
       rating: item.rating || null,
       ratingVotes: item.ratingVotes || null,
@@ -5732,6 +5895,7 @@
     searchReturnContext = null;
     closeDetailSheet();
     clearBannerQuotaTimer();
+    stopGlobalPosterTicker();
     const ov = document.getElementById("movie-portal-overlay");
     if (!ov || ov.classList.contains("hidden")) return;
     if (state.activeController) state.activeController.abort();
@@ -5819,6 +5983,7 @@
 
   // ---------- Requests Overlay (User & Admin) ----------
   function openRequestsView(opts = {}) {
+    if (!opts?.backgroundPaused) closeDetailSheet();
     searchReturnContext = null;
     const ov = ensurePortalOverlay();
     const head = ov.querySelector("[data-mr-ov-head]");
@@ -6258,12 +6423,14 @@
         }
         const sheetMediaHtml = buildSheetMediaButtonsHTML(req.imdbId, null, null, { title: req.title, showTitle: req.title });
         const hKey = req.imdbId || `id_${req.id}`;
+        const sHeroMeta = enrichCache.get(`reqh_${req.imdbId || normStr(req.title)}`) || {};
+        const reqPosterList = [...(sHeroMeta.posters || []), ...(req.posters || []), req.parentPoster, req.poster].filter(Boolean);
 
         return `<article class="mr-req-card is-hero-card status-${st}" data-mr-req-id="${esc(req.id)}" data-mr-hero-key="${esc(hKey)}">
         <div class="mr-req-hero" data-mr-hero-expand="${esc(req.id)}">
           <div class="mr-req-hero-row is-float-flow">
             <div class="mr-req-poster" role="button" tabindex="0" data-mr-open-req="${esc(req.id)}" aria-label="Open ${esc(req.title)} details">
-              ${renderPosterInner(req.poster, req.title, yearStr || req.type, 240, req.imdbId, req, { eager: true })}
+              ${renderPosterInner(reqPosterList, req.title, yearStr || req.type, 240, req.imdbId, req, { eager: true })}
               ${renderPosterCornerRatingHTML(ratingVal, `data-mr-req-score="${esc(hKey)}"`)}
             </div>
             <div class="mr-req-hero-top">
@@ -6411,7 +6578,7 @@
           <div class="mr-req-hero" data-mr-hero-expand="${esc(grp.firstReq.id)}">
             <div class="mr-req-hero-row is-float-flow">
               <div class="mr-req-poster" role="button" tabindex="0" data-mr-open-parent="${esc(grp.firstReq.id)}" aria-label="Open ${esc(grp.showTitle)} series details">
-                ${renderPosterInner(grp.poster, grp.showTitle, yearStr || "Series", 240, grp.imdbId, grp.firstReq, { eager: true })}
+                ${renderPosterInner([...(heroMeta.posters || []), ...(grp.posters || []), ...(grp.firstReq?.posters || []), grp.poster, ...eps.map(e => e.parentPoster)].filter(Boolean), grp.showTitle, yearStr || "Series", 240, grp.imdbId, grp.firstReq, { eager: true })}
                 ${renderPosterCornerRatingHTML(ratingVal, `data-mr-req-score="${esc(hKey)}"`)}
               </div>
               <div class="mr-req-hero-top">
@@ -6534,9 +6701,10 @@
         const sampleId = cardEl.getAttribute("data-mr-req-id") || cardEl.querySelector("[data-mr-open-req],[data-mr-open-parent]")?.dataset?.mrOpenReq || cardEl.querySelector("[data-mr-open-parent]")?.dataset?.mrOpenParent;
         const refReq = savedRequests.find(x => x.id === sampleId) || baseList.find(x => (x.imdbId || `grp_${normStr(x.parentShow || x.title)}`) === hk);
         if (!refReq) return;
+        const cachedH0 = enrichCache.get(`reqh_${refReq.imdbId || normStr(refReq.parentShow || refReq.title)}`) || {};
         const probeItem = {
           poster: refReq.parentPoster || refReq.poster,
-          posterPool: [refReq.parentPoster, refReq.poster].filter(Boolean),
+          posterPool: [...(cachedH0.posters || []), ...(refReq.posters || []), refReq.parentPoster, refReq.poster].filter(Boolean),
           imdbId: refReq.imdbId
         };
         const probes = buildPosterThemeProbes(probeItem);
@@ -6560,6 +6728,7 @@
         if ("requestIdleCallback" in window) window.requestIdleCallback(kickoffThemes, { timeout: 220 });
         else setTimeout(kickoffThemes, 24);
       }
+      if (panel.querySelector("img[data-mr-rot-pool]")) ensureGlobalPosterTicker();
     }
 
     // Lightweight background hydration for Request Card hero (backdrop image, tagline/quote, votes, genres — zero cast strip)
@@ -6579,6 +6748,11 @@
         const heroPlotShort = !String((isSerRef ? (refReq.parentPlot || "") : (refReq.plot || "")) || "").trim();
         if (enrichCache.has(cK)) {
           const cachedH = enrichCache.get(cK);
+          if (Array.isArray(cachedH?.posters) && cachedH.posters.length > 1) {
+            panel.querySelectorAll(`[data-mr-hero-key="${cssEsc(hk)}"] .mr-req-poster img:not(.mr-rot-standby)`).forEach(im => {
+              applyRotPoolToImg(im, cachedH.posters, 240);
+            });
+          }
           // Re-apply cached hero/episode plots & ratings immediately if syncRequestsFromCloud refreshed the list
           let touchedCached = false;
           if (cachedH?.plot) {
@@ -6683,10 +6857,14 @@
                 if (updatedEpAny) persistLocalRequests();
               }
               const fullHeroPlot = String(tmp.plot || (!isSer ? refReq.plot : (refReq.parentPlot || "")) || "").trim().slice(0, 2400);
+              const collectedPosters = collectDistinctPosters([
+                ...(tmp.posterPool || []), tmp.poster, ...(refReq.posters || []), refReq.parentPoster, refReq.poster
+              ], 240, true).slice(0, 8);
               const meta = {
                 tagline: String(tmp.tagline || "").trim(),
                 plot: fullHeroPlot,
                 episodes: fetchedEps,
+                posters: collectedPosters,
                 rating: tmp.rating || refReq.rating || null,
                 ratingVotes: tmp.ratingVotes || refReq.ratingVotes || null,
                 ratingSource: tmp.ratingSource || refReq.ratingSource || "IMDb",
@@ -6695,10 +6873,14 @@
                 statusObj: normalizeShowStatus(tmp.statusRaw, tmp),
                 year: tmp.year || null
               };
-              if (meta.tagline || meta.ratingVotes || meta.plot || meta.genres.length || fetchedEps.length) enrichCache.set(cK, meta);
+              if (meta.tagline || meta.ratingVotes || meta.plot || meta.genres.length || fetchedEps.length || meta.posters.length > 1) enrichCache.set(cK, meta);
               if (!panel.isConnected) break;
               let needRelayout = false;
               panel.querySelectorAll(`[data-mr-hero-key="${cssEsc(hk)}"]`).forEach(cardEl => {
+                if (meta.posters.length > 1) {
+                  const pImg = cardEl.querySelector(".mr-req-poster img:not(.mr-rot-standby)");
+                  if (pImg) applyRotPoolToImg(pImg, meta.posters, 240);
+                }
                 if (meta.tagline) {
                   const tlEl = cardEl.querySelector(`[data-mr-req-tagline="${cssEsc(hk)}"]`);
                   const tlHit = tlEl?.querySelector(".mr-req-tagline-hit") || tlEl;
@@ -7146,13 +7328,72 @@
     "--mr-dy-acc-l", "--mr-dy-acc-c", "--mr-dy-acc-r", "--mr-dy-acc-text",
     "--mr-dy-cta-grad", "--mr-dy-cta-ink", "--mr-dy-cta-bd"
   ];
+  const activeSpatialPaletteMap = new WeakMap();
+  const spatialTweenMap = new WeakMap();
   function clearShowThemeColor(sh) {
     if (!sh) return;
+    const tw = spatialTweenMap.get(sh);
+    if (tw) { clearInterval(tw); spatialTweenMap.delete(sh); }
+    activeSpatialPaletteMap.delete(sh);
     sh.classList.remove("has-show-theme");
     for (const p of ZONE_THEME_PROPS) sh.style.removeProperty(p);
   }
-  function setSheetSpatialTheme(sh, pal) {
+  function lerpPaletteZone(a, b, t) {
+    if (!a || !b) return b || a;
+    let dh = ((b.h - a.h + 540) % 360) - 180;
+    const h = Math.round(((a.h + dh * t) + 360) % 360);
+    const s = Math.round(a.s + (b.s - a.s) * t);
+    const l = Math.round(a.l + (b.l - a.l) * t);
+    const mono = (t >= 0.5) ? Boolean(b.mono) : Boolean(a.mono);
+    return { h, s, l, mono, w: b.w || 1 };
+  }
+  function interpolateSpatialPalettes(fromPal, toPal, t) {
+    const keys = ["tl", "tr", "left", "center", "right", "bl", "br", "top", "bottom", "full"];
+    const out = {};
+    for (const k of keys) out[k] = lerpPaletteZone(fromPal[k], toPal[k], t);
+    return out;
+  }
+  function transitionShowSpatialTheme(el, targetPal, durationMs = 680) {
+    if (!el || !targetPal) return;
+    const prevTw = spatialTweenMap.get(el);
+    if (prevTw) { clearInterval(prevTw); spatialTweenMap.delete(el); }
+    const fromPal = activeSpatialPaletteMap.get(el);
+    if (!fromPal || document.hidden || !el.classList.contains("has-show-theme")) {
+      setSheetSpatialTheme(el, targetPal);
+      return;
+    }
+    const steps = 10;
+    const stepMs = Math.max(48, Math.round(durationMs / steps));
+    let step = 0;
+    const id = window.setInterval(() => {
+      if (!el.isConnected || document.hidden) {
+        clearInterval(id);
+        spatialTweenMap.delete(el);
+        if (el.isConnected) setSheetSpatialTheme(el, targetPal);
+        return;
+      }
+      step++;
+      const rawT = Math.min(1, step / steps);
+      const easedT = rawT < 0.5 ? 2 * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 2) / 2;
+      if (step >= steps) {
+        clearInterval(id);
+        spatialTweenMap.delete(el);
+        setSheetSpatialTheme(el, targetPal);
+        return;
+      }
+      const midPal = interpolateSpatialPalettes(fromPal, targetPal, easedT);
+      setSheetSpatialTheme(el, midPal, true);
+      activeSpatialPaletteMap.set(el, midPal);
+    }, stepMs);
+    spatialTweenMap.set(el, id);
+  }
+  function setSheetSpatialTheme(sh, pal, _isMidTween = false) {
     if (!sh || !pal) return;
+    if (!_isMidTween) {
+      const prevTw = spatialTweenMap.get(sh);
+      if (prevTw) { clearInterval(prevTw); spatialTweenMap.delete(sh); }
+    }
+    activeSpatialPaletteMap.set(sh, pal);
     const isMono = z => Boolean(z?.mono);
     const dkSat = (z, mul = 0.86, min = 42, max = 78) => isMono(z) ? Math.min(18, z.s) : Math.round(Math.max(min, Math.min(max, z.s * mul)));
     const dySat = (z, mul = 0.90, min = 52, max = 88) => isMono(z) ? Math.min(18, z.s) : Math.round(Math.max(min, Math.min(max, z.s * mul)));
@@ -7381,6 +7622,167 @@
       return null;
     };
     return await withCap(runProbes(), maxWaitMs).catch(() => null);
+  }
+  async function samplePaletteForPosterUrl(rawUrl, imdbId = "", maxWaitMs = 1500) {
+    if (!rawUrl) return null;
+    const probes = buildPosterThemeProbes({ poster: rawUrl, posterPool: [rawUrl], imdbId });
+    for (const p of probes) {
+      if (posterPaletteCache.has(p)) return posterPaletteCache.get(p);
+    }
+    const runner = async () => {
+      for (const p of probes) {
+        const pal = await loadAndSamplePosterUrl(p, null);
+        if (pal) { pal._sampledUrl = p; return pal; }
+      }
+      return null;
+    };
+    return await withCap(runner(), maxWaitMs).catch(() => null);
+  }
+
+  let posterRotatorTimer = 0;
+  function stopGlobalPosterTicker() {
+    if (posterRotatorTimer) { clearInterval(posterRotatorTimer); posterRotatorTimer = 0; }
+  }
+  function applyRotPoolToImg(imgEl, rawPool, targetWidth = 360) {
+    if (!imgEl || !Array.isArray(rawPool) || !rawPool.length) return;
+    let existing = [];
+    try { existing = JSON.parse(imgEl.getAttribute("data-mr-rot-pool") || "[]"); } catch {}
+    const curSrc = imgEl.getAttribute("src") || "";
+    const merged = collectDistinctPosters([curSrc, ...existing, ...rawPool].filter(Boolean), targetWidth, false);
+    if (merged.length > 1) {
+      const head = merged[0];
+      const tail = existing.length <= 1 ? shuffleUnpredictable(merged.slice(1)) : merged.slice(1);
+      const nextPool = [head, ...tail];
+      imgEl.setAttribute("data-mr-rot-pool", JSON.stringify(nextPool));
+      ensureGlobalPosterTicker();
+    }
+  }
+  async function rotateOnePosterImg(imgEl) {
+    if (!imgEl || !imgEl.isConnected || imgEl.dataset.mrRotBusy === "1") return;
+    const box = imgEl.parentElement;
+    if (!box) return;
+    let pool = [];
+    try { pool = JSON.parse(imgEl.getAttribute("data-mr-rot-pool") || "[]"); } catch {}
+    if (!Array.isArray(pool) || pool.length < 2) return;
+    imgEl.dataset.mrRotBusy = "1";
+    try {
+      const curSrc = imgEl.getAttribute("src") || "";
+      let curIdx = pool.indexOf(curSrc);
+      if (curIdx < 0) {
+        const ck = visualImgKey(curSrc);
+        curIdx = pool.findIndex(u => visualImgKey(u) === ck);
+      }
+      let nextUrl = "";
+      for (let attempt = 0; attempt < 5 && pool.length >= 2; attempt++) {
+        const nextIdx = ((curIdx >= 0 ? curIdx : 0) + 1) % pool.length;
+        const candUrl = pool[nextIdx];
+        if (!candUrl || candUrl === curSrc || visualImgKey(candUrl) === visualImgKey(curSrc)) {
+          pool.splice(nextIdx, 1);
+          if (curIdx > nextIdx) curIdx--;
+          continue;
+        }
+        const ok = await predecodeImg(candUrl, 20);
+        if (!imgEl.isConnected || document.hidden) { imgEl.dataset.mrRotBusy = "0"; return; }
+        if (ok) {
+          nextUrl = candUrl;
+          break;
+        }
+        pool.splice(nextIdx, 1);
+        if (curIdx > nextIdx) curIdx--;
+      }
+      if (pool.length > 1) imgEl.setAttribute("data-mr-rot-pool", JSON.stringify(pool));
+      else imgEl.removeAttribute("data-mr-rot-pool");
+      if (!nextUrl) { imgEl.dataset.mrRotBusy = "0"; return; }
+      const detSheet = box.closest("[data-mr-hero-poster]") ? document.getElementById("movie-detail-sheet") : null;
+      const reqCard = !detSheet ? box.closest(".mr-req-card.is-hero-card") : null;
+      const themeTarget = detSheet || reqCard;
+      let nextPal = null;
+      if (themeTarget && themeTarget.isConnected) {
+        const imdbHint = detSheet ? (state.activeDetailItem?.imdbId || "") : "";
+        nextPal = await samplePaletteForPosterUrl(nextUrl, imdbHint, 1100);
+        if (!imgEl.isConnected || document.hidden) { imgEl.dataset.mrRotBusy = "0"; return; }
+      }
+      let standby = box.querySelector(":scope > .mr-rot-standby");
+      if (!standby) {
+        standby = document.createElement("img");
+        standby.className = "mr-rot-standby";
+        standby.alt = "";
+        standby.setAttribute("aria-hidden", "true");
+        standby.decoding = "async";
+        standby.referrerPolicy = "no-referrer";
+        imgEl.insertAdjacentElement("afterend", standby);
+      }
+      if (imgEl.classList.contains("mr-adult-blur")) standby.classList.add("mr-adult-blur");
+      else standby.classList.remove("mr-adult-blur");
+      standby.classList.add("no-trans");
+      standby.classList.remove("is-rot-in");
+      standby.src = nextUrl;
+      try { if (typeof standby.decode === "function") await standby.decode(); } catch {}
+      if (!imgEl.isConnected || !box.isConnected) { imgEl.dataset.mrRotBusy = "0"; return; }
+      void standby.offsetWidth;
+      standby.classList.remove("no-trans");
+      requestAnimationFrame(() => {
+        if (!standby.isConnected) { imgEl.dataset.mrRotBusy = "0"; return; }
+        standby.classList.add("is-rot-in");
+        if (nextPal && themeTarget?.isConnected) {
+          if (detSheet && state.activeDetailItem) state.activeDetailItem._spatialPalette = nextPal;
+          transitionShowSpatialTheme(themeTarget, nextPal, 700);
+        }
+        window.setTimeout(() => {
+          if (!imgEl.isConnected || !standby.isConnected) return;
+          imgEl.src = nextUrl;
+          const finishSwap = () => {
+            if (!standby.isConnected) return;
+            standby.classList.add("no-trans");
+            standby.classList.remove("is-rot-in");
+            void standby.offsetWidth;
+            standby.classList.remove("no-trans");
+            imgEl.dataset.mrRotBusy = "0";
+          };
+          if (typeof imgEl.decode === "function") imgEl.decode().then(finishSwap).catch(finishSwap);
+          else finishSwap();
+        }, 760);
+      });
+    } catch {
+      imgEl.dataset.mrRotBusy = "0";
+    }
+  }
+  function tickGlobalPosterRotator() {
+    if (document.hidden) return;
+    const sh = document.getElementById("movie-detail-sheet");
+    const ov = document.getElementById("movie-portal-overlay");
+    const detOpen = Boolean(sh && !sh.classList.contains("hidden"));
+    const ovOpen = Boolean(ov && !ov.classList.contains("hidden"));
+    if (!detOpen && !ovOpen) { stopGlobalPosterTicker(); return; }
+    const root = detOpen ? sh : ov;
+    const imgs = [...root.querySelectorAll("img[data-mr-rot-pool]:not(.mr-rot-standby)")];
+    if (!imgs.length) return;
+    const vh = window.innerHeight || 800;
+    const vw = window.innerWidth || 400;
+    const visible = imgs.filter(im => {
+      const box = im.parentElement;
+      if (!box) return false;
+      const r = box.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && r.bottom > -40 && r.top < vh + 40 && r.right > -40 && r.left < vw + 40;
+    });
+    const picks = [];
+    const heroImg = detOpen ? root.querySelector("[data-mr-hero-poster] img[data-mr-rot-pool]:not(.mr-rot-standby)") : null;
+    if (heroImg && heroImg.parentElement?.getBoundingClientRect().width > 0) picks.push(heroImg);
+    const rest = visible.filter(im => im !== heroImg);
+    if (!visible.length && !picks.length) return;
+    if (rest.length) {
+      const rotStart = (Number(root.dataset.mrRotCursor || 0)) % rest.length;
+      const maxOther = detOpen ? 1 : 2;
+      for (let k = 0; k < Math.min(maxOther, rest.length); k++) {
+        picks.push(rest[(rotStart + k) % rest.length]);
+      }
+      root.dataset.mrRotCursor = String((rotStart + maxOther) % rest.length);
+    }
+    picks.forEach(im => rotateOnePosterImg(im));
+  }
+  function ensureGlobalPosterTicker() {
+    if (posterRotatorTimer) return;
+    posterRotatorTimer = window.setInterval(tickGlobalPosterRotator, 3900);
   }
 
   let ageRetryTimer = 0;
@@ -7965,7 +8367,9 @@
     const trSlot = sh?.querySelector("[data-mr-trailer-slot]");
     if (trSlot) trSlot.innerHTML = "";
     sh?.classList.add("hidden");
-    document.getElementById("movie-portal-overlay")?.classList.remove("is-bg-paused");
+    const ovClosed = document.getElementById("movie-portal-overlay");
+    ovClosed?.classList.remove("is-bg-paused");
+    if (!ovClosed || ovClosed.classList.contains("hidden")) stopGlobalPosterTicker();
     window.SceneActivity?.refresh?.();
     window.SharedJumpTop?.schedule?.();
   }
@@ -8009,7 +8413,7 @@
 
     state.activeDetailItem = { ...item };
     delete state.activeDetailItem._spatialPalette;
-    state.activeDetailState = { season: item.matchedSeasonNum || item.seasonNum || null, epFilter: "", epSort: "asc", epLimit: 30, plotExpanded: false, trailerOpen: false, trailerIds: [], trailerIdx: 0 };
+    state.activeDetailState = { season: item.matchedSeasonNum || item.seasonNum || null, epFilter: "", epSort: "asc", epLimit: 30, plotExpanded: false, trailerOpen: false, trailerIds: [], trailerIdx: 0, heroSessId: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}` };
     clearShowThemeColor(sh);
     sh.classList.remove("hidden");
     document.getElementById("movie-portal-overlay")?.classList.add("is-bg-paused");
@@ -8177,36 +8581,42 @@
   }
 
   function collectHeroSlides(item) {
-    const urls = [];
+    const sessId = state.activeDetailState?.heroSessId || "default";
+    const pool = [];
     const seen = new Set();
     const push = (raw) => {
-      if (urls.length >= 28) return;
+      if (pool.length >= 28) return;
       const u = cleanImgUrl(raw);
       if (!u) return;
-      const k = u.split("?")[0].toLowerCase();
-      if (seen.has(k)) return;
-      seen.add(k);
-      urls.push(u);
+      const vk = visualImgKey(u);
+      if (!vk || seen.has(vk)) return;
+      seen.add(vk);
+      pool.push(u);
     };
-    // Tier 1: Primary OlaMovies backdrops
-    if (Array.isArray(item?.olaBackdrops)) {
-      for (const u of item.olaBackdrops) { push(u); if (urls.length >= 28) break; }
-    }
-    // Tier 2: Secondary backdrops/gallery from TMDB, Cinemeta, IMDb, TVMaze
+    if (Array.isArray(item?.olaBackdrops)) for (const u of item.olaBackdrops) push(u);
     if (Array.isArray(item?.backgrounds)) for (const u of item.backgrounds) push(u);
     if (Array.isArray(item?.backdrops)) for (const u of item.backdrops) push(u);
     if (Array.isArray(item?.gallery)) for (const u of item.gallery) push(u);
     if (item?.background) push(item.background);
     if (item?.backdrop) push(item.backdrop);
-    if (!urls.length && item?.imdbId && /^tt\d{6,10}$/i.test(item.imdbId)) {
+    if (item?.imdbId && /^tt\d{6,10}$/i.test(item.imdbId)) {
       push(`https://images.metahub.space/background/medium/${item.imdbId}/img`);
     }
-    // Tier 3 (last resort): Poster image fallback
-    if (!urls.length) {
+    if (!pool.length) {
       if (Array.isArray(item?.posterPool)) for (const u of item.posterPool) push(u);
       if (item?.poster) push(item.poster);
     }
-    return urls;
+    if (!pool.length) return [];
+    if (item._heroSlidesSessId === sessId && Array.isArray(item._heroSlidesShuffled)) {
+      const curKeys = new Set(item._heroSlidesShuffled.map(visualImgKey));
+      const added = pool.filter(u => !curKeys.has(visualImgKey(u)));
+      if (added.length) item._heroSlidesShuffled.push(...shuffleUnpredictable(added));
+      return item._heroSlidesShuffled;
+    }
+    const shuffled = pool.length > 1 ? shuffleUnpredictable(pool) : pool;
+    item._heroSlidesSessId = sessId;
+    item._heroSlidesShuffled = shuffled;
+    return shuffled;
   }
 
   function buildDetailCastSectionInner(item) {
@@ -8407,7 +8817,7 @@
       </div>`;
     mountHtmlPreservingLoadedImgs(body, detailHtml);
 
-    // Dual-layer GPU opacity crossfade stretched backdrop slideshow (silky smooth on low-end Android!)
+    // Pre-decoded dual-layer GPU opacity crossfade stretched backdrop slideshow (zero jitter/lag on old devices)
     const bgA = body.querySelector('[data-mr-hero-bg="a"]');
     const bgB = body.querySelector('[data-mr-hero-bg="b"]');
     if (bgA && heroSlides.length) {
@@ -8417,66 +8827,94 @@
       let triedPosterFb = false;
       let activeLayer = bgA;
       let standbyLayer = bgB || null;
+      let slideBusy = false;
+      let lastSwapAt = Date.now();
+      let prewarmedIdx = -1;
+
+      const dropSlideAndFallback = (badIdx, curLayer) => {
+        validSlides.splice(badIdx, 1);
+        if (!validSlides.length && !triedPosterFb && posterFallbacks.length) {
+          triedPosterFb = true;
+          validSlides.push(...posterFallbacks);
+        }
+        if (!validSlides.length) { curLayer.remove(); standbyLayer?.remove(); clearHeroSlideTimer(); return false; }
+        sIdx = badIdx % validSlides.length;
+        return true;
+      };
+      const prewarmNextSlide = () => {
+        if (validSlides.length < 2) return;
+        const nIdx = (sIdx + 1) % validSlides.length;
+        if (prewarmedIdx === nIdx) return;
+        prewarmedIdx = nIdx;
+        predecodeImg(validSlides[nIdx], 20).catch(() => {});
+      };
       const attachInit = (layer) => {
         layer.onload = () => {
           if (!layer.naturalWidth || layer.naturalWidth < 20) {
-            validSlides.splice(sIdx, 1);
-            if (!validSlides.length && !triedPosterFb && posterFallbacks.length) {
-              triedPosterFb = true;
-              validSlides.push(...posterFallbacks);
-            }
-            if (validSlides.length) layer.src = validSlides[sIdx % validSlides.length];
+            if (dropSlideAndFallback(sIdx, layer)) layer.src = validSlides[sIdx];
             return;
           }
           layer.classList.add("is-loaded");
+          predecodedUrlSet.add(validSlides[sIdx]);
+          lastSwapAt = Date.now();
+          prewarmNextSlide();
         };
         layer.onerror = () => {
-          validSlides.splice(sIdx, 1);
-          if (!validSlides.length && !triedPosterFb && posterFallbacks.length) {
-            triedPosterFb = true;
-            validSlides.push(...posterFallbacks);
-          }
-          if (!validSlides.length) { layer.remove(); standbyLayer?.remove(); clearHeroSlideTimer(); return; }
-          layer.src = validSlides[sIdx % validSlides.length];
+          if (dropSlideAndFallback(sIdx, layer)) layer.src = validSlides[sIdx];
         };
       };
       attachInit(bgA);
-      if (bgA.complete && bgA.naturalWidth >= 20) bgA.classList.add("is-loaded");
+      if (bgA.complete) {
+        if (bgA.naturalWidth >= 20) { bgA.classList.add("is-loaded"); lastSwapAt = Date.now(); prewarmNextSlide(); }
+        else if (dropSlideAndFallback(sIdx, bgA)) bgA.src = validSlides[sIdx];
+      }
 
       if (validSlides.length > 1 && standbyLayer) {
-        const crossfadeTo = (nextIdx) => {
-          if (!activeLayer.isConnected || !standbyLayer?.isConnected || !validSlides.length) { clearHeroSlideTimer(); return; }
-          sIdx = (nextIdx + validSlides.length) % validSlides.length;
-          const nextUrl = validSlides[sIdx];
-          const incoming = standbyLayer;
-          const outgoing = activeLayer;
-          incoming.onload = () => {
-            if (!incoming.isConnected || !state.activeDetailItem || state.activeDetailItem.uid !== item.uid) return;
-            if (!incoming.naturalWidth || incoming.naturalWidth < 20) {
-              validSlides.splice(sIdx, 1);
-              if (validSlides.length > 1) crossfadeTo(sIdx);
-              return;
+        const crossfadeNext = async () => {
+          if (slideBusy || document.hidden || state.activeDetailState.trailerOpen) return;
+          if (!activeLayer.isConnected || !standbyLayer?.isConnected || validSlides.length < 2) { clearHeroSlideTimer(); return; }
+          if (Date.now() - lastSwapAt < 3800) return;
+          slideBusy = true;
+          try {
+            let tries = 0;
+            while (validSlides.length >= 2 && tries < 6) {
+              tries++;
+              const nextIdx = (sIdx + 1) % validSlides.length;
+              const nextUrl = validSlides[nextIdx];
+              const ok = await predecodeImg(nextUrl, 20);
+              if (!activeLayer.isConnected || !standbyLayer.isConnected || !state.activeDetailItem || state.activeDetailItem.uid !== item.uid) { slideBusy = false; return; }
+              if (ok) {
+                const incoming = standbyLayer;
+                const outgoing = activeLayer;
+                incoming.src = nextUrl;
+                try { if (typeof incoming.decode === "function") await incoming.decode(); } catch {}
+                if (!incoming.isConnected || !outgoing.isConnected) { slideBusy = false; return; }
+                requestAnimationFrame(() => {
+                  if (!incoming.isConnected || !outgoing.isConnected) { slideBusy = false; return; }
+                  incoming.classList.add("is-loaded");
+                  outgoing.classList.remove("is-loaded");
+                  activeLayer = incoming;
+                  standbyLayer = outgoing;
+                  sIdx = nextIdx;
+                  lastSwapAt = Date.now();
+                  slideBusy = false;
+                  prewarmNextSlide();
+                });
+                return;
+              } else {
+                dropSlideAndFallback(nextIdx, standbyLayer);
+              }
             }
-            requestAnimationFrame(() => {
-              incoming.classList.add("is-loaded");
-              outgoing.classList.remove("is-loaded");
-              activeLayer = incoming;
-              standbyLayer = outgoing;
-            });
-          };
-          incoming.onerror = () => {
-            validSlides.splice(sIdx, 1);
-            if (validSlides.length > 1) crossfadeTo(sIdx);
-          };
-          incoming.src = nextUrl;
+          } catch {}
+          slideBusy = false;
         };
         heroSlideTimer = window.setInterval(() => {
           if (!activeLayer.isConnected || !state.activeDetailItem || state.activeDetailItem.uid !== item.uid) { clearHeroSlideTimer(); return; }
-          if (state.activeDetailState.trailerOpen) return;
-          crossfadeTo(sIdx + 1);
+          crossfadeNext();
         }, 4200);
       }
     }
+    ensureGlobalPosterTicker();
 
     syncDetailEpLayouts(body);
     document.getElementById("movie-detail-sheet")?._syncDock?.();

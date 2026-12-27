@@ -208,13 +208,45 @@
         const missing = [];
         for (const it of items) {
             const c = cache[it.imdbId];
-            if (c && now - Number(c.at || 0) < META_TTL_MS) {
+            if (c && c.v === 2 && now - Number(c.at || 0) < META_TTL_MS) {
                 it.movieMeta = c;
             } else {
+                if (c) it.movieMeta = c;
                 missing.push(it);
             }
         }
         return missing;
+    }
+
+    function noticePosterIdentityKey(rawUrl) {
+        const u = String(rawUrl || '').trim();
+        if (!u) return '';
+        const amz = u.match(/(MV5[A-Za-z0-9]+)[._]/i);
+        if (amz) return `amz_${amz[1].toLowerCase()}`;
+        const tmdb = u.match(/image\.tmdb\.org\/t\/p\/[^/]+(\/[^?]+)/i);
+        if (tmdb) return `tmdb_${tmdb[1].toLowerCase()}`;
+        const mh = u.match(/images\.metahub\.space\/poster\/[^/]+\/(tt\d+)/i);
+        if (mh) return `mh_${mh[1].toLowerCase()}`;
+        const tvm = u.match(/static\.tvmaze\.com\/uploads\/images\/[^/]+\/(.+?)(?:\?|$)/i);
+        if (tvm) return `tvm_${tvm[1].toLowerCase()}`;
+        return u.split('?')[0].toLowerCase();
+    }
+
+    function shuffleNoticeList(arr) {
+        const out = [...arr];
+        for (let i = out.length - 1; i > 0; i--) {
+            let r = Math.random();
+            try {
+                if (window.crypto?.getRandomValues) {
+                    const buf = new Uint32Array(1);
+                    window.crypto.getRandomValues(buf);
+                    r = buf[0] / 4294967296;
+                }
+            } catch {}
+            const j = Math.floor(r * (i + 1));
+            [out[i], out[j]] = [out[j], out[i]];
+        }
+        return out;
     }
 
     function fetchJsonTimeout(url, timeoutMs) {
@@ -241,14 +273,28 @@
             const id = it.imdbId;
             const prev = cache[id];
             const meta = (prev && typeof prev === 'object')
-                ? { ...prev }
-                : { imdbId: id, title: it.titleHint || id.toUpperCase(), year: null, poster: '', rating: null, genres: [], age: '', type: cmType, at: now };
+                ? { ...prev, v: 2 }
+                : { v: 2, imdbId: id, title: it.titleHint || id.toUpperCase(), year: null, poster: '', posters: [], rating: null, genres: [], age: '', type: cmType, at: now };
+            const posterMap = new Map();
+            const addNoticePoster = (rawUrl) => {
+                let u = String(rawUrl || '').trim();
+                if (!/^https?:\/\//i.test(u)) return;
+                u = u.replace(/^http:\/\//i, 'https://');
+                if (/media-amazon\.com\/images\/M\//i.test(u)) {
+                    u = u.replace(/\._V1_.*?\.(jpg|jpeg|png|webp)$/i, '._V1_QL75_UX360_.$1');
+                }
+                const k = noticePosterIdentityKey(u);
+                if (k && !posterMap.has(k) && posterMap.size < 8) posterMap.set(k, u);
+            };
+            if (meta.poster) addNoticePoster(meta.poster);
+            if (Array.isArray(meta.posters)) meta.posters.forEach(addNoticePoster);
             await Promise.allSettled([
                 fetchJsonTimeout(`https://v3-cinemeta.strem.io/meta/${cmType}/${id}.json`, 2100).then(d => {
                     const m = d?.meta;
                     if (!m) return;
                     if (m.name) meta.title = m.name;
-                    if (m.poster) meta.poster = m.poster;
+                    if (m.poster) addNoticePoster(m.poster);
+                    if (Array.isArray(m.posters)) m.posters.forEach(addNoticePoster);
                     const ym = String(m.releaseInfo || m.year || '').match(/\b(19\d\d|20\d\d)\b/);
                     if (ym) meta.year = Number(ym[1]);
                     if (m.imdbRating && !Number.isNaN(Number(m.imdbRating))) meta.rating = Number(m.imdbRating);
@@ -260,10 +306,22 @@
                     if (!h) return;
                     if (h.l && (!meta.title || meta.title === id.toUpperCase())) meta.title = h.l;
                     if (h.y && !meta.year) meta.year = Number(h.y);
-                    if (h.i?.imageUrl && !meta.poster) meta.poster = h.i.imageUrl;
+                    if (h.i?.imageUrl) addNoticePoster(h.i.imageUrl);
                     if (h.qid && !meta.type) meta.type = /tv/i.test(h.qid) ? 'series' : 'movie';
-                })
+                }),
+                fetchJsonTimeout(`https://94c8cb9f702d-tmdb-addon.baby-beamup.club/meta/${cmType}/${id}.json`, 2200).then(d => {
+                    const m = d?.meta;
+                    if (m?.poster) addNoticePoster(m.poster);
+                    if (Array.isArray(m?.posters)) m.posters.forEach(addNoticePoster);
+                }),
+                (isSeries ? fetchJsonTimeout(`https://api.tvmaze.com/lookup/shows?imdb=${encodeURIComponent(id)}`, 2100).then(tv => {
+                    if (tv?.image?.medium) addNoticePoster(tv.image.medium);
+                    else if (tv?.image?.original) addNoticePoster(tv.image.original);
+                }) : Promise.resolve())
             ]);
+            addNoticePoster(`https://images.metahub.space/poster/medium/${id}/img`);
+            meta.posters = shuffleNoticeList([...posterMap.values()]).slice(0, 6);
+            meta.poster = meta.posters[0] || meta.poster || '';
             meta.at = Date.now();
             cache[id] = meta;
             it.movieMeta = meta;
@@ -345,8 +403,10 @@ body.day-theme #summary-homework-popup .summary-movie-eps{background:rgba(2,132,
         const subChipsHtml = metaRowParts.length ? `<div class="summary-homework-meta-row">${metaRowParts.join('')}</div>` : '';
         const epLineHtml = item.episodeSummary ? `<div class="summary-movie-eps">📺 ${escapeHtml(item.episodeSummary)}</div>` : '';
 
-        const previewItems = mPoster ? [{ url: mPoster, fallback: '' }] : [];
-        const imageHtml = previewItems.length ? `<div class="summary-homework-image-stack" data-preview-items="${escapeHtml(JSON.stringify(previewItems))}"><img class="summary-homework-image is-preview-active" src="${escapeHtml(mPoster)}" alt="${escapeHtml(mTitle)}" loading="lazy" decoding="async" referrerpolicy="no-referrer"><img class="summary-homework-image is-preview-idle" alt="" aria-hidden="true" decoding="async"></div>` : '';
+        const posterList = Array.isArray(meta.posters) && meta.posters.length ? shuffleNoticeList(meta.posters) : (mPoster ? [mPoster] : []);
+        const previewItems = posterList.map(url => ({ url, fallback: mPoster || posterList[0] || '' }));
+        const firstPoster = previewItems[0]?.url || mPoster;
+        const imageHtml = previewItems.length ? `<div class="summary-homework-image-stack" data-preview-items="${escapeHtml(JSON.stringify(previewItems))}"><img class="summary-homework-image is-preview-active" src="${escapeHtml(firstPoster)}" alt="${escapeHtml(mTitle)}" loading="lazy" decoding="async" referrerpolicy="no-referrer"><img class="summary-homework-image is-preview-idle" alt="" aria-hidden="true" decoding="async"></div>` : '';
 
         const baseUrl = helpers.trackerPageUrl || 'index.html';
         const destUrl = new URL(baseUrl, location.href);

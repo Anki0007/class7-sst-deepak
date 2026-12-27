@@ -13834,8 +13834,11 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                     if(Array.isArray(meta.genres)&&meta.genres.length)metaRowParts.push(`<span class="notice-topic" style="display:inline;margin:0;font-size:9.5px;">${esc(meta.genres.slice(0,2).join(' · '))}</span>`);
                     const subChipsHtml=metaRowParts.length?`<div class="notice-row">${metaRowParts.join('')}</div>`:'';
                     const epLineHtml=item.episodeSummary?`<div class="notice-movie-eps">📺 ${esc(item.episodeSummary)}</div>`:'';
-                    const previewItems=mPoster?[{url:mPoster,fallback:''}]:[];
-                    const imageHtml=previewItems.length?`<div class="notice-image-stack" data-preview-items="${esc(JSON.stringify(previewItems))}"><img class="notice-image is-preview-active" src="${esc(mPoster)}" alt="${esc(mTitle)}" loading="lazy" decoding="async" referrerpolicy="no-referrer"><img class="notice-image is-preview-idle" alt="" aria-hidden="true" decoding="async"></div>`:'';
+                    const rawPosters=Array.isArray(meta.posters)&&meta.posters.length?meta.posters:(mPoster?[mPoster]:[]);
+                    const shufPosters=[...rawPosters];for(let si=shufPosters.length-1;si>0;si--){const sj=Math.floor(Math.random()*(si+1));[shufPosters[si],shufPosters[sj]]=[shufPosters[sj],shufPosters[si]];}
+                    const previewItems=shufPosters.map(url=>({url,fallback:mPoster||shufPosters[0]||''}));
+                    const firstPoster=previewItems[0]?.url||mPoster;
+                    const imageHtml=previewItems.length?`<div class="notice-image-stack" data-preview-items="${esc(JSON.stringify(previewItems))}"><img class="notice-image is-preview-active" src="${esc(firstPoster)}" alt="${esc(mTitle)}" loading="lazy" decoding="async" referrerpolicy="no-referrer"><img class="notice-image is-preview-idle" alt="" aria-hidden="true" decoding="async"></div>`:'';
                     return `<article class="notice-card is-movie-notice" data-notice-open="${item.index}" data-notice-movie-id="${esc(item.imdbId)}" data-notice-movie-season="${item.primarySeason||''}" data-notice-movie-ep="${item.primaryEpisode||''}" data-notice-movie-title="${esc(mTitle)}" role="button" tabindex="0" aria-label="Open ${esc(mTitle)}"><div class="notice-copy"><div class="notice-row">${topChips.join('')}</div><b class="notice-title">${esc(mTitle)}${mYear?` <span style="opacity:.78;font-weight:700">(${esc(mYear)})</span>`:''}</b>${epLineHtml}${subChipsHtml}${upload}</div>${imageHtml}</article>`;
                 }
                 const r=item.row,subjectCell=window.parseHomeworkLabel(r[0],'Subject'),sub=(subjectCell.custom?subjectCell.label:subjectCell.value)||'Other',type=String(r[8]||'').trim(),f=family(sub);
@@ -16465,7 +16468,7 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
         const MOVIE_NOTIF_STORAGE_KEY = 'cinespace_movie_notifs_v1';
         const MOVIE_NOTIF_CHECK_KEY = 'cinespace_movie_notif_chk_v1';
         const MOVIE_REQ_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-        const ASSET_VER = '20261226-v88';
+        const ASSET_VER = '20261227-v89';
         const MOVIE_SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTqsWVwkzMK3Q3rgy9o-VKdgiM2kLS4M2Mci5eqkJhDc7zS7P7bYxTXN5Khra9axNMD59WkPvzjz1jC/pub?output=csv';
         const MOVIE_SHEET_META_CACHE_KEY = 'tracker_movie_sheet_meta_v1';
         let portalLoadPromise = null;
