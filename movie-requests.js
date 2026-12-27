@@ -6782,7 +6782,7 @@
           posterPool: [refShowPoster, ...(cachedH0.posters || []), ...(refReq.posters || [])].filter(Boolean),
           imdbId: refReq.imdbId
         };
-        const probes = buildPosterThemeProbes({ poster: refShowPoster, posterPool: [refShowPoster], imdbId: refReq.imdbId });
+        const probes = buildPosterThemeProbes({ poster: refShowPoster, posterPool: [refShowPoster] });
         if (hk && requestInitialPosterThemes.has(hk)) {
           setSheetSpatialTheme(cardEl, requestInitialPosterThemes.get(hk));
           return;
@@ -7327,18 +7327,25 @@
     return { ...hsl, mono: hsl.s < 7 };
   }
   function makeSpatialBackdrop(pal, day) {
+    const grid = pal._posterGrid;
+    if (!grid) return null;
     const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 3;
+    canvas.width = canvas.height = grid.size;
+    canvas.className = 'mr-poster-grid ' + (day ? 'mr-poster-grid-day' : 'mr-poster-grid-night');
+    canvas.setAttribute('aria-hidden', 'true');
     const ctx = canvas.getContext('2d');
-    if (!ctx) return '';
-    const cells = [pal.tl, pal.top, pal.tr, pal.left, pal.center, pal.right, pal.bl, pal.bottom, pal.br];
-    cells.forEach((z, i) => {
-      const light = day ? Math.min(92, Math.max(78, z.l)) : Math.min(26, Math.max(12, z.l * 0.45));
-      const rgb = hslToRgb(z.h, z.mono ? 0 : z.s, light);
-      ctx.fillStyle = 'rgb(' + rgb.join(',') + ')';
-      ctx.fillRect(i % 3, Math.floor(i / 3), 1, 1);
-    });
-    return 'url("' + canvas.toDataURL() + '")';
+    if (!ctx) return null;
+    const image = ctx.createImageData(grid.size, grid.size);
+    for (let i = 0; i < grid.size * grid.size; i++) {
+      const p = i * 4;
+      const z = rgbToHsl(grid.data[p], grid.data[p + 1], grid.data[p + 2]);
+      const light = day ? 75 + z.l * 0.23 : 8 + z.l * 0.24;
+      const rgb = hslToRgb(z.h, z.s, light);
+      image.data[p] = rgb[0]; image.data[p + 1] = rgb[1];
+      image.data[p + 2] = rgb[2]; image.data[p + 3] = 255;
+    }
+    ctx.putImageData(image, 0, 0);
+    return canvas;
   }
 
   function extractPosterSpatialPalette(cvData, w, h) {
@@ -7393,8 +7400,8 @@
     if (tw) { clearInterval(tw); spatialTweenMap.delete(sh); }
     activeSpatialPaletteMap.delete(sh);
     sh.classList.remove("has-show-theme");
-    sh.style.removeProperty('--mr-poster-night');
-    sh.style.removeProperty('--mr-poster-day');
+    sh.classList.remove('has-poster-grid');
+    sh.querySelectorAll('.mr-poster-grid').forEach(node => node.remove());
     for (const p of ZONE_THEME_PROPS) sh.style.removeProperty(p);
   }
   function lerpPaletteZone(a, b, t) {
@@ -7452,11 +7459,18 @@
       const prevTw = spatialTweenMap.get(sh);
       if (prevTw) { clearInterval(prevTw); spatialTweenMap.delete(sh); }
     }
+    const previousPalette = activeSpatialPaletteMap.get(sh);
     activeSpatialPaletteMap.set(sh, pal);
-    if (sh.id === "movie-detail-sheet" && !_isMidTween) {
+    if (sh.id === "movie-detail-sheet" && !_isMidTween &&
+        (previousPalette !== pal || !sh.classList.contains('has-poster-grid'))) {
       try {
-        sh.style.setProperty('--mr-poster-night', makeSpatialBackdrop(pal, false));
-        sh.style.setProperty('--mr-poster-day', makeSpatialBackdrop(pal, true));
+        const night = makeSpatialBackdrop(pal, false);
+        const day = makeSpatialBackdrop(pal, true);
+        if (night && day) {
+          sh.querySelectorAll('.mr-poster-grid').forEach(node => node.remove());
+          sh.prepend(night, day);
+          sh.classList.add('has-poster-grid');
+        }
       } catch {}
     }
     const isMono = z => Boolean(z?.mono);
@@ -7654,13 +7668,15 @@
         im.onload = () => {
           signal?.removeEventListener("abort", onAbort);
           try {
-            const cw = 18, ch = 27;
+            const cw = 24, ch = 24;
             const cv = document.createElement("canvas");
             cv.width = cw; cv.height = ch;
             const ctx = cv.getContext("2d", { willReadFrequently: true });
             if (!ctx) { finish(null); return; }
             ctx.drawImage(im, 0, 0, cw, ch);
-            const pal = extractPosterSpatialPalette(ctx.getImageData(0, 0, cw, ch).data, cw, ch);
+            const pixels = ctx.getImageData(0, 0, cw, ch).data;
+            const pal = extractPosterSpatialPalette(pixels, cw, ch);
+            if (pal) pal._posterGrid = { size: cw, data: pixels };
             finish(pal || null);
           } catch {
             finish(null);
@@ -7695,18 +7711,22 @@
   }
   async function samplePaletteForPosterUrl(rawUrl, imdbId = "", maxWaitMs = 1500) {
     if (!rawUrl) return null;
-    const probes = buildPosterThemeProbes({ poster: rawUrl, posterPool: [rawUrl], imdbId });
+    // Only sample this poster. An IMDb fallback can depict a different image.
+    const probes = buildPosterThemeProbes({ poster: rawUrl, posterPool: [rawUrl] });
     for (const p of probes) {
       if (posterPaletteCache.has(p)) return posterPaletteCache.get(p);
     }
-    const runner = async () => {
+    const runner = new Promise(resolve => {
+      let remaining = probes.length;
+      if (!remaining) { resolve(null); return; }
       for (const p of probes) {
-        const pal = await loadAndSamplePosterUrl(p, null);
-        if (pal) { pal._sampledUrl = p; return pal; }
+        loadAndSamplePosterUrl(p, null).then(pal => {
+          if (pal) { pal._sampledUrl = p; resolve(pal); }
+          if (--remaining === 0) resolve(null);
+        }).catch(() => { if (--remaining === 0) resolve(null); });
       }
-      return null;
-    };
-    return await withCap(runner(), maxWaitMs).catch(() => null);
+    });
+    return await withCap(runner, maxWaitMs).catch(() => null);
   }
 
   let posterRotatorTimer = 0;

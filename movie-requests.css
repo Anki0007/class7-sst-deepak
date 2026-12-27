@@ -5878,13 +5878,19 @@ html.day-theme-active .mr-dock-top-btn {
   }
 }
 
-/* Poster spatial backdrop */
-#movie-detail-sheet.has-show-theme[style*="--mr-poster-night"]::before {
-  background: var(--mr-poster-night) center / 100% 100% no-repeat !important;
+
+/* Poster colour map stays fixed behind the scrolling content. */
+#movie-detail-sheet .mr-poster-grid {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  display: none;
 }
-html.day-theme-active #movie-detail-sheet.has-show-theme[style*="--mr-poster-night"]::before {
-  background-image: var(--mr-poster-day) !important;
-}
-#movie-detail-sheet.has-show-theme[style*="--mr-poster-night"] .mr-det-body-pad {
-  background: transparent;
-}
+#movie-detail-sheet.has-poster-grid .mr-poster-grid-night { display: block; }
+html.day-theme-active #movie-detail-sheet.has-poster-grid .mr-poster-grid-night { display: none; }
+html.day-theme-active #movie-detail-sheet.has-poster-grid .mr-poster-grid-day { display: block; }
+#movie-detail-sheet.has-poster-grid::before { display: none; }
+#movie-detail-sheet.has-poster-grid .mr-det-body-pad { background: transparent; }
