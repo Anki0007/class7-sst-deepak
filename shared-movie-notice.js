@@ -341,6 +341,7 @@
         style.textContent = `
 #summary-homework-popup .summary-homework-card.is-movie-notice{border-color:rgba(56,189,248,.42);padding:7px 9px;cursor:pointer}
 #summary-homework-popup .summary-homework-card.is-movie-notice:has(.summary-homework-image){grid-template-columns:minmax(0,57%) minmax(0,1fr)}
+#summary-homework-popup .summary-homework-card.is-movie-notice .summary-homework-image{object-fit:fill}
 #summary-homework-popup .summary-homework-card.is-movie-notice .summary-homework-meta-row{min-height:18px;gap:3.5px}
 #summary-homework-popup .summary-homework-card.is-movie-notice .summary-homework-meta-row+.summary-homework-meta-row{margin-top:3px}
 #summary-homework-popup .summary-movie-title{display:block;margin-top:3px;color:#f8fafc;font-size:12px;font-weight:900;line-height:1.25;white-space:normal;overflow-wrap:anywhere;word-break:break-word}

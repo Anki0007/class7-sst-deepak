@@ -13370,6 +13370,7 @@ function renderMonths(year) {
         #tracker-homework-notice .notice-upload.is-old span:first-child{color:#94a3b8!important}
                 #tracker-homework-notice .notice-image-stack{position:relative;display:block;grid-column:2;justify-self:end;align-self:start;overflow:hidden;border-radius:10px;}
         #tracker-homework-notice .notice-image{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;object-position:center;align-self:start;border:0;border-radius:10px;background:transparent;opacity:0;transition:opacity .3s ease}
+        #tracker-homework-notice .notice-card.is-movie-notice .notice-image{object-fit:fill}
         #tracker-homework-notice .notice-image.is-preview-active{opacity:1}
         #tracker-homework-notice .notice-image.is-preview-idle{opacity:0}
         #tracker-homework-notice .notice-subject-tag{transition:transform .14s ease,opacity .14s ease}
@@ -16468,7 +16469,7 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
         const MOVIE_NOTIF_STORAGE_KEY = 'cinespace_movie_notifs_v1';
         const MOVIE_NOTIF_CHECK_KEY = 'cinespace_movie_notif_chk_v1';
         const MOVIE_REQ_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-        const ASSET_VER = '20261227-v89';
+        const ASSET_VER = '20261227-v90';
         const MOVIE_SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTqsWVwkzMK3Q3rgy9o-VKdgiM2kLS4M2Mci5eqkJhDc7zS7P7bYxTXN5Khra9axNMD59WkPvzjz1jC/pub?output=csv';
         const MOVIE_SHEET_META_CACHE_KEY = 'tracker_movie_sheet_meta_v1';
         let portalLoadPromise = null;
