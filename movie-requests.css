@@ -6119,3 +6119,54 @@ html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-bg-tint::aft
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
+/* True full-bleed detail backdrop: no top or side edge treatments, bottom fade only. */
+#movie-detail-sheet .mr-detail-scroll {
+  width: 100%;
+  max-width: none;
+  margin-left: 0;
+  margin-right: 0;
+  overflow-x: hidden;
+}
+#movie-detail-sheet.has-show-theme .mr-cinema-hero {
+  width: 100vw;
+  max-width: none;
+  margin-left: calc(50% - 50vw);
+  box-sizing: border-box;
+  padding-left: max(13px, calc((100vw - 424px) / 2 + 13px));
+  padding-right: max(13px, calc((100vw - 424px) / 2 + 13px));
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  z-index: 0;
+}
+#movie-detail-sheet.has-show-theme .mr-cinema-bg-img,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-bg-img {
+  inset: 0 auto auto 0;
+  width: 100%;
+  height: calc(100% + 120px);
+  object-fit: cover;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 60%, rgba(0,0,0,.82) 70%, rgba(0,0,0,.4) 86%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 60%, rgba(0,0,0,.82) 70%, rgba(0,0,0,.4) 86%, transparent 100%);
+}
+#movie-detail-sheet.has-show-theme .mr-cinema-bg-scrim,
+#movie-detail-sheet.has-show-theme .mr-cinema-bg-tint {
+  display: none !important;
+  background: transparent !important;
+}
+#movie-detail-sheet.has-show-theme .mr-cinema-bg-tint::before,
+#movie-detail-sheet.has-show-theme .mr-cinema-bg-tint::after {
+  display: none !important;
+  content: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+#movie-detail-sheet.has-show-theme .mr-det-body-pad {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 424px;
+  margin-left: auto;
+  margin-right: auto;
+  box-sizing: border-box;
+  background: transparent !important;
+}
