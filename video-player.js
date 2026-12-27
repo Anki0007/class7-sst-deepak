@@ -788,9 +788,19 @@
                 let preserveResumeOnFallback = false;
                 let corsFallbackUsed = false;
                 // Strict automated order per source: stream -> force-mp4 -> cloudflare -> next source link -> G-Drive preview viewer LAST
+                let embedTriedForIndex = -1;
+                const isEmbedPageUrl = raw => {
+                    try { return /^\/(?:embed|e|p|s|v|live-stream|stream|player)(?:\/|$)/i.test(new URL(raw).pathname); }
+                    catch { return false; }
+                };
                 const advanceFallback = (startAt = 0) => {
                     if (!root.isConnected) return false;
                     const cur = getCurSource();
+                    if (curEngine === 'stream' && !cur.isDriveFile && embedTriedForIndex !== curSourceIdx && isEmbedPageUrl(cur.rawUrl)) {
+                        embedTriedForIndex = curSourceIdx;
+                        loadEngine('embed', startAt, true);
+                        return true;
+                    }
                     if (curEngine === 'stream' && cur.forceMp4Url && cur.forceMp4Url !== cur.streamUrl) {
                         statusEl.textContent = 'Trying MP4 stream…';
                         loadEngine('force-mp4', startAt, true);
@@ -835,6 +845,22 @@
                     activeDriveFrame = null;
                     root.querySelectorAll('[data-psp-engine]').forEach(b => b.classList.toggle('is-on', b.getAttribute('data-psp-engine') === mode));
                     const cur = getCurSource();
+                    if (mode === 'embed') {
+                        video.pause();
+                        video.style.display = 'none';
+                        volumeWrap.hidden = true;
+                        const frame = document.createElement('iframe');
+                        frame.className = 'psp-cloud-frame';
+                        frame.title = 'External video player';
+                        frame.allow = 'autoplay; fullscreen; picture-in-picture';
+                        frame.allowFullscreen = true;
+                        frame.src = cur.rawUrl;
+                        root.querySelector('[data-psp-stage]').appendChild(frame);
+                        root.classList.add('is-drive-preview');
+                        modeBadge.textContent = 'EMBED PLAYER';
+                        statusEl.textContent = 'External video player';
+                        return;
+                    }
                     if (mode === 'cloudflare') {
                         volumeWrap.hidden = true;
                         cloudflareFailed = false;
@@ -900,7 +926,7 @@
                         });
                         return;
                     }
-                    if (mode === 'stream' && !cur.isDriveFile && cfg.workerOrigin && (cur.fileId || cur.rawUrl) && needsServerTranscode(mediaUrl)) {
+                    if (mode === 'stream' && !cur.isDriveFile && !isEmbedPageUrl(cur.rawUrl) && cfg.workerOrigin && (cur.fileId || cur.rawUrl) && needsServerTranscode(mediaUrl)) {
                         statusEl.textContent = 'Preparing browser-compatible video…';
                         loadEngine('cloudflare', startAt, true);
                         return;

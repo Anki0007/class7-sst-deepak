@@ -5877,3 +5877,14 @@ html.day-theme-active .mr-dock-top-btn {
     transform: translate3d(-50%, -14px, 0) !important;
   }
 }
+
+/* Poster spatial backdrop */
+#movie-detail-sheet.has-show-theme[style*="--mr-poster-night"]::before {
+  background: var(--mr-poster-night) center / 100% 100% no-repeat !important;
+}
+html.day-theme-active #movie-detail-sheet.has-show-theme[style*="--mr-poster-night"]::before {
+  background-image: var(--mr-poster-day) !important;
+}
+#movie-detail-sheet.has-show-theme[style*="--mr-poster-night"] .mr-det-body-pad {
+  background: transparent;
+}

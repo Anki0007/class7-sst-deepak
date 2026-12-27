@@ -6782,21 +6782,31 @@
           posterPool: [refShowPoster, ...(cachedH0.posters || []), ...(refReq.posters || [])].filter(Boolean),
           imdbId: refReq.imdbId
         };
-        const probes = buildPosterThemeProbes(probeItem);
+        const probes = buildPosterThemeProbes({ poster: refShowPoster, posterPool: [refShowPoster], imdbId: refReq.imdbId });
+        if (hk && requestInitialPosterThemes.has(hk)) {
+          setSheetSpatialTheme(cardEl, requestInitialPosterThemes.get(hk));
+          return;
+        }
         const cachedUrl = probes.find(u => posterPaletteCache.has(u));
         if (cachedUrl) {
+          if (hk) requestInitialPosterThemes.set(hk, posterPaletteCache.get(cachedUrl));
           setSheetSpatialTheme(cardEl, posterPaletteCache.get(cachedUrl));
         } else if (probes.length) {
-          themeQueue.push({ cardEl, probeItem });
+          themeQueue.push({ cardEl, probeItem, hk });
         }
       });
       if (themeQueue.length) {
         const runThemeWorker = async () => {
           while (themeQueue.length && panel.isConnected) {
-            const { cardEl, probeItem } = themeQueue.shift();
+            const { cardEl, probeItem, hk } = themeQueue.shift();
+            if (hk && requestInitialPosterThemes.has(hk)) { setSheetSpatialTheme(cardEl, requestInitialPosterThemes.get(hk)); continue; }
             if (!cardEl.isConnected) continue;
-            const pal = await extractShowSpatialTheme(probeItem, null, 1400).catch(() => null);
-            if (pal && cardEl.isConnected) setSheetSpatialTheme(cardEl, pal);
+            const pal = await samplePaletteForPosterUrl(probeItem.poster, probeItem.imdbId || "", 1400).catch(() => null);
+            if (pal && cardEl.isConnected) {
+              if (requestInitialPosterThemes.size >= 500) requestInitialPosterThemes.delete(requestInitialPosterThemes.keys().next().value);
+              if (hk) requestInitialPosterThemes.set(hk, pal);
+              setSheetSpatialTheme(cardEl, pal);
+            }
           }
         };
         const kickoffThemes = () => { if (panel.isConnected) runThemeWorker().catch(() => {}); };
@@ -7300,79 +7310,49 @@
     const f = (c) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
     return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
   }
-  function pickZoneColor(cvData, w, h, x0f, x1f, y0f, y1f) {
-    const x0 = Math.max(0, Math.floor(x0f * w)), x1 = Math.min(w - 1, Math.ceil(x1f * w) - 1);
-    const y0 = Math.max(0, Math.floor(y0f * h)), y1 = Math.min(h - 1, Math.ceil(y1f * h) - 1);
-    const bins = new Float32Array(36);
-    const hueXSum = new Float32Array(36);
-    const hueYSum = new Float32Array(36);
-    const satBins = new Float32Array(36);
-    const lumBins = new Float32Array(36);
-    let totalW = 0, allR = 0, allG = 0, allB = 0, allCnt = 0;
-
-    for (let y = y0; y <= y1; y++) {
-      for (let x = x0; x <= x1; x++) {
-        const idx = (y * w + x) * 4;
-        if (cvData[idx + 3] < 120) continue;
-        const r = cvData[idx], g = cvData[idx + 1], b = cvData[idx + 2];
-        allR += r; allG += g; allB += b; allCnt++;
-        const hsl = rgbToHsl(r, g, b);
-        if (hsl.l < 4 || hsl.l > 96 || hsl.s < 7) continue;
-        const bin = Math.floor((((hsl.h % 360) + 360) % 360) / 10) % 36;
-        // Balanced grid composition score: preserves authentic hue composition per grid region
-        const lumFactor = hsl.l < 18 ? 0.62 + (hsl.l / 38) : (1.14 - Math.abs(hsl.l - 48) / 62);
-        const weight = Math.pow(hsl.s / 100, 1.1) * Math.max(0.28, lumFactor);
-        const rad = (hsl.h * Math.PI) / 180;
-        bins[bin] += weight;
-        hueXSum[bin] += Math.cos(rad) * weight;
-        hueYSum[bin] += Math.sin(rad) * weight;
-        satBins[bin] += hsl.s * weight;
-        lumBins[bin] += hsl.l * weight;
-        totalW += weight;
+  function pickZoneColor(data, w, h, x0f, x1f, y0f, y1f) {
+    const x0 = Math.round(x0f * w), x1 = Math.min(w, Math.round(x1f * w));
+    const y0 = Math.round(y0f * h), y1 = Math.min(h, Math.round(y1f * h));
+    let r = 0, g = 0, b = 0, count = 0;
+    for (let y = y0; y < y1; y++) {
+      for (let x = x0; x < x1; x++) {
+        const i = (y * w + x) * 4;
+        const a = data[i + 3] / 255;
+        r += data[i] * a; g += data[i + 1] * a; b += data[i + 2] * a;
+        count += a;
       }
     }
-    if (!allCnt) return null;
-    if (totalW <= 0.12) {
-      const avg = rgbToHsl(allR / allCnt, allG / allCnt, allB / allCnt);
-      return { h: Math.round(avg.h), s: Math.min(20, Math.round(avg.s)), l: Math.round(avg.l), mono: true };
-    }
-    let bestBin = 0, bestScore = -1;
-    for (let b = 0; b < 36; b++) {
-      const sScore = bins[b] + 0.42 * (bins[(b + 35) % 36] + bins[(b + 1) % 36]);
-      if (sScore > bestScore) { bestScore = sScore; bestBin = b; }
-    }
-    // Aggregate weighted hue/sat/lum over the winning peak +/- 20 deg to avoid muddy zone averages
-    let cx = 0, cy = 0, wSum = 0, sSum = 0, lSum = 0;
-    for (let off = -2; off <= 2; off++) {
-      const b = (bestBin + off + 36) % 36;
-      const k = off === 0 ? 1 : (Math.abs(off) === 1 ? 0.72 : 0.35);
-      cx += hueXSum[b] * k;
-      cy += hueYSum[b] * k;
-      sSum += satBins[b] * k;
-      lSum += lumBins[b] * k;
-      wSum += bins[b] * k;
-    }
-    const peakHue = wSum > 0 ? (((Math.atan2(cy, cx) * 180) / Math.PI) + 360) % 360 : bestBin * 10 + 5;
-    return {
-      h: Math.round(peakHue),
-      s: Math.round(Math.max(18, Math.min(95, wSum > 0 ? sSum / wSum : 58))),
-      l: Math.round(wSum > 0 ? lSum / wSum : 40),
-      mono: false,
-      w: totalW
-    };
+    if (!count) return null;
+    const hsl = rgbToHsl(r / count, g / count, b / count);
+    return { ...hsl, mono: hsl.s < 7 };
   }
+  function makeSpatialBackdrop(pal, day) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 3;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return '';
+    const cells = [pal.tl, pal.top, pal.tr, pal.left, pal.center, pal.right, pal.bl, pal.bottom, pal.br];
+    cells.forEach((z, i) => {
+      const light = day ? Math.min(92, Math.max(78, z.l)) : Math.min(26, Math.max(12, z.l * 0.45));
+      const rgb = hslToRgb(z.h, z.mono ? 0 : z.s, light);
+      ctx.fillStyle = 'rgb(' + rgb.join(',') + ')';
+      ctx.fillRect(i % 3, Math.floor(i / 3), 1, 1);
+    });
+    return 'url("' + canvas.toDataURL() + '")';
+  }
+
   function extractPosterSpatialPalette(cvData, w, h) {
     // True 3x3 grid color composition mapping across exact poster regions
-    const tl = pickZoneColor(cvData, w, h, 0.00, 0.34, 0.00, 0.34);
-    const top = pickZoneColor(cvData, w, h, 0.33, 0.67, 0.00, 0.34);
-    const tr = pickZoneColor(cvData, w, h, 0.66, 1.00, 0.00, 0.34);
-    const left = pickZoneColor(cvData, w, h, 0.00, 0.34, 0.33, 0.67);
-    const center = pickZoneColor(cvData, w, h, 0.33, 0.67, 0.33, 0.67);
-    const right = pickZoneColor(cvData, w, h, 0.66, 1.00, 0.33, 0.67);
-    const bl = pickZoneColor(cvData, w, h, 0.00, 0.34, 0.66, 1.00);
-    const bottom = pickZoneColor(cvData, w, h, 0.33, 0.67, 0.66, 1.00);
-    const br = pickZoneColor(cvData, w, h, 0.66, 1.00, 0.66, 1.00);
-    const full = pickZoneColor(cvData, w, h, 0.00, 1.00, 0.00, 1.00);
+    const tl = pickZoneColor(cvData, w, h, 0, (1/3), 0, (1/3));
+    const top = pickZoneColor(cvData, w, h, (1/3), (2/3), 0, (1/3));
+    const tr = pickZoneColor(cvData, w, h, (2/3), 1, 0, (1/3));
+    const left = pickZoneColor(cvData, w, h, 0, (1/3), (1/3), (2/3));
+    const center = pickZoneColor(cvData, w, h, (1/3), (2/3), (1/3), (2/3));
+    const right = pickZoneColor(cvData, w, h, (2/3), 1, (1/3), (2/3));
+    const bl = pickZoneColor(cvData, w, h, 0, (1/3), (2/3), 1);
+    const bottom = pickZoneColor(cvData, w, h, (1/3), (2/3), (2/3), 1);
+    const br = pickZoneColor(cvData, w, h, (2/3), 1, (2/3), 1);
+    const full = pickZoneColor(cvData, w, h, 0, 1, 0, 1);
     if (!full) return null;
     const norm = (z) => z || full;
     return {
@@ -7413,6 +7393,8 @@
     if (tw) { clearInterval(tw); spatialTweenMap.delete(sh); }
     activeSpatialPaletteMap.delete(sh);
     sh.classList.remove("has-show-theme");
+    sh.style.removeProperty('--mr-poster-night');
+    sh.style.removeProperty('--mr-poster-day');
     for (const p of ZONE_THEME_PROPS) sh.style.removeProperty(p);
   }
   function lerpPaletteZone(a, b, t) {
@@ -7471,6 +7453,12 @@
       if (prevTw) { clearInterval(prevTw); spatialTweenMap.delete(sh); }
     }
     activeSpatialPaletteMap.set(sh, pal);
+    if (sh.id === "movie-detail-sheet" && !_isMidTween) {
+      try {
+        sh.style.setProperty('--mr-poster-night', makeSpatialBackdrop(pal, false));
+        sh.style.setProperty('--mr-poster-day', makeSpatialBackdrop(pal, true));
+      } catch {}
+    }
     const isMono = z => Boolean(z?.mono);
     const dkSat = (z, mul = 0.86, min = 42, max = 78) => isMono(z) ? Math.min(18, z.s) : Math.round(Math.max(min, Math.min(max, z.s * mul)));
     const dySat = (z, mul = 0.90, min = 52, max = 88) => isMono(z) ? Math.min(18, z.s) : Math.round(Math.max(min, Math.min(max, z.s * mul)));
@@ -7641,6 +7629,7 @@
     return probes;
   }
   const posterPaletteCache = new Map();
+  const requestInitialPosterThemes = new Map();
   function loadAndSamplePosterUrl(srcUrl, signal) {
     if (srcUrl && posterPaletteCache.has(srcUrl)) return Promise.resolve(posterPaletteCache.get(srcUrl));
     return new Promise((resolve) => {
@@ -7780,14 +7769,6 @@
       else imgEl.removeAttribute("data-mr-rot-pool");
       if (!nextUrl) { imgEl.dataset.mrRotBusy = "0"; return; }
       const detSheet = box.closest("[data-mr-hero-poster]") ? document.getElementById("movie-detail-sheet") : null;
-      const reqCard = !detSheet ? box.closest(".mr-req-card.is-hero-card") : null;
-      const themeTarget = detSheet || reqCard;
-      let nextPal = null;
-      if (themeTarget && themeTarget.isConnected) {
-        const imdbHint = detSheet ? (state.activeDetailItem?.imdbId || "") : "";
-        nextPal = await samplePaletteForPosterUrl(nextUrl, imdbHint, 1100);
-        if (!imgEl.isConnected || document.hidden) { imgEl.dataset.mrRotBusy = "0"; return; }
-      }
       let standby = box.querySelector(":scope > .mr-rot-standby");
       if (!standby) {
         standby = document.createElement("img");
@@ -7811,10 +7792,6 @@
         if (!standby.isConnected) { imgEl.dataset.mrRotBusy = "0"; return; }
         standby.classList.add("is-rot-in");
         imgEl.dataset.mrLastRotAt = String(Date.now());
-        if (nextPal && themeTarget?.isConnected) {
-          if (detSheet && state.activeDetailItem) state.activeDetailItem._spatialPalette = nextPal;
-          transitionShowSpatialTheme(themeTarget, nextPal, 700);
-        }
         window.setTimeout(() => {
           if (!imgEl.isConnected || !standby.isConnected) return;
           imgEl.src = nextUrl;
@@ -8356,7 +8333,7 @@
   let miniGameTimer = 0;
   let miniGameTeardown = null;
   function clearMiniGameTimer() {
-    if (miniGameTimer) { clearInterval(miniGameTimer); miniGameTimer = 0; }
+    if (miniGameTimer) { cancelAnimationFrame(miniGameTimer); miniGameTimer = 0; }
     if (typeof miniGameTeardown === "function") { try { miniGameTeardown(); } catch {} miniGameTeardown = null; }
   }
   function mountLoadingMiniGame(bodyEl) {
@@ -8397,6 +8374,7 @@
       }
       if (dead) {
         dead = false;
+        if (!miniGameTimer) miniGameTimer = requestAnimationFrame(tickGame);
         score = 0;
         playerY = 0;
         velY = 0;
@@ -8420,19 +8398,23 @@
       }
     };
 
-    sheetEl.addEventListener("pointerdown", doJump);
-    sheetEl.addEventListener("click", doJump);
+    track.parentElement.addEventListener("click", doJump);
     document.addEventListener("keydown", onKeyJump);
     miniGameTeardown = () => {
-      sheetEl.removeEventListener("pointerdown", doJump);
-      sheetEl.removeEventListener("click", doJump);
+      track.parentElement?.removeEventListener("click", doJump);
       document.removeEventListener("keydown", onKeyJump);
     };
 
     renderFrame();
-    miniGameTimer = window.setInterval(() => {
+    let lastFrame = 0;
+    const tickGame = (now) => {
       if (!track.isConnected) { clearMiniGameTimer(); return; }
-      if (dead) return;
+      if (dead) { miniGameTimer = 0; lastFrame = 0; return; }
+      miniGameTimer = requestAnimationFrame(tickGame);
+      if (document.hidden) { lastFrame = 0; return; }
+      if (!lastFrame) lastFrame = now;
+      if (now - lastFrame < 33) return;
+      lastFrame = now;
       if (playerY > 0 || velY !== 0) {
         playerY += velY;
         velY -= 1.15;
@@ -8462,7 +8444,8 @@
         track.classList.add("is-dead");
       }
       renderFrame();
-    }, 33);
+    };
+    miniGameTimer = requestAnimationFrame(tickGame);
   }
   function closeDetailSheet() {
     clearAgeCountdownTimer();
@@ -8561,6 +8544,7 @@
     const sessPosterList = resolveDetailPosterList(state.activeDetailItem, state.activeDetailState.heroSessId);
     const firstPosterSrc = sessPosterList[0] || state.activeDetailItem.poster || "";
     const targetUid = item.uid;
+    let lateThemeStarted = false;
     let themePromise = firstPosterSrc
       ? samplePaletteForPosterUrl(firstPosterSrc, state.activeDetailItem.imdbId || "", 1500)
       : extractShowSpatialTheme(state.activeDetailItem, signal, 1500);
@@ -8579,10 +8563,26 @@
       const updList = resolveDetailPosterList(state.activeDetailItem, state.activeDetailState.heroSessId);
       const loadHeroImg = body.querySelector("[data-mr-hero-poster] img:not(.mr-rot-standby)");
       if (loadHeroImg && updList.length > 1) applyRotPoolToImg(loadHeroImg, updList, 400);
-      if (!state.activeDetailItem._spatialPalette && !themePromise && updList[0]) {
-        themePromise = samplePaletteForPosterUrl(updList[0], state.activeDetailItem.imdbId || "", 1200);
+      if (!state.activeDetailItem._spatialPalette && !firstPosterSrc && !lateThemeStarted && updList[0]) {
+        lateThemeStarted = true;
+        themePromise = samplePaletteForPosterUrl(updList[0], state.activeDetailItem.imdbId || "", 8000);
+        themePromise.then(palette => {
+          if (!palette || signal.aborted || state.activeDetailItem?.uid !== targetUid || state.activeDetailItem._spatialPalette || !sh.isConnected) return;
+          state.activeDetailItem._spatialPalette = palette;
+          setSheetSpatialTheme(sh, palette);
+        }).catch(() => {});
       }
     };
+    // Apply the first poster palette while metadata is still loading.
+    (async () => {
+      let palette = await themePromise;
+      if (!palette && firstPosterSrc && !signal.aborted) {
+        palette = await samplePaletteForPosterUrl(firstPosterSrc, state.activeDetailItem?.imdbId || "", 8000);
+      }
+      if (!palette || signal.aborted || !sh.isConnected || state.activeDetailItem?.uid !== targetUid || state.activeDetailItem._spatialPalette) return;
+      state.activeDetailItem._spatialPalette = palette;
+      setSheetSpatialTheme(sh, palette);
+    })().catch(() => {});
     if (!hasFull) {
       body.innerHTML = loadingMarkup;
       mountLoadingMiniGame(body);
@@ -8597,22 +8597,6 @@
       if (sessPosterList.length > 1) ensureGlobalPosterTicker(true);
     }
 
-    let palette = await themePromise;
-    if (signal.aborted || !state.activeDetailItem || state.activeDetailItem.uid !== targetUid) return;
-    const activeDetImgNow = body.querySelector("[data-mr-hero-poster] img:not(.mr-rot-standby)")?.getAttribute("src") || "";
-    const curVisibleUrl = activeDetImgNow || state.activeDetailItem._curHeroPosterSrc || resolveDetailPosterList(state.activeDetailItem, state.activeDetailState.heroSessId)[0] || "";
-    if (!state.activeDetailItem._spatialPalette) {
-      if (!palette && curVisibleUrl) {
-        palette = await samplePaletteForPosterUrl(curVisibleUrl, state.activeDetailItem.imdbId || "", 1200);
-      } else if (!palette) {
-        palette = await extractShowSpatialTheme(state.activeDetailItem, signal, 900);
-      }
-      if (signal.aborted || !state.activeDetailItem || state.activeDetailItem.uid !== targetUid) return;
-      if (palette) {
-        state.activeDetailItem._spatialPalette = palette;
-        setSheetSpatialTheme(sh, palette);
-      }
-    }
     const needBgAgeRetry = !sanitizeAgeDisplay(state.activeDetailItem.age) && navigator.onLine;
     state.activeDetailItem._ageRetrying = needBgAgeRetry;
     renderDetailContent(state.activeDetailItem);
@@ -9111,12 +9095,15 @@
     const isTrailerMetaValidForShow = (metaTitle, metaAuthor, isFromSearch) => {
       const vt = String(metaTitle || "").trim();
       const va = String(metaAuthor || "").trim();
-      if (!vt) return true;
+      if (!vt || !va) return false;
+      // Prefer identifiable distributor channels for trailer selection.
+      const officialChannel = /^(?:Netflix(?: India| Asia| UK & Ireland)?|Prime Video(?: India)?|Amazon MGM Studios|Marvel Entertainment|Warner Bros\.(?: Pictures)?|Universal Pictures|Walt Disney Studios|Disney(?: Plus|\+)?|Sony Pictures(?: Entertainment| India)?|Paramount Pictures|Lionsgate(?: Movies| India)?|A24|T-Series(?: Hindi)?|Yash Raj Films|Dharma Productions|Red Chillies Entertainment|Zee Studios|ZEE5|SonyLIV|JioHotstar|Hotstar|TVF|Crunchyroll|Aniplex(?: USA)?)$/i.test(va);
+      if (!officialChannel || !/\b(?:trailer|teaser|promo|first\s*look)\b/i.test(vt)) return false;
       const blob = `${vt} ${va}`;
       const showT = String(item?.title || "");
       const spamWords = /\b(?:vlog|vlogging|daily\s*vlog|mini\s*vlog|my\s+vlog|travel\s+vlog|blog|blogger|gameplay|walkthrough|let'?s\s*play|unboxing|reaction|review|explained|ending\s+explained|breakdown|roast|podcast|interview|whatsapp\s+status|lyrical|full\s+song|jukebox|audio\s+song|fan\s*made|fan\s*film|spoof|parody|tik\s*tok|#shorts)\b/i;
       if (spamWords.test(blob) && !spamWords.test(showT)) return false;
-      if (!isFromSearch) return true;
+      // Check title and year for catalog-provided candidates as well.
       const effT = String(item?.type || "").toLowerCase();
       const isSeriesShow = effT === "series" || effT === "episode";
       if (isSeriesShow && /\b(?:official\s+)?(?:movie\s+trailer|feature\s+film|theatrical\s+trailer)\b/i.test(vt) && !/\b(?:series|season|episode|web\s*series|tv\s*show|netflix|prime|hotstar|hbo|max|minitv|apple\s*tv)\b/i.test(blob)) {
@@ -9146,7 +9133,7 @@
       if (enrichCache.has(oeKey)) {
         const cached = enrichCache.get(oeKey);
         if (!cached?.ok) { badTrailerIds.add(ytId); return false; }
-        if (cached.title && !isTrailerMetaValidForShow(cached.title, cached.author, isFromSearch)) {
+        if (!isTrailerMetaValidForShow(cached.title, cached.author, isFromSearch)) {
           badTrailerIds.add(ytId);
           return false;
         }
@@ -9171,15 +9158,15 @@
           const vTitle = String(j?.title || "").trim();
           const vAuthor = String(j?.author_name || "").trim();
           enrichCache.set(oeKey, { ok: true, title: vTitle, author: vAuthor });
-          if (vTitle && !isTrailerMetaValidForShow(vTitle, vAuthor, isFromSearch)) {
+          if (!isTrailerMetaValidForShow(vTitle, vAuthor, isFromSearch)) {
             badTrailerIds.add(ytId);
             return false;
           }
           return true;
         }
-        return true;
+        return false;
       } catch {
-        return !sig?.aborted;
+        return false;
       } finally {
         clearTimeout(tmr);
         if (sig) sig.removeEventListener("abort", onOuter);
