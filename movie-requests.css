@@ -5894,3 +5894,84 @@ html.day-theme-active #movie-detail-sheet.has-poster-grid .mr-poster-grid-night 
 html.day-theme-active #movie-detail-sheet.has-poster-grid .mr-poster-grid-day { display: block; }
 #movie-detail-sheet.has-poster-grid::before { display: none; }
 #movie-detail-sheet.has-poster-grid .mr-det-body-pad { background: transparent; }
+/* Readable poster artwork and themed controls */
+#movie-detail-sheet.has-show-theme .mr-cinema-bg-img.is-loaded {
+  opacity: .92;
+}
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-bg-img.is-loaded {
+  opacity: .88;
+}
+#movie-detail-sheet.has-show-theme .mr-cinema-bg-scrim {
+  background: linear-gradient(180deg, rgba(8,12,22,.12), rgba(8,12,22,.24) 60%, transparent);
+}
+#movie-detail-sheet.has-show-theme .mr-cinema-bg-tint {
+  background: linear-gradient(180deg, transparent 55%, rgba(8,12,22,.14));
+}
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-bg-scrim {
+  display: block;
+  background: linear-gradient(180deg, rgba(245,248,252,.12), rgba(245,248,252,.24) 60%, transparent);
+}
+#movie-detail-sheet.has-show-theme .mr-hero-info {
+  background: rgba(10,15,26,.76);
+  border-radius: 12px;
+  padding: 7px 9px;
+  color: #fff;
+}
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-hero-info {
+  background: rgba(248,250,253,.88);
+  color: #101828;
+}
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-hero-title,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-hero-tagline,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-hero-eyebrow,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-hero-alt,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-hero-parent,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-hero-score,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-hero-votes {
+  color: #101828;
+  text-shadow: none;
+}
+#movie-detail-sheet.has-show-theme .mr-cta-req.primary:not(.is-quota-locked) {
+  background: var(--mr-cta-grad);
+  color: var(--mr-cta-ink);
+  border-color: var(--mr-cta-bd);
+}
+#movie-detail-sheet.has-show-theme .mr-trailer-btn {
+  background: var(--mr-surf-m);
+  color: var(--mr-text);
+  border-color: var(--mr-bar-bd);
+}
+#movie-detail-sheet.has-show-theme :is(.mr-cta-icon, .mr-genre-pill, .mr-score-ribbon, .mr-ep-card, .mr-ep-filter, .mr-season-tab) {
+  border-color: var(--mr-bar-bd);
+}
+#movie-detail-sheet.has-show-theme :is(button, a):focus-visible {
+  outline: 2px solid var(--mr-acc-text);
+  outline-offset: 2px;
+}
+/* Request cards use the same poster map as the detail view. */
+.mr-req-card.is-hero-card.has-poster-grid {
+  position: relative;
+  isolation: isolate;
+  background: var(--mr-mid-base);
+  transition: none;
+}
+.mr-req-card.is-hero-card .mr-poster-grid {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+  display: none;
+}
+.mr-req-card.has-poster-grid .mr-poster-grid-night { display: block; }
+html.day-theme-active .mr-req-card.has-poster-grid .mr-poster-grid-night { display: none; }
+html.day-theme-active .mr-req-card.has-poster-grid .mr-poster-grid-day { display: block; }
+.mr-req-card.has-poster-grid .mr-req-season-blk,
+.mr-req-card.has-poster-grid .mr-req-ep-card,
+.mr-req-card.has-poster-grid .mr-genre-pill {
+  background: var(--mr-surf-m);
+  border-color: var(--mr-bar-bd);
+  transition: none;
+}
+.mr-req-card.has-poster-grid .mr-req-poster { transition: none; }

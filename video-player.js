@@ -1,3 +1,20 @@
+// Classify spreadsheet links without assuming every page URL is a file.
+window.getMediaLinkKind = function(raw) {
+    try {
+        const u = new URL(String(raw || ''), location.href);
+        if (!/^https?:$/.test(u.protocol)) return 'unknown';
+        if (/(^|\.)(?:drive\.google\.com|drive\.usercontent\.google\.com|docs\.google\.com)$/i.test(u.hostname) && (/\/d\//.test(u.pathname) || u.searchParams.has('id'))) return 'drive';
+        if (/(^|\.)workers\.dev$/i.test(u.hostname) && u.searchParams.has('id') &&
+            (u.searchParams.has('mode') || u.searchParams.has('subj') || u.searchParams.get('action') === 'download')) return 'drive';
+        if (/\.(?:m3u8|mpd)$/i.test(u.pathname)) return 'manifest';
+        if (/\.(?:mp4|m4v|webm|mkv|mov|avi|ts|m2ts|mp3|m4a|aac|wav|ogg|opus|flac|pdf|docx?|pptx?|xlsx?|zip|rar|7z|epub|txt|csv)$/i.test(u.pathname)) return 'file';
+        if (u.searchParams.get('export') === 'download' || u.searchParams.get('download') === '1' || /\/download(?:\/|$)/i.test(u.pathname)) return 'file';
+        if (/\/(?:embed|e|p|s|v|live-stream|stream|player)(?:\/|$)/i.test(u.pathname)) return 'embed';
+        return 'unknown';
+    } catch { return 'unknown'; }
+};
+window.canDownloadMediaLink = raw => ['file', 'drive'].includes(window.getMediaLinkKind(raw));
+
 // ================= PRO CHUNKED STREAMING PLAYER (UP TO 20+ GB) =================
             window.openProStreamPlayer = function(cfg = {}) {
                 document.getElementById('pro-stream-player-modal')?.remove();
@@ -789,16 +806,22 @@
                 let corsFallbackUsed = false;
                 // Strict automated order per source: stream -> force-mp4 -> cloudflare -> next source link -> G-Drive preview viewer LAST
                 let embedTriedForIndex = -1;
-                const isEmbedPageUrl = raw => {
-                    try { return /^\/(?:embed|e|p|s|v|live-stream|stream|player)(?:\/|$)/i.test(new URL(raw).pathname); }
-                    catch { return false; }
-                };
+                const isEmbedPageUrl = raw => window.getMediaLinkKind(raw) === 'embed';
                 const advanceFallback = (startAt = 0) => {
                     if (!root.isConnected) return false;
                     const cur = getCurSource();
                     if (curEngine === 'stream' && !cur.isDriveFile && embedTriedForIndex !== curSourceIdx && isEmbedPageUrl(cur.rawUrl)) {
                         embedTriedForIndex = curSourceIdx;
                         loadEngine('embed', startAt, true);
+                        return true;
+                    }
+                    if (curEngine === 'stream' && isEmbedPageUrl(cur.rawUrl) && embedTriedForIndex === curSourceIdx) {
+                        if (curSourceIdx + 1 < sourceCandidates.length) {
+                            curSourceIdx++; syncActiveSourceMeta(); loadEngine('stream', startAt, true);
+                        } else {
+                            loadEngine('embed', 0);
+                            statusEl.textContent = 'Direct playback unavailable. Try the source player.';
+                        }
                         return true;
                     }
                     if (curEngine === 'stream' && cur.forceMp4Url && cur.forceMp4Url !== cur.streamUrl) {
@@ -840,12 +863,13 @@
                     detectedUnsupportedAudio = false;
                     syncActiveSourceMeta();
                     curEngine = mode;
-                    root.querySelectorAll('.psp-cloud-frame').forEach(f => f.remove());
+                    root.querySelectorAll('.psp-cloud-frame, .psp-embed-actions').forEach(f => f.remove());
                     root.querySelectorAll('.psp-drive-wake').forEach(f => f.remove());
                     activeDriveFrame = null;
                     root.querySelectorAll('[data-psp-engine]').forEach(b => b.classList.toggle('is-on', b.getAttribute('data-psp-engine') === mode));
                     const cur = getCurSource();
                     if (mode === 'embed') {
+                        embedTriedForIndex = curSourceIdx;
                         video.pause();
                         video.style.display = 'none';
                         volumeWrap.hidden = true;
@@ -855,7 +879,22 @@
                         frame.allow = 'autoplay; fullscreen; picture-in-picture';
                         frame.allowFullscreen = true;
                         frame.src = cur.rawUrl;
-                        root.querySelector('[data-psp-stage]').appendChild(frame);
+                        const stage = root.querySelector('[data-psp-stage]');
+                        stage.appendChild(frame);
+                        const actions = document.createElement('div');
+                        actions.className = 'psp-embed-actions';
+                        actions.style.cssText = 'position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:25;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;width:max-content;max-width:95%;';
+                        const addAction = (label, fn) => {
+                            const button = document.createElement('button');
+                            button.type = 'button'; button.className = 'psp-chip'; button.textContent = label;
+                            button.onclick = fn; actions.appendChild(button);
+                        };
+                        addAction('Try direct stream', () => loadEngine('stream', 0));
+                        addAction('Open source', () => window.open(cur.rawUrl, '_blank', 'noopener,noreferrer'));
+                        if (curSourceIdx + 1 < sourceCandidates.length) addAction('Next source', () => {
+                            curSourceIdx++; syncActiveSourceMeta(); loadEngine('stream', 0, true);
+                        });
+                        stage.appendChild(actions);
                         root.classList.add('is-drive-preview');
                         modeBadge.textContent = 'EMBED PLAYER';
                         statusEl.textContent = 'External video player';
@@ -1598,7 +1637,7 @@
                     setTimeout(() => { if (root.isConnected && !containerScanStarted) scanMediaContainerTracks(streamBaseUrl); }, 350);
                 }
                 setupPhase = 'starting video playback';
-                loadEngine('stream', autoStartAt);
+                loadEngine(isEmbedPageUrl(getCurSource().rawUrl) ? 'embed' : 'stream', autoStartAt);
                 } catch (error) {
                     console.error('Video player setup failed:', error);
                     const recoveryStatus = root.querySelector('[data-psp-status]');

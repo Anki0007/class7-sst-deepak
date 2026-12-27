@@ -2889,7 +2889,7 @@
     <!-- Delay records live in delays-data.js; chapter entries live in chapters-data.js -->
     <script src="./delays-data.js"></script>
     <script src="./chapters-data.js"></script>
-        <script src="./video-player.js?v=20261225-player-ui-12" defer></script>
+        <script src="./video-player.js?v=20261227-player-ui-13" defer></script>
 
     <script>
         // delayData (delays-data.js) and syllabusData (chapters-data.js) loaded above
@@ -5198,6 +5198,13 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 modal.querySelector('[data-close-download]').onclick = window.closeDownloadModal;
                 const downloadButton = modal.querySelector('#btn-confirm-download');
                 const downloadToggle = modal.querySelector('.dl-input');
+                const canDownload = window.canDownloadMediaLink?.(mediaDownloadUrl) === true;
+                if (!canDownload) {
+                    downloadButton.style.display = 'none';
+                    downloadButton.setAttribute('aria-hidden', 'true');
+                    downloadButton.tabIndex = -1;
+                    downloadToggle.disabled = true;
+                }
                 const downloadHint = modal.querySelector('[data-download-hint]');
                 const downloadHintText = modal.querySelector('[data-download-hint-text]');
                 const downloadHintMark = modal.querySelector('.dl-hint-mark');
@@ -16469,7 +16476,7 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
         const MOVIE_NOTIF_STORAGE_KEY = 'cinespace_movie_notifs_v1';
         const MOVIE_NOTIF_CHECK_KEY = 'cinespace_movie_notif_chk_v1';
         const MOVIE_REQ_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-        const ASSET_VER = '20261227-v92';
+        const ASSET_VER = '20261227-v94';
         const MOVIE_SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTqsWVwkzMK3Q3rgy9o-VKdgiM2kLS4M2Mci5eqkJhDc7zS7P7bYxTXN5Khra9axNMD59WkPvzjz1jC/pub?output=csv';
         const MOVIE_SHEET_META_CACHE_KEY = 'tracker_movie_sheet_meta_v1';
         let portalLoadPromise = null;
@@ -16521,7 +16528,7 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                 const mediaUrl = String(parsedMedia?.mediaUrl || rawLink).trim();
                 if (!mediaUrl) return null;
                 let driveId = window.extractDriveId ? (window.extractDriveId(mediaUrl) || '') : '';
-                if (!driveId) {
+                if (!driveId && window.getMediaLinkKind?.(mediaUrl) === 'drive') {
                     const qm = mediaUrl.match(/[?&]id=([A-Za-z0-9_-]{12,})/);
                     if (qm) driveId = qm[1];
                 }

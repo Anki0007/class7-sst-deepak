@@ -4028,7 +4028,7 @@
       return `<div class="mr-sheet-media-unit">
         <button type="button" class="mr-sheet-btn is-play" data-mr-sheet-play="${epEnc}" title="Play${esc(customHint)}" aria-label="Play${esc(customHint)}">${playSvg}<span class="mr-sheet-lbl">Play</span></button>
         <div class="mr-sheet-media-mid" title="${esc(midLabel)}${esc(customHint)}">${midIconSvg}<span class="mr-sheet-sz">${esc(midLabel)}</span></div>
-        <button type="button" class="mr-sheet-btn is-dl" data-mr-sheet-dl="${epEnc}" title="Download${esc(customHint)}" aria-label="Download${esc(customHint)}">${dlIcoSvg}${dlTickSvg}<span class="mr-sheet-lbl" data-mr-dl-state>Download</span></button>
+        ${window.canDownloadMediaLink?.(m.downloadUrl || m.url) ? `<button type="button" class="mr-sheet-btn is-dl" data-mr-sheet-dl="${epEnc}" title="Download${esc(customHint)}" aria-label="Download${esc(customHint)}">${dlIcoSvg}${dlTickSvg}<span class="mr-sheet-lbl" data-mr-dl-state>Download</span></button>` : ""}
       </div>`;
     }).join("");
     return `<div class="mr-sheet-media-wrap">${rows}</div>`;
@@ -5967,6 +5967,8 @@
     searchReturnContext = null;
     closeDetailSheet();
     clearBannerQuotaTimer();
+    stopRequestThemeObserver?.();
+    stopRequestThemeObserver = null;
     stopGlobalPosterTicker();
     const ov = document.getElementById("movie-portal-overlay");
     if (!ov || ov.classList.contains("hidden")) return;
@@ -6766,55 +6768,91 @@
       document.fonts.ready.then(() => { if (panel.isConnected) scheduleReqLayoutSync(panel); }).catch(() => {});
     }
 
-    // Lightweight per-card spatial poster theme application (cached sync + bounded async queue)
+    // Theme only cards near the viewport. Keep the first poster's palette.
     {
-      const themeQueue = [];
-      panel.querySelectorAll(".mr-req-card.is-hero-card").forEach(cardEl => {
-        const hk = cardEl.getAttribute("data-mr-hero-key") || "";
-        const sampleId = cardEl.getAttribute("data-mr-req-id") || cardEl.querySelector("[data-mr-open-req],[data-mr-open-parent]")?.dataset?.mrOpenReq || cardEl.querySelector("[data-mr-open-parent]")?.dataset?.mrOpenParent;
-        const refReq = savedRequests.find(x => x.id === sampleId) || baseList.find(x => (x.imdbId || `grp_${normStr(x.parentShow || x.title)}`) === hk);
-        if (!refReq) return;
-        const cachedH0 = enrichCache.get(`reqh_${refReq.imdbId || normStr(refReq.parentShow || refReq.title)}`) || {};
-        const cardVisibleImgSrc = cardEl.querySelector(".mr-req-poster img:not(.mr-rot-standby)")?.getAttribute("src") || "";
-        const refShowPoster = cardVisibleImgSrc || refReq.parentPoster || (refReq.type !== "episode" ? refReq.poster : "");
-        const probeItem = {
-          poster: refShowPoster,
-          posterPool: [refShowPoster, ...(cachedH0.posters || []), ...(refReq.posters || [])].filter(Boolean),
-          imdbId: refReq.imdbId
-        };
-        const probes = buildPosterThemeProbes({ poster: refShowPoster, posterPool: [refShowPoster] });
-        if (hk && requestInitialPosterThemes.has(hk)) {
-          setSheetSpatialTheme(cardEl, requestInitialPosterThemes.get(hk));
-          return;
-        }
-        const cachedUrl = probes.find(u => posterPaletteCache.has(u));
-        if (cachedUrl) {
-          if (hk) requestInitialPosterThemes.set(hk, posterPaletteCache.get(cachedUrl));
-          setSheetSpatialTheme(cardEl, posterPaletteCache.get(cachedUrl));
-        } else if (probes.length) {
-          themeQueue.push({ cardEl, probeItem, hk });
-        }
-      });
-      if (themeQueue.length) {
-        const runThemeWorker = async () => {
-          while (themeQueue.length && panel.isConnected) {
-            const { cardEl, probeItem, hk } = themeQueue.shift();
-            if (hk && requestInitialPosterThemes.has(hk)) { setSheetSpatialTheme(cardEl, requestInitialPosterThemes.get(hk)); continue; }
-            if (!cardEl.isConnected) continue;
-            const pal = await samplePaletteForPosterUrl(probeItem.poster, probeItem.imdbId || "", 1400).catch(() => null);
-            if (pal && cardEl.isConnected) {
-              if (requestInitialPosterThemes.size >= 500) requestInitialPosterThemes.delete(requestInitialPosterThemes.keys().next().value);
-              if (hk) requestInitialPosterThemes.set(hk, pal);
-              setSheetSpatialTheme(cardEl, pal);
+      stopRequestThemeObserver?.();
+      const jobs = new Map();
+      const queue = [];
+      let busy = false;
+      let stopped = false;
+      const schedule = () => {
+        if (busy || stopped || !queue.length) return;
+        busy = true;
+        const run = async () => {
+          const job = queue.shift();
+          try {
+            if (!stopped && job?.card.isConnected) {
+              const rect = job.card.getBoundingClientRect();
+              if (observer && (rect.bottom < -200 || rect.top > window.innerHeight + 200)) {
+                jobs.set(job.card, job);
+                observer.observe(job.card);
+                busy = false;
+                schedule();
+                return;
+              }
+              const pal = requestInitialPosterThemes.get(job.key) ||
+                await samplePaletteForPosterUrl(job.poster, "", 5000);
+              if (pal && !stopped && job.card.isConnected) {
+                if (job.key) {
+                  if (requestInitialPosterThemes.size >= 500) requestInitialPosterThemes.delete(requestInitialPosterThemes.keys().next().value);
+                  requestInitialPosterThemes.set(job.key, pal);
+                }
+                setSheetSpatialTheme(job.card, pal);
+              }
             }
-          }
+          } catch {}
+          busy = false;
+          schedule();
         };
-        const kickoffThemes = () => { if (panel.isConnected) runThemeWorker().catch(() => {}); };
-        if ("requestIdleCallback" in window) window.requestIdleCallback(kickoffThemes, { timeout: 220 });
-        else setTimeout(kickoffThemes, 24);
+        if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 700 });
+        else setTimeout(run, 32);
+      };
+      const enqueue = card => {
+        const job = jobs.get(card);
+        if (!job) return;
+        jobs.delete(card);
+        queue.push(job);
+        schedule();
+      };
+      panel.querySelectorAll('.mr-req-card.is-hero-card').forEach(card => {
+        const poster = card.querySelector('.mr-req-poster img:not(.mr-rot-standby)')?.getAttribute('src') || '';
+        if (poster) jobs.set(card, { card, poster, key: card.getAttribute('data-mr-hero-key') || '' });
+      });
+      let observer = null;
+      let onScroll = null;
+      if ('IntersectionObserver' in window) {
+        observer = new IntersectionObserver(entries => {
+          for (const entry of entries) if (entry.isIntersecting) {
+            observer.unobserve(entry.target);
+            enqueue(entry.target);
+          }
+        }, { rootMargin: '200px 0px' });
+        jobs.forEach((_, card) => observer.observe(card));
+      } else {
+        let frame = 0;
+        onScroll = () => {
+          if (frame) return;
+          frame = requestAnimationFrame(() => {
+            frame = 0;
+            if (stopped) return;
+            jobs.forEach((_, card) => {
+              const rect = card.getBoundingClientRect();
+              if (rect.bottom >= -200 && rect.top <= window.innerHeight + 200) enqueue(card);
+            });
+          });
+        };
+        window.addEventListener('scroll', onScroll, true);
+        onScroll();
       }
-      if (panel.querySelector("img[data-mr-rot-pool]")) ensureGlobalPosterTicker(true);
+      stopRequestThemeObserver = () => {
+        stopped = true;
+        observer?.disconnect();
+        if (onScroll) window.removeEventListener('scroll', onScroll, true);
+        jobs.clear(); queue.length = 0;
+      };
+      if (panel.querySelector('img[data-mr-rot-pool]')) ensureGlobalPosterTicker(true);
     }
+
 
     // Lightweight background hydration for Request Card hero (backdrop image, tagline/quote, votes, genres — zero cast strip)
     if (navigator.onLine) {
@@ -7461,7 +7499,7 @@
     }
     const previousPalette = activeSpatialPaletteMap.get(sh);
     activeSpatialPaletteMap.set(sh, pal);
-    if (sh.id === "movie-detail-sheet" && !_isMidTween &&
+    if ((sh.id === "movie-detail-sheet" || sh.matches('.mr-req-card.is-hero-card')) && !_isMidTween &&
         (previousPalette !== pal || !sh.classList.contains('has-poster-grid'))) {
       try {
         const night = makeSpatialBackdrop(pal, false);
@@ -7644,6 +7682,7 @@
   }
   const posterPaletteCache = new Map();
   const requestInitialPosterThemes = new Map();
+  let stopRequestThemeObserver = null;
   function loadAndSamplePosterUrl(srcUrl, signal) {
     if (srcUrl && posterPaletteCache.has(srcUrl)) return Promise.resolve(posterPaletteCache.get(srcUrl));
     return new Promise((resolve) => {
