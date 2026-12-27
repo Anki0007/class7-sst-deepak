@@ -6040,3 +6040,13 @@ html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-bg-img {
   -webkit-mask-image: radial-gradient(ellipse farthest-side at 50% 50%, #000 76%, rgba(0,0,0,.64) 90%, transparent 100%);
   mask-image: radial-gradient(ellipse farthest-side at 50% 50%, #000 76%, rgba(0,0,0,.64) 90%, transparent 100%);
 }
+#movie-detail-sheet.has-show-theme .mr-cinema-bg-img,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-bg-img {
+  inset: auto;
+  top: -16px;
+  left: -16px;
+  width: calc(100% + 32px);
+  height: calc(100% + 16px);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 88%, rgba(0,0,0,.82) 94%, rgba(0,0,0,.4) 98%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 88%, rgba(0,0,0,.82) 94%, rgba(0,0,0,.4) 98%, transparent 100%);
+}
