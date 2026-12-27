@@ -800,20 +800,21 @@
   }
   const predecodedUrlSet = new Set();
   const predecodeInFlight = new Map();
-  function predecodeImg(url, minW = 20) {
+  function predecodeImg(url, minW = 20, aspectMode = "any") {
     const u = cleanImgUrl(url);
     if (!u) return Promise.resolve(false);
-    if (predecodedUrlSet.has(u)) return Promise.resolve(true);
-    if (predecodeInFlight.has(u)) return predecodeInFlight.get(u);
+    const cacheKey = `${aspectMode}|${u}`;
+    if (predecodedUrlSet.has(cacheKey)) return Promise.resolve(true);
+    if (predecodeInFlight.has(cacheKey)) return predecodeInFlight.get(cacheKey);
     const p = new Promise((resolve) => {
       let settled = false;
       const done = (ok) => {
         if (settled) return;
         settled = true;
-        predecodeInFlight.delete(u);
+        predecodeInFlight.delete(cacheKey);
         if (ok) {
-          if (predecodedUrlSet.size > 140) predecodedUrlSet.delete(predecodedUrlSet.values().next().value);
-          predecodedUrlSet.add(u);
+          if (predecodedUrlSet.size > 220) predecodedUrlSet.delete(predecodedUrlSet.values().next().value);
+          predecodedUrlSet.add(cacheKey);
         }
         resolve(ok);
       };
@@ -824,7 +825,9 @@
         const t = window.setTimeout(() => done(false), 7500);
         im.onload = () => {
           window.clearTimeout(t);
-          if (!im.naturalWidth || im.naturalWidth < minW) { done(false); return; }
+          if (!im.naturalWidth || im.naturalWidth < minW || !im.naturalHeight) { done(false); return; }
+          if (aspectMode === "portrait" && im.naturalHeight < im.naturalWidth * 1.04) { done(false); return; }
+          if (aspectMode === "landscape" && im.naturalWidth < im.naturalHeight * 1.06) { done(false); return; }
           if (typeof im.decode === "function") im.decode().then(() => done(true)).catch(() => done(true));
           else done(true);
         };
@@ -832,7 +835,7 @@
         im.src = u;
       } catch { done(false); }
     });
-    predecodeInFlight.set(u, p);
+    predecodeInFlight.set(cacheKey, p);
     return p;
   }
   function collectDistinctPosters(rawInput, targetWidth = 360, shuffleAll = true) {
@@ -844,10 +847,14 @@
       const vk = visualImgKey(sized);
       if (!vk || map.has(vk)) continue;
       map.set(vk, sized);
-      if (map.size >= 10) break;
+      if (map.size >= 45) break;
     }
-    const vals = [...map.values()];
-    return (shuffleAll && vals.length > 1) ? shuffleUnpredictable(vals) : vals;
+    const allVals = [...map.values()];
+    const portraitPref = allVals.filter(u => !/mzstatic\.com/i.test(u));
+    const squareTail = allVals.filter(u => /mzstatic\.com/i.test(u));
+    if (shuffleAll && portraitPref.length > 1) return [...shuffleUnpredictable(portraitPref), ...squareTail];
+    if (shuffleAll && allVals.length > 1) return shuffleUnpredictable(allVals);
+    return [...portraitPref, ...squareTail];
   }
 
   function buildImageCandidates(itemOrUrl, targetWidth = 240, imdbId = null) {
@@ -902,7 +909,8 @@
   function renderPosterInner(rawUrls, fallbackText, subText = "", targetWidth = 240, imdbId = null, adultItem = null, imgOpts = null) {
     const init = (String(fallbackText || "?").trim()[0] || "?").toUpperCase();
     const fb = `<div class="mr-poster-fb" style="background:${fallbackTone(fallbackText)}"><b>${esc(init)}</b>${subText ? `<span>${esc(subText)}</span>` : ""}</div>`;
-    const distinctRot = collectDistinctPosters(rawUrls, targetWidth, true);
+    const keepOrd = Boolean(imgOpts?.preserveOrder);
+    const distinctRot = collectDistinctPosters(rawUrls, targetWidth, !keepOrd);
     const cands = buildImageCandidates(distinctRot.length ? [...distinctRot, ...(Array.isArray(rawUrls) ? rawUrls : [rawUrls])] : rawUrls, targetWidth, imdbId);
     const ad = adultItem ? getAdultBlurState(adultItem) : { blur: false };
     if (!cands.length) return fb;
@@ -2301,9 +2309,24 @@
       const imdbBgs = [];
       const pushImdbPoster = (raw) => {
         const u = resizeMediaUrl(raw, 380);
-        if (u && !imdbPosters.some(x => visualImgKey(x) === visualImgKey(u))) imdbPosters.push(u);
+        if (u && imdbPosters.length < 40 && !imdbPosters.some(x => visualImgKey(x) === visualImgKey(u))) imdbPosters.push(u);
       };
-      [s?.image, top?.primaryImage?.url, main?.primaryImage?.url, fake?.["#IMG_POSTER"], alt?.poster].forEach(pushImdbPoster);
+      const pushImdbBg = (raw) => {
+        const u = resizeMediaUrl(raw, 800);
+        if (u && imdbBgs.length < 60 && !imdbBgs.some(x => visualImgKey(x) === visualImgKey(u))) imdbBgs.push(u);
+        if (u && gallery.length < 60 && !gallery.some(x => visualImgKey(x) === visualImgKey(u))) gallery.push(u);
+      };
+      const pushPrimaryCandidate = (url, w, h) => {
+        if (!url) return;
+        if (w && h && w > h * 1.1) pushImdbBg(url);
+        else pushImdbPoster(url);
+      };
+      pushPrimaryCandidate(s?.image, 0, 0);
+      pushPrimaryCandidate(top?.primaryImage?.url, Number(top?.primaryImage?.width || 0), Number(top?.primaryImage?.height || 0));
+      pushPrimaryCandidate(main?.primaryImage?.url, Number(main?.primaryImage?.width || 0), Number(main?.primaryImage?.height || 0));
+      pushImdbPoster(fake?.["#IMG_POSTER"]);
+      pushImdbPoster(alt?.poster);
+      if (s?.trailer?.thumbnailUrl) pushImdbBg(s.trailer.thumbnailUrl);
       for (const edges of [main?.titleMainImages?.edges, top?.titleMainImages?.edges, data?.images?.edges]) {
         if (Array.isArray(edges)) {
           for (const e of edges) {
@@ -2311,12 +2334,10 @@
             const rawU = cleanImgUrl(node?.url || "");
             if (!rawU) continue;
             const w = Number(node?.width || 0), h = Number(node?.height || 0);
-            if (w && h && h >= w * 1.15 && imdbPosters.length < 7) {
+            if (w && h && h >= w * 1.12) {
               pushImdbPoster(rawU);
             } else {
-              const sizedBg = resizeMediaUrl(rawU, 780);
-              if (sizedBg && !imdbBgs.some(x => visualImgKey(x) === visualImgKey(sizedBg)) && imdbBgs.length < 12) imdbBgs.push(sizedBg);
-              if (sizedBg && !gallery.includes(sizedBg) && gallery.length < 14) gallery.push(sizedBg);
+              pushImdbBg(rawU);
             }
           }
         }
@@ -2680,15 +2701,19 @@
           const uMed = cleanImgUrl(im?.resolutions?.medium?.url || "");
           if (im.type === "poster") {
             const pu = uMed || uOrig;
-            if (pu && tvPosters.length < 8) tvPosters.push(pu);
+            if (pu && !tvPosters.some(x => visualImgKey(x) === visualImgKey(pu))) tvPosters.push(pu);
           } else if (im.type === "background" || im.type === "banner") {
             const bu = uOrig || uMed;
-            if (bu && tvBackdrops.length < 12) tvBackdrops.push(bu);
+            if (bu && !tvBackdrops.some(x => visualImgKey(x) === visualImgKey(bu))) tvBackdrops.push(bu);
           } else {
             const gu = uOrig || uMed;
-            if (gu && tvImages.length < 10) tvImages.push(gu);
+            if (gu && !tvImages.some(x => visualImgKey(x) === visualImgKey(gu))) tvImages.push(gu);
           }
         }
+      }
+      for (const ep of episodes) {
+        const epImg = cleanImgUrl(ep?.image?.original || ep?.image?.medium || "");
+        if (epImg && tvBackdrops.length < 40 && !tvBackdrops.some(x => visualImgKey(x) === visualImgKey(epImg))) tvBackdrops.push(epImg);
       }
       const epSch = classifyEpisodeScheme(episodes);
       const rVal = data?.rating?.average ? Number(data.rating.average) : null;
@@ -2880,15 +2905,16 @@
     } catch { return null; }
   }
   async function fetchAniList(query, signal) {
-    const gql = `query ($search: String) { Page(perPage: 25) { media(type: ANIME, search: $search, sort: SEARCH_MATCH) { id title { romaji english } seasonYear format episodes duration averageScore popularity isAdult status genres description(asHtml: false) coverImage { large medium } studios(isMain: true) { nodes { name } } trailer { id site } } } }`;
+    const gql = `query ($search: String) { Page(perPage: 25) { media(type: ANIME, search: $search, sort: SEARCH_MATCH) { id title { romaji english } seasonYear format episodes duration averageScore popularity isAdult status genres description(asHtml: false) bannerImage coverImage { extraLarge large medium } studios(isMain: true) { nodes { name } } trailer { id site } } } }`;
     try {
       const data = await fetchJSON("https://graphql.anilist.co", signal, 3000, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ query: gql, variables: { search: query } }) });
       return (data?.data?.Page?.media || []).map(a => {
         const title = a.title?.english || a.title?.romaji || ""; if (!title) return null;
         return {
           uid: `anilist_${a.id}`, title, altTitle: a.title?.romaji && a.title.romaji !== title ? a.title.romaji : null, year: a.seasonYear || null,
-          type: a.format === "MOVIE" ? "anime movie" : "anime", poster: a.coverImage?.large || a.coverImage?.medium || null,
-          posterPool: [a.coverImage?.large, a.coverImage?.medium].filter(Boolean),
+          type: a.format === "MOVIE" ? "anime movie" : "anime", poster: a.coverImage?.extraLarge || a.coverImage?.large || a.coverImage?.medium || null,
+          posterPool: [a.coverImage?.extraLarge, a.coverImage?.large, a.coverImage?.medium].filter(Boolean),
+          backgrounds: a.bannerImage ? [a.bannerImage] : [],
           rating: a.averageScore ? Number((a.averageScore / 10).toFixed(1)) : null, ratingSource: a.averageScore ? "AniList" : null, ratingVotes: a.popularity || null,
           age: a.isAdult ? normalizeAge("18+", "AniList") : null, cast: (a.studios?.nodes || []).map(n => n.name).filter(Boolean),
           genres: (a.genres || []).slice(0, 3), seasonsCount: a.format === "TV" ? 1 : null, episodesCount: a.episodes || null, countPrio: 25, runtime: a.duration ? `${a.duration}m` : null,
@@ -2896,6 +2922,41 @@
         };
       }).filter(Boolean);
     } catch { return []; }
+  }
+  async function fetchAnimeExtraMedia(title, year, signal) {
+    if (!title || !navigator.onLine) return null;
+    const key = `anime_media_${normStr(title)}_${year || ""}`;
+    if (enrichCache.has(key)) return enrichCache.get(key);
+    try {
+      const nT = normStr(title);
+      const outPosters = [], outBgs = [];
+      const [ali, jik] = await Promise.allSettled([fetchAniList(title, signal), fetchJikan(title, signal)]);
+      if (ali.status === "fulfilled") {
+        const hit = (ali.value || []).find(a => (normStr(a.title) === nT || stringSimilarity(normStr(a.title), nT) >= 0.84) && (!year || !a.year || Math.abs(year - a.year) <= 2));
+        if (hit) {
+          if (Array.isArray(hit.posterPool)) outPosters.push(...hit.posterPool);
+          if (Array.isArray(hit.backgrounds)) outBgs.push(...hit.backgrounds);
+        }
+      }
+      if (jik.status === "fulfilled") {
+        const jHit = (jik.value || []).find(a => (normStr(a.title) === nT || stringSimilarity(normStr(a.title), nT) >= 0.84) && (!year || !a.year || Math.abs(year - a.year) <= 2));
+        if (jHit) {
+          if (Array.isArray(jHit.posterPool)) outPosters.push(...jHit.posterPool);
+          const malId = String(jHit.uid || "").replace(/^mal_/, "");
+          if (/^\d+$/.test(malId)) {
+            const pics = await fetchJSON(`https://api.jikan.moe/v4/anime/${malId}/pictures`, signal, 2600).catch(() => null);
+            for (const p of (pics?.data || [])) {
+              const u = cleanImgUrl(p?.jpg?.large_image_url || p?.jpg?.image_url || p?.webp?.large_image_url || "");
+              if (u) outPosters.push(u);
+            }
+          }
+        }
+      }
+      if (!outPosters.length && !outBgs.length) return null;
+      const res = { poster: outPosters[0] || null, posterPool: outPosters, backgrounds: outBgs, sources: ["AniList/Jikan"] };
+      enrichCache.set(key, res);
+      return res;
+    } catch { return null; }
   }
   async function fetchJikan(query, signal) {
     try {
@@ -3224,7 +3285,7 @@
       const c = cleanImgUrl(raw);
       if (!c) return;
       const vk = visualImgKey(c);
-      if (!vk || seen.has(vk) || pool.length >= 12) return;
+      if (!vk || seen.has(vk) || pool.length >= 45) return;
       seen.add(vk);
       pool.push(c);
     };
@@ -3329,7 +3390,7 @@
       item.olaBackdrops = Array.isArray(item.olaBackdrops) ? item.olaBackdrops : [];
       for (const raw of data.olaBackdrops) {
         const u = cleanImgUrl(raw);
-        if (u && !item.olaBackdrops.includes(u) && item.olaBackdrops.length < 28) item.olaBackdrops.push(u);
+        if (u && !item.olaBackdrops.some(x => visualImgKey(x) === visualImgKey(u)) && item.olaBackdrops.length < 60) item.olaBackdrops.push(u);
       }
     }
     const mergeTrailerIdList = (rawArr) => {
@@ -3369,13 +3430,20 @@
         const bg = cleanImgUrl(raw);
         if (!bg) return;
         const vk = visualImgKey(bg);
-        if (!vk || seenBgs.has(vk) || item.backgrounds.length >= 28) return;
+        if (!vk || seenBgs.has(vk) || item.backgrounds.length >= 65) return;
         seenBgs.add(vk);
         item.backgrounds.push(bg);
       };
       if (data.background) pushBg(data.background);
       if (Array.isArray(data.backgrounds)) data.backgrounds.forEach(pushBg);
       if (Array.isArray(data.backdrops)) data.backdrops.forEach(pushBg);
+      if (Array.isArray(data.episodes) && data.episodes.length) {
+        for (const ep of data.episodes) {
+          if (ep?.airdate && isUpcomingDate(ep.airdate)) continue;
+          const epBg = ep?.image?.original || ep?.image?.medium || "";
+          if (epBg) pushBg(epBg);
+        }
+      }
     }
     if (Array.isArray(data.gallery) && data.gallery.length) {
       item.gallery = Array.isArray(item.gallery) ? item.gallery : [];
@@ -3384,7 +3452,7 @@
         const u = cleanImgUrl(raw);
         if (!u) continue;
         const vk = visualImgKey(u);
-        if (vk && !seenGal.has(vk) && item.gallery.length < 18) { seenGal.add(vk); item.gallery.push(u); }
+        if (vk && !seenGal.has(vk) && item.gallery.length < 50) { seenGal.add(vk); item.gallery.push(u); }
       }
     }
     if (data.imdbId && !item.imdbId) item.imdbId = data.imdbId;
@@ -4014,26 +4082,30 @@
     const effType = item.type === "episode" ? "series" : (item.type || "movie");
     const effTitle = (item.type === "episode" && item.parentShow) ? item.parentShow : item.title;
     const effYear = (item.type === "episode" && item.parentYear) ? item.parentYear : item.year;
+    const notifyMedia = () => { try { item._onMediaProgress?.(item); } catch {} };
     if (item.imdbId) {
       // IMDb prioritized first; Worker multi-source credits (TMDB/TVMaze/Wikidata/IMDb fullcredits) + Cinemeta + TMDB-Pub run alongside
-      jobs.push(fetchIMDbDetails(item.imdbId, signal, true).then(d => applyEnrichmentToItem(item, d)));
-      jobs.push(fetchWorkerShowCredits(item.imdbId, effType, signal).then(d => { if (d) applyEnrichmentToItem(item, d); }));
-      jobs.push(fetchCinemetaMeta(item.imdbId, effType, signal).then(d => applyEnrichmentToItem(item, d)));
-      jobs.push(fetchTMDBAddonMeta(item.imdbId, effType, signal).then(d => applyEnrichmentToItem(item, d)));
+      jobs.push(fetchIMDbDetails(item.imdbId, signal, true).then(d => { applyEnrichmentToItem(item, d); notifyMedia(); }));
+      jobs.push(fetchWorkerShowCredits(item.imdbId, effType, signal).then(d => { if (d) { applyEnrichmentToItem(item, d); notifyMedia(); } }));
+      jobs.push(fetchCinemetaMeta(item.imdbId, effType, signal).then(d => { applyEnrichmentToItem(item, d); notifyMedia(); }));
+      jobs.push(fetchTMDBAddonMeta(item.imdbId, effType, signal).then(d => { applyEnrichmentToItem(item, d); notifyMedia(); }));
       jobs.push(fetchWikidataCerts(item.imdbId, signal).then(d => applyEnrichmentToItem(item, d)));
     }
     if (item.imdbId || effTitle) {
-      jobs.push(fetchOlaMoviesMedia({ imdbId: item.imdbId, title: effTitle, year: effYear, type: effType }, signal).then(d => { if (d) applyEnrichmentToItem(item, d); }));
+      jobs.push(fetchOlaMoviesMedia({ imdbId: item.imdbId, title: effTitle, year: effYear, type: effType }, signal).then(d => { if (d) { applyEnrichmentToItem(item, d); notifyMedia(); } }));
     }
-    if (item.tvmazeId) jobs.push(fetchTVMazeFull(item.tvmazeId, signal).then(d => applyEnrichmentToItem(item, d)));
+    if (item.tvmazeId) jobs.push(fetchTVMazeFull(item.tvmazeId, signal).then(d => { applyEnrichmentToItem(item, d); notifyMedia(); }));
     else if ((effType === "series" || effType === "anime") && item.imdbId) {
       jobs.push(fetchJSON(`https://api.tvmaze.com/lookup/shows?imdb=${encodeURIComponent(item.imdbId)}`, signal, 2800)
-        .then(tv => tv?.id ? fetchTVMazeFull(tv.id, signal).then(full => applyEnrichmentToItem(item, full)) : null)
+        .then(tv => tv?.id ? fetchTVMazeFull(tv.id, signal).then(full => { applyEnrichmentToItem(item, full); notifyMedia(); }) : null)
         .catch(() => {}));
     }
+    if (item.type === "anime" || item.type === "anime movie") {
+      jobs.push(fetchAnimeExtraMedia(effTitle, effYear, signal).then(d => { if (d) { applyEnrichmentToItem(item, d); notifyMedia(); } }));
+    }
     jobs.push(fetchWikipediaShowInfo(effTitle, effYear, effType, signal).then(w => { if (w) applyEnrichmentToItem(item, w); }));
-    if ((!item.age || !item.poster) && effType !== "episode") jobs.push(fetchItunesMetadataForItem({ ...item, title: effTitle, year: effYear, type: effType }, signal).then(d => applyEnrichmentToItem(item, d)));
-    if (omdbApiKey && item.imdbId) jobs.push(fetchOMDbById(item.imdbId, signal, true).then(d => { if (d) applyEnrichmentToItem(item, d); }));
+    if ((!item.age || !item.poster) && effType !== "episode") jobs.push(fetchItunesMetadataForItem({ ...item, title: effTitle, year: effYear, type: effType }, signal).then(d => { applyEnrichmentToItem(item, d); notifyMedia(); }));
+    if (omdbApiKey && item.imdbId) jobs.push(fetchOMDbById(item.imdbId, signal, true).then(d => { if (d) { applyEnrichmentToItem(item, d); notifyMedia(); } }));
     let jobsSettled = false;
     const allJobsDone = Promise.allSettled(jobs).then(() => { jobsSettled = true; });
     await withCap(allJobsDone, 4200);
@@ -6424,7 +6496,8 @@
         const sheetMediaHtml = buildSheetMediaButtonsHTML(req.imdbId, null, null, { title: req.title, showTitle: req.title });
         const hKey = req.imdbId || `id_${req.id}`;
         const sHeroMeta = enrichCache.get(`reqh_${req.imdbId || normStr(req.title)}`) || {};
-        const reqPosterList = [...(sHeroMeta.posters || []), ...(req.posters || []), req.parentPoster, req.poster].filter(Boolean);
+        const reqOwnPortrait = (req.type === "episode") ? req.parentPoster : (req.parentPoster || req.poster);
+        const reqPosterList = [...(sHeroMeta.posters || []), ...(req.posters || []), reqOwnPortrait].filter(Boolean);
 
         return `<article class="mr-req-card is-hero-card status-${st}" data-mr-req-id="${esc(req.id)}" data-mr-hero-key="${esc(hKey)}">
         <div class="mr-req-hero" data-mr-hero-expand="${esc(req.id)}">
@@ -6578,7 +6651,7 @@
           <div class="mr-req-hero" data-mr-hero-expand="${esc(grp.firstReq.id)}">
             <div class="mr-req-hero-row is-float-flow">
               <div class="mr-req-poster" role="button" tabindex="0" data-mr-open-parent="${esc(grp.firstReq.id)}" aria-label="Open ${esc(grp.showTitle)} series details">
-                ${renderPosterInner([...(heroMeta.posters || []), ...(grp.posters || []), ...(grp.firstReq?.posters || []), grp.poster, ...eps.map(e => e.parentPoster)].filter(Boolean), grp.showTitle, yearStr || "Series", 240, grp.imdbId, grp.firstReq, { eager: true })}
+                ${renderPosterInner([...(heroMeta.posters || []), ...(grp.posters || []), ...(grp.firstReq?.posters || []), grp.firstReq?.parentPoster || (grp.firstReq?.type !== "episode" ? grp.poster : ""), ...eps.map(e => e.parentPoster)].filter(Boolean), grp.showTitle, yearStr || "Series", 240, grp.imdbId, grp.firstReq, { eager: true })}
                 ${renderPosterCornerRatingHTML(ratingVal, `data-mr-req-score="${esc(hKey)}"`)}
               </div>
               <div class="mr-req-hero-top">
@@ -6702,9 +6775,11 @@
         const refReq = savedRequests.find(x => x.id === sampleId) || baseList.find(x => (x.imdbId || `grp_${normStr(x.parentShow || x.title)}`) === hk);
         if (!refReq) return;
         const cachedH0 = enrichCache.get(`reqh_${refReq.imdbId || normStr(refReq.parentShow || refReq.title)}`) || {};
+        const cardVisibleImgSrc = cardEl.querySelector(".mr-req-poster img:not(.mr-rot-standby)")?.getAttribute("src") || "";
+        const refShowPoster = cardVisibleImgSrc || refReq.parentPoster || (refReq.type !== "episode" ? refReq.poster : "");
         const probeItem = {
-          poster: refReq.parentPoster || refReq.poster,
-          posterPool: [...(cachedH0.posters || []), ...(refReq.posters || []), refReq.parentPoster, refReq.poster].filter(Boolean),
+          poster: refShowPoster,
+          posterPool: [refShowPoster, ...(cachedH0.posters || []), ...(refReq.posters || [])].filter(Boolean),
           imdbId: refReq.imdbId
         };
         const probes = buildPosterThemeProbes(probeItem);
@@ -6728,7 +6803,7 @@
         if ("requestIdleCallback" in window) window.requestIdleCallback(kickoffThemes, { timeout: 220 });
         else setTimeout(kickoffThemes, 24);
       }
-      if (panel.querySelector("img[data-mr-rot-pool]")) ensureGlobalPosterTicker();
+      if (panel.querySelector("img[data-mr-rot-pool]")) ensureGlobalPosterTicker(true);
     }
 
     // Lightweight background hydration for Request Card hero (backdrop image, tagline/quote, votes, genres — zero cast strip)
@@ -6857,9 +6932,10 @@
                 if (updatedEpAny) persistLocalRequests();
               }
               const fullHeroPlot = String(tmp.plot || (!isSer ? refReq.plot : (refReq.parentPlot || "")) || "").trim().slice(0, 2400);
+              const refOwnPortrait = (refReq.type === "episode") ? refReq.parentPoster : (refReq.parentPoster || refReq.poster);
               const collectedPosters = collectDistinctPosters([
-                ...(tmp.posterPool || []), tmp.poster, ...(refReq.posters || []), refReq.parentPoster, refReq.poster
-              ], 240, true).slice(0, 8);
+                ...(tmp.posterPool || []), tmp.poster, ...(refReq.posters || []), refOwnPortrait
+              ], 240, true).slice(0, 30);
               const meta = {
                 tagline: String(tmp.tagline || "").trim(),
                 plot: fullHeroPlot,
@@ -7241,11 +7317,11 @@
         const r = cvData[idx], g = cvData[idx + 1], b = cvData[idx + 2];
         allR += r; allG += g; allB += b; allCnt++;
         const hsl = rgbToHsl(r, g, b);
-        if (hsl.l < 4 || hsl.l > 96 || hsl.s < 14) continue;
+        if (hsl.l < 4 || hsl.l > 96 || hsl.s < 7) continue;
         const bin = Math.floor((((hsl.h % 360) + 360) % 360) / 10) % 36;
-        // Favor saturated atmospheric colors while keeping deep dark cosmic blues/reds weighted accurately
-        const lumFactor = hsl.l < 18 ? 0.55 + (hsl.l / 40) : (1.12 - Math.abs(hsl.l - 48) / 56);
-        const weight = Math.pow(hsl.s / 100, 1.5) * Math.max(0.25, lumFactor);
+        // Balanced grid composition score: preserves authentic hue composition per grid region
+        const lumFactor = hsl.l < 18 ? 0.62 + (hsl.l / 38) : (1.14 - Math.abs(hsl.l - 48) / 62);
+        const weight = Math.pow(hsl.s / 100, 1.1) * Math.max(0.28, lumFactor);
         const rad = (hsl.h * Math.PI) / 180;
         bins[bin] += weight;
         hueXSum[bin] += Math.cos(rad) * weight;
@@ -7286,41 +7362,42 @@
     };
   }
   function extractPosterSpatialPalette(cvData, w, h) {
-    const tl = pickZoneColor(cvData, w, h, 0.00, 0.42, 0.00, 0.50);
-    const tr = pickZoneColor(cvData, w, h, 0.58, 1.00, 0.00, 0.50);
-    const left = pickZoneColor(cvData, w, h, 0.00, 0.40, 0.14, 0.80);
-    const right = pickZoneColor(cvData, w, h, 0.60, 1.00, 0.14, 0.80);
-    const center = pickZoneColor(cvData, w, h, 0.28, 0.72, 0.20, 0.76);
-    const bl = pickZoneColor(cvData, w, h, 0.00, 0.48, 0.58, 1.00);
-    const br = pickZoneColor(cvData, w, h, 0.52, 1.00, 0.58, 1.00);
-    const top = pickZoneColor(cvData, w, h, 0.05, 0.95, 0.00, 0.32);
-    const bottom = pickZoneColor(cvData, w, h, 0.05, 0.95, 0.64, 1.00);
+    // True 3x3 grid color composition mapping across exact poster regions
+    const tl = pickZoneColor(cvData, w, h, 0.00, 0.34, 0.00, 0.34);
+    const top = pickZoneColor(cvData, w, h, 0.33, 0.67, 0.00, 0.34);
+    const tr = pickZoneColor(cvData, w, h, 0.66, 1.00, 0.00, 0.34);
+    const left = pickZoneColor(cvData, w, h, 0.00, 0.34, 0.33, 0.67);
+    const center = pickZoneColor(cvData, w, h, 0.33, 0.67, 0.33, 0.67);
+    const right = pickZoneColor(cvData, w, h, 0.66, 1.00, 0.33, 0.67);
+    const bl = pickZoneColor(cvData, w, h, 0.00, 0.34, 0.66, 1.00);
+    const bottom = pickZoneColor(cvData, w, h, 0.33, 0.67, 0.66, 1.00);
+    const br = pickZoneColor(cvData, w, h, 0.66, 1.00, 0.66, 1.00);
     const full = pickZoneColor(cvData, w, h, 0.00, 1.00, 0.00, 1.00);
     if (!full) return null;
     const norm = (z) => z || full;
     return {
-      tl: norm(tl || left),
-      tr: norm(tr || right),
-      left: norm(left || tl),
+      tl: norm(tl || left || top),
+      tr: norm(tr || right || top),
+      left: norm(left || tl || bl),
       center: norm(center),
-      right: norm(right || tr),
-      bl: norm(bl || bottom),
-      br: norm(br || bottom),
-      top: norm(top),
-      bottom: norm(bottom),
+      right: norm(right || tr || br),
+      bl: norm(bl || left || bottom),
+      br: norm(br || right || bottom),
+      top: norm(top || center),
+      bottom: norm(bottom || center),
       full
     };
   }
   const ZONE_THEME_PROPS = [
     "--mr-show-h", "--mr-show-s", "--mr-show-h2", "--mr-show-s2",
-    "--mr-dk-tl", "--mr-dk-tr", "--mr-dk-c", "--mr-dk-bl", "--mr-dk-br",
+    "--mr-dk-tl", "--mr-dk-tr", "--mr-dk-ml", "--mr-dk-c", "--mr-dk-mr", "--mr-dk-bl", "--mr-dk-br",
     "--mr-dk-top-base", "--mr-dk-mid-base", "--mr-dk-bot-base",
     "--mr-dk-bar-l", "--mr-dk-bar-m", "--mr-dk-bar-r", "--mr-dk-bar-bd",
     "--mr-dk-surf-l", "--mr-dk-surf-m", "--mr-dk-surf-r",
     "--mr-dk-bot-l", "--mr-dk-bot-r", "--mr-dk-bot-bd",
     "--mr-dk-acc-l", "--mr-dk-acc-c", "--mr-dk-acc-r", "--mr-dk-acc-text",
     "--mr-dk-cta-grad", "--mr-dk-cta-ink", "--mr-dk-cta-bd",
-    "--mr-dy-tl", "--mr-dy-tr", "--mr-dy-c", "--mr-dy-bl", "--mr-dy-br",
+    "--mr-dy-tl", "--mr-dy-tr", "--mr-dy-ml", "--mr-dy-c", "--mr-dy-mr", "--mr-dy-bl", "--mr-dy-br",
     "--mr-dy-top-base", "--mr-dy-mid-base", "--mr-dy-bot-base",
     "--mr-dy-bar-l", "--mr-dy-bar-m", "--mr-dy-bar-r", "--mr-dy-bar-bd",
     "--mr-dy-surf-l", "--mr-dy-surf-m", "--mr-dy-surf-r",
@@ -7412,11 +7489,11 @@
       return rgbaHsl(z.h, sat, dySafeLum(z.h, sat, targetL), alpha);
     };
 
-    // Keep dark glow spots deep & rich so foreground #fff / #f1f5f9 passes AAA readability even over warm hues
-    const dkGlowLum = (z, target = 21) => {
-      if (isMono(z)) return 16;
-      const warmPenalty = (z.h >= 36 && z.h <= 165) ? 4 : 0;
-      return Math.max(13, Math.min(24, target - warmPenalty));
+    // Keep dark glow spots rich & distinctly color-graded while preserving #fff/#f1f5f9 readability
+    const dkGlowLum = (z, target = 28) => {
+      if (isMono(z)) return 20;
+      const warmPenalty = (z.h >= 38 && z.h <= 165) ? 4 : 0;
+      return Math.max(18, Math.min(32, target - warmPenalty));
     };
     const hslaStr = (h, s, l, a = 1) => a >= 0.999 ? `hsl(${h}, ${s}%, ${l}%)` : `hsla(${h}, ${s}%, ${l}%, ${a.toFixed(2)})`;
     const rgbaHsl = (h, s, l, a) => {
@@ -7445,44 +7522,48 @@
 
     const { tl, tr, left, center, right, bl, br, top, bottom } = pal;
 
-    // Night spatial palette tokens
+    // Night spatial palette tokens (full 3x3 grid color grading)
     const vars = {
       "--mr-show-h": String(left.h),
-      "--mr-show-s": `${dkSat(left, 0.85, 42, 82)}%`,
+      "--mr-show-s": `${dkSat(left, 0.90, 48, 86)}%`,
       "--mr-show-h2": String(right.h),
-      "--mr-show-s2": `${dkSat(right, 0.88, 44, 84)}%`,
-      "--mr-dk-tl": rgbaHsl(tl.h, dkSat(tl, 0.92, 48, 84), dkGlowLum(tl, 23), 0.62),
-      "--mr-dk-tr": rgbaHsl(tr.h, dkSat(tr, 0.92, 48, 84), dkGlowLum(tr, 23), 0.60),
-      "--mr-dk-c": rgbaHsl(center.h, dkSat(center, 0.88, 42, 78), dkGlowLum(center, 19), 0.56),
-      "--mr-dk-bl": rgbaHsl(bl.h, dkSat(bl, 0.88, 44, 80), dkGlowLum(bl, 20), 0.58),
-      "--mr-dk-br": rgbaHsl(br.h, dkSat(br, 0.88, 44, 80), dkGlowLum(br, 20), 0.56),
-      "--mr-dk-top-base": hslaStr(top.h, dkSat(top, 0.62, 24, 52), 7),
-      "--mr-dk-mid-base": hslaStr(center.h, dkSat(center, 0.58, 22, 48), 6),
-      "--mr-dk-bot-base": hslaStr(bottom.h, dkSat(bottom, 0.60, 24, 52), 7),
-      "--mr-dk-bar-l": rgbaHsl(tl.h, dkSat(tl, 0.72, 28, 62), 14, 0.84),
-      "--mr-dk-bar-m": rgbaHsl(top.h, dkSat(top, 0.64, 24, 56), 12, 0.84),
-      "--mr-dk-bar-r": rgbaHsl(tr.h, dkSat(tr, 0.72, 28, 62), 14, 0.84),
-      "--mr-dk-bar-bd": rgbaHsl(center.h, dkSat(center, 0.80, 36, 74), 56, 0.42),
-      "--mr-dk-surf-l": rgbaHsl(left.h, dkSat(left, 0.62, 26, 54), 11, 0.78),
-      "--mr-dk-surf-m": rgbaHsl(center.h, dkSat(center, 0.58, 24, 50), 10, 0.78),
-      "--mr-dk-surf-r": rgbaHsl(right.h, dkSat(right, 0.62, 26, 54), 11, 0.78),
-      "--mr-dk-bot-l": rgbaHsl(bl.h, dkSat(bl, 0.62, 26, 54), 11, 0.80),
-      "--mr-dk-bot-r": rgbaHsl(br.h, dkSat(br, 0.62, 26, 54), 11, 0.80),
-      "--mr-dk-bot-bd": rgbaHsl(bottom.h, dkSat(bottom, 0.68, 32, 68), 54, 0.30),
-      "--mr-dk-acc-l": hslaStr(left.h, isMono(left) ? 18 : 78, 56),
-      "--mr-dk-acc-c": hslaStr(center.h, isMono(center) ? 18 : 80, 56),
-      "--mr-dk-acc-r": hslaStr(right.h, isMono(right) ? 18 : 80, 54),
+      "--mr-show-s2": `${dkSat(right, 0.90, 48, 86)}%`,
+      "--mr-dk-tl": rgbaHsl(tl.h, dkSat(tl, 0.95, 52, 88), dkGlowLum(tl, 29), 0.68),
+      "--mr-dk-tr": rgbaHsl(tr.h, dkSat(tr, 0.95, 52, 88), dkGlowLum(tr, 29), 0.68),
+      "--mr-dk-ml": rgbaHsl(left.h, dkSat(left, 0.92, 48, 84), dkGlowLum(left, 25), 0.56),
+      "--mr-dk-c": rgbaHsl(center.h, dkSat(center, 0.92, 48, 84), dkGlowLum(center, 25), 0.62),
+      "--mr-dk-mr": rgbaHsl(right.h, dkSat(right, 0.92, 48, 84), dkGlowLum(right, 25), 0.56),
+      "--mr-dk-bl": rgbaHsl(bl.h, dkSat(bl, 0.92, 48, 86), dkGlowLum(bl, 27), 0.66),
+      "--mr-dk-br": rgbaHsl(br.h, dkSat(br, 0.92, 48, 86), dkGlowLum(br, 27), 0.66),
+      "--mr-dk-top-base": hslaStr(top.h, dkSat(top, 0.72, 34, 62), 11),
+      "--mr-dk-mid-base": hslaStr(center.h, dkSat(center, 0.68, 30, 58), 10),
+      "--mr-dk-bot-base": hslaStr(bottom.h, dkSat(bottom, 0.72, 34, 62), 11),
+      "--mr-dk-bar-l": rgbaHsl(tl.h, dkSat(tl, 0.76, 32, 66), 16, 0.86),
+      "--mr-dk-bar-m": rgbaHsl(top.h, dkSat(top, 0.68, 28, 60), 14, 0.86),
+      "--mr-dk-bar-r": rgbaHsl(tr.h, dkSat(tr, 0.76, 32, 66), 16, 0.86),
+      "--mr-dk-bar-bd": rgbaHsl(center.h, dkSat(center, 0.84, 42, 78), 58, 0.46),
+      "--mr-dk-surf-l": rgbaHsl(left.h, dkSat(left, 0.68, 30, 60), 14, 0.80),
+      "--mr-dk-surf-m": rgbaHsl(center.h, dkSat(center, 0.64, 28, 56), 13, 0.80),
+      "--mr-dk-surf-r": rgbaHsl(right.h, dkSat(right, 0.68, 30, 60), 14, 0.80),
+      "--mr-dk-bot-l": rgbaHsl(bl.h, dkSat(bl, 0.68, 30, 60), 14, 0.82),
+      "--mr-dk-bot-r": rgbaHsl(br.h, dkSat(br, 0.68, 30, 60), 14, 0.82),
+      "--mr-dk-bot-bd": rgbaHsl(bottom.h, dkSat(bottom, 0.72, 36, 72), 56, 0.34),
+      "--mr-dk-acc-l": hslaStr(left.h, isMono(left) ? 18 : 82, 58),
+      "--mr-dk-acc-c": hslaStr(center.h, isMono(center) ? 18 : 84, 58),
+      "--mr-dk-acc-r": hslaStr(right.h, isMono(right) ? 18 : 84, 56),
       "--mr-dk-acc-text": vividAccentTextDk(center),
       "--mr-dk-cta-grad": `linear-gradient(135deg, ${vividCtaStop(left, 44)} 0%, ${vividCtaStop(center, 41)} 52%, ${vividCtaStop(right, 40)} 100%)`,
       "--mr-dk-cta-ink": "#ffffff",
       "--mr-dk-cta-bd": rgbaHsl(center.h, isMono(center) ? 24 : 86, 74, 0.52),
 
-      // Day mode vibrant spatial palette (mirrors Left/Center/Right/Bottom poster hues cleanly with >= 8:1 AAA dark ink contrast)
-      "--mr-dy-tl": dySpot(tl, 74, 0.85),
-      "--mr-dy-tr": dySpot(tr, 74, 0.85),
-      "--mr-dy-c": dySpot(center, 78, 0.82),
-      "--mr-dy-bl": dySpot(bl, 76, 0.84),
-      "--mr-dy-br": dySpot(br, 76, 0.84),
+      // Day mode vibrant spatial palette (full 3x3 grid color grading with >= 8:1 dark ink contrast)
+      "--mr-dy-tl": dySpot(tl, 73, 0.86),
+      "--mr-dy-tr": dySpot(tr, 73, 0.86),
+      "--mr-dy-ml": dySpot(left, 75, 0.76),
+      "--mr-dy-c": dySpot(center, 76, 0.82),
+      "--mr-dy-mr": dySpot(right, 75, 0.76),
+      "--mr-dy-bl": dySpot(bl, 74, 0.85),
+      "--mr-dy-br": dySpot(br, 74, 0.85),
       "--mr-dy-top-base": hslaStr(top.h, dySat(top, 0.68, 42, 70), dySafeLum(top.h, dySat(top, 0.68, 42, 70), 85)),
       "--mr-dy-mid-base": hslaStr(center.h, dySat(center, 0.64, 38, 66), dySafeLum(center.h, dySat(center, 0.64, 38, 66), 86)),
       "--mr-dy-bot-base": hslaStr(bottom.h, dySat(bottom, 0.68, 42, 70), dySafeLum(bottom.h, dySat(bottom, 0.68, 42, 70), 85)),
@@ -7640,8 +7721,10 @@
   }
 
   let posterRotatorTimer = 0;
+  let posterRotatorEarlyTimer = 0;
   function stopGlobalPosterTicker() {
     if (posterRotatorTimer) { clearInterval(posterRotatorTimer); posterRotatorTimer = 0; }
+    if (posterRotatorEarlyTimer) { clearTimeout(posterRotatorEarlyTimer); posterRotatorEarlyTimer = 0; }
   }
   function applyRotPoolToImg(imgEl, rawPool, targetWidth = 360) {
     if (!imgEl || !Array.isArray(rawPool) || !rawPool.length) return;
@@ -7654,17 +7737,20 @@
       const tail = existing.length <= 1 ? shuffleUnpredictable(merged.slice(1)) : merged.slice(1);
       const nextPool = [head, ...tail];
       imgEl.setAttribute("data-mr-rot-pool", JSON.stringify(nextPool));
-      ensureGlobalPosterTicker();
+      ensureGlobalPosterTicker(existing.length <= 1);
     }
   }
   async function rotateOnePosterImg(imgEl) {
     if (!imgEl || !imgEl.isConnected || imgEl.dataset.mrRotBusy === "1") return;
+    const lastAt = Number(imgEl.dataset.mrLastRotAt || 0);
+    if (lastAt && (Date.now() - lastAt < 2200)) return;
     const box = imgEl.parentElement;
     if (!box) return;
     let pool = [];
     try { pool = JSON.parse(imgEl.getAttribute("data-mr-rot-pool") || "[]"); } catch {}
     if (!Array.isArray(pool) || pool.length < 2) return;
     imgEl.dataset.mrRotBusy = "1";
+    const isPortraitSlot = !box.classList.contains("wide");
     try {
       const curSrc = imgEl.getAttribute("src") || "";
       let curIdx = pool.indexOf(curSrc);
@@ -7673,7 +7759,7 @@
         curIdx = pool.findIndex(u => visualImgKey(u) === ck);
       }
       let nextUrl = "";
-      for (let attempt = 0; attempt < 5 && pool.length >= 2; attempt++) {
+      for (let attempt = 0; attempt < 8 && pool.length >= 2; attempt++) {
         const nextIdx = ((curIdx >= 0 ? curIdx : 0) + 1) % pool.length;
         const candUrl = pool[nextIdx];
         if (!candUrl || candUrl === curSrc || visualImgKey(candUrl) === visualImgKey(curSrc)) {
@@ -7681,7 +7767,7 @@
           if (curIdx > nextIdx) curIdx--;
           continue;
         }
-        const ok = await predecodeImg(candUrl, 20);
+        const ok = await predecodeImg(candUrl, 20, isPortraitSlot ? "portrait" : "any");
         if (!imgEl.isConnected || document.hidden) { imgEl.dataset.mrRotBusy = "0"; return; }
         if (ok) {
           nextUrl = candUrl;
@@ -7724,6 +7810,7 @@
       requestAnimationFrame(() => {
         if (!standby.isConnected) { imgEl.dataset.mrRotBusy = "0"; return; }
         standby.classList.add("is-rot-in");
+        imgEl.dataset.mrLastRotAt = String(Date.now());
         if (nextPal && themeTarget?.isConnected) {
           if (detSheet && state.activeDetailItem) state.activeDetailItem._spatialPalette = nextPal;
           transitionShowSpatialTheme(themeTarget, nextPal, 700);
@@ -7731,6 +7818,7 @@
         window.setTimeout(() => {
           if (!imgEl.isConnected || !standby.isConnected) return;
           imgEl.src = nextUrl;
+          if (detSheet && state.activeDetailItem) state.activeDetailItem._curHeroPosterSrc = nextUrl;
           const finishSwap = () => {
             if (!standby.isConnected) return;
             standby.classList.add("no-trans");
@@ -7780,9 +7868,39 @@
     }
     picks.forEach(im => rotateOnePosterImg(im));
   }
-  function ensureGlobalPosterTicker() {
-    if (posterRotatorTimer) return;
-    posterRotatorTimer = window.setInterval(tickGlobalPosterRotator, 3900);
+  function prewarmVisiblePosters() {
+    if (document.hidden) return;
+    const sh = document.getElementById("movie-detail-sheet");
+    const ov = document.getElementById("movie-portal-overlay");
+    const detOpen = Boolean(sh && !sh.classList.contains("hidden"));
+    const root = detOpen ? sh : (ov && !ov.classList.contains("hidden") ? ov : null);
+    if (!root) return;
+    const firstHero = detOpen ? root.querySelector("[data-mr-hero-poster] img[data-mr-rot-pool]:not(.mr-rot-standby)") : root.querySelector("img[data-mr-rot-pool]:not(.mr-rot-standby)");
+    if (!firstHero) return;
+    try {
+      const pool = JSON.parse(firstHero.getAttribute("data-mr-rot-pool") || "[]");
+      const nextU = pool[1];
+      if (nextU) {
+        predecodeImg(nextU, 20, "portrait").then(ok => {
+          if (ok && (detOpen || firstHero.closest(".mr-req-card.is-hero-card"))) {
+            samplePaletteForPosterUrl(nextU, detOpen ? (state.activeDetailItem?.imdbId || "") : "", 1100);
+          }
+        }).catch(() => {});
+      }
+    } catch {}
+  }
+  function ensureGlobalPosterTicker(kickSoon = false) {
+    if (!posterRotatorTimer) {
+      posterRotatorTimer = window.setInterval(tickGlobalPosterRotator, 3500);
+    }
+    if (kickSoon) {
+      window.setTimeout(prewarmVisiblePosters, 80);
+      if (posterRotatorEarlyTimer) clearTimeout(posterRotatorEarlyTimer);
+      posterRotatorEarlyTimer = window.setTimeout(() => {
+        posterRotatorEarlyTimer = 0;
+        tickGlobalPosterRotator();
+      }, 1300);
+    }
   }
 
   let ageRetryTimer = 0;
@@ -8422,21 +8540,53 @@
     ensureQuotaSynced();
     window.SceneActivity?.refresh?.();
 
+    const resolveDetailPosterList = (targetItem, sessId) => {
+      const rawAll = [...(targetItem.posterPool || []), targetItem.poster].filter(Boolean);
+      if (targetItem._posterOrdSessId === sessId && Array.isArray(targetItem._posterOrdered)) {
+        const curKeys = new Set(targetItem._posterOrdered.map(visualImgKey));
+        const extra = collectDistinctPosters(rawAll.filter(u => !curKeys.has(visualImgKey(u))), 400, true);
+        if (extra.length) targetItem._posterOrdered.push(...extra);
+      } else {
+        targetItem._posterOrdered = collectDistinctPosters(rawAll, 400, true);
+        targetItem._posterOrdSessId = sessId;
+      }
+      const curActive = targetItem._curHeroPosterSrc;
+      if (curActive) {
+        const rest = targetItem._posterOrdered.filter(u => visualImgKey(u) !== visualImgKey(curActive));
+        return [curActive, ...rest];
+      }
+      return targetItem._posterOrdered;
+    };
+
+    const sessPosterList = resolveDetailPosterList(state.activeDetailItem, state.activeDetailState.heroSessId);
+    const firstPosterSrc = sessPosterList[0] || state.activeDetailItem.poster || "";
     const targetUid = item.uid;
-    let themePromise = extractShowSpatialTheme(state.activeDetailItem, signal, 1500);
+    let themePromise = firstPosterSrc
+      ? samplePaletteForPosterUrl(firstPosterSrc, state.activeDetailItem.imdbId || "", 1500)
+      : extractShowSpatialTheme(state.activeDetailItem, signal, 1500);
     const hasFull = !forceFresh && item._detailLoaded && item._olaChecked && item._fullCastChecked && item.castDetailed?.some(c => c.photo);
     const DINO_SVG = `<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 3h6v4h2v2h-3v1h-2v2h2v3h-2v4h-2v-3h-3v3H9v-4H7v-2H5v-3H3v-2h2v1h2V9h2V7h2V5h2V3zm3 2v1h1V5h-1z"/></svg>`;
     const CACTUS_SVG = `<svg width="16" height="22" viewBox="0 0 16 22" fill="currentColor" aria-hidden="true"><path d="M6 2h4v7h2V5h2v7h-2v2H9v6H6v-8H3v-2H1V4h2v4h3V2z"/></svg>`;
-    const loadingMarkup = `<div class="mr-cinema-hero"><div class="mr-cinema-row"><div class="mr-hero-poster">${renderPosterInner([...(item.posterPool || []), item.poster].filter(Boolean), item.title, item.year || "", 360, item.imdbId, item, { eager: true })}</div><div class="mr-hero-info"><div class="mr-hero-eyebrow"><span class="mr-skel mr-skel-sm w40"></span></div>${item.title ? `<h2 class="mr-hero-title" style="margin-bottom:5px;">${esc(item.title)}</h2>` : `<div class="mr-skel mr-skel-lg w85" style="margin-bottom:6px;"></div>`}<div class="mr-det-load-rate"><span class="mr-skel mr-skel-tag"></span><span class="mr-skel w35"></span></div><div class="mr-det-load-pills"><span class="mr-skel mr-skel-chip"></span></div></div></div><div class="mr-det-load-genres" aria-hidden="true"><span class="mr-skel mr-skel-pill"></span><span class="mr-skel mr-skel-pill"></span><span class="mr-skel mr-skel-pill"></span></div><div class="mr-det-load-cta" aria-hidden="true"><span class="mr-skel-btn"></span><span class="mr-skel-btn is-primary"></span><span class="mr-skel-btn is-ico"></span></div></div><div class="mr-det-body-pad"><div class="mr-det-load-screen"><div class="mr-score-ribbon mr-score-ribbon-skel" aria-hidden="true"><div class="mr-score-cell"><span class="mr-skel mr-skel-tag is-gold"></span><span class="mr-skel mr-skel-val w55"></span><span class="mr-skel mr-skel-sub w70"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w40"></span><span class="mr-skel mr-skel-val w45"></span><span class="mr-skel mr-skel-sub w75"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w45"></span><span class="mr-skel mr-skel-val w50"></span><span class="mr-skel mr-skel-sub w65"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w50"></span><span class="mr-skel mr-skel-val w60"></span><span class="mr-skel mr-skel-sub w70"></span></div></div><div class="mr-det-load-game" role="region" aria-label="Mini game"><div class="mr-det-load-status mr-game-top"><span class="mr-game-stats">Score <b data-mr-game-score>0</b> · Best <b data-mr-game-best>0</b></span></div><div class="mr-run-track" data-mr-game-track><div class="mr-run-obs-clip" aria-hidden="true"><div class="mr-run-obs" data-mr-game-obs>${CACTUS_SVG}</div></div><div class="mr-run-player" data-mr-game-player>${DINO_SVG}</div><div class="mr-run-ground" aria-hidden="true"></div></div></div><div class="mr-det-load-sec" aria-hidden="true"><div class="mr-det-load-head"><span class="mr-skel mr-skel-head w35"></span></div><div class="mr-det-load-card"><span class="mr-skel w95"></span><span class="mr-skel w85"></span><span class="mr-skel w65"></span></div></div><div class="mr-det-load-sec" aria-hidden="true"><div class="mr-det-load-head is-split"><span class="mr-skel mr-skel-head w40"></span><span class="mr-skel mr-skel-sub w25"></span></div><div class="mr-det-load-cast"><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div></div></div></div></div>`;
+    const loadingMarkup = `<div class="mr-cinema-hero"><div class="mr-cinema-row"><div class="mr-hero-poster" data-mr-hero-poster>${renderPosterInner(sessPosterList, item.title, item.year || "", 360, item.imdbId, item, { eager: true, preserveOrder: true })}</div><div class="mr-hero-info"><div class="mr-hero-eyebrow"><span class="mr-skel mr-skel-sm w40"></span></div>${item.title ? `<h2 class="mr-hero-title" style="margin-bottom:5px;">${esc(item.title)}</h2>` : `<div class="mr-skel mr-skel-lg w85" style="margin-bottom:6px;"></div>`}<div class="mr-det-load-rate"><span class="mr-skel mr-skel-tag"></span><span class="mr-skel w35"></span></div><div class="mr-det-load-pills"><span class="mr-skel mr-skel-chip"></span></div></div></div><div class="mr-det-load-genres" aria-hidden="true"><span class="mr-skel mr-skel-pill"></span><span class="mr-skel mr-skel-pill"></span><span class="mr-skel mr-skel-pill"></span></div><div class="mr-det-load-cta" aria-hidden="true"><span class="mr-skel-btn"></span><span class="mr-skel-btn is-primary"></span><span class="mr-skel-btn is-ico"></span></div></div><div class="mr-det-body-pad"><div class="mr-det-load-screen"><div class="mr-score-ribbon mr-score-ribbon-skel" aria-hidden="true"><div class="mr-score-cell"><span class="mr-skel mr-skel-tag is-gold"></span><span class="mr-skel mr-skel-val w55"></span><span class="mr-skel mr-skel-sub w70"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w40"></span><span class="mr-skel mr-skel-val w45"></span><span class="mr-skel mr-skel-sub w75"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w45"></span><span class="mr-skel mr-skel-val w50"></span><span class="mr-skel mr-skel-sub w65"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w50"></span><span class="mr-skel mr-skel-val w60"></span><span class="mr-skel mr-skel-sub w70"></span></div></div><div class="mr-det-load-game" role="region" aria-label="Mini game"><div class="mr-det-load-status mr-game-top"><span class="mr-game-stats">Score <b data-mr-game-score>0</b> · Best <b data-mr-game-best>0</b></span></div><div class="mr-run-track" data-mr-game-track><div class="mr-run-obs-clip" aria-hidden="true"><div class="mr-run-obs" data-mr-game-obs>${CACTUS_SVG}</div></div><div class="mr-run-player" data-mr-game-player>${DINO_SVG}</div><div class="mr-run-ground" aria-hidden="true"></div></div></div><div class="mr-det-load-sec" aria-hidden="true"><div class="mr-det-load-head"><span class="mr-skel mr-skel-head w35"></span></div><div class="mr-det-load-card"><span class="mr-skel w95"></span><span class="mr-skel w85"></span><span class="mr-skel w65"></span></div></div><div class="mr-det-load-sec" aria-hidden="true"><div class="mr-det-load-head is-split"><span class="mr-skel mr-skel-head w40"></span><span class="mr-skel mr-skel-sub w25"></span></div><div class="mr-det-load-cast"><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div></div></div></div></div>`;
 
     state.activeDetailItem._onCastProgress = () => {
       if (!signal?.aborted && state.activeDetailItem?.uid === targetUid && body.isConnected && body.querySelector("[data-mr-cast-section]")) {
         patchDetailCastUI(state.activeDetailItem, body);
       }
     };
+    state.activeDetailItem._onMediaProgress = () => {
+      if (signal?.aborted || state.activeDetailItem?.uid !== targetUid || !body.isConnected) return;
+      const updList = resolveDetailPosterList(state.activeDetailItem, state.activeDetailState.heroSessId);
+      const loadHeroImg = body.querySelector("[data-mr-hero-poster] img:not(.mr-rot-standby)");
+      if (loadHeroImg && updList.length > 1) applyRotPoolToImg(loadHeroImg, updList, 400);
+      if (!state.activeDetailItem._spatialPalette && !themePromise && updList[0]) {
+        themePromise = samplePaletteForPosterUrl(updList[0], state.activeDetailItem.imdbId || "", 1200);
+      }
+    };
     if (!hasFull) {
       body.innerHTML = loadingMarkup;
       mountLoadingMiniGame(body);
+      if (sessPosterList.length > 1) ensureGlobalPosterTicker(true);
       await enrichDetailFull(state.activeDetailItem, signal, state.activeDetailState.season);
       clearMiniGameTimer();
       if (signal.aborted || !state.activeDetailItem || state.activeDetailItem.uid !== targetUid) return;
@@ -8444,23 +8594,24 @@
       if (orig) { Object.assign(orig, state.activeDetailItem); revealCardBodyInPlace(orig); }
     } else {
       body.innerHTML = loadingMarkup;
+      if (sessPosterList.length > 1) ensureGlobalPosterTicker(true);
     }
 
     let palette = await themePromise;
     if (signal.aborted || !state.activeDetailItem || state.activeDetailItem.uid !== targetUid) return;
-    // If metadata enrichment discovered a better primary poster than what was sampled initially, re-sample that exact poster quickly
-    const finalTopProbe = buildPosterThemeProbes(state.activeDetailItem)[0] || "";
-    if (!hasFull && finalTopProbe && palette && !palette._triedUrls?.has(finalTopProbe)) {
-      const upgraded = await extractShowSpatialTheme(state.activeDetailItem, signal, 850);
+    const activeDetImgNow = body.querySelector("[data-mr-hero-poster] img:not(.mr-rot-standby)")?.getAttribute("src") || "";
+    const curVisibleUrl = activeDetImgNow || state.activeDetailItem._curHeroPosterSrc || resolveDetailPosterList(state.activeDetailItem, state.activeDetailState.heroSessId)[0] || "";
+    if (!state.activeDetailItem._spatialPalette) {
+      if (!palette && curVisibleUrl) {
+        palette = await samplePaletteForPosterUrl(curVisibleUrl, state.activeDetailItem.imdbId || "", 1200);
+      } else if (!palette) {
+        palette = await extractShowSpatialTheme(state.activeDetailItem, signal, 900);
+      }
       if (signal.aborted || !state.activeDetailItem || state.activeDetailItem.uid !== targetUid) return;
-      if (upgraded) palette = upgraded;
-    } else if (!palette && !hasFull) {
-      palette = await extractShowSpatialTheme(state.activeDetailItem, signal, 850);
-      if (signal.aborted || !state.activeDetailItem || state.activeDetailItem.uid !== targetUid) return;
-    }
-    if (palette) {
-      state.activeDetailItem._spatialPalette = palette;
-      setSheetSpatialTheme(sh, palette);
+      if (palette) {
+        state.activeDetailItem._spatialPalette = palette;
+        setSheetSpatialTheme(sh, palette);
+      }
     }
     const needBgAgeRetry = !sanitizeAgeDisplay(state.activeDetailItem.age) && navigator.onLine;
     state.activeDetailItem._ageRetrying = needBgAgeRetry;
@@ -8585,7 +8736,7 @@
     const pool = [];
     const seen = new Set();
     const push = (raw) => {
-      if (pool.length >= 28) return;
+      if (pool.length >= 60) return;
       const u = cleanImgUrl(raw);
       if (!u) return;
       const vk = visualImgKey(u);
@@ -8753,7 +8904,16 @@
         <div class="mr-cinema-bg-tint" aria-hidden="true"></div>
         <div class="mr-cinema-row">
           <div class="mr-hero-poster" data-mr-hero-poster>
-            ${renderPosterInner([...(item.posterPool || []), item.poster].filter(Boolean), item.title, item.year || item.type, 400, item.imdbId, item, { eager: true })}
+            ${renderPosterInner(
+              (() => {
+                const rawOrd = Array.isArray(item._posterOrdered) && item._posterOrdered.length
+                  ? item._posterOrdered
+                  : collectDistinctPosters([...(item.posterPool || []), item.poster].filter(Boolean), 400, true);
+                const cur = item._curHeroPosterSrc;
+                return cur ? [cur, ...rawOrd.filter(u => visualImgKey(u) !== visualImgKey(cur))] : rawOrd;
+              })(),
+              item.title, item.year || item.type, 400, item.imdbId, item, { eager: true, preserveOrder: true }
+            )}
           </div>
           <div class="mr-hero-info">
             <div class="mr-hero-eyebrow">
@@ -8846,7 +9006,7 @@
         const nIdx = (sIdx + 1) % validSlides.length;
         if (prewarmedIdx === nIdx) return;
         prewarmedIdx = nIdx;
-        predecodeImg(validSlides[nIdx], 20).catch(() => {});
+        predecodeImg(validSlides[nIdx], 20, triedPosterFb ? "any" : "landscape").catch(() => {});
       };
       const attachInit = (layer) => {
         layer.onload = () => {
@@ -8855,7 +9015,7 @@
             return;
           }
           layer.classList.add("is-loaded");
-          predecodedUrlSet.add(validSlides[sIdx]);
+          predecodedUrlSet.add(`${triedPosterFb ? "any" : "landscape"}|${validSlides[sIdx]}`);
           lastSwapAt = Date.now();
           prewarmNextSlide();
         };
@@ -8881,7 +9041,7 @@
               tries++;
               const nextIdx = (sIdx + 1) % validSlides.length;
               const nextUrl = validSlides[nextIdx];
-              const ok = await predecodeImg(nextUrl, 20);
+              const ok = await predecodeImg(nextUrl, 20, triedPosterFb ? "any" : "landscape");
               if (!activeLayer.isConnected || !standbyLayer.isConnected || !state.activeDetailItem || state.activeDetailItem.uid !== item.uid) { slideBusy = false; return; }
               if (ok) {
                 const incoming = standbyLayer;

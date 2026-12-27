@@ -926,7 +926,7 @@ export default {
           const clean = String(rawUrl || "").trim();
           if (!/^https:\/\/[^"'<>\s]+$/i.test(clean)) return;
           const k = (clean.match(/(\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp))$/i)?.[1] || clean.split("?")[0]).toLowerCase();
-          if (seenWorkerPosters.has(k) || posters.length >= 12) return;
+          if (seenWorkerPosters.has(k) || posters.length >= 45) return;
           seenWorkerPosters.add(k);
           posters.push(clean);
         };
@@ -1071,9 +1071,9 @@ export default {
           } catch {}
         }
 
-        // Optional TMDB API enrichment when TMDB_API_KEY is configured (merges additional official backdrops & posters)
+        // Optional TMDB API enrichment when TMDB_API_KEY is configured (collects full backdrops & portrait posters)
         const tmdbKey = String(env.TMDB_API_KEY || "").trim();
-        if (tmdbKey && (backdrops.length < 10 || posters.length < 5 || !trailerYtId || !tagline) && (imdbId || titleQ)) {
+        const tmdbEnrichPromise = (tmdbKey && (imdbId || titleQ)) ? (async () => {
           try {
             let tmdbType = wantsSeries ? "tv" : "movie";
             let tmdbId = null;
@@ -1108,30 +1108,69 @@ export default {
                   addWorkerPoster(`https://image.tmdb.org/t/p/w500${dJson.poster_path}`);
                 }
                 const tmdbPosters = Array.isArray(dJson?.images?.posters) ? dJson.images.posters : [];
-                const sortedPosters = [...tmdbPosters].sort((a, b) => {
-                  const rankLang = l => (l === "en" ? 0 : (l === "hi" ? 1 : (!l ? 2 : 3)));
-                  return rankLang(a?.iso_639_1) - rankLang(b?.iso_639_1) || (Number(b?.vote_average || 0) - Number(a?.vote_average || 0));
-                });
-                for (const p of sortedPosters.slice(0, 14)) {
+                const sortedPosters = [...tmdbPosters]
+                  .filter(p => !p?.aspect_ratio || p.aspect_ratio < 0.92)
+                  .sort((a, b) => {
+                    const rankLang = l => (l === "en" ? 0 : (l === "hi" ? 1 : (!l ? 2 : 3)));
+                    return rankLang(a?.iso_639_1) - rankLang(b?.iso_639_1) || (Number(b?.vote_average || 0) - Number(a?.vote_average || 0));
+                  });
+                for (const p of sortedPosters.slice(0, 35)) {
                   if (p?.file_path && /^\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$/i.test(p.file_path)) {
                     addWorkerPoster(`https://image.tmdb.org/t/p/w500${p.file_path}`);
                   }
                 }
                 const bds = Array.isArray(dJson?.images?.backdrops) ? dJson.images.backdrops : (dJson?.backdrop_path ? [{ file_path: dJson.backdrop_path }] : []);
-                for (const b of bds.slice(0, 28)) {
+                for (const b of bds.slice(0, 50)) {
+                  if (b?.aspect_ratio && b.aspect_ratio < 1.15) continue;
                   if (b?.file_path && /^\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$/i.test(b.file_path)) {
                     const u = `https://image.tmdb.org/t/p/w780${b.file_path}`;
-                    if (!backdrops.includes(u) && backdrops.length < 28) backdrops.push(u);
+                    if (!backdrops.includes(u) && backdrops.length < 60) backdrops.push(u);
                   }
                 }
                 if (!matchedPost) sourceUsed = "TMDB";
               }
             }
           } catch {}
-        }
+        })() : Promise.resolve();
+
+        // IMDb MediaIndex enrichment (edge-cached 24h) for authentic portrait posters & widescreen scene backdrops
+        const imdbMediaPromise = imdbId ? (async () => {
+          try {
+            const miRes = await fetch(`https://www.imdb.com/title/${encodeURIComponent(imdbId)}/mediaindex/`, {
+              headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36", "Accept-Language": "en-US,en;q=0.9" },
+              cf: { cacheTtl: 86400, cacheEverything: true }
+            });
+            if (!miRes.ok) return;
+            const miHtml = await miRes.text();
+            const ndM = miHtml.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/i);
+            if (!ndM?.[1]) return;
+            const scanObj = (obj, depth = 0) => {
+              if (!obj || typeof obj !== "object" || depth > 9) return;
+              if (Array.isArray(obj)) {
+                for (const el of obj) scanObj(el, depth + 1);
+                return;
+              }
+              if (typeof obj.url === "string" && /media-amazon\.com\/images\/M\//i.test(obj.url)) {
+                const w = Number(obj.width || 0), h = Number(obj.height || 0);
+                const t = String(obj.imageType || "").toLowerCase();
+                if (t === "poster" || (w && h && h >= w * 1.15)) {
+                  const pu = obj.url.replace(/\._V1_.*?\.(jpg|jpeg|png|webp)$/i, "._V1_QL75_UX400_.$1");
+                  addWorkerPoster(pu);
+                } else if ((w && h && w >= h * 1.18) || t === "still_frame" || t === "publicity" || t === "behind_the_scenes" || t === "event") {
+                  const bu = obj.url.replace(/\._V1_.*?\.(jpg|jpeg|png|webp)$/i, "._V1_QL80_UX820_.$1");
+                  if (backdrops.length < 60 && !backdrops.some(x => x.split("._V1_")[0] === bu.split("._V1_")[0])) backdrops.push(bu);
+                }
+              }
+              for (const k of Object.keys(obj)) scanObj(obj[k], depth + 1);
+            };
+            scanObj(JSON.parse(ndM[1]));
+          } catch {}
+        })() : Promise.resolve();
+
+        await Promise.allSettled([tmdbEnrichPromise, imdbMediaPromise]);
 
         if (!backdrops.length && coverImage) backdrops.push(coverImage);
-        backdrops = backdrops.slice(0, 28);
+        backdrops = backdrops.slice(0, 60);
 
         const allWorkerTrailerIds = [...new Set([trailerYtId, ...trailerYtIds].filter(Boolean))].slice(0, 6);
         const foundAny = Boolean(matchedPost || backdrops.length || posters.length || trailerYtId || tagline);

@@ -2073,11 +2073,13 @@ html.day-theme-active .mr-det-quota-bar {
   --mr-show-s: 62%;
   --mr-show-h2: 260;
   --mr-show-s2: 64%;
-  --mr-tl: var(--mr-dk-tl, rgba(30, 58, 138, 0.55));
-  --mr-tr: var(--mr-dk-tr, rgba(124, 58, 237, 0.52));
-  --mr-c: var(--mr-dk-c, rgba(59, 130, 246, 0.44));
-  --mr-bl: var(--mr-dk-bl, rgba(30, 41, 59, 0.55));
-  --mr-br: var(--mr-dk-br, rgba(88, 28, 135, 0.52));
+  --mr-tl: var(--mr-dk-tl, transparent);
+  --mr-tr: var(--mr-dk-tr, transparent);
+  --mr-ml: var(--mr-dk-ml, transparent);
+  --mr-c: var(--mr-dk-c, transparent);
+  --mr-mr: var(--mr-dk-mr, transparent);
+  --mr-bl: var(--mr-dk-bl, transparent);
+  --mr-br: var(--mr-dk-br, transparent);
   --mr-top-base: var(--mr-dk-top-base, #070a14);
   --mr-mid-base: var(--mr-dk-mid-base, #060912);
   --mr-bot-base: var(--mr-dk-bot-base, #070a14);
@@ -2121,19 +2123,23 @@ html.day-theme-active .mr-det-quota-bar {
   contain: strict;
   transform: translateZ(0);
   background:
-    radial-gradient(ellipse 86% 42% at 6% 10%, var(--mr-tl) 0%, transparent 70%),
-    radial-gradient(ellipse 86% 42% at 94% 12%, var(--mr-tr) 0%, transparent 70%),
-    radial-gradient(ellipse 78% 46% at 50% 45%, var(--mr-c) 0%, transparent 72%),
-    radial-gradient(ellipse 84% 46% at 12% 89%, var(--mr-bl) 0%, transparent 72%),
-    radial-gradient(ellipse 84% 46% at 88% 89%, var(--mr-br) 0%, transparent 72%),
+    radial-gradient(ellipse 84% 40% at 8% 10%, var(--mr-tl) 0%, transparent 68%),
+    radial-gradient(ellipse 84% 40% at 92% 10%, var(--mr-tr) 0%, transparent 68%),
+    radial-gradient(ellipse 64% 42% at 8% 48%, var(--mr-ml) 0%, transparent 70%),
+    radial-gradient(ellipse 76% 44% at 50% 48%, var(--mr-c) 0%, transparent 72%),
+    radial-gradient(ellipse 64% 42% at 92% 48%, var(--mr-mr) 0%, transparent 70%),
+    radial-gradient(ellipse 82% 44% at 12% 89%, var(--mr-bl) 0%, transparent 72%),
+    radial-gradient(ellipse 82% 44% at 88% 89%, var(--mr-br) 0%, transparent 72%),
     linear-gradient(180deg, var(--mr-top-base) 0%, var(--mr-mid-base) 48%, var(--mr-bot-base) 100%);
 }
 html.day-theme-active #movie-detail-sheet.has-show-theme {
-  --mr-tl: var(--mr-dy-tl, rgba(130, 194, 240, 0.84));
-  --mr-tr: var(--mr-dy-tr, rgba(242, 162, 160, 0.84));
-  --mr-c: var(--mr-dy-c, rgba(196, 181, 253, 0.80));
-  --mr-bl: var(--mr-dy-bl, rgba(165, 200, 238, 0.82));
-  --mr-br: var(--mr-dy-br, rgba(240, 172, 196, 0.82));
+  --mr-tl: var(--mr-dy-tl, transparent);
+  --mr-tr: var(--mr-dy-tr, transparent);
+  --mr-ml: var(--mr-dy-ml, transparent);
+  --mr-c: var(--mr-dy-c, transparent);
+  --mr-mr: var(--mr-dy-mr, transparent);
+  --mr-bl: var(--mr-dy-bl, transparent);
+  --mr-br: var(--mr-dy-br, transparent);
   --mr-top-base: var(--mr-dy-top-base, #dfe8fb);
   --mr-mid-base: var(--mr-dy-mid-base, #e3eaf8);
   --mr-bot-base: var(--mr-dy-bot-base, #dee7f6);
@@ -2169,12 +2175,18 @@ html.day-theme-active #movie-detail-sheet.has-show-theme {
 }
 html.day-theme-active #movie-detail-sheet.has-show-theme::before {
   background:
-    radial-gradient(ellipse 88% 44% at 6% 10%, var(--mr-tl) 0%, transparent 72%),
-    radial-gradient(ellipse 88% 44% at 94% 12%, var(--mr-tr) 0%, transparent 72%),
-    radial-gradient(ellipse 80% 48% at 50% 45%, var(--mr-c) 0%, transparent 74%),
-    radial-gradient(ellipse 86% 48% at 12% 89%, var(--mr-bl) 0%, transparent 74%),
-    radial-gradient(ellipse 86% 48% at 88% 89%, var(--mr-br) 0%, transparent 74%),
+    radial-gradient(ellipse 84% 42% at 8% 10%, var(--mr-tl) 0%, transparent 70%),
+    radial-gradient(ellipse 84% 42% at 92% 10%, var(--mr-tr) 0%, transparent 70%),
+    radial-gradient(ellipse 66% 44% at 8% 48%, var(--mr-ml) 0%, transparent 72%),
+    radial-gradient(ellipse 78% 46% at 50% 48%, var(--mr-c) 0%, transparent 74%),
+    radial-gradient(ellipse 66% 44% at 92% 48%, var(--mr-mr) 0%, transparent 72%),
+    radial-gradient(ellipse 84% 46% at 12% 89%, var(--mr-bl) 0%, transparent 74%),
+    radial-gradient(ellipse 84% 46% at 88% 89%, var(--mr-br) 0%, transparent 74%),
     linear-gradient(180deg, var(--mr-top-base) 0%, var(--mr-mid-base) 48%, var(--mr-bot-base) 100%) !important;
+}
+#movie-detail-sheet.has-show-theme .mr-det-body-pad {
+  background: linear-gradient(180deg, transparent 0%, var(--mr-ml) 26%, var(--mr-c) 54%, var(--mr-bl) 82%, var(--mr-br) 100%);
+  border-radius: 18px 18px 0 0;
 }
 #movie-detail-sheet.has-show-theme .mr-search-credit-shell.has-credits {
   background: linear-gradient(90deg, var(--mr-bar-l) 0%, var(--mr-bar-m) 50%, var(--mr-bar-r) 100%);
@@ -2535,9 +2547,7 @@ html.day-theme-active .mr-cinema-hero .mr-genre-pill {
 .mr-cinema-bg-tint {
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(ellipse at 18% 0%, rgba(139, 92, 246, 0.28), transparent 58%),
-    radial-gradient(ellipse at 92% 18%, rgba(14, 165, 233, 0.22), transparent 55%);
+  background: linear-gradient(180deg, rgba(6, 9, 18, 0.14) 0%, rgba(6, 9, 18, 0.28) 100%);
   pointer-events: none;
 }
 .mr-cinema-row {
@@ -4787,11 +4797,13 @@ html.day-theme-active .mr-ep-credit-note {
 
 /* Poster-Derived Adaptive Spatial Theme on Individual Request Cards (Night + Day) */
 .mr-req-card.is-hero-card.has-show-theme {
-  --mr-tl: var(--mr-dk-tl, rgba(30, 58, 138, 0.55));
-  --mr-tr: var(--mr-dk-tr, rgba(124, 58, 237, 0.52));
-  --mr-c: var(--mr-dk-c, rgba(59, 130, 246, 0.44));
-  --mr-bl: var(--mr-dk-bl, rgba(30, 41, 59, 0.55));
-  --mr-br: var(--mr-dk-br, rgba(88, 28, 135, 0.52));
+  --mr-tl: var(--mr-dk-tl, transparent);
+  --mr-tr: var(--mr-dk-tr, transparent);
+  --mr-ml: var(--mr-dk-ml, transparent);
+  --mr-c: var(--mr-dk-c, transparent);
+  --mr-mr: var(--mr-dk-mr, transparent);
+  --mr-bl: var(--mr-dk-bl, transparent);
+  --mr-br: var(--mr-dk-br, transparent);
   --mr-top-base: var(--mr-dk-top-base, #070a14);
   --mr-mid-base: var(--mr-dk-mid-base, #060912);
   --mr-bot-base: var(--mr-dk-bot-base, #070a14);
@@ -4810,19 +4822,23 @@ html.day-theme-active .mr-ep-credit-note {
   border-color: var(--mr-bar-bd);
   transition: background-color 0.72s ease, border-color 0.72s ease, color 0.52s ease;
   background:
-    radial-gradient(ellipse 86% 42% at 6% 10%, var(--mr-tl) 0%, transparent 70%),
-    radial-gradient(ellipse 86% 42% at 94% 12%, var(--mr-tr) 0%, transparent 70%),
-    radial-gradient(ellipse 78% 46% at 50% 45%, var(--mr-c) 0%, transparent 72%),
-    radial-gradient(ellipse 84% 46% at 12% 89%, var(--mr-bl) 0%, transparent 72%),
-    radial-gradient(ellipse 84% 46% at 88% 89%, var(--mr-br) 0%, transparent 72%),
+    radial-gradient(ellipse 84% 40% at 8% 10%, var(--mr-tl) 0%, transparent 68%),
+    radial-gradient(ellipse 84% 40% at 92% 10%, var(--mr-tr) 0%, transparent 68%),
+    radial-gradient(ellipse 64% 42% at 8% 48%, var(--mr-ml) 0%, transparent 70%),
+    radial-gradient(ellipse 76% 44% at 50% 48%, var(--mr-c) 0%, transparent 72%),
+    radial-gradient(ellipse 64% 42% at 92% 48%, var(--mr-mr) 0%, transparent 70%),
+    radial-gradient(ellipse 82% 44% at 12% 89%, var(--mr-bl) 0%, transparent 72%),
+    radial-gradient(ellipse 82% 44% at 88% 89%, var(--mr-br) 0%, transparent 72%),
     linear-gradient(180deg, var(--mr-top-base) 0%, var(--mr-mid-base) 48%, var(--mr-bot-base) 100%);
 }
 html.day-theme-active .mr-req-card.is-hero-card.has-show-theme {
-  --mr-tl: var(--mr-dy-tl, rgba(130, 194, 240, 0.84));
-  --mr-tr: var(--mr-dy-tr, rgba(242, 162, 160, 0.84));
-  --mr-c: var(--mr-dy-c, rgba(196, 181, 253, 0.80));
-  --mr-bl: var(--mr-dy-bl, rgba(165, 200, 238, 0.82));
-  --mr-br: var(--mr-dy-br, rgba(240, 172, 196, 0.82));
+  --mr-tl: var(--mr-dy-tl, transparent);
+  --mr-tr: var(--mr-dy-tr, transparent);
+  --mr-ml: var(--mr-dy-ml, transparent);
+  --mr-c: var(--mr-dy-c, transparent);
+  --mr-mr: var(--mr-dy-mr, transparent);
+  --mr-bl: var(--mr-dy-bl, transparent);
+  --mr-br: var(--mr-dy-br, transparent);
   --mr-top-base: var(--mr-dy-top-base, #dfe8fb);
   --mr-mid-base: var(--mr-dy-mid-base, #e3eaf8);
   --mr-bot-base: var(--mr-dy-bot-base, #dee7f6);
@@ -4841,11 +4857,13 @@ html.day-theme-active .mr-req-card.is-hero-card.has-show-theme {
   border-color: var(--mr-bar-bd);
   transition: background-color 0.72s ease, border-color 0.72s ease, color 0.52s ease;
   background:
-    radial-gradient(ellipse 88% 44% at 6% 10%, var(--mr-tl) 0%, transparent 72%),
-    radial-gradient(ellipse 88% 44% at 94% 12%, var(--mr-tr) 0%, transparent 72%),
-    radial-gradient(ellipse 80% 48% at 50% 45%, var(--mr-c) 0%, transparent 74%),
-    radial-gradient(ellipse 86% 48% at 12% 89%, var(--mr-bl) 0%, transparent 74%),
-    radial-gradient(ellipse 86% 48% at 88% 89%, var(--mr-br) 0%, transparent 74%),
+    radial-gradient(ellipse 84% 42% at 8% 10%, var(--mr-tl) 0%, transparent 70%),
+    radial-gradient(ellipse 84% 42% at 92% 10%, var(--mr-tr) 0%, transparent 70%),
+    radial-gradient(ellipse 66% 44% at 8% 48%, var(--mr-ml) 0%, transparent 72%),
+    radial-gradient(ellipse 78% 46% at 50% 48%, var(--mr-c) 0%, transparent 74%),
+    radial-gradient(ellipse 66% 44% at 92% 48%, var(--mr-mr) 0%, transparent 72%),
+    radial-gradient(ellipse 84% 46% at 12% 89%, var(--mr-bl) 0%, transparent 74%),
+    radial-gradient(ellipse 84% 46% at 88% 89%, var(--mr-br) 0%, transparent 74%),
     linear-gradient(180deg, var(--mr-top-base) 0%, var(--mr-mid-base) 48%, var(--mr-bot-base) 100%);
 }
 .mr-req-card.is-hero-card.has-show-theme.status-pending,
