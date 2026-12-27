@@ -6170,3 +6170,11 @@ html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-bg-img {
   box-sizing: border-box;
   background: transparent !important;
 }
+/* Join the backdrop directly to the search/credits bar; stretch without cropping. */
+#movie-detail-sheet .mr-detail-head-wrap {
+  padding-bottom: 0;
+}
+#movie-detail-sheet.has-show-theme .mr-cinema-bg-img,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-bg-img {
+  object-fit: fill;
+}
