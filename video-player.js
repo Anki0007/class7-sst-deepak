@@ -6,6 +6,7 @@ window.getMediaLinkKind = function(raw) {
         if (/(^|\.)(?:drive\.google\.com|drive\.usercontent\.google\.com|docs\.google\.com)$/i.test(u.hostname) && (/\/d\//.test(u.pathname) || u.searchParams.has('id'))) return 'drive';
         if (/(^|\.)workers\.dev$/i.test(u.hostname) && u.searchParams.has('id') &&
             (u.searchParams.has('mode') || u.searchParams.has('subj') || u.searchParams.get('action') === 'download')) return 'drive';
+        if (/\/(?:embed|e|p|s|v|live-stream|stream|player)(?:\/|$)/i.test(u.pathname)) return 'embed';
         if (/\.(?:m3u8|mpd)$/i.test(u.pathname)) return 'manifest';
         if (/\.(?:mp4|m4v|webm|mkv|mov|avi|ts|m2ts|mp3|m4a|aac|wav|ogg|opus|flac|pdf|docx?|pptx?|xlsx?|zip|rar|7z|epub|txt|csv)$/i.test(u.pathname)) return 'file';
         if (u.searchParams.get('export') === 'download' || u.searchParams.get('download') === '1' || /\/download(?:\/|$)/i.test(u.pathname)) return 'file';
@@ -15,8 +16,69 @@ window.getMediaLinkKind = function(raw) {
 };
 window.canDownloadMediaLink = raw => ['file', 'drive'].includes(window.getMediaLinkKind(raw));
 
+window.getSourcePlayerLinks = entry => {
+    const links = [entry?.url, ...(Array.isArray(entry?.sources) ? entry.sources : [])];
+    return [...new Set(links.filter(u => typeof u === 'string' && window.getMediaLinkKind(u) === 'embed'))];
+};
+
+// This view contains only the provider's player. Playback stays with the provider.
+window.openSourcePlayer = function(links, options = {}) {
+    const urls = [...new Set((Array.isArray(links) ? links : [links]).filter(u => window.getMediaLinkKind(u) === 'embed'))];
+    if (!urls.length) return;
+    document.getElementById('provider-player-view')?.remove();
+    const view = document.createElement('div');
+    view.id = 'provider-player-view';
+    view.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#080c15;display:flex;flex-direction:column;color:white;font:600 14px system-ui';
+    const bar = document.createElement('div');
+    bar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px;flex-wrap:wrap;background:#172033';
+    const label = document.createElement('span');
+    const frame = document.createElement('iframe');
+    frame.title = 'Provider video player';
+    frame.allow = 'autoplay; fullscreen; picture-in-picture';
+    frame.allowFullscreen = true;
+    frame.style.cssText = 'border:0;width:100%;flex:1;min-height:0;background:black';
+    let index = 0;
+    const button = (text, fn) => {
+        const el = document.createElement('button');
+        el.type = 'button'; el.textContent = text;
+        el.style.cssText = 'padding:8px 12px;border:1px solid #53647e;border-radius:8px;background:#26354b;color:white;font:inherit;cursor:pointer';
+        el.onclick = fn; bar.appendChild(el); return el;
+    };
+    const close = () => { view.remove(); options.onClose?.(); };
+    view.tabIndex = -1;
+    view.addEventListener('keydown', event => {
+        if (event.key === 'Escape') { event.stopPropagation(); close(); }
+    });
+    bar.appendChild(label);
+    const next = button('Next source', () => {
+        if (options.onNext) { view.remove(); options.onNext(); return; }
+        if (index + 1 < urls.length) { index++; show(); }
+    });
+    button('Open source', () => window.open(urls[index], '_blank', 'noopener,noreferrer'));
+    button('Close', close);
+    function show() {
+        label.textContent = 'Source player ' + (index + 1) + '/' + urls.length;
+        next.hidden = !options.onNext && index + 1 >= urls.length;
+        frame.src = urls[index];
+    }
+    frame.onerror = () => {
+        if (!view.isConnected) return;
+        if (!next.hidden) next.click();
+        else label.textContent = 'Source unavailable. Try Open source.';
+    };
+    view.append(bar, frame);
+    document.body.appendChild(view);
+    show();
+    view.focus();
+};
+
 // ================= PRO CHUNKED STREAMING PLAYER (UP TO 20+ GB) =================
             window.openProStreamPlayer = function(cfg = {}) {
+                const requestedLinks = [...new Set([cfg.directUrl, ...(Array.isArray(cfg.fallbackUrls) ? cfg.fallbackUrls : [])].filter(Boolean))];
+                if (!cfg.fileId && requestedLinks.length && requestedLinks.every(u => window.getMediaLinkKind(u) === 'embed')) {
+                    window.openSourcePlayer(requestedLinks);
+                    return;
+                }
                 document.getElementById('pro-stream-player-modal')?.remove();
                 if (!document.getElementById('pro-stream-player-css')) {
                     document.head.insertAdjacentHTML('beforeend', `<style id="pro-stream-player-css">
@@ -113,7 +175,7 @@ window.canDownloadMediaLink = raw => ['file', 'drive'].includes(window.getMediaL
                 };
                 const makeSourceEntry = (rawUrl, fallbackDriveId = '') => {
                     const cleanUrl = String(rawUrl || '').trim();
-                    const fid = extractDriveIdAny(cleanUrl) || String(fallbackDriveId || '').trim();
+                    const fid = (cleanUrl && window.getMediaLinkKind(cleanUrl) === 'drive' ? extractDriveIdAny(cleanUrl) : '') || String(fallbackDriveId || '').trim();
                     const isDrive = Boolean(fid) && (
                         !cleanUrl || /(?:drive\.google\.com|drive\.usercontent\.google\.com|docs\.google\.com|workers\.dev)/i.test(cleanUrl)
                     );
@@ -129,7 +191,7 @@ window.canDownloadMediaLink = raw => ['file', 'drive'].includes(window.getMediaL
                         isDriveFile: isDrive,
                         streamUrl: sUrl,
                         forceMp4Url: mp4Url,
-                        drivePreviewUrl: fid ? `https://drive.google.com/file/d/${encodeURIComponent(fid)}/preview` : '',
+                        drivePreviewUrl: isDrive ? `https://drive.google.com/file/d/${encodeURIComponent(fid)}/preview` : '',
                         startSec: parseDriveStartSec(cleanUrl)
                     };
                 };
@@ -138,7 +200,7 @@ window.canDownloadMediaLink = raw => ['file', 'drive'].includes(window.getMediaL
                     const list = [];
                     const pushEntry = (e) => {
                         if (!e || (!e.streamUrl && !e.drivePreviewUrl)) return;
-                        const sig = e.fileId ? `drv:${e.fileId}` : `url:${e.rawUrl}`;
+                        const sig = e.isDriveFile ? `drv:${e.fileId}` : `url:${e.rawUrl}`;
                         if (seen.has(sig)) return;
                         seen.add(sig);
                         list.push(e);
@@ -147,7 +209,7 @@ window.canDownloadMediaLink = raw => ['file', 'drive'].includes(window.getMediaL
                     if (Array.isArray(cfg.fallbackUrls)) {
                         for (const fu of cfg.fallbackUrls) pushEntry(makeSourceEntry(fu));
                     }
-                    return list;
+                    return list.sort((a, b) => Number(a.isDriveFile) - Number(b.isDriveFile));
                 })();
                 let curSourceIdx = 0;
                 const getCurSource = () => sourceCandidates[curSourceIdx] || makeSourceEntry(cfg.directUrl || '', cfg.fileId || '');
@@ -857,6 +919,9 @@ window.canDownloadMediaLink = raw => ['file', 'drive'].includes(window.getMediaL
                     return false;
                 };
                 const loadEngine = (mode, startAt = 0, autoFallback = false) => {
+                    if (mode === 'stream' && isEmbedPageUrl(getCurSource().rawUrl)) {
+                        return loadEngine('embed', startAt, autoFallback);
+                    }
                     engineStepSeq += 1;
                     clearTimeout(waitingTimer);
                     clearTimeout(avProbeTimer);
@@ -871,35 +936,17 @@ window.canDownloadMediaLink = raw => ['file', 'drive'].includes(window.getMediaL
                     if (mode === 'embed') {
                         embedTriedForIndex = curSourceIdx;
                         video.pause();
-                        video.style.display = 'none';
-                        volumeWrap.hidden = true;
-                        const frame = document.createElement('iframe');
-                        frame.className = 'psp-cloud-frame';
-                        frame.title = 'External video player';
-                        frame.allow = 'autoplay; fullscreen; picture-in-picture';
-                        frame.allowFullscreen = true;
-                        frame.src = cur.rawUrl;
-                        const stage = root.querySelector('[data-psp-stage]');
-                        stage.appendChild(frame);
-                        const actions = document.createElement('div');
-                        actions.className = 'psp-embed-actions';
-                        actions.style.cssText = 'position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:25;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;width:max-content;max-width:95%;';
-                        const addAction = (label, fn) => {
-                            const button = document.createElement('button');
-                            button.type = 'button'; button.className = 'psp-chip'; button.textContent = label;
-                            button.onclick = fn; actions.appendChild(button);
-                        };
-                        addAction('Try direct stream', () => loadEngine('stream', 0));
-                        addAction('Open source', () => window.open(cur.rawUrl, '_blank', 'noopener,noreferrer'));
-                        if (curSourceIdx + 1 < sourceCandidates.length) addAction('Next source', () => {
-                            curSourceIdx++; syncActiveSourceMeta(); loadEngine('stream', 0, true);
+                        root.style.display = 'none';
+                        window.openSourcePlayer([cur.rawUrl], {
+                            onClose: () => { root.style.display = ''; closePlayer(); },
+                            onNext: curSourceIdx + 1 < sourceCandidates.length ? () => {
+                                root.style.display = '';
+                                advanceFallback(0);
+                            } : null
                         });
-                        stage.appendChild(actions);
-                        root.classList.add('is-drive-preview');
-                        modeBadge.textContent = 'EMBED PLAYER';
-                        statusEl.textContent = 'External video player';
                         return;
                     }
+
                     if (mode === 'cloudflare') {
                         volumeWrap.hidden = true;
                         cloudflareFailed = false;
@@ -1604,7 +1651,7 @@ window.canDownloadMediaLink = raw => ['file', 'drive'].includes(window.getMediaL
                 stage.addEventListener('pointercancel', endGesture);
 
                 const onKey = e => {
-                    if (!root.isConnected || e.target.closest('input,textarea')) return;
+                    if (!root.isConnected || document.getElementById('provider-player-view') || e.target.closest('input,textarea')) return;
                     if (e.key === 'Escape') {
                         if ((ccDrawer && !ccDrawer.hidden) || !moreDrawer.hidden || (audioDrawer && !audioDrawer.hidden)) { closeAllDrawers(); }
                         else closePlayer();

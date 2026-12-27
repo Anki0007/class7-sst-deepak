@@ -4025,16 +4025,26 @@
       const dlIcoSvg = `<svg class="mr-sheet-btn-ico mr-dl-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>`;
       const dlTickSvg = `<svg class="mr-sheet-btn-ico mr-dl-tick" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>`;
       const customHint = (m.hasCustomType && m.label) ? ` (${m.label})` : "";
-      return `<div class="mr-sheet-media-unit">
+      return `<div class="mr-sheet-media-unit${window.getSourcePlayerLinks?.(m).length ? " has-source" : ""}">
         <button type="button" class="mr-sheet-btn is-play" data-mr-sheet-play="${epEnc}" title="Play${esc(customHint)}" aria-label="Play${esc(customHint)}">${playSvg}<span class="mr-sheet-lbl">Play</span></button>
         <div class="mr-sheet-media-mid" title="${esc(midLabel)}${esc(customHint)}">${midIconSvg}<span class="mr-sheet-sz">${esc(midLabel)}</span></div>
-        ${window.canDownloadMediaLink?.(m.downloadUrl || m.url) ? `<button type="button" class="mr-sheet-btn is-dl" data-mr-sheet-dl="${epEnc}" title="Download${esc(customHint)}" aria-label="Download${esc(customHint)}">${dlIcoSvg}${dlTickSvg}<span class="mr-sheet-lbl" data-mr-dl-state>Download</span></button>` : ""}
+        ${window.getSourcePlayerLinks?.(m).length ? `<button type="button" class="mr-sheet-btn is-source" data-mr-sheet-source="${epEnc}">${playSvg}<span class="mr-sheet-lbl">Play on source</span></button>` : ""}
+        <button type="button" class="mr-sheet-btn is-dl" data-mr-sheet-dl="${epEnc}" title="Download${esc(customHint)}" aria-label="Download${esc(customHint)}">${dlIcoSvg}${dlTickSvg}<span class="mr-sheet-lbl" data-mr-dl-state>Download</span></button>
       </div>`;
     }).join("");
     return `<div class="mr-sheet-media-wrap">${rows}</div>`;
   }
 
   function handleSheetMediaClick(e) {
+    const sourceBtn = e.target.closest("[data-mr-sheet-source]");
+    if (sourceBtn) {
+      e.stopPropagation();
+      try {
+        const entry = JSON.parse(sourceBtn.dataset.mrSheetSource || "{}");
+        window.openSourcePlayer?.(window.getSourcePlayerLinks(entry));
+      } catch {}
+      return true;
+    }
     const playBtn = e.target.closest("[data-mr-sheet-play]");
     if (playBtn) {
       e.stopPropagation();

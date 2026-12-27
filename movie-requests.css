@@ -5975,3 +5975,20 @@ html.day-theme-active .mr-req-card.has-poster-grid .mr-poster-grid-day { display
   transition: none;
 }
 .mr-req-card.has-poster-grid .mr-req-poster { transition: none; }
+.mr-sheet-media-unit.has-source {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+.mr-sheet-media-unit.has-source .is-play { grid-row: 1; grid-column: 1; }
+.mr-sheet-media-unit.has-source .mr-sheet-media-mid { grid-row: 1; grid-column: 2; }
+.mr-sheet-media-unit.has-source .is-dl { grid-row: 1; grid-column: 3; }
+.mr-sheet-media-unit.has-source .is-source {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  background: #334b83;
+  color: #fff;
+  border-top: 1px solid rgba(255,255,255,.18);
+}
+html.day-theme-active .mr-sheet-media-unit.has-source .is-source {
+  background: #334b83;
+  color: #fff;
+}

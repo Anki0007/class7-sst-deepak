@@ -2889,7 +2889,7 @@
     <!-- Delay records live in delays-data.js; chapter entries live in chapters-data.js -->
     <script src="./delays-data.js"></script>
     <script src="./chapters-data.js"></script>
-        <script src="./video-player.js?v=20261227-player-ui-13" defer></script>
+        <script src="./video-player.js?v=20261227-player-ui-14" defer></script>
 
     <script>
         // delayData (delays-data.js) and syllabusData (chapters-data.js) loaded above
@@ -5198,13 +5198,6 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 modal.querySelector('[data-close-download]').onclick = window.closeDownloadModal;
                 const downloadButton = modal.querySelector('#btn-confirm-download');
                 const downloadToggle = modal.querySelector('.dl-input');
-                const canDownload = window.canDownloadMediaLink?.(mediaDownloadUrl) === true;
-                if (!canDownload) {
-                    downloadButton.style.display = 'none';
-                    downloadButton.setAttribute('aria-hidden', 'true');
-                    downloadButton.tabIndex = -1;
-                    downloadToggle.disabled = true;
-                }
                 const downloadHint = modal.querySelector('[data-download-hint]');
                 const downloadHintText = modal.querySelector('[data-download-hint-text]');
                 const downloadHintMark = modal.querySelector('.dl-hint-mark');
@@ -5343,6 +5336,16 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 // Smart Streaming Play Button (auto-visible ONLY when video/audio playback is available)
                 if (modal._probeAbortController) { try { modal._probeAbortController.abort(); } catch {} modal._probeAbortController = null; }
                 const playStreamBtn = modal.querySelector('#dl-play-stream-btn');
+                const sourceLinks = window.getSourcePlayerLinks?.({ url: mediaDownloadUrl, sources: parsedSourceEntry.sources }) || [];
+                const sourceBtn = document.createElement('button');
+                sourceBtn.type = 'button';
+                sourceBtn.className = 'dl-stream-btn';
+                sourceBtn.textContent = 'Play on source';
+                sourceBtn.hidden = !sourceLinks.length;
+                sourceBtn.onclick = () => window.openSourcePlayer?.(sourceLinks);
+                playStreamBtn?.insertAdjacentElement('afterend', sourceBtn);
+                const hasNativeSource = [mediaDownloadUrl, ...(parsedSourceEntry.sources || [])]
+                    .some(u => u && window.getMediaLinkKind?.(u) !== 'embed');
                 const dlSizeValEl = modal.querySelector('[data-dl-size-value]');
                 let streamInfo = {
                     playable: false,
@@ -5381,7 +5384,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 };
                 const refreshPlayStreamButton = () => {
                     if (!playStreamBtn || !playStreamBtn.isConnected) return;
-                    playStreamBtn.hidden = !streamInfo.playable;
+                    playStreamBtn.hidden = !streamInfo.playable || !hasNativeSource;
                     const tEl = playStreamBtn.querySelector('[data-dl-play-title]');
                     const sEl = playStreamBtn.querySelector('[data-dl-play-sub]');
                     const icoEl = playStreamBtn.querySelector('.dl-stream-ico i');
@@ -16476,7 +16479,7 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
         const MOVIE_NOTIF_STORAGE_KEY = 'cinespace_movie_notifs_v1';
         const MOVIE_NOTIF_CHECK_KEY = 'cinespace_movie_notif_chk_v1';
         const MOVIE_REQ_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-        const ASSET_VER = '20261227-v94';
+        const ASSET_VER = '20261227-v95';
         const MOVIE_SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTqsWVwkzMK3Q3rgy9o-VKdgiM2kLS4M2Mci5eqkJhDc7zS7P7bYxTXN5Khra9axNMD59WkPvzjz1jC/pub?output=csv';
         const MOVIE_SHEET_META_CACHE_KEY = 'tracker_movie_sheet_meta_v1';
         let portalLoadPromise = null;
