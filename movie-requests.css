@@ -5992,3 +5992,15 @@ html.day-theme-active .mr-sheet-media-unit.has-source .is-source {
   background: #334b83;
   color: #fff;
 }
+#movie-detail-sheet.has-show-theme .mr-hero-info,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-hero-info {
+  background: transparent !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+}
+#movie-detail-sheet.has-show-theme .mr-hero-info {
+  text-shadow: 0 1px 3px rgba(0,0,0,.96), 0 0 10px rgba(0,0,0,.76);
+}
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-hero-info {
+  text-shadow: 0 1px 2px rgba(255,255,255,.92), 0 0 9px rgba(255,255,255,.82);
+}

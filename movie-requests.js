@@ -1319,7 +1319,7 @@
       return makeAge(u === "U" ? "U (All Ages)" : "All Ages", 0, "all", "Universal — Sabhi age ke liye", "Sabhi age ke log (kids & family) bina dikkat dekh sakte hain.");
     }
     if (/^(?:[A-Z]{1,4}\s*[-\/]?\s*\d{1,2}\+?|\d{1,2}\+|U\/A(?:\s*\d{1,2}\+?)?|[A-Z]{1,3}-\d{1,2})$/i.test(u)) {
-      return makeAge(clean.slice(0, 12), 13, "teen", `Certificate: ${clean.slice(0, 16)}`, `Ye title ${clean} category me listed hai.`);
+      return makeAge(clean.slice(0, 28), 13, "teen", `Certificate: ${clean.slice(0, 16)}`, `Ye title ${clean} category me listed hai.`);
     }
     return null;
   }
@@ -5288,9 +5288,9 @@
       tvmazeId: item.tvmazeId || null,
       tmdbId: item.tmdbId || null,
       poster: cleanImgUrl(item.poster) || "",
-      posters: collectDistinctPosters([...(item.posterPool || []), item.poster], 360, false).slice(0, 8),
+      posters: collectDistinctPosters([...(item.posterPool || []), item.poster], 360, false).slice(0, 24),
       backdrop: cleanImgUrl(item.olaBackdrops?.[0] || item.backgrounds?.[0] || item.backdrop || "") || "",
-      backdrops: [...new Set([...(Array.isArray(item.olaBackdrops) ? item.olaBackdrops : []), ...(Array.isArray(item.backgrounds) ? item.backgrounds : []), ...(Array.isArray(item.backdrops) ? item.backdrops : [])].map(cleanImgUrl).filter(Boolean))].slice(0, 12),
+      backdrops: [...new Set([...(Array.isArray(item.olaBackdrops) ? item.olaBackdrops : []), ...(Array.isArray(item.backgrounds) ? item.backgrounds : []), ...(Array.isArray(item.backdrops) ? item.backdrops : [])].map(cleanImgUrl).filter(Boolean))].slice(0, 28),
       tagline: String(item.tagline || "").trim().slice(0, 220),
       rating: item.rating || null,
       ratingVotes: item.ratingVotes || null,
@@ -7387,7 +7387,7 @@
     for (let i = 0; i < grid.size * grid.size; i++) {
       const p = i * 4;
       const z = rgbToHsl(grid.data[p], grid.data[p + 1], grid.data[p + 2]);
-      const light = day ? 75 + z.l * 0.23 : 8 + z.l * 0.24;
+      let light = day ? 66 + z.l * 0.14 : 8 + z.l * 0.24;
       const rgb = hslToRgb(z.h, z.s, light);
       image.data[p] = rgb[0]; image.data[p + 1] = rgb[1];
       image.data[p + 2] = rgb[2]; image.data[p + 3] = 255;
@@ -7801,7 +7801,7 @@
   async function rotateOnePosterImg(imgEl) {
     if (!imgEl || !imgEl.isConnected || imgEl.dataset.mrRotBusy === "1") return;
     const lastAt = Number(imgEl.dataset.mrLastRotAt || 0);
-    if (lastAt && (Date.now() - lastAt < 2200)) return;
+    if (lastAt && (Date.now() - lastAt < 1400)) return;
     const box = imgEl.parentElement;
     if (!box) return;
     let pool = [];
@@ -7937,7 +7937,7 @@
   }
   function ensureGlobalPosterTicker(kickSoon = false) {
     if (!posterRotatorTimer) {
-      posterRotatorTimer = window.setInterval(tickGlobalPosterRotator, 3500);
+      posterRotatorTimer = window.setInterval(tickGlobalPosterRotator, 1500);
     }
     if (kickSoon) {
       window.setTimeout(prewarmVisiblePosters, 80);

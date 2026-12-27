@@ -3908,8 +3908,13 @@
             window.parseMediaEntry = function(value) {
                 const normalize = part => String(part || '').trim().replace(/https\\:\/\//gi, 'https://').replace(/\\+\s*$/, '').replace(/[:;,]+$/, '').trim();
                 const raw = String(value || '').trim().replace(/https\\:\/\//gi, 'https://');
-                const parts = raw
-                    .split(/\s*,\s*(?=https?:\/\/)/i)
+                const iframeUrls = [];
+                const iframeSrcPattern = /<iframe\b[^>]*\bsrc\s*=\s*"([^"]+)"/gi;
+                let iframeMatch;
+                while ((iframeMatch = iframeSrcPattern.exec(raw))) iframeUrls.push(iframeMatch[1].trim());
+                const sourceText = iframeUrls.length ? iframeUrls.join('\n') : raw;
+                const parts = sourceText
+                    .split(/\s*(?:,|\r?\n)\s*(?=https?:\/\/)/i)
                     .map(normalize)
                     .filter(Boolean);
                 const sources = [];

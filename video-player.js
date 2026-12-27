@@ -1,11 +1,24 @@
 // Classify spreadsheet links without assuming every page URL is a file.
+window.normalizeMediaLink = function(raw) {
+    let text = String(raw || '').trim().replace(/&amp;/gi, '&');
+    const iframeSrc = text.match(/<iframe\b[^>]*\bsrc\s*=\s*"([^"]+)"/i);
+    if (iframeSrc) text = iframeSrc[1].trim();
+    text = text.replace(/\\:/g, ':');
+    try {
+        const u = new URL(text, location.href);
+        return /^https?:$/.test(u.protocol) ? u.href : '';
+    } catch { return ''; }
+};
 window.getMediaLinkKind = function(raw) {
     try {
-        const u = new URL(String(raw || ''), location.href);
+        const normalized = window.normalizeMediaLink(raw);
+        if (!normalized) return 'unknown';
+        const u = new URL(normalized, location.href);
         if (!/^https?:$/.test(u.protocol)) return 'unknown';
         if (/(^|\.)(?:drive\.google\.com|drive\.usercontent\.google\.com|docs\.google\.com)$/i.test(u.hostname) && (/\/d\//.test(u.pathname) || u.searchParams.has('id'))) return 'drive';
         if (/(^|\.)workers\.dev$/i.test(u.hostname) && u.searchParams.has('id') &&
             (u.searchParams.has('mode') || u.searchParams.has('subj') || u.searchParams.get('action') === 'download')) return 'drive';
+        if (/(^|\.)hdplay4u\.net$/i.test(u.hostname) && /^\/tt\d{6,12}(?:\/|$)/i.test(u.pathname)) return 'embed';
         if (/\/(?:embed|e|p|s|v|live-stream|stream|player)(?:\/|$)/i.test(u.pathname)) return 'embed';
         if (/\.(?:m3u8|mpd)$/i.test(u.pathname)) return 'manifest';
         if (/\.(?:mp4|m4v|webm|mkv|mov|avi|ts|m2ts|mp3|m4a|aac|wav|ogg|opus|flac|pdf|docx?|pptx?|xlsx?|zip|rar|7z|epub|txt|csv)$/i.test(u.pathname)) return 'file';
@@ -23,7 +36,7 @@ window.getSourcePlayerLinks = entry => {
 
 // This view contains only the provider's player. Playback stays with the provider.
 window.openSourcePlayer = function(links, options = {}) {
-    const urls = [...new Set((Array.isArray(links) ? links : [links]).filter(u => window.getMediaLinkKind(u) === 'embed'))];
+    const urls = [...new Set((Array.isArray(links) ? links : [links]).map(window.normalizeMediaLink).filter(u => u && window.getMediaLinkKind(u) === 'embed'))];
     if (!urls.length) return;
     document.getElementById('provider-player-view')?.remove();
     const view = document.createElement('div');
@@ -74,7 +87,8 @@ window.openSourcePlayer = function(links, options = {}) {
 
 // ================= PRO CHUNKED STREAMING PLAYER (UP TO 20+ GB) =================
             window.openProStreamPlayer = function(cfg = {}) {
-                const requestedLinks = [...new Set([cfg.directUrl, ...(Array.isArray(cfg.fallbackUrls) ? cfg.fallbackUrls : [])].filter(Boolean))];
+                cfg = { ...cfg, directUrl: window.normalizeMediaLink(cfg.directUrl), fallbackUrls: (Array.isArray(cfg.fallbackUrls) ? cfg.fallbackUrls : []).map(window.normalizeMediaLink).filter(Boolean) };
+                const requestedLinks = [...new Set([cfg.directUrl, ...cfg.fallbackUrls].filter(Boolean))];
                 if (!cfg.fileId && requestedLinks.length && requestedLinks.every(u => window.getMediaLinkKind(u) === 'embed')) {
                     window.openSourcePlayer(requestedLinks);
                     return;
