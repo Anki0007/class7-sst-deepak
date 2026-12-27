@@ -19,11 +19,11 @@ window.getMediaLinkKind = function(raw) {
         if (/(^|\.)workers\.dev$/i.test(u.hostname) && u.searchParams.has('id') &&
             (u.searchParams.has('mode') || u.searchParams.has('subj') || u.searchParams.get('action') === 'download')) return 'drive';
         if (/(^|\.)hdplay4u\.net$/i.test(u.hostname) && /^\/tt\d{6,12}(?:\/|$)/i.test(u.pathname)) return 'embed';
-        if (/\/(?:embed|e|p|s|v|live-stream|stream|player)(?:\/|$)/i.test(u.pathname)) return 'embed';
+        if (/\/(?:embed(?:ed|ded)?|e|p|s|v|live-stream|stream|player)(?:\/|$)/i.test(u.pathname)) return 'embed';
         if (/\.(?:m3u8|mpd)$/i.test(u.pathname)) return 'manifest';
         if (/\.(?:mp4|m4v|webm|mkv|mov|avi|ts|m2ts|mp3|m4a|aac|wav|ogg|opus|flac|pdf|docx?|pptx?|xlsx?|zip|rar|7z|epub|txt|csv)$/i.test(u.pathname)) return 'file';
         if (u.searchParams.get('export') === 'download' || u.searchParams.get('download') === '1' || /\/download(?:\/|$)/i.test(u.pathname)) return 'file';
-        if (/\/(?:embed|e|p|s|v|live-stream|stream|player)(?:\/|$)/i.test(u.pathname)) return 'embed';
+        if (/\/(?:embed(?:ed|ded)?|e|p|s|v|live-stream|stream|player)(?:\/|$)/i.test(u.pathname)) return 'embed';
         return 'unknown';
     } catch { return 'unknown'; }
 };

@@ -981,6 +981,15 @@
     container.replaceChildren(...tmp.childNodes);
   }
 
+  function parseVoteCount(raw) {
+    if (typeof raw === "number") return Number.isFinite(raw) && raw > 0 ? Math.round(raw) : null;
+    const text = String(raw ?? "").trim().replace(/,/g, "");
+    const match = text.match(/^(\d+(?:\.\d+)?)\s*([KMB])?$/i);
+    if (!match) return null;
+    const factor = ({ K: 1e3, M: 1e6, B: 1e9 })[String(match[2] || "").toUpperCase()] || 1;
+    const value = Number(match[1]) * factor;
+    return Number.isFinite(value) && value > 0 ? Math.round(value) : null;
+  }
   function formatVotes(n) {
     const num = Number(n);
     if (!Number.isFinite(num) || num <= 0) return "";
@@ -1454,11 +1463,11 @@
     };
   }
   function renderImdbBadgeInline(rating, source, votes = null, large = false) {
-    const isImdb = !source || /imdb/i.test(source);
+    const isImdb = /imdb/i.test(String(source || ""));
     const score = rating ? Number(rating).toFixed(1) : "";
     const logo = isImdb
       ? `<span class="mr-imdb-logo${large ? " lg" : ""}">IMDb</span>`
-      : `<span class="mr-src-pill">${esc(source)}</span>`;
+      : `<span class="mr-src-pill">${esc(String(source || "Rating"))}</span>`;
     if (!score) return `${logo}<span class="mr-hero-votes">Unrated</span>`;
     const vStr = votes ? formatVotes(votes) : "";
     return `${logo}<span class="mr-hero-score"><span class="mr-star">★</span>${score}<small>/10</small></span>${vStr ? `<span class="mr-hero-votes">(${esc(vStr)})</span>` : ""}`;
@@ -2246,7 +2255,10 @@
       const data = await runIMDbPriority(() => fetchJSON(`https://imdb.iamidiotareyoutoo.com/search?tt=${encodeURIComponent(imdbId)}`, signal, 4400), highPriority);
       const s = data?.short || {}, top = data?.top || {}, main = data?.main || {}, fake = data?.fake || {}, story = data?.storyLine || {}, alt = data?.imdb || {};
       const ratingVal = s?.aggregateRating?.ratingValue ?? top?.ratingsSummary?.aggregateRating ?? main?.ratingsSummary?.aggregateRating ?? alt?.rating ?? null;
-      const ratingVotes = s?.aggregateRating?.ratingCount ?? top?.ratingsSummary?.voteCount ?? main?.ratingsSummary?.voteCount ?? alt?.votes ?? null;
+      const ratingVotesRaw = s?.aggregateRating?.ratingCount ?? top?.ratingsSummary?.voteCount ?? main?.ratingsSummary?.voteCount ?? alt?.votes ?? null;
+      const ratingVotes = parseVoteCount(ratingVotesRaw);
+      const ratingNumber = Number(ratingVal);
+      const hasValidRating = Number.isFinite(ratingNumber) && ratingNumber > 0 && ratingNumber <= 10;
       const certCands = [
         { val: s?.contentRating, src: "IMDb" }, { val: top?.certificate?.rating, src: "IMDb" },
         { val: main?.certificate?.rating, src: "IMDb" }, { val: story?.certificate?.rating, src: "IMDb" },
@@ -2343,7 +2355,7 @@
         }
       }
       const res = {
-        rating: ratingVal ? Number(ratingVal) : null, ratingSource: ratingVal ? "IMDb" : null, ratingVotes: ratingVotes ? Number(ratingVotes) : null, age,
+        rating: hasValidRating ? ratingNumber : null, ratingSource: hasValidRating ? "IMDb" : null, ratingVotes: hasValidRating ? ratingVotes : null, ratingIsCanonical: hasValidRating, age,
         year: Number(top?.releaseYear?.year || alt?.year || (s?.datePublished ? String(s.datePublished).slice(0, 4) : 0)) || null,
         endYear: Number(top?.releaseYear?.endYear || 0) || null, type: isSeries ? "series" : (typeStr ? "movie" : null),
         seasonsCount: isSeries && seasonsArrLen ? seasonsArrLen : null,
@@ -3299,16 +3311,22 @@
     if (!data) return;
     if (data.title && !item.title) item.title = data.title;
     const prevRatingSrc = item.ratingSource || "";
-    if (data.rating && (!item.rating || (data.ratingSource === "IMDb" && item.ratingSource !== "IMDb"))) {
-      item.rating = data.rating;
-      item.ratingSource = data.ratingSource || "IMDb";
-      if (data.ratingSource !== prevRatingSrc && !data.ratingVotes) item.ratingVotes = null;
+    if (data.rating && data.ratingIsCanonical && /imdb/i.test(String(data.ratingSource || ""))) {
+      item.rating = Number(data.rating);
+      item.ratingSource = "IMDb";
+      item.ratingVotes = parseVoteCount(data.ratingVotes);
+      item._imdbRatingVerified = true;
+    } else if (data.rating && !item._imdbRatingVerified && (!item.rating || (data.ratingSource === "IMDb" && item.ratingSource !== "IMDb"))) {
+      item.rating = Number(data.rating);
+      item.ratingSource = data.ratingSource || "Rating";
+      if (data.ratingSource !== prevRatingSrc) item.ratingVotes = parseVoteCount(data.ratingVotes);
+      else if (data.ratingVotes && !item.ratingVotes) item.ratingVotes = parseVoteCount(data.ratingVotes);
     }
-    if (data.ratingVotes) {
+    if (data.ratingVotes && !item._imdbRatingVerified) {
       const incSrc = data.ratingSource || "";
       const curSrc = item.ratingSource || "";
       const sameFamily = (!curSrc || !incSrc || curSrc === incSrc || (/imdb/i.test(curSrc) && /imdb/i.test(incSrc)));
-      if (sameFamily && (!item.ratingVotes || data.ratingVotes > item.ratingVotes)) item.ratingVotes = data.ratingVotes;
+      if (sameFamily && (!item.ratingVotes || data.ratingVotes > item.ratingVotes)) item.ratingVotes = parseVoteCount(data.ratingVotes);
     }
     if (data.age) {
       const incPrio = Number(data.age.prio || 0);
@@ -4017,6 +4035,9 @@
         episodeCode: epCode
       });
       const epEnc = esc(payload);
+      const sourceLinks = window.getSourcePlayerLinks?.(m) || [];
+      const mediaLinks = [m.url, ...(Array.isArray(m.sources) ? m.sources : [])].filter(Boolean);
+      const embedOnly = sourceLinks.length > 0 && mediaLinks.length > 0 && mediaLinks.every(link => window.getMediaLinkKind?.(link) === 'embed');
       const midLabel = m.size ? String(m.size).trim() : (m.hasCustomType && m.label ? String(m.label).trim() : "HD");
       const midIconSvg = m.kind === "audio"
         ? `<svg class="mr-sheet-vid-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`
@@ -4025,11 +4046,13 @@
       const dlIcoSvg = `<svg class="mr-sheet-btn-ico mr-dl-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>`;
       const dlTickSvg = `<svg class="mr-sheet-btn-ico mr-dl-tick" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>`;
       const customHint = (m.hasCustomType && m.label) ? ` (${m.label})` : "";
-      return `<div class="mr-sheet-media-unit${window.getSourcePlayerLinks?.(m).length ? " has-source" : ""}">
-        <button type="button" class="mr-sheet-btn is-play" data-mr-sheet-play="${epEnc}" title="Play${esc(customHint)}" aria-label="Play${esc(customHint)}">${playSvg}<span class="mr-sheet-lbl">Play</span></button>
+      return `<div class="mr-sheet-media-unit${sourceLinks.length && !embedOnly ? " has-source" : ""}${embedOnly ? " is-embed-only" : ""}">
+        ${embedOnly
+          ? `<button type="button" class="mr-sheet-btn is-play" data-mr-sheet-source="${epEnc}" title="Play on source" aria-label="Play on source">${playSvg}<span class="mr-sheet-lbl">Play</span></button>`
+          : `<button type="button" class="mr-sheet-btn is-play" data-mr-sheet-play="${epEnc}" title="Play${esc(customHint)}" aria-label="Play${esc(customHint)}">${playSvg}<span class="mr-sheet-lbl">Play</span></button>
         <div class="mr-sheet-media-mid" title="${esc(midLabel)}${esc(customHint)}">${midIconSvg}<span class="mr-sheet-sz">${esc(midLabel)}</span></div>
-        ${window.getSourcePlayerLinks?.(m).length ? `<button type="button" class="mr-sheet-btn is-source" data-mr-sheet-source="${epEnc}">${playSvg}<span class="mr-sheet-lbl">Play on source</span></button>` : ""}
-        <button type="button" class="mr-sheet-btn is-dl" data-mr-sheet-dl="${epEnc}" title="Download${esc(customHint)}" aria-label="Download${esc(customHint)}">${dlIcoSvg}${dlTickSvg}<span class="mr-sheet-lbl" data-mr-dl-state>Download</span></button>
+        ${sourceLinks.length ? `<button type="button" class="mr-sheet-btn is-source" data-mr-sheet-source="${epEnc}">${playSvg}<span class="mr-sheet-lbl">Play on source</span></button>` : ""}
+        <button type="button" class="mr-sheet-btn is-dl" data-mr-sheet-dl="${epEnc}" title="Download${esc(customHint)}" aria-label="Download${esc(customHint)}">${dlIcoSvg}${dlTickSvg}<span class="mr-sheet-lbl" data-mr-dl-state>Download</span></button>`}
       </div>`;
     }).join("");
     return `<div class="mr-sheet-media-wrap">${rows}</div>`;
@@ -4614,7 +4637,7 @@
             <div class="mr-spot-eyebrow"><span class="mr-tricolor-bar" aria-hidden="true"></span><span>${trendingFeed.india[0] ? "#1 TRENDING IN INDIA" : "#1 TRENDING GLOBAL"}</span></div>
             <div class="mr-spot-title">${esc(spot.title)}</div>
             <div class="mr-spot-meta">
-              ${spot.rating ? `<span class="mr-imdb-logo" style="font-size:8px;padding:1px 4px;">IMDb</span><b style="color:#f5c518;font-size:11px;">★ ${Number(spot.rating).toFixed(1)}</b>` : ""}
+              ${spot.rating ? `<span class="${/imdb/i.test(String(spot.ratingSource || "")) ? "mr-imdb-logo" : "mr-src-pill"}" style="font-size:8px;padding:1px 4px;">${esc(String(spot.ratingSource || "Rating"))}</span><b style="color:#f5c518;font-size:11px;">★ ${Number(spot.rating).toFixed(1)}${spot.ratingVotes ? ` (${esc(formatVotes(spot.ratingVotes))})` : ""}</b>` : ""}
               <span>${esc([spot.year, spot.type === "series" ? "Series" : "Movie"].filter(Boolean).join(" · "))}</span>
             </div>
             <span class="mr-spot-cta">View Details &amp; Trailer →</span>
@@ -7780,6 +7803,7 @@
 
   let posterRotatorTimer = 0;
   let posterRotatorEarlyTimer = 0;
+  const posterRetryAfter = new Map();
   function stopGlobalPosterTicker() {
     if (posterRotatorTimer) { clearInterval(posterRotatorTimer); posterRotatorTimer = 0; }
     if (posterRotatorEarlyTimer) { clearTimeout(posterRotatorEarlyTimer); posterRotatorEarlyTimer = 0; }
@@ -7817,22 +7841,25 @@
         curIdx = pool.findIndex(u => visualImgKey(u) === ck);
       }
       let nextUrl = "";
-      for (let attempt = 0; attempt < 8 && pool.length >= 2; attempt++) {
-        const nextIdx = ((curIdx >= 0 ? curIdx : 0) + 1) % pool.length;
+      const failedThisTick = new Set();
+      const baseIdx = curIdx >= 0 ? curIdx : pool.length - 1;
+      const attempts = Math.min(4, pool.length - 1);
+      for (let attempt = 0; attempt < attempts; attempt++) {
+        const nextIdx = (baseIdx + attempt + 1) % pool.length;
         const candUrl = pool[nextIdx];
-        if (!candUrl || candUrl === curSrc || visualImgKey(candUrl) === visualImgKey(curSrc)) {
-          pool.splice(nextIdx, 1);
-          if (curIdx > nextIdx) curIdx--;
-          continue;
-        }
+        const candKey = visualImgKey(candUrl || "");
+        if (!candUrl || candUrl === curSrc || candKey === visualImgKey(curSrc) || failedThisTick.has(candKey)) continue;
+        if (Number(posterRetryAfter.get(candKey) || 0) > Date.now()) continue;
         const ok = await predecodeImg(candUrl, 20, isPortraitSlot ? "portrait" : "any");
         if (!imgEl.isConnected || document.hidden) { imgEl.dataset.mrRotBusy = "0"; return; }
         if (ok) {
+          posterRetryAfter.delete(candKey);
           nextUrl = candUrl;
           break;
         }
-        pool.splice(nextIdx, 1);
-        if (curIdx > nextIdx) curIdx--;
+        failedThisTick.add(candKey);
+        posterRetryAfter.set(candKey, Date.now() + 15000);
+        if (posterRetryAfter.size > 120) posterRetryAfter.delete(posterRetryAfter.keys().next().value);
       }
       if (pool.length > 1) imgEl.setAttribute("data-mr-rot-pool", JSON.stringify(pool));
       else imgEl.removeAttribute("data-mr-rot-pool");
@@ -8888,8 +8915,8 @@
     if (item.runtime) badges.push(`<span class="mr-badge">⏱ ${esc(item.runtime)}</span>`);
     if (item.imdbId) badges.push(`<span class="mr-badge b-imdb">${esc(item.imdbId)}</span>`);
 
-    const isImdbRating = !item.ratingSource || /imdb/i.test(item.ratingSource);
-    const ratingHeadHtml = isImdbRating ? `<span class="mr-imdb-logo">IMDb</span>` : `<span>${esc(item.ratingSource)} Rating</span>`;
+    const isImdbRating = /imdb/i.test(String(item.ratingSource || ""));
+    const ratingHeadHtml = isImdbRating ? `<span class="mr-imdb-logo">IMDb</span>` : `<span>${esc(String(item.ratingSource || "Rating"))} Rating</span>`;
     const ratingValHtml = item.rating
       ? `<span style="color:#f5c518;">★</span><span>${Number(item.rating).toFixed(1)}</span><small style="font-size:10px;color:var(--mr-muted);font-weight:700;">/10</small>`
       : `<span style="color:var(--mr-text-2);font-size:12.5px;">Unrated</span>`;

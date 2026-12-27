@@ -6004,3 +6004,26 @@ html.day-theme-active #movie-detail-sheet.has-show-theme .mr-hero-info {
 html.day-theme-active #movie-detail-sheet.has-show-theme .mr-hero-info {
   text-shadow: 0 1px 2px rgba(255,255,255,.92), 0 0 9px rgba(255,255,255,.82);
 }
+.mr-sheet-media-unit.is-embed-only {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-bg-img.is-loaded {
+  opacity: 1 !important;
+  filter: none !important;
+}
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-bg-scrim {
+  display: none !important;
+  background: transparent !important;
+}
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-hero-info,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-hero-title,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-hero-tagline,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-hero-eyebrow,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-hero-alt,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-hero-parent,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-hero-score,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-hero-votes {
+  color: #fff !important;
+  text-shadow: 0 1px 3px rgba(0,0,0,.98), 0 0 9px rgba(0,0,0,.86);
+}
