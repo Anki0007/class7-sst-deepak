@@ -6496,3 +6496,411 @@ html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-rat
   white-space: nowrap;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9) !important;
 }
+/* Premium frosted surfaces, kept light for older phones. */
+:root {
+  --mr-glass-fill: rgba(10, 16, 30, .68);
+  --mr-glass-soft: rgba(12, 18, 32, .48);
+  --mr-glass-edge: rgba(226, 232, 240, .30);
+  --mr-glass-highlight: rgba(255, 255, 255, .18);
+  --mr-glass-shadow: rgba(2, 6, 23, .20);
+}
+html.day-theme-active {
+  --mr-glass-fill: rgba(248, 250, 255, .76);
+  --mr-glass-soft: rgba(255, 255, 255, .62);
+  --mr-glass-edge: rgba(255, 255, 255, .78);
+  --mr-glass-highlight: rgba(255, 255, 255, .62);
+  --mr-glass-shadow: rgba(15, 23, 42, .10);
+}
+
+/* Main panels: search suggestions, request list, trending and detail stats. */
+.mr-search-credit-shell,
+.mr-pill-search-wrap,
+.mr-overlay-pill,
+.mr-card,
+.mr-spot-card,
+.mr-trend-strip,
+.mr-trend-card,
+.mr-kpi-card,
+.mr-req-card,
+.mr-notif-box,
+.mr-notif-item,
+.mr-score-ribbon,
+.mr-award-ribbon,
+.mr-crew-chip,
+.mr-trailer-card,
+.mr-ep-card,
+.mr-req-ep-card,
+.mr-admin-msg-box {
+  border-color: var(--mr-glass-edge);
+  background: linear-gradient(135deg, var(--mr-glass-highlight), transparent 58%), var(--mr-glass-fill);
+  box-shadow: inset 0 1px 0 var(--mr-glass-highlight), 0 5px 16px var(--mr-glass-shadow);
+}
+html.day-theme-active .mr-spot-card {
+  border-color: var(--mr-glass-edge);
+  background: linear-gradient(135deg, var(--mr-glass-highlight), rgba(255,255,255,.16) 60%), var(--mr-glass-fill);
+}
+.mr-req-card.status-pending {
+  background: linear-gradient(135deg, rgba(245,158,11,.15), transparent 55%), var(--mr-glass-fill);
+}
+.mr-req-card.status-approved {
+  background: linear-gradient(135deg, rgba(34,197,94,.14), transparent 55%), var(--mr-glass-fill);
+}
+.mr-req-card.status-disapproved {
+  background: linear-gradient(135deg, rgba(239,68,68,.14), transparent 55%), var(--mr-glass-fill);
+}
+html.day-theme-active .mr-req-card.status-pending {
+  background: linear-gradient(135deg, rgba(245,158,11,.12), transparent 58%), var(--mr-glass-fill);
+}
+html.day-theme-active .mr-req-card.status-approved {
+  background: linear-gradient(135deg, rgba(34,197,94,.11), transparent 58%), var(--mr-glass-fill);
+}
+html.day-theme-active .mr-req-card.status-disapproved {
+  background: linear-gradient(135deg, rgba(239,68,68,.11), transparent 58%), var(--mr-glass-fill);
+}
+.mr-trend-strip {
+  padding: 7px 5px;
+  border: 1px solid var(--mr-glass-edge);
+  border-radius: 15px;
+}
+.mr-trend-card {
+  box-sizing: border-box;
+  flex: 0 0 94px;
+  width: 94px;
+  padding: 4px;
+  border: 1px solid var(--mr-glass-edge);
+  border-radius: 14px;
+}
+.mr-card,
+.mr-req-card,
+.mr-ep-card,
+.mr-req-ep-card {
+  border-color: var(--mr-glass-edge);
+}
+
+/* Pills and controls use a shared translucent fill with a bright glass edge. */
+.mr-pill-btn,
+.mr-quick-chip,
+.mr-circle-btn,
+.mr-req-btn,
+.mr-season-tab,
+.mr-ep-filter,
+.mr-ep-sort,
+.mr-ep-chip,
+.mr-qchip,
+.mr-src-pill,
+.mr-det-req-badge,
+.mr-req-user-pill,
+.mr-req-meta-pill,
+.mr-req-genre-pill {
+  border-color: var(--mr-glass-edge);
+  background: linear-gradient(135deg, var(--mr-glass-highlight), transparent 70%), var(--mr-glass-soft);
+  box-shadow: inset 0 1px 0 var(--mr-glass-highlight);
+}
+.mr-pill-btn.active {
+  background: linear-gradient(135deg, rgba(56,189,248,.24), rgba(99,102,241,.12));
+  border-color: rgba(125, 211, 252, .62);
+}
+html.day-theme-active .mr-pill-btn.active {
+  background: linear-gradient(135deg, rgba(14,165,233,.17), rgba(124,58,237,.10));
+}
+.mr-kpi-card.active {
+  background: linear-gradient(135deg, rgba(56,189,248,.24), rgba(99,102,241,.12));
+}
+.mr-kpi-card.is-pend.active { background: linear-gradient(135deg, rgba(245,158,11,.25), rgba(217,119,6,.10)); }
+.mr-kpi-card.is-ok.active { background: linear-gradient(135deg, rgba(34,197,94,.22), rgba(22,163,74,.10)); }
+.mr-kpi-card.is-no.active { background: linear-gradient(135deg, rgba(239,68,68,.22), rgba(220,38,38,.10)); }
+.mr-genre-pill,
+.mr-age-chip,
+.mr-status-dot,
+.mr-badge,
+.mr-univ-badge,
+.mr-ep-chip,
+.mr-qchip,
+.mr-age-cd-bar,
+.mr-trailer-btn,
+.mr-cta-req,
+.mr-cta-icon,
+.mr-sheet-btn {
+  border-color: var(--mr-glass-edge);
+  box-shadow: inset 0 1px 0 var(--mr-glass-highlight), 0 2px 8px var(--mr-glass-shadow);
+}
+
+/* Keep the poster-derived detail palette while giving its existing surfaces glass depth. */
+#movie-detail-sheet.has-show-theme .mr-score-ribbon,
+#movie-detail-sheet.has-show-theme .mr-ep-card,
+#movie-detail-sheet.has-show-theme .mr-season-tab,
+#movie-detail-sheet.has-show-theme .mr-crew-chip,
+#movie-detail-sheet.has-show-theme .mr-trailer-card {
+  background-image: linear-gradient(135deg, rgba(255,255,255,.20), rgba(255,255,255,.04) 62%), linear-gradient(90deg, var(--mr-surf-l) 0%, var(--mr-surf-m) 50%, var(--mr-surf-r) 100%);
+  border-color: var(--mr-bar-bd);
+}
+#movie-detail-sheet.has-show-theme .mr-genre-pill,
+#movie-detail-sheet.has-show-theme .mr-age-chip,
+#movie-detail-sheet.has-show-theme .mr-status-dot,
+#movie-detail-sheet.has-show-theme .mr-age-gate-box,
+#movie-detail-sheet.has-show-theme .mr-age-cd-bar,
+#movie-detail-sheet.has-show-theme .mr-ep-chip,
+#movie-detail-sheet.has-show-theme .mr-qchip,
+#movie-detail-sheet.has-show-theme .mr-season-tab,
+#movie-detail-sheet.has-show-theme .mr-ep-filter,
+#movie-detail-sheet.has-show-theme .mr-ep-sort,
+#movie-detail-sheet.has-show-theme .mr-cta-icon,
+#movie-detail-sheet.has-show-theme .mr-trailer-btn,
+#movie-detail-sheet.has-show-theme .mr-cta-req,
+#movie-detail-sheet.has-show-theme .mr-sheet-btn {
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.26), 0 3px 10px rgba(2,6,23,.16);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .mr-search-credit-shell,
+  .mr-pill-search-wrap,
+  .mr-overlay-pill,
+  .mr-circle-btn,
+  .mr-pill-btn,
+  .mr-quick-chip,
+  .mr-card,
+  .mr-spot-card,
+  .mr-trend-strip,
+  .mr-trend-card,
+  .mr-kpi-card,
+  .mr-req-card,
+  .mr-notif-box,
+  .mr-notif-item,
+  .mr-req-btn,
+  .mr-score-ribbon,
+  .mr-award-ribbon,
+  .mr-crew-chip,
+  .mr-age-chip,
+  .mr-status-dot,
+  .mr-genre-pill,
+  .mr-badge,
+  .mr-univ-badge,
+  .mr-age-gate-box,
+  .mr-age-cd-bar,
+  .mr-trailer-btn,
+  .mr-cta-req,
+  .mr-cta-icon,
+  .mr-trailer-card,
+  .mr-trailer-bar,
+  .mr-season-tab,
+  .mr-ep-filter,
+  .mr-ep-sort,
+  .mr-ep-card,
+  .mr-ep-chip,
+  .mr-qchip,
+  .mr-req-ep-card,
+  .mr-req-user-pill,
+  .mr-req-meta-pill,
+  .mr-req-genre-pill,
+  .mr-sheet-btn {
+    -webkit-backdrop-filter: blur(3px) saturate(118%);
+    backdrop-filter: blur(3px) saturate(118%);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .mr-search-credit-shell,
+  .mr-pill-search-wrap,
+  .mr-overlay-pill,
+  .mr-card,
+  .mr-spot-card,
+  .mr-trend-strip,
+  .mr-trend-card,
+  .mr-kpi-card,
+  .mr-req-card,
+  .mr-notif-box,
+  .mr-notif-item,
+  .mr-score-ribbon,
+  .mr-age-gate-box,
+  .mr-ep-card,
+  .mr-req-ep-card {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+/* Final glass coverage for secondary bars, suggestion rows and badges. */
+.mr-chip-strip {
+  padding: 5px;
+  border: 1px solid var(--mr-glass-edge);
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--mr-glass-highlight), transparent 70%), var(--mr-glass-soft);
+  box-shadow: inset 0 1px 0 var(--mr-glass-highlight);
+}
+.mr-stat-tile,
+.mr-det-suggest-box,
+.mr-det-sug-row,
+.mr-det-quota-bar {
+  border-color: var(--mr-glass-edge);
+  background: linear-gradient(135deg, var(--mr-glass-highlight), transparent 65%), var(--mr-glass-fill);
+  box-shadow: inset 0 1px 0 var(--mr-glass-highlight), 0 4px 12px var(--mr-glass-shadow);
+}
+.mr-sec-badge {
+  background: linear-gradient(135deg, var(--mr-glass-highlight), transparent 70%), var(--mr-glass-soft);
+  border-color: var(--mr-glass-edge);
+  box-shadow: inset 0 1px 0 var(--mr-glass-highlight);
+}
+.mr-spot-cta {
+  background: linear-gradient(135deg, rgba(255,255,255,.22), transparent 55%), linear-gradient(90deg, rgba(124,58,237,.82), rgba(79,70,229,.76));
+  border: 1px solid rgba(221,214,254,.62);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.42), 0 3px 9px var(--mr-glass-shadow);
+}
+.mr-trend-rank {
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.38), 0 2px 8px rgba(2,6,23,.24);
+}
+.mr-cast-card {
+  border-color: var(--mr-glass-edge);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 4px 12px var(--mr-glass-shadow);
+}
+.mr-quota-top-box {
+  background: rgba(127, 29, 29, .78);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 5px 15px rgba(2,6,23,.18);
+}
+html.day-theme-active .mr-quota-top-box {
+  background: rgba(255, 241, 242, .82);
+}
+/* Glass highlights on action buttons preserve their original color identity. */
+.mr-trailer-btn {
+  background-image: linear-gradient(135deg, rgba(255,255,255,.23), rgba(255,255,255,.02) 58%), linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
+}
+.mr-cta-req.primary {
+  background-image: linear-gradient(135deg, rgba(255,255,255,.25), rgba(255,255,255,.03) 58%), linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%);
+}
+.mr-cta-req.force {
+  background-image: linear-gradient(135deg, rgba(255,255,255,.28), rgba(255,255,255,.03) 58%), linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+}
+.mr-cta-req.disapprove,
+.mr-cta-req.locked,
+.mr-cta-icon {
+  background-image: linear-gradient(135deg, rgba(255,255,255,.22), transparent 62%);
+}
+.mr-sheet-btn.is-play {
+  background-image: linear-gradient(135deg, rgba(255,255,255,.24), rgba(255,255,255,.02) 62%), linear-gradient(135deg, #059669 0%, #10b981 55%, #047857 100%);
+}
+.mr-sheet-btn.is-dl {
+  background-image: linear-gradient(135deg, rgba(255,255,255,.24), rgba(255,255,255,.02) 62%), linear-gradient(135deg, #2563eb 0%, #0284c7 100%);
+}
+.mr-sheet-btn.is-dl.is-v1-loading {
+  background-image: linear-gradient(135deg, rgba(255,255,255,.24), rgba(255,255,255,.02) 62%), linear-gradient(135deg, #0369a1 0%, #0891b2 55%, #06b6d4 100%);
+}
+.mr-sheet-btn.is-dl.is-v1-done {
+  background-image: linear-gradient(135deg, rgba(255,255,255,.24), rgba(255,255,255,.02) 62%), linear-gradient(135deg, #0d9488 0%, #0284c7 100%);
+}
+.mr-sheet-btn.is-dl.is-v2 {
+  background-image: linear-gradient(135deg, rgba(255,255,255,.24), rgba(255,255,255,.02) 62%), linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+}
+/* Keep poster-derived surfaces and CTA hues; add only a translucent highlight. */
+#movie-detail-sheet.has-show-theme .mr-cta-req.primary {
+  background-image: linear-gradient(135deg, rgba(255,255,255,.24), rgba(255,255,255,.02) 58%), var(--mr-cta-grad);
+  border-color: var(--mr-cta-bd);
+}
+#movie-detail-sheet.has-show-theme .mr-cta-icon {
+  background-image: linear-gradient(135deg, rgba(255,255,255,.22), transparent 62%), linear-gradient(135deg, var(--mr-surf-l), var(--mr-surf-r));
+  border-color: var(--mr-bar-bd);
+}
+#movie-detail-sheet.has-show-theme .mr-stat-tile,
+#movie-detail-sheet.has-show-theme .mr-det-suggest-box,
+#movie-detail-sheet.has-show-theme .mr-det-sug-row {
+  background: linear-gradient(135deg, rgba(255,255,255,.20), transparent 62%), linear-gradient(90deg, var(--mr-surf-l), var(--mr-surf-m) 50%, var(--mr-surf-r));
+  border-color: var(--mr-bar-bd);
+}
+#movie-detail-sheet.has-show-theme .mr-det-quota-bar {
+  border-color: var(--mr-bar-bd);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.24), 0 4px 12px var(--mr-glass-shadow);
+}
+html.day-theme-active {
+  --mr-glass-fill: rgba(248, 250, 255, .68);
+  --mr-glass-soft: rgba(255, 255, 255, .52);
+  --mr-glass-edge: rgba(255, 255, 255, .88);
+  --mr-glass-highlight: rgba(255, 255, 255, .74);
+  --mr-glass-shadow: rgba(15, 23, 42, .12);
+}
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-det-suggest-box,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-det-sug-row,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-stat-tile {
+  background: linear-gradient(135deg, rgba(255,255,255,.42), transparent 62%), linear-gradient(90deg, var(--mr-surf-l), var(--mr-surf-m) 50%, var(--mr-surf-r));
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  #movie-detail-sheet.has-show-theme .mr-score-ribbon,
+  #movie-detail-sheet.has-show-theme .mr-age-gate-box,
+  #movie-detail-sheet.has-show-theme .mr-quota-top-box,
+  #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-genre-pill,
+  #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-age-chip,
+  #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-status-dot {
+    -webkit-backdrop-filter: blur(3px) saturate(118%);
+    backdrop-filter: blur(3px) saturate(118%);
+  }
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .mr-chip-strip,
+  .mr-stat-tile,
+  .mr-det-suggest-box,
+  .mr-det-sug-row,
+  .mr-det-quota-bar,
+  .mr-sec-badge,
+  .mr-spot-cta,
+  .mr-trend-rank,
+  .mr-cast-card,
+  .mr-quota-top-box {
+    -webkit-backdrop-filter: blur(3px) saturate(118%);
+    backdrop-filter: blur(3px) saturate(118%);
+  }
+}
+/* Glass finish for search, cast and secondary action buttons. */
+.mr-pill-go {
+  background-image: linear-gradient(135deg, rgba(255,255,255,.25), rgba(255,255,255,.02) 62%), linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+  border: 1px solid rgba(255,255,255,.28);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.34), 0 2px 8px var(--mr-glass-shadow);
+}
+#movie-detail-sheet.has-show-theme .mr-pill-go {
+  background-image: linear-gradient(135deg, rgba(255,255,255,.24), transparent 62%), var(--mr-cta-grad);
+  border-color: var(--mr-cta-bd);
+}
+.mr-pill-clear,
+.mr-cc-item,
+.mr-req-sdel-btn,
+.mr-btn,
+.mr-ep-req {
+  border-color: var(--mr-glass-edge);
+  background-image: linear-gradient(135deg, var(--mr-glass-highlight), transparent 68%);
+  box-shadow: inset 0 1px 0 var(--mr-glass-highlight), 0 2px 8px var(--mr-glass-shadow);
+}
+.mr-cc-item {
+  border: 1px solid var(--mr-glass-edge);
+  border-radius: 12px;
+  background-color: var(--mr-glass-soft);
+}
+.mr-pill-clear { border: 1px solid var(--mr-glass-edge); }
+.mr-btn:not(.approve):not(.disapprove):not(.primary):not(.danger-icon),
+.mr-ep-req:not(.saved) {
+  background-color: var(--mr-glass-soft);
+}
+.mr-req-btn.saved,
+.mr-ep-req.saved,
+.mr-btn.approve { background-color: rgba(34, 197, 94, .22); }
+.mr-req-btn.remove,
+.mr-req-btn.locked,
+.mr-btn.disapprove,
+.mr-btn.danger-icon { background-color: rgba(239, 68, 68, .22); }
+.mr-req-btn.force { background-color: rgba(245, 158, 11, .24); }
+.mr-btn.primary,
+.mr-ep-req { background-color: rgba(124, 58, 237, .20); }
+html.day-theme-active .mr-req-btn.saved,
+html.day-theme-active .mr-ep-req.saved,
+html.day-theme-active .mr-btn.approve { background-color: rgba(220, 252, 231, .72); }
+html.day-theme-active .mr-req-btn.remove,
+html.day-theme-active .mr-req-btn.locked,
+html.day-theme-active .mr-btn.disapprove,
+html.day-theme-active .mr-btn.danger-icon { background-color: rgba(254, 226, 226, .76); }
+html.day-theme-active .mr-req-btn.force { background-color: rgba(254, 243, 199, .76); }
+html.day-theme-active .mr-btn.primary,
+html.day-theme-active .mr-ep-req { background-color: rgba(237, 233, 254, .76); }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .mr-pill-go,
+  .mr-pill-clear,
+  .mr-cc-item,
+  .mr-req-sdel-btn,
+  .mr-btn,
+  .mr-ep-req {
+    -webkit-backdrop-filter: blur(3px) saturate(118%);
+    backdrop-filter: blur(3px) saturate(118%);
+  }
+}
