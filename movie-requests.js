@@ -4442,43 +4442,111 @@
         || ((b._rel || 0) - (a._rel || 0))
       );
     }
+    const originalOrder = new Map(list.map((item, index) => [item, index]));
+    const safetyTier = new Map();
+    for (const item of list) {
+      const hasThumbnail = Boolean(item._mrSuggestionThumbUrl || cleanImgUrl(item.poster)
+        || (Array.isArray(item.posterPool) && item.posterPool.some(url => cleanImgUrl(url)))
+        || (item.imdbId && /^tt\d{6,10}$/i.test(item.imdbId)));
+      const age = sanitizeAgeDisplay(item.age);
+      const tier = !hasThumbnail ? 3 : (Number(age?.minAge || 0) >= 18 ? 1 : (getAdultBlurState(item).blur ? 2 : 0));
+      safetyTier.set(item, tier);
+    }
+    list.sort((a, b) => (safetyTier.get(a) - safetyTier.get(b)) || (originalOrder.get(a) - originalOrder.get(b)));
     return list;
   }
 
   // ---------- Card Rendering ----------
-  function buildCardBodyHTML(item) {
-    const saved = isRequested(item.uid), isEp = item.type === "episode", yearStr = formatYearDisplay(item), seStr = formatSeasonsEpsShort(item);
+  function getSearchSuggestionStatus(item) {
     const st = item.statusObj || normalizeShowStatus(item.statusRaw, item);
-    const badges = [];
-    if (item._isTrending) badges.push(`<span class="mr-badge b-trending">🔥 Trending${item.trendingRank && item.trendingRank <= 50 ? ` #${item.trendingRank}` : ""}</span>`);
-    if (isEp && item.seasonNum && item.episodeNum) badges.push(`<span class="mr-badge b-ep">S${String(item.seasonNum).padStart(2, "0")}E${String(item.episodeNum).padStart(2, "0")}</span>`);
-    else badges.push(`<span class="mr-badge">${esc(item.type)}</span>`);
-    if (st) badges.push(`<span class="mr-badge ${st.cls}">● ${esc(st.label)}</span>`);
-    const cleanAge = sanitizeAgeDisplay(item.age);
-    if (cleanAge) badges.push(`<span class="mr-badge b-age-${cleanAge.tier}">${esc(cleanAge.short)}</span>`);
-    if (item.matchedSeasonInfo) badges.push(`<span class="mr-badge b-ep">${esc(item.matchedSeasonInfo)}</span>`);
-    else if (seStr) badges.push(`<span class="mr-badge b-seasons">${esc(seStr)}</span>`);
-
-    const subParts = [];
-    if (isEp && item.parentShow) subParts.push(item.parentShow);
-    if (yearStr) subParts.push(yearStr);
-    if (item.genres?.length) subParts.push(item.genres.slice(0, 2).join(" · "));
-    if (item.runtime) subParts.push(item.runtime);
-    if (item.network) subParts.push(item.network);
-    if (item.airDate && isEp) subParts.push(isUpcomingDate(item.airDate) ? `TBA · ${formatShortDate(item.airDate)}` : formatShortDate(item.airDate));
-    const castNames = item.cast?.length ? item.cast.slice(0, 3).join(", ") : "";
-
-    const btnMeta = resolveActionBtnMeta(item.uid, item);
+    const key = String(st?.key || '').toLowerCase();
+    if (key === 'ongoing') return { key: 'ongoing', label: 'Ongoing' };
+    if (key === 'ended' || key === 'cancelled') return { key: 'finished', label: 'Finished' };
+    if (key === 'tbd') return { key: 'tbd', label: 'To Be Decided' };
+    return null;
+  }
+  function formatSearchSuggestionYear(item, status) {
+    const release = parseYearFromReleaseInfo(item.releaseInfo);
+    const start = Number(item.year) || release.year || null;
+    const end = Number(item.endYear) || release.endYear || null;
+    if (!start) return '';
+    const showLike = item.type === 'series' || item.type === 'anime' || item.type === 'episode';
+    if (showLike && end && end !== start) return `${start} - ${end}`;
+    if (showLike && status?.key === 'ongoing') return `${start} -`;
+    return String(start);
+  }
+  function renderSearchSuggestionRating(item) {
+    const value = Number(item?.rating);
+    if (!Number.isFinite(value) || value <= 0) return '';
+    const source = String(item.ratingSource || '').trim();
+    const lower = source.toLowerCase();
+    let kind = 'generic', brand = source ? source.slice(0, 4) : 'Score', score = value.toFixed(1);
+    if (/imdb/.test(lower)) {
+      kind = 'imdb'; brand = ''; score = value.toFixed(1);
+    } else if (/tv\s*maze|tvmaze/.test(lower)) {
+      kind = 'tvmaze'; brand = 'TVmaze'; score = value.toFixed(1);
+    } else if (/rotten|tomato/.test(lower)) {
+      kind = 'tomato'; brand = String.fromCodePoint(0x1F345); score = `${Math.round(value <= 10 ? value * 10 : value)}%`;
+    } else if (/metacritic/.test(lower)) {
+      kind = 'metacritic'; brand = 'MC'; score = String(Math.round(value <= 10 ? value * 10 : value));
+    } else if (/anilist/.test(lower)) {
+      kind = 'anilist'; brand = 'AL'; score = value.toFixed(1);
+    } else if (/\bmal\b|myanimelist/.test(lower)) {
+      kind = 'mal'; brand = 'MAL'; score = value.toFixed(1);
+    }
+    const badgeBrand = brand ? `<span class="mr-suggestion-rating-brand">${esc(brand)}</span>` : '';
+    const badgeScore = kind === 'imdb' ? `${String.fromCodePoint(0x2605)} ${score}` : score;
+    const titleText = kind === 'imdb' ? badgeScore : `${source || brand || 'Score'} ${score}`;
+    return `<span class="mr-suggestion-rating is-${kind}" title="${esc(titleText)}">${badgeBrand}<b>${esc(badgeScore)}</b></span>`;
+  }
+  function renderSearchSuggestionAge(item) {
+    const age = sanitizeAgeDisplay(item?.age);
+    return age?.short ? `<span class="mr-suggestion-age-badge">${esc(age.short)}</span>` : '';
+  }
+  function renderSearchSuggestionTitle(title) {
+    const text = String(title || '');
+    if (isAdminNow() || !text) return esc(text);
+    const pattern = new RegExp(`(?:${TRENDING_EXPLICIT_TITLE_RE.source})|(?:${TRENDING_EXPLICIT_TEXT_RE.source})`, 'gi');
+    let html = '', last = 0, match;
+    while ((match = pattern.exec(text))) {
+      if (match.index > last) html += esc(text.slice(last, match.index));
+      html += `<span class="mr-suggest-adult-word">${esc(match[0])}</span>`;
+      last = pattern.lastIndex;
+    }
+    return html + esc(text.slice(last));
+  }
+  function buildCardBodyHTML(item) {
+    const status = getSearchSuggestionStatus(item);
+    const yearStr = formatSearchSuggestionYear(item, status);
+    const rawRank = Number(item.trendingRank || (item.imdbId ? trendingRankMap.get(item.imdbId) : 0)) || 0;
+    const isTrending = Boolean(item._isTrending || (rawRank > 0 && rawRank <= 60));
+    const trendPrefix = isTrending
+      ? `<span class="mr-suggest-trend-mark">${String.fromCodePoint(0x1F525)}${rawRank > 0 && rawRank <= 10 ? `${rawRank}` : ''}</span>`
+      : '';
+    const typeLabel = item.type === 'anime movie' ? 'Anime Movie'
+      : item.type === 'series' ? 'Series'
+        : item.type === 'anime' ? 'Anime'
+          : item.type === 'episode' ? 'Episode'
+            : item.type === 'movie' ? 'Movie'
+              : String(item.type || 'Title').replace(/^./, ch => ch.toUpperCase());
+    const statusHtml = status
+      ? `<span class="mr-suggest-status is-${status.key}" role="img" aria-label="${esc(status.label)}"><i aria-hidden="true"></i></span>`
+      : '';
     return `
-      <div class="mr-card-top">
-        <div class="mr-card-title">${esc(item.title)} ${yearStr ? `<span class="mr-card-year">(${esc(yearStr)})</span>` : ""}</div>
-        <button type="button" class="mr-req-btn ${btnMeta.cls}" data-mr-toggle="${esc(item.uid)}" aria-label="${esc(btnMeta.label)}">${btnMeta.icon}</button>
-      </div>
-      <div class="mr-badges">${badges.join("")}</div>
-      ${subParts.length ? `<div class="mr-card-meta">${esc(subParts.join(" · "))}</div>` : ""}
-      ${castNames ? `<div class="mr-card-cast"><b>Cast:</b> ${esc(castNames)}</div>` : ""}`;
+      ${statusHtml}
+      <div class="mr-card-title">${trendPrefix}${renderSearchSuggestionTitle(item.title)}${yearStr ? ` <span class="mr-card-year">(${esc(yearStr)})</span>` : ''} <span class="mr-card-type-inline">${String.fromCodePoint(0x00B7)} ${esc(typeLabel)}</span></div>`;
   }
   const buildCardLoadingHTML = () => `<div class="mr-load-panel"><div class="mr-load-row"><span class="mr-spin"></span><span>Loading info...</span></div><div class="mr-skel w70"></div><div class="mr-skel w50"></div><div class="mr-skel w85"></div></div>`;
+  function syncSearchSuggestionPosterBadges(card, item) {
+    const poster = card?.querySelector('.mr-poster');
+    if (!poster) return;
+    const badgeHtml = `${renderSearchSuggestionAge(item)}${renderSearchSuggestionRating(item)}`;
+    const selector = '.mr-suggestion-age-badge, .mr-suggestion-rating, .mr-poster-rating';
+    const currentHtml = Array.from(poster.querySelectorAll(selector)).map(node => node.outerHTML).join('');
+    if (currentHtml === badgeHtml) return;
+    poster.querySelectorAll(selector).forEach(node => node.remove());
+    if (badgeHtml) poster.insertAdjacentHTML('beforeend', badgeHtml);
+  }
   function pickSearchSuggestionThumbnail(item) {
     if (!item) return { url: "" };
     const portraitPool = collectDistinctPosters([...(Array.isArray(item.posterPool) ? item.posterPool : []), item.poster], 240, false);
@@ -4494,11 +4562,12 @@
     return `<article class="mr-card ${item.isExactEpisodeHit ? "is-ep-hit" : ""}" data-mr-uid="${esc(item.uid)}">
       <div class="mr-poster">
         ${renderPosterInner(thumb.url, item.title, item.year || item.type, 240, item.imdbId, item, { preserveOrder: true })}
-        ${!showLoad && item.rating ? `<span class="mr-poster-rating">&#9733; ${Number(item.rating).toFixed(1)}</span>` : ""}
+        ${renderSearchSuggestionAge(item)}${renderSearchSuggestionRating(item)}
       </div>
       <div class="mr-card-body" data-mr-body>${showLoad ? buildCardLoadingHTML() : buildCardBodyHTML(item)}</div>
     </article>`;
-  }  // ---------- Unified Top Search Pill & Search Panel Rendering ----------
+  }
+  // ---------- Unified Top Search Pill & Search Panel Rendering ----------
   function buildSearchPillMarkup(opts = {}) {
     const inpAttr = opts.inputAttr ? ` ${opts.inputAttr}` : " data-mr-search";
     const clrAttr = opts.clearAttr ? ` ${opts.clearAttr}` : " data-mr-search-clear";
@@ -4773,6 +4842,7 @@
     for (const it of vis) {
       const prev = map.get(it.uid);
       if (prev) {
+        syncSearchSuggestionPosterBadges(prev, it);
         if (it._infoReady && prev.querySelector(".mr-load-panel")) {
           const b = prev.querySelector("[data-mr-body]");
           if (b) b.innerHTML = buildCardBodyHTML(it);
@@ -4795,14 +4865,9 @@
     const card = listEl.querySelector(`.mr-card[data-mr-uid="${cssEsc(item.uid)}"]`);
     if (!card) return;
     const body = card.querySelector("[data-mr-body]");
+    syncSearchSuggestionPosterBadges(card, item);
     if (body) body.innerHTML = buildCardBodyHTML(item);
     const poster = card.querySelector(".mr-poster");
-    if (poster && item.rating && !poster.querySelector(".mr-poster-rating")) {
-      const tag = document.createElement("span");
-      tag.className = "mr-poster-rating";
-      tag.textContent = `★ ${Number(item.rating).toFixed(1)}`;
-      poster.appendChild(tag);
-    }
     if (poster) {
       const ad = getAdultBlurState(item);
       const thumb = pickSearchSuggestionThumbnail(item);
