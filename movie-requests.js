@@ -1485,15 +1485,30 @@
       text: formatAgeCountdownText(now, unlockDate, typeLabel)
     };
   }
-  function renderImdbBadgeInline(rating, source, votes = null, large = false) {
+  function renderProviderBrand(source, large = false) {
+    const name = String(source || "Rating");
+    const isImdb = /imdb/i.test(name);
+    const isTvmaze = /tvmaze/i.test(name);
+    if (isImdb) return `<span class="mr-imdb-logo mr-rating-brand mr-rating-brand-imdb${large ? " lg" : ""}">IMDb</span>`;
+    if (isTvmaze) return `<span class="mr-rating-brand mr-rating-brand-tvmaze${large ? " lg" : ""}"><b>TV</b>maze</span>`;
+    return `<span class="mr-rating-brand mr-rating-brand-generic${large ? " lg" : ""}">${esc(name)}</span>`;
+  }
+  function renderProviderScore(rating, source) {
+    const num = Number(rating);
+    if (!Number.isFinite(num) || num <= 0) return `<span class="mr-provider-score is-unrated">Unrated</span>`;
     const isImdb = /imdb/i.test(String(source || ""));
-    const score = rating ? Number(rating).toFixed(1) : "";
-    const logo = isImdb
-      ? `<span class="mr-imdb-logo${large ? " lg" : ""}">IMDb</span>`
-      : `<span class="mr-src-pill">${esc(String(source || "Rating"))}</span>`;
-    if (!score) return `${logo}<span class="mr-hero-votes">Unrated</span>`;
-    const vStr = votes ? formatVotes(votes) : "";
-    return `${logo}<span class="mr-hero-score"><span class="mr-star">★</span>${score}<small>/10</small></span>${vStr ? `<span class="mr-hero-votes">(${esc(vStr)})</span>` : ""}`;
+    const isTvmaze = /tvmaze/i.test(String(source || ""));
+    const score = num.toFixed(1);
+    const star = isImdb || !isTvmaze ? `<span class="mr-provider-star" aria-hidden="true">&#9733;</span>` : "";
+    const scale = isImdb || !isTvmaze ? `<small class="mr-provider-scale">/10</small>` : "";
+    return `<span class="mr-provider-score${isImdb ? " is-imdb" : isTvmaze ? " is-tvmaze" : " is-generic"}">${star}<span class="mr-provider-score-value">${score}</span>${scale}</span>`;
+  }
+  function renderProviderVotes(votes) {
+    const count = formatVotes(votes);
+    return count ? `<span class="mr-provider-votes">(${esc(count)})</span>` : "";
+  }
+  function renderImdbBadgeInline(rating, source, votes = null, large = false) {
+    return `${renderProviderBrand(source, large)}${renderProviderScore(rating, source)}${renderProviderVotes(votes)}`;
   }
   function pickFirstValidAge(cands, src = "") {
     for (const c of cands) {
@@ -4660,7 +4675,7 @@
             <div class="mr-spot-eyebrow"><span class="mr-tricolor-bar" aria-hidden="true"></span><span>${trendingFeed.india[0] ? "#1 TRENDING IN INDIA" : "#1 TRENDING GLOBAL"}</span></div>
             <div class="mr-spot-title">${esc(spot.title)}</div>
             <div class="mr-spot-meta">
-              ${spot.rating ? `<span class="${/imdb/i.test(String(spot.ratingSource || "")) ? "mr-imdb-logo" : "mr-src-pill"}" style="font-size:8px;padding:1px 4px;">${esc(String(spot.ratingSource || "Rating"))}</span><b style="color:#f5c518;font-size:11px;">★ ${Number(spot.rating).toFixed(1)}${spot.ratingVotes ? ` (${esc(formatVotes(spot.ratingVotes))})` : ""}</b>` : ""}
+              ${spot.rating ? `${renderProviderBrand(spot.ratingSource)}${renderProviderScore(spot.rating, spot.ratingSource)}${renderProviderVotes(spot.ratingVotes)}` : ""}
               <span>${esc([spot.year, spot.type === "series" ? "Series" : "Movie"].filter(Boolean).join(" · "))}</span>
             </div>
             <span class="mr-spot-cta">View Details &amp; Trailer →</span>
@@ -8456,128 +8471,10 @@
   }
 
   let activeTrailerTeardown = null;
-  let miniGameTimer = 0;
-  let miniGameTeardown = null;
-  function clearMiniGameTimer() {
-    if (miniGameTimer) { cancelAnimationFrame(miniGameTimer); miniGameTimer = 0; }
-    if (typeof miniGameTeardown === "function") { try { miniGameTeardown(); } catch {} miniGameTeardown = null; }
-  }
-  function mountLoadingMiniGame(bodyEl) {
-    clearMiniGameTimer();
-    const track = bodyEl?.querySelector("[data-mr-game-track]");
-    const playerEl = bodyEl?.querySelector("[data-mr-game-player]");
-    const obsEl = bodyEl?.querySelector("[data-mr-game-obs]");
-    if (!track || !playerEl || !obsEl) return;
-    const scoreEl = bodyEl.querySelector("[data-mr-game-score]");
-    const bestEl = bodyEl.querySelector("[data-mr-game-best]");
-    const sheetEl = document.getElementById("movie-detail-sheet") || bodyEl;
-    const BEST_KEY = "mr_dino_best_v1";
-    let score = 0;
-    let best = 0;
-    try { best = Math.max(0, parseInt(localStorage.getItem(BEST_KEY) || "0", 10) || 0); } catch {}
-    if (bestEl) bestEl.textContent = String(best);
-
-    const trackW = Math.max(220, track.clientWidth || 300);
-    let playerY = 0;
-    let velY = 0;
-    let obsX = trackW + 30;
-    let obsPassed = false;
-    let dead = false;
-    let lastTapMs = 0;
-
-    const renderFrame = () => {
-      playerEl.style.transform = `translate3d(0, ${-Math.round(playerY)}px, 0)`;
-      obsEl.style.transform = `translate3d(${Math.round(obsX)}px, 0, 0)`;
-    };
-
-    const doJump = (ev) => {
-      if (ev) {
-        if (ev.target?.closest?.(".mr-detail-head-wrap, .mr-portal-foot, a, input")) return;
-        const now = performance.now();
-        if (now - lastTapMs < 110) return;
-        lastTapMs = now;
-        if (ev.type === "pointerdown") ev.preventDefault?.();
-      }
-      if (dead) {
-        dead = false;
-        if (!miniGameTimer) miniGameTimer = requestAnimationFrame(tickGame);
-        score = 0;
-        playerY = 0;
-        velY = 0;
-        obsX = trackW + 25;
-        obsPassed = false;
-        if (scoreEl) scoreEl.textContent = "0";
-        track.classList.remove("is-dead");
-        renderFrame();
-        return;
-      }
-      if (playerY <= 2) {
-        velY = 10.2;
-        renderFrame();
-      }
-    };
-    const onKeyJump = (e) => {
-      if (e.code === "Space" || e.code === "ArrowUp" || e.key === " ") {
-        if (document.activeElement?.tagName === "INPUT") return;
-        e.preventDefault();
-        doJump();
-      }
-    };
-
-    track.parentElement.addEventListener("click", doJump);
-    document.addEventListener("keydown", onKeyJump);
-    miniGameTeardown = () => {
-      track.parentElement?.removeEventListener("click", doJump);
-      document.removeEventListener("keydown", onKeyJump);
-    };
-
-    renderFrame();
-    let lastFrame = 0;
-    const tickGame = (now) => {
-      if (!track.isConnected) { clearMiniGameTimer(); return; }
-      if (dead) { miniGameTimer = 0; lastFrame = 0; return; }
-      miniGameTimer = requestAnimationFrame(tickGame);
-      if (document.hidden) { lastFrame = 0; return; }
-      if (!lastFrame) lastFrame = now;
-      if (now - lastFrame < 33) return;
-      lastFrame = now;
-      if (playerY > 0 || velY !== 0) {
-        playerY += velY;
-        velY -= 1.15;
-        if (playerY <= 0) {
-          playerY = 0;
-          velY = 0;
-        }
-      }
-      const speed = Math.min(9.5, 4.8 + score * 0.25);
-      obsX -= speed;
-      if (!obsPassed && obsX < 18) {
-        obsPassed = true;
-        score += 1;
-        if (scoreEl) scoreEl.textContent = String(score);
-        if (score > best) {
-          best = score;
-          if (bestEl) bestEl.textContent = String(best);
-          try { localStorage.setItem(BEST_KEY, String(best)); } catch {}
-        }
-      }
-      if (obsX < -28) {
-        obsX = trackW + 20 + Math.floor(Math.random() * 55);
-        obsPassed = false;
-      }
-      if (obsX < 44 && obsX + 16 > 28 && playerY < 16) {
-        dead = true;
-        track.classList.add("is-dead");
-      }
-      renderFrame();
-    };
-    miniGameTimer = requestAnimationFrame(tickGame);
-  }
   function closeDetailSheet() {
     clearAgeCountdownTimer();
     clearAgeRetryTimer();
     clearHeroSlideTimer();
-    clearMiniGameTimer();
     if (typeof activeTrailerTeardown === "function") { try { activeTrailerTeardown(); } catch {} activeTrailerTeardown = null; }
     if (state.detailController) { state.detailController.abort(); state.detailController = null; }
     if (state.seasonController) { state.seasonController.abort(); state.seasonController = null; }
@@ -8605,7 +8502,6 @@
     clearAgeCountdownTimer();
     clearAgeRetryTimer();
     clearHeroSlideTimer();
-    clearMiniGameTimer();
     if (typeof activeTrailerTeardown === "function") { try { activeTrailerTeardown(); } catch {} activeTrailerTeardown = null; }
     if (state.enrichController) { state.enrichController.abort(); state.enrichController = null; }
     if (state.detailController) state.detailController.abort();
@@ -8675,9 +8571,7 @@
       ? samplePaletteForPosterUrl(firstPosterSrc, state.activeDetailItem.imdbId || "", 1500)
       : extractShowSpatialTheme(state.activeDetailItem, signal, 1500);
     const hasFull = !forceFresh && item._detailLoaded && item._olaChecked && item._fullCastChecked && item.castDetailed?.some(c => c.photo);
-    const DINO_SVG = `<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 3h6v4h2v2h-3v1h-2v2h2v3h-2v4h-2v-3h-3v3H9v-4H7v-2H5v-3H3v-2h2v1h2V9h2V7h2V5h2V3zm3 2v1h1V5h-1z"/></svg>`;
-    const CACTUS_SVG = `<svg width="16" height="22" viewBox="0 0 16 22" fill="currentColor" aria-hidden="true"><path d="M6 2h4v7h2V5h2v7h-2v2H9v6H6v-8H3v-2H1V4h2v4h3V2z"/></svg>`;
-    const loadingMarkup = `<div class="mr-cinema-hero"><div class="mr-cinema-row"><div class="mr-hero-poster" data-mr-hero-poster>${renderPosterInner(sessPosterList, item.title, item.year || "", 360, item.imdbId, item, { eager: true, preserveOrder: true })}</div><div class="mr-hero-info"><div class="mr-hero-eyebrow"><span class="mr-skel mr-skel-sm w40"></span></div>${item.title ? `<h2 class="mr-hero-title" style="margin-bottom:5px;">${esc(item.title)}</h2>` : `<div class="mr-skel mr-skel-lg w85" style="margin-bottom:6px;"></div>`}<div class="mr-det-load-rate"><span class="mr-skel mr-skel-tag"></span><span class="mr-skel w35"></span></div><div class="mr-det-load-pills"><span class="mr-skel mr-skel-chip"></span></div></div></div><div class="mr-det-load-genres" aria-hidden="true"><span class="mr-skel mr-skel-pill"></span><span class="mr-skel mr-skel-pill"></span><span class="mr-skel mr-skel-pill"></span></div><div class="mr-det-load-cta" aria-hidden="true"><span class="mr-skel-btn"></span><span class="mr-skel-btn is-primary"></span><span class="mr-skel-btn is-ico"></span></div></div><div class="mr-det-body-pad"><div class="mr-det-load-screen"><div class="mr-score-ribbon mr-score-ribbon-skel" aria-hidden="true"><div class="mr-score-cell"><span class="mr-skel mr-skel-tag is-gold"></span><span class="mr-skel mr-skel-val w55"></span><span class="mr-skel mr-skel-sub w70"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w40"></span><span class="mr-skel mr-skel-val w45"></span><span class="mr-skel mr-skel-sub w75"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w45"></span><span class="mr-skel mr-skel-val w50"></span><span class="mr-skel mr-skel-sub w65"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w50"></span><span class="mr-skel mr-skel-val w60"></span><span class="mr-skel mr-skel-sub w70"></span></div></div><div class="mr-det-load-game" role="region" aria-label="Mini game"><div class="mr-det-load-status mr-game-top"><span class="mr-game-stats">Score <b data-mr-game-score>0</b> · Best <b data-mr-game-best>0</b></span></div><div class="mr-run-track" data-mr-game-track><div class="mr-run-obs-clip" aria-hidden="true"><div class="mr-run-obs" data-mr-game-obs>${CACTUS_SVG}</div></div><div class="mr-run-player" data-mr-game-player>${DINO_SVG}</div><div class="mr-run-ground" aria-hidden="true"></div></div></div><div class="mr-det-load-sec" aria-hidden="true"><div class="mr-det-load-head"><span class="mr-skel mr-skel-head w35"></span></div><div class="mr-det-load-card"><span class="mr-skel w95"></span><span class="mr-skel w85"></span><span class="mr-skel w65"></span></div></div><div class="mr-det-load-sec" aria-hidden="true"><div class="mr-det-load-head is-split"><span class="mr-skel mr-skel-head w40"></span><span class="mr-skel mr-skel-sub w25"></span></div><div class="mr-det-load-cast"><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div></div></div></div></div>`;
+    const loadingMarkup = `<div class="mr-cinema-hero"><div class="mr-cinema-row"><div class="mr-hero-poster" data-mr-hero-poster>${renderPosterInner(sessPosterList, item.title, item.year || "", 360, item.imdbId, item, { eager: true, preserveOrder: true })}</div><div class="mr-hero-info"><div class="mr-hero-eyebrow"><span class="mr-skel mr-skel-sm w40"></span></div>${item.title ? `<h2 class="mr-hero-title" style="margin-bottom:5px;">${esc(item.title)}</h2>` : `<div class="mr-skel mr-skel-lg w85" style="margin-bottom:6px;"></div>`}<div class="mr-det-load-rate"><span class="mr-skel mr-skel-tag"></span><span class="mr-skel w35"></span></div><div class="mr-det-load-pills"><span class="mr-skel mr-skel-chip"></span></div></div></div><div class="mr-det-load-genres" aria-hidden="true"><span class="mr-skel mr-skel-pill"></span><span class="mr-skel mr-skel-pill"></span><span class="mr-skel mr-skel-pill"></span></div><div class="mr-det-load-cta" aria-hidden="true"><span class="mr-skel-btn"></span><span class="mr-skel-btn is-primary"></span><span class="mr-skel-btn is-ico"></span></div></div><div class="mr-det-body-pad"><div class="mr-det-load-screen"><div class="mr-score-ribbon mr-score-ribbon-skel" aria-hidden="true"><div class="mr-score-cell"><span class="mr-skel mr-skel-tag is-gold"></span><span class="mr-skel mr-skel-val w55"></span><span class="mr-skel mr-skel-sub w70"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w40"></span><span class="mr-skel mr-skel-val w45"></span><span class="mr-skel mr-skel-sub w75"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w45"></span><span class="mr-skel mr-skel-val w50"></span><span class="mr-skel mr-skel-sub w65"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w50"></span><span class="mr-skel mr-skel-val w60"></span><span class="mr-skel mr-skel-sub w70"></span></div></div><div class="mr-det-load-progress" role="status" aria-live="polite"><span class="mr-det-load-progress-label">Loading details...</span><div class="mr-progress active" aria-hidden="true"></div></div><div class="mr-det-load-sec" aria-hidden="true"><div class="mr-det-load-head"><span class="mr-skel mr-skel-head w35"></span></div><div class="mr-det-load-card"><span class="mr-skel w95"></span><span class="mr-skel w85"></span><span class="mr-skel w65"></span></div></div><div class="mr-det-load-sec" aria-hidden="true"><div class="mr-det-load-head is-split"><span class="mr-skel mr-skel-head w40"></span><span class="mr-skel mr-skel-sub w25"></span></div><div class="mr-det-load-cast"><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div></div></div></div></div>`;
 
     state.activeDetailItem._onCastProgress = () => {
       if (!signal?.aborted && state.activeDetailItem?.uid === targetUid && body.isConnected && body.querySelector("[data-mr-cast-section]")) {
@@ -8711,10 +8605,8 @@
     })().catch(() => {});
     if (!hasFull) {
       body.innerHTML = loadingMarkup;
-      mountLoadingMiniGame(body);
       if (sessPosterList.length > 1) ensureGlobalPosterTicker(true);
       await enrichDetailFull(state.activeDetailItem, signal, state.activeDetailState.season);
-      clearMiniGameTimer();
       if (signal.aborted || !state.activeDetailItem || state.activeDetailItem.uid !== targetUid) return;
       const orig = state.currentResults.find(x => x.uid === targetUid);
       if (orig) { Object.assign(orig, state.activeDetailItem); revealCardBodyInPlace(orig); }
@@ -8945,12 +8837,12 @@
     if (item.runtime) badges.push(`<span class="mr-badge">⏱ ${esc(item.runtime)}</span>`);
     if (item.imdbId) badges.push(`<span class="mr-badge b-imdb">${esc(item.imdbId)}</span>`);
 
-    const isImdbRating = /imdb/i.test(String(item.ratingSource || ""));
-    const ratingHeadHtml = isImdbRating ? `<span class="mr-imdb-logo">IMDb</span>` : `<span>${esc(String(item.ratingSource || "Rating"))} Rating</span>`;
-    const ratingValHtml = item.rating
-      ? `<span style="color:#f5c518;">★</span><span>${Number(item.rating).toFixed(1)}</span><small style="font-size:10px;color:var(--mr-muted);font-weight:700;">/10</small>`
-      : `<span style="color:var(--mr-text-2);font-size:12.5px;">Unrated</span>`;
-    const ratingSub = item.ratingVotes ? formatVotes(item.ratingVotes) : (item.rating ? (isImdbRating ? "Official Score" : `${item.ratingSource} Score`) : "No score yet");
+    const ratingSource = String(item.ratingSource || "Rating");
+    const isImdbRating = /imdb/i.test(ratingSource);
+    const isTvmazeRating = /tvmaze/i.test(ratingSource);
+    const ratingHeadHtml = renderProviderBrand(ratingSource);
+    const ratingValHtml = renderProviderScore(item.rating, ratingSource);
+    const ratingSub = item.ratingVotes ? `(${formatVotes(item.ratingVotes)})` : (item.rating ? (isImdbRating ? "IMDb Score" : (isTvmazeRating ? "TVmaze Score" : `${ratingSource} Score`)) : "No score yet");
     const seasonStatTitle = isSeriesLike ? "Seasons & Episodes" : "Duration / Format";
     const seasonStatVal = isSeriesLike ? (item.seasonsCount || item.episodesCount ? `${item.seasonsCount ? `${item.seasonsCount}S` : ""}${item.seasonsCount && item.episodesCount ? " · " : ""}${item.episodesCount ? `${item.episodesCount} Eps` : ""}` : "Series Info") : (item.runtime || "Feature Film");
     const seasonStatSub = isSeriesLike ? (item.network ? `On ${item.network}` : (st?.label || "Total count")) : (item.genres?.[0] || "Movie");

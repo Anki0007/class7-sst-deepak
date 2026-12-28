@@ -1259,90 +1259,6 @@ html.is-tab-hidden .mr-spin,
   gap: 5px;
   padding: 8px 6px;
 }
-.mr-det-load-game {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 6px;
-  overflow: visible;
-}
-.mr-det-load-status.mr-game-top,
-.mr-game-top {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  padding: 0 2px;
-  background: transparent;
-  border: 0;
-  color: var(--mr-text-2);
-  font-size: 10.5px;
-  font-weight: 800;
-}
-.mr-game-stats {
-  font-size: 10.5px;
-  font-weight: 700;
-  color: var(--mr-muted);
-}
-.mr-game-stats b {
-  color: var(--mr-cyan);
-  font-weight: 900;
-}
-.mr-run-track {
-  position: relative;
-  height: 102px;
-  border-radius: 14px;
-  background: var(--mr-surface);
-  border: 1px solid var(--mr-border);
-  overflow: visible;
-  cursor: pointer;
-  touch-action: manipulation;
-  user-select: none;
-  -webkit-user-select: none;
-}
-.mr-run-obs-clip {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border-radius: 13px;
-  pointer-events: none;
-}
-.mr-run-track.is-dead {
-  border-color: var(--mr-red-bd);
-}
-.mr-run-ground {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 9px;
-  height: 2px;
-  background: var(--mr-border-hi);
-  opacity: 0.45;
-  pointer-events: none;
-}
-.mr-run-player {
-  position: absolute;
-  left: 24px;
-  bottom: 10px;
-  width: 24px;
-  height: 24px;
-  color: var(--mr-cyan);
-  will-change: transform;
-  z-index: 3;
-  pointer-events: none;
-}
-.mr-run-track.is-dead .mr-run-player {
-  color: var(--mr-red);
-}
-.mr-run-obs {
-  position: absolute;
-  left: 0;
-  bottom: 10px;
-  width: 16px;
-  height: 22px;
-  color: #f97316;
-  will-change: transform;
-  pointer-events: none;
-}
 .mr-det-load-sec {
   display: flex;
   flex-direction: column;
@@ -6426,4 +6342,116 @@ html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero:has(.mr
 /* Let the photo fade merge directly into the poster-derived page background. */
 #movie-detail-sheet.has-show-theme .mr-cinema-hero.has-detail-fade-anchor {
   background: transparent !important;
+}
+/* Compact detail loading progress and stable provider rating styles. */
+.mr-det-load-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 2px 1px;
+}
+.mr-det-load-progress-label {
+  color: var(--mr-muted);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.mr-det-load-progress .mr-progress {
+  height: 3px;
+  flex-basis: 3px;
+  margin: 0;
+}
+.mr-rating-brand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  line-height: 1.05;
+  white-space: nowrap;
+  text-transform: none;
+}
+.mr-rating-brand-imdb {
+  padding: 2px 6px;
+  border: 0 !important;
+  border-radius: 4px;
+  background: #f5c518 !important;
+  color: #111 !important;
+  font-family: Arial, "Helvetica Neue", sans-serif;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: -.045em;
+  text-shadow: none !important;
+}
+.mr-rating-brand-imdb.lg { font-size: 11px; padding: 2px 6px; }
+.mr-rating-brand-tvmaze {
+  padding: 0;
+  background: transparent !important;
+  border: 0 !important;
+  color: #f8fafc !important;
+  font-family: Arial, "Helvetica Neue", sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: -.045em;
+  text-shadow: 0 1px 2px rgba(0,0,0,.9) !important;
+}
+.mr-rating-brand-tvmaze b { color: #55c7dc !important; font-weight: 900; }
+.mr-rating-brand-tvmaze.lg { font-size: 12px; }
+.mr-rating-brand-generic {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, .78) !important;
+  color: #f8fafc !important;
+  font-size: 9px;
+  font-weight: 800;
+  text-shadow: 0 1px 2px rgba(0,0,0,.9) !important;
+}
+.mr-provider-score {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  color: #f8fafc !important;
+  font-family: Arial, "Helvetica Neue", sans-serif;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0,0,0,.92) !important;
+}
+.mr-provider-star { color: #f5c518 !important; font-size: 1em; }
+.mr-provider-score-value { color: inherit !important; }
+.mr-provider-scale {
+  color: rgba(248,250,252,.9) !important;
+  font-size: .68em;
+  font-weight: 700;
+}
+.mr-provider-score.is-unrated { color: #f8fafc !important; font-size: 11px; }
+.mr-provider-votes {
+  color: rgba(248,250,252,.9) !important;
+  font-family: Arial, "Helvetica Neue", sans-serif;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.1;
+  text-shadow: 0 1px 2px rgba(0,0,0,.92) !important;
+  white-space: nowrap;
+}
+.mr-score-v .mr-provider-score { font-size: 13px; }
+.mr-score-cell:first-child .mr-score-sub {
+  color: rgba(248,250,252,.9) !important;
+  text-shadow: 0 1px 2px rgba(0,0,0,.92);
+}
+@media (prefers-reduced-motion: reduce) {
+  .mr-det-load-progress .mr-progress.active::after { animation: none !important; }
+}
+/* Keep provider marks identical when poster-theme colors change. */
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-rating-brand-imdb,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-rating-brand-imdb {
+  background: #f5c518 !important;
+  background-color: #f5c518 !important;
+  border-color: transparent !important;
+  color: #111 !important;
+}
+.mr-provider-score,
+.mr-provider-votes,
+.mr-score-cell:first-child .mr-score-sub {
+  text-shadow: -1px -1px 1px rgba(0,0,0,.92), 1px -1px 1px rgba(0,0,0,.92), -1px 1px 1px rgba(0,0,0,.92), 1px 1px 1px rgba(0,0,0,.92) !important;
 }
