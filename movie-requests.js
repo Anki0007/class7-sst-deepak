@@ -617,22 +617,26 @@
   }
   function alignDetailWarningArrows(body) {
     if (!body) return;
-    const fadeHero = body.querySelector(".mr-cinema-hero.has-detail-notice");
-    const fadeNotice = body.querySelector(".mr-age-gate-box, .mr-quota-top-box");
+    const fadeHero = body.querySelector(".mr-cinema-hero.has-detail-fade-anchor");
+    const fadeNotice = body.querySelector(".mr-age-gate-box, .mr-quota-top-box") || fadeHero?.querySelector(".mr-cta-row");
     if (fadeHero && fadeNotice) {
       const hr = fadeHero.getBoundingClientRect();
       const nr = fadeNotice.getBoundingClientRect();
       if (hr.height > 0 && nr.top > hr.top) {
-        const end = Math.max(24, Math.min(92, ((nr.top - hr.top) / hr.height) * 100));
+        const noticeEndPx = Math.max(1, nr.top - hr.top - 1);
+        const end = Math.max(1, Math.min(100, (noticeEndPx / hr.height) * 100));
         const fadeStart = Math.max(0, end - 18);
         const fadeMid = Math.max(fadeStart + 1, end - 10);
         const fadeNear = Math.max(fadeMid + 1, end - 3);
         const fade = `linear-gradient(180deg, #000 0%, #000 ${fadeStart.toFixed(2)}%, rgba(0,0,0,.72) ${fadeMid.toFixed(2)}%, rgba(0,0,0,.22) ${fadeNear.toFixed(2)}%, transparent ${end.toFixed(2)}%)`;
+        const clipBottom = Math.max(0, hr.height - noticeEndPx);
         fadeHero.style.setProperty("--mr-notice-fade-end", `${end.toFixed(2)}%`);
         fadeHero.querySelectorAll(".mr-cinema-bg-img").forEach(img => {
           img.style.height = "100%";
           img.style.webkitMaskImage = fade;
           img.style.maskImage = fade;
+          img.style.webkitClipPath = `inset(0 0 ${clipBottom.toFixed(2)}px 0)`;
+          img.style.clipPath = `inset(0 0 ${clipBottom.toFixed(2)}px 0)`;
         });
       }
     }
@@ -640,7 +644,7 @@
       window.__mrArrowResizeBound = true;
       window.addEventListener("resize", () => {
         const b = document.querySelector("#movie-detail-sheet:not(.hidden) [data-mr-det-body]");
-        if (b && b.querySelector(".mr-warn-ptr-box.has-btn-arrow")) alignDetailWarningArrows(b);
+        if (b && (b.querySelector(".mr-warn-ptr-box.has-btn-arrow") || b.querySelector(".mr-cinema-hero.has-detail-fade-anchor"))) alignDetailWarningArrows(b);
       }, { passive: true });
     }
     const reqBtn = body.querySelector("[data-mr-det-req]");
@@ -7676,6 +7680,13 @@
     };
     for (const [k, v] of Object.entries(vars)) sh.style.setProperty(k, v);
     sh.classList.add("has-show-theme");
+    if (sh.id === "movie-detail-sheet" && !_isMidTween) {
+      requestAnimationFrame(() => {
+        if (!sh.isConnected) return;
+        const body = sh.querySelector("[data-mr-det-body]");
+        if (body?.querySelector(".mr-cinema-hero.has-detail-fade-anchor")) alignDetailWarningArrows(body);
+      });
+    }
   }
   function toTinySampleUrl(rawUrl) {
     if (typeof rawUrl === "string" && /^data:image\/(?:png|jpeg|jpg|webp);base64,/i.test(rawUrl.trim())) return rawUrl.trim();
@@ -8994,7 +9005,7 @@
     if (item.runtime) eyebrowParts.push(esc(item.runtime));
 
     const detailHtml = `
-      <div class="mr-cinema-hero${state.activeDetailState.trailerOpen ? " has-trailer-open" : ""}${(ageGateBanner || quotaSlots.topHtml) ? " has-detail-notice" : ""}">
+      <div class="mr-cinema-hero has-detail-fade-anchor${state.activeDetailState.trailerOpen ? " has-trailer-open" : ""}${(ageGateBanner || quotaSlots.topHtml) ? " has-detail-notice" : ""}">
         ${heroBgHtml}
         <div class="mr-cinema-bg-scrim" aria-hidden="true"></div>
         <div class="mr-cinema-bg-tint" aria-hidden="true"></div>
