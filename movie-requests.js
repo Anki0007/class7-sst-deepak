@@ -618,12 +618,15 @@
   function alignDetailWarningArrows(body) {
     if (!body) return;
     const fadeHero = body.querySelector(".mr-cinema-hero.has-detail-fade-anchor");
-    const fadeNotice = body.querySelector(".mr-age-gate-box, .mr-quota-top-box") || fadeHero?.querySelector(".mr-cta-row");
+    const ctaRow = fadeHero?.querySelector(".mr-cta-row");
+    const fadeNotice = body.querySelector(".mr-age-gate-box, .mr-quota-top-box") || ctaRow;
     if (fadeHero && fadeNotice) {
       const hr = fadeHero.getBoundingClientRect();
       const nr = fadeNotice.getBoundingClientRect();
+      const cr = ctaRow?.getBoundingClientRect();
       if (hr.height > 0 && nr.top > hr.top) {
-        const noticeEndPx = Math.max(1, nr.top - hr.top - 1);
+        const quarterButtonPx = cr?.height ? cr.height * 0.25 : 0;
+        const noticeEndPx = Math.max(1, Math.min(hr.height, nr.top - hr.top + quarterButtonPx));
         const end = Math.max(1, Math.min(100, (noticeEndPx / hr.height) * 100));
         const fadeStart = Math.max(0, end - 18);
         const fadeMid = Math.max(fadeStart + 1, end - 10);
