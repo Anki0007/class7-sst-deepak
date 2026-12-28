@@ -624,7 +624,16 @@
       const nr = fadeNotice.getBoundingClientRect();
       if (hr.height > 0 && nr.top > hr.top) {
         const end = Math.max(24, Math.min(92, ((nr.top - hr.top) / hr.height) * 100));
+        const fadeStart = Math.max(0, end - 18);
+        const fadeMid = Math.max(fadeStart + 1, end - 10);
+        const fadeNear = Math.max(fadeMid + 1, end - 3);
+        const fade = `linear-gradient(180deg, #000 0%, #000 ${fadeStart.toFixed(2)}%, rgba(0,0,0,.72) ${fadeMid.toFixed(2)}%, rgba(0,0,0,.22) ${fadeNear.toFixed(2)}%, transparent ${end.toFixed(2)}%)`;
         fadeHero.style.setProperty("--mr-notice-fade-end", `${end.toFixed(2)}%`);
+        fadeHero.querySelectorAll(".mr-cinema-bg-img").forEach(img => {
+          img.style.height = "100%";
+          img.style.webkitMaskImage = fade;
+          img.style.maskImage = fade;
+        });
       }
     }
     if (!window.__mrArrowResizeBound) {
