@@ -6904,3 +6904,135 @@ html.day-theme-active .mr-ep-req { background-color: rgba(237, 233, 254, .76); }
     backdrop-filter: blur(3px) saturate(118%);
   }
 }
+/* Visible glass for chips, quota timers, refresh controls and admin notes. */
+html.day-theme-active {
+  --mr-glass-fill: rgba(244, 248, 255, .62);
+  --mr-glass-soft: rgba(248, 250, 255, .42);
+  --mr-glass-edge: rgba(51, 65, 85, .48);
+  --mr-glass-highlight: rgba(255, 255, 255, .82);
+  --mr-glass-shadow: rgba(15, 23, 42, .16);
+}
+.mr-age-chip,
+.mr-genre-pill,
+.mr-circle-btn,
+.mr-pill-clear,
+.mr-qchip,
+.mr-age-cd-bar,
+.mr-watch-clock,
+.mr-quota-banner,
+.mr-quota-top-cd,
+.mr-admin-msg-box,
+.mr-ep-del-btn {
+  border-color: var(--mr-glass-edge);
+  background-image: linear-gradient(135deg, var(--mr-glass-highlight), transparent 64%);
+  box-shadow: inset 0 1px 0 var(--mr-glass-highlight), 0 2px 8px var(--mr-glass-shadow);
+}
+.mr-circle-btn { background-color: var(--mr-glass-soft); }
+.mr-circle-btn.is-amber { background-color: rgba(245, 158, 11, .28); }
+.mr-circle-btn.is-close { background-color: rgba(239, 68, 68, .26); }
+.mr-age-cd-bar { background-color: rgba(11, 17, 32, .74); }
+.mr-watch-clock { background-color: rgba(11, 17, 32, .78); }
+.mr-quota-banner { background-color: rgba(8, 145, 178, .20); }
+.mr-quota-banner.is-full { background-color: rgba(220, 38, 38, .22); }
+.mr-admin-msg-box { background-color: var(--mr-glass-fill); }
+.mr-admin-msg-box.approved { background-color: rgba(22, 163, 74, .22); }
+.mr-admin-msg-box.disapproved { background-color: rgba(220, 38, 38, .22); }
+.mr-ep-del-btn { background-color: rgba(239, 68, 68, .20); }
+.mr-quota-top-cd { background-color: rgba(0, 0, 0, .42); }
+.mr-age-chip.adult { background-color: rgba(220, 38, 38, .62); }
+.mr-age-chip.teen { background-color: rgba(180, 83, 9, .30); }
+.mr-age-chip.all { background-color: rgba(22, 163, 74, .28); }
+html.day-theme-active .mr-age-chip.adult { background-color: rgba(220, 38, 38, .70); }
+html.day-theme-active .mr-age-chip.teen { background-color: rgba(254, 243, 199, .68); }
+html.day-theme-active .mr-age-chip.all { background-color: rgba(220, 252, 231, .68); }
+html.day-theme-active .mr-circle-btn { background-color: rgba(248, 250, 255, .56); }
+html.day-theme-active .mr-circle-btn.is-amber { background-color: rgba(254, 243, 199, .70); }
+html.day-theme-active .mr-circle-btn.is-close { background-color: rgba(254, 226, 226, .70); }
+html.day-theme-active .mr-qchip { background-color: rgba(248, 250, 255, .56); }
+html.day-theme-active .mr-qchip.is-dev { background-color: rgba(224, 242, 254, .72); }
+html.day-theme-active .mr-qchip.is-acc { background-color: rgba(237, 233, 254, .72); }
+html.day-theme-active .mr-qchip.is-low { background-color: rgba(254, 243, 199, .72); }
+html.day-theme-active .mr-qchip.is-zero { background-color: rgba(226, 232, 240, .70); }
+html.day-theme-active .mr-age-cd-bar { background-color: rgba(15, 23, 42, .78); }
+html.day-theme-active .mr-watch-clock { background-color: rgba(15, 23, 42, .82); }
+html.day-theme-active .mr-quota-banner { background-color: rgba(224, 242, 254, .68); }
+html.day-theme-active .mr-quota-banner.is-full { background-color: rgba(254, 226, 226, .72); }
+html.day-theme-active .mr-quota-top-box { background-color: rgba(255, 241, 242, .68); }
+html.day-theme-active .mr-quota-top-cd { background-color: rgba(254, 226, 226, .74); }
+html.day-theme-active .mr-admin-msg-box { background-color: rgba(248, 250, 255, .66); }
+html.day-theme-active .mr-admin-msg-box.approved { background-color: rgba(220, 252, 231, .68); }
+html.day-theme-active .mr-admin-msg-box.disapproved { background-color: rgba(254, 226, 226, .70); }
+html.day-theme-active .mr-ep-del-btn { background-color: rgba(254, 226, 226, .72); }
+html.day-theme-active .mr-search-credit-shell.has-credits {
+  background: linear-gradient(135deg, rgba(255,255,255,.72), rgba(226,232,240,.36) 62%), rgba(248,250,255,.64) !important;
+  border-color: rgba(51,65,85,.50) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.92), 0 4px 13px rgba(15,23,42,.16) !important;
+}
+html.day-theme-active .mr-overlay-pill {
+  background: linear-gradient(135deg, rgba(255,255,255,.72), transparent 65%), rgba(248,250,255,.54) !important;
+  border-color: rgba(51,65,85,.42) !important;
+}
+html.day-theme-active .mr-search-credit-shell.has-credits .mr-overlay-pill {
+  background: linear-gradient(135deg, rgba(255,255,255,.70), transparent 65%), rgba(248,250,255,.42) !important;
+  border-color: transparent !important;
+}
+html.day-theme-active .mr-det-quota-bar:not(.hidden) {
+  background: linear-gradient(135deg, rgba(255,255,255,.78), transparent 70%), rgba(226,232,240,.60) !important;
+  border-color: rgba(51,65,85,.45) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.90), 0 3px 10px rgba(15,23,42,.12);
+}
+html.day-theme-active .mr-cinema-hero .mr-genre-pill {
+  background: linear-gradient(135deg, rgba(255,255,255,.55), transparent 66%), rgba(248,250,255,.62);
+  border-color: rgba(51,65,85,.46);
+}
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-genre-pill {
+  background: linear-gradient(135deg, rgba(255,255,255,.32), transparent 62%), linear-gradient(135deg, var(--mr-surf-l), var(--mr-surf-r));
+  border-color: var(--mr-bar-bd);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.50), 0 2px 8px var(--mr-glass-shadow);
+}
+#movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-age-chip {
+  background-image: linear-gradient(135deg, rgba(255,255,255,.30), transparent 64%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.48), 0 2px 8px var(--mr-glass-shadow);
+}
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-genre-pill {
+  background: linear-gradient(135deg, rgba(255,255,255,.48), transparent 62%), linear-gradient(135deg, var(--mr-surf-l), var(--mr-surf-r));
+  border-color: var(--mr-bar-bd);
+}
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-age-chip {
+  background-image: linear-gradient(135deg, rgba(255,255,255,.44), transparent 64%);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .mr-age-chip,
+  .mr-genre-pill,
+  .mr-circle-btn,
+  .mr-pill-clear,
+  .mr-qchip,
+  .mr-age-cd-bar,
+  .mr-watch-clock,
+  .mr-quota-banner,
+  .mr-quota-top-cd,
+  .mr-admin-msg-box,
+  .mr-ep-del-btn,
+  .mr-search-credit-shell.has-credits,
+  .mr-overlay-pill,
+  .mr-det-quota-bar:not(.hidden) {
+    -webkit-backdrop-filter: blur(3px) saturate(118%);
+    backdrop-filter: blur(3px) saturate(118%);
+  }
+}
+/* Keep glass surfaces static: no backdrop compositing on low-end devices. */
+[class*="mr-"],
+[class*="mr-"]::before,
+[class*="mr-"]::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+/* The request-count badge must keep its alert fill so the count stays readable. */
+.mr-det-req-badge,
+html.day-theme-active .mr-det-req-badge {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+  border: 1.5px solid rgba(255,255,255,.96) !important;
+  text-shadow: 0 1px 2px rgba(0,0,0,.82) !important;
+  box-shadow: 0 1px 5px rgba(15,23,42,.36) !important;
+}
