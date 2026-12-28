@@ -69,6 +69,7 @@
       if (next && next !== img.src) { img.src = next; return; }
     }
     if (img.hasAttribute("data-cast-name")) { hydrateCastImgOnError(img); return; }
+    if (img.hasAttribute("data-mr-search-thumb")) window.__movieSuggestionThumbError?.(img);
     img.remove();
   };
 
@@ -939,8 +940,9 @@
     if (!cands.length) return fb;
     const rest = cands.slice(1);
     const eager = Boolean(imgOpts?.eager);
-    const rotAttr = distinctRot.length > 1 ? ` data-mr-rot-pool="${esc(JSON.stringify(distinctRot))}"` : "";
-    return `${fb}<img src="${esc(cands[0])}"${rest.length ? ` data-fallbacks="${esc(rest.join("||"))}"` : ""}${rotAttr} class="${ad.blur ? "mr-adult-blur" : ""}" alt="" loading="${eager ? "eager" : "lazy"}" decoding="${eager ? "sync" : "async"}" referrerpolicy="no-referrer" onerror="window.__movieImgFallback(this)" />`;
+    const searchThumbAttr = imgOpts?.searchSuggestion ? ' data-mr-search-thumb onload="window.__movieSuggestionThumbLoad(this)"' : "";
+    const rotAttr = distinctRot.length > 1 && !imgOpts?.searchSuggestion ? ` data-mr-rot-pool="${esc(JSON.stringify(distinctRot))}"` : "";
+    return `${fb}<img src="${esc(cands[0])}"${rest.length ? ` data-fallbacks="${esc(rest.join("||"))}"` : ""}${rotAttr}${searchThumbAttr} class="${ad.blur ? "mr-adult-blur" : ""}" alt="" loading="${eager ? "eager" : "lazy"}" decoding="${eager ? "sync" : "async"}" referrerpolicy="no-referrer" onerror="window.__movieImgFallback(this)" />`;
   }
   function renderCastPhoto(rawUrlOrList, name, role = "") {
     const init = esc((String(name || "?").trim()[0] || "?").toUpperCase());
@@ -4419,6 +4421,16 @@
     if (st.state === "ready") return { cls: "primary", text: "↻ Request Again", reqState: st, gate, quota: null };
     return { cls: "primary", text: "+ Request Now", reqState: st, gate, quota: null };
   }
+  function isSearchSuggestionAdultItem(item) {
+    if (!item || typeof item !== 'object') return false;
+    const title = String(item.title || ''), plot = String(item.plot || '');
+    return item.isAdult === true
+      || TRENDING_EXPLICIT_TITLE_RE.test(title)
+      || (item.altTitle && TRENDING_EXPLICIT_TITLE_RE.test(String(item.altTitle)))
+      || isExplicitMediaText(`${title} ${plot}`)
+      || (Array.isArray(item.genres) && item.genres.some(g => TRENDING_EXPLICIT_GENRE_RE.test(String(g || '').trim())))
+      || TRENDING_EXPLICIT_CERT_RE.test(String(item.age?.raw || item.certification || item.contentRating || '').trim());
+  }
   function getVisibleResults(items) {
     const list = items.filter(it =>
       matchesTypeFilter(it, state.activeFilter)
@@ -4442,14 +4454,28 @@
         || ((b._rel || 0) - (a._rel || 0))
       );
     }
+    // Merge/enrichment can replace result objects after the poster has already failed or loaded.
+    // Carry the rendered card's thumbnail state into those fresh objects before grouping.
+    const domThumbStates = new Map();
+    const resultRoot = sEl('[data-mr-results]');
+    if (resultRoot) {
+      resultRoot.querySelectorAll('.mr-card[data-mr-uid][data-mr-thumb-state]').forEach(card => {
+        if (card.dataset.mrUid && card.dataset.mrThumbState) domThumbStates.set(card.dataset.mrUid, card.dataset.mrThumbState);
+      });
+    }
     const originalOrder = new Map(list.map((item, index) => [item, index]));
     const safetyTier = new Map();
     for (const item of list) {
-      const hasThumbnail = Boolean(item._mrSuggestionThumbUrl || cleanImgUrl(item.poster)
+      const domThumbState = domThumbStates.get(item.uid) || '';
+      const thumbState = String(domThumbState || item._mrSuggestionThumbState || '');
+      if (domThumbState) item._mrSuggestionThumbState = domThumbState;
+      const hasThumbnail = thumbState === 'missing' ? false : (thumbState === 'loaded' ? true : Boolean(item._mrSuggestionThumbUrl
+        || cleanImgUrl(item.poster)
         || (Array.isArray(item.posterPool) && item.posterPool.some(url => cleanImgUrl(url)))
-        || (item.imdbId && /^tt\d{6,10}$/i.test(item.imdbId)));
-      const age = sanitizeAgeDisplay(item.age);
-      const tier = !hasThumbnail ? 3 : (Number(age?.minAge || 0) >= 18 ? 1 : (getAdultBlurState(item).blur ? 2 : 0));
+        || (item.imdbId && /^tt\d{6,10}$/i.test(item.imdbId))));
+      const age = sanitizeAgeDisplay(item.age) || normalizeAge(item.certification || item.contentRating || item.rated || "", item.age?.src || "");
+      const is18Plus = item.isAdult === true || Number(age?.minAge || 0) >= 18;
+      const tier = !hasThumbnail ? 3 : (is18Plus ? 1 : (isSearchSuggestionAdultItem(item) ? 2 : 0));
       safetyTier.set(item, tier);
     }
     list.sort((a, b) => (safetyTier.get(a) - safetyTier.get(b)) || (originalOrder.get(a) - originalOrder.get(b)));
@@ -4457,6 +4483,26 @@
   }
 
   // ---------- Card Rendering ----------
+  let searchSuggestionSafetyTimer = 0;
+  function scheduleSearchSuggestionSafetyReorder() {
+    if (searchSuggestionSafetyTimer) return;
+    searchSuggestionSafetyTimer = window.setTimeout(() => {
+      searchSuggestionSafetyTimer = 0;
+      if (!state.searchMount || !state.currentResults?.length) return;
+      reorderDOMCards(getVisibleResults(state.currentResults));
+    }, 140);
+  }
+  function setSearchSuggestionThumbState(img, nextState) {
+    const card = img?.closest?.('.mr-card');
+    if (!card) return;
+    const previous = card.dataset.mrThumbState || '';
+    card.dataset.mrThumbState = nextState;
+    const item = state.currentResults.find(result => result.uid === card.dataset.mrUid);
+    if (item) item._mrSuggestionThumbState = nextState;
+    if ((previous === 'missing') !== (nextState === 'missing')) scheduleSearchSuggestionSafetyReorder();
+  }
+  window.__movieSuggestionThumbLoad = (img) => setSearchSuggestionThumbState(img, 'loaded');
+  window.__movieSuggestionThumbError = (img) => setSearchSuggestionThumbState(img, 'missing');
   function getSearchSuggestionStatus(item) {
     const st = item.statusObj || normalizeShowStatus(item.statusRaw, item);
     const key = String(st?.key || '').toLowerCase();
@@ -4559,9 +4605,13 @@
   function buildCardHTML(item, forceLoading = false) {
     const showLoad = forceLoading || !item._infoReady;
     const thumb = pickSearchSuggestionThumbnail(item);
-    return `<article class="mr-card ${item.isExactEpisodeHit ? "is-ep-hit" : ""}" data-mr-uid="${esc(item.uid)}">
+    const hasImageCandidate = Boolean(thumb.url || (item.imdbId && /^tt\d{6,10}$/i.test(item.imdbId)));
+    if (item._mrSuggestionThumbState !== 'loaded' && item._mrSuggestionThumbState !== 'missing') {
+      item._mrSuggestionThumbState = hasImageCandidate ? 'pending' : 'missing';
+    }
+    return `<article class="mr-card ${item.isExactEpisodeHit ? "is-ep-hit" : ""}" data-mr-uid="${esc(item.uid)}" data-mr-thumb-state="${item._mrSuggestionThumbState}">
       <div class="mr-poster">
-        ${renderPosterInner(thumb.url, item.title, item.year || item.type, 240, item.imdbId, item, { preserveOrder: true })}
+        ${renderPosterInner(thumb.url, item.title, item.year || item.type, 240, item.imdbId, item, { preserveOrder: true, searchSuggestion: true })}
         ${renderSearchSuggestionAge(item)}${renderSearchSuggestionRating(item)}
       </div>
       <div class="mr-card-body" data-mr-body>${showLoad ? buildCardLoadingHTML() : buildCardBodyHTML(item)}</div>
@@ -4842,6 +4892,7 @@
     for (const it of vis) {
       const prev = map.get(it.uid);
       if (prev) {
+        if (prev.dataset.mrThumbState) it._mrSuggestionThumbState = prev.dataset.mrThumbState;
         syncSearchSuggestionPosterBadges(prev, it);
         if (it._infoReady && prev.querySelector(".mr-load-panel")) {
           const b = prev.querySelector("[data-mr-body]");
