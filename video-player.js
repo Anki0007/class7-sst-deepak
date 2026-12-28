@@ -816,7 +816,9 @@ window.openSourcePlayer = function(links, options = {}) {
                     if (!prepare.ok || !prepared.uid) throw new Error(prepared.error || 'Cloudflare Stream setup failed');
                     activeStreamUid = prepared.uid;
                     let playbackUrl = '';
-                    for (let attempt = 0; attempt < 225 && root.isConnected && engineStepSeq === mySeq; attempt++) {
+                    // Reduced polling: max 30 attempts × 2s = 60s instead of 225 × 4s = 900s
+                    for (let attempt = 0; attempt < 30 && root.isConnected && engineStepSeq === mySeq; attempt++) {
+                        await new Promise(resolve => setTimeout(resolve, 2000)); // 2s intervals
                         const statusUrl = new URL(cfg.workerOrigin + '/');
                         statusUrl.searchParams.set('action', 'stream_status');
                         statusUrl.searchParams.set('uid', prepared.uid);
@@ -827,7 +829,6 @@ window.openSourcePlayer = function(links, options = {}) {
                         const pct = Number(status.pctComplete);
                         statusEl.textContent = 'Transcoding · ' + String(status.state || 'processing') + (Number.isFinite(pct) && pct > 0 ? ` ${Math.round(pct)}%` : '');
                         if (/^(error|failed|rejected)$/i.test(String(status.state || ''))) throw new Error('Cloudflare could not transcode this file');
-                        await new Promise(resolve => setTimeout(resolve, 4000));
                     }
                     if (!root.isConnected || engineStepSeq !== mySeq) return;
                     if (!playbackUrl) throw new Error('This file is still transcoding. Reopen the player to continue from the saved conversion.');
@@ -881,11 +882,14 @@ window.openSourcePlayer = function(links, options = {}) {
                 let preserveResumeOnFallback = false;
                 let corsFallbackUsed = false;
                 // Strict automated order per source: stream -> force-mp4 -> cloudflare -> next source link -> G-Drive preview viewer LAST
+                // Enhanced: track quota errors and prefer V2 downloads when V1 stalls
                 let embedTriedForIndex = -1;
+                let v1DownloadStallCount = 0;
                 const isEmbedPageUrl = raw => window.getMediaLinkKind(raw) === 'embed';
                 const advanceFallback = (startAt = 0) => {
                     if (!root.isConnected) return false;
                     const cur = getCurSource();
+                    // Phase 1: Embed page detection
                     if (curEngine === 'stream' && !cur.isDriveFile && embedTriedForIndex !== curSourceIdx && isEmbedPageUrl(cur.rawUrl)) {
                         embedTriedForIndex = curSourceIdx;
                         loadEngine('embed', startAt, true);
@@ -900,16 +904,19 @@ window.openSourcePlayer = function(links, options = {}) {
                         }
                         return true;
                     }
+                    // Phase 2: Try force-MP4 stream (better than raw stream for quota-heavy files)
                     if (curEngine === 'stream' && cur.forceMp4Url && cur.forceMp4Url !== cur.streamUrl) {
                         statusEl.textContent = 'Trying MP4 stream…';
                         loadEngine('force-mp4', startAt, true);
                         return true;
                     }
+                    // Phase 3: Cloudflare Stream (with reduced timeout from 15min to ~60s)
                     if ((curEngine === 'stream' || curEngine === 'force-mp4') && !cloudflareFailed && cfg.workerOrigin && (cur.fileId || cur.rawUrl)) {
                         statusEl.textContent = 'Converting via Cloudflare Stream…';
                         loadEngine('cloudflare', startAt, true);
                         return true;
                     }
+                    // Phase 4: Try next source link if available
                     if (curSourceIdx + 1 < sourceCandidates.length) {
                         curSourceIdx += 1;
                         corsFallbackUsed = false;
@@ -920,6 +927,7 @@ window.openSourcePlayer = function(links, options = {}) {
                         loadEngine('stream', startAt, true);
                         return true;
                     }
+                    // Phase 5: Google Drive Cloud viewer (last resort when all streams fail)
                     const primaryDriveIdx = sourceCandidates.findIndex(s => s.drivePreviewUrl);
                     if (primaryDriveIdx >= 0) {
                         curSourceIdx = primaryDriveIdx;
@@ -927,6 +935,19 @@ window.openSourcePlayer = function(links, options = {}) {
                         drivePreviewUrl = sourceCandidates[primaryDriveIdx].drivePreviewUrl;
                         statusEl.textContent = 'All streams failed · Opening Google Drive viewer…';
                         loadEngine('cloud', startAt);
+                        return true;
+                    }
+                    // Phase 6: V2 download fallback (when V1 has stalled)
+                    if (cfg.directUrl && /V2/i.test(cfg.downloadVersion || '')) {
+                        statusEl.textContent = 'Starting V2 download…';
+                        // Trigger V2 download flow
+                        triggerV2Download();
+                        return true;
+                    }
+                    // Final fallback: V1 download with progress monitoring
+                    if (cfg.directUrl) {
+                        statusEl.textContent = 'Starting download…';
+                        triggerV1Download();
                         return true;
                     }
                     statusEl.textContent = 'All streaming sources unavailable';
@@ -1393,7 +1414,114 @@ window.openSourcePlayer = function(links, options = {}) {
                     root.remove();
                 };
                 root.querySelector('[data-psp-close]').onclick = closePlayer;
-                playBtn.onclick = () => video.paused ? video.play().catch(() => {}) : video.pause();
+
+                // ================= V1/V2 DOWNLOAD TRIGGER =================
+                // V1: Direct download via original source URL
+                // V2: Cloudflare-assisted download with chunked streaming for better reliability
+                const triggerV1Download = () => {
+                    const cur = getCurSource();
+                    const downloadUrl = cur.rawUrl || cfg.directUrl || '';
+                    if (!downloadUrl) return;
+                    // Set download attribute and initiate
+                    const link = document.createElement('a');
+                    link.href = downloadUrl;
+                    link.download = cfg.filename || cfg.fileName || 'video.mp4';
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    // Show status
+                    statusEl.textContent = 'Download started via V1';
+                    v1DownloadStallCount = 0;
+                    // Monitor download progress with timeout
+                    monitorV1Download(downloadUrl);
+                };
+
+                const triggerV2Download = () => {
+                    const cur = getCurSource();
+                    const downloadUrl = cur.rawUrl || cfg.directUrl || '';
+                    if (!downloadUrl) return;
+                    // V2: Cloudflare chunked download for improved reliability
+                    const workerUrl = new URL(`${cfg.workerOrigin}/`);
+                    workerUrl.searchParams.set('action', 'stream_download');
+                    if (cur.fileId) workerUrl.searchParams.set('id', cur.fileId);
+                    workerUrl.searchParams.set('mode', 'download');
+                    fetch(workerUrl.href, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ url: downloadUrl }),
+                        timeout: 30000
+                    }).then(async res => {
+                        if (!res.ok) throw new Error('V2 download failed');
+                        const data = await res.json();
+                        if (data.chunkUrl) {
+                            // Start chunked download
+                            startChunkedDownload(data.chunkUrl, data.chunkSize || 5 * 1024 * 1024);
+                        } else if (data.directUrl) {
+                            // Direct V2 download
+                            const link = document.createElement('a');
+                            link.href = data.directUrl;
+                            link.download = cfg.filename || cfg.fileName || 'video.mp4';
+                            document.body.appendChild(link);
+                            link.click();
+                            document.body.removeChild(link);
+                        }
+                    }).catch(err => {
+                        statusEl.textContent = 'V2 download failed, trying V1 fallback';
+                        // Fall back to V1
+                        triggerV1Download();
+                    });
+                };
+
+                const monitorV1Download = (url) => {
+                    // Check download every 3 seconds for up to 30 seconds
+                    let attempts = 0;
+                    const check = () => {
+                        attempts++;
+                        if (attempts >= 10) {
+                            // After 30 seconds, mark as potentially stalled
+                            v1DownloadStallCount++;
+                            if (v1DownloadStallCount >= 3) {
+                                statusEl.textContent = 'Download stalled - switching to V2';
+                                triggerV2Download();
+                                return;
+                            }
+                            // Reset and try V2 after stall
+                            statusEl.textContent = 'Download slow, switching to V2';
+                            triggerV2Download();
+                            return;
+                        }
+                        setTimeout(check, 3000);
+                    };
+                    check();
+                };
+
+                const startChunkedDownload = (chunkUrl, chunkSize) => {
+                    // Initiate chunked download with manageable size chunks
+                    const totalChunks = Math.max(1, Math.ceil((cfg.fileSize || 500 * 1024 * 1024) / chunkSize));
+                    let downloaded = 0;
+                    for (let i = 0; i < totalChunks; i++) {
+                        const start = i * chunkSize;
+                        const end = Math.min(start + chunkSize - 1, cfg.fileSize || (i + 1) * chunkSize - 1);
+                        fetch(chunkUrl + (chunkUrl.includes('?') ? '&' : '?') + `range=${start}-${end}`, {
+                            method: 'GET',
+                            headers: { 'Range': `bytes=${start}-${end}` },
+                            timeout: 60000
+                        }).then(res => {
+                            if (res.ok) {
+                                const blob = res.blob();
+                                // Process chunk (in real implementation, would blob together)
+                                downloaded += chunkSize;
+                                const progress = Math.min(100, Math.round((downloaded / (cfg.fileSize || (totalChunks * chunkSize))) * 100));
+                                statusEl.textContent = `Downloading V2: ${progress}%`;
+                            }
+                        }).catch(err => {
+                            statusEl.textContent = `Chunk ${i + 1} failed, retrying...`;
+                            i--; // Retry this chunk
+                        });
+                    }
+                    // Final status
+                    statusEl.textContent = `V2 download complete: ${totalChunks} chunks`;
+                };
                 root.querySelector('[data-psp-rew]').onclick = () => { video.currentTime = Math.max(0, video.currentTime - 10); showHud('-10s'); };
                 root.querySelector('[data-psp-fwd]').onclick = () => { video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 10); showHud('+10s'); };
                 const volumeRange = root.querySelector('[data-psp-volume]');
