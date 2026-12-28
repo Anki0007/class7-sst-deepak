@@ -6362,3 +6362,48 @@ html.day-theme-active #movie-detail-sheet.has-show-theme .mr-score-ribbon {
 html.day-theme-active #movie-detail-sheet.has-show-theme .mr-age-cd-sub {
   color: #881337 !important;
 }
+/* Limit and age notices own the end of the backdrop fade. */
+#movie-detail-sheet.has-show-theme .mr-cinema-hero.has-detail-notice .mr-cinema-bg-img,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero.has-detail-notice .mr-cinema-bg-img {
+  height: 100%;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 calc(var(--mr-notice-fade-end, 63%) - 18%), rgba(0,0,0,.72) calc(var(--mr-notice-fade-end, 63%) - 10%), rgba(0,0,0,.22) calc(var(--mr-notice-fade-end, 63%) - 3%), transparent var(--mr-notice-fade-end, 63%));
+  mask-image: linear-gradient(180deg, #000 0%, #000 calc(var(--mr-notice-fade-end, 63%) - 18%), rgba(0,0,0,.72) calc(var(--mr-notice-fade-end, 63%) - 10%), rgba(0,0,0,.22) calc(var(--mr-notice-fade-end, 63%) - 3%), transparent var(--mr-notice-fade-end, 63%));
+}
+#movie-detail-sheet .mr-detail-head-wrap .mr-search-credit-shell.has-credits {
+  border-radius: 18px !important;
+  overflow: hidden;
+}
+#movie-detail-sheet .mr-detail-head-wrap .mr-search-credit-shell.has-credits .mr-overlay-pill {
+  border-radius: 17px 17px 0 0 !important;
+}
+#movie-detail-sheet .mr-detail-head-wrap .mr-det-quota-bar {
+  border-radius: 0 0 17px 17px;
+}
+#movie-detail-sheet.has-show-theme .mr-quota-top-box,
+#movie-detail-sheet.has-show-theme .mr-age-gate-box {
+  -webkit-backdrop-filter: blur(7px) saturate(125%);
+  backdrop-filter: blur(7px) saturate(125%);
+}
+#movie-detail-sheet.has-show-theme .mr-quota-top-box {
+  background: rgba(48, 14, 23, .62) !important;
+}
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-quota-top-box {
+  background: rgba(255, 241, 242, .68) !important;
+}
+#movie-detail-sheet.has-show-theme .mr-quota-top-head {
+  justify-content: flex-start;
+  align-items: center;
+  gap: 6px;
+}
+#movie-detail-sheet.has-show-theme .mr-quota-top-try {
+  color: inherit;
+  font-size: 10px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+#movie-detail-sheet.has-show-theme .mr-quota-top-cd {
+  margin-left: 0;
+}
+#movie-detail-sheet.has-show-theme .mr-quota-top-sub {
+  display: none !important;
+}

@@ -568,10 +568,10 @@
     const wait = formatHoursMinutesLeft(q?.retryAfterMs || QUOTA_WINDOW_MS);
     if (q?.blockedBy === "device") {
       const lim = Number(q?.deviceLimit || QUOTA_DEVICE_LIMIT);
-      return `⏳ Daily limit reached on this device (${lim}/${lim} credits used today). Try again in ${wait}.`;
+      return `⏳ Daily limit reached on this device. Try again in ${wait}.`;
     }
     const lim = Number(q?.userLimit || QUOTA_USER_LIMIT);
-    return `⏳ Maximum limit reached on your account (${lim}/${lim} credits used today). Try again in ${wait}.`;
+    return `⏳ Maximum limit reached on your account. Try again in ${wait}.`;
   }
   function formatQuotaSuccessMsg(title, quota, duplicate = false) {
     if (duplicate) return `"${title}" is already in your Request List.`;
@@ -609,17 +609,24 @@
     const isDev = qSnap.blockedBy === "device";
     const lim = isDev ? qSnap.deviceLimit : qSnap.userLimit;
     const headTxt = isDev
-      ? `Daily limit reached on this device (${lim}/${lim} credits). TRY AGAIN IN`
-      : `Maximum limit reached on your account (${lim}/${lim} credits). TRY AGAIN IN`;
-    const subTxt = isDev
-      ? `Is device ke aaj ke maximum ${lim} credits poore ho chuke hain.`
-      : `Aapke account ke aaj ke maximum ${lim} credits poore ho chuke hain.`;
+      ? `Daily limit reached on this device.`
+      : `Maximum limit reached on your account.`;
     return {
-      topHtml: `<div class="mr-quota-top-box mr-warn-ptr-box has-btn-arrow is-${esc(qSnap.blockedBy)}"><div class="mr-quota-top-head"><span class="mr-quota-top-k">${headTxt}</span>${renderWatchHTML(qSnap.retryAfterMs, "data-mr-quota-cd")}</div><div class="mr-quota-top-sub">${subTxt}</div><span class="mr-warn-ptr-down" aria-hidden="true"></span></div>`
+      topHtml: `<div class="mr-quota-top-box mr-warn-ptr-box has-btn-arrow is-${esc(qSnap.blockedBy)}"><div class="mr-quota-top-head"><span class="mr-quota-top-k">${headTxt}</span><span class="mr-quota-top-try">TRY AGAIN IN</span>${renderWatchHTML(qSnap.retryAfterMs, "data-mr-quota-cd")}</div><span class="mr-warn-ptr-down" aria-hidden="true"></span></div>`
     };
   }
   function alignDetailWarningArrows(body) {
     if (!body) return;
+    const fadeHero = body.querySelector(".mr-cinema-hero.has-detail-notice");
+    const fadeNotice = body.querySelector(".mr-age-gate-box, .mr-quota-top-box");
+    if (fadeHero && fadeNotice) {
+      const hr = fadeHero.getBoundingClientRect();
+      const nr = fadeNotice.getBoundingClientRect();
+      if (hr.height > 0 && nr.top > hr.top) {
+        const end = Math.max(24, Math.min(92, ((nr.top - hr.top) / hr.height) * 100));
+        fadeHero.style.setProperty("--mr-notice-fade-end", `${end.toFixed(2)}%`);
+      }
+    }
     if (!window.__mrArrowResizeBound) {
       window.__mrArrowResizeBound = true;
       window.addEventListener("resize", () => {
@@ -8978,7 +8985,7 @@
     if (item.runtime) eyebrowParts.push(esc(item.runtime));
 
     const detailHtml = `
-      <div class="mr-cinema-hero${state.activeDetailState.trailerOpen ? " has-trailer-open" : ""}">
+      <div class="mr-cinema-hero${state.activeDetailState.trailerOpen ? " has-trailer-open" : ""}${(ageGateBanner || quotaSlots.topHtml) ? " has-detail-notice" : ""}">
         ${heroBgHtml}
         <div class="mr-cinema-bg-scrim" aria-hidden="true"></div>
         <div class="mr-cinema-bg-tint" aria-hidden="true"></div>
