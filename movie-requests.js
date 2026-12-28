@@ -1288,10 +1288,13 @@
     return null;
   }
 
-  const USER_DOB = { year: 2012, month: 6, day: 30 }; // 30 July 2012
-  const FORCE_CLOSE_MS = 50 * 24 * 60 * 60 * 1000;
-  let ageCountdownTimer = 0;
-  const clearAgeCountdownTimer = () => { if (ageCountdownTimer) { clearInterval(ageCountdownTimer); ageCountdownTimer = 0; } };
+// USER_DOB REMOVED
+  // const USER_DOB = { year: 2012, month: 6, day: 30 }; // 30 July 2012
+
+  // AGE RESTRICTIONS REMOVED AS REQUESTED
+  function getAgeGateInfo(item) {
+    return { state: "allowed", minAge: 0, text: "" };
+  }
 
   function agePriorityFromSource(src) {
     const s = String(src || "").trim();
@@ -1469,23 +1472,7 @@
     return `<div class="mr-age-gate-box mr-warn-ptr-box${isAgeLock ? " has-btn-arrow" : " is-close"}"><div class="mr-age-gate-head"><span class="mr-age-gate-title">${titleTxt}</span> <span class="mr-age-cd-sub">YOU CAN REQUEST THIS ${mediaLabel} IN</span></div><div class="mr-age-gate-cd" data-mr-age-cd>${renderAgeCountdownInnerHTML(new Date(), gate.unlockDate)}</div>${isAgeLock ? `<span class="mr-warn-ptr-down" aria-hidden="true"></span>` : ""}</div>`;
   }
   function getAgeGateInfo(item) {
-    if (!item || isAdminNow()) return { state: "allowed", minAge: 0, text: "" };
-    const age = sanitizeAgeDisplay(item.age);
-    const minAge = age ? Number(age.minAge || 0) : 0;
-    if (!minAge || minAge <= 0) return { state: "allowed", minAge: 0, text: "" };
-    const unlockDate = new Date(USER_DOB.year + minAge, USER_DOB.month, USER_DOB.day, 0, 0, 0);
-    const now = new Date();
-    const diffMs = unlockDate.getTime() - now.getTime();
-    if (diffMs <= 0) return { state: "allowed", minAge, text: "" };
-    const typeLabel = getMediaTypeLabel(item);
-    return {
-      state: diffMs <= FORCE_CLOSE_MS ? "force" : "locked",
-      minAge,
-      typeLabel,
-      unlockDate,
-      diffMs,
-      text: formatAgeCountdownText(now, unlockDate, typeLabel)
-    };
+    return { state: "allowed", minAge: 0, text: "" };
   }
   function renderProviderBrand(source, large = false) {
     const name = String(source || "Rating");

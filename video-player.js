@@ -67,7 +67,6 @@ window.openSourcePlayer = function(links, options = {}) {
         if (options.onNext) { view.remove(); options.onNext(); return; }
         if (index + 1 < urls.length) { index++; show(); }
     });
-    button('Open source', () => window.open(urls[index], '_blank', 'noopener,noreferrer'));
     button('Close', close);
     function show() {
         label.textContent = 'Source player ' + (index + 1) + '/' + urls.length;
