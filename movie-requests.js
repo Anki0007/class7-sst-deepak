@@ -8,11 +8,11 @@
   const REQ_KEY = "cinespace_saved_requests_v3";
   const NOTIF_KEY = "cinespace_movie_notifs_v1";
   const HIST_KEY = "cinespace_recent_searches_v1";
-  const TREND_CACHE_KEY = "cinespace_trending_v4";
+  const TREND_CACHE_KEY = "cinespace_trending_v7";
   const DEV_ID_KEY = "cinespace_dev_id_v1";
   const QUOTA_KEY = "cinespace_req_quota_v1";
   const TREND_TTL_MS = 30 * 60 * 1000;
-  try { localStorage.removeItem("cinespace_trending_v2"); } catch {}
+  try { localStorage.removeItem("cinespace_trending_v2"); localStorage.removeItem("cinespace_trending_v4"); localStorage.removeItem("cinespace_trending_v5"); localStorage.removeItem("cinespace_trending_v6"); } catch {}
   const OMDB_DEFAULT_KEY = "4e1ef274";
   const MOVIE_REQ_TTL_MS = 7 * 24 * 60 * 60 * 1000;
   const QUOTA_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -598,8 +598,8 @@
     const uRem = Number(qSnap.userRemaining ?? 0);
     const devStateCls = dRem <= 0 ? " is-zero" : (dRem === 1 ? " is-low" : "");
     const accStateCls = uRem <= 0 ? " is-zero" : (uRem === 1 ? " is-low" : "");
-    const devChip = `<span class="mr-qchip is-dev${devStateCls}" title="Device daily credits">${ICON_DEVICE_CREDIT}<span class="mr-qchip-lbl">Device</span><b><span class="mr-qnum" data-mr-qnum="dev">${qSnap.deviceRemaining}</span>/${qSnap.deviceLimit}</b></span>`;
-    const accChip = `<span class="mr-qchip is-acc${accStateCls}" title="Account daily credits">${ICON_ACCOUNT_CREDIT}<span class="mr-qchip-lbl">Account</span><b><span class="mr-qnum" data-mr-qnum="acc">${qSnap.userRemaining}</span>/${qSnap.userLimit}</b></span>`;
+    const devChip = `<span class="mr-qchip is-dev${devStateCls}" title="Device daily credits">${ICON_DEVICE_CREDIT}<b><span class="mr-qnum" data-mr-qnum="dev">${qSnap.deviceRemaining}</span>/${qSnap.deviceLimit}</b></span>`;
+    const accChip = `<span class="mr-qchip is-acc${accStateCls}" title="Account daily credits">${ICON_ACCOUNT_CREDIT}<b><span class="mr-qnum" data-mr-qnum="acc">${qSnap.userRemaining}</span>/${qSnap.userLimit}</b></span>`;
     if (qSnap.blockedBy === "device" || qSnap.blockedBy === "user") {
       return `<div class="${cls}"><span class="mr-quota-chips">${devChip}${accChip}</span><span>Resets in ${renderWatchHTML(qSnap.retryAfterMs, "data-mr-quota-banner-cd")}</span></div>`;
     }
@@ -2106,14 +2106,22 @@
     return true;
   }
 
+  function trendingTitleKey(item) {
+    const title = normStr(item?.title || "");
+    return title ? `${title}:${Number(item?.year) || ""}` : "";
+  }
   function interleaveUnique(listA, listB, limit = 12) {
     const out = [], seen = new Set();
     const maxLen = Math.max(listA.length, listB.length);
     for (let i = 0; i < maxLen && out.length < limit; i++) {
       for (const arr of [listA, listB]) {
         const it = arr[i];
-        if (!it || !it.uid || seen.has(it.uid) || !isSafeForTrending(it)) continue;
-        seen.add(it.uid);
+        if (!it || !it.uid || !isSafeForTrending(it)) continue;
+        const titleKey = trendingTitleKey(it);
+        const imdbKey = String(it.imdbId || '').toLowerCase();
+        if ((titleKey && seen.has(`title:${titleKey}`)) || (imdbKey && seen.has(`imdb:${imdbKey}`))) continue;
+        if (titleKey) seen.add(`title:${titleKey}`);
+        if (imdbKey) seen.add(`imdb:${imdbKey}`);
         out.push({ ...it, displayRank: out.length + 1 });
         if (out.length >= limit) break;
       }
@@ -2135,7 +2143,30 @@
       trendingRank: idx + 1, sources: [sourceName]
     };
   }
+  async function fetchAppleIndiaTopMovies() {
+    try {
+      const rss = await fetchJSON("https://itunes.apple.com/in/rss/topmovies/limit=30/json", null, 3400);
+      const entries = Array.isArray(rss?.feed?.entry) ? rss.feed.entry : [];
+      return entries.map((e, i) => {
+        const title = e?.["im:name"]?.label || "";
+        if (!title) return null;
+        const imgs = Array.isArray(e?.["im:image"]) ? e["im:image"] : [];
+        const poster = cleanImgUrl(imgs[imgs.length - 1]?.label || imgs[0]?.label || "");
+        const rel = e?.["im:releaseDate"]?.label || "";
+        const year = rel ? parseInt(rel.slice(0, 4), 10) : null;
+        const genre = e?.category?.attributes?.label || "";
+        const rawId = e?.id?.attributes?.["im:id"] || `${normStr(title)}_${year || i}`;
+        return {
+          uid: `in_itunes_${rawId}`, title, year: Number.isFinite(year) ? year : null,
+          type: "movie", imdbId: null, poster, posterPool: poster ? [poster] : [],
+          rating: null, ratingSource: null, genres: genre ? [genre] : [],
+          plot: e?.summary?.label || "", trendingRank: i + 1, sources: ["iTunes IN"]
+        };
+      }).filter(it => it && isSafeForTrending(it)).slice(0, 20).map((it, i) => ({ ...it, displayRank: i + 1 }));
+    } catch { return []; }
+  }
   async function fetchIndiaTrendingFeed() {
+    const appleMoviesPromise = fetchAppleIndiaTopMovies();
     // 1. Primary: IndiaStreams public Stremio catalog (Netflix/Prime/Hotstar/SonyLIV/ZEE5 India)
     try {
       const base = "https://indiastreams.rdata.in";
@@ -2168,34 +2199,17 @@
         const settled = await Promise.allSettled(reqs);
         const movs = settled[0]?.status === "fulfilled" ? settled[0].value : [];
         const sers = settled[1]?.status === "fulfilled" ? settled[1].value : [];
-        const combined = interleaveUnique(movs.filter(x => x.title), sers.filter(x => x.title), 12);
-        if (combined.length) return { items: combined, source: "India OTT Trending" };
+        const combined = interleaveUnique(movs.filter(x => x.title), sers.filter(x => x.title), 20);
+        if (combined.length) {
+          const appleMovies = await appleMoviesPromise;
+          const allIndiaItems = interleaveUnique(combined, appleMovies, 20);
+          return { items: allIndiaItems.length ? allIndiaItems : combined, source: appleMovies.length ? "India OTT + Movie Chart" : "India OTT Trending" };
+        }
       }
     } catch {}
 
-    // 2. Fallback: Apple iTunes India official Top Movies chart (JSON RSS)
-    try {
-      const rss = await fetchJSON("https://itunes.apple.com/in/rss/topmovies/limit=30/json", null, 3400);
-      const entries = Array.isArray(rss?.feed?.entry) ? rss.feed.entry : [];
-      const items = entries.map((e, i) => {
-        const title = e?.["im:name"]?.label || "";
-        if (!title) return null;
-        const imgs = Array.isArray(e?.["im:image"]) ? e["im:image"] : [];
-        const poster = cleanImgUrl(imgs[imgs.length - 1]?.label || imgs[0]?.label || "");
-        const rel = e?.["im:releaseDate"]?.label || "";
-        const yr = rel ? parseInt(rel.slice(0, 4), 10) : null;
-        const genre = e?.category?.attributes?.label || "";
-        const rawId = e?.id?.attributes?.["im:id"] || `${normStr(title)}_${yr || i}`;
-        return {
-          uid: `in_itunes_${rawId}`, title, year: Number.isFinite(yr) ? yr : null,
-          type: "movie", imdbId: null, poster, posterPool: poster ? [poster] : [],
-          rating: null, ratingSource: null, genres: genre ? [genre] : [],
-          plot: e?.summary?.label || "", trendingRank: i + 1, sources: ["iTunes IN"]
-        };
-      }).filter(it => it && isSafeForTrending(it)).slice(0, 12).map((it, i) => ({ ...it, displayRank: i + 1 }));
-      if (items.length) return { items, source: "India Top Movies (Apple)" };
-    } catch {}
-
+    const appleMovies = await appleMoviesPromise;
+    if (appleMovies.length) return { items: appleMovies.slice(0, 20), source: "India Top Movies (Apple)" };
     return { items: [], source: "" };
   }
   async function loadTrendingFeeds(forceRetryIndia = false) {
@@ -2239,10 +2253,22 @@
       if (includeWorld) {
         const liveWorld = res[1]?.status === "fulfilled" ? res[1].value : null;
         const liveItems = Array.isArray(liveWorld?.items) ? liveWorld.items.filter(isSafeForTrending) : [];
-        if (liveWorld?.success && liveItems.length) {
-          trendingFeed.world = liveItems.slice(0, 20).map((it, i) => ({ ...it, trendingRank: i + 1, displayRank: i + 1 }));
-          trendingFeed.worldSource = liveWorld.source || "TMDB Daily";
-        } else {
+        const theatricalIndia = Array.isArray(liveWorld?.theatricalIndia) ? liveWorld.theatricalIndia.filter(isSafeForTrending) : [];
+        const theatricalWorld = Array.isArray(liveWorld?.theatricalWorld) ? liveWorld.theatricalWorld.filter(isSafeForTrending) : [];
+        if (liveWorld?.success) {
+          const indiaMix = interleaveUnique(trendingFeed.india, theatricalIndia, 20);
+          if (indiaMix.length) {
+            trendingFeed.india = indiaMix;
+            trendingFeed.indiaSource = theatricalIndia.length ? "India OTT + Theater" : trendingFeed.indiaSource;
+            trendingFeed.indiaFailed = false;
+          }
+          const worldMix = interleaveUnique(liveItems, theatricalWorld, 20);
+          if (worldMix.length) {
+            trendingFeed.world = worldMix;
+            trendingFeed.worldSource = theatricalWorld.length ? "TMDB Daily + Theater" : (liveWorld.source || "TMDB Daily");
+          }
+        }
+        if (!trendingFeed.world.length) {
           const fallbackResults = await Promise.allSettled([
             fetchJSON("https://v3-cinemeta.strem.io/catalog/movie/top.json", null, 3800),
             fetchJSON("https://v3-cinemeta.strem.io/catalog/series/top.json", null, 3800)
@@ -2251,14 +2277,13 @@
           const serData = fallbackResults[1]?.status === "fulfilled" ? fallbackResults[1].value : null;
           const movList = Array.isArray(movData?.metas) ? movData.metas.slice(0, 35).map((m, i) => mapCinemetaTrending(m, "movie", i, "Cinemeta")) : [];
           const serList = Array.isArray(serData?.metas) ? serData.metas.slice(0, 35).map((m, i) => mapCinemetaTrending(m, "series", i, "Cinemeta")) : [];
-          const fallbackWorld = interleaveUnique(movList, serList, 12).filter(isSafeForTrending);
+          const fallbackWorld = interleaveUnique(movList, serList, 20).filter(isSafeForTrending);
           if (fallbackWorld.length) {
             trendingFeed.world = fallbackWorld;
-            trendingFeed.worldSource = "Cinemeta Top Fallback";
+            trendingFeed.worldSource = "Cinemeta";
           }
         }
-      }
-      trendingFeed.loaded = trendingFeed.india.length > 0 || trendingFeed.world.length > 0;
+      }      trendingFeed.loaded = trendingFeed.india.length > 0 || trendingFeed.world.length > 0;
       if (trendingFeed.loaded) {
         const cacheStamp = (trendingFeed.india.length > 0 && trendingFeed.world.length > 0) ? Date.now() : (Date.now() - TREND_TTL_MS + 15 * 60 * 1000);
         try {
@@ -4808,13 +4833,14 @@
   function renderSearchHome() {
     const home = sEl("[data-mr-home]"); if (!home) return;
     const spot = trendingFeed.india[0] || trendingFeed.world[0] || null;
+    const spotSourceLabel = trendingFeed.india.length ? "#1 TRENDING IN INDIA" : "#1 TRENDING IN WORLD";
 
     const spotHtml = spot ? `
       <div class="mr-spot-card" data-mr-trend="${esc(spot.uid)}">
         <div class="mr-spot-main">
           <div class="mr-spot-poster">${renderPosterInner(spot.posterPool || spot.poster, spot.title, spot.year || "", 240, spot.imdbId, spot)}</div>
           <div class="mr-spot-info">
-            <div class="mr-spot-eyebrow"><span class="mr-tricolor-bar" aria-hidden="true"></span><span>${trendingFeed.india[0] ? (/top movies/i.test(trendingFeed.indiaSource) ? "#1 INDIA TOP MOVIES" : "#1 TRENDING IN INDIA") : (/tmdb/i.test(trendingFeed.worldSource) ? "#1 WORLD TRENDING" : "#1 WORLD POPULAR")}</span></div>
+            <div class="mr-spot-eyebrow"><span class="mr-tricolor-bar" aria-hidden="true"></span><span>${spotSourceLabel}</span></div>
             <div class="mr-spot-title">${esc(spot.title)}</div>
             <div class="mr-spot-meta">
               ${spot.rating ? `${renderProviderBrand(spot.ratingSource)}${renderProviderScore(spot.rating, spot.ratingSource)}${renderProviderVotes(spot.ratingVotes)}` : ""}
@@ -4825,29 +4851,26 @@
         </div>
 
       </div>` : "";
-    const indiaIsChart = /top movies/i.test(trendingFeed.indiaSource);
-    const indiaHeading = indiaIsChart ? "India Top Movies" : "Trending in India";
+    const indiaHeading = "Trending in India";
     const indiaHtml = trendingFeed.india.length
       ? `<div class="mr-section">
           <div class="mr-ed-head" style="margin-bottom:7px;">
             <span class="mr-ed-title">${esc(indiaHeading)}</span>
-            <span class="mr-sec-badge is-in"><span class="mr-tricolor-bar" aria-hidden="true"></span>${esc(trendingFeed.indiaSource || "INDIA OTT")}</span>
+            
           </div>
           <div class="mr-trend-strip">${renderTrendStripCards(trendingFeed.india)}</div>
         </div>`
       : (trendingFeed.loading
-        ? `<div class="mr-section"><div class="mr-ed-head"><span class="mr-ed-title">${esc(indiaHeading)}</span><span class="mr-ed-meta">Loading...</span></div><div class="mr-trend-empty"><span class="mr-spin" style="width:12px;height:12px;flex-basis:12px;"></span><span>India trending load ho raha hai...</span></div></div>`
+        ? `<div class="mr-section"><div class="mr-ed-head"><span class="mr-ed-title">${esc(indiaHeading)}</span><span class="mr-ed-meta">Loading...</span></div><div class="mr-trend-empty"><span class="mr-spin" style="width:12px;height:12px;flex-basis:12px;"></span><span>Trending list load ho rahi hai...</span></div></div>`
         : (trendingFeed.indiaFailed
           ? `<div class="mr-section"><div class="mr-ed-head"><span class="mr-ed-title">${esc(indiaHeading)}</span><button type="button" class="mr-link-btn" data-mr-retry-india>Retry</button></div><div class="mr-trend-empty"><span>India trending abhi load nahi hua.</span></div></div>`
           : ""));
-    const worldIsLive = /tmdb/i.test(trendingFeed.worldSource);
-    const worldHeading = worldIsLive ? "Trending in World" : "Popular Worldwide";
-    const worldBadge = worldIsLive ? "TMDB DAILY" : "TOP CATALOG";
+    const worldHeading = "Trending in World";
     const worldHtml = trendingFeed.world.length
       ? `<div class="mr-section">
           <div class="mr-ed-head" style="margin-bottom:7px;">
             <span class="mr-ed-title">${esc(worldHeading)}</span>
-            <span class="mr-sec-badge">${esc(worldBadge)}</span>
+            
           </div>
           <div class="mr-trend-strip">${renderTrendStripCards(trendingFeed.world)}</div>
         </div>`

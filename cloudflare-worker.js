@@ -1978,7 +1978,7 @@ export default {
       if (action === "trending_feed") {
         if (method !== "GET") return json({ error: "Use GET" }, 405, cors);
         const edgeCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
-        const edgeKey = new Request("https://trending-cache.internal/v1/tmdb-daily-all");
+        const edgeKey = new Request("https://trending-cache.internal/v2/tmdb-daily-and-theaters");
         if (edgeCache) {
           const cachedRes = await edgeCache.match(edgeKey).catch(() => null);
           if (cachedRes) {
@@ -1990,42 +1990,50 @@ export default {
         const tmdbKey = String(env.TMDB_API_KEY || "").trim();
         if (!tmdbKey) return json({ success: false, error: "TMDB trend source unavailable" }, 503, cors);
         const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 4200);
+        const timer = setTimeout(() => ctrl.abort(), 4800);
         try {
-          const tmdbRes = await fetch(`https://api.themoviedb.org/3/trending/all/day?language=en-US&api_key=${encodeURIComponent(tmdbKey)}`, {
-            headers: { "Accept": "application/json" },
-            signal: ctrl.signal,
-            cf: { cacheTtl: 1800, cacheEverything: true }
-          });
-          if (!tmdbRes.ok) return json({ success: false, error: "TMDB trend source unavailable" }, 503, cors);
-          const raw = await tmdbRes.json().catch(() => null);
-          const items = (Array.isArray(raw?.results) ? raw.results : []).filter(x => x && x.adult !== true && (x.media_type === "movie" || x.media_type === "tv") && (x.title || x.name)).slice(0, 20).map((x, i) => {
-            const mediaType = x.media_type === "tv" ? "series" : "movie";
-            const title = String(x.title || x.name || "").trim();
+          const fetchTmdbList = async (path) => {
+            try {
+              const response = await fetch(`https://api.themoviedb.org/3/${path}${path.includes("?") ? "&" : "?"}api_key=${encodeURIComponent(tmdbKey)}`, {
+                headers: { "Accept": "application/json" }, signal: ctrl.signal,
+                cf: { cacheTtl: 1800, cacheEverything: true }
+              });
+              return response.ok ? await response.json().catch(() => null) : null;
+            } catch { return null; }
+          };
+          const [dailyRaw, indiaCinemaRaw, worldCinemaRaw] = await Promise.all([
+            fetchTmdbList("trending/all/day?language=en-US"),
+            fetchTmdbList("movie/now_playing?language=en-IN&region=IN&page=1"),
+            fetchTmdbList("movie/now_playing?language=en-US&region=US&page=1")
+          ]);
+          const mapItem = (x, index, mediaType, sourceName) => {
+            const title = String(x?.title || x?.name || "").trim();
+            if (!x?.id || !title || x.adult === true) return null;
             const poster = x.poster_path ? `https://image.tmdb.org/t/p/w342${x.poster_path}` : "";
             const backdrop = x.backdrop_path ? `https://image.tmdb.org/t/p/w780${x.backdrop_path}` : "";
             const date = String(x.release_date || x.first_air_date || "");
-            const score = Number(x.vote_average || 0);
-            const votes = Number(x.vote_count || 0);
+            const score = Number(x.vote_average || 0), votes = Number(x.vote_count || 0);
             return {
-              uid: `tmdb_${x.media_type}_${x.id}`,
-              tmdbId: Number(x.id) || null,
-              title,
-              type: mediaType,
+              uid: `tmdb_${mediaType}_${x.id}`, tmdbId: Number(x.id) || null, title,
+              type: mediaType === "tv" ? "series" : "movie",
               year: /^\d{4}/.test(date) ? Number(date.slice(0, 4)) : null,
-              poster: poster || backdrop,
-              posterPool: poster ? [poster] : (backdrop ? [backdrop] : []),
-              background: backdrop || null,
-              backgrounds: backdrop ? [backdrop] : [],
+              poster: poster || backdrop, posterPool: poster ? [poster] : (backdrop ? [backdrop] : []),
+              background: backdrop || null, backgrounds: backdrop ? [backdrop] : [],
               rating: score > 0 && score <= 10 ? score : null,
               ratingSource: score > 0 && score <= 10 ? "TMDB" : null,
-              ratingVotes: votes > 0 ? votes : null,
-              plot: String(x.overview || ""),
-              trendingRank: i + 1,
-              sources: ["TMDB Daily Trending"]
+              ratingVotes: votes > 0 ? votes : null, plot: String(x.overview || ""),
+              trendingRank: index + 1, sources: [sourceName]
             };
-          });
-          const payload = { success: true, source: "TMDB Daily", updatedAt: Date.now(), items };
+          };
+          const items = (Array.isArray(dailyRaw?.results) ? dailyRaw.results : [])
+            .filter(x => x?.media_type === "movie" || x?.media_type === "tv")
+            .slice(0, 20).map((x, i) => mapItem(x, i, x.media_type, "TMDB Daily Trending")).filter(Boolean);
+          const theatricalIndia = (Array.isArray(indiaCinemaRaw?.results) ? indiaCinemaRaw.results : [])
+            .slice(0, 20).map((x, i) => mapItem(x, i, "movie", "TMDB India Theaters")).filter(Boolean);
+          const theatricalWorld = (Array.isArray(worldCinemaRaw?.results) ? worldCinemaRaw.results : [])
+            .slice(0, 20).map((x, i) => mapItem(x, i, "movie", "TMDB World Theaters")).filter(Boolean);
+          if (!items.length && !theatricalIndia.length && !theatricalWorld.length) return json({ success: false, error: "TMDB trend source unavailable" }, 503, cors);
+          const payload = { success: true, source: items.length ? "TMDB Daily" : "TMDB Now Playing", updatedAt: Date.now(), items, theatricalIndia, theatricalWorld };
           const cached = new Response(JSON.stringify(payload), { status: 200, headers: { ...JSON_HEADERS, "Cache-Control": "public, max-age=1800" } });
           if (edgeCache) await edgeCache.put(edgeKey, cached.clone()).catch(() => {});
           return new Response(cached.body, { status: 200, headers: { ...JSON_HEADERS, ...cors, "Cache-Control": "public, max-age=1800" } });
@@ -2034,8 +2042,7 @@ export default {
         } finally {
           clearTimeout(timer);
         }
-      }
-      if (action === "show_universe") {
+      }      if (action === "show_universe") {
         if (method !== "GET") return json({ error: "Use GET" }, 405, cors);
         const rawId = cleanMovieReqText(url.searchParams.get("id") || "", 20).toLowerCase();
         const imdbId = /^tt\d{6,10}$/.test(rawId) ? rawId : "";
