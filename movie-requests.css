@@ -6407,3 +6407,12 @@ html.day-theme-active #movie-detail-sheet.has-show-theme .mr-quota-top-box {
 #movie-detail-sheet.has-show-theme .mr-quota-top-sub {
   display: none !important;
 }
+/* Deployment-safe fallback: detect either notice directly, even with an older JS bundle. */
+#movie-detail-sheet.has-show-theme .mr-cinema-hero:has(.mr-age-gate-box) .mr-cinema-bg-img,
+#movie-detail-sheet.has-show-theme .mr-cinema-hero:has(.mr-quota-top-box) .mr-cinema-bg-img,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero:has(.mr-age-gate-box) .mr-cinema-bg-img,
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero:has(.mr-quota-top-box) .mr-cinema-bg-img {
+  height: 100% !important;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 38%, rgba(0,0,0,.68) 46%, rgba(0,0,0,.16) 53%, transparent 58%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 38%, rgba(0,0,0,.68) 46%, rgba(0,0,0,.16) 53%, transparent 58%);
+}
