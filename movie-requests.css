@@ -1012,14 +1012,7 @@ img.mr-adult-blur {
   width: 80px;
   height: 56px;
 }
-.mr-poster.is-landscape:not(.wide) {
-  flex: 0 0 104px;
-  width: 104px;
-  height: auto;
-  min-height: 68px;
-  align-self: stretch;
-}
-.mr-poster.is-landscape img { object-fit: cover; }
+
 .mr-poster img {
   position: absolute;
   inset: 0;
@@ -6483,4 +6476,23 @@ html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-rat
   .mr-score-ribbon {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+/* High-contrast trending chip beside the age label in the detail hero. */
+#movie-detail-sheet .mr-cinema-hero .mr-badge.b-trending {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-height: 26px;
+  padding: 5px 9px;
+  border: 1.5px solid #fdba74 !important;
+  border-radius: 999px;
+  background: #7c2d12 !important;
+  color: #fff7ed !important;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9) !important;
 }

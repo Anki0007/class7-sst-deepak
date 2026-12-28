@@ -920,7 +920,7 @@ export default {
         };
         let tagline = "";
         let backdrops = [];
-        let searchLandscapeImages = [];
+
         let posters = [];
         const seenWorkerPosters = new Set();
         const addWorkerPoster = (rawUrl) => {
@@ -1126,7 +1126,7 @@ export default {
                   if (b?.file_path && /^\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$/i.test(b.file_path)) {
                     const u = `https://image.tmdb.org/t/p/w780${b.file_path}`;
                     if (!backdrops.includes(u) && backdrops.length < 60) backdrops.push(u);
-                    if (!searchLandscapeImages.includes(u) && searchLandscapeImages.length < 40) searchLandscapeImages.push(u);
+
                   }
                 }
                 if (!matchedPost) sourceUsed = "TMDB";
@@ -1188,7 +1188,7 @@ export default {
           trailerYtIds: allWorkerTrailerIds,
           tagline: tagline || "",
           backdrops,
-          searchLandscapeImages,
+
           posters,
           coverImage
         };
