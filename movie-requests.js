@@ -8,10 +8,10 @@
   const REQ_KEY = "cinespace_saved_requests_v3";
   const NOTIF_KEY = "cinespace_movie_notifs_v1";
   const HIST_KEY = "cinespace_recent_searches_v1";
-  const TREND_CACHE_KEY = "cinespace_trending_v3";
+  const TREND_CACHE_KEY = "cinespace_trending_v4";
   const DEV_ID_KEY = "cinespace_dev_id_v1";
   const QUOTA_KEY = "cinespace_req_quota_v1";
-  const TREND_TTL_MS = 3 * 60 * 60 * 1000;
+  const TREND_TTL_MS = 30 * 60 * 1000;
   try { localStorage.removeItem("cinespace_trending_v2"); } catch {}
   const OMDB_DEFAULT_KEY = "4e1ef274";
   const MOVIE_REQ_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -737,7 +737,7 @@
   const epHydrateCache = new Map();
   const wikiInfoboxCache = new Map();
   const trendingRankMap = new Map();
-  let trendingFeed = { india: [], world: [], indiaSource: "", indiaFailed: false, loaded: false, loading: false };
+  let trendingFeed = { india: [], world: [], indiaSource: "", worldSource: "", indiaFailed: false, loaded: false, loading: false };
 
   let imdbActive = 0;
   const imdbQueue = [];
@@ -2149,7 +2149,13 @@
         return sc;
       };
       const pickCat = (type) => cats
-        .filter(c => c?.type === type && c?.id && !(Array.isArray(c.extra) && c.extra.some(e => e?.name === "search" && e?.isRequired)))
+        .filter(c => {
+          const hay = `${c?.id || ""} ${c?.name || ""}`;
+          return c?.type === type && c?.id
+            && /\b(?:trending|trend|hot|most[ _-]?watched|most[ _-]?viewed)\b/i.test(hay)
+            && !(Array.isArray(c.extra) && c.extra.some(e => e?.name === "search" && e?.isRequired))
+            && !/adult|18\+|search/i.test(hay);
+        })
         .sort((a, b) => scoreCat(b) - scoreCat(a))[0] || null;
       const mCat = pickCat("movie");
       const sCat = pickCat("series");
@@ -2161,7 +2167,7 @@
         const movs = settled[0]?.status === "fulfilled" ? settled[0].value : [];
         const sers = settled[1]?.status === "fulfilled" ? settled[1].value : [];
         const combined = interleaveUnique(movs.filter(x => x.title), sers.filter(x => x.title), 12);
-        if (combined.length) return { items: combined, source: "India OTT" };
+        if (combined.length) return { items: combined, source: "India OTT Trending" };
       }
     } catch {}
 
@@ -2185,7 +2191,7 @@
           plot: e?.summary?.label || "", trendingRank: i + 1, sources: ["iTunes IN"]
         };
       }).filter(it => it && isSafeForTrending(it)).slice(0, 12).map((it, i) => ({ ...it, displayRank: i + 1 }));
-      if (items.length) return { items, source: "iTunes India" };
+      if (items.length) return { items, source: "India Top Movies (Apple)" };
     } catch {}
 
     return { items: [], source: "" };
@@ -2200,6 +2206,7 @@
         trendingFeed.india = (Array.isArray(cached.india) ? cached.india : []).filter(isSafeForTrending).map((it, i) => ({ ...it, displayRank: i + 1 }));
         trendingFeed.world = (Array.isArray(cached.world) ? cached.world : []).filter(isSafeForTrending).map((it, i) => ({ ...it, displayRank: i + 1 }));
         trendingFeed.indiaSource = cached.indiaSource || "";
+        trendingFeed.worldSource = cached.worldSource || "";
         trendingFeed.indiaFailed = trendingFeed.india.length === 0;
         [...trendingFeed.india, ...trendingFeed.world].forEach((it, idx) => {
           const r = it.trendingRank || idx + 1;
@@ -2214,13 +2221,10 @@
     trendingFeed.loading = true;
     if (forceRetryIndia) { trendingFeed.indiaFailed = false; if (state.searchMount && !(state.activeInput?.value || "").trim()) renderSearchHome(); }
     try {
+      const workerBase = getWorkerBase();
+      const includeWorld = !forceRetryIndia || !trendingFeed.world.length;
       const tasks = [fetchIndiaTrendingFeed()];
-      if (!forceRetryIndia || !trendingFeed.world.length) {
-        tasks.push(
-          fetchJSON("https://v3-cinemeta.strem.io/catalog/movie/top.json", null, 3800),
-          fetchJSON("https://v3-cinemeta.strem.io/catalog/series/top.json", null, 3800)
-        );
-      }
+      if (includeWorld) tasks.push(workerBase ? fetchJSON(`${workerBase}?action=trending_feed`, null, 4500) : Promise.resolve(null));
       const res = await Promise.allSettled(tasks);
       if (res[0]?.status === "fulfilled" && res[0].value) {
         trendingFeed.india = res[0].value.items || [];
@@ -2230,23 +2234,28 @@
         trendingFeed.indiaFailed = trendingFeed.india.length === 0;
       }
 
-      if (res.length >= 3) {
-        const movList = (res[1].status === "fulfilled" && Array.isArray(res[1].value?.metas))
-          ? res[1].value.metas.slice(0, 35).map((m, i) => mapCinemetaTrending(m, "movie", i, "Cinemeta"))
-          : [];
-        const serList = (res[2].status === "fulfilled" && Array.isArray(res[2].value?.metas))
-          ? res[2].value.metas.slice(0, 35).map((m, i) => mapCinemetaTrending(m, "series", i, "Cinemeta"))
-          : [];
-        if (res[1].status === "fulfilled" && Array.isArray(res[1].value?.metas)) {
-          res[1].value.metas.slice(0, 100).forEach((m, i) => { if (m.id) trendingRankMap.set(m.id, i + 1); });
+      if (includeWorld) {
+        const liveWorld = res[1]?.status === "fulfilled" ? res[1].value : null;
+        const liveItems = Array.isArray(liveWorld?.items) ? liveWorld.items.filter(isSafeForTrending) : [];
+        if (liveWorld?.success && liveItems.length) {
+          trendingFeed.world = liveItems.slice(0, 20).map((it, i) => ({ ...it, trendingRank: i + 1, displayRank: i + 1 }));
+          trendingFeed.worldSource = liveWorld.source || "TMDB Daily";
+        } else {
+          const fallbackResults = await Promise.allSettled([
+            fetchJSON("https://v3-cinemeta.strem.io/catalog/movie/top.json", null, 3800),
+            fetchJSON("https://v3-cinemeta.strem.io/catalog/series/top.json", null, 3800)
+          ]);
+          const movData = fallbackResults[0]?.status === "fulfilled" ? fallbackResults[0].value : null;
+          const serData = fallbackResults[1]?.status === "fulfilled" ? fallbackResults[1].value : null;
+          const movList = Array.isArray(movData?.metas) ? movData.metas.slice(0, 35).map((m, i) => mapCinemetaTrending(m, "movie", i, "Cinemeta")) : [];
+          const serList = Array.isArray(serData?.metas) ? serData.metas.slice(0, 35).map((m, i) => mapCinemetaTrending(m, "series", i, "Cinemeta")) : [];
+          const fallbackWorld = interleaveUnique(movList, serList, 12).filter(isSafeForTrending);
+          if (fallbackWorld.length) {
+            trendingFeed.world = fallbackWorld;
+            trendingFeed.worldSource = "Cinemeta Top Fallback";
+          }
         }
-        if (res[2].status === "fulfilled" && Array.isArray(res[2].value?.metas)) {
-          res[2].value.metas.slice(0, 100).forEach((m, i) => { if (m.id && (!trendingRankMap.has(m.id) || i + 1 < trendingRankMap.get(m.id))) trendingRankMap.set(m.id, i + 1); });
-        }
-        const combinedWorld = interleaveUnique(movList, serList, 12);
-        if (combinedWorld.length) trendingFeed.world = combinedWorld;
       }
-
       trendingFeed.loaded = trendingFeed.india.length > 0 || trendingFeed.world.length > 0;
       if (trendingFeed.loaded) {
         const cacheStamp = (trendingFeed.india.length > 0 && trendingFeed.world.length > 0) ? Date.now() : (Date.now() - TREND_TTL_MS + 15 * 60 * 1000);
@@ -2255,7 +2264,8 @@
             savedAt: cacheStamp,
             india: trendingFeed.india,
             world: trendingFeed.world,
-            indiaSource: trendingFeed.indiaSource
+            indiaSource: trendingFeed.indiaSource,
+            worldSource: trendingFeed.worldSource
           }));
         } catch {}
       }
@@ -2542,6 +2552,7 @@
           type: t, poster: m.poster || null, posterPool: [m.poster, ...(Array.isArray(m.posters) ? m.posters : [])].filter(Boolean),
           background: cleanImgUrl(m.background) || null,
           backgrounds: [m.background, ...(Array.isArray(m.backgrounds) ? m.backgrounds : []), ...(Array.isArray(m.backdrops) ? m.backdrops : [])].map(cleanImgUrl).filter(Boolean),
+          searchLandscapeImages: cleanImgUrl(m.background) ? [cleanImgUrl(m.background)] : [],
           plot: stripHtml(m.description || ""), genres: Array.isArray(m.genres) ? m.genres : [],
           runtime: formatRuntimeMinutes(m.runtime), cast: castDetailed.length ? castDetailed.map(c => c.name) : (Array.isArray(m.cast) ? m.cast : []),
           castDetailed, directors: Array.isArray(m.director) ? m.director : (typeof m.director === "string" ? [m.director] : []),
@@ -2607,6 +2618,7 @@
           posterPool: [m.poster, ...(Array.isArray(m.posters) ? m.posters : []), `https://images.metahub.space/poster/medium/${imdbId}/img`].filter(Boolean),
           background: cleanImgUrl(m.background) || `https://images.metahub.space/background/medium/${imdbId}/img`,
           backgrounds: [m.background, ...(Array.isArray(m.backgrounds) ? m.backgrounds : []), ...(Array.isArray(m.backdrops) ? m.backdrops : []), `https://images.metahub.space/background/medium/${imdbId}/img`].map(cleanImgUrl).filter(Boolean),
+          searchLandscapeImages: [cleanImgUrl(m.background) || `https://images.metahub.space/background/medium/${imdbId}/img`].filter(Boolean),
           plot: stripHtml(m.description || ""), genres: Array.isArray(m.genres) ? m.genres : [], runtime: formatRuntimeMinutes(m.runtime),
           cast: castDetailed.length ? castDetailed.map(c => c.name) : (Array.isArray(m.cast) ? m.cast : []), castDetailed,
           directors: Array.isArray(m.director) ? m.director : (typeof m.director === "string" ? [m.director] : []),
@@ -2761,6 +2773,7 @@
           }
         }
       }
+      const showBackdrops = [...tvBackdrops];
       for (const ep of episodes) {
         const epImg = cleanImgUrl(ep?.image?.original || ep?.image?.medium || "");
         if (epImg && tvBackdrops.length < 40 && !tvBackdrops.some(x => visualImgKey(x) === visualImgKey(epImg))) tvBackdrops.push(epImg);
@@ -2777,7 +2790,7 @@
         episodes, castDetailed, cast: castDetailed.map(c => c.name),
         directors: tvDirs, writers: tvWrits,
         rating: rVal, ratingSource: rVal ? "TVMaze" : null, imdbId: data?.externals?.imdb || null,
-        poster: tvPosters[0] || null, posterPool: tvPosters, backgrounds: tvBackdrops, gallery: tvImages,
+        poster: tvPosters[0] || null, posterPool: tvPosters, backgrounds: tvBackdrops, searchLandscapeImages: showBackdrops, gallery: tvImages,
         network: data?.network?.name || data?.webChannel?.name || null, statusRaw: data?.status || null,
         languages: data?.language ? [data.language] : [], countries: data?.network?.country?.name ? [data.network.country.name] : [], tvmazeWeight: data?.weight || 0, sources: ["TVMaze"]
       };
@@ -3479,6 +3492,18 @@
     if (data.runtime && !item.runtime) item.runtime = data.runtime;
     if (data.plot && data.plot.length > (item.plot || "").length) item.plot = data.plot;
     if (data.poster || data.posterPool?.length) mergePosterPools(item, { poster: data.poster, posterPool: data.posterPool });
+    if (Array.isArray(data.searchLandscapeImages) && data.searchLandscapeImages.length) {
+      item.searchLandscapeImages = Array.isArray(item.searchLandscapeImages) ? item.searchLandscapeImages : [];
+      const seenSearchBgs = new Set(item.searchLandscapeImages.map(visualImgKey).filter(Boolean));
+      for (const raw of data.searchLandscapeImages) {
+        const image = cleanImgUrl(raw);
+        const imageKey = visualImgKey(image);
+        if (image && imageKey && !seenSearchBgs.has(imageKey) && item.searchLandscapeImages.length < 40) {
+          seenSearchBgs.add(imageKey);
+          item.searchLandscapeImages.push(image);
+        }
+      }
+    }
     {
       item.backgrounds = Array.isArray(item.backgrounds) ? item.backgrounds : [];
       const seenBgs = new Set(item.backgrounds.map(visualImgKey).filter(Boolean));
@@ -3971,6 +3996,7 @@
       if (!olaBackdrops.length && !olaPosters.length && !olaYt && !tagline) return null;
       const res = {
         fromOlaMovies: true,
+        searchLandscapeImages: collectDistinctPosters(data?.searchLandscapeImages || [], 360, false),
         olaBackdrops,
         poster: olaPosters[0] || null,
         posterPool: olaPosters,
@@ -4464,18 +4490,35 @@
       ${castNames ? `<div class="mr-card-cast"><b>Cast:</b> ${esc(castNames)}</div>` : ""}`;
   }
   const buildCardLoadingHTML = () => `<div class="mr-load-panel"><div class="mr-load-row"><span class="mr-spin"></span><span>Loading info...</span></div><div class="mr-skel w70"></div><div class="mr-skel w50"></div><div class="mr-skel w85"></div></div>`;
+  function pickSearchSuggestionThumbnail(item) {
+    if (!item) return { url: "", isLandscape: false };
+    const landscapePool = collectDistinctPosters(Array.isArray(item.searchLandscapeImages) ? item.searchLandscapeImages : [], 360, false);
+    const cachedUrl = String(item._mrSuggestionThumbUrl || "");
+    if (landscapePool.length) {
+      if (cachedUrl && item._mrSuggestionThumbLandscape && landscapePool.includes(cachedUrl)) return { url: cachedUrl, isLandscape: true };
+      const url = landscapePool[Math.floor(Math.random() * landscapePool.length)];
+      item._mrSuggestionThumbUrl = url;
+      item._mrSuggestionThumbLandscape = true;
+      return { url, isLandscape: true };
+    }
+    const portraitPool = collectDistinctPosters([...(Array.isArray(item.posterPool) ? item.posterPool : []), item.poster], 240, false);
+    if (cachedUrl && !item._mrSuggestionThumbLandscape && portraitPool.includes(cachedUrl)) return { url: cachedUrl, isLandscape: false };
+    const url = portraitPool.length ? portraitPool[Math.floor(Math.random() * portraitPool.length)] : "";
+    item._mrSuggestionThumbUrl = url;
+    item._mrSuggestionThumbLandscape = false;
+    return { url, isLandscape: false };
+  }
   function buildCardHTML(item, forceLoading = false) {
     const isEp = item.type === "episode", showLoad = forceLoading || !item._infoReady;
+    const thumb = pickSearchSuggestionThumbnail(item);
     return `<article class="mr-card ${item.isExactEpisodeHit ? "is-ep-hit" : ""}" data-mr-uid="${esc(item.uid)}">
-      <div class="mr-poster ${isEp ? "wide" : ""}">
-        ${renderPosterInner([...(item.posterPool || []), item.poster].filter(Boolean), item.title, item.year || item.type, 240, item.imdbId, item)}
-        ${!showLoad && item.rating ? `<span class="mr-poster-rating">★ ${Number(item.rating).toFixed(1)}</span>` : ""}
+      <div class="mr-poster ${isEp ? "wide" : ""}${thumb.isLandscape && !isEp ? " is-landscape" : ""}">
+        ${renderPosterInner(thumb.url, item.title, item.year || item.type, 240, item.imdbId, item, { preserveOrder: true })}
+        ${!showLoad && item.rating ? `<span class="mr-poster-rating">&#9733; ${Number(item.rating).toFixed(1)}</span>` : ""}
       </div>
       <div class="mr-card-body" data-mr-body>${showLoad ? buildCardLoadingHTML() : buildCardBodyHTML(item)}</div>
     </article>`;
-  }
-
-  // ---------- Unified Top Search Pill & Search Panel Rendering ----------
+  }  // ---------- Unified Top Search Pill & Search Panel Rendering ----------
   function buildSearchPillMarkup(opts = {}) {
     const inpAttr = opts.inputAttr ? ` ${opts.inputAttr}` : " data-mr-search";
     const clrAttr = opts.clearAttr ? ` ${opts.clearAttr}` : " data-mr-search-clear";
@@ -4672,7 +4715,7 @@
         <div class="mr-spot-main">
           <div class="mr-spot-poster">${renderPosterInner(spot.posterPool || spot.poster, spot.title, spot.year || "", 240, spot.imdbId, spot)}</div>
           <div class="mr-spot-info">
-            <div class="mr-spot-eyebrow"><span class="mr-tricolor-bar" aria-hidden="true"></span><span>${trendingFeed.india[0] ? "#1 TRENDING IN INDIA" : "#1 TRENDING GLOBAL"}</span></div>
+            <div class="mr-spot-eyebrow"><span class="mr-tricolor-bar" aria-hidden="true"></span><span>${trendingFeed.india[0] ? (/top movies/i.test(trendingFeed.indiaSource) ? "#1 INDIA TOP MOVIES" : "#1 TRENDING IN INDIA") : (/tmdb/i.test(trendingFeed.worldSource) ? "#1 WORLD TRENDING" : "#1 WORLD POPULAR")}</span></div>
             <div class="mr-spot-title">${esc(spot.title)}</div>
             <div class="mr-spot-meta">
               ${spot.rating ? `${renderProviderBrand(spot.ratingSource)}${renderProviderScore(spot.rating, spot.ratingSource)}${renderProviderVotes(spot.ratingVotes)}` : ""}
@@ -4685,24 +4728,29 @@
           ${spotCastHtml ? `<div class="mr-spot-cast-lbl">CAST &amp; CREW</div>${spotCastHtml}` : ""}
         </div>
       </div>` : "";
+    const indiaIsChart = /top movies/i.test(trendingFeed.indiaSource);
+    const indiaHeading = indiaIsChart ? "India Top Movies" : "Trending in India";
     const indiaHtml = trendingFeed.india.length
       ? `<div class="mr-section">
           <div class="mr-ed-head" style="margin-bottom:7px;">
-            <span class="mr-ed-title">Trending in India</span>
+            <span class="mr-ed-title">${esc(indiaHeading)}</span>
             <span class="mr-sec-badge is-in"><span class="mr-tricolor-bar" aria-hidden="true"></span>${esc(trendingFeed.indiaSource || "INDIA OTT")}</span>
           </div>
           <div class="mr-trend-strip">${renderTrendStripCards(trendingFeed.india)}</div>
         </div>`
       : (trendingFeed.loading
-        ? `<div class="mr-section"><div class="mr-ed-head"><span class="mr-ed-title">Trending in India</span><span class="mr-ed-meta">Loading...</span></div><div class="mr-trend-empty"><span class="mr-spin" style="width:12px;height:12px;flex-basis:12px;"></span><span>India trending load ho raha hai...</span></div></div>`
+        ? `<div class="mr-section"><div class="mr-ed-head"><span class="mr-ed-title">${esc(indiaHeading)}</span><span class="mr-ed-meta">Loading...</span></div><div class="mr-trend-empty"><span class="mr-spin" style="width:12px;height:12px;flex-basis:12px;"></span><span>India trending load ho raha hai...</span></div></div>`
         : (trendingFeed.indiaFailed
-          ? `<div class="mr-section"><div class="mr-ed-head"><span class="mr-ed-title">Trending in India</span><button type="button" class="mr-link-btn" data-mr-retry-india>Retry</button></div><div class="mr-trend-empty"><span>India trending abhi load nahi hua.</span></div></div>`
+          ? `<div class="mr-section"><div class="mr-ed-head"><span class="mr-ed-title">${esc(indiaHeading)}</span><button type="button" class="mr-link-btn" data-mr-retry-india>Retry</button></div><div class="mr-trend-empty"><span>India trending abhi load nahi hua.</span></div></div>`
           : ""));
+    const worldIsLive = /tmdb/i.test(trendingFeed.worldSource);
+    const worldHeading = worldIsLive ? "Trending in World" : "Popular Worldwide";
+    const worldBadge = worldIsLive ? "TMDB DAILY" : "TOP CATALOG";
     const worldHtml = trendingFeed.world.length
       ? `<div class="mr-section">
           <div class="mr-ed-head" style="margin-bottom:7px;">
-            <span class="mr-ed-title">Trending in World</span>
-            <span class="mr-sec-badge">GLOBAL</span>
+            <span class="mr-ed-title">${esc(worldHeading)}</span>
+            <span class="mr-sec-badge">${esc(worldBadge)}</span>
           </div>
           <div class="mr-trend-strip">${renderTrendStripCards(trendingFeed.world)}</div>
         </div>`
@@ -4790,10 +4838,13 @@
     }
     if (poster) {
       const ad = getAdultBlurState(item);
+      const thumb = pickSearchSuggestionThumbnail(item);
       const pIm = poster.querySelector("img:not(.mr-rot-standby)");
+      poster.classList.toggle("is-landscape", Boolean(thumb.isLandscape && !poster.classList.contains("wide")));
       if (pIm) {
         pIm.classList.toggle("mr-adult-blur", ad.blur);
-        if (Array.isArray(item.posterPool) && item.posterPool.length > 1) applyRotPoolToImg(pIm, item.posterPool, 240);
+        if (thumb.url && cleanImgUrl(pIm.getAttribute("src") || "") !== thumb.url) pIm.src = thumb.url;
+        pIm.removeAttribute("data-mr-rot-pool");
       }
     }
   }

@@ -1012,6 +1012,14 @@ img.mr-adult-blur {
   width: 80px;
   height: 56px;
 }
+.mr-poster.is-landscape:not(.wide) {
+  flex: 0 0 104px;
+  width: 104px;
+  height: auto;
+  min-height: 68px;
+  align-self: stretch;
+}
+.mr-poster.is-landscape img { object-fit: cover; }
 .mr-poster img {
   position: absolute;
   inset: 0;
@@ -6454,4 +6462,25 @@ html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-rat
 .mr-provider-votes,
 .mr-score-cell:first-child .mr-score-sub {
   text-shadow: -1px -1px 1px rgba(0,0,0,.92), 1px -1px 1px rgba(0,0,0,.92), -1px 1px 1px rgba(0,0,0,.92), 1px 1px 1px rgba(0,0,0,.92) !important;
+}
+/* Keep the provider mark and score fully visible in the compact stats ribbon. */
+.mr-score-ribbon {
+  grid-template-columns: minmax(76px, 1.12fr) repeat(3, minmax(0, 1fr));
+}
+.mr-score-cell:first-child .mr-score-k,
+.mr-score-cell:first-child .mr-score-v {
+  max-width: 100%;
+  overflow: visible;
+  text-overflow: clip;
+}
+.mr-score-cell:first-child .mr-score-v {
+  white-space: normal;
+}
+.mr-score-cell:first-child .mr-provider-score {
+  flex: 0 0 auto;
+}
+@media (max-width: 350px) {
+  .mr-score-ribbon {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

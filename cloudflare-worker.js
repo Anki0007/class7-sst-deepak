@@ -888,7 +888,7 @@ export default {
         const typeParam = cleanMovieReqText(url.searchParams.get("t") || "", 16).toLowerCase();
         if (!imdbId && titleQ.length < 1) return json({ error: "Valid IMDb ID or title required" }, 400, cors);
 
-        const edgeCacheKey = new Request(`https://ola-media-cache.internal/v1?id=${encodeURIComponent(imdbId)}&q=${encodeURIComponent(normMediaTitle(titleQ))}&y=${yearVal || ""}&t=${encodeURIComponent(typeParam)}`);
+        const edgeCacheKey = new Request(`https://ola-media-cache.internal/v2?id=${encodeURIComponent(imdbId)}&q=${encodeURIComponent(normMediaTitle(titleQ))}&y=${yearVal || ""}&t=${encodeURIComponent(typeParam)}`);
         const edgeCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
         if (edgeCache) {
           const cachedRes = await edgeCache.match(edgeCacheKey).catch(() => null);
@@ -920,6 +920,7 @@ export default {
         };
         let tagline = "";
         let backdrops = [];
+        let searchLandscapeImages = [];
         let posters = [];
         const seenWorkerPosters = new Set();
         const addWorkerPoster = (rawUrl) => {
@@ -1125,6 +1126,7 @@ export default {
                   if (b?.file_path && /^\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$/i.test(b.file_path)) {
                     const u = `https://image.tmdb.org/t/p/w780${b.file_path}`;
                     if (!backdrops.includes(u) && backdrops.length < 60) backdrops.push(u);
+                    if (!searchLandscapeImages.includes(u) && searchLandscapeImages.length < 40) searchLandscapeImages.push(u);
                   }
                 }
                 if (!matchedPost) sourceUsed = "TMDB";
@@ -1186,6 +1188,7 @@ export default {
           trailerYtIds: allWorkerTrailerIds,
           tagline: tagline || "",
           backdrops,
+          searchLandscapeImages,
           posters,
           coverImage
         };
@@ -1972,6 +1975,66 @@ export default {
         });
       }
 
+      if (action === "trending_feed") {
+        if (method !== "GET") return json({ error: "Use GET" }, 405, cors);
+        const edgeCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
+        const edgeKey = new Request("https://trending-cache.internal/v1/tmdb-daily-all");
+        if (edgeCache) {
+          const cachedRes = await edgeCache.match(edgeKey).catch(() => null);
+          if (cachedRes) {
+            const out = new Response(cachedRes.body, cachedRes);
+            for (const [k, v] of Object.entries(cors)) out.headers.set(k, v);
+            return out;
+          }
+        }
+        const tmdbKey = String(env.TMDB_API_KEY || "").trim();
+        if (!tmdbKey) return json({ success: false, error: "TMDB trend source unavailable" }, 503, cors);
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 4200);
+        try {
+          const tmdbRes = await fetch(`https://api.themoviedb.org/3/trending/all/day?language=en-US&api_key=${encodeURIComponent(tmdbKey)}`, {
+            headers: { "Accept": "application/json" },
+            signal: ctrl.signal,
+            cf: { cacheTtl: 1800, cacheEverything: true }
+          });
+          if (!tmdbRes.ok) return json({ success: false, error: "TMDB trend source unavailable" }, 503, cors);
+          const raw = await tmdbRes.json().catch(() => null);
+          const items = (Array.isArray(raw?.results) ? raw.results : []).filter(x => x && x.adult !== true && (x.media_type === "movie" || x.media_type === "tv") && (x.title || x.name)).slice(0, 20).map((x, i) => {
+            const mediaType = x.media_type === "tv" ? "series" : "movie";
+            const title = String(x.title || x.name || "").trim();
+            const poster = x.poster_path ? `https://image.tmdb.org/t/p/w342${x.poster_path}` : "";
+            const backdrop = x.backdrop_path ? `https://image.tmdb.org/t/p/w780${x.backdrop_path}` : "";
+            const date = String(x.release_date || x.first_air_date || "");
+            const score = Number(x.vote_average || 0);
+            const votes = Number(x.vote_count || 0);
+            return {
+              uid: `tmdb_${x.media_type}_${x.id}`,
+              tmdbId: Number(x.id) || null,
+              title,
+              type: mediaType,
+              year: /^\d{4}/.test(date) ? Number(date.slice(0, 4)) : null,
+              poster: poster || backdrop,
+              posterPool: poster ? [poster] : (backdrop ? [backdrop] : []),
+              background: backdrop || null,
+              backgrounds: backdrop ? [backdrop] : [],
+              rating: score > 0 && score <= 10 ? score : null,
+              ratingSource: score > 0 && score <= 10 ? "TMDB" : null,
+              ratingVotes: votes > 0 ? votes : null,
+              plot: String(x.overview || ""),
+              trendingRank: i + 1,
+              sources: ["TMDB Daily Trending"]
+            };
+          });
+          const payload = { success: true, source: "TMDB Daily", updatedAt: Date.now(), items };
+          const cached = new Response(JSON.stringify(payload), { status: 200, headers: { ...JSON_HEADERS, "Cache-Control": "public, max-age=1800" } });
+          if (edgeCache) await edgeCache.put(edgeKey, cached.clone()).catch(() => {});
+          return new Response(cached.body, { status: 200, headers: { ...JSON_HEADERS, ...cors, "Cache-Control": "public, max-age=1800" } });
+        } catch {
+          return json({ success: false, error: "TMDB trend source unavailable" }, 503, cors);
+        } finally {
+          clearTimeout(timer);
+        }
+      }
       if (action === "show_universe") {
         if (method !== "GET") return json({ error: "Use GET" }, 405, cors);
         const rawId = cleanMovieReqText(url.searchParams.get("id") || "", 20).toLowerCase();
@@ -1980,7 +2043,7 @@ export default {
         const typeParam = cleanMovieReqText(url.searchParams.get("t") || "", 16).toLowerCase();
         if (!imdbId) return json({ error: "Valid IMDb ID required" }, 400, cors);
 
-        const edgeCacheKey = new Request(`https://show-universe-cache.internal/v1?id=${encodeURIComponent(imdbId)}&t=${encodeURIComponent(typeParam)}`);
+        const edgeCacheKey = new Request(`https://show-universe-cache.internal/v2?id=${encodeURIComponent(imdbId)}&t=${encodeURIComponent(typeParam)}`);
         const edgeCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
         if (edgeCache) {
           const cachedRes = await edgeCache.match(edgeCacheKey).catch(() => null);
@@ -2024,7 +2087,7 @@ export default {
           "Q5", "Q375336", "Q4830453", "Q43229", "Q18127", "Q15416",
           "Q618779", "Q4220917", "Q19020"
         ]);
-        const REJECT_GROUP_NAME_RE = /\b(?:greatest|best|top\s*\d+|1001|academy award|filmfare|emmy|golden globe|bafta|national film|screen award|original programming|original series|original films|films directed by|filmography|discography|list of|box office)\b/i;
+        const REJECT_GROUP_NAME_RE = /\b(?:greatest|best|top\s*\d+|1001|academy award|filmfare|emmy|golden globe|bafta|national film|screen award|original programming|original(?:\s+(?:ended|ongoing|upcoming|limited|web))?\s+series|original films|films directed by|filmography|discography|list of|box office|television series by year|web series by year)\b/i;
 
         const isNoiseGroup = (label, p31List = []) => {
           if (p31List.some(id => REJECT_GROUP_P31.has(id))) return true;
@@ -2124,7 +2187,7 @@ export default {
             getClaimIds(rootEnt, "P155").forEach(q => queueDirectQid(q, "Prequel"));
             getClaimIds(rootEnt, "P156").forEach(q => queueDirectQid(q, "Sequel"));
             getClaimIds(rootEnt, "P4969").forEach(q => queueDirectQid(q, "Spin-off"));
-            getClaimIds(rootEnt, "P144").forEach(q => queueDirectQid(q, "Adaptation"));
+            // Adaptations are not treated as sequel or shared-universe links.
             for (const st of (rootEnt?.claims?.P179 || [])) {
               const pqPre = st?.qualifiers?.P155?.[0]?.datavalue?.value?.id;
               const pqSeq = st?.qualifiers?.P156?.[0]?.datavalue?.value?.id;
@@ -2140,7 +2203,7 @@ export default {
             const grpTasks = [];
             // A) Reverse direct prequel/sequel/derivative/adaptation links on rootQid
             grpTasks.push((async () => {
-              const revSql = `SELECT DISTINCT ?relImdb ?relLabel ?relKind WHERE { { ?rel wdt:P155 wd:${rootQid} . BIND("Sequel" AS ?relKind) } UNION { ?rel wdt:P156 wd:${rootQid} . BIND("Prequel" AS ?relKind) } UNION { ?rel wdt:P4969 wd:${rootQid} . BIND("Spin-off" AS ?relKind) } UNION { ?rel wdt:P144 wd:${rootQid} . BIND("Adaptation" AS ?relKind) } ?rel wdt:P345 ?relImdb . FILTER NOT EXISTS { ?rel wdt:P31 wd:Q21191270 } FILTER NOT EXISTS { ?rel wdt:P31 wd:Q3464665 } } LIMIT 35`;
+              const revSql = `SELECT DISTINCT ?relImdb ?relLabel ?relKind WHERE { { ?rel wdt:P155 wd:${rootQid} . BIND("Sequel" AS ?relKind) } UNION { ?rel wdt:P156 wd:${rootQid} . BIND("Prequel" AS ?relKind) } UNION { ?rel wdt:P4969 wd:${rootQid} . BIND("Spin-off" AS ?relKind) } ?rel wdt:P345 ?relImdb . FILTER NOT EXISTS { ?rel wdt:P31 wd:Q21191270 } FILTER NOT EXISTS { ?rel wdt:P31 wd:Q3464665 } } LIMIT 35`;
               const r = await fetchJsonTimeout(
                 `https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(revSql)}`,
                 { ...wikiHeaders, "Accept": "application/sparql-results+json" },
@@ -2167,15 +2230,15 @@ export default {
                   const gLbl = ge?.labels?.en?.value || "";
                   const gp31 = getP31List(ge);
                   if (isNoiseGroup(gLbl, gp31)) continue;
+                  const explicitFranchiseGroup = p8345Groups.includes(gid) || p1434Groups.includes(gid);
+                  const groupWords = new Set(normMediaTitle(gLbl).split(" ").filter(w => w.length >= 4));
+                  const rootWords = normMediaTitle(titleHint).split(" ").filter(w => w.length >= 4 && !/^(?:film|movie|series|show|season|part|story|the)$/i.test(w));
+                  const sharesTitle = rootWords.some(w => groupWords.has(w));
+                  const namedUniverseGroup = /\b(?:universe|franchise|trilogy|duology|saga|multiverse|chronicles|collection)\b/i.test(gLbl);
+                  if (!explicitFranchiseGroup && !(p179Groups.includes(gid) && (sharesTitle || namedUniverseGroup))) continue;
                   validGrpIds.push(gid);
-                  if (p8345Groups.includes(gid) || p1434Groups.includes(gid)) addGroupName(gLbl);
-                }
-                for (const gid of allGrpIds) {
-                  if (validGrpIds.includes(gid) && !discoveredGroupNames.length) {
-                    addGroupName(grpEnts?.entities?.[gid]?.labels?.en?.value || "");
-                  }
-                }
-                if (validGrpIds.length) {
+                  addGroupName(gLbl);
+                }                if (validGrpIds.length) {
                   const vals = validGrpIds.slice(0, 4).map(g => `wd:${g}`).join(" ");
                   const grpSql = `SELECT DISTINCT ?relImdb WHERE { VALUES ?g { ${vals} } { ?rel wdt:P179 ?g . } UNION { ?rel wdt:P8345 ?g . } UNION { ?rel wdt:P1434 ?g . } ?rel wdt:P345 ?relImdb . FILTER NOT EXISTS { ?rel wdt:P31 wd:Q21191270 } FILTER NOT EXISTS { ?rel wdt:P31 wd:Q3464665 } FILTER NOT EXISTS { ?rel wdt:P31 wd:Q7889 } } LIMIT 60`;
                   const gr = await fetchJsonTimeout(
@@ -2252,7 +2315,7 @@ export default {
           if (follM?.[1]) extractWikiLinksFromLine(follM[1], "Sequel");
 
           const SKIP_TPL_RE = /^Template:(?:Cite|Infobox|Ref|Webarchive|Redirect|Main|About|Portal|Taxon|ISBN|IMDb|AllMovie|Rotten|Metacritic|Official|Use_|Short_description|Good_article|Featured_article|Authority|Control|Clear|Tracklist|Legend|Translation|Lang|INR|USD|Film_date|Start_date|End_date|Plainlist|Flatlist|Ubl|As_of|Engvar|Sfn|Efn|Rp|Notelist|Ns|Pagetype|Pp-|DMY|MDY|Citation|Fix|Further|See_also|Blockquote|Apostrophe|Nihongo|Protected|By_whom|Clarify|Dead_link|Better_source|For|Episode|Season|List_of_)/i;
-          const SKIP_NAVBOX_NAME_RE = /(?:Award|Prize|Oscar|Filmfare|National_Film|Golden_Globe|Emmy|BAFTA|Critics|Screen_Award|Producers|Screen_Guild|Academy|Grammy|Golden_Bear|Golden_Lion|Palme|Saturn_Award|C[eé]sar|Goya|Anime_Award|original_programming|original_series|original_films|_Shows|_series_by_|Studio_|Cinema_of|films_directed_by|works_by|discography|filmography)/i;
+          const SKIP_NAVBOX_NAME_RE = /(?:Award|Prize|Oscar|Filmfare|National[ _]Film|Golden[ _]Globe|Emmy|BAFTA|Critics|Screen[ _]Award|Producers|Screen[ _]Guild|Academy|Grammy|Golden[ _]Bear|Golden[ _]Lion|Palme|Saturn[ _]Award|C[eé]sar|Goya|Anime[ _]Award|original[ _]programming|original(?:[ _](?:ended|ongoing|upcoming|limited|web))?[ _]series|original[ _]films|_Shows|_series_by_|Studio_|Cinema_of|films_directed_by|works_by|discography|filmography)/i;
           const rawTpls = (pg.templates || [])
             .map(t => t?.title || "")
             .filter(t => /^Template:/i.test(t) && !SKIP_TPL_RE.test(t) && !SKIP_NAVBOX_NAME_RE.test(t))
@@ -2301,7 +2364,7 @@ export default {
                 const ent = qid ? stripWd?.entities?.[qid] : null;
                 const p31 = getP31List(ent);
                 if (isNoiseGroup(base, p31)) continue;
-                const isExplicitSeriesTpl = /\b(?:Universe|Franchise|Series|Trilogy|Duology|Saga|Multiverse|Chronicles)\b/i.test(base);
+                const isExplicitSeriesTpl = /\b(?:Universe|Franchise|Trilogy|Duology|Saga|Multiverse|Chronicles|Film\s+Series|Movie\s+Series|Television\s+Series|TV\s+Series|Web\s+Series)\b/i.test(base);
                 const tplWords = normMediaTitle(base.replace(/\s*\([^)]*\)/g, "")).split(" ").filter(w => w.length >= 3);
                 const sharesRootWord = tplWords.some(w => wpRootWords.has(w));
                 const VALID_TPL_P31 = new Set(["Q196600", "Q559618", "Q24856", "Q70990126", "Q15850590", "Q64728694", "Q15142894", "Q11424", "Q5398426", "Q21198342", "Q1107", "Q277759", "Q7725310"]);
@@ -2312,7 +2375,7 @@ export default {
               }
 
               // Parse wikitext of top 2 valid universe/franchise navboxes (excluding Music/Songs/Characters/Related rows!)
-              await Promise.allSettled(validNavboxes.slice(0, 2).map(async (tplFull) => {
+              await Promise.allSettled(validNavboxes.slice(0, 1).map(async (tplFull) => {
                 const wtRes = await fetchJsonTimeout(
                   `https://en.wikipedia.org/w/api.php?action=parse&page=${encodeURIComponent(tplFull)}&prop=wikitext&format=json`,
                   wikiHeaders,
@@ -2476,7 +2539,7 @@ export default {
 
         // Enrich top 12 items with IMDb suggestion posters/ratings inside Worker (stays well below Cloudflare subrequest cap!)
         const rawList = [...connByImdb.values()]
-          .sort((a, b) => (a.year || 9999) - (b.year || 9999) || a.rank - b.rank || (a.title || "").localeCompare(b.title || ""))
+          .sort((a, b) => a.rank - b.rank || (a.year || 9999) - (b.year || 9999) || (a.title || "").localeCompare(b.title || ""))
           .slice(0, 36);
 
         const ALLOWED_IMDB_QID = new Set(["movie", "tvSeries", "tvMiniSeries", "tvMovie", "tvSpecial", "short", "video"]);
