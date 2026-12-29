@@ -4892,7 +4892,7 @@
         || (item.imdbId && /^tt\d{6,10}$/i.test(item.imdbId))));
       const age = sanitizeAgeDisplay(item.age) || normalizeAge(item.certification || item.contentRating || item.rated || "", item.age?.src || "");
       const is18Plus = item.isAdult === true || Number(age?.minAge || 0) >= 18;
-      const tier = !hasThumbnail ? 3 : (is18Plus ? 1 : (isSearchSuggestionAdultItem(item) ? 2 : 0));
+      const tier = !hasThumbnail ? 2 : ((is18Plus || isSearchSuggestionAdultItem(item) || getAdultBlurState(item).blur) ? 1 : 0);
       safetyTier.set(item, tier);
     }
     list.sort((a, b) => (safetyTier.get(a) - safetyTier.get(b)) || (originalOrder.get(a) - originalOrder.get(b)));
@@ -4900,6 +4900,35 @@
   }
 
   // ---------- Card Rendering ----------
+  // Pack tiles in result order while keeping each tile at its natural height.
+  let searchTileObserver = null, searchTileRoot = null, searchTileFrame = 0;
+  function syncSearchTileLayout(root) {
+    if (!root || typeof ResizeObserver === 'undefined') return;
+    if (searchTileRoot !== root) {
+      searchTileObserver?.disconnect();
+      if (searchTileFrame) cancelAnimationFrame(searchTileFrame);
+      searchTileFrame = 0;
+      searchTileRoot = root;
+      searchTileObserver = new ResizeObserver(() => queueSearchTileLayout());
+    }
+    root.classList.add('is-packed');
+    searchTileObserver.disconnect();
+    for (const tile of root.children) searchTileObserver.observe(tile);
+    queueSearchTileLayout();
+  }
+  function queueSearchTileLayout() {
+    if (searchTileFrame) return;
+    searchTileFrame = requestAnimationFrame(() => {
+      searchTileFrame = 0;
+      if (!searchTileRoot?.isConnected) return;
+      const spans = Array.from(searchTileRoot.children, tile => [tile, Math.max(1, Math.ceil((tile.offsetHeight + 8) / 4))]);
+      for (const [tile, span] of spans) {
+        const value = 'span ' + span;
+        if (tile.style.gridRowEnd !== value) tile.style.gridRowEnd = value;
+      }
+    });
+  }
+
   let searchSuggestionSafetyTimer = 0;
   function scheduleSearchSuggestionSafetyReorder() {
     if (searchSuggestionSafetyTimer) return;
@@ -5299,6 +5328,7 @@
       temp.innerHTML = `<button type="button" class="mr-ep-more-btn" data-mr-res-more>Load ${Math.min(25, rem)} More Results (${vis.length}/${items.length} shown)</button>`;
       if (temp.firstElementChild) listEl.appendChild(temp.firstElementChild);
     }
+    syncSearchTileLayout(listEl);
   }
   // ---------- Person Profile Removed (Direct Results) ----------
   function revealCardBodyInPlace(item) {
@@ -5390,6 +5420,7 @@
     const rem = items.length - vis.length;
     const moreHtml = rem > 0 ? `<button type="button" class="mr-ep-more-btn" data-mr-res-more>Load ${Math.min(25, rem)} More Results (${vis.length}/${items.length} shown)</button>` : "";
     listEl.innerHTML = vis.map(it => buildCardHTML(it, loadingMode && !it._infoReady)).join("") + moreHtml;
+    syncSearchTileLayout(listEl);
     observeMissingSuggestionPosters(listEl, vis);
     if (listEl.querySelector("img[data-mr-rot-pool]")) ensureGlobalPosterTicker();
   }
@@ -8659,6 +8690,11 @@
     }, 1000);
   }
 
+  function heroTrendingHTML(item) {
+    const rank = Number(item?.trendingRank || (item?.imdbId && trendingRankMap.get(item.imdbId)) || 0);
+    if (!Number.isInteger(rank) || rank < 1 || rank > 60) return item?._isTrending ? `<span class="mr-badge b-trending" aria-label="Trending">🔥</span>` : "";
+    return `<span class="mr-badge b-trending" aria-label="Trending rank ${rank}" title="Trending rank ${rank}">🔥${rank}</span>`;
+  }
   function patchDetailAgeUI(item, body, retrying = false) {
     if (!body || !item || !state.activeDetailItem || state.activeDetailItem.uid !== item.uid) return;
     const cleanAge = sanitizeAgeDisplay(item.age);
@@ -9700,10 +9736,11 @@
             ${item.tagline ? `<p class="mr-hero-tagline" data-mr-hero-tagline>${esc(item.tagline)}</p>` : ""}
             ${item.altTitle ? `<div class="mr-hero-alt">${esc(item.altTitle)}</div>` : ""}
             ${item.parentShow ? `<div class="mr-hero-parent">${esc(item.parentShow)}</div>` : ""}
-            <div class="mr-hero-rating-row">${renderImdbBadgeInline(item.rating, item.ratingSource, item.ratingVotes, true)}</div>
-            <div class="mr-hero-meta-pills">
+            <div class="mr-hero-rating-row">
+              ${renderProviderBrand(item.ratingSource, true)}${renderProviderScore(item.rating, item.ratingSource)}
               <span data-mr-hero-age-slot>${cleanAge ? `<span class="mr-age-chip ${cleanAge.tier}">${esc(cleanAge.short)}</span>` : ""}</span>
-              ${item._isTrending ? `<span class="mr-badge b-trending">🔥 Trending</span>` : ""}
+              ${heroTrendingHTML(item)}
+              ${renderProviderVotes(item.ratingVotes)}
             </div>
           </div>
         </div>

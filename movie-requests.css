@@ -8025,52 +8025,55 @@ html.day-theme-active .mr-consent-backdrop .mr-consent-panel .mr-consent-primary
   transition:opacity .7s ease-in-out;
 }
 
-/* Natural-height search tiles. CSS columns avoid layout scripts on older phones. */
+/* Compact search tiles in row order. The minimum is three columns. */
 .mr-results {
-  display:block;
-  column-count:2;
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  grid-template-columns:repeat(auto-fill,minmax(max(calc((100% - 32px) / 5),min(90px,calc((100% - 16px) / 3))),1fr));
+  column-count:auto;
   column-gap:8px;
-  column-fill:balance;
+  row-gap:8px;
+  align-items:start;
+  grid-auto-flow:row;
 }
+.mr-results.is-packed {grid-auto-rows:4px; row-gap:0;}
 .mr-results > .mr-card {
-  display:inline-flex;
+  box-sizing:border-box;
+  display:flex;
   flex-direction:column;
   width:100%;
   height:auto;
+  min-width:0;
   min-height:0;
-  box-sizing:border-box;
-  margin:0 0 8px;
-  vertical-align:top;
-  break-inside:avoid;
-  -webkit-column-break-inside:avoid;
+  margin:0;
+  align-self:start;
   content-visibility:visible;
   contain-intrinsic-size:none;
 }
-.mr-results > .mr-card .mr-card-body {
-  flex:0 0 auto;
-  min-height:0;
-}
+.mr-results > .mr-card .mr-card-body {flex:0 0 auto; min-height:0;}
 .mr-results > .mr-card .mr-card-title {
-  text-align:justify;
-  text-align-last:left;
-  text-justify:inter-word;
+  text-align:left;
+  text-align-last:auto;
   overflow-wrap:break-word;
   word-break:normal;
 }
-.mr-results > [data-mr-res-more] {
-  column-span:all;
-  width:100%;
+.mr-results > [data-mr-res-more] {grid-column:1 / -1; width:100%; align-self:start;}
+/* Keep age and trend badges alongside the detail rating. */
+#movie-detail-sheet .mr-hero-rating-row {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:5px;
+  margin:4px 0 5px;
 }
-@media (min-width:420px) {
-  .mr-results {column-count:3;}
+#movie-detail-sheet [data-mr-hero-age-slot] {
+  display:inline-flex;
+  align-items:center;
 }
-@media (min-width:820px) {
-  .mr-results {column-count:4;}
-}
-@media (min-width:1180px) {
-  .mr-results {column-count:5;}
-}
-@media (max-width:360px) {
-  .mr-results {column-gap:6px;}
-  .mr-results > .mr-card {margin-bottom:6px;}
+#movie-detail-sheet [data-mr-hero-age-slot]:empty { display:none; }
+#movie-detail-sheet .mr-hero-rating-row .mr-badge.b-trending {
+  min-height:0;
+  padding:3px 7px;
+  font-size:11px;
+  letter-spacing:0;
 }
