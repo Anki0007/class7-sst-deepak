@@ -7405,7 +7405,7 @@ dialog.mr-consent-backdrop::backdrop {background:transparent}
 .mr-consent-poster,.mr-consent-ep-img {position:relative;overflow:hidden;border-radius:8px;background:#354254;flex:none}
 .mr-consent-poster {width:66px;height:94px}
 .mr-consent-ep-img {width:100px;height:62px}
-.mr-consent-poster img,.mr-consent-ep-img img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.mr-consent-poster img,.mr-consent-ep-img img {position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
 .mr-consent-poster .mr-poster-fb,.mr-consent-ep-img .mr-poster-fb {height:100%;display:flex;align-items:center;justify-content:center}
 .mr-consent-info {min-width:0;flex:1}
 .mr-consent-info strong {display:block;font-size:16px;line-height:1.3}
@@ -7639,7 +7639,7 @@ html.day-theme-active .mr-consent-backdrop .mr-consent-panel {
 .mr-consent-panel.has-episode .mr-consent-ep-img {
   width:94px;height:53px;max-width:none;aspect-ratio:auto;flex:none;border-radius:8px;
 }
-.mr-consent-panel .mr-consent-poster img {object-fit:contain}
+.mr-consent-panel .mr-consent-poster img {object-fit:fill}
 .mr-consent-panel .mr-consent-ep-img img,
 .mr-ep-thumb img, .mr-req-ep-thumb img {object-fit:fill}
 .mr-consent-panel .mr-consent-info strong {font-size:15px;line-height:1.25}
@@ -7762,7 +7762,7 @@ html.day-theme-active .mr-consent-backdrop .mr-consent-panel.has-episode {
 .mr-consent-panel.has-episode .mr-consent-ep-img {
   width:78px;height:44px;max-width:none;aspect-ratio:auto;flex:none;border-radius:7px;
 }
-.mr-consent-panel .mr-consent-poster img {object-fit:contain}
+.mr-consent-panel .mr-consent-poster img {object-fit:fill}
 .mr-consent-panel .mr-consent-ep-img img,.mr-ep-thumb img,.mr-req-ep-thumb img {object-fit:fill}
 .mr-consent-panel .mr-consent-info {flex:1 1 auto;min-width:0}
 .mr-consent-panel .mr-consent-info strong {font:700 15px/1.2 system-ui,sans-serif;color:var(--cg-text)}
@@ -7821,7 +7821,7 @@ html.day-theme-active .mr-consent-panel .mr-consent-error {background:transparen
   width:100%; height:108px; max-width:none; aspect-ratio:auto;
   border-radius:7px; overflow:hidden;
 }
-.mr-consent-panel.has-episode .mr-consent-media .mr-consent-poster img {object-fit:contain}
+.mr-consent-panel.has-episode .mr-consent-media .mr-consent-poster img {object-fit:fill}
 .mr-consent-panel.has-episode .mr-consent-media .mr-consent-ep-img img {object-fit:fill}
 .mr-consent-panel.has-episode .mr-consent-media .mr-consent-info {
   min-width:0; overflow-wrap:anywhere;
@@ -7943,7 +7943,7 @@ html.day-theme-active .mr-consent-backdrop .mr-consent-panel .mr-consent-primary
   gap:12px; padding:3px; align-items:center;
 }
 .mr-consent-panel:not(.has-episode) .mr-consent-media .mr-consent-poster img {
-  width:100%; height:100%; object-fit:contain;
+  width:100%; height:100%; object-fit:fill;
 }
 @media (max-width:340px) {
   .mr-consent-panel:not(.has-episode) .mr-consent-media .mr-consent-poster {
@@ -7973,4 +7973,44 @@ html.day-theme-active .mr-consent-backdrop .mr-consent-panel .mr-consent-primary
 }
 @media (prefers-reduced-motion:reduce) {
   .mr-consent-panel .mr-consent-check-area.needs-check::before {animation:none; opacity:0}
+}
+
+/* Poster scores stay attached to the poster while artwork rotates. */
+.mr-hero-poster > .mr-poster-score-strip {
+  position:absolute; z-index:6; left:0; right:0; bottom:0;
+  display:flex; align-items:center; justify-content:space-around;
+  gap:2px; padding:4px 2px; box-sizing:border-box;
+  background:#20242b; color:#fff; line-height:1.2;
+  font:600 9px/1.2 Arial,sans-serif; white-space:nowrap;
+  pointer-events:none;
+}
+.mr-hero-poster .mr-poster-score {
+  display:inline-flex; align-items:center; gap:2px;
+}
+.mr-hero-poster .mr-poster-score b {font-size:10px}
+.mr-hero-poster .mr-poster-score.is-imdb b {
+  color:#141414; background:#f5c518; border-radius:2px;
+  padding:1px; font-size:8px;
+}
+.mr-hero-poster .mr-poster-score.is-metacritic b {
+  color:#fff; background:#333; border:1px solid #eee;
+  border-radius:50%; width:12px; height:12px; text-align:center;
+  line-height:12px; font-size:8px;
+}
+.mr-hero-poster > .mr-poster-score-strip.is-single {
+  left:auto; right:3px; bottom:3px; border-radius:4px; padding:3px 5px;
+}
+
+/* Compact artwork cards keep the same scores in a wrapping strip. */
+.mr-trend-poster > .mr-poster-score-strip {
+  position:absolute; z-index:6; left:0; right:0; bottom:0;
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:center;
+  gap:2px 4px; padding:3px 2px; background:#20242b; color:#fff;
+  font:600 8px/1.2 Arial,sans-serif; pointer-events:none;
+}
+.mr-trend-poster > .mr-poster-score-strip.is-single {
+  left:auto; right:3px; bottom:3px; border-radius:4px;
+}
+.mr-trend-poster .mr-poster-score {
+  display:inline-flex; align-items:center; gap:2px; white-space:nowrap;
 }
