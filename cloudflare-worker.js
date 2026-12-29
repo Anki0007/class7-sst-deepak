@@ -225,7 +225,7 @@ function sanitizeMovieRequestPayload(raw, requester, isAdminUser) {
     title,
     parentShow: cleanMovieReqText(raw.parentShow, 140),
     parentType: ["series", "anime"].includes(String(raw.parentType || "").toLowerCase()) ? String(raw.parentType).toLowerCase() : "",
-    type: ["movie", "series", "anime", "anime movie", "episode", "song"].includes(String(raw.type || "").toLowerCase()) ? String(raw.type).toLowerCase() : "movie",
+    type: ["movie", "series", "anime", "anime movie", "episode"].includes(String(raw.type || "").toLowerCase()) ? String(raw.type).toLowerCase() : "movie",
     year: intOrNull(raw.year, 1880, 2100),
     endYear: intOrNull(raw.endYear, 1880, 2100),
     releaseInfo: cleanMovieReqText(raw.releaseInfo, 32),
@@ -251,10 +251,6 @@ function sanitizeMovieRequestPayload(raw, requester, isAdminUser) {
     matureConsent: raw.matureConsent === true,
     runtime: cleanMovieReqText(raw.runtime, 28),
     network: cleanMovieReqText(raw.network, 48),
-    mediaFormat: cleanMovieReqText(raw.mediaFormat, 64),
-    displayType: cleanMovieReqText(raw.displayType, 41),
-    artistName: cleanMovieReqText(raw.artistName, 100),
-    albumName: cleanMovieReqText(raw.albumName, 120),
     statusObj,
     genres: arrStrings(raw.genres, 4, 28),
     cast: arrStrings(raw.cast, 8, 48),
@@ -494,78 +490,6 @@ async function moderateArtwork(raw, env, cors) {
     return new Response(safe.body,{headers:{...Object.fromEntries(safe.headers),...cors}});
   } catch { return hiddenArtwork(cors); }
 }
-async function wikimediaJson(base,params) {
-  const u=new URL(base);for(const [k,v] of Object.entries(params))u.searchParams.set(k,String(v));
-  const res=await fetch(u.toString(),{signal:AbortSignal.timeout(5500),headers:{'User-Agent':'ConnectMediaLabels/1.0 (https://anki0007.github.io)',Accept:'application/json'},cf:{cacheTtl:86400,cacheEverything:true}});
-  if(!res.ok)throw Error('source unavailable');return res.json();
- }
-async function lookupMediaTypes(entries) {
-  try {
-   const titles=entries.map(x=>x.title).join('|');
-   const wp=await wikimediaJson('https://en.wikipedia.org/w/api.php',{action:'query',prop:'pageprops',ppprop:'wikibase_item',titles,redirects:1,format:'json'});
-   const norm=x=>String(x||'').replace(/_/g,' ').trim().toLowerCase();
-   const redirects=new Map([...(wp.query?.normalized||[]),...(wp.query?.redirects||[])].map(x=>[norm(x.from),norm(x.to)]));
-   const pages=new Map(Object.values(wp.query?.pages||{}).filter(x=>x.pageprops?.wikibase_item).map(x=>[norm(x.title),x.pageprops.wikibase_item]));
-   const pairs=[];
-   for(const entry of entries) {
-    let title=norm(entry.title);for(let i=0;i<4&&redirects.has(title);i++)title=redirects.get(title);
-    const qid=pages.get(title);if(qid&&/^Q\d+$/.test(qid))pairs.push({...entry,qid});
-   }
-   if(!pairs.length)return {};
-   const wd='https://www.wikidata.org/w/api.php';
-   const entities=(await wikimediaJson(wd,{action:'wbgetentities',ids:[...new Set(pairs.map(x=>x.qid))].join('|'),props:'claims',format:'json'})).entities||{};
-   const values=(claims,p,n)=>[...new Set((claims?.[p]||[]).filter(x=>x.rank!=='deprecated').map(x=>x.mainsnak?.datavalue?.value).filter(Boolean).map(x=>typeof x==='object'?x.id:x).filter(Boolean))].slice(0,n);
-   const selected=[],qids=new Set();
-   for(const pair of pairs) {
-    const c=entities[pair.qid]?.claims;
-    if(!c||!values(c,'P345',30).includes(pair.id))continue;
-    const fields={types:values(c,'P31',8),genres:values(c,'P136',8),countries:values(c,'P495',3),languages:values(c,'P364',3)};
-    Object.values(fields).flat().forEach(x=>{if(/^Q\d+$/.test(x))qids.add(x)});
-    selected.push({id:pair.id,fields});
-   }
-   const keys=[...qids],labels={};
-   const jobs=[];for(let i=0;i<keys.length;i+=50)jobs.push(wikimediaJson(wd,{action:'wbgetentities',ids:keys.slice(i,i+50).join('|'),props:'labels',languages:'en',format:'json'}).then(d=>Object.assign(labels,d.entities||{})).catch(()=>{}));
-   await Promise.all(jobs);
-   const out={};
-   for(const {id,fields} of selected) {
-    out[id]={};for(const [k,vs] of Object.entries(fields))out[id][k]=vs.map(q=>labels[q]?.labels?.en?.value).filter(Boolean);
-   }
-   return out;
-  }catch{return {}}
- }
-async function searchMusicMetadata(query) {
-  try {
-   const wd='https://www.wikidata.org/w/api.php';
-   const d=await wikimediaJson(wd,{action:'wbsearchentities',search:query,language:'en',uselang:'en',limit:35,format:'json'});
-   const found=[];
-   for(const x of d.search||[]) {
-    const desc=String(x.description||'');
-    const m=desc.match(/\b(music video|soundtrack|extended play|album|single|song|recording|vocal track|musical composition)\b/i);
-    if(!m||!/^Q\d+$/.test(x.id)||!x.label)continue;
-    const kinds={'music video':'Music Video','soundtrack':'Soundtrack','extended play':'EP','album':'Album','single':'Single','song':'Song','recording':'Recording','vocal track':'Recording','musical composition':'Composition'};
-    const kind=kinds[m[1].toLowerCase()],artist=(desc.match(/\bby\s+(.+?)(?:;|$)/i)||[])[1]||'';
-    const year=Number((desc.match(/\b(?:19|20)\d{2}\b/)||[])[0])||null;
-    found.push({uid:'song_wd_'+x.id,type:'song',title:x.label,mediaFormat:kind,artistName:artist,year,sourceId:x.id});
-   }
-   const norm=s=>String(s||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
-   const term=norm(query);
-   const relevance=x=>{const t=norm(x.title),a=norm(x.artistName);return t===term?0:t.startsWith(term)?1:t.includes(term)?2:a.includes(term)&&term?3:9};
-   const seen=new Set(),result=[];
-   for(const x of found.filter(x=>relevance(x)<9).sort((a,b)=>relevance(a)-relevance(b)||Number(!['Song','Single','Recording'].includes(a.mediaFormat))-Number(!['Song','Single','Recording'].includes(b.mediaFormat)))) {
-    const key=(x.title+'|'+x.artistName).toLowerCase();if(seen.has(key))continue;seen.add(key);result.push(x);if(result.length>=12)break;
-   }
-   if(result.length) {
-    const ids=result.map(x=>x.sourceId);
-    const data=await wikimediaJson(wd,{action:'wbgetentities',ids:ids.join('|'),props:'claims',format:'json'}).catch(()=>({}));
-    for(const x of result) {
-     const claim=data.entities?.[x.sourceId]?.claims?.P18?.find(c=>c.rank!=='deprecated')?.mainsnak?.datavalue?.value;
-     if(typeof claim==='string')x.poster='https://commons.wikimedia.org/wiki/Special:FilePath/'+encodeURIComponent(claim)+'?width=200';
-    }
-   }
-   return result;
-  }catch{return []}
- }
-
 export default {
   async fetch(request, env) {
     const { headers: cors, allowed } = corsHeaders(request, env);
@@ -937,17 +861,6 @@ export default {
           body: JSON.stringify({ admin, student, mode: body.mode === "read" ? "read" : "clear", id: cleanMovieReqText(body.id, 64).replace(/[^A-Za-z0-9_-]/g, "") })
         });
         return json(await res.json(), res.status, cors);
-      }
-
-      if (action === "media_types" && method === "GET") {
-        let input=[];try {input=JSON.parse(url.searchParams.get("entries")||"[]")} catch {}
-        const entries=Array.isArray(input)?input.filter(x=>/^tt\d{6,10}$/.test(x?.id||"")&&typeof x.title==="string"&&x.title.length>0&&x.title.length<=100)
-          .slice(0,12).map(x=>({id:x.id,title:cleanMovieReqText(x.title.replace(/\|/g," "),100)})):[];
-        return json({items:entries.length?await lookupMediaTypes(entries):{}},200,cors);
-      }
-      if (action === "music_search" && method === "GET") {
-        const q=cleanMovieReqText(url.searchParams.get("q")||"",80);
-        return json({items:q.length>=3?await searchMusicMetadata(q):[]},200,cors);
       }
 
       if (action === "trailer_search") {

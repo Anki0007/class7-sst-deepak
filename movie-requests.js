@@ -1424,76 +1424,9 @@
     }
     return ({movie:"movie", series:"series", anime:"anime", "anime movie":"anime movie", episode:"episode"})[type] || "show";
   }
-  // Display classification is separate from the request's structural type.
-  function getMediaDisplayLabel(item, forParent = false) {
-    if (!item) return "Title";
-    if (item.type === "episode" && !forParent) return "Episode";
-    const type = item.type === "episode" ? (item.parentType || "series") : String(item.type || "").toLowerCase();
-    if (item.displayType && /^[A-Za-z][A-Za-z -]{0,40}$/.test(item.displayType) && (item.type !== "episode" || forParent)) return item.displayType;
-    if (type === "song") return ["Song","Single","Album","EP","Music Video","Soundtrack","Recording","Composition"].includes(item.mediaFormat) ? item.mediaFormat : "Song";
-    const format = String(item.mediaFormat || "").trim();
-    const types = (item.mediaTypes || []).map(String).join(" ").toLowerCase();
-    const genres = [...(item.mediaGenres || []), ...(item.genres || [])].map(String).join(" ").toLowerCase();
-    const countries = [...(item.mediaCountries || []), ...(item.countries || []), item.countryOfOrigin || ""].join(" ").toLowerCase();
-    const langs = [...(item.mediaLanguages || []), ...(item.languages || [])].join(" ").toLowerCase();
-    const explicit = (format + " " + types).replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ").toLowerCase().replace(/\btv(series|miniseries|movie|special)\b/g, "tv $1");
-    const series = ["series","anime"].includes(type);
-    const anime = type === "anime" || type === "anime movie" || /\b(?:anime|japanese animation)\b/.test(explicit);
-    const animated = anime || /\b(?:animation|animated series|animated film|animated television series|cartoon)\b/.test(explicit + " " + genres);
-    const chinese = /\b(?:china|chinese|cn)\b/.test(countries);
-    const korean = /\b(?:south korea|korea|korean|kr)\b/.test(countries + " " + langs);
-    const patterns = [
-      [/\b(?:music video|music film)\b/,"Music Video"], [/\bconcert film\b/,"Concert Film"],
-      [/\b(?:animated short|animation short)\b/,"Animated Short"], [/\b(?:short film|short movie)\b/,"Short Film"],
-      [/\b(?:documentary series|docuseries|docu-series)\b/,"Docuseries"], [/\bdocumentary film\b/,"Documentary Film"],
-      [/\b(?:television movie|tv movie|television film)\b/,"TV Movie"], [/\b(?:television special|tv special)\b/,"TV Special"],
-      [/\b(?:reality television|reality series|reality show)\b/,"Reality Series"], [/\b(?:talk show|chat show)\b/,"Talk Show"],
-      [/\b(?:game show|quiz show)\b/,"Game Show"], [/\bvariety (?:show|series)\b/,"Variety Show"],
-      [/\b(?:soap opera)\b/,"Soap Opera"], [/\btelenovela\b/,"Telenovela"], [/\b(?:sitcom|situation comedy)\b/,"Sitcom"],
-      [/\b(?:television miniseries|tv miniseries|mini-series|mini series|miniseries|limited series)\b/,"Miniseries"],
-      [/\b(?:web series|web television series|web drama)\b/,"Web Series"], [/\b(?:anthology series|television anthology)\b/,"Anthology Series"],
-      [/\b(?:audio drama)\b/,"Audio Drama"], [/\bpodcast\b/,"Podcast"], [/\b(?:sports broadcast|sporting event)\b/,"Sports Broadcast"],
-      [/\b(?:news program|news programme)\b/,"News Program"], [/\b(?:educational television|educational program)\b/,"Educational Program"]
-    ];
-    for (const [re,label] of patterns) if (re.test(explicit)) return label;
-    if (animated && chinese) return "Donghua";
-    if (series && /\bdrama\b/.test(genres + " " + explicit) && !animated) {
-      if (korean || /\bkorean\b/.test(explicit)) return "K-drama";
-      if (chinese) return "C-drama";
-      if (/\b(?:japan|japanese|jp)\b/.test(countries + " " + langs)) return "J-drama";
-      if (/\b(?:thailand|thai)\b/.test(countries + " " + langs)) return "Thai Drama";
-    }
-    if (series && korean && /\bdrama\b/.test(genres) && !animated) return "K-drama";
-    if (/\b(?:music video|music)\b/.test(explicit) && anime && format.toUpperCase() === "MUSIC") return "Anime Music Video";
-    if (anime) {
-      if (/\b(?:ova|original video animation)\b/.test(explicit)) return "OVA";
-      if (/\b(?:ona|original net animation)\b/.test(explicit)) return "ONA";
-      if (/\btv short\b/.test(explicit)) return "TV Short Anime";
-      if (/\bspecial\b/.test(explicit)) return "Anime Special";
-      if (type === "anime movie" || format.toUpperCase() === "MOVIE" || /\b(?:anime movie|animated film|anime film)\b/.test(explicit)) return "Anime Movie";
-      if (/\b(?:tv anime|anime tv|television anime)\b/.test(explicit) || format === "TV") return "TV Anime";
-      return "Anime";
-    }
-    if (/\bdocumentary\b/.test(genres) && !animated) return series ? "Docuseries" : type === "movie" ? "Documentary Film" : "Documentary";
-    if (animated && series) return "Animated Series";
-    if (animated && type === "movie") return "Animated Film";
-    if (/\b(?:television series|tv series)\b/.test(explicit)) return "TV Series";
-    if (/\b(?:animated television series|animated series)\b/.test(explicit)) return "Animated Series";
-    if (/\b(?:documentary)\b/.test(explicit)) return series ? "Docuseries" : "Documentary";
-    if (/\b(?:music|song|single|recording)\b/.test(explicit) && !series && type !== "movie") return "Song";
-    if (type === "episode") return "Episode";
-    if (item.typeUncertain) return "Title";
-    if (series) return "Series";
-    if (type === "movie") return "Movie";
-    if (format && /^[a-zA-Z][a-zA-Z -]{1,40}$/.test(format)) return format;
-    return "Title";
-  }
   function displayMediaType(item, forParent = false) {
-    return getMediaDisplayLabel(item, forParent);
-  }
-  function mediaLabelInSentence(item, forParent = false) {
-    const label = getMediaDisplayLabel(item, forParent);
-    return label.toLowerCase().replace(/\b(tv|ova|ona|ep)\b/g, x => x.toUpperCase()).replace(/\b([kcj])-drama\b/g, (_, x) => x.toUpperCase() + "-drama");
+    const label = getMediaTypeLabel(item, forParent);
+    return label.charAt(0).toUpperCase() + label.slice(1);
   }
   function formatAgeCountdownText(nowDate, unlockDate, typeLabel = "show") {
     const p = getAgeCountdownParts(nowDate, unlockDate);
@@ -1648,7 +1581,8 @@
       const panel = overlay.firstElementChild;
       const q = sel => panel.querySelector(sel);
       const isEp = item.type === "episode";
-      const series = ["series", "anime"].includes(isEp ? (item.parentType || "series") : item.type);
+      const showType = getMediaTypeLabel(item, true);
+      const series = ["series", "anime"].includes(showType);
       const ep = isEp ? {name:item.title, image:{medium:item.poster}, airdate:item.airDate || "", runtime:item.runtime, season:item.seasonNum, number:item.episodeNum, rating:{average:item.rating,source:item.ratingSource}, ratings:item.ratings || []}
         : series && Array.isArray(item._episodes) ? (item._episodes.find(e => e.season === item.matchedSeasonNum && e.number === item.episodeNum) || item._episodes.find(e => e.image?.medium) || item._episodes[0]) : null;
       const showName = isEp ? item.parentShow || item.title : item.title;
@@ -1717,7 +1651,7 @@
         panel.setAttribute("lang", current);
         q("[data-consent-title]").textContent = "CONTENT AGE WARNING";
         q("[data-consent-age]").textContent = rating;
-        const typeWord = mediaLabelInSentence(item, true);
+        const typeWord = getMediaTypeLabel(item, true);
         const fill = value => value.replace("{r}", rating).replace("{type}", typeWord);
         text.textContent = fill(t[1]);
         q("[data-consent-label]").textContent = fill(t[2]);
@@ -2804,7 +2738,6 @@
       const res = {
         rating: hasValidRating ? ratingNumber : null, ratingSource: hasValidRating ? "IMDb" : null, ratingVotes: hasValidRating ? ratingVotes : null, ratingIsCanonical: hasValidRating, age,
         year: Number(top?.releaseYear?.year || alt?.year || (s?.datePublished ? String(s.datePublished).slice(0, 4) : 0)) || null,
-        mediaFormat: typeStr || "",
         endYear: Number(top?.releaseYear?.endYear || 0) || null, type: isSeries ? "series" : (typeStr ? "movie" : null),
         seasonsCount: isSeries && seasonsArrLen ? seasonsArrLen : null,
         episodesCount: isSeries ? (main?.episodes?.episodes?.total ?? top?.episodes?.episodes?.total ?? null) : null,
@@ -3035,41 +2968,6 @@
     }
     return null;
   }
-async function fetchMusicSuggestions(query,signal) {
-  try {
-   const res=await fetchJSON(getWorkerBase()+'?action=music_search&q='+encodeURIComponent(query),signal,7000);
-   return (res.items||[]).filter(x=>x.type==="song"&&x.uid&&x.title).map(x=>({
-    ...x,posterPool:x.poster?[x.poster]:[],cast:x.artistName?[x.artistName]:[],sources:["Wikidata"],_infoReady:true
-   }));
-  }catch{return []}
- }
- const mediaTypeCache = new Map();
-async function hydrateMediaTypes(items,signal) {
-  const targets=items.filter(x=>x.imdbId&&/^tt\d{6,10}$/.test(x.imdbId)&&x.type!=='song').slice(0,12);
-  const ids=[...new Set(targets.map(x=>x.imdbId).filter(id=>!mediaTypeCache.has(id)))];
-  if(ids.length) {
-   try {
-    const entries=targets.filter(x=>ids.includes(x.imdbId)).map(x=>({id:x.imdbId,title:String(x.title||'').slice(0,100)}));
-    const res=await fetchJSON(getWorkerBase()+'?action=media_types&entries='+encodeURIComponent(JSON.stringify(entries)),signal,8000);
-    if(signal.aborted)return;
-    for(const id of ids)mediaTypeCache.set(id,res.items?.[id]||null);
-   }catch{return}
-  }
-  if(signal.aborted)return;
-  for(const item of targets) {
-   const data=mediaTypeCache.get(item.imdbId);
-   if(!data)continue;
-   item.mediaTypes=data.types||[];item.mediaGenres=data.genres||[];
-   item.mediaCountries=data.countries||[];item.mediaLanguages=data.languages||[];
-   revealCardBodyInPlace(item);
-   const active=state.activeDetailItem;
-   if(active?.uid===item.uid) {
-    Object.assign(active,{mediaTypes:item.mediaTypes,mediaGenres:item.mediaGenres,mediaCountries:item.mediaCountries,mediaLanguages:item.mediaLanguages});
-    const el=document.querySelector('[data-mr-media-type]');
-    if(el)el.textContent=getMediaDisplayLabel(active).toUpperCase();
-   }
-  }
- }
   async function fetchItunes(query, country, entity, signal, limit = 35) {
     try {
       const data = await fetchJSON(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&country=${country}&entity=${entity}&limit=${limit}`, signal, 2800);
@@ -3403,14 +3301,13 @@ async function hydrateMediaTypes(items,signal) {
     } catch { return null; }
   }
   async function fetchAniList(query, signal) {
-    const gql = `query ($search: String) { Page(perPage: 25) { media(type: ANIME, search: $search, sort: SEARCH_MATCH) { id title { romaji english } seasonYear format countryOfOrigin episodes duration averageScore popularity isAdult status genres description(asHtml: false) bannerImage coverImage { extraLarge large medium } studios(isMain: true) { nodes { name } } trailer { id site } } } }`;
+    const gql = `query ($search: String) { Page(perPage: 25) { media(type: ANIME, search: $search, sort: SEARCH_MATCH) { id title { romaji english } seasonYear format episodes duration averageScore popularity isAdult status genres description(asHtml: false) bannerImage coverImage { extraLarge large medium } studios(isMain: true) { nodes { name } } trailer { id site } } } }`;
     try {
       const data = await fetchJSON("https://graphql.anilist.co", signal, 3000, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ query: gql, variables: { search: query } }) });
       return (data?.data?.Page?.media || []).map(a => {
         const title = a.title?.english || a.title?.romaji || ""; if (!title) return null;
         return {
           uid: `anilist_${a.id}`, title, altTitle: a.title?.romaji && a.title.romaji !== title ? a.title.romaji : null, year: a.seasonYear || null,
-          mediaFormat: a.format || "", countryOfOrigin: a.countryOfOrigin || "",
           type: a.format === "MOVIE" ? "anime movie" : "anime", poster: a.coverImage?.extraLarge || a.coverImage?.large || a.coverImage?.medium || null,
           posterPool: [a.coverImage?.extraLarge, a.coverImage?.large, a.coverImage?.medium].filter(Boolean),
           backgrounds: a.bannerImage ? [a.bannerImage] : [],
@@ -3465,7 +3362,6 @@ async function hydrateMediaTypes(items,signal) {
         const yr = a.year || (a.aired?.from ? parseInt(a.aired.from.slice(0, 4), 10) : null);
         return {
           uid: `mal_${a.mal_id}`, title, altTitle: a.title && a.title !== title ? a.title : null, year: Number.isFinite(yr) ? yr : null,
-          mediaFormat: a.type || "",
           endYear: a.aired?.to ? parseInt(a.aired.to.slice(0, 4), 10) : null, type: a.type === "Movie" ? "anime movie" : "anime",
           poster: a.images?.jpg?.image_url || a.images?.webp?.image_url || null, posterPool: [a.images?.jpg?.large_image_url, a.images?.jpg?.image_url].filter(Boolean),
           rating: a.score ? Number(a.score) : null, ratingSource: a.score ? "MAL" : null, ratingVotes: a.scored_by || null,
@@ -3646,7 +3542,7 @@ async function hydrateMediaTypes(items,signal) {
         const pKeys = cand.personKey ? [cand.personKey] : (wikiPeople.length === 1 && isCreditHit ? [wikiPeople[0].key] : []);
         items.push({
           uid: `wiki_${pm?.pageid || cand.pageid || normStr(cleanTitle)}`,
-          title: cleanTitle, mediaTypes: desc ? [desc] : [],
+          title: cleanTitle,
           year: Number.isFinite(yr) ? yr : null,
           type: /\banime\b/i.test(desc + " " + cand.title) ? "anime" : (isTv ? "series" : "movie"),
           poster, posterPool: poster ? [poster] : [],
@@ -3845,8 +3741,6 @@ async function hydrateMediaTypes(items,signal) {
     if (data.endYear && !item.endYear) item.endYear = data.endYear;
     if (data.releaseInfo && !item.releaseInfo) item.releaseInfo = data.releaseInfo;
     if (data.type && item.typeUncertain) { item.type = data.type; item.typeUncertain = false; }
-    for (const key of ["mediaFormat","countryOfOrigin"]) if (data[key] && !item[key]) item[key] = data[key];
-    for (const key of ["mediaTypes","mediaGenres","mediaCountries","mediaLanguages"]) if (data[key]?.length && !item[key]?.length) item[key] = data[key];
 
     const isMovieLock = (item.type === "movie" || item.type === "anime movie") && !item.typeUncertain;
     if (!isMovieLock) {
@@ -4003,10 +3897,6 @@ async function hydrateMediaTypes(items,signal) {
     const merged = [];
     for (const item of rawItems) {
       if (!item || !item.title) continue;
-      if (item.type === "song") {
-        if (!merged.some(x => x.uid === item.uid)) merged.push({ ...item });
-        continue;
-      }
       const nTitle = normStr(item.title); if (!nTitle) continue;
       const existing = merged.find(m => {
         if (item.type === "episode" || m.type === "episode") return item.type === "episode" && m.type === "episode" && normStr(m.title) === nTitle && normStr(m.parentShow || "") === normStr(item.parentShow || "");
@@ -4150,10 +4040,6 @@ async function hydrateMediaTypes(items,signal) {
     };
     const scored = [];
     for (const item of items) {
-      if (item.type === "song") {
-        scored.push({ ...item, _score: 0, _rel: 0, _relTier: 0, _credTier: 0, _pop: 0 });
-        continue;
-      }
       if (parsed.imdbId && item.imdbId === parsed.imdbId) {
         scored.push({ ...item, _score: 900000, _rel: 9000, _relTier: 7, _credTier: 1, _effRating: Number(item.rating || 0), _pop: computePopularityScore(item), _exact: true });
         continue;
@@ -4375,7 +4261,6 @@ async function hydrateMediaTypes(items,signal) {
   }
 
   async function enrichCardFast(item, signal) {
-    if (item.type === "song") return item;
     const jobs = [];
     if (!item.imdbId && item.type !== "episode" && item.title) {
       const qIm = item.year ? `${item.title} ${item.year}` : item.title;
@@ -4950,7 +4835,7 @@ async function hydrateMediaTypes(items,signal) {
       const tier = !hasThumbnail ? 3 : (is18Plus ? 1 : (isSearchSuggestionAdultItem(item) ? 2 : 0));
       safetyTier.set(item, tier);
     }
-    list.sort((a, b) => (Number(a.type === "song") - Number(b.type === "song")) || (safetyTier.get(a) - safetyTier.get(b)) || (originalOrder.get(a) - originalOrder.get(b)));
+    list.sort((a, b) => (safetyTier.get(a) - safetyTier.get(b)) || (originalOrder.get(a) - originalOrder.get(b)));
     return list;
   }
 
@@ -5021,7 +4906,12 @@ async function hydrateMediaTypes(items,signal) {
     const trendPrefix = isTrending
       ? `<span class="mr-suggest-trend-mark">${String.fromCodePoint(0x1F525)}${rawRank > 0 && rawRank <= 10 ? `${rawRank}` : ''}</span>`
       : '';
-    const typeLabel = getMediaDisplayLabel(item);
+    const typeLabel = item.type === 'anime movie' ? 'Anime Movie'
+      : item.type === 'series' ? 'Series'
+        : item.type === 'anime' ? 'Anime'
+          : item.type === 'episode' ? 'Episode'
+            : item.type === 'movie' ? 'Movie'
+              : String(item.type || 'Title').replace(/^./, ch => ch.toUpperCase());
     const statusHtml = status
       ? `<span class="mr-suggest-status is-${status.key}" role="img" aria-label="${esc(status.label)}"><i aria-hidden="true"></i></span>`
       : '';
@@ -5595,7 +5485,6 @@ async function hydrateMediaTypes(items,signal) {
       tasks.push(fetchItunes(searchTerm, "US", "tvSeason", signal, 35).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
       tasks.push(fetchAniList(searchTerm, signal).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
       tasks.push(fetchJikan(searchTerm, signal).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
-      if (searchTerm.length >= 3) tasks.push(fetchMusicSuggestions(searchTerm, signal).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
       tasks.push(fetchWikipedia(searchTerm, signal).then(res => {
         if (res.suggestion) wikiSuggestion = res.suggestion;
         if (res.personDetected) personDetected = true;
@@ -5670,7 +5559,6 @@ async function hydrateMediaTypes(items,signal) {
       it._infoReady = Boolean(it._infoReady || prevEn?._infoReady || hasBasicCardInfo(it));
     });
     state.currentResults = rankedNow;
-    hydrateMediaTypes(rankedNow, signal).catch(() => {});
     const visNow = getVisibleResults(rankedNow);
     reorderDOMCards(visNow);
     sEl("[data-mr-controls]")?.classList.remove("hidden");
@@ -5985,7 +5873,6 @@ async function hydrateMediaTypes(items,signal) {
       matureConsent: needsMatureConsent(item),
       runtime: item.runtime || "",
       network: item.network || "",
-      mediaFormat: item.mediaFormat || "", displayType: getMediaDisplayLabel(item, true), artistName: item.artistName || "", albumName: item.albumName || "",
       statusObj: item.statusObj || null,
       genres: (item.genres || []).slice(0, 4),
       cast: (item.cast || []).slice(0, 18),
@@ -7158,7 +7045,7 @@ async function hydrateMediaTypes(items,signal) {
         const st = req.status || "pending";
         const stLabel = st === "approved" ? "Approved" : (st === "disapproved" ? "Rejected" : "Pending");
         const singleStHtml = renderStatusBadgeHTML(st, { title: stLabel });
-        const typeLabel = getMediaDisplayLabel(req).toUpperCase();
+        const typeLabel = getMediaTypeLabel(req).toUpperCase();
         const yearStr = req.year ? formatYearDisplay(req) : "";
         const cleanReqAge = sanitizeAgeDisplay(req.age || heroMeta.age);
         const taglineTxt = String(req.tagline || heroMeta.tagline || "").trim();
@@ -7269,7 +7156,7 @@ async function hydrateMediaTypes(items,signal) {
         const genresArr = (grp.genres?.length ? grp.genres : (heroMeta.genres || [])).slice(0, 3);
         const genreHtml = genresArr.map(g => `<span class="mr-genre-pill" role="button" tabindex="0" data-mr-open-parent="${esc(grp.firstReq.id)}">${esc(g)}</span>`).join("");
         const sPlotTxt = String([heroMeta.plot, grp.parentPlot, grp.firstReq?.parentPlot].filter(Boolean).sort((a, b) => b.length - a.length)[0] || "").trim();
-        const sTypeWord = getMediaDisplayLabel(grp.firstReq, true).toUpperCase();
+        const sTypeWord = getMediaTypeLabel(grp.firstReq, true).toUpperCase();
         const hKey = grp.imdbId || `grp_${normStr(grp.showTitle)}`;
 
         const seasonsHtml = sortedSeasons.map(sNum => {
@@ -9126,22 +9013,6 @@ async function hydrateMediaTypes(items,signal) {
     window.SharedJumpTop?.schedule?.();
   }
 
-function renderSongDetail(item,body) {
-  const draw=()=>{
-   const saved=getUserReqForUid(item.uid);
-   body.innerHTML='<div class="mr-cinema-hero"><div class="mr-cinema-row"><div class="mr-hero-poster">'+
-    renderPosterInner(item.posterPool||[item.poster],item.title,item.year||'',360,null,item,{eager:true})+
-    '</div><div class="mr-hero-info"><div class="mr-hero-eyebrow">'+esc(getMediaDisplayLabel(item).toUpperCase())+(item.year?' · '+esc(item.year):'')+
-    '</div><h2 class="mr-hero-title">'+esc(item.title)+'</h2><p>'+esc(item.artistName||'')+'</p><p>'+
-    esc([item.albumName,item.runtime].filter(Boolean).join(' · '))+'</p></div></div>'+
-    '<div class="mr-cta-row"><button type="button" class="mr-trailer-btn" data-song-request>'+ (saved?'Remove Request':'+ Request Now')+'</button></div></div>';
-   body.querySelector('[data-song-request]').onclick=async e=>{
-    const btn=e.currentTarget;btn.disabled=true;
-    try {if(saved)await deleteMovieRequest(saved,false,btn);else await submitMovieRequest(item,'',{anchorEl:btn});}
-    finally {if(body.isConnected&&state.activeDetailItem?.uid===item.uid)draw()}
-   };
-  };draw();
- }
   async function openDetailSheet(item, forceFresh = false, navOpts = {}) {
     clearAgeCountdownTimer();
     clearAgeRetryTimer();
@@ -9188,8 +9059,6 @@ function renderSongDetail(item,body) {
     refreshVisibleQuotaUI();
     ensureQuotaSynced();
     window.SceneActivity?.refresh?.();
-
-    if (item.type === "song") { renderSongDetail(state.activeDetailItem, body); return; }
 
     const resolveDetailPosterList = (targetItem, sessId) => {
       const rawAll = [...(targetItem.posterPool || []), targetItem.poster].filter(Boolean);
@@ -9488,7 +9357,7 @@ function renderSongDetail(item,body) {
 
     const badges = [];
     if (item._isTrending) badges.push(`<span class="mr-badge b-trending">🔥 Trending</span>`);
-    badges.push(`<span class="mr-badge">${esc(getMediaDisplayLabel(item))}</span>`);
+    badges.push(`<span class="mr-badge">${esc(item.type)}</span>`);
     if (st) badges.push(`<span class="mr-badge ${st.cls}">● ${esc(st.label)}</span>`);
     if (item.seasonNum && item.episodeNum) badges.push(`<span class="mr-badge b-ep">S${String(item.seasonNum).padStart(2, "0")}E${String(item.episodeNum).padStart(2, "0")}</span>`);
     if (item.runtime) badges.push(`<span class="mr-badge">⏱ ${esc(item.runtime)}</span>`);
@@ -9552,7 +9421,7 @@ function renderSongDetail(item,body) {
     const heroBgHtml = heroSlides.length
       ? `<img class="mr-cinema-bg-img is-layer-a${blurCls}" data-mr-hero-bg="a" data-mr-hero-bg-img src="${esc(heroSlides[0])}" alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />${heroSlides.length > 1 ? `<img class="mr-cinema-bg-img is-layer-b${blurCls}" data-mr-hero-bg="b" alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />` : ""}`
       : "";
-    const eyebrowParts = [`<span data-mr-media-type>${esc(getMediaDisplayLabel(item).toUpperCase())}</span>`];
+    const eyebrowParts = [esc(getMediaTypeLabel(item).toUpperCase())];
     if (item.seasonNum && item.episodeNum) eyebrowParts.push(`S${String(item.seasonNum).padStart(2, "0")}E${String(item.episodeNum).padStart(2, "0")}`);
     if (item.runtime) eyebrowParts.push(esc(item.runtime));
 
