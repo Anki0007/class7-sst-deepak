@@ -4902,6 +4902,90 @@
   // ---------- Card Rendering ----------
   // Pack tiles in result order while keeping each tile at its natural height.
   let tileLoadRoot = null, tileScrollHost = null, tileLoadFrame = 0;
+  let tileWindowObserver = null, tileWindowMargin = 0;
+  const tileWindowNodes = new Set();
+  // Off-screen tiles retain their grid space without retaining their images or content.
+  function syncSearchTileWindow(root) {
+    if (!root || typeof IntersectionObserver === 'undefined' || typeof ResizeObserver === 'undefined') return;
+    const host = root.closest('.mr-scroll');
+    if (!host) return;
+    const margin = Math.round(Math.min(1200, Math.max(240, searchTileViewport(root).stride * 3)));
+    if (!tileWindowObserver || tileWindowObserver._host !== host || tileWindowObserver._root !== root || tileWindowMargin !== margin) {
+      tileWindowObserver?.disconnect();
+      tileWindowNodes.clear();
+      tileWindowMargin = margin;
+      tileWindowObserver = new IntersectionObserver(entries => {
+        if (tileLoadRoot !== root || !root.isConnected || !root.getClientRects().length) return;
+        let byUid = null, changed = false, needsPosterLookup = false;
+        const replaceNode = (oldNode, newNode) => {
+          tileWindowObserver.unobserve(oldNode); tileWindowNodes.delete(oldNode);
+          if (observedSearchTiles.delete(oldNode)) searchTileObserver?.unobserve(oldNode);
+          dirtySearchTiles.delete(oldNode);
+          oldNode.replaceWith(newNode);
+          tileWindowNodes.add(newNode); tileWindowObserver.observe(newNode);
+          if (newNode.classList.contains('mr-card')) {
+            observedSearchTiles.add(newNode); dirtySearchTiles.add(newNode);
+            searchTileObserver?.observe(newNode);
+          }
+        };
+        for (const entry of entries) {
+          const node = entry.target;
+          if (node.parentElement !== root) continue;
+          const placeholder = node.classList.contains('mr-tile-placeholder');
+          if (entry.isIntersecting && placeholder) {
+            if (!byUid) byUid = new Map(state.currentResults.map(item => [String(item.uid), item]));
+            const item = byUid.get(node.dataset.mrUid);
+            if (!item) continue;
+            const temp = document.createElement('div');
+            temp.innerHTML = buildCardHTML(item, !item._infoReady).trim();
+            const card = temp.firstElementChild;
+            if (!card) continue;
+            card.style.gridRowEnd = node.style.gridRowEnd;
+            replaceNode(node, card);
+            if (!card.querySelector('.mr-poster img')) needsPosterLookup = true;
+            changed = true;
+          } else if (!entry.isIntersecting && !placeholder && node.classList.contains('mr-card')) {
+            if (node.contains(document.activeElement)) continue;
+            const span = Number((node.style.gridRowEnd.match(/\d+/) || [])[0]);
+            if (!span) continue;
+            const spacer = document.createElement('div');
+            spacer.className = 'mr-tile-placeholder';
+            spacer.dataset.mrUid = node.dataset.mrUid;
+            spacer.setAttribute('aria-hidden', 'true');
+            spacer.style.cssText = 'box-sizing:border-box;align-self:start;pointer-events:none;height:' + Math.max(1, span * 4 - 8) + 'px';
+            spacer.style.gridRowEnd = node.style.gridRowEnd;
+            replaceNode(node, spacer);
+            changed = true;
+          }
+        }
+        if (changed) {
+          queueSearchTileLayout();
+          if (needsPosterLookup) observeMissingSuggestionPosters(root, state.currentResults);
+        }
+      }, {root: host, rootMargin: margin + 'px 0px', threshold: 0});
+      tileWindowObserver._host = host; tileWindowObserver._root = root;
+    }
+    for (const node of tileWindowNodes) {
+      if (node.parentElement !== root) {
+        tileWindowObserver.unobserve(node); tileWindowNodes.delete(node);
+      }
+    }
+    for (const node of root.children) {
+      if (tileWindowNodes.has(node)) continue;
+      tileWindowNodes.add(node); tileWindowObserver.observe(node);
+    }
+  }
+  function stopSearchTileLoading() {
+    tileWindowObserver?.disconnect(); tileWindowObserver = null; tileWindowMargin = 0; tileWindowNodes.clear();
+    searchTileObserver?.disconnect(); searchTileObserver = null; searchTileRoot = null;
+    observedSearchTiles.clear(); dirtySearchTiles.clear();
+    if (tileLoadFrame) cancelAnimationFrame(tileLoadFrame);
+    if (searchTileFrame) cancelAnimationFrame(searchTileFrame);
+    tileLoadFrame = searchTileFrame = 0;
+    tileScrollHost?.removeEventListener('scroll', scheduleSearchTileLoad);
+    window.removeEventListener('resize', scheduleSearchTileLoad);
+    tileLoadRoot = tileScrollHost = null;
+  }
   function searchTileViewport(root) {
     const host = root?.closest('.mr-scroll');
     const bottom = host ? Math.min(window.innerHeight, host.getBoundingClientRect().bottom) : window.innerHeight;
@@ -4925,7 +5009,9 @@
       const root = tileLoadRoot;
       if (!root?.isConnected || !root.getClientRects().length || !state.currentResults.length) return;
       const {bottom, cols, stride} = searchTileViewport(root);
-      const remaining = root.getBoundingClientRect().bottom - bottom;
+      const scrollRemaining = tileScrollHost && tileScrollHost !== window
+        ? tileScrollHost.scrollHeight - tileScrollHost.scrollTop - tileScrollHost.clientHeight : Infinity;
+      const remaining = Math.min(root.getBoundingClientRect().bottom - bottom, scrollRemaining);
       if (remaining > stride * 2) return;
       const all = getVisibleResults(state.currentResults);
       const count = root.children.length;
@@ -4971,13 +5057,14 @@
       });
     }
     root.classList.add('is-packed');
+    syncSearchTileWindow(root);
     for (const tile of observedSearchTiles) {
       if (tile.parentElement !== root) {
         searchTileObserver.unobserve(tile); observedSearchTiles.delete(tile); dirtySearchTiles.delete(tile);
       }
     }
     for (const tile of root.children) {
-      if (observedSearchTiles.has(tile)) continue;
+      if (tile.classList.contains('mr-tile-placeholder') || observedSearchTiles.has(tile)) continue;
       observedSearchTiles.add(tile); dirtySearchTiles.add(tile); searchTileObserver.observe(tile);
     }
     queueSearchTileLayout();
@@ -5381,6 +5468,7 @@
     for (const it of vis) {
       const prev = map.get(it.uid);
       if (prev) {
+        if (prev.classList.contains('mr-tile-placeholder')) { frag.appendChild(prev); continue; }
         if (prev.dataset.mrThumbState) it._mrSuggestionThumbState = prev.dataset.mrThumbState;
         syncSearchSuggestionPosterBadges(prev, it);
         if (it._infoReady && prev.querySelector(".mr-load-panel")) {
@@ -5488,6 +5576,7 @@
     if (listEl.querySelector("img[data-mr-rot-pool]")) ensureGlobalPosterTicker();
   }
   function resetSearchUI() {
+    stopSearchTileLoading();
     if (state.activeController) state.activeController.abort();
     if (state.enrichController) state.enrichController.abort();
     state.searchId++;
@@ -6622,6 +6711,7 @@
     return ov;
   }
   function clearSearchState(clearDom = false) {
+    stopSearchTileLoading();
     state.lastQuery = "";
     state.currentResults = [];
     state.resultsLimit = 0;
