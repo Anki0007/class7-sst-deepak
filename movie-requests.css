@@ -7573,3 +7573,128 @@ html.day-theme-active .mr-consent-error {color:#633600;background:#fff1cc}
 @media (prefers-reduced-motion:reduce) {.mr-consent-check.needs-check {animation:none}}
 
 .mr-tvmaze-credit {font-size:11px; color:inherit; text-decoration:underline; white-space:nowrap}
+
+/* Size score badges to their own artwork, with small fixed sizes on older browsers. */
+.mr-poster .mr-image-rating, .mr-req-poster .mr-image-rating,
+.mr-ep-thumb .mr-image-rating, .mr-consent-poster .mr-image-rating,
+.mr-consent-ep-img .mr-image-rating {
+  position:absolute; top:auto; left:auto; right:3px; bottom:3px; z-index:4;
+  font:800 10px/1.1 Arial,sans-serif;
+  padding:.18em .38em; border-radius:.35em; max-width:calc(100% - 6px);
+  box-sizing:border-box; box-shadow:0 1px 3px rgba(0,0,0,.35);
+}
+.mr-ep-thumb .mr-image-rating, .mr-consent-poster .mr-image-rating,
+.mr-consent-ep-img .mr-image-rating {font-size:9px}
+@supports (font-size:1cqw) {
+  .mr-poster, .mr-req-poster, .mr-ep-thumb, .mr-consent-poster, .mr-consent-ep-img {
+    container-type:inline-size;
+  }
+  .mr-poster .mr-image-rating, .mr-req-poster .mr-image-rating,
+  .mr-ep-thumb .mr-image-rating, .mr-consent-poster .mr-image-rating,
+  .mr-consent-ep-img .mr-image-rating {font-size:clamp(8px, 10cqw, 14px)}
+}
+
+.mr-trend-poster .mr-image-rating {
+  position:absolute; right:3px; bottom:3px; z-index:4;
+  font:800 9px/1.1 Arial,sans-serif; padding:.18em .38em;
+  border-radius:.35em; box-sizing:border-box;
+}
+@supports (font-size:1cqw) {
+  .mr-trend-poster {container-type:inline-size}
+  .mr-trend-poster .mr-image-rating {font-size:clamp(8px,10cqw,14px)}
+}
+
+/* Compact consent sheet. Artwork and controls share the available width. */
+.mr-consent-backdrop .mr-consent-panel,
+.mr-consent-backdrop .mr-consent-panel.has-episode {
+  display:flex; flex-direction:column; gap:8px;
+  width:100%; max-width:430px; max-height:90vh; max-height:90dvh;
+  padding:12px!important; border-radius:18px!important;
+  background:linear-gradient(145deg,rgba(38,52,72,.95),rgba(14,23,38,.94))!important;
+  border:1px solid rgba(209,225,246,.42)!important;
+  border-top:2px solid #e7aa46!important;
+  box-shadow:0 8px 22px rgba(0,0,0,.25),inset 0 1px rgba(255,255,255,.18)!important;
+  -webkit-backdrop-filter:none!important; backdrop-filter:none!important;
+  overflow:auto; text-align:start;
+}
+html.day-theme-active .mr-consent-backdrop .mr-consent-panel {
+  background:linear-gradient(145deg,rgba(255,255,255,.95),rgba(231,238,249,.94))!important;
+  border-color:rgba(75,96,125,.42)!important; border-top-color:#d18a22!important;
+}
+.mr-consent-panel .mr-consent-head {display:flex;align-items:center;gap:7px;margin:0}
+.mr-consent-panel .mr-consent-alert {width:25px;height:25px;font-size:15px}
+.mr-consent-panel .mr-consent-head h2 {font:700 17px/1.25 system-ui,sans-serif;text-align:start}
+.mr-consent-panel [data-consent-lang] {flex:none; margin:0; padding:6px 9px!important; font-size:12px!important; border-radius:12px}
+.mr-consent-panel [data-consent-lang]::before {content:"↔ ";font-weight:800}
+.mr-consent-panel .mr-consent-show,
+.mr-consent-panel.has-episode .mr-consent-show {
+  display:flex; flex-wrap:nowrap; align-items:center; gap:10px; padding:5px 0;
+  min-width:0; text-align:start;
+}
+.mr-consent-panel.has-episode .mr-consent-info {flex:1 1 auto;min-width:0}
+.mr-consent-panel .mr-consent-poster {width:50px;height:72px;flex:none;border-radius:8px}
+.mr-consent-panel.has-episode .mr-consent-ep {
+  border:0; border-top:1px solid var(--cg-line); padding:8px 0 3px; margin:0;
+}
+.mr-consent-panel.has-episode .mr-consent-ep-img {
+  width:94px;height:53px;max-width:none;aspect-ratio:auto;flex:none;border-radius:8px;
+}
+.mr-consent-panel .mr-consent-poster img {object-fit:contain}
+.mr-consent-panel .mr-consent-ep-img img,
+.mr-ep-thumb img, .mr-req-ep-thumb img {object-fit:fill}
+.mr-consent-panel .mr-consent-info strong {font-size:15px;line-height:1.25}
+.mr-consent-panel .mr-consent-info small {font-size:11px;color:var(--cg-muted)}
+.mr-consent-panel .mr-consent-info [data-consent-meta],
+.mr-consent-panel .mr-consent-info [data-ep-date] {font-size:12px;line-height:1.35}
+.mr-consent-panel p {margin:2px 0;font:15px/1.45 system-ui,sans-serif;text-align:justify;text-align-last:start}
+.mr-consent-panel .mr-consent-check-area {min-width:0}
+.mr-consent-panel .mr-consent-check {margin:2px 0;gap:8px;min-height:44px;font:14px/1.35 system-ui,sans-serif}
+.mr-consent-panel .mr-consent-check span {text-align:justify;text-align-last:start}
+.mr-consent-panel .mr-consent-error {
+  margin:0 0 0 30px; padding:0 3px; border:0; border-radius:3px;
+  background:transparent; color:#ffd58a; font:600 12px/1.25 system-ui,sans-serif;
+}
+html.day-theme-active .mr-consent-panel .mr-consent-error {background:transparent;color:#713c00}
+.mr-consent-panel .mr-consent-error[hidden] {display:none!important}
+.mr-consent-panel .mr-consent-actions {margin:2px 0 0;gap:7px}
+.mr-consent-panel .mr-consent-actions button {padding:7px 12px!important;border-radius:12px}
+.mr-consent-panel .mr-consent-check.needs-check {animation:none;outline:1px solid #e6a23b;outline-offset:1px;box-shadow:0 0 5px rgba(232,168,62,.55)}
+@supports ((backdrop-filter:blur(5px)) or (-webkit-backdrop-filter:blur(5px))) {
+  dialog.mr-consent-backdrop::backdrop {backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+}
+.mr-consent-backdrop.low-power::backdrop,.mr-consent-backdrop.low-power {
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+@media (prefers-reduced-transparency:reduce) {
+  dialog.mr-consent-backdrop::backdrop {backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+}
+
+.mr-consent-panel .mr-consent-head h2 {
+  display:flex; flex-wrap:wrap; align-items:center; gap:3px 6px;
+  font-size:16px; line-height:1.25;
+}
+.mr-consent-panel [data-consent-age] {
+  display:inline-block; padding:2px 6px; border-radius:7px;
+  background:rgba(239,169,55,.23); border:1px solid rgba(218,151,41,.55);
+  color:var(--cg-text); font-size:11px; font-weight:750; white-space:nowrap;
+}
+.mr-consent-panel .mr-consent-show,
+.mr-consent-panel.has-episode .mr-consent-show {
+  padding:6px; border:1px solid var(--cg-line); border-radius:12px;
+  background:rgba(151,176,208,.10);
+}
+.mr-consent-panel.has-episode .mr-consent-ep {
+  border:1px solid var(--cg-line); padding:6px; margin:0;
+}
+.mr-consent-panel .mr-consent-info strong {color:var(--cg-text)}
+.mr-consent-panel .mr-consent-info small {color:var(--cg-muted);font-weight:650}
+html.day-theme-active .mr-consent-backdrop .mr-consent-panel {
+  background:linear-gradient(145deg,rgba(255,255,255,.88),rgba(231,238,249,.90))!important;
+}
+.mr-consent-backdrop .mr-consent-panel,
+.mr-consent-backdrop .mr-consent-panel.has-episode {
+  background:linear-gradient(145deg,rgba(38,52,72,.89),rgba(14,23,38,.90))!important;
+}
+
+html.day-theme-active .mr-consent-backdrop .mr-consent-panel.has-episode {background:linear-gradient(145deg,rgba(255,255,255,.88),rgba(231,238,249,.90))!important;}
+

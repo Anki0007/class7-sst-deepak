@@ -224,6 +224,7 @@ function sanitizeMovieRequestPayload(raw, requester, isAdminUser) {
     isAdminRequester: Boolean(isAdminUser),
     title,
     parentShow: cleanMovieReqText(raw.parentShow, 140),
+    parentType: ["series", "anime"].includes(String(raw.parentType || "").toLowerCase()) ? String(raw.parentType).toLowerCase() : "",
     type: ["movie", "series", "anime", "anime movie", "episode"].includes(String(raw.type || "").toLowerCase()) ? String(raw.type).toLowerCase() : "movie",
     year: intOrNull(raw.year, 1880, 2100),
     endYear: intOrNull(raw.endYear, 1880, 2100),

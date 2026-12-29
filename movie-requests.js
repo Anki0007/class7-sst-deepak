@@ -1416,15 +1416,17 @@
     const seconds = r % 60;
     return { years, months, weeks, days, hours, minutes, seconds };
   }
-  function getMediaTypeLabel(item) {
-    const t = String(item?.type || "").trim().toLowerCase();
-    const isAnim = (item?.genres || []).some(g => /anime|animation/i.test(String(g || "")));
-    if (t === "episode") return "episode";
-    if (t === "anime movie") return "anime movie";
-    if (t === "anime") return "anime";
-    if (t === "series") return isAnim ? "anime series" : "web series";
-    if (t === "movie") return isAnim ? "animated movie" : "movie";
-    return t || "show";
+  function getMediaTypeLabel(item, forParent = false) {
+    const type = String(item?.type || "").trim().toLowerCase();
+    if (type === "episode" && forParent) {
+      const parent = String(item?.parentType || "").trim().toLowerCase();
+      return parent === "anime" ? "anime" : "series";
+    }
+    return ({movie:"movie", series:"series", anime:"anime", "anime movie":"anime movie", episode:"episode"})[type] || "show";
+  }
+  function displayMediaType(item, forParent = false) {
+    const label = getMediaTypeLabel(item, forParent);
+    return label.charAt(0).toUpperCase() + label.slice(1);
   }
   function formatAgeCountdownText(nowDate, unlockDate, typeLabel = "show") {
     const p = getAgeCountdownParts(nowDate, unlockDate);
@@ -1569,17 +1571,18 @@
       overlay.className = "mr-consent-backdrop";
       if ((navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2)) overlay.classList.add("low-power");
       overlay.innerHTML = `<section class="mr-consent-panel" role="dialog" aria-modal="true" aria-labelledby="mr-consent-title">
-        <header class="mr-consent-head"><span class="mr-consent-alert" aria-hidden="true">!</span><h2 id="mr-consent-title"></h2><button type="button" data-consent-close aria-label="Close">×</button></header>
+        <header class="mr-consent-head"><span class="mr-consent-alert" aria-hidden="true">!</span><h2 id="mr-consent-title"><span data-consent-title></span><span data-consent-age></span></h2><button type="button" data-consent-lang></button></header>
         <div class="mr-consent-show"><div class="mr-consent-poster"></div><div class="mr-consent-info"><strong data-consent-name></strong><div data-consent-meta></div><div data-consent-ratings></div></div></div>
         <div data-consent-episode></div>
-        <p data-consent-text></p><button type="button" data-consent-lang></button>
-        <label class="mr-consent-check"><input type="checkbox" data-consent-check><span data-consent-label></span></label><div class="mr-consent-error" role="status" aria-live="polite" hidden></div>
+        <p data-consent-text></p>
+        <div class="mr-consent-check-area"><label class="mr-consent-check"><input type="checkbox" data-consent-check><span data-consent-label></span></label><div class="mr-consent-error" role="status" aria-live="polite" hidden></div></div>
         <div class="mr-consent-actions"><button type="button" data-consent-cancel></button><button type="button" class="mr-consent-primary" data-consent-ok aria-disabled="true"></button></div>
       </section>`;
       const panel = overlay.firstElementChild;
       const q = sel => panel.querySelector(sel);
       const isEp = item.type === "episode";
-      const series = isEp || item.type === "series" || item.type === "anime" || Number(item.episodesCount) > 1;
+      const showType = getMediaTypeLabel(item, true);
+      const series = ["series", "anime"].includes(showType);
       const ep = isEp ? {name:item.title, image:{medium:item.poster}, airdate:item.airDate || item.year, season:item.seasonNum, number:item.episodeNum, rating:{average:item.rating,source:item.ratingSource}, ratings:item.ratings || []}
         : series && Array.isArray(item._episodes) ? (item._episodes.find(e => e.season === item.matchedSeasonNum && e.number === item.episodeNum) || item._episodes.find(e => e.image?.medium) || item._episodes[0]) : null;
       const showName = isEp ? item.parentShow || item.title : item.title;
@@ -1588,7 +1591,7 @@
       const years = showYear ? String(showYear) + (series && end && end !== showYear ? " – " + end : series && item.statusObj?.key === "ongoing" ? " – " : "") : "";
       q(".mr-consent-poster").innerHTML = renderPosterInner(showPoster ? [showPoster] : [], showName, "", 120, null, isEp ? {...item, title:item.parentShow || item.title} : item, {preserveOrder:true});
       q("[data-consent-name]").textContent = showName || "Untitled";
-      q("[data-consent-meta]").textContent = [years, series ? "Series" : item.type || "Movie", rating].filter(Boolean).join(" · ");
+      q("[data-consent-meta]").textContent = [years, displayMediaType(item, true), rating].filter(Boolean).join(" · ");
       function putImdbCorner(container, obj) {
         if (!container) return;
         container.querySelector(".mr-consent-imdb-corner")?.remove();
@@ -1634,14 +1637,17 @@
       function translate() {
         const t = consentLanguages[current] || consentLanguages.en;
         panel.setAttribute("lang", current);
-        q("h2").textContent = t[0] + " · " + rating;
-        const typeWord = item.type === "episode" ? "TV series" : item.type === "series" ? "TV series" : item.type === "anime" ? "anime" : "movie";
+        q("[data-consent-title]").textContent = t[0];
+        q("[data-consent-age]").textContent = rating;
+        const typeWord = getMediaTypeLabel(item, true);
         const fill = value => value.replace("{r}", rating).replace("{type}", typeWord);
         text.textContent = fill(t[1]);
         q("[data-consent-label]").textContent = fill(t[2]);
         q("[data-consent-cancel]").textContent = t[3];
         ok.textContent = t[4];
         langBtn.textContent = current === "en" ? (consentLanguages[originalLang]?.[5] || "हिंदी") : "English";
+        langBtn.setAttribute("aria-label", "Translate · " + langBtn.textContent);
+        if (!error.hidden) error.textContent = checkMessage();
       }
       function close(value) {
         if (native && overlay.open) overlay.close();
@@ -1651,6 +1657,7 @@
       }
       langBtn.onclick = () => { current = current === "en" ? (originalLang === "en" ? "hi" : originalLang) : "en"; translate(); };
       const error = q(".mr-consent-error"), checkLabel = q(".mr-consent-check");
+      const checkMessage = () => current === "hi" ? "पहले checkbox पर tick करें।" : "Tick the checkbox first.";
       let errorTimer;
       const syncConsent = () => {
         ok.setAttribute("aria-disabled", String(!check.checked));
@@ -1661,11 +1668,11 @@
       };
       check.addEventListener("change", syncConsent);
       check.addEventListener("input", syncConsent);
-      q("[data-consent-close]").onclick = q("[data-consent-cancel]").onclick = () => close(false);
+      q("[data-consent-cancel]").onclick = () => close(false);
       ok.onclick = () => {
         if (check.checked) { close(true); return; }
         try { navigator.vibrate?.(80); } catch {}
-        error.textContent = current === "hi" ? "आगे बढ़ने के लिए पहले checkbox पर tick करें।" : "Please tick the checkbox before continuing.";
+        error.textContent = checkMessage();
         error.hidden = false;
         checkLabel.classList.remove("needs-check");
         void checkLabel.offsetWidth;
@@ -1688,7 +1695,7 @@
       translate();
       document.body.appendChild(overlay);
       if (native) { try { overlay.showModal(); } catch { overlay.setAttribute("open",""); } }
-      q("[data-consent-close]").focus();
+      langBtn.focus();
     });
   }
   function renderProviderBrand(source, large = false) {
@@ -4849,28 +4856,7 @@
     return String(start);
   }
   function renderSearchSuggestionRating(item) {
-    const value = Number(item?.rating);
-    if (!Number.isFinite(value) || value <= 0) return '';
-    const source = String(item.ratingSource || '').trim();
-    const lower = source.toLowerCase();
-    let kind = 'generic', brand = source ? source.slice(0, 4) : 'Score', score = value.toFixed(1);
-    if (/imdb/.test(lower)) {
-      kind = 'imdb'; brand = ''; score = value.toFixed(1);
-    } else if (/tv\s*maze|tvmaze/.test(lower)) {
-      kind = 'tvmaze'; brand = 'TVmaze'; score = value.toFixed(1);
-    } else if (/rotten|tomato/.test(lower)) {
-      kind = 'tomato'; brand = String.fromCodePoint(0x1F345); score = `${Math.round(value <= 10 ? value * 10 : value)}%`;
-    } else if (/metacritic/.test(lower)) {
-      kind = 'metacritic'; brand = 'MC'; score = String(Math.round(value <= 10 ? value * 10 : value));
-    } else if (/anilist/.test(lower)) {
-      kind = 'anilist'; brand = 'AL'; score = value.toFixed(1);
-    } else if (/\bmal\b|myanimelist/.test(lower)) {
-      kind = 'mal'; brand = 'MAL'; score = value.toFixed(1);
-    }
-    const badgeBrand = brand ? `<span class="mr-suggestion-rating-brand">${esc(brand)}</span>` : '';
-    const badgeScore = kind === 'imdb' ? `${String.fromCodePoint(0x2605)} ${score}` : score;
-    const titleText = kind === 'imdb' ? badgeScore : `${source || brand || 'Score'} ${score}`;
-    return `<span class="mr-suggestion-rating is-${kind}" title="${esc(titleText)}">${badgeBrand}<b>${esc(badgeScore)}</b></span>`;
+    return imageRatingHTML(item, "is-search");
   }
   function renderSearchSuggestionAge(item) {
     applyTitleCertificateFallback(item);
@@ -4915,7 +4901,7 @@
     const poster = card?.querySelector('.mr-poster');
     if (!poster) return;
     const badgeHtml = `${renderSearchSuggestionAge(item)}${renderSearchSuggestionRating(item)}`;
-    const selector = '.mr-suggestion-age-badge, .mr-suggestion-rating, .mr-poster-rating';
+    const selector = '.mr-suggestion-age-badge, .mr-suggestion-rating, .mr-poster-rating, .mr-image-rating';
     const currentHtml = Array.from(poster.querySelectorAll(selector)).map(node => node.outerHTML).join('');
     if (currentHtml === badgeHtml) return;
     poster.querySelectorAll(selector).forEach(node => node.remove());
@@ -4994,7 +4980,7 @@
         <div class="mr-trend-poster">
           <span class="mr-trend-rank${rankCls}">#${rank}</span>
           ${renderPosterInner(it.posterPool || it.poster, it.title, it.year || "", 220, it.imdbId, it)}
-          ${it.rating ? `<span class="mr-poster-rating">★ ${Number(it.rating).toFixed(1)}</span>` : ""}
+          ${imageRatingHTML(it, "is-trend")}
         </div>
         <div class="mr-trend-title">${esc(it.title)}</div>
         <div class="mr-trend-sub">${esc([it.year, it.type === "series" ? "Series" : "Movie"].filter(Boolean).join(" · "))}</div>
@@ -5837,6 +5823,7 @@
       uid: item.uid,
       title: item.title,
       parentShow: item.parentShow || "",
+      parentType: item.parentType || "",
       parentPoster: cleanImgUrl(item.parentPoster) || "",
       parentYear: item.parentYear || null,
       type: item.type || "movie",
@@ -7035,7 +7022,7 @@
         const st = req.status || "pending";
         const stLabel = st === "approved" ? "Approved" : (st === "disapproved" ? "Rejected" : "Pending");
         const singleStHtml = renderStatusBadgeHTML(st, { title: stLabel });
-        const typeLabel = String(req.type || "movie").toUpperCase();
+        const typeLabel = getMediaTypeLabel(req).toUpperCase();
         const yearStr = req.year ? formatYearDisplay(req) : "";
         const cleanReqAge = sanitizeAgeDisplay(req.age || heroMeta.age);
         const taglineTxt = String(req.tagline || heroMeta.tagline || "").trim();
@@ -7146,7 +7133,7 @@
         const genresArr = (grp.genres?.length ? grp.genres : (heroMeta.genres || [])).slice(0, 3);
         const genreHtml = genresArr.map(g => `<span class="mr-genre-pill" role="button" tabindex="0" data-mr-open-parent="${esc(grp.firstReq.id)}">${esc(g)}</span>`).join("");
         const sPlotTxt = String([heroMeta.plot, grp.parentPlot, grp.firstReq?.parentPlot].filter(Boolean).sort((a, b) => b.length - a.length)[0] || "").trim();
-        const sTypeWord = grp.firstReq?.type === "anime" ? "ANIME" : "SERIES";
+        const sTypeWord = getMediaTypeLabel(grp.firstReq, true).toUpperCase();
         const hKey = grp.imdbId || `grp_${normStr(grp.showTitle)}`;
 
         const seasonsHtml = sortedSeasons.map(sNum => {
@@ -8783,7 +8770,7 @@
         <div class="mr-trend-card" data-mr-univ-uid="${esc(it.uid)}" role="button" tabindex="0" aria-label="Open ${esc(it.title)}">
           <div class="mr-trend-poster">
             ${renderPosterInner(it.posterPool || it.poster, it.title, it.year || "", 200, it.imdbId, it)}
-            ${it.rating ? `<span class="mr-poster-rating">★ ${Number(it.rating).toFixed(1)}</span>` : ""}
+            ${imageRatingHTML(it, "is-trend")}
             <span class="mr-univ-rel-tag ${tag.cls}">${esc(tag.text)}</span>
           </div>
           <div class="mr-trend-title">${esc(it.title)}</div>
@@ -8906,7 +8893,7 @@
         <div class="mr-trend-card" data-mr-rel-uid="${esc(it.uid)}">
           <div class="mr-trend-poster">
             ${renderPosterInner(it.posterPool || it.poster, it.title, it.year || "", 200, it.imdbId, it)}
-            ${it.rating ? `<span class="mr-poster-rating">★ ${Number(it.rating).toFixed(1)}</span>` : ""}
+            ${imageRatingHTML(it, "is-trend")}
           </div>
           <div class="mr-trend-title">${esc(it.title)}</div>
           <div class="mr-trend-sub">${esc([it.year, (it.type === "series" || it.type === "anime") ? "Series" : "Movie"].filter(Boolean).join(" · "))}</div>
@@ -9410,7 +9397,7 @@
     const heroBgHtml = heroSlides.length
       ? `<img class="mr-cinema-bg-img is-layer-a${blurCls}" data-mr-hero-bg="a" data-mr-hero-bg-img src="${esc(heroSlides[0])}" alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />${heroSlides.length > 1 ? `<img class="mr-cinema-bg-img is-layer-b${blurCls}" data-mr-hero-bg="b" alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />` : ""}`
       : "";
-    const eyebrowParts = [esc(String(item.type || "movie").toUpperCase())];
+    const eyebrowParts = [esc(getMediaTypeLabel(item).toUpperCase())];
     if (item.seasonNum && item.episodeNum) eyebrowParts.push(`S${String(item.seasonNum).padStart(2, "0")}E${String(item.episodeNum).padStart(2, "0")}`);
     if (item.runtime) eyebrowParts.push(esc(item.runtime));
 
@@ -10145,6 +10132,7 @@
           uid: epUid,
           title: matchedEp?.name ? `${item.title} ${code} · ${matchedEp.name}` : `${item.title} ${code}`,
           parentShow: item.title,
+          parentType: item.type === "anime" ? "anime" : "series",
           parentPoster: cleanImgUrl(item.poster) || "",
           parentYear: item.year || null,
           parentStatus: item.status || "",
@@ -10331,7 +10319,7 @@
             await deleteMovieRequest(ex, false, rb);
           } else {
             const epItem = {
-              uid: epUid, title: rb.dataset.epName, parentShow: item.title,
+              uid: epUid, title: rb.dataset.epName, parentShow: item.title, parentType: item.type === "anime" ? "anime" : "series",
               parentPoster: cleanImgUrl(item.poster) || "",
               parentYear: item.year || null,
               year: rb.dataset.epAir ? parseInt(rb.dataset.epAir.slice(0, 4), 10) : item.year,
