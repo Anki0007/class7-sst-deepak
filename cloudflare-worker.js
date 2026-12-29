@@ -872,8 +872,29 @@ export default {
         const normalize = x => String(x || "").toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
         const stop = new Set(["the","a","an","of","and","in","to","for"]);
         const tokens = normalize(title).split(" ").filter(x => x && !stop.has(x));
+
+        const endYear = /^\d{4}$/.test(url.searchParams.get("end") || "") ? Number(url.searchParams.get("end")) : null;
+        const targetType = String(url.searchParams.get("t") || "").toLowerCase();
+        const isSeries = ["series","tv","episode","anime"].includes(targetType);
+        const isMovie = ["movie","anime movie"].includes(targetType);
+        const network = cleanMovieReqText(url.searchParams.get("network") || "", 80);
+        const cast = (url.searchParams.get("cast") || "").split("|").slice(0,6).map(normalize).filter(n => n.split(" ").length >= 2);
+        const evidence = (name, channel) => {
+          const text = normalize(name), author = normalize(channel);
+          const rest = (" " + text + " ").replace(" " + normalize(title) + " ", " ").trim();
+          const context = " " + text + " " + author + " ";
+          const series = /\b(?:tv series|web series|series|television|serial|sitcom|season|episode|webseries)\b/i.test(rest);
+          const movie = /\b(?:movie|feature film|short film|film by|theatrical|cinema)\b/i.test(rest);
+          const networkWords = normalize(network).split(" ").filter(x => x.length >= 3 && !["sony","the","video","channel","television"].includes(x));
+          const networkHit = networkWords.some(x => (" " + author + " ").includes(" " + x + " ")) ||
+            (network && context.includes(" " + normalize(network) + " "));
+          const castHit = cast.some(x => context.includes(" " + x + " "));
+          const years = String(name).match(/\b(?:19|20)\d{2}\b/g) || [];
+          const yearHit = Boolean(year && years.some(y => Math.abs(Number(y)-Number(year)) <= 1));
+          return {series, movie, proof: Boolean(series || /\b(?:tv|television|serial)\b/i.test(author) || networkHit || castHit || yearHit)};
+        };
         const candidates = [];
-        const signal = /\b(trailer|teaser|promo|preview|clip|scene|glimpse|first look|sneak peek)\b/i;
+        const signal = /\b(trailer|teaser|promo|preview|clip|scene|glimpse|first look|sneak peek|coming up next|next episode)\b/i;
         const unwanted = /\b(reaction|review|explained|recap|gameplay|walkthrough|parody|spoof|fan made|interview|podcast)\b/i;
         const add = (id, name, channel) => {
           if (!/^[A-Za-z0-9_-]{11}$/.test(id || "") || !name) return;
@@ -881,12 +902,20 @@ export default {
           if (!tokens.length || tokens.filter(t => words.has(t)).length / tokens.length < .75) return;
           if (unwanted.test(name) && !unwanted.test(title)) return;
           if (!signal.test(name)) return;
+          const identity = evidence(name, channel);
+          if (isSeries && (identity.movie && !identity.series || !identity.proof)) return;
+          if (isMovie && identity.series && !identity.movie) return;
           const years = String(name).match(/\b(?:19|20)\d{2}\b/g) || [];
-          if (year && years.length && !years.some(y => Math.abs(Number(y)-Number(year)) <= 2)) return;
+          if (year && years.length && !years.some(y => Math.abs(Number(y)-Number(year)) <= 2 || (isSeries && endYear && Number(y) >= Number(year) && Number(y) <= endYear + 1))) return;
           let score = signal.test(name) ? 4 : 0;
+          if (/\btrailer\b/i.test(name)) score += 5;
+          else if (/\bteaser\b/i.test(name)) score += 4;
+          else if (/\bpromo\b/i.test(name)) score += 3;
+          else if (/\b(?:coming up next|next episode)\b/i.test(name)) score -= 2;
           if (/\bofficial\b/i.test(name)) score += 3;
           if (/netflix|prime video|amazon|sony|disney|hotstar|jio|zee|tvf|pictures|studios|films|entertainment|crunchyroll|t-series/i.test(channel || "")) score += 2;
           if (/\btrailer\b/i.test(name)) score += 2;
+          if (isSeries && identity.series) score += 3;
           if (/\bseason\s*\d+|\bpart\s*\d+|\bfinale\b/i.test(name) &&
               !/\bseason\s*\d+|\bpart\s*\d+|\bfinale\b/i.test(title)) score -= 5;
           if (n.startsWith(normalize(title) + " ")) score += 2;
@@ -926,7 +955,8 @@ export default {
         const tmdbKey = String(env.TMDB_API_KEY || "").trim();
         const imdbId = String(url.searchParams.get("imdb") || "");
         const apiKey = String(env.YOUTUBE_API_KEY || "").trim();
-        const jobs = [...new Set([q, title + " " + (year || "") + " teaser", title + " official clip"])].map(readSearch);
+        const jobs = [...new Set([q, title + " " + (year || "") + " teaser", title + " official clip", ...(isSeries ? [title + " TV series promo", ...(network ? [title + " " + network + " promo"] : [])] : [])])].map(readSearch);
+
         if (tmdbKey && /^tt\d{6,10}$/.test(imdbId)) jobs.push((async () => {
           const tmdb = async path => {
             const u = new URL("https://api.themoviedb.org/3/" + path);

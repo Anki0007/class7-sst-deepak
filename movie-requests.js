@@ -4358,13 +4358,16 @@
     const titleStr = String(meta?.title || "").replace(/\s*\(\s*(?:19|20)\d{2}\s*\)\s*$/, "").trim();
     const yearStr = meta?.year ? String(meta.year).trim() : "";
     const typeStr = meta?.type ? String(meta.type).trim().toLowerCase() : "";
-    const k = `w_tr_v3_${normStr(query)}_${typeStr}_${yearStr}_${meta?.imdbId || ""}`;
+    const k = `w_tr_v4_${normStr(query)}_${typeStr}_${yearStr}_${meta?.imdbId || ""}`;
     if (enrichCache.has(k)) return enrichCache.get(k);
     try {
-      const qs = new URLSearchParams({ action: "trailer_search", q: query, v: "2" });
+      const qs = new URLSearchParams({ action: "trailer_search", q: query, v: "3" });
       if (titleStr) qs.set("title", titleStr);
       if (yearStr) qs.set("y", yearStr);
+      if (meta?.endYear) qs.set("end", String(meta.endYear));
       if (typeStr) qs.set("t", typeStr);
+      if (meta?.network) qs.set("network", String(meta.network).slice(0,80));
+      if (meta?.cast?.length) qs.set("cast", meta.cast.slice(0,6).map(c => typeof c === "string" ? c : c?.name || "").filter(Boolean).join("|"));
       if (/^tt\d{6,10}$/.test(meta?.imdbId || "")) qs.set("imdb", meta.imdbId);
       const data = await fetchJSON(`${getWorkerBase()}?${qs.toString()}`, signal, 7000);
       const ids = Array.isArray(data?.ytIds) ? data.ytIds.map(extractYouTubeId).filter(Boolean) : [];
@@ -9633,28 +9636,45 @@
     const ICON_YT_LOGO = `<svg width="15" height="11" viewBox="0 0 24 17" aria-hidden="true"><rect width="24" height="17" rx="4.2" fill="#FFFFFF"/><path d="M9.6 4.7L16.1 8.5L9.6 12.3V4.7Z" fill="#DC2626"/></svg>`;
     const badTrailerIds = item._badTrailerIds instanceof Set ? item._badTrailerIds : (item._badTrailerIds = new Set());
     const searchDerivedTrailerIds = item._searchTrailerIds instanceof Set ? item._searchTrailerIds : (item._searchTrailerIds = new Set());
-    const isTrailerMetaValidForShow = (metaTitle, metaAuthor, isFromSearch) => {
-      const vt = String(metaTitle || "").trim();
-      if (!vt) return !isFromSearch;
-      // Catalog links may use translated titles. Search results need a title match.
-      if (!isFromSearch) return true;
-      const norm = v => String(v || "").toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+    const verifiedTrailerIds = item._verifiedTrailerIds instanceof Set ? item._verifiedTrailerIds : (item._verifiedTrailerIds = new Set());
+    const trailerNorm = v => String(v || "").toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+    const selectedType = item.type === "episode" ? (item.parentType || "series") : item.type;
+    const seriesSelected = ["series","anime","tv","episode"].includes(selectedType);
+    const movieSelected = ["movie","anime movie"].includes(selectedType);
+    const isTrailerMetaValidForShow = (metaTitle, metaAuthor, isFromSearch, id) => {
+      const vt = String(metaTitle || "").trim(), title = item.type === "episode" ? (item.parentShow || item.title) : item.title;
+      if (!vt) return !isFromSearch && (!seriesSelected || verifiedTrailerIds.has(id));
+      const text = trailerNorm(vt), author = trailerNorm(metaAuthor), base = trailerNorm(title);
+      const rest = (" " + text + " ").replace(" " + base + " ", " ").trim();
+      const series = /\b(?:tv series|web series|series|television|serial|sitcom|season|episode|webseries)\b/i.test(rest);
+      const movie = /\b(?:movie|feature film|short film|film by|theatrical|cinema)\b/i.test(rest);
+      if (seriesSelected && movie && !series || movieSelected && series && !movie) return false;
+      if (verifiedTrailerIds.has(id)) return true;
+      if (!isFromSearch && !seriesSelected) return true;
       const stop = new Set(["the","a","an","of","and","in","to","for"]);
-      const title = item.type === "episode" ? (item.parentShow || item.title) : item.title;
-      const words = norm(title).split(" ").filter(x => x && !stop.has(x));
-      const videoWords = new Set(norm(vt).split(" "));
+      const words = base.split(" ").filter(x => x && !stop.has(x)), videoWords = new Set(text.split(" "));
       if (!words.length || words.filter(x => videoWords.has(x)).length / words.length < .75) return false;
       if (/\b(?:reaction|review|explained|recap|gameplay|parody|interview|podcast)\b/i.test(vt) && !/\b(?:reaction|review|explained|recap|gameplay|parody|interview|podcast)\b/i.test(title)) return false;
       const years = vt.match(/\b(?:19|20)\d{2}\b/g) || [];
       const year = Number(item.type === "episode" ? item.parentYear : item.year);
-      if (year && years.length && !years.some(y => Math.abs(Number(y)-year) <= 2)) return false;
-      return /\b(?:trailer|teaser|promo|preview|clip|scene|glimpse|first\s*look|sneak\s*peek)\b/i.test(vt);
+      if (year && years.length && !years.some(y => Math.abs(Number(y)-year) <= 2 || (seriesSelected && item.endYear && Number(y) >= year && Number(y) <= Number(item.endYear) + 1))) return false;
+      if (seriesSelected) {
+        const networkWords = trailerNorm(item.network).split(" ").filter(x => x.length >= 3 && !["sony","the","video","channel","television"].includes(x));
+        const networkHit = networkWords.some(x => (" " + author + " ").includes(" " + x + " "));
+        const castHit = (item.cast || []).slice(0,6).some(c => {
+          const n = trailerNorm(typeof c === "string" ? c : c?.name);
+          return n.split(" ").length >= 2 && (" " + text + " " + author + " ").includes(" " + n + " ");
+        });
+        const yearHit = year && years.some(y => Math.abs(Number(y)-year) <= 1);
+        if (!(series || /\b(?:tv|television|serial)\b/i.test(author) || networkHit || castHit || yearHit)) return false;
+      }
+      return !isFromSearch || /\b(?:trailer|teaser|promo|preview|clip|scene|glimpse|first\s*look|sneak\s*peek|coming\s*up\s*next|next\s*episode)\b/i.test(vt);
     };
     const checkYouTubeEmbedOk = async (ytId, sig) => {
       if (!/^[A-Za-z0-9_-]{11}$/.test(ytId || "") || badTrailerIds.has(ytId) || sig?.aborted) return false;
       const key = "yt_oe_v3_" + ytId;
       const cached = enrichCache.get(key);
-      if (cached) return isTrailerMetaValidForShow(cached.title, cached.author, searchDerivedTrailerIds.has(ytId));
+      if (cached) return isTrailerMetaValidForShow(cached.title, cached.author, searchDerivedTrailerIds.has(ytId), ytId);
       // Cross-origin oEmbed may be blocked on older browsers. Let the actual
       // player decide whether a known candidate can be embedded.
       const ctrl = new AbortController();
@@ -9667,7 +9687,7 @@
           const data = await res.json();
           if (data.available === false) { badTrailerIds.add(ytId); return false; }
           if (data.title) {
-            if (!isTrailerMetaValidForShow(data.title, data.author, searchDerivedTrailerIds.has(ytId))) {
+            if (!isTrailerMetaValidForShow(data.title, data.author, searchDerivedTrailerIds.has(ytId), ytId)) {
               badTrailerIds.add(ytId); return false;
             }
             enrichCache.set(key, {title:data.title, author:data.author});
@@ -9683,10 +9703,28 @@
       const ytSearchQ = buildYouTubeTrailerQuery(item.type === "episode" ? {...item, title:item.parentShow || item.title, year:item.parentYear || item.year} : item);
       const runP = (async () => {
         const srcJobs = [];
+        const acceptCatalog = d => {
+          if (!d) return;
+          const actual = d.type === "anime" ? "series" : d.type === "anime movie" ? "movie" : d.type;
+          const expected = seriesSelected ? "series" : movieSelected ? "movie" : "";
+          const year = Number(item.type === "episode" ? item.parentYear : item.year);
+          const title = item.type === "episode" ? (item.parentShow || item.title) : item.title;
+          if (actual && expected && actual !== expected) return;
+          if (year && d.year && Math.abs(year - Number(d.year)) > 2) return;
+          if (d.title && trailerNorm(d.title) !== trailerNorm(title)) return;
+          const accept = raw => {
+            const id = extractYouTubeId(raw);
+            if (!id) return;
+            verifiedTrailerIds.add(id); badTrailerIds.delete(id); addIdFn(id);
+          };
+          accept(d.trailerYtId); accept(d.trailerUrl); (d.trailerIds || []).forEach(accept);
+          applyEnrichmentToItem(item, d);
+        };
+
         if (item.imdbId) {
-          srcJobs.push(fetchCinemetaMeta(item.imdbId, item.type, sig).then(d => { if (d) { applyEnrichmentToItem(item, d); addIdFn(d.trailerYtId); addIdFn(d.trailerUrl); (d.trailerIds || []).forEach(addIdFn); } }).catch(() => {}));
-          srcJobs.push(fetchTMDBAddonMeta(item.imdbId, item.type, sig, 3200).then(d => { if (d) { applyEnrichmentToItem(item, d); addIdFn(d.trailerYtId); addIdFn(d.trailerUrl); (d.trailerIds || []).forEach(addIdFn); } }).catch(() => {}));
-          srcJobs.push(fetchIMDbDetails(item.imdbId, sig, false).then(d => { if (d) { applyEnrichmentToItem(item, d); addIdFn(d.trailerYtId); addIdFn(d.trailerUrl); (d.trailerIds || []).forEach(addIdFn); } }).catch(() => {}));
+          srcJobs.push(fetchCinemetaMeta(item.imdbId, item.type, sig).then(acceptCatalog).catch(() => {}));
+          srcJobs.push(fetchTMDBAddonMeta(item.imdbId, item.type, sig, 3200).then(acceptCatalog).catch(() => {}));
+          srcJobs.push(fetchIMDbDetails(item.imdbId, sig, false).then(acceptCatalog).catch(() => {}));
         }
         if (item.type === "anime" || item.type === "anime movie") {
           srcJobs.push(fetchAniList(item.title, sig).then(list => {
@@ -9710,6 +9748,7 @@
           title: searchItem.title,
           year: searchItem.year,
           imdbId: item.imdbId,
+          network: searchItem.network, cast: searchItem.cast, endYear: searchItem.endYear,
           type: item.type === "episode" ? "series" : (item.type || "movie")
         }).catch(() => []);
         const settled = await Promise.allSettled([...srcJobs, workerJob].map(job => withCap(job, 7200)));
@@ -9719,6 +9758,7 @@
         const newSearchCands = [];
         for (const wid of workerIds) {
           const cleanW = extractYouTubeId(wid);
+          if ((workerIds.catalogIds || []).includes(cleanW)) { verifiedTrailerIds.add(cleanW); badTrailerIds.delete(cleanW); }
           if (!cleanW || badTrailerIds.has(cleanW)) continue;
           if (!poolRef.includes(cleanW)) {
             if (!(workerIds.catalogIds || []).includes(cleanW)) searchDerivedTrailerIds.add(cleanW);
@@ -10018,9 +10058,9 @@
         if (x && !badTrailerIds.has(x) && !idPool.includes(x)) idPool.push(x);
       };
       const verifiedTitle = applyTitleCertificateFallback(item);
-      if (verifiedTitle?.trailer) addId(verifiedTitle.trailer);
+      if (verifiedTitle?.trailer) { verifiedTrailerIds.add(verifiedTitle.trailer); badTrailerIds.delete(verifiedTitle.trailer); addId(verifiedTitle.trailer); }
       // Verified official trailer for the Indian Dice Media series.
-      if (item.imdbId === "tt16975352" || (normStr(item.title) === "crushed" && Number(item.year) === 2022 && (item.type === "series" || item.type === "episode"))) addId("qUCr1EfmlF0");
+      if (item.imdbId === "tt16975352" || (normStr(item.title) === "crushed" && Number(item.year) === 2022 && (item.type === "series" || item.type === "episode"))) { verifiedTrailerIds.add("qUCr1EfmlF0"); badTrailerIds.delete("qUCr1EfmlF0"); addId("qUCr1EfmlF0"); }
       addId(item.olaTrailerYtId);
       addId(item.trailerYtId);
       addId(item.trailerUrl);
