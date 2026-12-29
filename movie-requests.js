@@ -1571,7 +1571,7 @@
       overlay.className = "mr-consent-backdrop";
       if ((navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2)) overlay.classList.add("low-power");
       overlay.innerHTML = `<section class="mr-consent-panel" role="dialog" aria-modal="true" aria-labelledby="mr-consent-title">
-        <header class="mr-consent-head"><span class="mr-consent-alert" aria-hidden="true">!</span><h2 id="mr-consent-title"><span data-consent-title></span><span data-consent-age></span></h2><button type="button" data-consent-lang><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="8"/><path d="M2 10h16M10 2c-5 4-5 12 0 16M10 2c5 4 5 12 0 16"/></svg><span data-consent-lang-code></span></button></header>
+        <header class="mr-consent-head"><span class="mr-consent-alert" aria-hidden="true"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3.5a1.2 1.2 0 0 1 2 0l7 12a1.2 1.2 0 0 1-1 1.8H3a1.2 1.2 0 0 1-1-1.8zM10 8v4M10 14.5h.01"/></svg></span><h2 id="mr-consent-title"><span data-consent-title></span><span data-consent-age></span></h2><button type="button" data-consent-lang><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="8"/><path d="M2 10h16M10 2c-5 4-5 12 0 16M10 2c5 4 5 12 0 16"/></svg><span data-consent-lang-code></span></button></header>
         <div class="mr-consent-media"><div class="mr-consent-show"><div class="mr-consent-poster"></div><div class="mr-consent-info"><strong data-consent-name></strong><div data-consent-meta></div><div data-consent-ratings></div></div></div>
         <div data-consent-episode></div></div>
         <p data-consent-text></p>
@@ -1646,7 +1646,7 @@
         q("[data-consent-cancel]").textContent = t[3];
         ok.textContent = t[4];
         const target = current === "en" ? (originalLang === "en" ? "hi" : originalLang) : "en";
-        q("[data-consent-lang-code]").textContent = target.toUpperCase();
+        q("[data-consent-lang-code]").textContent = "Translate";
         const targetName = target === "en" ? "English" : (consentLanguages[target]?.[5] || "Hindi");
         langBtn.setAttribute("aria-label", "Translate to " + targetName);
         langBtn.title = "Translate to " + targetName;
