@@ -927,7 +927,8 @@
     return `linear-gradient(155deg, hsl(${h}, 32%, 28%), hsl(${(h + 28) % 360}, 28%, 16%))`;
   }
   let heroSlideTimer = 0;
-  const clearHeroSlideTimer = () => { if (heroSlideTimer) { clearInterval(heroSlideTimer); heroSlideTimer = 0; } };
+  let heroBackdropStop = null;
+  const clearHeroSlideTimer = () => { if (heroSlideTimer) { clearInterval(heroSlideTimer); heroSlideTimer = 0; } if (heroBackdropStop) { heroBackdropStop(); heroBackdropStop = null; } };
 
   function isExplicitMediaText(text) {
     return Boolean(text && TRENDING_EXPLICIT_TEXT_RE.test(String(text)));
@@ -3871,7 +3872,7 @@
       item.olaBackdrops = Array.isArray(item.olaBackdrops) ? item.olaBackdrops : [];
       for (const raw of data.olaBackdrops) {
         const u = cleanImgUrl(raw);
-        if (u && !item.olaBackdrops.some(x => visualImgKey(x) === visualImgKey(u)) && item.olaBackdrops.length < 60) item.olaBackdrops.push(u);
+        if (u && !item.olaBackdrops.some(x => visualImgKey(x) === visualImgKey(u)) && item.olaBackdrops.length < 160) item.olaBackdrops.push(u);
       }
     }
     const mergeTrailerIdList = (rawArr) => {
@@ -3912,7 +3913,7 @@
         const bg = cleanImgUrl(raw);
         if (!bg) return;
         const vk = visualImgKey(bg);
-        if (!vk || seenBgs.has(vk) || item.backgrounds.length >= 65) return;
+        if (!vk || seenBgs.has(vk) || item.backgrounds.length >= 160) return;
         seenBgs.add(vk);
         item.backgrounds.push(bg);
       };
@@ -4384,7 +4385,7 @@
       const olaBackdrops = [];
       for (const raw of rawDrops) {
         const u = cleanImgUrl(raw);
-        if (u && !olaBackdrops.includes(u) && olaBackdrops.length < 28) olaBackdrops.push(u);
+        if (u && !olaBackdrops.includes(u) && olaBackdrops.length < 100) olaBackdrops.push(u);
       }
       const rawPosters = Array.isArray(data?.posters) ? data.posters : [];
       const olaPosters = collectDistinctPosters(rawPosters, 360, false);
@@ -9326,12 +9327,95 @@
     return rem > 0 ? `${cardsHtml}<button type="button" class="mr-ep-more-btn" data-mr-ep-more>Load ${Math.min(30, rem)} More Episodes (${vis.length}/${visAll.length} shown)</button>` : cardsHtml;
   }
 
+  // Keep the outgoing image visible until the next background has loaded.
+  function startHeroBackdropRotation(body, item) {
+    const a = body.querySelector('[data-mr-hero-bg="a"]');
+    const b = body.querySelector('[data-mr-hero-bg="b"]');
+    if (!a || !b) return;
+    let active = a, standby = b, ready = "", loading = false, cursor = 0;
+    let stopped = false, fadeTimer = 0, loadTimer = 0, fading = false;
+    const failed = new Map();
+    let poolSignature = "", savedUrls = [];
+    const pool = () => {
+      const signature = [item.olaBackdrops?.length, item.backgrounds?.length, item.backdrops?.length, item.gallery?.length, item.background, item.backdrop, item.imdbId].join("|");
+      if (signature !== poolSignature) {
+        savedUrls = collectHeroSlides(item).map(moderatedArtwork);
+        poolSignature = signature;
+      }
+      const urls = savedUrls;
+      const fallback = [...(item.posterPool || []), item.poster].filter(Boolean).map(cleanImgUrl).filter(Boolean).map(moderatedArtwork);
+      const usable = urls.filter(u => (failed.get(u) || 0) <= Date.now());
+      return [...new Set(usable.length ? usable : fallback)];
+    };
+    const alive = () => !stopped && a.isConnected && state.activeDetailItem?.uid === item.uid;
+    const markInitial = () => {
+      if (!alive() || active !== a || !a.naturalWidth) return;
+      a.classList.add("is-loaded");
+    };
+    const failInitial = () => {
+      if (a.getAttribute("src")) failed.set(a.getAttribute("src"), Date.now() + 60000);
+      a.removeAttribute("src");
+    };
+    a.onload = markInitial;
+    a.onerror = failInitial;
+    if (a.complete && a.naturalWidth) markInitial();
+    else if (a.complete && a.getAttribute("src")) failInitial();
+    const preload = () => {
+      if (!alive() || loading || ready || fading || document.hidden) return;
+      const urls = pool();
+      if (!urls.length) return;
+      let next = "";
+      for (let n = 0; n < urls.length; n++) {
+        const u = urls[cursor++ % urls.length];
+        if (u === active.getAttribute("src") || (failed.get(u) || 0) > Date.now()) continue;
+        next = u;
+        break;
+      }
+      if (!next) return;
+      loading = true;
+      const target = standby;
+      const finish = ok => {
+        clearTimeout(loadTimer);
+        target.onload = target.onerror = null;
+        loading = false;
+        if (!alive()) return;
+        if (ok && target.naturalWidth) ready = next;
+        else { failed.set(next, Date.now() + 60000); target.removeAttribute("src"); }
+      };
+      target.onload = () => finish(true);
+      target.onerror = () => finish(false);
+      loadTimer = window.setTimeout(() => finish(false), 8000);
+      target.src = next;
+    };
+    const tick = () => {
+      if (!alive()) { clearHeroSlideTimer(); return; }
+      if (document.hidden || state.activeDetailState?.trailerOpen || fading) return;
+      if (!ready) { preload(); return; }
+      const incoming = standby, outgoing = active;
+      if (!incoming.complete || !incoming.naturalWidth) { ready = ""; return; }
+      incoming.classList.add("is-loaded");
+      outgoing.classList.remove("is-loaded");
+      active = incoming;
+      standby = outgoing;
+      ready = "";
+      fading = true;
+      fadeTimer = window.setTimeout(() => { fading = false; preload(); }, 900);
+    };
+    heroBackdropStop = () => {
+      stopped = true;
+      clearTimeout(fadeTimer); clearTimeout(loadTimer);
+      a.onload = a.onerror = b.onload = b.onerror = null;
+    };
+    heroSlideTimer = window.setInterval(tick, 1500);
+    preload();
+  }
+
   function collectHeroSlides(item) {
     const sessId = state.activeDetailState?.heroSessId || "default";
     const pool = [];
     const seen = new Set();
     const push = (raw) => {
-      if (pool.length >= 60) return;
+      if (pool.length >= 160) return;
       const u = cleanImgUrl(raw);
       if (!u) return;
       const vk = visualImgKey(u);
@@ -9485,9 +9569,7 @@
     if (item._spatialPalette) setSheetSpatialTheme(document.getElementById("movie-detail-sheet"), item._spatialPalette);
     const heroSlides = collectHeroSlides(item).map(moderatedArtwork);
     const blurCls = adultInfo.blur ? " mr-adult-blur" : "";
-    const heroBgHtml = heroSlides.length
-      ? `<img class="mr-cinema-bg-img is-layer-a${blurCls}" data-mr-hero-bg="a" data-mr-hero-bg-img src="${esc(heroSlides[0])}" alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />${heroSlides.length > 1 ? `<img class="mr-cinema-bg-img is-layer-b${blurCls}" data-mr-hero-bg="b" alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />` : ""}`
-      : "";
+    const heroBgHtml = `<img class="mr-cinema-bg-img is-layer-a${blurCls}" data-mr-hero-bg="a" data-mr-hero-bg-img ${heroSlides[0] ? `src="${esc(heroSlides[0])}"` : ""} alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" /><img class="mr-cinema-bg-img is-layer-b${blurCls}" data-mr-hero-bg="b" alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />`;
     const eyebrowParts = [esc(getMediaTypeLabel(item).toUpperCase())];
     if (item.seasonNum && item.episodeNum) eyebrowParts.push(`S${String(item.seasonNum).padStart(2, "0")}E${String(item.episodeNum).padStart(2, "0")}`);
     if (item.runtime) eyebrowParts.push(esc(item.runtime));
@@ -9574,103 +9656,7 @@
       </div>`;
     mountHtmlPreservingLoadedImgs(body, detailHtml);
 
-    // Pre-decoded dual-layer GPU opacity crossfade stretched backdrop slideshow (zero jitter/lag on old devices)
-    const bgA = body.querySelector('[data-mr-hero-bg="a"]');
-    const bgB = body.querySelector('[data-mr-hero-bg="b"]');
-    if (bgA && heroSlides.length) {
-      let sIdx = 0;
-      const validSlides = [...heroSlides];
-      const posterFallbacks = [...new Set([...(item.posterPool || []), item.poster].map(cleanImgUrl).filter(Boolean).map(moderatedArtwork).filter(u => !validSlides.includes(u)))];
-      let triedPosterFb = false;
-      let activeLayer = bgA;
-      let standbyLayer = bgB || null;
-      let slideBusy = false;
-      let lastSwapAt = Date.now();
-      let prewarmedIdx = -1;
-
-      const dropSlideAndFallback = (badIdx, curLayer) => {
-        validSlides.splice(badIdx, 1);
-        if (!validSlides.length && !triedPosterFb && posterFallbacks.length) {
-          triedPosterFb = true;
-          validSlides.push(...posterFallbacks);
-        }
-        if (!validSlides.length) { curLayer.remove(); standbyLayer?.remove(); clearHeroSlideTimer(); return false; }
-        sIdx = badIdx % validSlides.length;
-        return true;
-      };
-      const prewarmNextSlide = () => {
-        if (validSlides.length < 2) return;
-        const nIdx = (sIdx + 1) % validSlides.length;
-        if (prewarmedIdx === nIdx) return;
-        prewarmedIdx = nIdx;
-        predecodeImg(validSlides[nIdx], 20, triedPosterFb ? "any" : "landscape").catch(() => {});
-      };
-      const attachInit = (layer) => {
-        layer.onload = () => {
-          if (!layer.naturalWidth || layer.naturalWidth < 20) {
-            if (dropSlideAndFallback(sIdx, layer)) layer.src = validSlides[sIdx];
-            return;
-          }
-          layer.classList.add("is-loaded");
-          predecodedUrlSet.add(`${triedPosterFb ? "any" : "landscape"}|${validSlides[sIdx]}`);
-          lastSwapAt = Date.now();
-          prewarmNextSlide();
-        };
-        layer.onerror = () => {
-          if (dropSlideAndFallback(sIdx, layer)) layer.src = validSlides[sIdx];
-        };
-      };
-      attachInit(bgA);
-      if (bgA.complete) {
-        if (bgA.naturalWidth >= 20) { bgA.classList.add("is-loaded"); lastSwapAt = Date.now(); prewarmNextSlide(); }
-        else if (dropSlideAndFallback(sIdx, bgA)) bgA.src = validSlides[sIdx];
-      }
-
-      if (validSlides.length > 1 && standbyLayer) {
-        const crossfadeNext = async () => {
-          if (slideBusy || document.hidden || state.activeDetailState.trailerOpen) return;
-          if (!activeLayer.isConnected || !standbyLayer?.isConnected || validSlides.length < 2) { clearHeroSlideTimer(); return; }
-          if (Date.now() - lastSwapAt < 3800) return;
-          slideBusy = true;
-          try {
-            let tries = 0;
-            while (validSlides.length >= 2 && tries < 6) {
-              tries++;
-              const nextIdx = (sIdx + 1) % validSlides.length;
-              const nextUrl = validSlides[nextIdx];
-              const ok = await predecodeImg(nextUrl, 20, triedPosterFb ? "any" : "landscape");
-              if (!activeLayer.isConnected || !standbyLayer.isConnected || !state.activeDetailItem || state.activeDetailItem.uid !== item.uid) { slideBusy = false; return; }
-              if (ok) {
-                const incoming = standbyLayer;
-                const outgoing = activeLayer;
-                incoming.src = nextUrl;
-                try { if (typeof incoming.decode === "function") await incoming.decode(); } catch {}
-                if (!incoming.isConnected || !outgoing.isConnected) { slideBusy = false; return; }
-                requestAnimationFrame(() => {
-                  if (!incoming.isConnected || !outgoing.isConnected) { slideBusy = false; return; }
-                  incoming.classList.add("is-loaded");
-                  outgoing.classList.remove("is-loaded");
-                  activeLayer = incoming;
-                  standbyLayer = outgoing;
-                  sIdx = nextIdx;
-                  lastSwapAt = Date.now();
-                  slideBusy = false;
-                  prewarmNextSlide();
-                });
-                return;
-              } else {
-                dropSlideAndFallback(nextIdx, standbyLayer);
-              }
-            }
-          } catch {}
-          slideBusy = false;
-        };
-        heroSlideTimer = window.setInterval(() => {
-          if (!activeLayer.isConnected || !state.activeDetailItem || state.activeDetailItem.uid !== item.uid) { clearHeroSlideTimer(); return; }
-          crossfadeNext();
-        }, 4200);
-      }
-    }
+    startHeroBackdropRotation(body, item);
     ensureGlobalPosterTicker(!item._curHeroPosterSrc);
 
     syncDetailEpLayouts(body);

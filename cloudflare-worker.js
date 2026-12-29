@@ -998,7 +998,7 @@ export default {
         const typeParam = cleanMovieReqText(url.searchParams.get("t") || "", 16).toLowerCase();
         if (!imdbId && titleQ.length < 1) return json({ error: "Valid IMDb ID or title required" }, 400, cors);
 
-        const edgeCacheKey = new Request(`https://ola-media-cache.internal/v2?id=${encodeURIComponent(imdbId)}&q=${encodeURIComponent(normMediaTitle(titleQ))}&y=${yearVal || ""}&t=${encodeURIComponent(typeParam)}`);
+        const edgeCacheKey = new Request(`https://ola-media-cache.internal/v3?id=${encodeURIComponent(imdbId)}&q=${encodeURIComponent(normMediaTitle(titleQ))}&y=${yearVal || ""}&t=${encodeURIComponent(typeParam)}`);
         const edgeCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
         if (edgeCache) {
           const cachedRes = await edgeCache.match(edgeCacheKey).catch(() => null);
@@ -1183,6 +1183,8 @@ export default {
         }
 
         // Optional TMDB API enrichment when TMDB_API_KEY is configured (collects full backdrops & portrait posters)
+        const fanartKey = String(env.FANART_API_KEY || "").trim();
+        const fanartBackdrops = [];
         const tmdbKey = String(env.TMDB_API_KEY || "").trim();
         const tmdbEnrichPromise = (tmdbKey && (imdbId || titleQ)) ? (async () => {
           try {
@@ -1201,7 +1203,7 @@ export default {
               else if (mov?.id) { tmdbType = "movie"; tmdbId = mov.id; }
             }
             if (tmdbId) {
-              const dRes = await fetch(`https://api.themoviedb.org/3/${tmdbType}/${tmdbId}?append_to_response=images,videos&api_key=${encodeURIComponent(tmdbKey)}`, {
+              const dRes = await fetch(`https://api.themoviedb.org/3/${tmdbType}/${tmdbId}?append_to_response=images,videos${fanartKey ? ",external_ids" : ""}&api_key=${encodeURIComponent(tmdbKey)}`, {
                 cf: { cacheTtl: 86400, cacheEverything: true }
               });
               if (dRes.ok) {
@@ -1237,6 +1239,28 @@ export default {
                     const u = `https://image.tmdb.org/t/p/w780${b.file_path}`;
                     if (!backdrops.includes(u) && backdrops.length < 60) backdrops.push(u);
 
+                  }
+                }
+                if (fanartKey) {
+                  const fanId = tmdbType === "tv" ? dJson?.external_ids?.tvdb_id : tmdbId;
+                  if (/^d+$/.test(String(fanId || ""))) {
+                    try {
+                      const resource = tmdbType === "tv" ? "tv" : "movies";
+                      const fr = await fetch(`https://webservice.fanart.tv/v3.2/${resource}/${fanId}`, {
+                        headers: { "api-key": fanartKey }, signal: AbortSignal.timeout(3000),
+                        cf: { cacheTtl: 86400, cacheEverything: true }
+                      });
+                      if (fr.ok) {
+                        const fj = await fr.json();
+                        const art = tmdbType === "tv" ? fj?.showbackground : fj?.moviebackground;
+                        if (Array.isArray(art)) for (const entry of art.slice(0, 60)) {
+                          const u = String(entry?.url || "");
+                          if (/^https:\/\/assets\.fanart\.tv\/fanart\/[^\s"'<>]+$/i.test(u)) {
+                            fanartBackdrops.push(u.replace("/fanart/", "/bigpreview/"));
+                          }
+                        }
+                      }
+                    } catch {}
                   }
                 }
                 if (!matchedPost) sourceUsed = "TMDB";
@@ -1282,7 +1306,7 @@ export default {
         await Promise.allSettled([tmdbEnrichPromise, imdbMediaPromise]);
 
         if (!backdrops.length && coverImage) backdrops.push(coverImage);
-        backdrops = backdrops.slice(0, 60);
+        backdrops = [...new Set([...fanartBackdrops.slice(0, 8), ...backdrops, ...fanartBackdrops.slice(8)])].slice(0, 160);
 
         const allWorkerTrailerIds = [...new Set([trailerYtId, ...trailerYtIds].filter(Boolean))].slice(0, 6);
         const foundAny = Boolean(matchedPost || backdrops.length || posters.length || trailerYtId || tagline);

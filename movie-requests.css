@@ -8018,3 +8018,9 @@ html.day-theme-active .mr-consent-backdrop .mr-consent-panel .mr-consent-primary
 .mr-hero-art {position:relative; flex:0 0 auto;}
 .mr-hero-art > .mr-poster-score-strip {z-index:8; border-radius:0 0 12px 12px;}
 .mr-hero-art > .mr-poster-score-strip.is-single {border-radius:4px;}
+
+/* Background artwork fills its allocated area, including on narrow screens. */
+#movie-detail-sheet .mr-cinema-bg-img {
+  object-fit:fill !important;
+  transition:opacity .7s ease-in-out;
+}
