@@ -916,7 +916,7 @@
     if (isAdminNow() || !item || typeof item !== "object") return { blur: false, strict: false };
     const titleStr = String(item.title || "");
     const plotStr = String(item.plot || "");
-    const explicitHit = item.isAdult === true
+    const explicitHit = isRestrictedExplicitTitle(item) || item.isAdult === true
       || TRENDING_EXPLICIT_TITLE_RE.test(titleStr)
       || (item.altTitle && TRENDING_EXPLICIT_TITLE_RE.test(String(item.altTitle)))
       || isExplicitMediaText(`${titleStr} ${plotStr}`)
@@ -2200,11 +2200,14 @@
 
   function isRestrictedExplicitTitle(item) {
     if (!item) return false;
+    const titles = [item.title, item.altTitle, item.parentShow].filter(Boolean).map(t => String(t).normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim());
+    const known = /^(?:365 days|365 dni|365 din|the next 365 days|another 365 days|fifty shades(?: of (?:grey|gray|darkness|freed))?|50 shades(?: of (?:grey|gray|darkness|freed))?|mastram|mast ram)(?:\s+(?:season|s)\s*\d+)?$/i;
+    if (titles.some(t => known.test(t) || /^(?:365 days|365 dni|the next 365 days|another 365 days|fifty shades|50 shades|mastram)\b/.test(t))) return true;
     const genres = Array.isArray(item.genres) ? item.genres : [];
-    const explicitGenre = /^(?:adult|erotica|hentai|ecchi|softcore|hardcore|pornography|xxx|nsfw)$/i;
-    const explicitPlot = /\b(?:pornographic|pornography|sexually explicit|explicit sexual (?:acts|content)|primarily (?:about|depicting) sex|erotic (?:film|series|drama)|softcore|hardcore)\b/i;
+    const explicitGenre = /^(?:erotica|erotic|erotic thriller|hentai|softcore|hardcore|pornography|xxx|nsfw|sex comedy)$/i;
+    const explicitPlot = /\b(?:pornographic|pornography|sexually explicit|explicit sexual (?:acts|content|scenes)|primarily (?:about|depicting) sex|erotic (?:film|series|drama|thriller)|softcore|hardcore)\b/i;
     return genres.some(g => explicitGenre.test(String(g).trim()))
-      || /\b(?:hentai|pornography|pornographic|softcore|hardcore|erotica)\b/i.test(String(item.title || ""))
+      || titles.some(t => /\b(?:hentai|pornography|pornographic|softcore|hardcore|erotica)\b/i.test(t))
       || explicitPlot.test(String(item.plot || ""));
   }
   function isSafeForTrending(item) {
@@ -9845,6 +9848,8 @@
         const x = extractYouTubeId(raw);
         if (x && !badTrailerIds.has(x) && !idPool.includes(x)) idPool.push(x);
       };
+      // Verified official trailer for the Indian Dice Media series.
+      if (item.imdbId === "tt16975352" || (normStr(item.title) === "crushed" && Number(item.year) === 2022 && (item.type === "series" || item.type === "episode"))) addId("qUCr1EfmlF0");
       addId(item.olaTrailerYtId);
       addId(item.trailerYtId);
       addId(item.trailerUrl);
