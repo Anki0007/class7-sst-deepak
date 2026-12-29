@@ -8024,3 +8024,53 @@ html.day-theme-active .mr-consent-backdrop .mr-consent-panel .mr-consent-primary
   object-fit:fill !important;
   transition:opacity .7s ease-in-out;
 }
+
+/* Natural-height search tiles. CSS columns avoid layout scripts on older phones. */
+.mr-results {
+  display:block;
+  column-count:2;
+  column-gap:8px;
+  column-fill:balance;
+}
+.mr-results > .mr-card {
+  display:inline-flex;
+  flex-direction:column;
+  width:100%;
+  height:auto;
+  min-height:0;
+  box-sizing:border-box;
+  margin:0 0 8px;
+  vertical-align:top;
+  break-inside:avoid;
+  -webkit-column-break-inside:avoid;
+  content-visibility:visible;
+  contain-intrinsic-size:none;
+}
+.mr-results > .mr-card .mr-card-body {
+  flex:0 0 auto;
+  min-height:0;
+}
+.mr-results > .mr-card .mr-card-title {
+  text-align:justify;
+  text-align-last:left;
+  text-justify:inter-word;
+  overflow-wrap:break-word;
+  word-break:normal;
+}
+.mr-results > [data-mr-res-more] {
+  column-span:all;
+  width:100%;
+}
+@media (min-width:420px) {
+  .mr-results {column-count:3;}
+}
+@media (min-width:820px) {
+  .mr-results {column-count:4;}
+}
+@media (min-width:1180px) {
+  .mr-results {column-count:5;}
+}
+@media (max-width:360px) {
+  .mr-results {column-gap:6px;}
+  .mr-results > .mr-card {margin-bottom:6px;}
+}
