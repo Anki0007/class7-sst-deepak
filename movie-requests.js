@@ -955,7 +955,7 @@
     const rest = cands.slice(1);
     const eager = Boolean(imgOpts?.eager);
     const searchThumbAttr = imgOpts?.searchSuggestion ? ' data-mr-search-thumb onload="window.__movieSuggestionThumbLoad(this)"' : "";
-    const rotAttr = distinctRot.length > 1 && !imgOpts?.searchSuggestion && isAdminNow() ? ` data-mr-rot-pool="${esc(JSON.stringify(distinctRot.map(moderatedArtwork)))}"` : "";
+    const rotAttr = distinctRot.length > 1 && !imgOpts?.searchSuggestion ? ` data-mr-rot-pool="${esc(JSON.stringify(distinctRot.map(moderatedArtwork)))}"` : "";
     return `${fb}<img src="${esc(cands[0])}"${rest.length ? ` data-fallbacks="${esc(rest.join("||"))}"` : ""}${rotAttr}${searchThumbAttr} class="${ad.blur ? "mr-adult-blur" : ""}" alt="" loading="${eager ? "eager" : "lazy"}" decoding="${eager ? "sync" : "async"}" referrerpolicy="no-referrer" onerror="window.__movieImgFallback(this)" />`;
   }
   function renderCastPhoto(rawUrlOrList, name, role = "") {
@@ -1487,7 +1487,23 @@
     const mediaLabel = esc(String(gate.typeLabel || "show").toUpperCase());
     return `<div class="mr-age-gate-box mr-warn-ptr-box${isAgeLock ? " has-btn-arrow" : " is-close"}"><div class="mr-age-gate-head"><span class="mr-age-gate-title">${titleTxt}</span> <span class="mr-age-cd-sub">YOU CAN REQUEST THIS ${mediaLabel} IN</span></div><div class="mr-age-gate-cd" data-mr-age-cd>${renderAgeCountdownInnerHTML(new Date(), gate.unlockDate)}</div>${isAgeLock ? `<span class="mr-warn-ptr-down" aria-hidden="true"></span>` : ""}</div>`;
   }
+  // Verified release-specific fallback when upstream certificates are unavailable.
+  const titleCertificateFallbacks = {
+    tt33764258: {title:"The Odyssey", year:2026, country:"IN", certificate:"A",
+      source:"India report", trailer:"xlPPOEWhxjI"}
+  };
+  function applyTitleCertificateFallback(item) {
+    if (!item) return null;
+    const id = String(item.imdbId || "").toLowerCase();
+    const entry = titleCertificateFallbacks[id];
+    if (!entry || item.type === "episode" || (item.year && Number(item.year) !== entry.year)) return null;
+    const age = normalizeAge(entry.certificate, entry.source + " " + entry.country);
+    if (age && (!item.age || certificateRegion(item.age.src) !== entry.country ||
+        compareCertificates(age, item.age) > 0)) item.age = age;
+    return entry;
+  }
   function getAgeGateInfo(item) {
+    applyTitleCertificateFallback(item);
     const age = sanitizeAgeDisplay(item?.age) || normalizeAge(item?.certification || item?.contentRating || item?.rated || "");
     const rawAge = normalizeAge(age?.raw || age?.short || item?.certification || item?.contentRating || item?.rated || "");
     return { state: "allowed", minAge: Math.max(Number(age?.minAge || 0), Number(rawAge?.minAge || 0)), text: "" };
@@ -1496,8 +1512,8 @@
     return !isAdminNow() && getAgeGateInfo(item).minAge >= 15;
   }
   const consentLanguages = {
-    hi: ["Content की उम्र सीमा", "इस title की age rating {r} है। इसमें mature content हो सकता है। ज़रूरत होने पर माता-पिता या guardian की permission और निगरानी लें। Admin आपकी ओर से यह फैसला नहीं करता।", "मैं समझता/समझती हूँ और अपनी मर्ज़ी से यह request करता/करती हूँ। देखने के फैसले की ज़िम्मेदारी मैं स्वीकार करता/करती हूँ।", "वापस जाएँ", "Accept करके Request करें", "English"],
-    en: ["Content age warning", "This title is rated {r}. It may contain mature content. If required, get permission and supervision from your parent or guardian. The admin does not make this choice for you.", "I understand and choose to request this title. I accept responsibility for my decision to watch it.", "Cancel", "Accept & Request", "हिंदी"],
+    hi: ["Content की उम्र सीमा", "इस {type} की age rating {r} है। इसमें mature content हो सकता है। ज़रूरत होने पर माता-पिता या guardian की permission और निगरानी लें। Admin आपकी ओर से यह फैसला नहीं करता।", "मैं समझता हूँ और अपनी मर्ज़ी से इस {type} की request करता हूँ। देखने के फैसले की ज़िम्मेदारी मैं स्वीकार करता हूँ।", "वापस जाएँ", "Accept करके Request करें", "English"],
+    en: ["Content age warning", "This {type} is rated {r}. It may contain mature content. If required, get permission and supervision from your parent or guardian. The admin does not make this choice for you.", "I understand and choose to request this {type}. I accept responsibility for my decision to watch it.", "Cancel", "Accept & Request", "हिंदी"],
     ta: ["வயது எச்சரிக்கை", "இந்தப் படைப்பின் வயது மதிப்பீடு {r}. இதில் பெரியவர்களுக்கான உள்ளடக்கம் இருக்கலாம். தேவைப்பட்டால் பெற்றோர் அல்லது பாதுகாவலரின் அனுமதியும் கண்காணிப்பும் பெறுங்கள். Admin உங்களுக்காக முடிவு செய்வதில்லை.", "நான் இதைப் புரிந்துகொண்டு விருப்பத்துடன் கோருகிறேன். பார்ப்பதற்கான முடிவின் பொறுப்பை ஏற்கிறேன்.", "திரும்பு", "ஏற்று கோரவும்", "தமிழ்"],
     te: ["వయస్సు హెచ్చరిక", "ఈ కంటెంట్ వయస్సు రేటింగ్ {r}. ఇందులో పెద్దల కోసం కంటెంట్ ఉండవచ్చు. అవసరమైతే తల్లిదండ్రులు లేదా సంరక్షకుల అనుమతి, పర్యవేక్షణ తీసుకోండి. Admin మీ తరఫున నిర్ణయం తీసుకోరు.", "నేను అర్థం చేసుకుని స్వచ్ఛందంగా కోరుతున్నాను. చూసే నిర్ణయానికి బాధ్యత నాదే.", "వెనక్కి", "అంగీకరించి కోరండి", "తెలుగు"],
     bn: ["বয়স সংক্রান্ত সতর্কতা", "এই কনটেন্টের বয়স রেটিং {r}। এতে প্রাপ্তবয়স্কদের বিষয় থাকতে পারে। প্রয়োজনে অভিভাবকের অনুমতি ও নজরদারি নিন। Admin আপনার হয়ে সিদ্ধান্ত নেন না।", "আমি বুঝে নিজের ইচ্ছায় অনুরোধ করছি। দেখার সিদ্ধান্তের দায়িত্ব আমি নিচ্ছি।", "ফিরুন", "সম্মতি দিয়ে অনুরোধ", "বাংলা"],
@@ -1584,16 +1600,17 @@
       }
       function putImdbCorner(container, obj) {
         if (!container || !obj) return;
-        let value = Number(obj.imdbRating);
-        if (!(value > 0 && value <= 10)) {
-          const source = obj.rating?.source || obj.ratingSource || "";
-          value = /imdb/i.test(source) ? Number(obj.rating?.average ?? obj.rating) : 0;
-        }
-        if (!(value > 0 && value <= 10)) return;
+        const source = Number(obj.imdbRating) > 0 ? "IMDb" : (obj.rating?.source || obj.ratingSource || "");
+        const value = Number(obj.imdbRating || obj.rating?.average || obj.rating);
+        if (!source || !(value > 0) || (/tomato/i.test(source) ? value > 100 : value > 10)) return;
+        container.querySelector(".mr-consent-imdb-corner")?.remove();
         const badge = document.createElement("span");
         badge.className = "mr-consent-imdb-corner";
-        badge.setAttribute("aria-label", "IMDb " + value.toFixed(1) + " out of 10");
-        badge.innerHTML = '<b>IMDb</b><span>★ ' + value.toFixed(1) + '</span>';
+        badge.setAttribute("aria-label", source + " " + value);
+        const brand = document.createElement("b"), score = document.createElement("span");
+        brand.textContent = source;
+        score.textContent = /tomato/i.test(source) ? value + "%" : "★ " + value.toFixed(1);
+        badge.append(brand, score);
         container.appendChild(badge);
       }
       putImdbCorner(q(".mr-consent-poster"), showRatingItem);
@@ -1608,15 +1625,23 @@
         box.querySelector("[data-ep-date]").textContent = [ep.season && ep.number ? "S" + ep.season + " E" + ep.number : "", ep.airdate ? String(ep.airdate) : ""].filter(Boolean).join(" · ");
         putImdbCorner(box.querySelector(".mr-consent-ep-img"), ep);
         box.querySelector("[data-ep-ratings]").innerHTML = badges(ep);
+        if (isEp && !Number(ep.rating?.average) && item.imdbId && item.seasonNum && item.episodeNum) {
+          fetchIMDbSeasonEpisodes(item.imdbId, item.seasonNum, null).then(episodes => {
+            const match = episodes?.find(e => Number(e.number) === Number(item.episodeNum) && Number(e.season) === Number(item.seasonNum));
+            if (match && box.isConnected) putImdbCorner(box.querySelector(".mr-consent-ep-img"), match);
+          }).catch(() => {});
+        }
       }
       const text = q("[data-consent-text]"), langBtn = q("[data-consent-lang]"), check = q("[data-consent-check]"), ok = q("[data-consent-ok]");
       let current = lang;
       function translate() {
         const t = consentLanguages[current] || consentLanguages.en;
         panel.setAttribute("lang", current);
-        q("h2").textContent = t[0];
-        text.textContent = t[1].replace("{r}", rating);
-        q("[data-consent-label]").textContent = t[2];
+        q("h2").textContent = t[0] + " · " + rating;
+        const typeWord = item.type === "episode" ? "episode" : item.type === "series" ? "series" : item.type === "anime" ? "anime" : "movie";
+        const fill = value => value.replace("{r}", rating).replace("{type}", typeWord);
+        text.textContent = fill(t[1]);
+        q("[data-consent-label]").textContent = fill(t[2]);
         q("[data-consent-cancel]").textContent = t[3];
         ok.textContent = t[4];
         langBtn.textContent = current === "en" ? (consentLanguages[originalLang]?.[5] || "हिंदी") : "English";
@@ -4765,6 +4790,7 @@
     return `<span class="mr-suggestion-rating is-${kind}" title="${esc(titleText)}">${badgeBrand}<b>${esc(badgeScore)}</b></span>`;
   }
   function renderSearchSuggestionAge(item) {
+    applyTitleCertificateFallback(item);
     const age = sanitizeAgeDisplay(item?.age);
     return age?.short ? `<span class="mr-suggestion-age-badge">${esc(age.short)}</span>` : '';
   }
@@ -9010,6 +9036,7 @@
       if (sessPosterList.length > 1) ensureGlobalPosterTicker(true);
     }
 
+    applyTitleCertificateFallback(state.activeDetailItem);
     const needBgAgeRetry = !sanitizeAgeDisplay(state.activeDetailItem.age) && navigator.onLine;
     state.activeDetailItem._ageRetrying = needBgAgeRetry;
     renderDetailContent(state.activeDetailItem);
@@ -9111,13 +9138,13 @@
       const upcoming = isUpcomingDate(ep.airdate);
       const em = resolveActionBtnMeta(epUid, item, { savedTxt: "Req'd", forceTxt: "Force", readyTxt: "↻ Req", defaultTxt: "+ Req", unreleasedItem: buildEpReleaseProbe(item, ep) });
       const epBtnCls = em.cls, epBtnTxt = em.icon;
-      const durText = formatRuntimeMinutes(ep.runtime), rateVal = ep.rating?.average ? Number(ep.rating.average).toFixed(1) : null, rateSrc = ep.rating?.source || "IMDb";
+      const durText = formatRuntimeMinutes(ep.runtime), rateVal = ep.rating?.average ? Number(ep.rating.average).toFixed(1) : null, rateSrc = ep.rating?.source || "";
       const summary = stripHtml(ep.summary || "");
       const epMediaHtml = buildSheetMediaButtonsHTML(item.imdbId, ep.season, ep.number, { title: `${item.title} ${code} · ${ep.name}`, showTitle: item.title });
       const isEpHighlighted = (item.highlightSeasonNum || item.seasonNum) === ep.season && (item.highlightEpisodeNum || item.episodeNum) === ep.number;
       return `<div class="mr-ep-card ${isEpHighlighted ? "highlight" : ""} ${upcoming ? "upcoming" : ""}" data-mr-ep-card>
         <div class="mr-ep-flow">
-          <div class="mr-ep-thumb">${renderThumbImg(ep.image?.medium, code, getEpisodeBlurState(ep, item), epIdx < 8 ? { eager: true } : null)}${rateVal ? `<span class="mr-poster-imdb-corner is-ep-tl" aria-label="Rating ${rateVal}">★ ${rateVal}</span>` : ""}</div>
+          <div class="mr-ep-thumb">${renderThumbImg(ep.image?.medium, code, getEpisodeBlurState(ep, item), epIdx < 8 ? { eager: true } : null)}${rateVal && rateSrc ? `<span class="mr-poster-imdb-corner is-ep-br" aria-label="${esc(rateSrc)} ${rateVal}">${esc(rateSrc)} ★ ${rateVal}</span>` : ""}</div>
           <div class="mr-ep-rtools">
             <button type="button" class="mr-ep-req ${epBtnCls}" data-mr-ep-req="${esc(epUid)}" data-ep-s="${ep.season}" data-ep-n="${ep.number}" data-ep-name="${esc(ep.name)}" data-ep-air="${esc(ep.airdate || "")}" data-ep-rt="${esc(durText || "")}" data-ep-rate="${esc(rateVal || "")}" data-ep-rsrc="${esc(rateSrc)}" data-ep-img="${esc(ep.image?.medium || "")}" data-ep-plot="${esc(summary.slice(0, 1800))}">${epBtnTxt}</button>
           </div>
@@ -9435,7 +9462,7 @@
         else if (dropSlideAndFallback(sIdx, bgA)) bgA.src = validSlides[sIdx];
       }
 
-      if (validSlides.length > 1 && standbyLayer && isAdminNow()) {
+      if (validSlides.length > 1 && standbyLayer) {
         const crossfadeNext = async () => {
           if (slideBusy || document.hidden || state.activeDetailState.trailerOpen) return;
           if (!activeLayer.isConnected || !standbyLayer?.isConnected || validSlides.length < 2) { clearHeroSlideTimer(); return; }
@@ -9549,50 +9576,31 @@
       return hasTrailerSignal;
     };
     const checkYouTubeEmbedOk = async (ytId, sig) => {
-      if (!ytId || badTrailerIds.has(ytId)) return false;
-      const isFromSearch = searchDerivedTrailerIds.has(ytId);
-      const oeKey = `yt_oe_v2_${ytId}`;
-      if (enrichCache.has(oeKey)) {
-        const cached = enrichCache.get(oeKey);
-        if (!cached?.ok) { badTrailerIds.add(ytId); return false; }
-        if (!isTrailerMetaValidForShow(cached.title, cached.author, isFromSearch)) {
-          badTrailerIds.add(ytId);
-          return false;
-        }
-        return true;
-      }
+      if (!/^[A-Za-z0-9_-]{11}$/.test(ytId || "") || badTrailerIds.has(ytId) || sig?.aborted) return false;
+      const key = "yt_oe_v3_" + ytId;
+      const cached = enrichCache.get(key);
+      if (cached) return isTrailerMetaValidForShow(cached.title, cached.author, searchDerivedTrailerIds.has(ytId));
+      // Cross-origin oEmbed may be blocked on older browsers. Let the actual
+      // player decide whether a known candidate can be embedded.
       const ctrl = new AbortController();
-      const tmr = setTimeout(() => ctrl.abort(), 2000);
-      const onOuter = () => ctrl.abort();
-      if (sig) {
-        if (sig.aborted) { clearTimeout(tmr); return false; }
-        sig.addEventListener("abort", onOuter, { once: true });
-      }
+      const timer = setTimeout(() => ctrl.abort(), 2200);
+      const abort = () => ctrl.abort();
+      sig?.addEventListener("abort", abort, {once:true});
       try {
-        const res = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${ytId}`)}&format=json`, { signal: ctrl.signal });
-        if (res.status === 401 || res.status === 403 || res.status === 404 || res.status === 400) {
-          enrichCache.set(oeKey, { ok: false });
-          badTrailerIds.add(ytId);
-          return false;
-        }
+        const res = await fetch(getWorkerBase() + "?action=youtube_oembed&id=" + encodeURIComponent(ytId), {signal:ctrl.signal});
         if (res.ok) {
-          const j = await res.json().catch(() => null);
-          const vTitle = String(j?.title || "").trim();
-          const vAuthor = String(j?.author_name || "").trim();
-          enrichCache.set(oeKey, { ok: true, title: vTitle, author: vAuthor });
-          if (!isTrailerMetaValidForShow(vTitle, vAuthor, isFromSearch)) {
-            badTrailerIds.add(ytId);
-            return false;
+          const data = await res.json();
+          if (data.available === false) { badTrailerIds.add(ytId); return false; }
+          if (data.title) {
+            if (!isTrailerMetaValidForShow(data.title, data.author, searchDerivedTrailerIds.has(ytId))) {
+              badTrailerIds.add(ytId); return false;
+            }
+            enrichCache.set(key, {title:data.title, author:data.author});
           }
-          return true;
         }
-        return false;
-      } catch {
-        return false;
-      } finally {
-        clearTimeout(tmr);
-        if (sig) sig.removeEventListener("abort", onOuter);
-      }
+        return !sig?.aborted;
+      } catch { return !sig?.aborted; }
+      finally { clearTimeout(timer); sig?.removeEventListener("abort", abort); }
     };
     const gatherAllTrailerSources = (poolRef, addIdFn, sig) => {
       if (item._trailerGatherPromise) return item._trailerGatherPromise;
@@ -9627,7 +9635,7 @@
           year: item.year,
           type: item.type === "episode" ? "series" : (item.type || "movie")
         }).catch(() => []);
-        const settled = await withCap(Promise.allSettled([...srcJobs, workerJob]), 4400).catch(() => []);
+        const settled = await Promise.allSettled([...srcJobs, workerJob].map(job => withCap(job, 4400)));
         const workerIds = settled?.[settled.length - 1]?.status === "fulfilled" && Array.isArray(settled[settled.length - 1].value)
           ? settled[settled.length - 1].value
           : [];
@@ -9657,7 +9665,7 @@
             state.activeDetailItem.trailerIds = [...mergedItemIds];
           }
         }
-        item._allTrailerSourcesChecked = true;
+        item._allTrailerSourcesChecked = Boolean(mergedItemIds.length);
       })().finally(() => { item._trailerGatherPromise = null; });
       item._trailerGatherPromise = runP;
       return runP;
@@ -9931,6 +9939,8 @@
         const x = extractYouTubeId(raw);
         if (x && !badTrailerIds.has(x) && !idPool.includes(x)) idPool.push(x);
       };
+      const verifiedTitle = applyTitleCertificateFallback(item);
+      if (verifiedTitle?.trailer) addId(verifiedTitle.trailer);
       // Verified official trailer for the Indian Dice Media series.
       if (item.imdbId === "tt16975352" || (normStr(item.title) === "crushed" && Number(item.year) === 2022 && (item.type === "series" || item.type === "episode"))) addId("qUCr1EfmlF0");
       addId(item.olaTrailerYtId);
@@ -10073,9 +10083,10 @@
           plot: item.plot || "",
           imdbId: item.imdbId,
           tvmazeId: item.tvmazeId,
-          poster: item.poster,
-          rating: item.rating,
-          ratingSource: item.ratingSource,
+          poster: matchedEp?.image?.medium || "",
+          parentPoster: item.poster || "",
+          rating: matchedEp?.rating?.average || null,
+          ratingSource: matchedEp?.rating?.source || null,
           age: cleanAge || item.age,
           trailerUrl: item.trailerUrl || ""
         };
@@ -10256,8 +10267,8 @@
               tagline: String(item.tagline || "").trim().slice(0, 220),
               ratingVotes: item.ratingVotes || null,
               trailerUrl: item.trailerUrl || "",
-              rating: rb.dataset.epRate ? Number(rb.dataset.epRate) : item.rating,
-              ratingSource: rb.dataset.epRate ? (rb.dataset.epRsrc || "IMDb") : item.ratingSource,
+              rating: rb.dataset.epRate ? Number(rb.dataset.epRate) : null,
+              ratingSource: rb.dataset.epRate ? (rb.dataset.epRsrc || "") : null,
               age: cleanAge || item.age, runtime: rb.dataset.epRt || ""
             };
             await submitMovieRequest(epItem, "", { anchorEl: rb });

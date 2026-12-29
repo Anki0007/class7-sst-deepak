@@ -7542,3 +7542,11 @@ html.day-theme-active .mr-consent-panel {
 .mr-consent-backdrop.low-power {background:rgba(9,16,28,.65)!important}
 .mr-consent-backdrop.low-power .mr-consent-panel {--cg-surface:#243247}
 html.day-theme-active .mr-consent-backdrop.low-power .mr-consent-panel {--cg-surface:#edf3fa}
+
+.mr-poster-imdb-corner.is-ep-br { top: auto; left: auto; right: 3px; bottom: 3px; background: rgba(5,8,15,.9); color: #fde68a; border: 0; font-size: 9px; }
+
+/* Keep the consent dialog above the page's overlay lock manager. */
+.mr-consent-backdrop, .mr-consent-backdrop .mr-consent-panel { z-index: 2147483647 !important; }
+
+
+.mr-consent-panel p, .mr-consent-check span { text-align: justify; }

@@ -2656,6 +2656,19 @@ export default {
         });
       }
 
+      if (action === "youtube_oembed" && method === "GET") {
+        const id = url.searchParams.get("id") || "";
+        if (!/^[A-Za-z0-9_-]{11}$/.test(id)) return json({available:false}, 400, cors);
+        try {
+          const r = await fetch("https://www.youtube.com/oembed?format=json&url=" + encodeURIComponent("https://www.youtube.com/watch?v=" + id), {
+            signal:AbortSignal.timeout(5000), cf:{cacheTtl:86400,cacheEverything:true}
+          });
+          if (r.status === 404 || r.status === 400) return json({available:false}, 200, cors);
+          if (!r.ok) return json({available:null}, 200, cors);
+          const data = await r.json();
+          return json({available:true,title:data.title || "",author:data.author_name || ""}, 200, cors);
+        } catch { return json({available:null}, 200, cors); }
+      }
       if (action === "cert_lookup") {
         if (method !== "GET") return json({ error: "Use GET" }, 405, cors);
         const rawId = cleanMovieReqText(url.searchParams.get("id") || "", 20).toLowerCase();
