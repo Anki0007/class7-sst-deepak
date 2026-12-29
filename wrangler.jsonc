@@ -7,7 +7,7 @@
   "keep_vars": true,
   "ai": { "binding": "AI" },
   "vars": {
-    "IMAGE_MODERATION_ENABLED": "true",
+    "IMAGE_MODERATION_ENABLED": "false",
     "ALLOWED_ORIGIN": "https://anki0007.github.io"
   },
   "durable_objects": {

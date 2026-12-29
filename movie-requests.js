@@ -882,8 +882,18 @@
   }
 
   function moderatedArtwork(raw) {
-    if (!raw || isAdminNow()) return raw;
-    return getWorkerBase() + "?action=moderate_artwork&url=" + encodeURIComponent(raw);
+    if (!raw) return raw;
+    // Recover original URLs saved while artwork moderation was enabled.
+    let original = raw;
+    try {
+      const u = new URL(raw, location.href);
+      if (u.searchParams.get("action") === "moderate_artwork" && u.searchParams.get("url")) {
+        original = u.searchParams.get("url");
+      }
+    } catch {}
+    // Proxying is opt-in until the Worker model has been verified in production.
+    if (window.MOVIE_ARTWORK_MODERATION !== true || isAdminNow()) return original;
+    return getWorkerBase() + "?action=moderate_artwork&url=" + encodeURIComponent(original);
   }
   function buildImageCandidates(itemOrUrl, targetWidth = 240, imdbId = null) {
     const urls = [];
@@ -920,12 +930,12 @@
     if (isAdminNow() || !item || typeof item !== "object") return { blur: false, strict: false };
     const titleStr = String(item.title || "");
     const plotStr = String(item.plot || "");
-    const explicitHit = isRestrictedExplicitTitle(item) || item.isAdult === true
+    const explicitHit = isRestrictedExplicitTitle(item)
       || TRENDING_EXPLICIT_TITLE_RE.test(titleStr)
       || (item.altTitle && TRENDING_EXPLICIT_TITLE_RE.test(String(item.altTitle)))
       || isExplicitMediaText(`${titleStr} ${plotStr}`)
       || (Array.isArray(item.genres) && item.genres.some(g => TRENDING_EXPLICIT_GENRE_RE.test(String(g || "").trim())))
-      || TRENDING_EXPLICIT_CERT_RE.test(String(item.age?.raw || item.certification || item.contentRating || "").trim());
+      ;
     return { blur: explicitHit, strict: explicitHit };
   }
   function getEpisodeBlurState(ep, showItem) {
@@ -1498,24 +1508,46 @@
     ur: ["عمر کی تنبیہ", "اس مواد کی عمر کی درجہ بندی {r} ہے۔ اس میں بالغوں کے لیے مواد ہو سکتا ہے۔ ضرورت ہو تو والدین یا سرپرست کی اجازت اور نگرانی حاصل کریں۔ Admin آپ کی طرف سے فیصلہ نہیں کرتا۔", "میں سمجھ کر اپنی مرضی سے درخواست کرتا/کرتی ہوں اور دیکھنے کے فیصلے کی ذمہ داری قبول کرتا/کرتی ہوں۔", "واپس", "قبول کرکے درخواست", "اردو"]
   };
   function consentLanguage(item) {
-    const aliases = {hindi:"hi",hin:"hi",hindustani:"hi",हिन्दी:"hi",हिंदी:"hi",english:"en",eng:"en",tamil:"ta",tam:"ta",telugu:"te",tel:"te",bengali:"bn",bangla:"bn",ben:"bn",marathi:"mr",mar:"mr",malayalam:"ml",mal:"ml",kannada:"kn",kan:"kn",gujarati:"gu",guj:"gu",punjabi:"pa",pan:"pa",urdu:"ur",urd:"ur",pnb:"pa"};
-    const langs = (Array.isArray(item.languages) ? item.languages : []).join(",").split(/[,;/|]/);
-    for (const raw of langs) {
-      const key = raw.trim().toLowerCase().replace(/\s*\([^)]*\)$/, "");
-      const code = aliases[key] || (consentLanguages[key] ? key : "");
-      if (code) return code;
-    }
-    return "en";
+    const aliases = {hindi:"hi",hin:"hi",hindustani:"hi","हिन्दी":"hi","हिंदी":"hi",english:"en",eng:"en",tamil:"ta",tam:"ta",telugu:"te",tel:"te",bengali:"bn",bangla:"bn",ben:"bn",marathi:"mr",mar:"mr",malayalam:"ml",mal:"ml",kannada:"kn",kan:"kn",gujarati:"gu",guj:"gu",punjabi:"pa",pan:"pa",urdu:"ur",urd:"ur",pnb:"pa"};
+    const codes = value => (Array.isArray(value) ? value : [value]).flatMap(v => String(v || "").split(/[,;/|]/))
+      .map(v => v.trim().toLowerCase().replace(/\s*\([^)]*\)$/, ""))
+      .map(v => aliases[v] || (consentLanguages[v] ? v : "")).filter(Boolean);
+    const original = codes(item.originalLanguage || item.original_language);
+    if (original.length) return original[0];
+    const spoken = codes(item.languages || item.language);
+    // English is often an additional language in aggregated metadata.
+    return spoken.find(c => c !== "en") || spoken[0] || "en";
   }
   async function confirmMatureRequest(item) {
     if (document.querySelector(".mr-consent-backdrop")) return false;
-    if (!item.languages?.length && item.imdbId) {
+    let showPoster = item.type === "episode" ? (item.parentPoster || "") : (item.poster || "");
+    let languageItem = item;
+    let showRatingItem = item.type === "episode" ? null : item;
+    if (item.type === "episode" && item.parentShow) {
+      // Episode artwork is landscape. Resolve the parent by its exact title.
+      const hits = await withCap(fetchIMDb(item.parentShow, null, false), 2400).catch(() => []);
+      const parent = (hits || []).find(x => normStr(x.title) === normStr(item.parentShow)
+        && (!item.parentYear || !x.year || Number(x.year) === Number(item.parentYear)));
+      if (parent) {
+        showPoster = parent.poster || showPoster || "";
+        showRatingItem = parent;
+        const d = parent.imdbId ? await withCap(fetchIMDbDetails(parent.imdbId, null, false), 2000).catch(() => null) : null;
+        if (d) {
+          showPoster = d.poster || showPoster;
+          if (d.rating && /imdb/i.test(d.ratingSource || "")) showRatingItem = d;
+          languageItem = {...item, ...d, languages:d.languages?.length ? d.languages : item.languages};
+        }
+      }
+    } else if (item.imdbId) {
       const d = await withCap(fetchIMDbDetails(item.imdbId, null, false), 1800).catch(() => null);
-      if (d?.languages?.length) item.languages = d.languages;
+      if (d) {
+        showPoster = (d.type === "series" ? d.poster : "") || showPoster || d.poster || "";
+        languageItem = {...item, ...d, languages: d.languages?.length ? d.languages : item.languages};
+      }
     }
     const age = sanitizeAgeDisplay(item.age) || normalizeAge(item.certification || item.contentRating || item.rated || "");
     const rating = age?.short || String(age?.minAge || "Mature");
-    const originalLang = consentLanguage(item);
+    const originalLang = consentLanguage(languageItem);
     const lang = originalLang;
     return new Promise(resolve => {
       if (document.querySelector(".mr-consent-backdrop")) { resolve(false); return; }
@@ -1523,6 +1555,7 @@
       const native = typeof HTMLDialogElement !== "undefined" && typeof HTMLDialogElement.prototype.showModal === "function";
       let overlay = document.createElement(native ? "dialog" : "div");
       overlay.className = "mr-consent-backdrop";
+      if ((navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2)) overlay.classList.add("low-power");
       overlay.innerHTML = `<section class="mr-consent-panel" role="dialog" aria-modal="true" aria-labelledby="mr-consent-title">
         <header class="mr-consent-head"><span class="mr-consent-alert" aria-hidden="true">!</span><h2 id="mr-consent-title"></h2><button type="button" data-consent-close aria-label="Close">×</button></header>
         <div class="mr-consent-show"><div class="mr-consent-poster"></div><div class="mr-consent-info"><strong data-consent-name></strong><div data-consent-meta></div><div data-consent-ratings></div></div></div>
@@ -1541,7 +1574,7 @@
       const showYear = isEp ? item.parentYear : item.year;
       const end = item.endYear;
       const years = showYear ? String(showYear) + (series && end && end !== showYear ? " – " + end : series && item.statusObj?.key === "ongoing" ? " – " : "") : "";
-      q(".mr-consent-poster").innerHTML = renderPosterInner(isEp ? [item.parentPoster, item.poster] : [item.poster, ...(item.posterPool || [])], showName, "", 120, item.imdbId);
+      q(".mr-consent-poster").innerHTML = renderPosterInner(showPoster ? [showPoster] : [], showName, "", 120, null, null, {preserveOrder:true});
       q("[data-consent-name]").textContent = showName || "Untitled";
       q("[data-consent-meta]").textContent = [years, series ? "Series" : item.type || "Movie", rating].filter(Boolean).join(" · ");
       function badges(obj) {
@@ -1550,9 +1583,24 @@
         add(obj?.rating?.average ?? obj?.rating, obj?.rating?.source || obj?.ratingSource);
         if (Array.isArray(obj?.ratings)) obj.ratings.forEach(r => add(r.value ?? r.rating, r.source));
         add(obj?.imdbRating, "IMDb"); add(obj?.tomatoRating, "Rotten Tomatoes"); add(obj?.tvmazeRating, "TVMaze");
-        return values.map(renderSearchSuggestionRating).join(" ");
+        return values.filter(v => !/imdb/i.test(v.ratingSource)).map(renderSearchSuggestionRating).join(" ");
       }
-      q("[data-consent-ratings]").innerHTML = badges(item);
+      function putImdbCorner(container, obj) {
+        if (!container || !obj) return;
+        let value = Number(obj.imdbRating);
+        if (!(value > 0 && value <= 10)) {
+          const source = obj.rating?.source || obj.ratingSource || "";
+          value = /imdb/i.test(source) ? Number(obj.rating?.average ?? obj.rating) : 0;
+        }
+        if (!(value > 0 && value <= 10)) return;
+        const badge = document.createElement("span");
+        badge.className = "mr-consent-imdb-corner";
+        badge.setAttribute("aria-label", "IMDb " + value.toFixed(1) + " out of 10");
+        badge.innerHTML = '<b>IMDb</b><span>★ ' + value.toFixed(1) + '</span>';
+        container.appendChild(badge);
+      }
+      putImdbCorner(q(".mr-consent-poster"), showRatingItem);
+      q("[data-consent-ratings]").innerHTML = badges(showRatingItem || {});
       if (ep) {
         panel.classList.add("has-episode");
         const box = q("[data-consent-episode]");
@@ -1561,6 +1609,7 @@
         box.querySelector(".mr-consent-ep-img").innerHTML = renderPosterInner([ep.image?.medium, ep.image?.original].filter(Boolean), ep.name, "", 160);
         box.querySelector("[data-ep-name]").textContent = ep.name || "Episode";
         box.querySelector("[data-ep-date]").textContent = [ep.season && ep.number ? "S" + ep.season + " E" + ep.number : "", ep.airdate ? String(ep.airdate) : ""].filter(Boolean).join(" · ");
+        putImdbCorner(box.querySelector(".mr-consent-ep-img"), ep);
         box.querySelector("[data-ep-ratings]").innerHTML = badges(ep);
       }
       const text = q("[data-consent-text]"), langBtn = q("[data-consent-lang]"), check = q("[data-consent-check]"), ok = q("[data-consent-ok]");
@@ -1581,12 +1630,15 @@
         previous?.focus?.();
         resolve(value);
       }
-      langBtn.onclick = () => { current = current === "en" ? (originalLang === "en" ? "hi" : originalLang) : "en"; check.checked = false; ok.disabled = true; translate(); };
-      check.onchange = () => { ok.disabled = !check.checked; };
+      langBtn.onclick = () => { current = current === "en" ? (originalLang === "en" ? "hi" : originalLang) : "en"; translate(); };
+      const syncConsent = () => { ok.disabled = !check.checked; };
+      check.addEventListener("change", syncConsent);
+      check.addEventListener("input", syncConsent);
       q("[data-consent-close]").onclick = q("[data-consent-cancel]").onclick = () => close(false);
       ok.onclick = () => { if (check.checked) close(true); };
       overlay.addEventListener("cancel", e => { e.preventDefault(); close(false); });
-      overlay.addEventListener("click", e => { e.stopPropagation(); if (e.target === overlay) close(false); });
+      overlay.addEventListener("click", e => { e.stopPropagation(); });
+      for (const type of ["pointerdown", "pointerup", "touchstart", "touchend"]) overlay.addEventListener(type, e => e.stopPropagation(), {passive:true});
       overlay.addEventListener("keydown", e => {
         e.stopPropagation();
         if (e.key === "Escape") { e.preventDefault(); close(false); }

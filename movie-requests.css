@@ -7434,3 +7434,111 @@ html.day-theme-active .mr-consent-info [data-consent-meta],html.day-theme-active
 .mr-consent-panel.has-episode .mr-consent-ep {border-top:0;border-left:1px solid #77879c;padding-left:12px}
 .mr-consent-panel.has-episode .mr-consent-ep-img {width:100%;height:auto;aspect-ratio:16/10;max-width:150px}
 .mr-consent-panel [data-consent-ratings],.mr-consent-panel [data-ep-ratings] {margin-top:5px}
+
+/* Consent dialog surfaces and touch targets */
+.mr-consent-backdrop {
+  background:rgba(9,16,28,.42)!important;
+  overscroll-behavior:contain;
+  -webkit-tap-highlight-color:transparent;
+}
+.mr-consent-panel {
+  --cg-surface:rgba(29,42,61,.78);
+  --cg-line:rgba(206,222,244,.32);
+  --cg-text:#f3f6fc;
+  --cg-muted:#c9d6e7;
+  --cg-button:rgba(151,176,208,.18);
+  background:var(--cg-surface)!important;
+  border:1px solid var(--cg-line)!important;
+  border-top:3px solid #e7aa46!important;
+  color:var(--cg-text)!important;
+  border-radius:20px!important;
+  box-shadow:0 12px 34px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.18)!important;
+  padding:16px!important;
+  pointer-events:auto!important;
+  isolation:isolate;
+}
+@supports ((backdrop-filter:blur(7px)) or (-webkit-backdrop-filter:blur(7px))) {
+  .mr-consent-panel {
+    -webkit-backdrop-filter:blur(7px);
+    backdrop-filter:blur(7px);
+  }
+}
+html.day-theme-active .mr-consent-panel {
+  --cg-surface:rgba(244,248,255,.78);
+  --cg-line:rgba(75,96,125,.38);
+  --cg-text:#19283b;
+  --cg-muted:#40536c;
+  --cg-button:rgba(255,255,255,.38);
+}
+.mr-consent-head {gap:9px;margin-bottom:8px;align-items:center}
+.mr-consent-head h2 {font-size:19px;line-height:1.25;text-align:left}
+.mr-consent-panel button,html.day-theme-active .mr-consent-panel button {
+  background:var(--cg-button)!important;
+  color:var(--cg-text)!important;
+  border:1px solid var(--cg-line)!important;
+  box-shadow:inset 0 1px rgba(255,255,255,.25)!important;
+  min-height:44px;
+  touch-action:manipulation;
+  pointer-events:auto!important;
+}
+.mr-consent-panel .mr-consent-primary,html.day-theme-active .mr-consent-panel .mr-consent-primary {
+  background:rgba(244,181,75,.87)!important;
+  color:#241a0b!important;
+  border-color:#e6ab4e!important;
+}
+.mr-consent-panel [data-consent-close] {min-width:44px;padding:4px!important}
+.mr-consent-panel [data-consent-lang] {width:auto;max-width:100%;margin:2px 0}
+.mr-consent-info [data-consent-meta],.mr-consent-info [data-ep-date] {color:var(--cg-muted)!important}
+.mr-consent-check {align-items:center;min-height:44px;cursor:pointer;touch-action:manipulation}
+.mr-consent-check input {width:22px;height:22px;margin:0;accent-color:#b57817;pointer-events:auto!important}
+.mr-consent-panel.has-episode {column-gap:10px}
+.mr-consent-panel.has-episode .mr-consent-show {padding:8px 0;gap:7px}
+.mr-consent-panel.has-episode .mr-consent-ep {padding-left:10px;border-color:var(--cg-line)}
+.mr-consent-poster {width:58px;height:82px}
+.mr-consent-info strong {font-size:15px}
+.mr-consent-panel p,.mr-consent-check span {text-align:start}
+@media (prefers-reduced-transparency:reduce) {
+  .mr-consent-panel {--cg-surface:#243247;backdrop-filter:none;-webkit-backdrop-filter:none}
+  html.day-theme-active .mr-consent-panel {--cg-surface:#edf3fa}
+}
+
+.mr-consent-imdb-corner {
+  position:absolute;right:3px;bottom:3px;z-index:2;
+  display:inline-flex;align-items:center;gap:3px;
+  background:rgba(13,19,29,.92);color:#fff;
+  border:1px solid rgba(255,203,70,.65);border-radius:5px;
+  padding:2px 4px;font:700 10px/1.2 system-ui,sans-serif;
+  pointer-events:none;white-space:nowrap;
+}
+.mr-consent-imdb-corner b {background:#f5c518;color:#171717;border-radius:2px;padding:1px 2px;font-size:9px}
+.mr-consent-ep-img {position:relative}
+
+/* Blur the page through the native dialog's backdrop, including on touch devices. */
+@supports ((backdrop-filter:blur(8px)) or (-webkit-backdrop-filter:blur(8px))) {
+  dialog.mr-consent-backdrop {background:transparent!important}
+  dialog.mr-consent-backdrop::backdrop {
+    background:rgba(9,16,28,.40);
+    -webkit-backdrop-filter:blur(8px);
+    backdrop-filter:blur(8px);
+  }
+  div.mr-consent-backdrop {
+    -webkit-backdrop-filter:blur(8px);
+    backdrop-filter:blur(8px);
+  }
+}
+@media (prefers-reduced-transparency:reduce) {
+  dialog.mr-consent-backdrop::backdrop,div.mr-consent-backdrop {
+    -webkit-backdrop-filter:none;backdrop-filter:none;
+    background:rgba(9,16,28,.72)!important;
+  }
+}
+
+.mr-consent-poster {width:76px;height:110px}
+.mr-consent-panel p {text-align:justify;text-align-last:start}
+.mr-consent-backdrop.low-power::backdrop,.mr-consent-backdrop.low-power,
+.mr-consent-backdrop.low-power .mr-consent-panel {
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+.mr-consent-backdrop.low-power {background:rgba(9,16,28,.65)!important}
+.mr-consent-backdrop.low-power .mr-consent-panel {--cg-surface:#243247}
+html.day-theme-active .mr-consent-backdrop.low-power .mr-consent-panel {--cg-surface:#edf3fa}
