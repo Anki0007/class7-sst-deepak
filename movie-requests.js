@@ -1637,14 +1637,14 @@
       function translate() {
         const t = consentLanguages[current] || consentLanguages.en;
         panel.setAttribute("lang", current);
-        q("[data-consent-title]").textContent = t[0];
+        q("[data-consent-title]").textContent = "CONTENT AGE WARNING";
         q("[data-consent-age]").textContent = rating;
         const typeWord = getMediaTypeLabel(item, true);
         const fill = value => value.replace("{r}", rating).replace("{type}", typeWord);
         text.textContent = fill(t[1]);
         q("[data-consent-label]").textContent = fill(t[2]);
-        q("[data-consent-cancel]").textContent = t[3];
-        ok.textContent = t[4];
+        q("[data-consent-cancel]").textContent = "Close";
+        ok.textContent = "Accept & Request";
         const target = current === "en" ? (originalLang === "en" ? "hi" : originalLang) : "en";
         q("[data-consent-lang-code]").textContent = "Translate";
         const targetName = target === "en" ? "English" : (consentLanguages[target]?.[5] || "Hindi");
