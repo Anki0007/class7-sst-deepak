@@ -1475,93 +1475,122 @@
   function needsMatureConsent(item) {
     return !isAdminNow() && getAgeGateInfo(item).minAge >= 16;
   }
-  async function confirmMatureRequest(item) {
-    if (!item.languages?.length && item.imdbId) {
-      const details = await withCap(fetchIMDbDetails(item.imdbId, null, false), 1800).catch(() => null);
-      if (details?.languages?.length) item.languages = details.languages;
+  const consentLanguages = {
+    hi: ["Content की उम्र सीमा", "इस title की age rating {r} है। इसमें mature content हो सकता है। ज़रूरत होने पर माता-पिता या guardian की permission और निगरानी लें। Admin आपकी ओर से यह फैसला नहीं करता।", "मैं समझता/समझती हूँ और अपनी मर्ज़ी से यह request करता/करती हूँ। देखने के फैसले की ज़िम्मेदारी मैं स्वीकार करता/करती हूँ।", "वापस जाएँ", "Accept करके Request करें", "English"],
+    en: ["Content age warning", "This title is rated {r}. It may contain mature content. If required, get permission and supervision from your parent or guardian. The admin does not make this choice for you.", "I understand and choose to request this title. I accept responsibility for my decision to watch it.", "Cancel", "Accept & Request", "हिंदी"],
+    ta: ["வயது எச்சரிக்கை", "இந்தப் படைப்பின் வயது மதிப்பீடு {r}. இதில் பெரியவர்களுக்கான உள்ளடக்கம் இருக்கலாம். தேவைப்பட்டால் பெற்றோர் அல்லது பாதுகாவலரின் அனுமதியும் கண்காணிப்பும் பெறுங்கள். Admin உங்களுக்காக முடிவு செய்வதில்லை.", "நான் இதைப் புரிந்துகொண்டு விருப்பத்துடன் கோருகிறேன். பார்ப்பதற்கான முடிவின் பொறுப்பை ஏற்கிறேன்.", "திரும்பு", "ஏற்று கோரவும்", "தமிழ்"],
+    te: ["వయస్సు హెచ్చరిక", "ఈ కంటెంట్ వయస్సు రేటింగ్ {r}. ఇందులో పెద్దల కోసం కంటెంట్ ఉండవచ్చు. అవసరమైతే తల్లిదండ్రులు లేదా సంరక్షకుల అనుమతి, పర్యవేక్షణ తీసుకోండి. Admin మీ తరఫున నిర్ణయం తీసుకోరు.", "నేను అర్థం చేసుకుని స్వచ్ఛందంగా కోరుతున్నాను. చూసే నిర్ణయానికి బాధ్యత నాదే.", "వెనక్కి", "అంగీకరించి కోరండి", "తెలుగు"],
+    bn: ["বয়স সংক্রান্ত সতর্কতা", "এই কনটেন্টের বয়স রেটিং {r}। এতে প্রাপ্তবয়স্কদের বিষয় থাকতে পারে। প্রয়োজনে অভিভাবকের অনুমতি ও নজরদারি নিন। Admin আপনার হয়ে সিদ্ধান্ত নেন না।", "আমি বুঝে নিজের ইচ্ছায় অনুরোধ করছি। দেখার সিদ্ধান্তের দায়িত্ব আমি নিচ্ছি।", "ফিরুন", "সম্মতি দিয়ে অনুরোধ", "বাংলা"],
+    mr: ["वयाची सूचना", "या कंटेंटचे वय रेटिंग {r} आहे. यात प्रौढांसाठी मजकूर असू शकतो. गरज असल्यास पालकांची परवानगी आणि देखरेख घ्या. Admin तुमच्यासाठी निर्णय घेत नाही.", "मला हे समजले आहे आणि मी स्वतःहून विनंती करत आहे. पाहण्याच्या निर्णयाची जबाबदारी मी स्वीकारतो/स्वीकारते.", "मागे जा", "मान्य करून विनंती", "मराठी"],
+    ml: ["പ്രായ മുന്നറിയിപ്പ്", "ഈ ഉള്ളടക്കത്തിന്റെ പ്രായ റേറ്റിംഗ് {r} ആണ്. മുതിർന്നവർക്കുള്ള ഉള്ളടക്കം ഉണ്ടായേക്കാം. ആവശ്യമെങ്കിൽ രക്ഷിതാവിന്റെ അനുമതിയും മേൽനോട്ടവും തേടുക. Admin നിങ്ങൾക്കായി തീരുമാനിക്കുന്നില്ല.", "ഇത് മനസ്സിലാക്കി ഞാൻ സ്വമേധയാ ആവശ്യപ്പെടുന്നു. കാണാനുള്ള തീരുമാനത്തിന്റെ ഉത്തരവാദിത്തം ഞാൻ ഏറ്റെടുക്കുന്നു.", "തിരികെ", "അംഗീകരിച്ച് ആവശ്യപ്പെടുക", "മലയാളം"],
+    kn: ["ವಯಸ್ಸಿನ ಎಚ್ಚರಿಕೆ", "ಈ ವಿಷಯದ ವಯಸ್ಸಿನ ರೇಟಿಂಗ್ {r}. ಇದರಲ್ಲಿ ವಯಸ್ಕರ ವಿಷಯ ಇರಬಹುದು. ಅಗತ್ಯವಿದ್ದರೆ ಪೋಷಕರ ಅನುಮತಿ ಮತ್ತು ಮೇಲ್ವಿಚಾರಣೆ ಪಡೆಯಿರಿ. Admin ನಿಮಗಾಗಿ ನಿರ್ಧರಿಸುವುದಿಲ್ಲ.", "ನಾನು ಇದನ್ನು ಅರ್ಥಮಾಡಿಕೊಂಡು ಸ್ವಯಂ ವಿನಂತಿಸುತ್ತಿದ್ದೇನೆ. ನೋಡುವ ನಿರ್ಧಾರದ ಜವಾಬ್ದಾರಿಯನ್ನು ಒಪ್ಪುತ್ತೇನೆ.", "ಹಿಂದಕ್ಕೆ", "ಒಪ್ಪಿ ವಿನಂತಿಸಿ", "ಕನ್ನಡ"],
+    gu: ["ઉંમરની ચેતવણી", "આ કન્ટેન્ટનું વય રેટિંગ {r} છે. તેમાં પુખ્તો માટેનું કન્ટેન્ટ હોઈ શકે છે. જરૂર હોય તો માતાપિતા અથવા વાલીની પરવાનગી અને દેખરેખ લો. Admin તમારા વતી નિર્ણય લેતા નથી.", "હું સમજીને સ્વેચ્છાએ વિનંતી કરું છું. જોવાના નિર્ણયની જવાબદારી સ્વીકારું છું.", "પાછા જાઓ", "સ્વીકારી વિનંતી કરો", "ગુજરાતી"],
+    pa: ["ਉਮਰ ਸੰਬੰਧੀ ਚੇਤਾਵਨੀ", "ਇਸ ਦੀ ਉਮਰ ਰੇਟਿੰਗ {r} ਹੈ। ਇਸ ਵਿੱਚ ਬਾਲਗਾਂ ਲਈ ਸਮੱਗਰੀ ਹੋ ਸਕਦੀ ਹੈ। ਲੋੜ ਪੈਣ ਤੇ ਮਾਪਿਆਂ ਦੀ ਇਜਾਜ਼ਤ ਅਤੇ ਨਿਗਰਾਨੀ ਲਵੋ। Admin ਤੁਹਾਡੇ ਵੱਲੋਂ ਫੈਸਲਾ ਨਹੀਂ ਕਰਦਾ।", "ਮੈਂ ਸਮਝ ਕੇ ਆਪਣੀ ਮਰਜ਼ੀ ਨਾਲ ਬੇਨਤੀ ਕਰਦਾ/ਕਰਦੀ ਹਾਂ। ਦੇਖਣ ਦੇ ਫੈਸਲੇ ਦੀ ਜ਼ਿੰਮੇਵਾਰੀ ਲੈਂਦਾ/ਲੈਂਦੀ ਹਾਂ।", "ਵਾਪਸ", "ਮਨਜ਼ੂਰ ਕਰਕੇ ਬੇਨਤੀ", "ਪੰਜਾਬੀ"],
+    ur: ["عمر کی تنبیہ", "اس مواد کی عمر کی درجہ بندی {r} ہے۔ اس میں بالغوں کے لیے مواد ہو سکتا ہے۔ ضرورت ہو تو والدین یا سرپرست کی اجازت اور نگرانی حاصل کریں۔ Admin آپ کی طرف سے فیصلہ نہیں کرتا۔", "میں سمجھ کر اپنی مرضی سے درخواست کرتا/کرتی ہوں اور دیکھنے کے فیصلے کی ذمہ داری قبول کرتا/کرتی ہوں۔", "واپس", "قبول کرکے درخواست", "اردو"]
+  };
+  function consentLanguage(item) {
+    const aliases = {hindi:"hi",hin:"hi",hindustani:"hi",हिन्दी:"hi",हिंदी:"hi",english:"en",eng:"en",tamil:"ta",tam:"ta",telugu:"te",tel:"te",bengali:"bn",bangla:"bn",ben:"bn",marathi:"mr",mar:"mr",malayalam:"ml",mal:"ml",kannada:"kn",kan:"kn",gujarati:"gu",guj:"gu",punjabi:"pa",pan:"pa",urdu:"ur",urd:"ur",pnb:"pa"};
+    const langs = (Array.isArray(item.languages) ? item.languages : []).join(",").split(/[,;/|]/);
+    for (const raw of langs) {
+      const key = raw.trim().toLowerCase().replace(/\s*\([^)]*\)$/, "");
+      const code = aliases[key] || (consentLanguages[key] ? key : "");
+      if (code) return code;
     }
-    const age = sanitizeAgeDisplay(item?.age) || normalizeAge(item?.certification || item?.contentRating || item?.rated || "");
-    const rating = age?.short || (age?.minAge ? age.minAge + "+" : "Mature");
-    const hindi = (Array.isArray(item.languages) ? item.languages : []).some(l => /^(?:hindi|hi|hin|hindustani)$/i.test(String(l).trim()));
+    return "en";
+  }
+  async function confirmMatureRequest(item) {
+    if (document.querySelector(".mr-consent-backdrop")) return false;
+    if (!item.languages?.length && item.imdbId) {
+      const d = await withCap(fetchIMDbDetails(item.imdbId, null, false), 1800).catch(() => null);
+      if (d?.languages?.length) item.languages = d.languages;
+    }
+    const age = sanitizeAgeDisplay(item.age) || normalizeAge(item.certification || item.contentRating || item.rated || "");
+    const rating = age?.short || String(age?.minAge || "Mature");
+    const originalLang = consentLanguage(item);
+    const lang = originalLang;
     return new Promise(resolve => {
-      if (!document.getElementById("mr-consent-style")) {
-        const style = document.createElement("style");
-        style.id = "mr-consent-style";
-        style.textContent = `
-          .mr-consent-backdrop{position:fixed;inset:0;z-index:2147483646;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}
-          .mr-consent-panel{width:100%;max-width:420px;max-height:90vh;overflow:auto;box-sizing:border-box;background:#18202c;color:#f3f4f6;border:1px solid #455267;border-radius:16px;padding:20px;font:15px/1.55 system-ui,sans-serif;text-align:left}
-          .mr-consent-panel h2{font-size:20px;line-height:1.3;margin:0 0 8px;color:inherit}
-          .mr-consent-panel p{font:inherit;margin:12px 0;color:inherit}
-          .mr-consent-panel button{font:inherit;cursor:pointer;border:1px solid #65758b;border-radius:9px;padding:9px 13px;background:#273345;color:#fff}
-          .mr-consent-panel button:focus-visible{outline:2px solid #67e8f9;outline-offset:2px}
-          .mr-consent-panel .mr-consent-primary{background:#f5bf54;color:#17130b;border-color:#f5bf54;font-weight:700}
-          .mr-consent-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px}
-          .mr-consent-show{display:flex;align-items:center;gap:12px;margin:12px 0}
-          .mr-consent-poster{width:54px;height:78px;flex:0 0 54px;position:relative;overflow:hidden;border-radius:7px;background:#344052}
-          .mr-consent-poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-          .mr-consent-poster .mr-poster-fb{height:100%;display:flex;align-items:center;justify-content:center}
-          .mr-consent-show strong{font-size:16px;line-height:1.3}
-          .mr-consent-show [data-consent-meta]{color:#c2ccda;font-size:13px;margin-top:4px}
-          .mr-consent-rating{display:inline-block;background:#374151;color:#ffe3a3;padding:3px 9px;border-radius:6px;font-weight:700}
-          .mr-consent-check{display:flex;align-items:flex-start;gap:9px;margin-top:14px;font-size:14px}
-          .mr-consent-check input{margin-top:5px;flex:none}
-          .mr-consent-panel button:disabled{opacity:.5;cursor:default}
-        `;
-        document.head.appendChild(style);
-      }
+      if (document.querySelector(".mr-consent-backdrop")) { resolve(false); return; }
       const previous = document.activeElement;
-      const overlay = document.createElement("div");
+      const native = typeof HTMLDialogElement !== "undefined" && typeof HTMLDialogElement.prototype.showModal === "function";
+      let overlay = document.createElement(native ? "dialog" : "div");
       overlay.className = "mr-consent-backdrop";
       overlay.innerHTML = `<section class="mr-consent-panel" role="dialog" aria-modal="true" aria-labelledby="mr-consent-title">
-        <h2 id="mr-consent-title"></h2><div class="mr-consent-show"><div class="mr-consent-poster"></div><div><strong data-consent-name></strong><div data-consent-meta></div></div></div><span class="mr-consent-rating">${esc(rating)}</span>
+        <header class="mr-consent-head"><span class="mr-consent-alert" aria-hidden="true">!</span><h2 id="mr-consent-title"></h2><button type="button" data-consent-close aria-label="Close">×</button></header>
+        <div class="mr-consent-show"><div class="mr-consent-poster"></div><div class="mr-consent-info"><strong data-consent-name></strong><div data-consent-meta></div><div data-consent-ratings></div></div></div>
+        <div data-consent-episode></div>
         <p data-consent-text></p><button type="button" data-consent-lang></button>
         <label class="mr-consent-check"><input type="checkbox" data-consent-check><span data-consent-label></span></label>
         <div class="mr-consent-actions"><button type="button" data-consent-cancel></button><button type="button" class="mr-consent-primary" data-consent-ok disabled></button></div>
       </section>`;
       const panel = overlay.firstElementChild;
-      const poster = panel.querySelector(".mr-consent-poster");
-      poster.innerHTML = renderPosterInner([...(item.posterPool || []), item.poster].filter(Boolean), item.title, "", 120, item.imdbId);
-      panel.querySelector("[data-consent-name]").textContent = String(item.title || "Untitled");
-      const type = String(item.type || "movie").replace(/\b\w/g, c => c.toUpperCase());
-      panel.querySelector("[data-consent-meta]").textContent = [item.year || "", type].filter(Boolean).join(" · ");
-      const title = panel.querySelector("h2");
-      const text = panel.querySelector("[data-consent-text]");
-      const langBtn = panel.querySelector("[data-consent-lang]");
-      const check = panel.querySelector("[data-consent-check]");
-      const label = panel.querySelector("[data-consent-label]");
-      const cancel = panel.querySelector("[data-consent-cancel]");
-      const ok = panel.querySelector("[data-consent-ok]");
-      let hi = hindi;
+      const q = sel => panel.querySelector(sel);
+      const isEp = item.type === "episode";
+      const series = isEp || item.type === "series" || item.type === "anime" || Number(item.episodesCount) > 1;
+      const ep = isEp ? {name:item.title, image:{medium:item.poster}, airdate:item.airDate || item.year, season:item.seasonNum, number:item.episodeNum, rating:{average:item.rating,source:item.ratingSource}}
+        : series && Array.isArray(item._episodes) ? (item._episodes.find(e => e.season === item.matchedSeasonNum && e.number === item.episodeNum) || item._episodes.find(e => e.image?.medium) || item._episodes[0]) : null;
+      const showName = isEp ? item.parentShow || item.title : item.title;
+      const showYear = isEp ? item.parentYear : item.year;
+      const end = item.endYear;
+      const years = showYear ? String(showYear) + (series && end && end !== showYear ? " – " + end : series && item.statusObj?.key === "ongoing" ? " – " : "") : "";
+      q(".mr-consent-poster").innerHTML = renderPosterInner(isEp ? [item.parentPoster, item.poster] : [item.poster, ...(item.posterPool || [])], showName, "", 120, item.imdbId);
+      q("[data-consent-name]").textContent = showName || "Untitled";
+      q("[data-consent-meta]").textContent = [years, series ? "Series" : item.type || "Movie", rating].filter(Boolean).join(" · ");
+      function badges(obj) {
+        const values = [];
+        const add = (v, source) => { if (Number(v) > 0 && source && !values.some(x => x.ratingSource === source)) values.push({rating:Number(v),ratingSource:String(source)}); };
+        add(obj?.rating?.average ?? obj?.rating, obj?.rating?.source || obj?.ratingSource);
+        if (Array.isArray(obj?.ratings)) obj.ratings.forEach(r => add(r.value ?? r.rating, r.source));
+        add(obj?.imdbRating, "IMDb"); add(obj?.tomatoRating, "Rotten Tomatoes"); add(obj?.tvmazeRating, "TVMaze");
+        return values.map(renderSearchSuggestionRating).join(" ");
+      }
+      q("[data-consent-ratings]").innerHTML = badges(item);
+      if (ep) {
+        panel.classList.add("has-episode");
+        const box = q("[data-consent-episode]");
+        box.className = "mr-consent-show mr-consent-ep";
+        box.innerHTML = '<div class="mr-consent-ep-img"></div><div class="mr-consent-info"><small>Episode</small><strong data-ep-name></strong><div data-ep-date></div><div data-ep-ratings></div></div>';
+        box.querySelector(".mr-consent-ep-img").innerHTML = renderPosterInner([ep.image?.medium, ep.image?.original].filter(Boolean), ep.name, "", 160);
+        box.querySelector("[data-ep-name]").textContent = ep.name || "Episode";
+        box.querySelector("[data-ep-date]").textContent = [ep.season && ep.number ? "S" + ep.season + " E" + ep.number : "", ep.airdate ? String(ep.airdate) : ""].filter(Boolean).join(" · ");
+        box.querySelector("[data-ep-ratings]").innerHTML = badges(ep);
+      }
+      const text = q("[data-consent-text]"), langBtn = q("[data-consent-lang]"), check = q("[data-consent-check]"), ok = q("[data-consent-ok]");
+      let current = lang;
       function translate() {
-        title.textContent = hi ? "Content की उम्र सीमा" : "Content age warning";
-        text.textContent = hi
-          ? "इस title की age rating " + rating + " है। इसे request करने या देखने से पहले ध्यान दें कि इसमें mature content हो सकता है। अगर ज़रूरत हो, तो अपने माता-पिता या guardian की permission और निगरानी लें। Admin आपकी ओर से यह फैसला नहीं करता।"
-          : "This title is rated " + rating + ". It may contain mature content. If required, get permission and supervision from your parent or guardian before requesting or watching it. The admin does not make this choice for you.";
-        label.textContent = hi ? "मैं समझता/समझती हूँ और अपनी मर्ज़ी से यह request कर रहा/रही हूँ। अपने देखने के फैसले की ज़िम्मेदारी मैं स्वीकार करता/करती हूँ।" : "I understand and choose to request this title. I accept responsibility for my decision to watch it.";
-        langBtn.textContent = hi ? "Translate to English" : "हिंदी में समझें";
-        cancel.textContent = hi ? "वापस जाएँ" : "Cancel";
-        ok.textContent = hi ? "Accept करके Request करें" : "Accept & Request";
+        const t = consentLanguages[current] || consentLanguages.en;
+        panel.setAttribute("lang", current);
+        q("h2").textContent = t[0];
+        text.textContent = t[1].replace("{r}", rating);
+        q("[data-consent-label]").textContent = t[2];
+        q("[data-consent-cancel]").textContent = t[3];
+        ok.textContent = t[4];
+        langBtn.textContent = current === "en" ? (consentLanguages[originalLang]?.[5] || "हिंदी") : "English";
       }
       function close(value) {
+        if (native && overlay.open) overlay.close();
         overlay.remove();
         previous?.focus?.();
         resolve(value);
       }
-      langBtn.onclick = () => { hi = !hi; check.checked = false; ok.disabled = true; translate(); };
+      langBtn.onclick = () => { current = current === "en" ? (originalLang === "en" ? "hi" : originalLang) : "en"; check.checked = false; ok.disabled = true; translate(); };
       check.onchange = () => { ok.disabled = !check.checked; };
-      cancel.onclick = () => close(false);
+      q("[data-consent-close]").onclick = q("[data-consent-cancel]").onclick = () => close(false);
       ok.onclick = () => { if (check.checked) close(true); };
+      overlay.addEventListener("cancel", e => { e.preventDefault(); close(false); });
+      overlay.addEventListener("click", e => { e.stopPropagation(); if (e.target === overlay) close(false); });
       overlay.addEventListener("keydown", e => {
-        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(false); }
+        e.stopPropagation();
+        if (e.key === "Escape") { e.preventDefault(); close(false); }
         if (e.key === "Tab") {
-          const focusable = [langBtn, check, cancel, ok].filter(el => !el.disabled);
-          if (e.shiftKey && document.activeElement === focusable[0]) { e.preventDefault(); focusable[focusable.length - 1].focus(); }
-          else if (!e.shiftKey && document.activeElement === focusable[focusable.length - 1]) { e.preventDefault(); focusable[0].focus(); }
+          const f = Array.from(panel.querySelectorAll("button:not(:disabled),input:not(:disabled)"));
+          if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length-1].focus(); }
+          else if (!e.shiftKey && document.activeElement === f[f.length-1]) { e.preventDefault(); f[0].focus(); }
         }
       });
       translate();
       document.body.appendChild(overlay);
-      langBtn.focus();
+      if (native) { try { overlay.showModal(); } catch { overlay.setAttribute("open",""); } }
+      q("[data-consent-close]").focus();
     });
   }
   function renderProviderBrand(source, large = false) {
