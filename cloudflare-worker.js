@@ -998,7 +998,7 @@ export default {
         const typeParam = cleanMovieReqText(url.searchParams.get("t") || "", 16).toLowerCase();
         if (!imdbId && titleQ.length < 1) return json({ error: "Valid IMDb ID or title required" }, 400, cors);
 
-        const edgeCacheKey = new Request(`https://ola-media-cache.internal/v3?id=${encodeURIComponent(imdbId)}&q=${encodeURIComponent(normMediaTitle(titleQ))}&y=${yearVal || ""}&t=${encodeURIComponent(typeParam)}`);
+        const edgeCacheKey = new Request(`https://ola-media-cache.internal/v4?id=${encodeURIComponent(imdbId)}&q=${encodeURIComponent(normMediaTitle(titleQ))}&y=${yearVal || ""}&t=${encodeURIComponent(typeParam)}`);
         const edgeCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
         if (edgeCache) {
           const cachedRes = await edgeCache.match(edgeCacheKey).catch(() => null);
@@ -1037,7 +1037,7 @@ export default {
           const clean = String(rawUrl || "").trim();
           if (!/^https:\/\/[^"'<>\s]+$/i.test(clean)) return;
           const k = (clean.match(/(\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp))$/i)?.[1] || clean.split("?")[0]).toLowerCase();
-          if (seenWorkerPosters.has(k) || posters.length >= 45) return;
+          if (seenWorkerPosters.has(k) || posters.length >= 70) return;
           seenWorkerPosters.add(k);
           posters.push(clean);
         };
@@ -1185,6 +1185,7 @@ export default {
         // Optional TMDB API enrichment when TMDB_API_KEY is configured (collects full backdrops & portrait posters)
         const fanartKey = String(env.FANART_API_KEY || "").trim();
         const fanartBackdrops = [];
+        const fanartPosters = [];
         const tmdbKey = String(env.TMDB_API_KEY || "").trim();
         const tmdbEnrichPromise = (tmdbKey && (imdbId || titleQ)) ? (async () => {
           try {
@@ -1227,7 +1228,7 @@ export default {
                     const rankLang = l => (l === "en" ? 0 : (l === "hi" ? 1 : (!l ? 2 : 3)));
                     return rankLang(a?.iso_639_1) - rankLang(b?.iso_639_1) || (Number(b?.vote_average || 0) - Number(a?.vote_average || 0));
                   });
-                for (const p of sortedPosters.slice(0, 35)) {
+                for (const p of sortedPosters.slice(0, 60)) {
                   if (p?.file_path && /^\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$/i.test(p.file_path)) {
                     addWorkerPoster(`https://image.tmdb.org/t/p/w500${p.file_path}`);
                   }
@@ -1243,7 +1244,7 @@ export default {
                 }
                 if (fanartKey) {
                   const fanId = tmdbType === "tv" ? dJson?.external_ids?.tvdb_id : tmdbId;
-                  if (/^d+$/.test(String(fanId || ""))) {
+                  if (/^[0-9]+$/.test(String(fanId || ""))) {
                     try {
                       const resource = tmdbType === "tv" ? "tv" : "movies";
                       const fr = await fetch(`https://webservice.fanart.tv/v3.2/${resource}/${fanId}`, {
@@ -1252,6 +1253,11 @@ export default {
                       });
                       if (fr.ok) {
                         const fj = await fr.json();
+                        const postersFromFanart = tmdbType === "tv" ? fj?.tvposter : fj?.movieposter;
+                        if (Array.isArray(postersFromFanart)) for (const entry of postersFromFanart.slice(0, 60)) {
+                          const u = String(entry?.url || "");
+                          if (u.startsWith("https://assets.fanart.tv/fanart/") && !/[\s<>]/.test(u)) fanartPosters.push(u.replace("/fanart/", "/preview/"));
+                        }
                         const art = tmdbType === "tv" ? fj?.showbackground : fj?.moviebackground;
                         if (Array.isArray(art)) for (const entry of art.slice(0, 60)) {
                           const u = String(entry?.url || "");
@@ -1289,7 +1295,7 @@ export default {
               if (typeof obj.url === "string" && /media-amazon\.com\/images\/M\//i.test(obj.url)) {
                 const w = Number(obj.width || 0), h = Number(obj.height || 0);
                 const t = String(obj.imageType || "").toLowerCase();
-                if (t === "poster" || (w && h && h >= w * 1.15)) {
+                if (t === "poster") {
                   const pu = obj.url.replace(/\._V1_.*?\.(jpg|jpeg|png|webp)$/i, "._V1_QL75_UX400_.$1");
                   addWorkerPoster(pu);
                 } else if ((w && h && w >= h * 1.18) || t === "still_frame" || t === "publicity" || t === "behind_the_scenes" || t === "event") {
@@ -1308,6 +1314,7 @@ export default {
         if (!backdrops.length && coverImage) backdrops.push(coverImage);
         backdrops = [...new Set([...fanartBackdrops.slice(0, 8), ...backdrops, ...fanartBackdrops.slice(8)])].slice(0, 160);
 
+        posters = [...new Set([...fanartPosters.slice(0, 8), ...posters, ...fanartPosters.slice(8)])].slice(0, 100);
         const allWorkerTrailerIds = [...new Set([trailerYtId, ...trailerYtIds].filter(Boolean))].slice(0, 6);
         const foundAny = Boolean(matchedPost || backdrops.length || posters.length || trailerYtId || tagline);
         const ttl = foundAny ? 86400 : 600;

@@ -868,7 +868,7 @@
     predecodeInFlight.set(cacheKey, p);
     return p;
   }
-  function collectDistinctPosters(rawInput, targetWidth = 360, shuffleAll = true) {
+  function collectDistinctPosters(rawInput, targetWidth = 360, shuffleAll = true, limit = 45) {
     const map = new Map();
     const list = Array.isArray(rawInput) ? rawInput : [rawInput];
     for (const raw of list) {
@@ -877,7 +877,7 @@
       const vk = visualImgKey(sized);
       if (!vk || map.has(vk)) continue;
       map.set(vk, sized);
-      if (map.size >= 45) break;
+      if (map.size >= limit) break;
     }
     const allVals = [...map.values()];
     const portraitPref = allVals.filter(u => !/mzstatic\.com/i.test(u));
@@ -3755,7 +3755,7 @@
       const c = cleanImgUrl(raw);
       if (!c) return;
       const vk = visualImgKey(c);
-      if (!vk || seen.has(vk) || pool.length >= 45) return;
+      if (!vk || seen.has(vk) || pool.length >= 100) return;
       seen.add(vk);
       pool.push(c);
     };
@@ -4388,7 +4388,7 @@
         if (u && !olaBackdrops.includes(u) && olaBackdrops.length < 100) olaBackdrops.push(u);
       }
       const rawPosters = Array.isArray(data?.posters) ? data.posters : [];
-      const olaPosters = collectDistinctPosters(rawPosters, 360, false);
+      const olaPosters = collectDistinctPosters(rawPosters, 360, false, 100);
       const olaIds = [];
       const addOlaId = (raw) => { const x = extractYouTubeId(raw); if (x && !olaIds.includes(x)) olaIds.push(x); };
       addOlaId(data?.trailerYtId || "");
@@ -8440,7 +8440,7 @@
   async function rotateOnePosterImg(imgEl) {
     if (!imgEl || !imgEl.isConnected || imgEl.dataset.mrRotBusy === "1") return;
     const lastAt = Number(imgEl.dataset.mrLastRotAt || 0);
-    if (lastAt && (Date.now() - lastAt < 1400)) return;
+    if (lastAt && (Date.now() - lastAt < 3000)) return;
     const box = imgEl.parentElement;
     if (!box) return;
     let pool = [];
@@ -8545,9 +8545,7 @@
       return r.width > 0 && r.height > 0 && r.bottom > -40 && r.top < vh + 40 && r.right > -40 && r.left < vw + 40;
     });
     const picks = [];
-    const heroImg = detOpen ? root.querySelector("[data-mr-hero-poster] img[data-mr-rot-pool]:not(.mr-rot-standby)") : null;
-    if (heroImg && heroImg.parentElement?.getBoundingClientRect().width > 0) picks.push(heroImg);
-    const rest = visible.filter(im => im !== heroImg);
+    const rest = visible.filter(im => !im.closest("[data-mr-hero-poster]"));
     if (!visible.length && !picks.length) return;
     if (rest.length) {
       const rotStart = (Number(root.dataset.mrRotCursor || 0)) % rest.length;
@@ -9123,10 +9121,10 @@
       const rawAll = [...(targetItem.posterPool || []), targetItem.poster].filter(Boolean);
       if (targetItem._posterOrdSessId === sessId && Array.isArray(targetItem._posterOrdered)) {
         const curKeys = new Set(targetItem._posterOrdered.map(visualImgKey));
-        const extra = collectDistinctPosters(rawAll.filter(u => !curKeys.has(visualImgKey(u))), 400, true);
+        const extra = collectDistinctPosters(rawAll.filter(u => !curKeys.has(visualImgKey(u))), 400, true, 100);
         if (extra.length) targetItem._posterOrdered.push(...extra);
       } else {
-        targetItem._posterOrdered = collectDistinctPosters(rawAll, 400, true);
+        targetItem._posterOrdered = collectDistinctPosters(rawAll, 400, true, 100);
         targetItem._posterOrdSessId = sessId;
       }
       const curActive = targetItem._curHeroPosterSrc;
@@ -9327,11 +9325,107 @@
     return rem > 0 ? `${cardsHtml}<button type="button" class="mr-ep-more-btn" data-mr-ep-more>Load ${Math.min(30, rem)} More Episodes (${vis.length}/${visAll.length} shown)</button>` : cardsHtml;
   }
 
+  function prepareSyncedHeroPoster(body, item) {
+    const box = body.querySelector("[data-mr-hero-poster]");
+    const base = box?.querySelector("img:not(.mr-rot-standby)");
+    if (!box || !base) return { sync() {}, stop() {} };
+    let standby = box.querySelector(":scope > .mr-rot-standby");
+    if (!standby) {
+      standby = document.createElement("img");
+      standby.className = "mr-rot-standby";
+      standby.alt = "";
+      standby.setAttribute("aria-hidden", "true");
+      standby.decoding = "async";
+      standby.referrerPolicy = "no-referrer";
+      if (base.classList.contains("mr-adult-blur")) standby.classList.add("mr-adult-blur");
+      box.appendChild(standby);
+    }
+    let ready = "", loading = false, stopped = false, swapping = false, cursor = 0;
+    let lastSwap = Date.now(), timeout = 0, finishTimer = 0;
+    const failed = new Map();
+    let candidateKey = "", cachedCandidates = [];
+    const candidates = () => {
+      const key = [item.posterPool?.length, item.poster, item.imdbId].join("|");
+      if (key === candidateKey) return cachedCandidates;
+      candidateKey = key;
+      // Only explicitly supplied poster fields and the IMDb poster endpoint.
+      const raw = [...(item.posterPool || []), item.poster];
+      if (item.imdbId && /^tt[0-9]{6,10}$/i.test(item.imdbId)) {
+        raw.push("https://images.metahub.space/poster/medium/" + item.imdbId + "/img");
+      }
+      cachedCandidates = collectDistinctPosters(raw.filter(Boolean), 400, false, 100).map(moderatedArtwork);
+      return cachedCandidates;
+    };
+    const preload = () => {
+      if (stopped || loading || ready || swapping || !box.isConnected || document.hidden) return;
+      const pool = candidates();
+      const current = base.getAttribute("src") || "";
+      for (let n = 0; n < pool.length; n++) {
+        const url = pool[cursor++ % pool.length];
+        if (url === current || (failed.get(url) || 0) > Date.now()) continue;
+        loading = true;
+        const done = ok => {
+          clearTimeout(timeout);
+          standby.onload = standby.onerror = null;
+          loading = false;
+          if (stopped) return;
+          if (ok && standby.naturalWidth && standby.naturalHeight >= standby.naturalWidth * 1.15) ready = url;
+          else { failed.set(url, Date.now() + 60000); standby.removeAttribute("src"); }
+        };
+        standby.onload = () => done(true);
+        standby.onerror = () => done(false);
+        timeout = window.setTimeout(() => done(false), 7500);
+        standby.src = url;
+        return;
+      }
+    };
+    const sync = () => {
+      if (stopped || swapping || !box.isConnected || Date.now() - lastSwap < 3000) return;
+      if (!ready) { preload(); return; }
+      const url = ready;
+      ready = "";
+      swapping = true;
+      lastSwap = Date.now();
+      standby.classList.remove("no-trans");
+      standby.classList.add("is-rot-in");
+      finishTimer = window.setTimeout(() => {
+        if (stopped || !box.isConnected) return;
+        base.src = url;
+        const finish = () => {
+          if (stopped) return;
+          standby.classList.add("no-trans");
+          standby.classList.remove("is-rot-in");
+          void standby.offsetWidth;
+          standby.classList.remove("no-trans");
+          swapping = false;
+          item._curHeroPosterSrc = url;
+          refreshPosterRatingStrip(item);
+          preload();
+        };
+        if (typeof base.decode === "function") base.decode().then(finish).catch(() => {
+          // Leave the already visible standby in place until the base loads.
+          if (base.complete && base.naturalWidth) finish();
+          else base.addEventListener("load", finish, {once:true});
+        });
+        else finish();
+      }, 760);
+    };
+    const stop = () => {
+      stopped = true;
+      clearTimeout(timeout); clearTimeout(finishTimer);
+      standby.onload = standby.onerror = null;
+      standby.remove();
+    };
+    preload();
+    return {sync, preload, stop};
+  }
+
   // Keep the outgoing image visible until the next background has loaded.
   function startHeroBackdropRotation(body, item) {
     const a = body.querySelector('[data-mr-hero-bg="a"]');
     const b = body.querySelector('[data-mr-hero-bg="b"]');
     if (!a || !b) return;
+    const posterSync = prepareSyncedHeroPoster(body, item);
     let active = a, standby = b, ready = "", loading = false, cursor = 0;
     let stopped = false, fadeTimer = 0, loadTimer = 0, fading = false;
     const failed = new Map();
@@ -9390,10 +9484,12 @@
     const tick = () => {
       if (!alive()) { clearHeroSlideTimer(); return; }
       if (document.hidden || state.activeDetailState?.trailerOpen || fading) return;
-      if (!ready) { preload(); return; }
+      posterSync.preload();
+      if (!ready) { preload(); posterSync.preload(); if (pool().length < 2) posterSync.sync(); return; }
       const incoming = standby, outgoing = active;
       if (!incoming.complete || !incoming.naturalWidth) { ready = ""; return; }
       incoming.classList.add("is-loaded");
+      posterSync.sync();
       outgoing.classList.remove("is-loaded");
       active = incoming;
       standby = outgoing;
@@ -9403,6 +9499,7 @@
     };
     heroBackdropStop = () => {
       stopped = true;
+      posterSync.stop();
       clearTimeout(fadeTimer); clearTimeout(loadTimer);
       a.onload = a.onerror = b.onload = b.onerror = null;
     };
