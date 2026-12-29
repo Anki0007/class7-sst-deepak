@@ -13,7 +13,6 @@
   const QUOTA_KEY = "cinespace_req_quota_v1";
   const TREND_TTL_MS = 30 * 60 * 1000;
   try { localStorage.removeItem("cinespace_trending_v2"); localStorage.removeItem("cinespace_trending_v4"); localStorage.removeItem("cinespace_trending_v5"); localStorage.removeItem("cinespace_trending_v6"); } catch {}
-  const OMDB_DEFAULT_KEY = "4e1ef274";
   const MOVIE_REQ_TTL_MS = 7 * 24 * 60 * 60 * 1000;
   const QUOTA_WINDOW_MS = 24 * 60 * 60 * 1000;
   const QUOTA_USER_LIMIT = 5;
@@ -92,7 +91,7 @@
   let movieNotifs = pruneExpired(safeGetJSON(NOTIF_KEY, []));
   let recentSearches = safeGetJSON(HIST_KEY, []);
   if (!Array.isArray(recentSearches)) recentSearches = [];
-  let omdbApiKey = OMDB_DEFAULT_KEY;
+  let omdbEnabled = true;
 
   const isAdminNow = () => {
     try { return Boolean(window.isAdmin && localStorage.getItem("admin_token")); }
@@ -1603,7 +1602,7 @@
       }
       putImdbCorner(q(".mr-consent-poster"), showRatingItem);
       if (item.imdbId && bestRating(showRatingItem)?.kind !== "imdb") {
-        Promise.allSettled([fetchIMDbDetails(item.imdbId, null, false), fetchOMDbById(item.imdbId, null, false), ...(!isEp && item.type === "movie" ? [fetchLetterboxdRating(item.imdbId, null)] : [])]).then(results => {
+        Promise.allSettled([fetchIMDbDetails(item.imdbId, null, false), fetchOMDbById(item.imdbId, null, false)]).then(results => {
           const entries = results.filter(x => x.status === "fulfilled" && x.value).map(x => x.value);
           const candidates = [showRatingItem, ...entries].filter(Boolean).flatMap(x => [
             ...(Array.isArray(x.ratings) ? x.ratings : []), ...(x.rating ? [{value:x.rating?.average ?? x.rating, source:x.rating?.source || x.ratingSource}] : [])
@@ -2186,25 +2185,25 @@
     if (n.includes("imdb")) return "imdb";
     if (n.includes("rotten") || n.includes("tomato")) return "tomato";
     if (n.includes("metacritic") || n === "metascore") return "metacritic";
-    if (n.includes("letterboxd")) return "letterboxd";
+    if (n.includes("letterboxd")) return "";
     if (n.includes("tvmaze")) return "tvmaze";
     return n ? "generic" : "";
   }
   function ratingRank(source) {
-    return ({imdb:0,tomato:1,metacritic:2,letterboxd:3,tvmaze:4,generic:5})[ratingKind(source)] ?? 6;
+    return ({imdb:0,tomato:1,metacritic:2,tvmaze:3,generic:4})[ratingKind(source)] ?? 6;
   }
   function bestRating(obj) {
     if (!obj) return null;
     const list = [];
     const add = (v, source) => {
       const kind = ratingKind(source), n = Number(v);
-      const max = kind === "tomato" || kind === "metacritic" ? 100 : kind === "letterboxd" ? 5 : 10;
+      const max = kind === "tomato" || kind === "metacritic" ? 100 : 10;
       if (kind && Number.isFinite(n) && n > 0 && n <= max) list.push({value:n, source:String(source), kind});
     };
     add(obj.rating?.average ?? obj.rating, obj.rating?.source || obj.ratingSource);
     if (Array.isArray(obj.ratings)) obj.ratings.forEach(r => add(r.value ?? r.rating, r.source));
     add(obj.imdbRating, "IMDb"); add(obj.tomatoRating, "Rotten Tomatoes");
-    add(obj.metascore, "Metacritic"); add(obj.letterboxdRating, "Letterboxd"); add(obj.tvmazeRating, "TVMaze");
+    add(obj.metascore, "Metacritic"); add(obj.tvmazeRating, "TVMaze");
     return list.sort((a,b) => ratingRank(a.source) - ratingRank(b.source))[0] || null;
   }
   function imageRatingText(r) {
@@ -3558,11 +3557,22 @@
       plot: x.Plot && x.Plot !== "N/A" ? x.Plot : "", sources: ["OMDb"]
     };
   }
-  async function fetchOMDb(query, parsed, signal) {
-    if (!omdbApiKey) return [];
+  async function fetchOmdbViaWorker(params, signal, timeout = 5000) {
+    if (!omdbEnabled) return null;
+    const url = new URL(getWorkerBase());
+    url.searchParams.set("action", "omdb_lookup");
+    for (const [k,v] of Object.entries(params)) if (v != null && v !== "") url.searchParams.set(k, String(v));
     try {
-      if (parsed.imdbId) { const d = await fetchJSON(`https://www.omdbapi.com/?apikey=${encodeURIComponent(omdbApiKey)}&i=${encodeURIComponent(parsed.imdbId)}&plot=full`, signal, 3200); return d?.Response === "True" ? [mapOMDb(d)] : []; }
-      const d = await fetchJSON(`https://www.omdbapi.com/?apikey=${encodeURIComponent(omdbApiKey)}&s=${encodeURIComponent(query)}${parsed.year ? `&y=${parsed.year}` : ""}`, signal, 3200);
+      const data = await fetchJSON(url.toString(), signal, timeout);
+      if (data?.configured === false) { omdbEnabled = false; return null; }
+      return data;
+    } catch { return null; }
+  }
+  async function fetchOMDb(query, parsed, signal) {
+    if (!omdbEnabled) return [];
+    try {
+      if (parsed.imdbId) { const d = await fetchOmdbViaWorker({i:parsed.imdbId,plot:"full"}, signal); return d?.Response === "True" ? [mapOMDb(d)] : []; }
+      const d = await fetchOmdbViaWorker({s:query,y:parsed.year}, signal);
       return d?.Response === "True" && Array.isArray(d.Search) ? d.Search.map(mapOMDb) : [];
     } catch { return []; }
   }
@@ -3643,28 +3653,11 @@
       return res;
     } catch { return null; }
   }
-  let letterboxdConfigured = null;
-  async function fetchLetterboxdRating(imdbId, signal) {
-    if (letterboxdConfigured === false || !/^tt[0-9]{6,10}$/i.test(imdbId || "")) return null;
-    const key = "letterboxd_rating_" + imdbId;
-    if (enrichCache.has(key)) return enrichCache.get(key);
-    try {
-      const d = await fetchJSON(getWorkerBase() + "?action=letterboxd_rating&id=" + encodeURIComponent(imdbId), signal, 8500);
-      const value = Number(d?.rating);
-      if (value > 0 && value <= 5) {
-        const result = {ratings:[{source:"Letterboxd",value}]};
-        enrichCache.set(key, result);
-        return result;
-      }
-      if (d?.configured === false) { letterboxdConfigured = false; enrichCache.set(key, null); }
-    } catch {}
-    return null;
-  }
   async function fetchOMDbById(imdbId, signal, fullPlot = false) {
-    if (!omdbApiKey || !imdbId) return null;
+    if (!omdbEnabled || !imdbId) return null;
     const key = `omdb_i_${imdbId}${fullPlot ? "_full" : ""}`; if (enrichCache.has(key)) return enrichCache.get(key);
     try {
-      const d = await fetchJSON(`https://www.omdbapi.com/?apikey=${encodeURIComponent(omdbApiKey)}&i=${encodeURIComponent(imdbId)}${fullPlot ? "&plot=full" : ""}`, signal, fullPlot ? 3200 : 2600);
+      const d = await fetchOmdbViaWorker({i:imdbId,plot:fullPlot ? "full" : ""}, signal);
       if (d?.Response === "True") { const mapped = mapOMDb(d); enrichCache.set(key, mapped); return mapped; }
       return null;
     } catch { return null; }
@@ -4268,7 +4261,7 @@
       jobs.push(fetchWikidataCerts(item.imdbId, signal).then(d => applyEnrichmentToItem(item, d)));
     }
     if (item.tvmazeId) jobs.push(fetchTVMazeFull(item.tvmazeId, signal).then(d => applyEnrichmentToItem(item, d)));
-    if (omdbApiKey && item.imdbId) jobs.push(fetchOMDbById(item.imdbId, signal, false).then(d => { if (d) applyEnrichmentToItem(item, d); }));
+    if (omdbEnabled && item.imdbId) jobs.push(fetchOMDbById(item.imdbId, signal, false).then(d => { if (d) applyEnrichmentToItem(item, d); }));
     if (!item.age && item.type !== "episode") jobs.push(fetchItunesMetadataForItem(item, signal).then(d => applyEnrichmentToItem(item, d)));
     if (item.imdbId && !item.poster) mergePosterPools(item, { poster: `https://images.metahub.space/poster/medium/${item.imdbId}/img` });
     await withCap(Promise.allSettled(jobs), 3200);
@@ -4505,7 +4498,6 @@
     const effYear = (item.type === "episode" && item.parentYear) ? item.parentYear : item.year;
     const notifyMedia = () => { try { item._onMediaProgress?.(item); } catch {} };
     if (item.imdbId) {
-      if (effType === "movie" && ratingRank(bestRating(item)?.source) > 3) jobs.push(fetchLetterboxdRating(item.imdbId, signal).then(d => { if (d) { applyEnrichmentToItem(item, d); notifyMedia(); } }));
       // IMDb prioritized first; Worker multi-source credits (TMDB/TVMaze/Wikidata/IMDb fullcredits) + Cinemeta + TMDB-Pub run alongside
       jobs.push(fetchIMDbDetails(item.imdbId, signal, true).then(d => { applyEnrichmentToItem(item, d); notifyMedia(); }));
       jobs.push(fetchWorkerShowCredits(item.imdbId, effType, signal).then(d => { if (d) { applyEnrichmentToItem(item, d); notifyMedia(); } }));
@@ -4527,7 +4519,7 @@
     }
     jobs.push(fetchWikipediaShowInfo(effTitle, effYear, effType, signal).then(w => { if (w) applyEnrichmentToItem(item, w); }));
     if ((!item.age || !item.poster) && effType !== "episode") jobs.push(fetchItunesMetadataForItem({ ...item, title: effTitle, year: effYear, type: effType }, signal).then(d => { applyEnrichmentToItem(item, d); notifyMedia(); }));
-    if (omdbApiKey && item.imdbId) jobs.push(fetchOMDbById(item.imdbId, signal, true).then(d => { if (d) { applyEnrichmentToItem(item, d); notifyMedia(); } }));
+    if (omdbEnabled && item.imdbId) jobs.push(fetchOMDbById(item.imdbId, signal, true).then(d => { if (d) { applyEnrichmentToItem(item, d); notifyMedia(); } }));
     let jobsSettled = false;
     const allJobsDone = Promise.allSettled(jobs).then(() => { jobsSettled = true; });
     await withCap(allJobsDone, 4200);
@@ -5107,7 +5099,7 @@
       if (item.tvmazeId) {
         jobs.push(fetchTVMazeFull(item.tvmazeId, signal).then(d => { if (d) applyEnrichmentToItem(item, d); }));
       }
-      if (omdbApiKey && imdbId) {
+      if (omdbEnabled && imdbId) {
         jobs.push(fetchOMDbById(imdbId, signal, false).then(d => { if (d) applyEnrichmentToItem(item, d); }));
       }
       if (jobs.length) await withCap(Promise.allSettled(jobs), 3800);
@@ -5473,7 +5465,7 @@
       tasks.push(fetchCinemetaMeta(parsed.imdbId, "movie", signal).then(m => { if (m) { collected.push({ uid: `imdb_${parsed.imdbId}`, imdbId: parsed.imdbId, ...m, sources: ["Cinemeta"] }); scheduleStreamFlush(); } }));
       tasks.push(fetchIMDb(parsed.imdbId, signal, true).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
       tasks.push(fetchTVMaze(parsed.imdbId, parsed, signal).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
-      if (omdbApiKey) tasks.push(fetchOMDb(parsed.imdbId, parsed, signal).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
+      if (omdbEnabled) tasks.push(fetchOMDb(parsed.imdbId, parsed, signal).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
     } else {
       tasks.push(fetchCinemetaSearch(searchTerm, "movie", signal).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
       tasks.push(fetchCinemetaSearch(searchTerm, "series", signal).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
@@ -5502,7 +5494,7 @@
           if (res.items.length) scheduleStreamFlush();
         }));
       }
-      if (omdbApiKey && searchTerm.length >= 3) tasks.push(fetchOMDb(searchTerm, parsed, signal).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
+      if (omdbEnabled && searchTerm.length >= 3) tasks.push(fetchOMDb(searchTerm, parsed, signal).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
     }
 
     await withCap(Promise.allSettled(tasks), 4100);
@@ -5535,7 +5527,7 @@
           fetchCinemetaSearch(bestCorrQuery, "movie", signal).then(r => collected.push(...r)),
           fetchCinemetaSearch(bestCorrQuery, "series", signal).then(r => collected.push(...r)),
           fetchIMDb(bestCorrQuery, signal, true).then(r => collected.push(...r)),
-          omdbApiKey ? fetchOMDb(bestCorrQuery, parsed.year, signal).then(r => collected.push(...r)) : Promise.resolve()
+          omdbEnabled ? fetchOMDb(bestCorrQuery, {year:parsed.year}, signal).then(r => collected.push(...r)) : Promise.resolve()
         ]), 2600);
         if (searchId !== state.searchId) return;
         rankedNow = scoreAndFilter(mergeItems(collected), parsed, bestCorrQuery, personDetected);
@@ -6418,7 +6410,7 @@
     if (!footEl) return () => {};
     if (!footEl.dataset.mrDockInit) {
       footEl.dataset.mrDockInit = "1";
-      footEl.innerHTML = `<div class="mr-foot-theme-slot" data-mr-foot-theme></div><button type="button" class="mr-dock-top-btn" data-mr-dock-top aria-label="Back to top" title="Back to top"><span class="mr-dock-ring-wrap"><svg class="mr-dock-ring" viewBox="0 0 24 24" aria-hidden="true"><circle class="mr-dock-ring-track" cx="12" cy="12" r="9.5"></circle><circle class="mr-dock-ring-prog" data-mr-dock-ring cx="12" cy="12" r="9.5" stroke-dasharray="59.69" stroke-dashoffset="59.69"></circle></svg><svg class="mr-dock-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6M12 8v10"></path></svg></span><span>Top</span></button>`;
+      footEl.innerHTML = `<div class="mr-foot-theme-slot" data-mr-foot-theme></div><a class="mr-tvmaze-credit" href="https://www.tvmaze.com/" target="_blank" rel="noopener noreferrer">TV data by TVmaze</a><button type="button" class="mr-dock-top-btn" data-mr-dock-top aria-label="Back to top" title="Back to top"><span class="mr-dock-ring-wrap"><svg class="mr-dock-ring" viewBox="0 0 24 24" aria-hidden="true"><circle class="mr-dock-ring-track" cx="12" cy="12" r="9.5"></circle><circle class="mr-dock-ring-prog" data-mr-dock-ring cx="12" cy="12" r="9.5" stroke-dasharray="59.69" stroke-dashoffset="59.69"></circle></svg><svg class="mr-dock-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6M12 8v10"></path></svg></span><span>Top</span></button>`;
       const themeSlot = footEl.querySelector("[data-mr-foot-theme]");
       const mirror = window.createThemeSwitchMirror?.(`night-mode-checkbox-mr-${suffix || "portal"}`);
       if (themeSlot && mirror) themeSlot.appendChild(mirror);
@@ -8715,8 +8707,8 @@
         probes.push(fetchIMDbDetails(item.imdbId, signal, true).then(handleResolved));
         probes.push(fetchTMDBAddonMeta(item.imdbId, item.type, signal, 6400).then(handleResolved));
         probes.push(fetchWikidataCerts(item.imdbId, signal, 5800).then(handleResolved));
-        if (omdbApiKey && round === 1) probes.push(fetchOMDbById(item.imdbId, signal, true).then(handleResolved));
-      } else if (omdbApiKey && item.title) {
+        if (omdbEnabled && round === 1) probes.push(fetchOMDbById(item.imdbId, signal, true).then(handleResolved));
+      } else if (omdbEnabled && item.title) {
         probes.push(fetchOMDb(item.title, { year: item.year }, signal).then(arr => {
           const hit = (arr || []).find(x => x?.age);
           if (hit) handleResolved(hit);

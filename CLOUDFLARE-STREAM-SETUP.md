@@ -22,15 +22,3 @@ npx wrangler deploy
 ```
 
 The Worker uses its existing Durable Object binding to remember the Stream video ID for each Drive file or source URL. The player loads HLS.js only when Cloudflare playback is selected. Subtitle loading and AI caption generation are not part of the player.
-
-### Optional Letterboxd ratings
-
-Letterboxd requires approved API access. If you have it, set the Worker secrets below and redeploy. Keep the secret out of frontend files.
-
-
-npx wrangler secret put LETTERBOXD_CLIENT_ID
-npx wrangler secret put LETTERBOXD_CLIENT_SECRET
-npx wrangler deploy
-
-
-The Worker uses client credentials for public film ratings and caches results for one day. Without these secrets the site continues to use its other sources. Access eligibility is decided by Letterboxd.

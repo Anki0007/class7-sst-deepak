@@ -7442,10 +7442,10 @@ html.day-theme-active .mr-consent-info [data-consent-meta],html.day-theme-active
   -webkit-tap-highlight-color:transparent;
 }
 .mr-consent-panel {
-  --cg-surface:rgba(29,42,61,.78);
+  --cg-surface:rgba(14,23,38,.90);
   --cg-line:rgba(206,222,244,.32);
-  --cg-text:#f3f6fc;
-  --cg-muted:#c9d6e7;
+  --cg-text:#ffffff;
+  --cg-muted:#e1ebfa;
   --cg-button:rgba(151,176,208,.18);
   background:var(--cg-surface)!important;
   border:1px solid var(--cg-line)!important;
@@ -7464,10 +7464,10 @@ html.day-theme-active .mr-consent-info [data-consent-meta],html.day-theme-active
   }
 }
 html.day-theme-active .mr-consent-panel {
-  --cg-surface:rgba(244,248,255,.78);
+  --cg-surface:rgba(248,250,255,.92);
   --cg-line:rgba(75,96,125,.38);
-  --cg-text:#19283b;
-  --cg-muted:#40536c;
+  --cg-text:#101827;
+  --cg-muted:#293b54;
   --cg-button:rgba(255,255,255,.38);
 }
 .mr-consent-head {gap:9px;margin-bottom:8px;align-items:center}
@@ -7561,20 +7561,15 @@ html.day-theme-active .mr-consent-backdrop.low-power .mr-consent-panel {--cg-sur
 .mr-image-rating.is-imdb {background:#f5c518;color:#111827;border-color:#fde68a}
 .mr-image-rating.is-tomato {background:#dc2626;color:#fff;border-color:#fca5a5}
 .mr-image-rating.is-metacritic {background:#22c55e;color:#052e16;border-color:#86efac}
-.mr-image-rating.is-letterboxd {background:#34495e;color:#b9ef74;border-color:#80b849}
 .mr-image-rating.is-tvmaze {background:#0ea5e9;color:#082f49;border-color:#7dd3fc}
 .mr-ep-thumb .mr-image-rating, .mr-consent-imdb-corner.mr-image-rating {
   position:absolute; right:3px; bottom:3px; top:auto; left:auto; z-index:3;
 }
-.mr-consent-panel {font-size:22.5px!important;line-height:1.48!important}
-.mr-consent-panel h2 {font-size:28.5px!important}
-.mr-consent-panel button, .mr-consent-check {font-size:21px!important}
-.mr-consent-info strong {font-size:22.5px!important}
-.mr-consent-info [data-consent-meta], .mr-consent-info [data-ep-date] {font-size:19.5px!important}
-.mr-consent-panel p, .mr-consent-check {font-weight:600}
 .mr-consent-panel .mr-consent-primary[aria-disabled="true"] {opacity:.78}
 .mr-consent-error {font-size:18px; font-weight:700; color:#ffdd88; padding:8px 10px; border-radius:8px; border:1px solid #e8a83e; background:rgba(108,61,0,.65)}
 html.day-theme-active .mr-consent-error {color:#633600;background:#fff1cc}
 .mr-consent-check.needs-check {outline:2px solid #f5ad37; outline-offset:3px; border-radius:8px; box-shadow:0 0 10px #e8a83e; animation:mr-check-attention .32s ease-in-out 2}
 @keyframes mr-check-attention {0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
 @media (prefers-reduced-motion:reduce) {.mr-consent-check.needs-check {animation:none}}
+
+.mr-tvmaze-credit {font-size:11px; color:inherit; text-decoration:underline; white-space:nowrap}
