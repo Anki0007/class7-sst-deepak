@@ -5,7 +5,9 @@
   "compatibility_date": "2026-10-13",
   "workers_dev": true,
   "keep_vars": true,
+  "ai": { "binding": "AI" },
   "vars": {
+    "IMAGE_MODERATION_ENABLED": "true",
     "ALLOWED_ORIGIN": "https://anki0007.github.io"
   },
   "durable_objects": {

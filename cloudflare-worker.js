@@ -441,6 +441,54 @@ async function isAdmin(request, url, env) {
   const response = await stub.fetch("https://admin-lock/check", { method: "POST", body: JSON.stringify({ token }) });
   return response.ok && (await response.json()).active === true;
 }
+// Only fetch known artwork CDNs. Redirects are rejected to prevent SSRF.
+const ART_HOSTS = ["media-amazon.com","ssl-images-amazon.com","tmdb.org","metahub.space","tvmaze.com","mzstatic.com","myanimelist.net","jikan.moe","justwatch.com","plex.tv","fanart.tv","wikimedia.org","wikipedia.org","imgur.com","themoviedb.org","googleusercontent.com"];
+function allowedArtwork(raw) {
+  try {
+    const u = new URL(raw);
+    return u.protocol === "https:" && !u.username && !u.password && !u.port &&
+      ART_HOSTS.some(h => u.hostname === h || u.hostname.endsWith("." + h));
+  } catch { return false; }
+}
+function hiddenArtwork(cors) {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="420" viewBox="0 0 300 420"><rect width="300" height="420" fill="#263244"/><text x="150" y="210" text-anchor="middle" fill="#cbd5e1" font-family="sans-serif" font-size="15">Image hidden</text></svg>';
+  return new Response(svg, {headers:{...cors,"Content-Type":"image/svg+xml","Cache-Control":"public, max-age=120","X-Content-Type-Options":"nosniff"}});
+}
+async function moderateArtwork(raw, env, cors) {
+  if (!allowedArtwork(raw) || !env.AI || env.IMAGE_MODERATION_ENABLED !== "true") return hiddenArtwork(cors);
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  const key = new Request("https://artwork-cache.internal/v1/" + await sha256Hex(raw));
+  if (cache) {
+    const hit = await cache.match(key).catch(() => null);
+    if (hit) return new Response(hit.body, {headers:{...Object.fromEntries(hit.headers), ...cors}});
+  }
+  try {
+    const res = await fetch(raw, {redirect:"error", signal:AbortSignal.timeout(7000)});
+    const type = (res.headers.get("content-type") || "").split(";")[0].toLowerCase();
+    if (!res.ok || !["image/jpeg","image/png","image/webp"].includes(type) || Number(res.headers.get("content-length") || 0) > 2500000) return hiddenArtwork(cors);
+    const reader = res.body.getReader(), chunks = [];
+    let size = 0;
+    while (true) {
+      const {done,value} = await reader.read();
+      if (done) break;
+      size += value.length;
+      if (size > 2500000) { await reader.cancel(); return hiddenArtwork(cors); }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) { bytes.set(chunk,offset); offset += chunk.length; }
+    const result = await env.AI.run("@cf/meta/llama-3.2-11b-vision-instruct", {
+      image:Array.from(bytes), temperature:0, max_tokens:12,
+      prompt:"Classify this artwork for a family-safe website. Reply only HIDE if it shows visible or partially exposed breasts, cleavage, nipples, genitals, intimate touching, kissing on the lips, sexual poses, or sexualized covering of breasts with hands. Reply SAFE only if none are present. If uncertain reply HIDE."
+    });
+    const answer = String(result?.response || "").trim().toUpperCase();
+    if (!/^SAFE[.!]?$/.test(answer)) return hiddenArtwork(cors);
+    const safe = new Response(bytes,{headers:{"Content-Type":type,"Cache-Control":"public, max-age=86400","X-Content-Type-Options":"nosniff"}});
+    if (cache) await cache.put(key,safe.clone()).catch(() => {});
+    return new Response(safe.body,{headers:{...Object.fromEntries(safe.headers),...cors}});
+  } catch { return hiddenArtwork(cors); }
+}
 export default {
   async fetch(request, env) {
     const { headers: cors, allowed } = corsHeaders(request, env);
@@ -452,6 +500,7 @@ export default {
     const action = url.searchParams.get("action");
     if (["student_activity", "student_session_check", "delete_student_events", "hide_student_events", "force_student_logout", "hide_student_name", "movie_request_create", "movie_request_review", "movie_request_delete", "movie_notif_clear"].includes(action) && request.method !== "GET" && request.headers.get("Origin") !== env.ALLOWED_ORIGIN) return json({ error: "Origin not allowed" }, 403, cors);
     const method = request.method;
+    if (action === "moderate_artwork" && method === "GET") return moderateArtwork(url.searchParams.get("url") || "", env, cors);
 
     try {
       if (action === "verify_admin") {
@@ -2617,7 +2666,7 @@ export default {
         const typeParam = cleanMovieReqText(url.searchParams.get("t") || "", 16).toLowerCase();
         if (!imdbId && titleQ.length < 2) return json({ error: "Valid IMDb ID or title required" }, 400, cors);
 
-        const edgeCacheKey = new Request(`https://cert-cache.internal/v2?id=${encodeURIComponent(imdbId)}&q=${encodeURIComponent(normMediaTitle(titleQ))}&y=${yearVal || ""}&t=${encodeURIComponent(typeParam)}`);
+        const edgeCacheKey = new Request(`https://cert-cache.internal/v3?id=${encodeURIComponent(imdbId)}&q=${encodeURIComponent(normMediaTitle(titleQ))}&y=${yearVal || ""}&t=${encodeURIComponent(typeParam)}`);
         const edgeCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
         if (edgeCache) {
           const cachedRes = await edgeCache.match(edgeCacheKey).catch(() => null);
@@ -2635,16 +2684,17 @@ export default {
         const certs = [];
         const seenCert = new Set();
         let resolvedSource = "";
+        let certSource = "IMDb";
         let imdbAttempted = false;
         let imdbSucceeded = false;
 
         const addCert = (country, rating) => {
           const r = String(rating || "").replace(/&amp;/g, "&").replace(/&#x2F;/gi, "/").replace(/\s+/g, " ").trim().slice(0, 32);
           if (!r || /^(not rated|unrated|nr|none|tbd|tba|n\/a|na|unknown|[QP]\d{3,})$/i.test(r)) return;
-          const k = `${country}:${r}`.toLowerCase();
+          const k = `${certSource}:${country}:${r}`.toLowerCase();
           if (seenCert.has(k)) return;
           seenCert.add(k);
-          certs.push({ country: country || "", rating: r });
+          certs.push({ country: country || "", rating: r, source: certSource });
         };
         const scrapeHtml = (html) => {
           const ldMatch = html.match(/"contentRating"\s*:\s*"([^"]{1,32})"/i);
@@ -2688,7 +2738,8 @@ export default {
 
         // 2. Auto-switch -> Official TMDB API (if configured via Worker secret TMDB_API_KEY)
         const tmdbKey = String(env.TMDB_API_KEY || "").trim();
-        if (!certs.length && imdbId && tmdbKey) {
+        if (imdbId && tmdbKey) {
+          certSource = "TMDB";
           try {
             const findRes = await fetch(`https://api.themoviedb.org/3/find/${imdbId}?external_source=imdb_id&api_key=${encodeURIComponent(tmdbKey)}`);
             if (findRes.ok) {
@@ -2723,7 +2774,8 @@ export default {
         }
 
         // 3. Auto-switch -> JustWatch GraphQL (official Indian CBFC & US OTT ageCertification)
-        if (!certs.length && titleQ) {
+        if (titleQ) {
+          certSource = "JustWatch";
           const jwSearchQueries = [titleQ];
           const baseTitleQ = titleQ.replace(/\s*[:\-–—]\s+.*$/, "").trim();
           if (baseTitleQ.length >= 2 && baseTitleQ.toLowerCase() !== titleQ.toLowerCase()) jwSearchQueries.push(baseTitleQ);

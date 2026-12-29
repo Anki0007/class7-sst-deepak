@@ -881,6 +881,10 @@
     return [...portraitPref, ...squareTail];
   }
 
+  function moderatedArtwork(raw) {
+    if (!raw || isAdminNow()) return raw;
+    return getWorkerBase() + "?action=moderate_artwork&url=" + encodeURIComponent(raw);
+  }
   function buildImageCandidates(itemOrUrl, targetWidth = 240, imdbId = null) {
     const urls = [];
     const add = (u) => { const c = cleanImgUrl(u); if (c && !urls.includes(c)) urls.push(c); };
@@ -899,7 +903,7 @@
       add(`https://images.metahub.space/poster/medium/${imdbId}/img`);
       add(`https://images.metahub.space/poster/small/${imdbId}/img`);
     }
-    return urls;
+    return urls.map(moderatedArtwork);
   }
   function fallbackTone(title) {
     let h = 0; const s = String(title || "X");
@@ -941,7 +945,7 @@
     const rest = cands.slice(1);
     const eager = Boolean(imgOpts?.eager);
     const searchThumbAttr = imgOpts?.searchSuggestion ? ' data-mr-search-thumb onload="window.__movieSuggestionThumbLoad(this)"' : "";
-    const rotAttr = distinctRot.length > 1 && !imgOpts?.searchSuggestion ? ` data-mr-rot-pool="${esc(JSON.stringify(distinctRot))}"` : "";
+    const rotAttr = distinctRot.length > 1 && !imgOpts?.searchSuggestion && isAdminNow() ? ` data-mr-rot-pool="${esc(JSON.stringify(distinctRot.map(moderatedArtwork)))}"` : "";
     return `${fb}<img src="${esc(cands[0])}"${rest.length ? ` data-fallbacks="${esc(rest.join("||"))}"` : ""}${rotAttr}${searchThumbAttr} class="${ad.blur ? "mr-adult-blur" : ""}" alt="" loading="${eager ? "eager" : "lazy"}" decoding="${eager ? "sync" : "async"}" referrerpolicy="no-referrer" onerror="window.__movieImgFallback(this)" />`;
   }
   function renderCastPhoto(rawUrlOrList, name, role = "") {
@@ -1317,7 +1321,11 @@
     if (!u || /^(N\/A|NA|NOT RATED|UNRATED|NR|UNKNOWN|NONE|TBC|TBA|UNCLASSIFIED|EXEMPT|PENDING|NOT APPLICABLE|TV-NR|E|CLEAN|EXPLICIT|UNSPECIFIED|-|—)$/i.test(u)) return null;
     if (/^(?:[QP]\d{3,}|(?:TT|NM)\d{5,})$/i.test(u) || /https?:\/\/|wikidata\.org|[{}<>[\]=]/i.test(s) || (/^\d+$/.test(u) && Number(u) > 21)) return null;
     const prio = agePriorityFromSource(src);
-    const makeAge = (short, minAge, tier, meaning, guide) => ({ short, minAge, tier, meaning, guide, prio, src: src || "" });
+    const makeAge = (short, minAge, tier, meaning, guide) => ({ short, minAge, tier, meaning, guide, prio, src: src || "", raw: s });
+    if (/^(?:R|TV-MA|MA17|R-17|NC-17)$/.test(u)) {
+      const minimum = u === "NC-17" ? 18 : 17;
+      return makeAge(u, minimum, "adult", "Mature certificate", "Age guidance varies by country and provider.");
+    }
     if (u.includes("RX") || u.includes("NC-17") || u.includes("NC17") || u.includes("TV-MA") || u === "TVMA" || u.includes("R-17") || u.includes("R18") || u.includes("18+") || u === "18" || u === "18A" || u === "R" || u === "A" || u === "X" || u === "M18" || u === "R21" || u.includes("FSK 18") || u.includes("U/A 18") || u.includes("UA 18") || u.includes("UA18") || u.includes("17+") || u.includes("ADULT") || u === "S" || u.startsWith("R -") || u.startsWith("R+") || u === "BBFC 18" || u === "MA17") {
       if (u === "A" || u.includes("U/A 18") || u.includes("UA 18") || u.includes("UA18")) {
         return makeAge("A (18+)", 18, "adult", "Adults Only — 18+ ke liye", "Sirf Adults (18+ viewers) ke liye suitable hai.");
@@ -1374,7 +1382,8 @@
       meaning: age.meaning || age.guide || "",
       guide: age.guide || age.meaning || "",
       prio: typeof age.prio === "number" ? age.prio : agePriorityFromSource(age.src || ""),
-      src: age.src || ""
+      src: age.src || "",
+      raw: age.raw || ""
     };
   }
   function getAgeCountdownParts(nowDate, unlockDate) {
@@ -1618,12 +1627,30 @@
   function renderImdbBadgeInline(rating, source, votes = null, large = false) {
     return `${renderProviderBrand(source, large)}${renderProviderScore(rating, source)}${renderProviderVotes(votes)}`;
   }
+  function certificateRegion(src) {
+    const s = String(src || "").toLowerCase();
+    if (/\b(?:in|india|cbfc)\b/.test(s)) return "IN";
+    if (/\b(?:us|usa|mpa|mpaa)\b/.test(s)) return "US";
+    if (/\b(?:gb|uk|bbfc)\b/.test(s)) return "GB";
+    if (/\b(?:au|australia)\b/.test(s)) return "AU";
+    return "";
+  }
+  function compareCertificates(a, b) {
+    const regionRank = x => ({IN:4, US:2, GB:2, AU:2}[certificateRegion(x?.src)] || 1);
+    const ra = regionRank(a), rb = regionRank(b);
+    if (ra !== rb) return ra - rb;
+    // Within one jurisdiction prefer the stricter certificate when sources disagree.
+    if (certificateRegion(a.src) && certificateRegion(a.src) === certificateRegion(b.src) && a.minAge !== b.minAge) return a.minAge - b.minAge;
+    return Number(a.prio || 0) - Number(b.prio || 0);
+  }
   function pickFirstValidAge(cands, src = "") {
-    for (const c of cands) {
-      if (c && typeof c === "object" && c.val != null) { const p = normalizeAge(c.val, c.src || src); if (p) return p; }
-      else if (c != null) { const p = normalizeAge(c, src); if (p) return p; }
+    const ages = [];
+    for (const c of cands || []) {
+      const p = c && typeof c === "object" && c.val != null
+        ? normalizeAge(c.val, c.src || src) : normalizeAge(c, src);
+      if (p) ages.push(p);
     }
-    return null;
+    return ages.sort((a,b) => compareCertificates(b,a))[0] || null;
   }
   function deepScanCertificates(root, depth = 0, out = [], seen = new Set(), insideCert = false) {
     if (!root || typeof root !== "object" || depth > 7 || seen.has(root)) return out;
@@ -2466,7 +2493,7 @@
           }).forEach(e => { if (e?.node?.rating) certCands.push({ val: e.node.rating, src: e?.node?.country?.id ? `IMDb ${e.node.country.id}` : "IMDb" }); });
         }
       }
-      const age = pickFirstValidAge(certCands, "IMDb") || pickFirstValidAge(deepScanCertificates(data), "IMDb");
+      const age = pickFirstValidAge([...certCands, ...deepScanCertificates(data)], "IMDb");
       const typeStr = String(s?.["@type"] || top?.titleType?.id || alt?.type || "").toLowerCase();
       const isSeries = typeStr.includes("series") || typeStr.includes("tv");
       const rawSeasonsArr = main?.episodes?.seasons || top?.episodes?.seasons || [];
@@ -3526,9 +3553,7 @@
       if (sameFamily && (!item.ratingVotes || data.ratingVotes > item.ratingVotes)) item.ratingVotes = parseVoteCount(data.ratingVotes);
     }
     if (data.age) {
-      const incPrio = Number(data.age.prio || 0);
-      const curPrio = Number(item.age?.prio || -1);
-      if (!item.age || incPrio > curPrio) item.age = data.age;
+      if (!item.age || compareCertificates(data.age, item.age) > 0) item.age = data.age;
     }
     if (data.year && !item.year) item.year = data.year;
     if (data.endYear && !item.endYear) item.endYear = data.endYear;
@@ -4173,7 +4198,7 @@
     const yearQ = isObj && itemOrId.year ? String(itemOrId.year).trim() : "";
     const typeQ = isObj && itemOrId.type ? String(itemOrId.type).trim() : "";
     if (!validId && titleQ.length < 2) return null;
-    const k = `w_cert_${validId || normStr(titleQ)}_${yearQ}_${typeQ}`;
+    const k = `w_cert_v3_${validId || normStr(titleQ)}_${yearQ}_${typeQ}`;
     if (enrichCache.has(k)) return enrichCache.get(k);
     try {
       const qs = new URLSearchParams({ action: "cert_lookup" });
@@ -4188,7 +4213,7 @@
       const age = pickFirstValidAge(
         certs.filter(c => c?.rating).map(c => ({
           val: c.rating,
-          src: c.country ? `${baseSrc} ${c.country}` : baseSrc
+          src: [c.source || baseSrc, c.country].filter(Boolean).join(" ")
         })),
         baseSrc
       );
@@ -5070,7 +5095,7 @@
       poster.classList.toggle("is-landscape", Boolean(thumb.isLandscape && !poster.classList.contains("wide")));
       if (pIm) {
         pIm.classList.toggle("mr-adult-blur", ad.blur);
-        if (thumb.url && cleanImgUrl(pIm.getAttribute("src") || "") !== thumb.url) pIm.src = thumb.url;
+        if (thumb.url && cleanImgUrl(pIm.getAttribute("src") || "") !== thumb.url) pIm.src = moderatedArtwork(thumb.url);
         pIm.removeAttribute("data-mr-rot-pool");
       }
     }
@@ -8347,7 +8372,7 @@
 
   function buildAgeCellInnerHTML(cleanAge, retrying = false) {
     if (cleanAge) {
-      return `<span class="mr-score-k">Age</span><span class="mr-score-v">${esc(cleanAge.short)}</span><span class="mr-score-sub">${esc(cleanAge.meaning || cleanAge.guide)}</span>`;
+      return `<span class="mr-score-k">Age</span><span class="mr-score-v">${esc(cleanAge.short)}</span><span class="mr-score-sub">${esc(cleanAge.src || "Certificate source unavailable")}</span>`;
     }
     if (retrying) {
       return `<span class="mr-score-k">Age</span><span class="mr-score-v mr-age-checking"><span class="mr-spin" style="width:10px;height:10px;flex-basis:10px;"></span>Checking...</span><span class="mr-score-sub">Cert verify ho raha hai</span>`;
@@ -8971,6 +8996,15 @@
       }
     }).catch(() => {});
     if (needBgAgeRetry) scheduleBackgroundAgeRetry(state.activeDetailItem, body, signal);
+    else if (navigator.onLine && !state.activeDetailItem._certificateVerified) {
+      const target = state.activeDetailItem;
+      fetchWorkerCerts(target, signal, 8000).then(result => {
+        if (!result?.age || signal.aborted || state.activeDetailItem !== target || !body.isConnected) return;
+        target._certificateVerified = true;
+        applyEnrichmentToItem(target, result);
+        patchDetailAgeUI(target, body, false);
+      }).catch(() => {});
+    }
     if (state.activeDetailItem._pendingCastContinuation) {
       state.activeDetailItem._pendingCastContinuation.then(() => {
         if (!signal?.aborted && state.activeDetailItem?.uid === targetUid && body.isConnected) {
@@ -9211,7 +9245,7 @@
     const longPlot = (item.plot || "").length > 260;
     const adultInfo = getAdultBlurState(item);
     if (item._spatialPalette) setSheetSpatialTheme(document.getElementById("movie-detail-sheet"), item._spatialPalette);
-    const heroSlides = collectHeroSlides(item);
+    const heroSlides = collectHeroSlides(item).map(moderatedArtwork);
     const blurCls = adultInfo.blur ? " mr-adult-blur" : "";
     const heroBgHtml = heroSlides.length
       ? `<img class="mr-cinema-bg-img is-layer-a${blurCls}" data-mr-hero-bg="a" data-mr-hero-bg-img src="${esc(heroSlides[0])}" alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />${heroSlides.length > 1 ? `<img class="mr-cinema-bg-img is-layer-b${blurCls}" data-mr-hero-bg="b" alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />` : ""}`
@@ -9306,7 +9340,7 @@
     if (bgA && heroSlides.length) {
       let sIdx = 0;
       const validSlides = [...heroSlides];
-      const posterFallbacks = [...new Set([...(item.posterPool || []), item.poster].map(cleanImgUrl).filter(Boolean).filter(u => !validSlides.includes(u)))];
+      const posterFallbacks = [...new Set([...(item.posterPool || []), item.poster].map(cleanImgUrl).filter(Boolean).map(moderatedArtwork).filter(u => !validSlides.includes(u)))];
       let triedPosterFb = false;
       let activeLayer = bgA;
       let standbyLayer = bgB || null;
@@ -9352,7 +9386,7 @@
         else if (dropSlideAndFallback(sIdx, bgA)) bgA.src = validSlides[sIdx];
       }
 
-      if (validSlides.length > 1 && standbyLayer) {
+      if (validSlides.length > 1 && standbyLayer && isAdminNow()) {
         const crossfadeNext = async () => {
           if (slideBusy || document.hidden || state.activeDetailState.trailerOpen) return;
           if (!activeLayer.isConnected || !standbyLayer?.isConnected || validSlides.length < 2) { clearHeroSlideTimer(); return; }
