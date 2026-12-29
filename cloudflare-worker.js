@@ -1,3 +1,22 @@
+let letterboxdToken = null;
+let letterboxdTokenJob = null;
+async function getLetterboxdToken(env) {
+  if (letterboxdToken && letterboxdToken.until > Date.now()) return letterboxdToken.value;
+  if (letterboxdTokenJob) return letterboxdTokenJob;
+  letterboxdTokenJob = (async () => {
+    const res = await fetch("https://api.letterboxd.com/api/v0/auth/token", {
+      method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded", Accept:"application/json"},
+      body:new URLSearchParams({grant_type:"client_credentials",client_id:env.LETTERBOXD_CLIENT_ID,client_secret:env.LETTERBOXD_CLIENT_SECRET}),
+      signal:AbortSignal.timeout(4000)
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!data.access_token) return null;
+    letterboxdToken = {value:data.access_token, until:Date.now() + Math.max(0, Number(data.expires_in || 300) - 60) * 1000};
+    return letterboxdToken.value;
+  })().finally(() => { letterboxdTokenJob = null; });
+  return letterboxdTokenJob;
+}
 const JSON_HEADERS = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
 const ACTIVITY_TTL_SECONDS = 48 * 60 * 60;
 const NOTES_SESSION_STALE_MS = 2 * 60 * 1000;
@@ -2654,6 +2673,29 @@ export default {
           status: 200,
           headers: { ...JSON_HEADERS, ...cors, "Cache-Control": `public, max-age=${ttl}` }
         });
+      }
+
+      if (action === "letterboxd_rating" && method === "GET") {
+        const id = url.searchParams.get("id") || "";
+        if (!/^tt[0-9]{6,10}$/.test(id)) return json({rating:null}, 400, cors);
+        if (!env.LETTERBOXD_CLIENT_ID || !env.LETTERBOXD_CLIENT_SECRET) return json({rating:null, configured:false}, 200, cors);
+        const key = new Request("https://letterboxd-rating.internal/v1/" + id);
+        const cache = typeof caches !== "undefined" ? caches.default : null;
+        const hit = cache ? await cache.match(key) : null;
+        if (hit) return new Response(hit.body, {headers:{...JSON_HEADERS, ...cors}});
+        try {
+          const token = await getLetterboxdToken(env);
+          if (!token) return json({rating:null}, 200, cors);
+          const res = await fetch("https://api.letterboxd.com/api/v0/films?filmId=" + encodeURIComponent("imdb:" + id), {
+            headers:{Authorization:"Bearer " + token, Accept:"application/json"}, signal:AbortSignal.timeout(4000)
+          });
+          if (!res.ok) return json({rating:null}, 200, cors);
+          const data = await res.json();
+          const value = Number(data.items?.[0]?.rating);
+          const body = JSON.stringify({rating:value > 0 && value <= 5 ? value : null, source:"Letterboxd"});
+          if (cache) await cache.put(key, new Response(body, {headers:{"Content-Type":"application/json","Cache-Control":"public, max-age=86400"}})).catch(() => {});
+          return new Response(body, {headers:{...JSON_HEADERS,...cors}});
+        } catch { return json({rating:null}, 200, cors); }
       }
 
       if (action === "youtube_oembed" && method === "GET") {

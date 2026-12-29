@@ -1541,7 +1541,7 @@
     let showPoster = item.type === "episode" ? (item.parentPoster || "") : (item.poster || "");
     let languageItem = item;
     let showRatingItem = item.type === "episode"
-      ? {rating:item.parentRating, ratingSource:item.parentRatingSource} : item;
+      ? {rating:item.parentRating, ratingSource:item.parentRatingSource, ratings:item.parentRatings || []} : item;
     // The request page already has the show's language. Keep it when building
     // an episode request and only consult IMDb when that information is absent.
     const hasLanguage = Boolean(item.originalLanguage || item.original_language ||
@@ -1574,47 +1574,44 @@
         <div class="mr-consent-show"><div class="mr-consent-poster"></div><div class="mr-consent-info"><strong data-consent-name></strong><div data-consent-meta></div><div data-consent-ratings></div></div></div>
         <div data-consent-episode></div>
         <p data-consent-text></p><button type="button" data-consent-lang></button>
-        <label class="mr-consent-check"><input type="checkbox" data-consent-check><span data-consent-label></span></label>
-        <div class="mr-consent-actions"><button type="button" data-consent-cancel></button><button type="button" class="mr-consent-primary" data-consent-ok disabled></button></div>
+        <label class="mr-consent-check"><input type="checkbox" data-consent-check><span data-consent-label></span></label><div class="mr-consent-error" role="status" aria-live="polite" hidden></div>
+        <div class="mr-consent-actions"><button type="button" data-consent-cancel></button><button type="button" class="mr-consent-primary" data-consent-ok aria-disabled="true"></button></div>
       </section>`;
       const panel = overlay.firstElementChild;
       const q = sel => panel.querySelector(sel);
       const isEp = item.type === "episode";
       const series = isEp || item.type === "series" || item.type === "anime" || Number(item.episodesCount) > 1;
-      const ep = isEp ? {name:item.title, image:{medium:item.poster}, airdate:item.airDate || item.year, season:item.seasonNum, number:item.episodeNum, rating:{average:item.rating,source:item.ratingSource}}
+      const ep = isEp ? {name:item.title, image:{medium:item.poster}, airdate:item.airDate || item.year, season:item.seasonNum, number:item.episodeNum, rating:{average:item.rating,source:item.ratingSource}, ratings:item.ratings || []}
         : series && Array.isArray(item._episodes) ? (item._episodes.find(e => e.season === item.matchedSeasonNum && e.number === item.episodeNum) || item._episodes.find(e => e.image?.medium) || item._episodes[0]) : null;
       const showName = isEp ? item.parentShow || item.title : item.title;
       const showYear = isEp ? item.parentYear : item.year;
       const end = item.endYear;
       const years = showYear ? String(showYear) + (series && end && end !== showYear ? " – " + end : series && item.statusObj?.key === "ongoing" ? " – " : "") : "";
-      q(".mr-consent-poster").innerHTML = renderPosterInner(showPoster ? [showPoster] : [], showName, "", 120, null, null, {preserveOrder:true});
+      q(".mr-consent-poster").innerHTML = renderPosterInner(showPoster ? [showPoster] : [], showName, "", 120, null, isEp ? {...item, title:item.parentShow || item.title} : item, {preserveOrder:true});
       q("[data-consent-name]").textContent = showName || "Untitled";
       q("[data-consent-meta]").textContent = [years, series ? "Series" : item.type || "Movie", rating].filter(Boolean).join(" · ");
-      function badges(obj) {
-        const values = [];
-        const add = (v, source) => { if (Number(v) > 0 && source && !values.some(x => x.ratingSource === source)) values.push({rating:Number(v),ratingSource:String(source)}); };
-        add(obj?.rating?.average ?? obj?.rating, obj?.rating?.source || obj?.ratingSource);
-        if (Array.isArray(obj?.ratings)) obj.ratings.forEach(r => add(r.value ?? r.rating, r.source));
-        add(obj?.imdbRating, "IMDb"); add(obj?.tomatoRating, "Rotten Tomatoes"); add(obj?.tvmazeRating, "TVMaze");
-        return values.filter(v => !/imdb/i.test(v.ratingSource)).map(renderSearchSuggestionRating).join(" ");
-      }
       function putImdbCorner(container, obj) {
-        if (!container || !obj) return;
-        const source = Number(obj.imdbRating) > 0 ? "IMDb" : (obj.rating?.source || obj.ratingSource || "");
-        const value = Number(obj.imdbRating || obj.rating?.average || obj.rating);
-        if (!source || !(value > 0) || (/tomato/i.test(source) ? value > 100 : value > 10)) return;
+        if (!container) return;
         container.querySelector(".mr-consent-imdb-corner")?.remove();
+        const r = bestRating(obj);
+        if (!r) return;
         const badge = document.createElement("span");
-        badge.className = "mr-consent-imdb-corner";
-        badge.setAttribute("aria-label", source + " " + value);
-        const brand = document.createElement("b"), score = document.createElement("span");
-        brand.textContent = source;
-        score.textContent = /tomato/i.test(source) ? value + "%" : "★ " + value.toFixed(1);
-        badge.append(brand, score);
+        badge.className = "mr-consent-imdb-corner mr-image-rating is-" + r.kind;
+        badge.setAttribute("aria-label", r.source + " " + imageRatingText(r));
+        badge.textContent = imageRatingText(r);
         container.appendChild(badge);
       }
       putImdbCorner(q(".mr-consent-poster"), showRatingItem);
-      q("[data-consent-ratings]").innerHTML = badges(showRatingItem || {});
+      if (item.imdbId && bestRating(showRatingItem)?.kind !== "imdb") {
+        Promise.allSettled([fetchIMDbDetails(item.imdbId, null, false), fetchOMDbById(item.imdbId, null, false), ...(!isEp && item.type === "movie" ? [fetchLetterboxdRating(item.imdbId, null)] : [])]).then(results => {
+          const entries = results.filter(x => x.status === "fulfilled" && x.value).map(x => x.value);
+          const candidates = [showRatingItem, ...entries].filter(Boolean).flatMap(x => [
+            ...(Array.isArray(x.ratings) ? x.ratings : []), ...(x.rating ? [{value:x.rating?.average ?? x.rating, source:x.rating?.source || x.ratingSource}] : [])
+          ]);
+          if (panel.isConnected) putImdbCorner(q(".mr-consent-poster"), {ratings:candidates});
+        }).catch(() => {});
+      }
+      q("[data-consent-ratings]").innerHTML = "";
       if (ep) {
         panel.classList.add("has-episode");
         const box = q("[data-consent-episode]");
@@ -1623,12 +1620,13 @@
         box.querySelector(".mr-consent-ep-img").innerHTML = renderPosterInner([ep.image?.medium, ep.image?.original].filter(Boolean), ep.name, "", 160);
         box.querySelector("[data-ep-name]").textContent = ep.name || "Episode";
         box.querySelector("[data-ep-date]").textContent = [ep.season && ep.number ? "S" + ep.season + " E" + ep.number : "", ep.airdate ? String(ep.airdate) : ""].filter(Boolean).join(" · ");
+        if (getEpisodeBlurState(ep, item)) box.querySelector(".mr-consent-ep-img img")?.classList.add("mr-adult-blur");
         putImdbCorner(box.querySelector(".mr-consent-ep-img"), ep);
-        box.querySelector("[data-ep-ratings]").innerHTML = badges(ep);
-        if (isEp && !Number(ep.rating?.average) && item.imdbId && item.seasonNum && item.episodeNum) {
+        box.querySelector("[data-ep-ratings]").innerHTML = "";
+        if (isEp && bestRating(ep)?.kind !== "imdb" && item.imdbId && item.seasonNum && item.episodeNum) {
           fetchIMDbSeasonEpisodes(item.imdbId, item.seasonNum, null).then(episodes => {
             const match = episodes?.find(e => Number(e.number) === Number(item.episodeNum) && Number(e.season) === Number(item.seasonNum));
-            if (match && box.isConnected) putImdbCorner(box.querySelector(".mr-consent-ep-img"), match);
+            if (match?.rating?.average && box.isConnected) putImdbCorner(box.querySelector(".mr-consent-ep-img"), match);
           }).catch(() => {});
         }
       }
@@ -1638,7 +1636,7 @@
         const t = consentLanguages[current] || consentLanguages.en;
         panel.setAttribute("lang", current);
         q("h2").textContent = t[0] + " · " + rating;
-        const typeWord = item.type === "episode" ? "episode" : item.type === "series" ? "series" : item.type === "anime" ? "anime" : "movie";
+        const typeWord = item.type === "episode" ? "TV series" : item.type === "series" ? "TV series" : item.type === "anime" ? "anime" : "movie";
         const fill = value => value.replace("{r}", rating).replace("{type}", typeWord);
         text.textContent = fill(t[1]);
         q("[data-consent-label]").textContent = fill(t[2]);
@@ -1653,11 +1651,29 @@
         resolve(value);
       }
       langBtn.onclick = () => { current = current === "en" ? (originalLang === "en" ? "hi" : originalLang) : "en"; translate(); };
-      const syncConsent = () => { ok.disabled = !check.checked; };
+      const error = q(".mr-consent-error"), checkLabel = q(".mr-consent-check");
+      let errorTimer;
+      const syncConsent = () => {
+        ok.setAttribute("aria-disabled", String(!check.checked));
+        if (check.checked) {
+          clearTimeout(errorTimer); checkLabel.classList.remove("needs-check");
+          error.hidden = true; error.textContent = "";
+        }
+      };
       check.addEventListener("change", syncConsent);
       check.addEventListener("input", syncConsent);
       q("[data-consent-close]").onclick = q("[data-consent-cancel]").onclick = () => close(false);
-      ok.onclick = () => { if (check.checked) close(true); };
+      ok.onclick = () => {
+        if (check.checked) { close(true); return; }
+        try { navigator.vibrate?.(80); } catch {}
+        error.textContent = current === "hi" ? "आगे बढ़ने के लिए पहले checkbox पर tick करें।" : "Please tick the checkbox before continuing.";
+        error.hidden = false;
+        checkLabel.classList.remove("needs-check");
+        void checkLabel.offsetWidth;
+        checkLabel.classList.add("needs-check");
+        clearTimeout(errorTimer);
+        errorTimer = setTimeout(() => checkLabel.classList.remove("needs-check"), 1800);
+      };
       overlay.addEventListener("cancel", e => { e.preventDefault(); close(false); });
       overlay.addEventListener("click", e => { e.stopPropagation(); });
       for (const type of ["pointerdown", "pointerup", "touchstart", "touchend"]) overlay.addEventListener(type, e => e.stopPropagation(), {passive:true});
@@ -2165,17 +2181,63 @@
     const kind = isYear ? "year" : (sSet.size === 1 ? "single" : "multi");
     return { kind, seasons: sSet.size, count, yearSeasons };
   }
+  function ratingKind(source) {
+    const n = String(source || "").toLowerCase().replace(/[^a-z]/g, "");
+    if (n.includes("imdb")) return "imdb";
+    if (n.includes("rotten") || n.includes("tomato")) return "tomato";
+    if (n.includes("metacritic") || n === "metascore") return "metacritic";
+    if (n.includes("letterboxd")) return "letterboxd";
+    if (n.includes("tvmaze")) return "tvmaze";
+    return n ? "generic" : "";
+  }
+  function ratingRank(source) {
+    return ({imdb:0,tomato:1,metacritic:2,letterboxd:3,tvmaze:4,generic:5})[ratingKind(source)] ?? 6;
+  }
+  function bestRating(obj) {
+    if (!obj) return null;
+    const list = [];
+    const add = (v, source) => {
+      const kind = ratingKind(source), n = Number(v);
+      const max = kind === "tomato" || kind === "metacritic" ? 100 : kind === "letterboxd" ? 5 : 10;
+      if (kind && Number.isFinite(n) && n > 0 && n <= max) list.push({value:n, source:String(source), kind});
+    };
+    add(obj.rating?.average ?? obj.rating, obj.rating?.source || obj.ratingSource);
+    if (Array.isArray(obj.ratings)) obj.ratings.forEach(r => add(r.value ?? r.rating, r.source));
+    add(obj.imdbRating, "IMDb"); add(obj.tomatoRating, "Rotten Tomatoes");
+    add(obj.metascore, "Metacritic"); add(obj.letterboxdRating, "Letterboxd"); add(obj.tvmazeRating, "TVMaze");
+    return list.sort((a,b) => ratingRank(a.source) - ratingRank(b.source))[0] || null;
+  }
+  function imageRatingText(r) {
+    if (!r) return "";
+    if (r.kind === "tomato") return Math.round(r.value) + "%";
+    if (r.kind === "metacritic") return String(Math.round(r.value));
+    return r.value.toFixed(1);
+  }
+  function updateImageScore(el, obj) {
+    const r = bestRating(obj);
+    if (!el || !r) return;
+    for (const kind of ["imdb","tomato","metacritic","letterboxd","tvmaze","generic"]) el.classList.remove("is-" + kind);
+    el.classList.remove("is-empty");
+    el.classList.add("mr-image-rating", "is-" + r.kind);
+    el.textContent = imageRatingText(r);
+    el.setAttribute("aria-label", r.source + " " + imageRatingText(r));
+    el.dataset.ratingSource = r.source;
+  }
+  function imageRatingHTML(obj, extraClass = "") {
+    const r = bestRating(obj);
+    return r ? `<span class="mr-image-rating is-${r.kind} ${extraClass}" aria-label="${esc(r.source)} ${imageRatingText(r)}">${imageRatingText(r)}</span>` : "";
+  }
   function normalizeEpRecord(ep) {
     const sn = Number(ep?.season), en = Number(ep?.number);
     if (!Number.isFinite(sn) || !Number.isFinite(en) || sn <= 0 || en <= 0) return null;
     const key = `${sn}_${en}`;
-    const rVal = ep.rating?.average ? Number(ep.rating.average) : null;
-    const rSrc = ep.ratingSource || ep.rating?.source || null;
+    const chosen = bestRating(ep);
+    const rVal = chosen?.value || null, rSrc = chosen?.source || null;
     const dur = parseDurationToMinutes(ep.runtime);
     return {
       id: ep.id || `ep_${key}`, season: sn, number: en, name: ep.name || `Episode ${en}`,
       airdate: ep.airdate || null, runtime: dur || null,
-      rating: rVal ? { average: rVal, source: rSrc || "TVMaze" } : null,
+      rating: rVal ? { average: rVal, source: rSrc } : null,
       summary: stripHtml(ep.summary || ""), image: ep.image?.medium ? { medium: ep.image.medium } : null, imdbId: ep.imdbId || null
     };
   }
@@ -2189,7 +2251,7 @@
     if ((inc.summary || "").length > (prev.summary || "").length) prev.summary = inc.summary;
     const rVal = inc.rating?.average ? Number(inc.rating.average) : null;
     const rSrc = inc.rating?.source || null;
-    if (rVal && (!prev.rating?.average || (rSrc === "IMDb" && prev.rating?.source !== "IMDb"))) prev.rating = { average: rVal, source: rSrc || prev.rating?.source || "TVMaze" };
+    if (rVal && rSrc && (!prev.rating?.average || ratingRank(rSrc) < ratingRank(prev.rating?.source))) prev.rating = { average: rVal, source: rSrc };
   }
   function enrichByTitleOrAirdate(canonicalArr, suppArr) {
     const byDate = new Map(), byName = new Map();
@@ -2956,7 +3018,7 @@
               year: ep.airdate ? parseInt(ep.airdate.slice(0, 4), 10) : top.year, airDate: ep.airdate || null,
               type: "episode", seasonNum: ep.season, episodeNum: ep.number, imdbId: top.imdbId,
               poster: ep.image?.medium || top.poster, posterPool: [ep.image?.medium, top.poster].filter(Boolean),
-              rating: ep.rating?.average ? Number(ep.rating.average) : top.rating, ratingSource: ep.rating?.average ? "TVMaze" : top.ratingSource,
+              rating: ep.rating?.average ? Number(ep.rating.average) : null, ratingSource: ep.rating?.average ? "TVMaze" : null,
               genres: top.genres, runtime: ep.runtime ? `${ep.runtime}m` : top.runtime, plot: stripHtml(ep.summary || ""), sources: ["TVMaze"], isExactEpisodeHit: true
             });
           } catch {}
@@ -2976,7 +3038,7 @@
                   year: ep.airdate ? parseInt(ep.airdate.slice(0, 4), 10) : top.year, airDate: ep.airdate || null,
                   type: "episode", seasonNum: ep.season, episodeNum: ep.number, imdbId: top.imdbId,
                   poster: ep.image?.medium || top.poster, posterPool: [ep.image?.medium, top.poster].filter(Boolean),
-                  rating: ep.rating?.average ? Number(ep.rating.average) : top.rating, ratingSource: ep.rating?.average ? "TVMaze" : top.ratingSource,
+                  rating: ep.rating?.average ? Number(ep.rating.average) : null, ratingSource: ep.rating?.average ? "TVMaze" : null,
                   genres: top.genres, runtime: ep.runtime ? `${ep.runtime}m` : null, plot: stripHtml(ep.summary || ""), sources: ["TVMaze"], isExactEpisodeHit: true
                 });
               }
@@ -3479,6 +3541,10 @@
       uid: x.imdbID ? `imdb_${x.imdbID}` : `omdb_${normStr(x.Title)}`, title: x.Title, year: Number.isFinite(yr) ? yr : null,
       releaseInfo: x.Year && x.Year !== "N/A" ? x.Year : null, type: x.Type === "series" ? "series" : (x.Type === "episode" ? "episode" : "movie"),
       imdbId: x.imdbID || null, poster, posterPool: poster ? [poster] : [], rating: rVal, ratingSource: rVal ? "IMDb" : null,
+      ratings: [
+        ...(Array.isArray(x.Ratings) ? x.Ratings.filter(r => r.Source === "Rotten Tomatoes").map(r => ({source:"Rotten Tomatoes", value:parseFloat(r.Value)})) : []),
+        ...(Number(x.Metascore) > 0 ? [{source:"Metacritic",value:Number(x.Metascore)}] : [])
+      ],
       ratingVotes: x.imdbVotes && x.imdbVotes !== "N/A" ? Number(String(x.imdbVotes).replace(/,/g, "")) : null, age: normalizeAge(x.Rated, "OMDb"),
       cast: x.Actors && x.Actors !== "N/A" ? x.Actors.split(",").map(s => s.trim()) : [],
       directors: x.Director && x.Director !== "N/A" ? x.Director.split(",").map(s => s.trim()) : [],
@@ -3577,6 +3643,23 @@
       return res;
     } catch { return null; }
   }
+  let letterboxdConfigured = null;
+  async function fetchLetterboxdRating(imdbId, signal) {
+    if (letterboxdConfigured === false || !/^tt[0-9]{6,10}$/i.test(imdbId || "")) return null;
+    const key = "letterboxd_rating_" + imdbId;
+    if (enrichCache.has(key)) return enrichCache.get(key);
+    try {
+      const d = await fetchJSON(getWorkerBase() + "?action=letterboxd_rating&id=" + encodeURIComponent(imdbId), signal, 8500);
+      const value = Number(d?.rating);
+      if (value > 0 && value <= 5) {
+        const result = {ratings:[{source:"Letterboxd",value}]};
+        enrichCache.set(key, result);
+        return result;
+      }
+      if (d?.configured === false) { letterboxdConfigured = false; enrichCache.set(key, null); }
+    } catch {}
+    return null;
+  }
   async function fetchOMDbById(imdbId, signal, fullPlot = false) {
     if (!omdbApiKey || !imdbId) return null;
     const key = `omdb_i_${imdbId}${fullPlot ? "_full" : ""}`; if (enrichCache.has(key)) return enrichCache.get(key);
@@ -3609,6 +3692,10 @@
     if (!data) return;
     if (data.title && !item.title) item.title = data.title;
     const prevRatingSrc = item.ratingSource || "";
+    if (Array.isArray(data.ratings) && data.ratings.length) {
+      item.ratings = [...(item.ratings || []), ...data.ratings].filter((r,i,a) => a.findIndex(x => x.source === r.source) === i);
+    }
+    const preferred = bestRating({rating:item.rating, ratingSource:item.ratingSource, ratings:[...(item.ratings || []), ...(data.ratings || []), ...(data.rating ? [{value:data.rating,source:data.ratingSource}] : [])]});
     if (data.rating && data.ratingIsCanonical && /imdb/i.test(String(data.ratingSource || ""))) {
       item.rating = Number(data.rating);
       item.ratingSource = "IMDb";
@@ -3619,6 +3706,9 @@
       item.ratingSource = data.ratingSource || "Rating";
       if (data.ratingSource !== prevRatingSrc) item.ratingVotes = parseVoteCount(data.ratingVotes);
       else if (data.ratingVotes && !item.ratingVotes) item.ratingVotes = parseVoteCount(data.ratingVotes);
+    }
+    if (preferred && (!item.rating || ratingRank(preferred.source) < ratingRank(item.ratingSource))) {
+      item.rating = preferred.value; item.ratingSource = preferred.source;
     }
     if (data.ratingVotes && !item._imdbRatingVerified) {
       const incSrc = data.ratingSource || "";
@@ -4415,6 +4505,7 @@
     const effYear = (item.type === "episode" && item.parentYear) ? item.parentYear : item.year;
     const notifyMedia = () => { try { item._onMediaProgress?.(item); } catch {} };
     if (item.imdbId) {
+      if (effType === "movie" && ratingRank(bestRating(item)?.source) > 3) jobs.push(fetchLetterboxdRating(item.imdbId, signal).then(d => { if (d) { applyEnrichmentToItem(item, d); notifyMedia(); } }));
       // IMDb prioritized first; Worker multi-source credits (TMDB/TVMaze/Wikidata/IMDb fullcredits) + Cinemeta + TMDB-Pub run alongside
       jobs.push(fetchIMDbDetails(item.imdbId, signal, true).then(d => { applyEnrichmentToItem(item, d); notifyMedia(); }));
       jobs.push(fetchWorkerShowCredits(item.imdbId, effType, signal).then(d => { if (d) { applyEnrichmentToItem(item, d); notifyMedia(); } }));
@@ -6941,10 +7032,10 @@
         if (expAt && (!grp.earliestExp || expAt < grp.earliestExp)) grp.earliestExp = expAt;
       }
 
-      const renderPosterCornerRatingHTML = (val, extraAttr = "", cornerCls = "") => {
-        const num = Number(val);
-        if (!Number.isFinite(num) || num <= 0) return extraAttr ? `<span class="mr-poster-imdb-corner${cornerCls ? ` ${cornerCls}` : ""} is-empty" ${extraAttr}></span>` : "";
-        return `<span class="mr-poster-imdb-corner${cornerCls ? ` ${cornerCls}` : ""}" ${extraAttr} aria-label="Rating ${num.toFixed(1)}">★ ${num.toFixed(1)}</span>`;
+      const renderPosterCornerRatingHTML = (best, extraAttr = "", cornerCls = "") => {
+        const base = "mr-poster-imdb-corner" + (cornerCls ? " " + cornerCls : "");
+        if (!best) return extraAttr ? `<span class="${base} is-empty" ${extraAttr}></span>` : "";
+        return `<span class="${base} mr-image-rating is-${best.kind}" data-rating-source="${esc(best.source)}" ${extraAttr} aria-label="${esc(best.source)} ${imageRatingText(best)}">${imageRatingText(best)}</span>`;
       };
 
       const renderSingleCard = (req) => {
@@ -6956,7 +7047,8 @@
         const yearStr = req.year ? formatYearDisplay(req) : "";
         const cleanReqAge = sanitizeAgeDisplay(req.age || heroMeta.age);
         const taglineTxt = String(req.tagline || heroMeta.tagline || "").trim();
-        const ratingVal = req.rating || heroMeta.rating || null;
+        const reqBest = [bestRating(req), bestRating(heroMeta)].filter(Boolean).sort((a,b) => ratingRank(a.source) - ratingRank(b.source))[0];
+        const ratingVal = reqBest?.value || null;
         const genresArr = (req.genres?.length ? req.genres : (heroMeta.genres || [])).slice(0, 3);
         const showSt = req.statusObj || heroMeta.statusObj || null;
         const mPlotTxt = String([req.plot, heroMeta.plot].filter(Boolean).sort((a, b) => b.length - a.length)[0] || "").trim();
@@ -6998,7 +7090,7 @@
           <div class="mr-req-hero-row is-float-flow">
             <div class="mr-req-poster" role="button" tabindex="0" data-mr-open-req="${esc(req.id)}" aria-label="Open ${esc(req.title)} details">
               ${renderPosterInner(reqPosterList, req.title, yearStr || req.type, 240, req.imdbId, req, { eager: true })}
-              ${renderPosterCornerRatingHTML(ratingVal, `data-mr-req-score="${esc(hKey)}"`)}
+              ${renderPosterCornerRatingHTML(reqBest, `data-mr-req-score="${esc(hKey)}"`)}
             </div>
             <div class="mr-req-hero-top">
               <div class="mr-req-top-left">
@@ -7056,7 +7148,8 @@
         const yearStr = grp.year ? String(grp.year) : (heroMeta.year ? String(heroMeta.year) : "");
         const cleanGrpAge = sanitizeAgeDisplay(grp.age || heroMeta.age);
         const taglineTxt = String(grp.tagline || grp.firstReq?.tagline || heroMeta.tagline || "").trim();
-        const ratingVal = grp.rating || heroMeta.rating || null;
+        const grpBest = [bestRating(grp), bestRating(grp.firstReq), bestRating(heroMeta)].filter(Boolean).sort((a,b) => ratingRank(a.source) - ratingRank(b.source))[0];
+        const ratingVal = grpBest?.value || null;
         const showSt = grp.firstReq?.statusObj || heroMeta.statusObj || null;
         const genresArr = (grp.genres?.length ? grp.genres : (heroMeta.genres || [])).slice(0, 3);
         const genreHtml = genresArr.map(g => `<span class="mr-genre-pill" role="button" tabindex="0" data-mr-open-parent="${esc(grp.firstReq.id)}">${esc(g)}</span>`).join("");
@@ -7076,8 +7169,8 @@
             const epStHtml = renderStatusBadgeHTML(st, { withText: false, title: stLabel });
             const epCode = `S${String(ep.seasonNum || sNum).padStart(2, "0")}E${String(ep.episodeNum || 1).padStart(2, "0")}`;
             const epHyd = epHydrateCache.get(`${ep.imdbId || grp.imdbId || normStr(grp.showTitle)}_s${Number(ep.seasonNum || sNum)}_e${Number(ep.episodeNum || 1)}`) || {};
-            const epRateRaw = ep.rating || epHyd.rating || null;
-            const epRate = epRateRaw ? Number(epRateRaw).toFixed(1) : "";
+            const epBest = [bestRating(ep), bestRating(epHyd)].filter(Boolean).sort((a,b) => ratingRank(a.source) - ratingRank(b.source))[0];
+            const epRate = epBest?.value || "";
             const epDate = ep.airDate ? formatShortDate(ep.airDate) : formatReqTime(ep.createdAt);
             const epPlot = String(ep.plot || epHyd.plot || "").trim();
             const epMediaHtml = buildSheetMediaButtonsHTML(ep.imdbId || grp.imdbId, ep.seasonNum || sNum, ep.episodeNum, { title: `${grp.showTitle} ${epCode} · ${ep.title}`, showTitle: grp.showTitle });
@@ -7108,7 +7201,7 @@
               <div class="mr-req-ep-flow">
                 <div class="mr-ep-thumb mr-req-ep-thumb" role="button" tabindex="0" data-mr-open-req="${esc(ep.id)}" aria-label="Open ${esc(ep.title)}">
                   ${renderThumbImg(ep.poster, epCode, getAdultBlurState(ep).blur, { eager: true })}
-                  ${renderPosterCornerRatingHTML(epRate, `data-mr-req-ep-rate="${esc(ep.id)}"`, "is-ep-tl")}
+                  ${renderPosterCornerRatingHTML(epBest, `data-mr-req-ep-rate="${esc(ep.id)}"`, "is-ep-br")}
                 </div>
                 <div class="mr-req-rtools-top">
                   ${epStHtml}
@@ -7146,7 +7239,7 @@
             <div class="mr-req-hero-row is-float-flow">
               <div class="mr-req-poster" role="button" tabindex="0" data-mr-open-parent="${esc(grp.firstReq.id)}" aria-label="Open ${esc(grp.showTitle)} series details">
                 ${renderPosterInner([...(heroMeta.posters || []), ...(grp.posters || []), ...(grp.firstReq?.posters || []), grp.firstReq?.parentPoster || (grp.firstReq?.type !== "episode" ? grp.poster : ""), ...eps.map(e => e.parentPoster)].filter(Boolean), grp.showTitle, yearStr || "Series", 240, grp.imdbId, grp.firstReq, { eager: true })}
-                ${renderPosterCornerRatingHTML(ratingVal, `data-mr-req-score="${esc(hKey)}"`)}
+                ${renderPosterCornerRatingHTML(grpBest, `data-mr-req-score="${esc(hKey)}"`)}
               </div>
               <div class="mr-req-hero-top">
                 <div class="mr-req-top-left">
@@ -7387,12 +7480,13 @@
                 const pEl = panel.querySelector(`[data-mr-req-ep-plot="${cssEsc(reqEp.id)}"]`);
                 if (updateHydratedPlotEl(pEl, reqEp.plot)) touchedCached = true;
               }
-              if (!reqEp.rating && mEp.rating?.average) {
+              if (mEp.rating?.average && ratingRank(mEp.rating.source) < ratingRank(reqEp.ratingSource)) {
                 reqEp.rating = Number(mEp.rating.average);
+                reqEp.ratingSource = mEp.rating.source;
                 const prevH = epHydrateCache.get(epK) || {};
-                epHydrateCache.set(epK, { ...prevH, rating: reqEp.rating });
+                epHydrateCache.set(epK, { ...prevH, rating: reqEp.rating, ratingSource: reqEp.ratingSource });
                 const rEl = panel.querySelector(`[data-mr-req-ep-rate="${cssEsc(reqEp.id)}"]`);
-                if (rEl) { rEl.textContent = `★ ${Number(reqEp.rating).toFixed(1)}`; rEl.classList.remove("is-empty"); }
+                if (rEl) updateImageScore(rEl, reqEp);
               }
             }
           }
@@ -7425,7 +7519,7 @@
                 jobs.push(fetchTMDBAddonMeta(tmp.imdbId, tType, null));
               }
               const groupEps = isSer ? baseList.filter(r => r && (r.type === "episode" || r.seasonNum) && (!tmp.imdbId || r.imdbId === tmp.imdbId) && normStr(r.parentShow || r.title) === normStr(tQ)) : [];
-              const seasonsNeeded = [...new Set(groupEps.filter(e => (!String(e.plot || "").trim() || !e.rating) && e.seasonNum).map(e => Number(e.seasonNum)))].slice(0, 4);
+              const seasonsNeeded = [...new Set(groupEps.filter(e => (!String(e.plot || "").trim() || bestRating(e)?.kind !== "imdb") && e.seasonNum).map(e => Number(e.seasonNum)))].slice(0, 4);
               if (tmp.imdbId && seasonsNeeded.length) {
                 for (const sn of seasonsNeeded) {
                   jobs.push(fetchIMDbSeasonEpisodes(tmp.imdbId, sn, null).then(eps => { if (eps?.length) tmp._epHydrateList = [...(tmp._epHydrateList || []), ...eps]; }));
@@ -7456,15 +7550,14 @@
                     const pEl = panel.querySelector(`[data-mr-req-ep-plot="${cssEsc(reqEp.id)}"]`);
                     if (updateHydratedPlotEl(pEl, cleanP)) scheduleReqLayoutSync(panel);
                   }
-                  const mRate = matchEp.rating?.average ? Number(matchEp.rating.average) : null;
-                  if (mRate && (!reqEp.rating || Number(reqEp.rating) <= 0)) {
-                    reqEp.rating = mRate;
-                    epHydCur.rating = mRate;
+                  const mRate = bestRating(matchEp);
+                  if (mRate && ratingRank(mRate.source) < ratingRank(reqEp.ratingSource)) {
+                    reqEp.rating = mRate.value; reqEp.ratingSource = mRate.source;
+                    epHydCur.rating = mRate.value; epHydCur.ratingSource = mRate.source;
                     updatedEpAny = true;
                     const rEl = panel.querySelector(`[data-mr-req-ep-rate="${cssEsc(reqEp.id)}"]`);
                     if (rEl) {
-                      rEl.textContent = `★ ${mRate.toFixed(1)}`;
-                      rEl.classList.remove("is-empty");
+                      updateImageScore(rEl, reqEp);
                     }
                   }
                   if (epHydCur.plot || epHydCur.rating) epHydrateCache.set(epK, epHydCur);
@@ -7508,11 +7601,10 @@
                 }
                 if (meta.rating) {
                   const scEl = cardEl.querySelector(`[data-mr-req-score="${cssEsc(hk)}"]`);
-                  if (scEl && scEl.classList.contains("is-empty")) {
+                  if (scEl && ratingRank(meta.ratingSource) < ratingRank(scEl.dataset.ratingSource)) {
                     const num = Number(meta.rating);
                     if (Number.isFinite(num) && num > 0) {
-                      scEl.textContent = `★ ${num.toFixed(1)}`;
-                      scEl.classList.remove("is-empty");
+                      updateImageScore(scEl, meta);
                     }
                   }
                 }
@@ -9144,7 +9236,7 @@
       const isEpHighlighted = (item.highlightSeasonNum || item.seasonNum) === ep.season && (item.highlightEpisodeNum || item.episodeNum) === ep.number;
       return `<div class="mr-ep-card ${isEpHighlighted ? "highlight" : ""} ${upcoming ? "upcoming" : ""}" data-mr-ep-card>
         <div class="mr-ep-flow">
-          <div class="mr-ep-thumb">${renderThumbImg(ep.image?.medium, code, getEpisodeBlurState(ep, item), epIdx < 8 ? { eager: true } : null)}${rateVal && rateSrc ? `<span class="mr-poster-imdb-corner is-ep-br" aria-label="${esc(rateSrc)} ${rateVal}">${esc(rateSrc)} ★ ${rateVal}</span>` : ""}</div>
+          <div class="mr-ep-thumb">${renderThumbImg(ep.image?.medium, code, getEpisodeBlurState(ep, item), epIdx < 8 ? { eager: true } : null)}${imageRatingHTML(ep, "is-episode")}</div>
           <div class="mr-ep-rtools">
             <button type="button" class="mr-ep-req ${epBtnCls}" data-mr-ep-req="${esc(epUid)}" data-ep-s="${ep.season}" data-ep-n="${ep.number}" data-ep-name="${esc(ep.name)}" data-ep-air="${esc(ep.airdate || "")}" data-ep-rt="${esc(durText || "")}" data-ep-rate="${esc(rateVal || "")}" data-ep-rsrc="${esc(rateSrc)}" data-ep-img="${esc(ep.image?.medium || "")}" data-ep-plot="${esc(summary.slice(0, 1800))}">${epBtnTxt}</button>
           </div>
@@ -10074,7 +10166,7 @@
           episodesCount: item.episodesCount || null,
           languages: item.languages || [],
           originalLanguage: item.originalLanguage || item.original_language || "",
-          parentRating: item.rating || null, parentRatingSource: item.ratingSource || "",
+          parentRating: item.rating || null, parentRatingSource: item.ratingSource || "", parentRatings: item.ratings || [],
           genres: item.genres || [],
           cast: item.cast || [],
           directors: item.directors || [],
