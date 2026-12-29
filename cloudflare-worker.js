@@ -1467,7 +1467,7 @@ export default {
               creditItems.push({
                 title: kfTitle,
                 year: Number.isFinite(kfYear) ? kfYear : null,
-                type: "movie",
+                type: null,
                 poster: null,
                 imdbRank: h.rank || null,
                 matchedCreditRole: kfRole,
@@ -1499,7 +1499,7 @@ export default {
               imdbId: hid,
               title: String(h.l).trim(),
               year: h.y ? Number(h.y) : null,
-              type: isSeries ? "series" : "movie",
+              type: isSeries ? "series" : (/movie|feature|short/.test(qid) ? "movie" : null),
               poster: typeof h.i?.imageUrl === "string" ? h.i.imageUrl : null,
               imdbRank: h.rank || null,
               cast: h.s ? String(h.s).split(",").map(s => s.trim()).filter(Boolean) : []
@@ -1520,7 +1520,7 @@ export default {
             imdbId: postImdb || null,
             title: cleaned,
             year: yr,
-            type: isTv ? "series" : "movie",
+            type: isTv ? "series" : (/^\/movies?\//i.test(c.url) || /\bmovies?\b/i.test(String(c.category || "")) ? "movie" : null),
             poster: (typeof c.poster === "string" && /^https:/i.test(c.poster)) ? c.poster : (typeof c.image === "string" && /^https:/i.test(c.image) ? c.image : null),
             rating: (typeof c.rating === "number" && c.rating > 0) ? Number(c.rating) : null,
             genres: c.category ? [String(c.category).replace(/\s*(?:TV Series|TV Shows|Movies)$/i, "").trim()].filter(Boolean) : []
@@ -1701,7 +1701,7 @@ export default {
                         imdbId: tt,
                         title: t.trim(),
                         year: node?.releaseYear?.year ? Number(node.releaseYear.year) : null,
-                        type: isTv ? "series" : "movie",
+                        type: isTv ? "series" : (tType === "movie" || tType === "short" ? "movie" : null),
                         poster: node?.primaryImage?.url || null,
                         rating: node?.ratingsSummary?.aggregateRating ? Number(node.ratingsSummary.aggregateRating) : null,
                         ratingVotes: node?.ratingsSummary?.voteCount || null,
@@ -2684,7 +2684,7 @@ export default {
             relation,
             title,
             year: year || null,
-            type: type || "movie",
+            type: type || null,
             poster: poster || "",
             rating: rating || null
           }));

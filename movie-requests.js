@@ -5,6 +5,13 @@
 (() => {
   if (window.MoviePortal && window.MoviePortal.__ready) return;
 
+  function getTitleTypeLabel(item) {
+    if (!item || item.typeUncertain) return "";
+    const labels = { movie: "Movie", series: "Series", tv: "Series", anime: "Anime", "anime movie": "Anime Movie", episode: "Episode" };
+    const key = String(item.type || "").trim().toLowerCase();
+    return Object.hasOwn(labels, key) ? labels[key] : "";
+  }
+
   const REQ_KEY = "cinespace_saved_requests_v3";
   const NOTIF_KEY = "cinespace_movie_notifs_v1";
   const HIST_KEY = "cinespace_recent_searches_v1";
@@ -2619,7 +2626,7 @@
         return {
           uid: id ? `imdb_${id}` : `imdb_${normStr(title)}_${yr || ""}`, title,
           altTitle: aka && normStr(aka) !== normStr(title) ? aka : null, year: Number.isFinite(yr) ? yr : null,
-          endYear: null, type: "movie", typeUncertain: true, imdbId: id,
+          endYear: null, type: null, typeUncertain: true, imdbId: id,
           poster: x["#IMG_POSTER"] || null, posterPool: x["#IMG_POSTER"] ? [x["#IMG_POSTER"]] : [],
           rating: x["#RATING"] ? Number(x["#RATING"]) : null, ratingSource: x["#RATING"] ? "IMDb" : null,
           age: pickFirstValidAge([x["#CONTENT_RATING"], x["#CERTIFICATE"], x["#RATED"]], "IMDb"),
@@ -2738,7 +2745,7 @@
       const res = {
         rating: hasValidRating ? ratingNumber : null, ratingSource: hasValidRating ? "IMDb" : null, ratingVotes: hasValidRating ? ratingVotes : null, ratingIsCanonical: hasValidRating, age,
         year: Number(top?.releaseYear?.year || alt?.year || (s?.datePublished ? String(s.datePublished).slice(0, 4) : 0)) || null,
-        endYear: Number(top?.releaseYear?.endYear || 0) || null, type: isSeries ? "series" : (typeStr ? "movie" : null),
+        endYear: Number(top?.releaseYear?.endYear || 0) || null, type: isSeries ? "series" : (/^(movie|featurefilm|shortfilm|tvmovie)$/.test(typeStr) ? "movie" : null),
         seasonsCount: isSeries && seasonsArrLen ? seasonsArrLen : null,
         episodesCount: isSeries ? (main?.episodes?.episodes?.total ?? top?.episodes?.episodes?.total ?? null) : null,
         isYearSeasonScheme: Boolean(isSeries && !cleanSeasonsArr.length && yearSeasonsArr.length),
@@ -3544,7 +3551,8 @@
           uid: `wiki_${pm?.pageid || cand.pageid || normStr(cleanTitle)}`,
           title: cleanTitle,
           year: Number.isFinite(yr) ? yr : null,
-          type: /\banime\b/i.test(desc + " " + cand.title) ? "anime" : (isTv ? "series" : "movie"),
+          type: /\banime\b/i.test(desc + " " + cand.title) ? "anime" : (isTv ? "series" : null),
+          typeUncertain: true,
           poster, posterPool: poster ? [poster] : [],
           plot: desc || cand.snippet || "",
           cast: isCreditHit ? [wikiPeople[0]?.name || query.trim()] : [],
@@ -3563,7 +3571,7 @@
     const rVal = x.imdbRating && x.imdbRating !== "N/A" ? Number(x.imdbRating) : null;
     return {
       uid: x.imdbID ? `imdb_${x.imdbID}` : `omdb_${normStr(x.Title)}`, title: x.Title, year: Number.isFinite(yr) ? yr : null,
-      releaseInfo: x.Year && x.Year !== "N/A" ? x.Year : null, type: x.Type === "series" ? "series" : (x.Type === "episode" ? "episode" : "movie"),
+      releaseInfo: x.Year && x.Year !== "N/A" ? x.Year : null, type: ["movie", "series", "episode"].includes(x.Type) ? x.Type : null,
       imdbId: x.imdbID || null, poster, posterPool: poster ? [poster] : [], rating: rVal, ratingSource: rVal ? "IMDb" : null,
       ratings: [
         ...(Array.isArray(x.Ratings) ? x.Ratings.filter(r => r.Source === "Rotten Tomatoes").map(r => ({source:"Rotten Tomatoes", value:parseFloat(r.Value)})) : []),
@@ -3622,7 +3630,7 @@
         if (!t?.title) continue;
         out.push({
           uid: t.imdbId ? `imdb_${t.imdbId}` : `sg_${normStr(t.title)}_${t.year || ""}`,
-          title: t.title, year: t.year || null, type: t.type || "movie", imdbId: t.imdbId || null,
+          title: t.title, year: t.year || null, type: t.type || null, typeUncertain: !t.type, imdbId: t.imdbId || null,
           poster: t.poster || null, posterPool: t.poster ? [t.poster] : [],
           imdbRank: t.imdbRank || 999999, cast: Array.isArray(t.cast) ? t.cast : [],
           sources: ["IMDb"]
@@ -3637,7 +3645,7 @@
         const isCredit = Boolean(itemPersonKey || (data.personFound && !titleMatched));
         out.push({
           uid: c.imdbId ? `imdb_${c.imdbId}` : `credit_${normStr(c.title)}_${c.year || ""}`,
-          title: c.title, year: c.year || null, type: c.type || "movie", imdbId: c.imdbId || null,
+          title: c.title, year: c.year || null, type: c.type || null, typeUncertain: !c.type, imdbId: c.imdbId || null,
           poster: c.poster || null, posterPool: c.poster ? [c.poster] : [],
           rating: c.rating || null, ratingSource: c.rating ? "IMDb" : null, ratingVotes: c.ratingVotes || null,
           popularity: c.popularity || null, imdbRank: c.imdbRank || null, genres: Array.isArray(c.genres) ? c.genres : [],
@@ -3740,7 +3748,7 @@
     if (data.year && !item.year) item.year = data.year;
     if (data.endYear && !item.endYear) item.endYear = data.endYear;
     if (data.releaseInfo && !item.releaseInfo) item.releaseInfo = data.releaseInfo;
-    if (data.type && item.typeUncertain) { item.type = data.type; item.typeUncertain = false; }
+    if (data.type && !data.typeUncertain && (item.typeUncertain || !item.type)) { item.type = data.type; item.typeUncertain = false; }
 
     const isMovieLock = (item.type === "movie" || item.type === "anime movie") && !item.typeUncertain;
     if (!isMovieLock) {
@@ -4906,18 +4914,13 @@
     const trendPrefix = isTrending
       ? `<span class="mr-suggest-trend-mark">${String.fromCodePoint(0x1F525)}${rawRank > 0 && rawRank <= 10 ? `${rawRank}` : ''}</span>`
       : '';
-    const typeLabel = item.type === 'anime movie' ? 'Anime Movie'
-      : item.type === 'series' ? 'Series'
-        : item.type === 'anime' ? 'Anime'
-          : item.type === 'episode' ? 'Episode'
-            : item.type === 'movie' ? 'Movie'
-              : String(item.type || 'Title').replace(/^./, ch => ch.toUpperCase());
+    const typeLabel = getTitleTypeLabel(item);
     const statusHtml = status
       ? `<span class="mr-suggest-status is-${status.key}" role="img" aria-label="${esc(status.label)}"><i aria-hidden="true"></i></span>`
       : '';
     return `
       ${statusHtml}
-      <div class="mr-card-title">${trendPrefix}${renderSearchSuggestionTitle(item.title)}${yearStr ? ` <span class="mr-card-year">(${esc(yearStr)})</span>` : ''} <span class="mr-card-type-inline">${String.fromCodePoint(0x00B7)} ${esc(typeLabel)}</span></div>`;
+      <div class="mr-card-title">${trendPrefix}${renderSearchSuggestionTitle(item.title)}${yearStr ? ` <span class="mr-card-year">(${esc(yearStr)})</span>` : ''} ${typeLabel ? `<span class="mr-card-type-inline">${String.fromCodePoint(0x00B7)} ${esc(typeLabel)}</span>` : ""}</div>`;
   }
   const buildCardLoadingHTML = () => `<div class="mr-load-panel"><div class="mr-load-row"><span class="mr-spin"></span><span>Loading info...</span></div><div class="mr-skel w70"></div><div class="mr-skel w50"></div><div class="mr-skel w85"></div></div>`;
   function syncSearchSuggestionPosterBadges(card, item) {
@@ -5006,7 +5009,7 @@
           ${imageRatingHTML(it, "is-trend")}
         </div>
         <div class="mr-trend-title">${esc(it.title)}</div>
-        <div class="mr-trend-sub">${esc([it.year, it.type === "series" ? "Series" : "Movie"].filter(Boolean).join(" · "))}</div>
+        <div class="mr-trend-sub">${esc([it.year, getTitleTypeLabel(it)].filter(Boolean).join(" · "))}</div>
       </div>`;
     }).join("");
   }
@@ -5156,7 +5159,7 @@
             <div class="mr-spot-title">${esc(spot.title)}</div>
             <div class="mr-spot-meta">
               ${spot.rating ? `${renderProviderBrand(spot.ratingSource)}${renderProviderScore(spot.rating, spot.ratingSource)}${renderProviderVotes(spot.ratingVotes)}` : ""}
-              <span>${esc([spot.year, spot.type === "series" ? "Series" : "Movie"].filter(Boolean).join(" · "))}</span>
+              <span>${esc([spot.year, getTitleTypeLabel(spot)].filter(Boolean).join(" · "))}</span>
             </div>
             <span class="mr-spot-cta">View Details &amp; Trailer →</span>
           </div>
@@ -5849,7 +5852,7 @@
       parentType: item.parentType || "",
       parentPoster: cleanImgUrl(item.parentPoster) || "",
       parentYear: item.parentYear || null,
-      type: item.type || "movie",
+      type: item.typeUncertain ? null : (item.type || null),
       year: item.year || null,
       endYear: item.endYear || null,
       releaseInfo: item.releaseInfo || "",
@@ -6887,7 +6890,7 @@
 
   function formatSummaryForCopy(item) {
     const st = item.status || "pending";
-    const parts = [String(item.type || "movie").toUpperCase()];
+    const parts = [getTitleTypeLabel(item).toUpperCase()].filter(Boolean);
     if (item.seasonNum && item.episodeNum) parts.push(`S${String(item.seasonNum).padStart(2, "0")}E${String(item.episodeNum).padStart(2, "0")}`);
     if (item.rating) parts.push(`★${Number(item.rating).toFixed(1)}`);
     if (item.age?.short) parts.push(item.age.short);
@@ -8788,7 +8791,7 @@
       if (metaEl) metaEl.textContent = `${list.length} ${list.length === 1 ? "title" : "titles"}`;
       strip.innerHTML = list.map(it => {
         const tag = formatRelLabel(it._univRelation, it.type);
-        const typeTxt = it.type === "anime" ? "Anime" : (it.type === "series" ? "Series" : "Movie");
+        const typeTxt = getTitleTypeLabel(it);
         return `
         <div class="mr-trend-card" data-mr-univ-uid="${esc(it.uid)}" role="button" tabindex="0" aria-label="Open ${esc(it.title)}">
           <div class="mr-trend-poster">
@@ -8821,7 +8824,8 @@
           imdbId: cid,
           title: String(c.title).trim(),
           year: c.year ? Number(c.year) : null,
-          type: c.type || "movie",
+          type: c.type || null,
+          typeUncertain: !c.type,
           poster,
           posterPool: poster ? [poster] : [],
           rating: c.rating ? Number(c.rating) : null,
@@ -8919,7 +8923,7 @@
             ${imageRatingHTML(it, "is-trend")}
           </div>
           <div class="mr-trend-title">${esc(it.title)}</div>
-          <div class="mr-trend-sub">${esc([it.year, (it.type === "series" || it.type === "anime") ? "Series" : "Movie"].filter(Boolean).join(" · "))}</div>
+          <div class="mr-trend-sub">${esc([it.year, getTitleTypeLabel(it)].filter(Boolean).join(" · "))}</div>
         </div>`).join("");
       strip.onclick = (e) => {
         const card = e.target.closest("[data-mr-rel-uid]");
@@ -9370,8 +9374,8 @@
     const ratingValHtml = renderProviderScore(item.rating, ratingSource);
     const ratingSub = item.ratingVotes ? `(${formatVotes(item.ratingVotes)})` : (item.rating ? (isImdbRating ? "IMDb Score" : (isTvmazeRating ? "TVmaze Score" : `${ratingSource} Score`)) : "No score yet");
     const seasonStatTitle = isSeriesLike ? "Seasons & Episodes" : "Duration / Format";
-    const seasonStatVal = isSeriesLike ? (item.seasonsCount || item.episodesCount ? `${item.seasonsCount ? `${item.seasonsCount}S` : ""}${item.seasonsCount && item.episodesCount ? " · " : ""}${item.episodesCount ? `${item.episodesCount} Eps` : ""}` : "Series Info") : (item.runtime || "Feature Film");
-    const seasonStatSub = isSeriesLike ? (item.network ? `On ${item.network}` : (st?.label || "Total count")) : (item.genres?.[0] || "Movie");
+    const seasonStatVal = isSeriesLike ? (item.seasonsCount || item.episodesCount ? `${item.seasonsCount ? `${item.seasonsCount}S` : ""}${item.seasonsCount && item.episodesCount ? " · " : ""}${item.episodesCount ? `${item.episodesCount} Eps` : ""}` : "Series Info") : (item.runtime || (item.type === "movie" && !item.typeUncertain ? "Feature Film" : ""));
+    const seasonStatSub = isSeriesLike ? (item.network ? `On ${item.network}` : (st?.label || "Total count")) : (item.genres?.[0] || getTitleTypeLabel(item));
     const existingTrailerSlot = body.querySelector("[data-mr-trailer-slot]");
     const keepTrailerNode = (state.activeDetailState.trailerOpen && existingTrailerSlot && existingTrailerSlot.firstElementChild) ? existingTrailerSlot.firstElementChild : null;
 
@@ -10449,8 +10453,8 @@
       uid: `imdb_${cleanId}`,
       imdbId: cleanId,
       title: String(opts.titleHint || cleanId.toUpperCase()).trim(),
-      type: isSeries ? "series" : "movie",
-      typeUncertain: true,
+      type: isSeries ? "series" : null,
+      typeUncertain: !isSeries,
       matchedSeasonNum: opts.seasonNum ? Number(opts.seasonNum) : null,
       highlightSeasonNum: opts.seasonNum ? Number(opts.seasonNum) : null,
       highlightEpisodeNum: opts.episodeNum ? Number(opts.episodeNum) : null
