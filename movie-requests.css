@@ -7800,3 +7800,53 @@ html.day-theme-active .mr-consent-panel .mr-consent-error {background:transparen
 @media (prefers-reduced-transparency:reduce) {
   dialog.mr-consent-backdrop::backdrop {backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 }
+
+/* Paired consent artwork */
+.mr-consent-panel.has-episode .mr-consent-media {
+  display:grid; grid-template-columns:minmax(0,.85fr) minmax(0,1.55fr);
+  gap:6px; padding:0; border:0; background:none;
+}
+.mr-consent-panel.has-episode .mr-consent-media > .mr-consent-show,
+.mr-consent-panel.has-episode .mr-consent-media > .mr-consent-ep {
+  display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:108px auto;
+  align-content:start; align-items:start; gap:5px; min-width:0; margin:0;
+  padding:6px; border:1px solid var(--cg-line); border-radius:11px;
+  background:rgba(151,176,208,.10); text-align:start;
+}
+.mr-consent-panel.has-episode .mr-consent-media .mr-consent-poster {
+  width:72px; max-width:100%; height:108px; justify-self:center;
+  border-radius:7px; overflow:hidden;
+}
+.mr-consent-panel.has-episode .mr-consent-media .mr-consent-ep-img {
+  width:100%; height:108px; max-width:none; aspect-ratio:auto;
+  border-radius:7px; overflow:hidden;
+}
+.mr-consent-panel.has-episode .mr-consent-media .mr-consent-poster img {object-fit:contain}
+.mr-consent-panel.has-episode .mr-consent-media .mr-consent-ep-img img {object-fit:fill}
+.mr-consent-panel.has-episode .mr-consent-media .mr-consent-info {
+  min-width:0; overflow-wrap:anywhere;
+}
+.mr-consent-panel.has-episode .mr-consent-media .mr-consent-show .mr-consent-info {
+  text-align:center;
+}
+.mr-consent-panel.has-episode .mr-consent-media .mr-consent-info strong {
+  font-size:14px; line-height:1.25;
+}
+.mr-consent-panel.has-episode .mr-consent-media .mr-consent-info small {
+  margin-bottom:2px;
+}
+@media (max-width:340px) {
+  .mr-consent-panel.has-episode .mr-consent-media > .mr-consent-show,
+  .mr-consent-panel.has-episode .mr-consent-media > .mr-consent-ep {grid-template-rows:90px auto; padding:4px}
+  .mr-consent-panel.has-episode .mr-consent-media .mr-consent-poster {width:60px;height:90px}
+  .mr-consent-panel.has-episode .mr-consent-media .mr-consent-ep-img {height:90px}
+}
+
+/* Keep each score legible without covering the artwork. */
+.mr-consent-panel.has-episode .mr-consent-media .mr-image-rating {
+  font:800 9px/1.1 Arial,sans-serif; padding:2px 4px;
+  right:3px; bottom:3px; max-width:calc(100% - 6px);
+}
+.mr-consent-panel.has-episode .mr-consent-media .mr-consent-ep .mr-consent-info {
+  text-align:start;
+}
