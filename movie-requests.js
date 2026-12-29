@@ -1671,13 +1671,13 @@
         resolve(value);
       }
       langBtn.onclick = () => { current = current === "en" ? (originalLang === "en" ? "hi" : originalLang) : "en"; translate(); };
-      const error = q(".mr-consent-error"), checkLabel = q(".mr-consent-check");
+      const error = q(".mr-consent-error"), checkLabel = q(".mr-consent-check"), checkArea = q(".mr-consent-check-area");
       const checkMessage = () => current === "hi" ? "पहले checkbox पर tick करें।" : "Tick the checkbox first.";
       let errorTimer;
       const syncConsent = () => {
         ok.setAttribute("aria-disabled", String(!check.checked));
         if (check.checked) {
-          clearTimeout(errorTimer); checkLabel.classList.remove("needs-check");
+          clearTimeout(errorTimer); checkLabel.classList.remove("needs-check"); checkArea.classList.remove("needs-check");
           error.hidden = true; error.textContent = "";
         }
       };
@@ -1689,11 +1689,14 @@
         try { navigator.vibrate?.(80); } catch {}
         error.textContent = checkMessage();
         error.hidden = false;
-        checkLabel.classList.remove("needs-check");
-        void checkLabel.offsetWidth;
-        checkLabel.classList.add("needs-check");
+        checkLabel.classList.remove("needs-check"); checkArea.classList.remove("needs-check");
+        void checkArea.offsetWidth;
+        checkLabel.classList.add("needs-check"); checkArea.classList.add("needs-check");
         clearTimeout(errorTimer);
-        errorTimer = setTimeout(() => checkLabel.classList.remove("needs-check"), 1800);
+        errorTimer = setTimeout(() => {
+          checkLabel.classList.remove("needs-check"); checkArea.classList.remove("needs-check");
+          error.hidden = true; error.textContent = "";
+        }, 5000);
       };
       overlay.addEventListener("cancel", e => { e.preventDefault(); close(false); });
       overlay.addEventListener("click", e => { e.stopPropagation(); });
@@ -4355,15 +4358,17 @@
     const titleStr = String(meta?.title || "").replace(/\s*\(\s*(?:19|20)\d{2}\s*\)\s*$/, "").trim();
     const yearStr = meta?.year ? String(meta.year).trim() : "";
     const typeStr = meta?.type ? String(meta.type).trim().toLowerCase() : "";
-    const k = `w_tr_${normStr(query)}_${typeStr}_${yearStr}`;
+    const k = `w_tr_v3_${normStr(query)}_${typeStr}_${yearStr}_${meta?.imdbId || ""}`;
     if (enrichCache.has(k)) return enrichCache.get(k);
     try {
-      const qs = new URLSearchParams({ action: "trailer_search", q: query });
+      const qs = new URLSearchParams({ action: "trailer_search", q: query, v: "2" });
       if (titleStr) qs.set("title", titleStr);
       if (yearStr) qs.set("y", yearStr);
       if (typeStr) qs.set("t", typeStr);
-      const data = await fetchJSON(`${getWorkerBase()}?${qs.toString()}`, signal, 4500);
+      if (/^tt\d{6,10}$/.test(meta?.imdbId || "")) qs.set("imdb", meta.imdbId);
+      const data = await fetchJSON(`${getWorkerBase()}?${qs.toString()}`, signal, 7000);
       const ids = Array.isArray(data?.ytIds) ? data.ytIds.map(extractYouTubeId).filter(Boolean) : [];
+      ids.catalogIds = Array.isArray(data?.catalogIds) ? data.catalogIds.map(extractYouTubeId).filter(Boolean) : [];
       if (ids.length) enrichCache.set(k, ids);
       return ids;
     } catch { return []; }
@@ -6412,7 +6417,7 @@
     if (!footEl) return () => {};
     if (!footEl.dataset.mrDockInit) {
       footEl.dataset.mrDockInit = "1";
-      footEl.innerHTML = `<div class="mr-foot-theme-slot" data-mr-foot-theme></div><a class="mr-tvmaze-credit" href="https://www.tvmaze.com/" target="_blank" rel="noopener noreferrer">TV data by TVmaze</a><button type="button" class="mr-dock-top-btn" data-mr-dock-top aria-label="Back to top" title="Back to top"><span class="mr-dock-ring-wrap"><svg class="mr-dock-ring" viewBox="0 0 24 24" aria-hidden="true"><circle class="mr-dock-ring-track" cx="12" cy="12" r="9.5"></circle><circle class="mr-dock-ring-prog" data-mr-dock-ring cx="12" cy="12" r="9.5" stroke-dasharray="59.69" stroke-dashoffset="59.69"></circle></svg><svg class="mr-dock-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6M12 8v10"></path></svg></span><span>Top</span></button>`;
+      footEl.innerHTML = `<div class="mr-foot-theme-slot" data-mr-foot-theme></div><button type="button" class="mr-dock-top-btn" data-mr-dock-top aria-label="Back to top" title="Back to top"><span class="mr-dock-ring-wrap"><svg class="mr-dock-ring" viewBox="0 0 24 24" aria-hidden="true"><circle class="mr-dock-ring-track" cx="12" cy="12" r="9.5"></circle><circle class="mr-dock-ring-prog" data-mr-dock-ring cx="12" cy="12" r="9.5" stroke-dasharray="59.69" stroke-dashoffset="59.69"></circle></svg><svg class="mr-dock-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6M12 8v10"></path></svg></span><span>Top</span></button>`;
       const themeSlot = footEl.querySelector("[data-mr-foot-theme]");
       const mirror = window.createThemeSwitchMirror?.(`night-mode-checkbox-mr-${suffix || "portal"}`);
       if (themeSlot && mirror) themeSlot.appendChild(mirror);
@@ -9630,37 +9635,20 @@
     const searchDerivedTrailerIds = item._searchTrailerIds instanceof Set ? item._searchTrailerIds : (item._searchTrailerIds = new Set());
     const isTrailerMetaValidForShow = (metaTitle, metaAuthor, isFromSearch) => {
       const vt = String(metaTitle || "").trim();
-      const va = String(metaAuthor || "").trim();
-      if (!vt || !va) return false;
-      // Prefer identifiable distributor channels for trailer selection.
-      const officialChannel = /^(?:Netflix(?: India| Asia| UK & Ireland)?|Prime Video(?: India)?|Amazon MGM Studios|Marvel Entertainment|Warner Bros\.(?: Pictures)?|Universal Pictures|Walt Disney Studios|Disney(?: Plus|\+)?|Sony Pictures(?: Entertainment| India)?|Paramount Pictures|Lionsgate(?: Movies| India)?|A24|T-Series(?: Hindi)?|Yash Raj Films|Dharma Productions|Red Chillies Entertainment|Zee Studios|ZEE5|SonyLIV|JioHotstar|Hotstar|TVF|Crunchyroll|Aniplex(?: USA)?)$/i.test(va);
-      if (!officialChannel || !/\b(?:trailer|teaser|promo|first\s*look)\b/i.test(vt)) return false;
-      const blob = `${vt} ${va}`;
-      const showT = String(item?.title || "");
-      const spamWords = /\b(?:vlog|vlogging|daily\s*vlog|mini\s*vlog|my\s+vlog|travel\s+vlog|blog|blogger|gameplay|walkthrough|let'?s\s*play|unboxing|reaction|review|explained|ending\s+explained|breakdown|roast|podcast|interview|whatsapp\s+status|lyrical|full\s+song|jukebox|audio\s+song|fan\s*made|fan\s*film|spoof|parody|tik\s*tok|#shorts)\b/i;
-      if (spamWords.test(blob) && !spamWords.test(showT)) return false;
-      // Check title and year for catalog-provided candidates as well.
-      const effT = String(item?.type || "").toLowerCase();
-      const isSeriesShow = effT === "series" || effT === "episode";
-      if (isSeriesShow && /\b(?:official\s+)?(?:movie\s+trailer|feature\s+film|theatrical\s+trailer)\b/i.test(vt) && !/\b(?:series|season|episode|web\s*series|tv\s*show|netflix|prime|hotstar|hbo|max|minitv|apple\s*tv)\b/i.test(blob)) {
-        return false;
-      }
-      if (effT === "movie" && /\b(?:season\s*\d+|web\s*series|tv\s*series|miniseries|episode\s*\d+)\b/i.test(vt) && !/\b(?:season|series)\b/i.test(showT)) {
-        return false;
-      }
-      if (item?.year) {
-        const yrMatches = [...vt.matchAll(/\b(19\d{2}|20[0-3]\d)\b/g)].map(m => parseInt(m[1], 10));
-        if (yrMatches.length && !yrMatches.some(y => Math.abs(y - Number(item.year)) <= 2)) return false;
-      }
-      const nShow = normStr(showT).split(" ").filter(w => w && !SEARCH_STOP_WORDS.has(w));
-      const nVid = normStr(vt);
-      if (nShow.length) {
-        const hits = nShow.filter(w => nVid.includes(w)).length;
-        if (hits / nShow.length < 0.72) return false;
-      }
-      const hasTrailerSignal = /\b(?:trailer|teaser|official|promo|glimpse|first\s*look|sneak\s*peek|preview)\b/i.test(vt)
-        || /\b(?:netflix|prime\s*video|amazon|disney|hotstar|jio|hbo|max|warner|universal|sony|paramount|lionsgate|a24|marvel|dc|t-series|yrf|dharma|red\s*chillies|zeestudio|zee5|sonyliv|tvf|minitv|crunchyroll|aniplex)\b/i.test(blob);
-      return hasTrailerSignal;
+      if (!vt) return !isFromSearch;
+      // Catalog links may use translated titles. Search results need a title match.
+      if (!isFromSearch) return true;
+      const norm = v => String(v || "").toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+      const stop = new Set(["the","a","an","of","and","in","to","for"]);
+      const title = item.type === "episode" ? (item.parentShow || item.title) : item.title;
+      const words = norm(title).split(" ").filter(x => x && !stop.has(x));
+      const videoWords = new Set(norm(vt).split(" "));
+      if (!words.length || words.filter(x => videoWords.has(x)).length / words.length < .75) return false;
+      if (/\b(?:reaction|review|explained|recap|gameplay|parody|interview|podcast)\b/i.test(vt) && !/\b(?:reaction|review|explained|recap|gameplay|parody|interview|podcast)\b/i.test(title)) return false;
+      const years = vt.match(/\b(?:19|20)\d{2}\b/g) || [];
+      const year = Number(item.type === "episode" ? item.parentYear : item.year);
+      if (year && years.length && !years.some(y => Math.abs(Number(y)-year) <= 2)) return false;
+      return /\b(?:trailer|teaser|promo|preview|clip|scene|glimpse|first\s*look|sneak\s*peek)\b/i.test(vt);
     };
     const checkYouTubeEmbedOk = async (ytId, sig) => {
       if (!/^[A-Za-z0-9_-]{11}$/.test(ytId || "") || badTrailerIds.has(ytId) || sig?.aborted) return false;
@@ -9692,7 +9680,7 @@
     const gatherAllTrailerSources = (poolRef, addIdFn, sig) => {
       if (item._trailerGatherPromise) return item._trailerGatherPromise;
       if (item._allTrailerSourcesChecked) return Promise.resolve();
-      const ytSearchQ = buildYouTubeTrailerQuery(item);
+      const ytSearchQ = buildYouTubeTrailerQuery(item.type === "episode" ? {...item, title:item.parentShow || item.title, year:item.parentYear || item.year} : item);
       const runP = (async () => {
         const srcJobs = [];
         if (item.imdbId) {
@@ -9717,12 +9705,14 @@
             if (d) { applyEnrichmentToItem(item, d); addIdFn(d.olaTrailerYtId); addIdFn(d.trailerYtId); addIdFn(d.trailerUrl); (d.trailerIds || []).forEach(addIdFn); }
           }).catch(() => {}));
         }
-        const workerJob = fetchWorkerTrailerIds(buildWorkerTrailerQuery(item), sig, {
-          title: item.title,
-          year: item.year,
+        const searchItem = item.type === "episode" ? {...item, title:item.parentShow || item.title, year:item.parentYear || item.year} : item;
+        const workerJob = fetchWorkerTrailerIds(buildWorkerTrailerQuery(searchItem), sig, {
+          title: searchItem.title,
+          year: searchItem.year,
+          imdbId: item.imdbId,
           type: item.type === "episode" ? "series" : (item.type || "movie")
         }).catch(() => []);
-        const settled = await Promise.allSettled([...srcJobs, workerJob].map(job => withCap(job, 4400)));
+        const settled = await Promise.allSettled([...srcJobs, workerJob].map(job => withCap(job, 7200)));
         const workerIds = settled?.[settled.length - 1]?.status === "fulfilled" && Array.isArray(settled[settled.length - 1].value)
           ? settled[settled.length - 1].value
           : [];
@@ -9731,7 +9721,7 @@
           const cleanW = extractYouTubeId(wid);
           if (!cleanW || badTrailerIds.has(cleanW)) continue;
           if (!poolRef.includes(cleanW)) {
-            searchDerivedTrailerIds.add(cleanW);
+            if (!(workerIds.catalogIds || []).includes(cleanW)) searchDerivedTrailerIds.add(cleanW);
             newSearchCands.push(cleanW);
           }
         }
@@ -9916,7 +9906,8 @@
         coverEl?.remove();
       };
       const rejectAndSwitch = () => {
-        if (settledFrame || autoAdvanced) return;
+        if (autoAdvanced) return;
+        autoAdvanced = true;
         settledFrame = true;
         cleanupGuard();
         if (activeTrailerTeardown === cleanupGuard) activeTrailerTeardown = null;
@@ -9946,8 +9937,7 @@
         if (!payload || typeof payload !== "object") return;
         gotYtMsg = true;
         if (payload.event === "onError") {
-          if (!playableConfirmed) rejectAndSwitch();
-          else triggerAutoNextTrailer();
+          rejectAndSwitch();
           return;
         }
         if (payload.event === "onReady") {
@@ -9987,6 +9977,7 @@
         try {
           iframeEl?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: msgChanId }), "*");
           postYtCmd("addEventListener", ["onStateChange"]);
+          postYtCmd("addEventListener", ["onError"]);
           postYtCmd("playVideo", "");
         } catch {}
       };

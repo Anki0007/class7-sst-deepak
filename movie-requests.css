@@ -7934,3 +7934,43 @@ html.day-theme-active .mr-consent-backdrop .mr-consent-panel .mr-consent-primary
     font-size:clamp(8px, 9cqw, 11px);
   }
 }
+
+/* Larger artwork when there is no episode beside it */
+.mr-consent-panel:not(.has-episode) .mr-consent-media .mr-consent-poster {
+  width:88px; height:132px; flex:0 0 88px; border-radius:9px;
+}
+.mr-consent-panel:not(.has-episode) .mr-consent-media .mr-consent-show {
+  gap:12px; padding:3px; align-items:center;
+}
+.mr-consent-panel:not(.has-episode) .mr-consent-media .mr-consent-poster img {
+  width:100%; height:100%; object-fit:contain;
+}
+@media (max-width:340px) {
+  .mr-consent-panel:not(.has-episode) .mr-consent-media .mr-consent-poster {
+    width:72px; height:108px; flex-basis:72px;
+  }
+}
+
+/* A lightweight ripple across the acknowledgement area */
+.mr-consent-panel .mr-consent-check-area {position:relative; overflow:hidden}
+.mr-consent-panel .mr-consent-check-area .mr-consent-check,
+.mr-consent-panel .mr-consent-check-area .mr-consent-error {position:relative; z-index:1}
+.mr-consent-panel .mr-consent-check-area.needs-check {
+  border-color:#e6a23b; box-shadow:inset 0 0 0 1px rgba(230,162,59,.55);
+}
+.mr-consent-panel .mr-consent-check-area.needs-check::before {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:radial-gradient(ellipse at 12% 50%,transparent 20%,rgba(245,174,56,.46) 38%,transparent 58%);
+  transform-origin:12% 50%; animation:mr-consent-ripple 1.15s ease-out 2;
+}
+.mr-consent-panel .mr-consent-check.needs-check {
+  outline:none; box-shadow:none;
+}
+@keyframes mr-consent-ripple {
+  0% {transform:scale(.12); opacity:0}
+  18% {opacity:1}
+  100% {transform:scale(2.8); opacity:0}
+}
+@media (prefers-reduced-motion:reduce) {
+  .mr-consent-panel .mr-consent-check-area.needs-check::before {animation:none; opacity:0}
+}

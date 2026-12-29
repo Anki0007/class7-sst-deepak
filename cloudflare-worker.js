@@ -865,76 +865,96 @@ export default {
 
       if (action === "trailer_search") {
         if (method !== "GET") return json({ error: "Use GET" }, 405, cors);
+        const title = cleanMovieReqText(url.searchParams.get("title") || "", 100);
         const q = cleanMovieReqText(url.searchParams.get("q") || "", 120);
-        const showTitle = cleanMovieReqText(url.searchParams.get("title") || "", 100);
-        const typeParam = cleanMovieReqText(url.searchParams.get("t") || "", 16).toLowerCase();
-        const yearNum = parseInt(url.searchParams.get("y") || "", 10);
-        const targetYear = Number.isFinite(yearNum) && yearNum >= 1900 && yearNum <= 2100 ? yearNum : null;
-        if (!q || q.length < 2) return json({ error: "Query required" }, 400, cors);
-        const queries = [...new Set([q, [showTitle, "trailer teaser promo scenes"].filter(Boolean).join(" ")])];
-        const scored = [];
-        const seen = new Set();
-        for (const searchQ of queries) {
-        const ytUrl = "https://www.youtube.com/results?hl=en&gl=IN&search_query=" + encodeURIComponent(searchQ);
-        const up = await fetch(ytUrl, {
-          headers: {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
-            "Accept-Language": "en-IN,en-US;q=0.9,en;q=0.8"
-          },
-          cf: { cacheTtl: 86400, cacheEverything: true }
-        });
-        if (!up.ok) continue;
-        const html = await up.text();
-        const found = [];
-
-        const trStopWords = new Set(["the", "a", "an", "of", "and", "or", "in", "on", "to", "for", "movie", "series", "anime", "official", "trailer", "teaser"]);
-        const baseTitleNorm = normMediaTitle(showTitle || q.replace(/\b(?:official|trailer|teaser|movie|series|anime|(?:19|20)\d{2})\b/gi, " "));
-        const coreTokens = baseTitleNorm.split(" ").filter(w => w && !trStopWords.has(w));
-        const spamRe = /#shorts|\b(?:vlog|vlogging|daily\s*vlog|mini\s*vlog|blog|blogger|gameplay|walkthrough|unboxing|reaction|review|explained|ending\s+explained|breakdown|roast|podcast|interview|whatsapp\s+status|lyrical|full\s+song|jukebox|audio\s+song|music\s+video|fan\s*made|fan\s*film|spoof|parody)\b/i;
-        const rawTitleHasSpam = spamRe.test(baseTitleNorm);
-        for (const m of html.matchAll(/"(?:videoRenderer|videoWithContextRenderer)":\{"videoId":"([A-Za-z0-9_-]{11})"(?=([\s\S]{0,3500}))/g)) {
-          const id = m[1];
-          if (seen.has(id)) continue;
-          seen.add(id);
-          const chunk = m[2] || "";
-          const tMatch = chunk.match(/"title":\{"runs":\[\{"text":"([^"]{1,150})"/);
-          const vTitle = tMatch ? tMatch[1] : "";
-          const chanMatch = chunk.match(/"(?:ownerText|longBylineText)":\{"runs":\[\{"text":"([^"]{1,80})"/);
-          const chanName = chanMatch ? chanMatch[1] : "";
-          if (!vTitle) continue;
-          if (!rawTitleHasSpam && spamRe.test(`${vTitle} ${chanName}`)) continue;
-          const nVt = normMediaTitle(vTitle);
-          if (coreTokens.length) {
-            const hits = coreTokens.filter(w => nVt.includes(w)).length;
-            if (hits / coreTokens.length < 0.72) continue;
-          }
-          const isSeries = typeParam === "series" || typeParam === "episode" || typeParam === "tv";
-          const isMovie = typeParam === "movie";
-          if (isSeries && /\b(?:movie\s+trailer|feature\s+film|theatrical\s+trailer)\b/i.test(vTitle) && !/\b(?:series|season|episode|web\s*series|tv|netflix|prime|hotstar|hbo|max|minitv|apple\s*tv)\b/i.test(`${vTitle} ${chanName}`)) continue;
-          if (isMovie && /\b(?:season\s*\d+|web\s*series|tv\s*series|miniseries)\b/i.test(vTitle) && !/\b(?:season|series)\b/i.test(baseTitleNorm)) continue;
-          if (targetYear) {
-            const yHits = [...vTitle.matchAll(/\b(19\d{2}|20[0-3]\d)\b/g)].map(y => parseInt(y[1], 10));
-            if (yHits.length && !yHits.some(y => Math.abs(y - targetYear) <= 2)) continue;
-          }
-          let score = 0;
-          if (/official\s+(?:trailer|teaser)/i.test(vTitle)) score += 6;
-          else if (/\btrailer\b/i.test(vTitle)) score += 4;
-          else if (/\b(?:teaser|promo|first\s*look|sneak\s*peek|glimpse)\b/i.test(vTitle)) score += 3;
-          if (isSeries && /\b(?:series|season|hbo|netflix|prime|hotstar|minitv)\b/i.test(`${vTitle} ${chanName}`)) score += 2;
-          if (/\b(?:hindi|india|netflix india|prime video|t-series|sony|jiocinema|hotstar|tvf|minitv)\b/i.test(`${vTitle} ${chanName}`)) score += 2;
-          if (searchQ !== q && /\b(?:scene|clip|promo|teaser|first look|preview)\b/i.test(vTitle)) score += 3;
-          if (score >= 3) scored.push({ id, title: vTitle, score });
-          if (scored.length >= 16) break;
-        }
-        if (scored.length) break;
-        }
-        scored.sort((a, b) => b.score - a.score);
-        for (const item of scored) {
-          if (found.length < 6) found.push(item.id);
-        }
-        return new Response(JSON.stringify({ success: true, ytIds: found }), {
-          status: 200,
-          headers: { ...JSON_HEADERS, ...cors, "Cache-Control": "public, max-age=86400" }
+        const year = /^\d{4}$/.test(url.searchParams.get("y") || "") ? url.searchParams.get("y") : "";
+        if (!title || !q) return json({ ytIds: [] }, 200, cors);
+        const normalize = x => String(x || "").toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+        const stop = new Set(["the","a","an","of","and","in","to","for"]);
+        const tokens = normalize(title).split(" ").filter(x => x && !stop.has(x));
+        const candidates = [];
+        const signal = /\b(trailer|teaser|promo|preview|clip|scene|glimpse|first look|sneak peek)\b/i;
+        const unwanted = /\b(reaction|review|explained|recap|gameplay|walkthrough|parody|spoof|fan made|interview|podcast)\b/i;
+        const add = (id, name, channel) => {
+          if (!/^[A-Za-z0-9_-]{11}$/.test(id || "") || !name) return;
+          const n = normalize(name), words = new Set(n.split(" "));
+          if (!tokens.length || tokens.filter(t => words.has(t)).length / tokens.length < .75) return;
+          if (unwanted.test(name) && !unwanted.test(title)) return;
+          if (!signal.test(name)) return;
+          const years = String(name).match(/\b(?:19|20)\d{2}\b/g) || [];
+          if (year && years.length && !years.some(y => Math.abs(Number(y)-Number(year)) <= 2)) return;
+          let score = signal.test(name) ? 4 : 0;
+          if (/\bofficial\b/i.test(name)) score += 3;
+          if (/netflix|prime video|amazon|sony|disney|hotstar|jio|zee|tvf|pictures|studios|films|entertainment|crunchyroll|t-series/i.test(channel || "")) score += 2;
+          if (/\btrailer\b/i.test(name)) score += 2;
+          if (/\bseason\s*\d+|\bpart\s*\d+|\bfinale\b/i.test(name) &&
+              !/\bseason\s*\d+|\bpart\s*\d+|\bfinale\b/i.test(title)) score -= 5;
+          if (n.startsWith(normalize(title) + " ")) score += 2;
+          candidates.push({id,score});
+        };
+        const get = async u => {
+          const r = await fetch(u, {signal:AbortSignal.timeout(5000), headers:{
+            "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+            "Accept-Language":"en-IN,en;q=0.9"
+          }, cf:{cacheTtl:21600,cacheEverything:true}});
+          if (!r.ok) throw Error("upstream");
+          return r;
+        };
+        const readSearch = async term => {
+          const r = await get("https://www.youtube.com/results?hl=en&gl=IN&search_query=" + encodeURIComponent(term));
+          const html = await r.text();
+          const marker = /(?:var\s+)?ytInitialData\s*=\s*/g.exec(html);
+          if (!marker) return;
+          const pos = marker.index + marker[0].length;
+          const last = html.indexOf("</script>",pos);
+          if (last < 0) return;
+          const raw = html.slice(pos,last).trim().replace(/;\s*$/, "");
+          let data; try { data = JSON.parse(raw); } catch { return; }
+          const label = x => x?.simpleText || (x?.runs || []).map(v => v.text || "").join("");
+          const visit = (o, depth) => {
+            if (!o || typeof o !== "object" || depth > 35) return;
+            if (o.videoRenderer) {
+              const v = o.videoRenderer;
+              add(v.videoId, label(v.title), label(v.ownerText || v.longBylineText));
+              return;
+            }
+            for (const v of Object.values(o)) if (v && typeof v === "object") visit(v,depth+1);
+          };
+          visit(data,0);
+        };
+        const catalogIds = [];
+        const tmdbKey = String(env.TMDB_API_KEY || "").trim();
+        const imdbId = String(url.searchParams.get("imdb") || "");
+        const apiKey = String(env.YOUTUBE_API_KEY || "").trim();
+        const jobs = [...new Set([q, title + " " + (year || "") + " teaser", title + " official clip"])].map(readSearch);
+        if (tmdbKey && /^tt\d{6,10}$/.test(imdbId)) jobs.push((async () => {
+          const tmdb = async path => {
+            const u = new URL("https://api.themoviedb.org/3/" + path);
+            u.searchParams.set("api_key",tmdbKey);
+            if (path.startsWith("find/")) u.searchParams.set("external_source","imdb_id");
+            const res = await fetch(u.toString(),{signal:AbortSignal.timeout(5500)});
+            if (!res.ok) throw Error("catalog unavailable");
+            return res.json();
+          };
+          const found = await tmdb("find/" + imdbId);
+          const tv = ["series","episode","tv","anime"].includes(url.searchParams.get("t"));
+          const entry = (tv ? found.tv_results : found.movie_results)?.[0];
+          if (!entry?.id) return;
+          const videos = await tmdb((tv ? "tv/" : "movie/") + entry.id + "/videos");
+          const ranked = (videos.results || []).filter(v => v.site === "YouTube" && /^[A-Za-z0-9_-]{11}$/.test(v.key))
+            .sort((a,b) => Number(b.official)-Number(a.official) || Number(b.type === "Trailer")-Number(a.type === "Trailer"));
+          for (const v of ranked) if (!catalogIds.includes(v.key)) catalogIds.push(v.key);
+        })());
+        if (apiKey) jobs.push((async () => {
+          const params = new URLSearchParams({part:"snippet",type:"video",videoEmbeddable:"true",maxResults:"12",q, key:apiKey});
+          const data = await (await get("https://www.googleapis.com/youtube/v3/search?" + params)).json();
+          for (const v of data.items || []) add(v.id?.videoId, v.snippet?.title, v.snippet?.channelTitle);
+        })());
+        await Promise.allSettled(jobs);
+        candidates.sort((a,b) => b.score-a.score);
+        const ids = [...new Set([...catalogIds, ...candidates.map(v => v.id)])].slice(0,12);
+        return new Response(JSON.stringify({success:true,ytIds:ids,catalogIds}), {
+          headers:{...JSON_HEADERS,...cors,"Cache-Control":ids.length ? "public, max-age=21600" : "no-store"}
         });
       }
 
