@@ -7698,3 +7698,49 @@ html.day-theme-active .mr-consent-backdrop .mr-consent-panel {
 
 html.day-theme-active .mr-consent-backdrop .mr-consent-panel.has-episode {background:linear-gradient(145deg,rgba(255,255,255,.88),rgba(231,238,249,.90))!important;}
 
+
+/* Compact header and shared artwork section. */
+.mr-consent-backdrop .mr-consent-panel,
+.mr-consent-backdrop .mr-consent-panel.has-episode {
+  gap:6px; padding:10px!important;
+}
+.mr-consent-panel .mr-consent-head {
+  display:grid; grid-template-columns:24px minmax(0,1fr) 44px;
+  gap:6px; align-items:center;
+}
+.mr-consent-panel .mr-consent-alert {width:24px;height:24px;font-size:14px}
+.mr-consent-panel .mr-consent-head h2 {
+  display:block; font:700 15px/1.25 system-ui,sans-serif; min-width:0;
+}
+.mr-consent-panel [data-consent-title] {display:inline}
+.mr-consent-panel [data-consent-age] {
+  display:inline-block; margin:1px 0 1px 5px; padding:1px 4px;
+  font-size:10px; line-height:1.3; vertical-align:1px;
+}
+.mr-consent-panel [data-consent-lang] {
+  width:44px; min-width:44px; height:44px; min-height:44px;
+  padding:3px!important; margin:0; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:1px; border-radius:10px;
+  font:700 9px/1 system-ui,sans-serif!important;
+}
+.mr-consent-panel [data-consent-lang]::before {content:none}
+.mr-consent-panel [data-consent-lang] svg {width:15px;height:15px;flex:none}
+.mr-consent-panel .mr-consent-media {
+  border:1px solid var(--cg-line); border-radius:11px;
+  background:rgba(151,176,208,.10); padding:0 5px;
+}
+.mr-consent-panel [data-consent-episode]:empty {display:none}
+.mr-consent-panel .mr-consent-show,
+.mr-consent-panel.has-episode .mr-consent-show {
+  padding:4px 1px; gap:8px; border:0; background:none; border-radius:0;
+}
+.mr-consent-panel.has-episode .mr-consent-ep {
+  padding:4px 1px; border:0; border-top:1px solid var(--cg-line);
+}
+.mr-consent-panel .mr-consent-poster {width:40px;height:56px;border-radius:6px}
+.mr-consent-panel.has-episode .mr-consent-ep-img {
+  width:74px;height:42px;border-radius:6px;
+}
+.mr-consent-panel .mr-consent-info strong {font-size:14px;line-height:1.2}
+.mr-consent-panel .mr-consent-info [data-consent-meta],
+.mr-consent-panel .mr-consent-info [data-ep-date] {font-size:11px;line-height:1.3}

@@ -1571,9 +1571,9 @@
       overlay.className = "mr-consent-backdrop";
       if ((navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2)) overlay.classList.add("low-power");
       overlay.innerHTML = `<section class="mr-consent-panel" role="dialog" aria-modal="true" aria-labelledby="mr-consent-title">
-        <header class="mr-consent-head"><span class="mr-consent-alert" aria-hidden="true">!</span><h2 id="mr-consent-title"><span data-consent-title></span><span data-consent-age></span></h2><button type="button" data-consent-lang></button></header>
-        <div class="mr-consent-show"><div class="mr-consent-poster"></div><div class="mr-consent-info"><strong data-consent-name></strong><div data-consent-meta></div><div data-consent-ratings></div></div></div>
-        <div data-consent-episode></div>
+        <header class="mr-consent-head"><span class="mr-consent-alert" aria-hidden="true">!</span><h2 id="mr-consent-title"><span data-consent-title></span><span data-consent-age></span></h2><button type="button" data-consent-lang><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="8"/><path d="M2 10h16M10 2c-5 4-5 12 0 16M10 2c5 4 5 12 0 16"/></svg><span data-consent-lang-code></span></button></header>
+        <div class="mr-consent-media"><div class="mr-consent-show"><div class="mr-consent-poster"></div><div class="mr-consent-info"><strong data-consent-name></strong><div data-consent-meta></div><div data-consent-ratings></div></div></div>
+        <div data-consent-episode></div></div>
         <p data-consent-text></p>
         <div class="mr-consent-check-area"><label class="mr-consent-check"><input type="checkbox" data-consent-check><span data-consent-label></span></label><div class="mr-consent-error" role="status" aria-live="polite" hidden></div></div>
         <div class="mr-consent-actions"><button type="button" data-consent-cancel></button><button type="button" class="mr-consent-primary" data-consent-ok aria-disabled="true"></button></div>
@@ -1591,7 +1591,7 @@
       const years = showYear ? String(showYear) + (series && end && end !== showYear ? " – " + end : series && item.statusObj?.key === "ongoing" ? " – " : "") : "";
       q(".mr-consent-poster").innerHTML = renderPosterInner(showPoster ? [showPoster] : [], showName, "", 120, null, isEp ? {...item, title:item.parentShow || item.title} : item, {preserveOrder:true});
       q("[data-consent-name]").textContent = showName || "Untitled";
-      q("[data-consent-meta]").textContent = [years, displayMediaType(item, true), rating].filter(Boolean).join(" · ");
+      q("[data-consent-meta]").textContent = [years, displayMediaType(item, true)].filter(Boolean).join(" · ");
       function putImdbCorner(container, obj) {
         if (!container) return;
         container.querySelector(".mr-consent-imdb-corner")?.remove();
@@ -1645,8 +1645,11 @@
         q("[data-consent-label]").textContent = fill(t[2]);
         q("[data-consent-cancel]").textContent = t[3];
         ok.textContent = t[4];
-        langBtn.textContent = current === "en" ? (consentLanguages[originalLang]?.[5] || "हिंदी") : "English";
-        langBtn.setAttribute("aria-label", "Translate · " + langBtn.textContent);
+        const target = current === "en" ? (originalLang === "en" ? "hi" : originalLang) : "en";
+        q("[data-consent-lang-code]").textContent = target.toUpperCase();
+        const targetName = target === "en" ? "English" : (consentLanguages[target]?.[5] || "Hindi");
+        langBtn.setAttribute("aria-label", "Translate to " + targetName);
+        langBtn.title = "Translate to " + targetName;
         if (!error.hidden) error.textContent = checkMessage();
       }
       function close(value) {
