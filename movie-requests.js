@@ -1288,7 +1288,7 @@
     return null;
   }
 
-  const USER_DOB = { year: 2012, month: 6, day: 30 }; // 30 July 2012
+
   const FORCE_CLOSE_MS = 50 * 24 * 60 * 60 * 1000;
   let ageCountdownTimer = 0;
   const clearAgeCountdownTimer = () => { if (ageCountdownTimer) { clearInterval(ageCountdownTimer); ageCountdownTimer = 0; } };
@@ -1469,23 +1469,14 @@
     return `<div class="mr-age-gate-box mr-warn-ptr-box${isAgeLock ? " has-btn-arrow" : " is-close"}"><div class="mr-age-gate-head"><span class="mr-age-gate-title">${titleTxt}</span> <span class="mr-age-cd-sub">YOU CAN REQUEST THIS ${mediaLabel} IN</span></div><div class="mr-age-gate-cd" data-mr-age-cd>${renderAgeCountdownInnerHTML(new Date(), gate.unlockDate)}</div>${isAgeLock ? `<span class="mr-warn-ptr-down" aria-hidden="true"></span>` : ""}</div>`;
   }
   function getAgeGateInfo(item) {
-    if (!item || isAdminNow()) return { state: "allowed", minAge: 0, text: "" };
-    const age = sanitizeAgeDisplay(item.age);
-    const minAge = age ? Number(age.minAge || 0) : 0;
-    if (!minAge || minAge <= 0) return { state: "allowed", minAge: 0, text: "" };
-    const unlockDate = new Date(USER_DOB.year + minAge, USER_DOB.month, USER_DOB.day, 0, 0, 0);
-    const now = new Date();
-    const diffMs = unlockDate.getTime() - now.getTime();
-    if (diffMs <= 0) return { state: "allowed", minAge, text: "" };
-    const typeLabel = getMediaTypeLabel(item);
-    return {
-      state: diffMs <= FORCE_CLOSE_MS ? "force" : "locked",
-      minAge,
-      typeLabel,
-      unlockDate,
-      diffMs,
-      text: formatAgeCountdownText(now, unlockDate, typeLabel)
-    };
+    const age = sanitizeAgeDisplay(item?.age) || normalizeAge(item?.certification || item?.contentRating || item?.rated || "");
+    return { state: "allowed", minAge: Number(age?.minAge || 0), text: "" };
+  }
+  function needsMatureConsent(item) {
+    return !isAdminNow() && getAgeGateInfo(item).minAge >= 16;
+  }
+  function confirmMatureRequest(item) {
+    return window.confirm("Mature content acknowledgment\n\nI understand this title is rated 16+ or higher. I confirm that I have the appropriate age or have obtained permission and supervision from my parent or guardian where required. I voluntarily request and watch this content at my own discretion and accept responsibility for my choices. The administrator does not make this choice on my behalf. This acknowledgment does not waive any rights or obligations that cannot legally be waived.\n\nSelect OK to accept and submit, or Cancel to return.");
   }
   function renderProviderBrand(source, large = false) {
     const name = String(source || "Rating");
@@ -2092,8 +2083,18 @@
   const TRENDING_EXPLICIT_GENRE_RE = /^(?:adult|erotic[a]?|hentai|ecchi|softcore|pornography|xxx|nsfw)$/i;
   const TRENDING_EXPLICIT_CERT_RE = /^(?:nc-?17|x|xx|xxx|rx|r18\+?|adult\s*only)$/i;
 
+  function isRestrictedExplicitTitle(item) {
+    if (!item) return false;
+    const genres = Array.isArray(item.genres) ? item.genres : [];
+    const explicitGenre = /^(?:adult|erotica|hentai|ecchi|softcore|hardcore|pornography|xxx|nsfw)$/i;
+    const explicitPlot = /\b(?:pornographic|pornography|sexually explicit|explicit sexual (?:acts|content)|primarily (?:about|depicting) sex|erotic (?:film|series|drama)|softcore|hardcore)\b/i;
+    return genres.some(g => explicitGenre.test(String(g).trim()))
+      || /\b(?:hentai|pornography|pornographic|softcore|hardcore|erotica)\b/i.test(String(item.title || ""))
+      || explicitPlot.test(String(item.plot || ""));
+  }
   function isSafeForTrending(item) {
     if (!item || !item.title) return false;
+    if (isAdminNow()) return true;
     const titleStr = String(item.title || "");
     const plotStr = String(item.plot || "");
     if (TRENDING_EXPLICIT_TITLE_RE.test(titleStr)) return false;
@@ -4458,7 +4459,8 @@
   }
   function getVisibleResults(items) {
     const list = items.filter(it =>
-      matchesTypeFilter(it, state.activeFilter)
+      (isAdminNow() || !isRestrictedExplicitTitle(it))
+      && matchesTypeFilter(it, state.activeFilter)
       && (!state.filterIndia || matchesIndiaFilter(it))
       && (!state.filterHindi || matchesHindiFilter(it))
     );
@@ -4527,7 +4529,7 @@
     if ((previous === 'missing') !== (nextState === 'missing')) scheduleSearchSuggestionSafetyReorder();
   }
   window.__movieSuggestionThumbLoad = (img) => setSearchSuggestionThumbState(img, 'loaded');
-  window.__movieSuggestionThumbError = (img) => setSearchSuggestionThumbState(img, 'missing');
+  window.__movieSuggestionThumbError = (img) => { setSearchSuggestionThumbState(img, 'missing'); const card = img.closest('.mr-card'); if (card) suggestionPosterObserver?.observe(card); };
   function getSearchSuggestionStatus(item) {
     const st = item.statusObj || normalizeShowStatus(item.statusRaw, item);
     const key = String(st?.key || '').toLowerCase();
@@ -4623,7 +4625,7 @@
     const portraitPool = collectDistinctPosters([...(Array.isArray(item.posterPool) ? item.posterPool : []), item.poster], 240, false);
     const cachedUrl = String(item._mrSuggestionThumbUrl || "");
     if (cachedUrl && portraitPool.includes(cachedUrl)) return { url: cachedUrl };
-    const url = portraitPool.length ? portraitPool[Math.floor(Math.random() * portraitPool.length)] : "";
+    const url = portraitPool[0] || "";
     item._mrSuggestionThumbUrl = url;
     return { url };
   }
@@ -4636,7 +4638,7 @@
     }
     return `<article class="mr-card ${item.isExactEpisodeHit ? "is-ep-hit" : ""}" data-mr-uid="${esc(item.uid)}" data-mr-thumb-state="${item._mrSuggestionThumbState}">
       <div class="mr-poster">
-        ${renderPosterInner(thumb.url, item.title, item.year || item.type, 240, item.imdbId, item, { preserveOrder: true, searchSuggestion: true })}
+        ${renderPosterInner([thumb.url, ...(item.posterPool || []), item.poster].filter(Boolean), item.title, item.year || item.type, 240, item.imdbId, item, { preserveOrder: true, searchSuggestion: true })}
         ${renderSearchSuggestionAge(item)}${renderSearchSuggestionRating(item)}
       </div>
       <div class="mr-card-body" data-mr-body>${showLoad ? buildCardLoadingHTML() : buildCardBodyHTML(item)}</div>
@@ -4940,6 +4942,7 @@
     if (!card) return;
     const body = card.querySelector("[data-mr-body]");
     syncSearchSuggestionPosterBadges(card, item);
+    if (!isAdminNow() && isRestrictedExplicitTitle(item)) { card.remove(); return; }
     if (body) body.innerHTML = buildCardBodyHTML(item);
     const poster = card.querySelector(".mr-poster");
     if (poster) {
@@ -4953,6 +4956,46 @@
         pIm.removeAttribute("data-mr-rot-pool");
       }
     }
+  }
+  let suggestionPosterObserver = null;
+  const posterPending = new Set();
+  let posterJobs = 0;
+  function observeMissingSuggestionPosters(root, items) {
+    suggestionPosterObserver?.disconnect();
+    if (!navigator.onLine || typeof IntersectionObserver === "undefined") return;
+    const byUid = new Map(items.map(it => [it.uid, it]));
+    suggestionPosterObserver = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting || posterJobs >= 2) continue;
+        const card = entry.target;
+        const item = byUid.get(card.dataset.mrUid);
+        suggestionPosterObserver.unobserve(card);
+        if (!item || item._posterLookupDone || posterPending.has(item.uid)) continue;
+        item._posterLookupDone = true;
+        posterPending.add(item.uid);
+        posterJobs++;
+        fetchOlaMoviesMedia(item, null, 4500).then(data => {
+          if (!data || !card.isConnected) return;
+          applyEnrichmentToItem(item, data);
+          const urls = collectDistinctPosters([...(item.posterPool || []), item.poster], 240, false);
+          const poster = card.querySelector(".mr-poster");
+          if (urls.length && poster) {
+            poster.querySelectorAll("img, .mr-poster-fb").forEach(el => el.remove());
+            poster.insertAdjacentHTML("afterbegin", renderPosterInner(urls, item.title, item.year || item.type, 240, item.imdbId, item, {preserveOrder:true, searchSuggestion:true}));
+          }
+        }).catch(() => {}).finally(() => {
+          posterJobs--;
+          posterPending.delete(item.uid);
+          // Reobserve visible cards skipped while both slots were busy.
+          root.querySelectorAll('.mr-card[data-mr-thumb-state="missing"]').forEach(el => {
+            if (!byUid.get(el.dataset.mrUid)?._posterLookupDone) suggestionPosterObserver?.observe(el);
+          });
+        });
+      }
+    }, {rootMargin:"100px"});
+    root.querySelectorAll('.mr-card').forEach(card => {
+      if (!card.querySelector(".mr-poster img")) suggestionPosterObserver.observe(card);
+    });
   }
   function renderResultsList(items, ms, loadingMode = false) {
     const home = sEl("[data-mr-home]"), listEl = sEl("[data-mr-results]"), controls = sEl("[data-mr-controls]"), cnt = sEl("[data-mr-count]"), lat = sEl("[data-mr-latency]");
@@ -4982,6 +5025,7 @@
     const rem = items.length - vis.length;
     const moreHtml = rem > 0 ? `<button type="button" class="mr-ep-more-btn" data-mr-res-more>Load ${Math.min(25, rem)} More Results (${vis.length}/${items.length} shown)</button>` : "";
     listEl.innerHTML = vis.map(it => buildCardHTML(it, loadingMode && !it._infoReady)).join("") + moreHtml;
+    observeMissingSuggestionPosters(listEl, vis);
     if (listEl.querySelector("img[data-mr-rot-pool]")) ensureGlobalPosterTicker();
   }
   function resetSearchUI() {
@@ -5484,6 +5528,7 @@
       const okForce = confirm(`${gate.text}\n\nAap is age (${gate.minAge}+) ke close ho. Kya aap Force Request Now karna chahte hain?`);
       if (!okForce) return false;
     }
+    if (needsMatureConsent(item) && !confirmMatureRequest(item)) return false;
     if (!admin) applyOptimisticCreditPop(-1, options.anchorEl || null, requesterKey);
 
     const now = Date.now();
@@ -5514,6 +5559,7 @@
       ratingVotes: item.ratingVotes || null,
       ratingSource: item.ratingSource || "",
       age: item.age || null,
+      matureConsent: needsMatureConsent(item),
       runtime: item.runtime || "",
       network: item.network || "",
       statusObj: item.statusObj || null,

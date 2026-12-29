@@ -247,6 +247,7 @@ function sanitizeMovieRequestPayload(raw, requester, isAdminUser) {
     ratingVotes: intOrNull(raw.ratingVotes, 1, 50000000),
     ratingSource: cleanMovieReqText(raw.ratingSource, 20),
     age: ageObj,
+    matureConsent: raw.matureConsent === true,
     runtime: cleanMovieReqText(raw.runtime, 28),
     network: cleanMovieReqText(raw.network, 48),
     statusObj,
@@ -731,6 +732,9 @@ export default {
         }
         const sanitized = sanitizeMovieRequestPayload(body.item || body, student, admin);
         if (!sanitized) return json({ error: "Invalid movie/show request data" }, 400, cors);
+        if (!admin && Number(sanitized.age?.minAge || 0) >= 16 && !sanitized.matureConsent) {
+          return json({ error: "Please accept the mature content acknowledgment before requesting.", code: "CONSENT_REQUIRED" }, 400, cors);
+        }
         if ((sanitized.type === "series" || sanitized.type === "anime") && !sanitized.episodeNum) {
           return json({
             error: "Poori web series ya season ek saath request nahi kar sakte. Season aur individual episode chunein (1 episode = 1 credit).",
@@ -817,7 +821,11 @@ export default {
         const yearNum = parseInt(url.searchParams.get("y") || "", 10);
         const targetYear = Number.isFinite(yearNum) && yearNum >= 1900 && yearNum <= 2100 ? yearNum : null;
         if (!q || q.length < 2) return json({ error: "Query required" }, 400, cors);
-        const ytUrl = "https://www.youtube.com/results?hl=en&gl=IN&search_query=" + encodeURIComponent(q);
+        const queries = [...new Set([q, [showTitle, "trailer teaser promo scenes"].filter(Boolean).join(" ")])];
+        const scored = [];
+        const seen = new Set();
+        for (const searchQ of queries) {
+        const ytUrl = "https://www.youtube.com/results?hl=en&gl=IN&search_query=" + encodeURIComponent(searchQ);
         const up = await fetch(ytUrl, {
           headers: {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
@@ -825,17 +833,16 @@ export default {
           },
           cf: { cacheTtl: 86400, cacheEverything: true }
         });
-        if (!up.ok) return json({ success: false, ytIds: [] }, 200, cors);
+        if (!up.ok) continue;
         const html = await up.text();
         const found = [];
-        const seen = new Set();
-        const scored = [];
+
         const trStopWords = new Set(["the", "a", "an", "of", "and", "or", "in", "on", "to", "for", "movie", "series", "anime", "official", "trailer", "teaser"]);
         const baseTitleNorm = normMediaTitle(showTitle || q.replace(/\b(?:official|trailer|teaser|movie|series|anime|(?:19|20)\d{2})\b/gi, " "));
         const coreTokens = baseTitleNorm.split(" ").filter(w => w && !trStopWords.has(w));
         const spamRe = /#shorts|\b(?:vlog|vlogging|daily\s*vlog|mini\s*vlog|blog|blogger|gameplay|walkthrough|unboxing|reaction|review|explained|ending\s+explained|breakdown|roast|podcast|interview|whatsapp\s+status|lyrical|full\s+song|jukebox|audio\s+song|music\s+video|fan\s*made|fan\s*film|spoof|parody)\b/i;
         const rawTitleHasSpam = spamRe.test(baseTitleNorm);
-        for (const m of html.matchAll(/"(?:videoRenderer|videoWithContextRenderer)":\{"videoId":"([A-Za-z0-9_-]{11})"([\s\S]{0,650})/g)) {
+        for (const m of html.matchAll(/"(?:videoRenderer|videoWithContextRenderer)":\{"videoId":"([A-Za-z0-9_-]{11})"(?=([\s\S]{0,3500}))/g)) {
           const id = m[1];
           if (seen.has(id)) continue;
           seen.add(id);
@@ -865,8 +872,11 @@ export default {
           else if (/\b(?:teaser|promo|first\s*look|sneak\s*peek|glimpse)\b/i.test(vTitle)) score += 3;
           if (isSeries && /\b(?:series|season|hbo|netflix|prime|hotstar|minitv)\b/i.test(`${vTitle} ${chanName}`)) score += 2;
           if (/\b(?:hindi|india|netflix india|prime video|t-series|sony|jiocinema|hotstar|tvf|minitv)\b/i.test(`${vTitle} ${chanName}`)) score += 2;
+          if (searchQ !== q && /\b(?:scene|clip|promo|teaser|first look|preview)\b/i.test(vTitle)) score += 3;
           if (score >= 3) scored.push({ id, title: vTitle, score });
           if (scored.length >= 16) break;
+        }
+        if (scored.length) break;
         }
         scored.sort((a, b) => b.score - a.score);
         for (const item of scored) {
