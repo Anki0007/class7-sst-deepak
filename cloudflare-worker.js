@@ -781,7 +781,7 @@ export default {
         }
         const sanitized = sanitizeMovieRequestPayload(body.item || body, student, admin);
         if (!sanitized) return json({ error: "Invalid movie/show request data" }, 400, cors);
-        if (!admin && Number(sanitized.age?.minAge || 0) >= 16 && !sanitized.matureConsent) {
+        if (!admin && Number(sanitized.age?.minAge || 0) >= 15 && !sanitized.matureConsent) {
           return json({ error: "Please accept the mature content acknowledgment before requesting.", code: "CONSENT_REQUIRED" }, 400, cors);
         }
         if ((sanitized.type === "series" || sanitized.type === "anime") && !sanitized.episodeNum) {

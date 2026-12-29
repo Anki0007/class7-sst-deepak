@@ -1489,10 +1489,11 @@
   }
   function getAgeGateInfo(item) {
     const age = sanitizeAgeDisplay(item?.age) || normalizeAge(item?.certification || item?.contentRating || item?.rated || "");
-    return { state: "allowed", minAge: Number(age?.minAge || 0), text: "" };
+    const rawAge = normalizeAge(age?.raw || age?.short || item?.certification || item?.contentRating || item?.rated || "");
+    return { state: "allowed", minAge: Math.max(Number(age?.minAge || 0), Number(rawAge?.minAge || 0)), text: "" };
   }
   function needsMatureConsent(item) {
-    return !isAdminNow() && getAgeGateInfo(item).minAge >= 16;
+    return !isAdminNow() && getAgeGateInfo(item).minAge >= 15;
   }
   const consentLanguages = {
     hi: ["Content की उम्र सीमा", "इस title की age rating {r} है। इसमें mature content हो सकता है। ज़रूरत होने पर माता-पिता या guardian की permission और निगरानी लें। Admin आपकी ओर से यह फैसला नहीं करता।", "मैं समझता/समझती हूँ और अपनी मर्ज़ी से यह request करता/करती हूँ। देखने के फैसले की ज़िम्मेदारी मैं स्वीकार करता/करती हूँ।", "वापस जाएँ", "Accept करके Request करें", "English"],
@@ -1513,8 +1514,9 @@
       .map(v => v.trim().toLowerCase().replace(/\s*\([^)]*\)$/, ""))
       .map(v => aliases[v] || (consentLanguages[v] ? v : "")).filter(Boolean);
     const original = codes(item.originalLanguage || item.original_language);
-    if (original.length) return original[0];
     const spoken = codes(item.languages || item.language);
+    if (original.includes("hi") || spoken.includes("hi")) return "hi";
+    if (original.length) return original[0];
     // English is often an additional language in aggregated metadata.
     return spoken.find(c => c !== "en") || spoken[0] || "en";
   }
@@ -1522,27 +1524,22 @@
     if (document.querySelector(".mr-consent-backdrop")) return false;
     let showPoster = item.type === "episode" ? (item.parentPoster || "") : (item.poster || "");
     let languageItem = item;
-    let showRatingItem = item.type === "episode" ? null : item;
-    if (item.type === "episode" && item.parentShow) {
-      // Episode artwork is landscape. Resolve the parent by its exact title.
-      const hits = await withCap(fetchIMDb(item.parentShow, null, false), 2400).catch(() => []);
-      const parent = (hits || []).find(x => normStr(x.title) === normStr(item.parentShow)
-        && (!item.parentYear || !x.year || Number(x.year) === Number(item.parentYear)));
-      if (parent) {
-        showPoster = parent.poster || showPoster || "";
-        showRatingItem = parent;
-        const d = parent.imdbId ? await withCap(fetchIMDbDetails(parent.imdbId, null, false), 2000).catch(() => null) : null;
-        if (d) {
-          showPoster = d.poster || showPoster;
-          if (d.rating && /imdb/i.test(d.ratingSource || "")) showRatingItem = d;
-          languageItem = {...item, ...d, languages:d.languages?.length ? d.languages : item.languages};
-        }
-      }
-    } else if (item.imdbId) {
+    let showRatingItem = item.type === "episode"
+      ? {rating:item.parentRating, ratingSource:item.parentRatingSource} : item;
+    // The request page already has the show's language. Keep it when building
+    // an episode request and only consult IMDb when that information is absent.
+    const hasLanguage = Boolean(item.originalLanguage || item.original_language ||
+      (Array.isArray(item.languages) ? item.languages.length : item.languages || item.language));
+    if (item.imdbId && (!hasLanguage || !showPoster)) {
       const d = await withCap(fetchIMDbDetails(item.imdbId, null, false), 1800).catch(() => null);
       if (d) {
-        showPoster = (d.type === "series" ? d.poster : "") || showPoster || d.poster || "";
-        languageItem = {...item, ...d, languages: d.languages?.length ? d.languages : item.languages};
+        if (!hasLanguage && d.languages?.length) languageItem = {...item, languages:d.languages};
+        if (item.type === "episode") {
+          if (d.type === "series") showPoster = showPoster || d.poster || "";
+          if (!showRatingItem?.rating && d.type === "series") showRatingItem = d;
+        } else {
+          if (d.type === "series") showPoster = d.poster || showPoster;
+        }
       }
     }
     const age = sanitizeAgeDisplay(item.age) || normalizeAge(item.certification || item.contentRating || item.rated || "");
@@ -10065,6 +10062,9 @@
           episodeNum: ep,
           seasonsCount: item.seasonsCount || null,
           episodesCount: item.episodesCount || null,
+          languages: item.languages || [],
+          originalLanguage: item.originalLanguage || item.original_language || "",
+          parentRating: item.rating || null, parentRatingSource: item.ratingSource || "",
           genres: item.genres || [],
           cast: item.cast || [],
           directors: item.directors || [],
@@ -10243,6 +10243,8 @@
               airDate: rb.dataset.epAir || "", type: "episode", parentStatusKey: item.statusObj?.key || "", parentStatus: item.status || "",
               seasonNum: parseInt(rb.dataset.epS, 10), episodeNum: parseInt(rb.dataset.epN, 10),
               seasonsCount: item.seasonsCount || null, episodesCount: item.episodesCount || null,
+              languages: item.languages || [], originalLanguage: item.originalLanguage || item.original_language || "",
+              parentRating: item.rating || null, parentRatingSource: item.ratingSource || "",
               genres: item.genres || [],
               cast: item.cast || [], directors: item.directors || [], writers: item.writers || [],
               castDetailed: item.castDetailed || [],
