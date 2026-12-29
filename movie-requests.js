@@ -2258,6 +2258,7 @@
     const r = bestRating(obj);
     return r ? `<span class="mr-image-rating is-${r.kind} ${extraClass}" aria-label="${esc(r.source)} ${imageRatingText(r)}">${imageRatingText(r)}</span>` : "";
   }
+  const posterScoreCache = new Map();
   function posterRatingStripHTML(item) {
     if (!item) return "";
     const scores = {};
@@ -2273,6 +2274,16 @@
     add(item.imdbRating, "IMDb");
     add(item.metascore, "Metacritic");
     add(item.tomatoRating, "Rotten Tomatoes");
+    const key = item.imdbId || item.uid || "";
+    if (key) {
+      const prev = posterScoreCache.get(key);
+      if (prev) for (const k of Object.keys(prev)) if (!scores[k]) scores[k] = prev[k];
+      if (Object.keys(scores).length) {
+        posterScoreCache.delete(key);
+        posterScoreCache.set(key, {...scores});
+        if (posterScoreCache.size > 80) posterScoreCache.delete(posterScoreCache.keys().next().value);
+      }
+    }
     const kinds = ["imdb", "metacritic", "tomato"].filter(k => scores[k]);
     if (!kinds.length || (kinds.length === 1 && kinds[0] === "imdb")) return "";
     const names = {imdb:"IMDb", metacritic:"Metacritic", tomato:"Rotten Tomatoes"};
@@ -2284,15 +2295,18 @@
     }).join("")}</div>`;
   }
   function refreshPosterRatingStrip(item) {
-    if (!state.activeDetailItem || state.activeDetailItem !== item) return;
-    const poster = document.querySelector("#movie-detail-sheet [data-mr-hero-poster]");
-    if (!poster) return;
-    const html = posterRatingStripHTML(item);
-    if (poster._scoreStripHTML === html) return;
-    const old = poster.querySelector(".mr-poster-score-strip");
+    if (!item) return;
+    posterRatingStripHTML(item);
+    const active = state.activeDetailItem;
+    if (!active || (active !== item && (!item.uid || active.uid !== item.uid))) return;
+    const art = document.querySelector("#movie-detail-sheet .mr-hero-art");
+    if (!art) return;
+    const html = posterRatingStripHTML(active);
+    const old = art.querySelector(".mr-poster-score-strip");
+    if (art._scoreStripHTML === html && Boolean(old) === Boolean(html)) return;
     if (old) old.remove();
-    if (html) poster.insertAdjacentHTML("beforeend", html);
-    poster._scoreStripHTML = html;
+    if (html) art.insertAdjacentHTML("beforeend", html);
+    art._scoreStripHTML = html;
   }
   function normalizeEpRecord(ep) {
     const sn = Number(ep?.season), en = Number(ep?.number);
@@ -8491,7 +8505,10 @@
         window.setTimeout(() => {
           if (!imgEl.isConnected || !standby.isConnected) return;
           imgEl.src = nextUrl;
-          if (detSheet && state.activeDetailItem) state.activeDetailItem._curHeroPosterSrc = nextUrl;
+          if (detSheet && state.activeDetailItem) {
+            state.activeDetailItem._curHeroPosterSrc = nextUrl;
+            refreshPosterRatingStrip(state.activeDetailItem);
+          }
           const finishSwap = () => {
             if (!standby.isConnected) return;
             standby.classList.add("no-trans");
@@ -9127,7 +9144,7 @@
       ? samplePaletteForPosterUrl(firstPosterSrc, state.activeDetailItem.imdbId || "", 1500)
       : extractShowSpatialTheme(state.activeDetailItem, signal, 1500);
     const hasFull = !forceFresh && item._detailLoaded && item._olaChecked && item._fullCastChecked && item.castDetailed?.some(c => c.photo);
-    const loadingMarkup = `<div class="mr-cinema-hero"><div class="mr-cinema-row"><div class="mr-hero-poster" data-mr-hero-poster>${renderPosterInner(sessPosterList, item.title, item.year || "", 360, item.imdbId, item, { eager: true, preserveOrder: true })}${posterRatingStripHTML(item)}</div><div class="mr-hero-info"><div class="mr-hero-eyebrow"><span class="mr-skel mr-skel-sm w40"></span></div>${item.title ? `<h2 class="mr-hero-title" style="margin-bottom:5px;">${esc(item.title)}</h2>` : `<div class="mr-skel mr-skel-lg w85" style="margin-bottom:6px;"></div>`}<div class="mr-det-load-rate"><span class="mr-skel mr-skel-tag"></span><span class="mr-skel w35"></span></div><div class="mr-det-load-pills"><span class="mr-skel mr-skel-chip"></span></div></div></div><div class="mr-det-load-genres" aria-hidden="true"><span class="mr-skel mr-skel-pill"></span><span class="mr-skel mr-skel-pill"></span><span class="mr-skel mr-skel-pill"></span></div><div class="mr-det-load-cta" aria-hidden="true"><span class="mr-skel-btn"></span><span class="mr-skel-btn is-primary"></span><span class="mr-skel-btn is-ico"></span></div></div><div class="mr-det-body-pad"><div class="mr-det-load-screen"><div class="mr-score-ribbon mr-score-ribbon-skel" aria-hidden="true"><div class="mr-score-cell"><span class="mr-skel mr-skel-tag is-gold"></span><span class="mr-skel mr-skel-val w55"></span><span class="mr-skel mr-skel-sub w70"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w40"></span><span class="mr-skel mr-skel-val w45"></span><span class="mr-skel mr-skel-sub w75"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w45"></span><span class="mr-skel mr-skel-val w50"></span><span class="mr-skel mr-skel-sub w65"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w50"></span><span class="mr-skel mr-skel-val w60"></span><span class="mr-skel mr-skel-sub w70"></span></div></div><div class="mr-det-load-progress" role="status" aria-live="polite"><span class="mr-det-load-progress-label">Loading details...</span><div class="mr-progress active" aria-hidden="true"></div></div><div class="mr-det-load-sec" aria-hidden="true"><div class="mr-det-load-head"><span class="mr-skel mr-skel-head w35"></span></div><div class="mr-det-load-card"><span class="mr-skel w95"></span><span class="mr-skel w85"></span><span class="mr-skel w65"></span></div></div><div class="mr-det-load-sec" aria-hidden="true"><div class="mr-det-load-head is-split"><span class="mr-skel mr-skel-head w40"></span><span class="mr-skel mr-skel-sub w25"></span></div><div class="mr-det-load-cast"><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div></div></div></div></div>`;
+    const loadingMarkup = `<div class="mr-cinema-hero"><div class="mr-cinema-row"><div class="mr-hero-art"><div class="mr-hero-poster" data-mr-hero-poster>${renderPosterInner(sessPosterList, item.title, item.year || "", 360, item.imdbId, item, { eager: true, preserveOrder: true })}</div>${posterRatingStripHTML(item)}</div><div class="mr-hero-info"><div class="mr-hero-eyebrow"><span class="mr-skel mr-skel-sm w40"></span></div>${item.title ? `<h2 class="mr-hero-title" style="margin-bottom:5px;">${esc(item.title)}</h2>` : `<div class="mr-skel mr-skel-lg w85" style="margin-bottom:6px;"></div>`}<div class="mr-det-load-rate"><span class="mr-skel mr-skel-tag"></span><span class="mr-skel w35"></span></div><div class="mr-det-load-pills"><span class="mr-skel mr-skel-chip"></span></div></div></div><div class="mr-det-load-genres" aria-hidden="true"><span class="mr-skel mr-skel-pill"></span><span class="mr-skel mr-skel-pill"></span><span class="mr-skel mr-skel-pill"></span></div><div class="mr-det-load-cta" aria-hidden="true"><span class="mr-skel-btn"></span><span class="mr-skel-btn is-primary"></span><span class="mr-skel-btn is-ico"></span></div></div><div class="mr-det-body-pad"><div class="mr-det-load-screen"><div class="mr-score-ribbon mr-score-ribbon-skel" aria-hidden="true"><div class="mr-score-cell"><span class="mr-skel mr-skel-tag is-gold"></span><span class="mr-skel mr-skel-val w55"></span><span class="mr-skel mr-skel-sub w70"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w40"></span><span class="mr-skel mr-skel-val w45"></span><span class="mr-skel mr-skel-sub w75"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w45"></span><span class="mr-skel mr-skel-val w50"></span><span class="mr-skel mr-skel-sub w65"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w50"></span><span class="mr-skel mr-skel-val w60"></span><span class="mr-skel mr-skel-sub w70"></span></div></div><div class="mr-det-load-progress" role="status" aria-live="polite"><span class="mr-det-load-progress-label">Loading details...</span><div class="mr-progress active" aria-hidden="true"></div></div><div class="mr-det-load-sec" aria-hidden="true"><div class="mr-det-load-head"><span class="mr-skel mr-skel-head w35"></span></div><div class="mr-det-load-card"><span class="mr-skel w95"></span><span class="mr-skel w85"></span><span class="mr-skel w65"></span></div></div><div class="mr-det-load-sec" aria-hidden="true"><div class="mr-det-load-head is-split"><span class="mr-skel mr-skel-head w40"></span><span class="mr-skel mr-skel-sub w25"></span></div><div class="mr-det-load-cast"><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div></div></div></div></div>`;
 
     state.activeDetailItem._onCastProgress = () => {
       if (!signal?.aborted && state.activeDetailItem?.uid === targetUid && body.isConnected && body.querySelector("[data-mr-cast-section]")) {
@@ -9175,6 +9192,15 @@
     const needBgAgeRetry = !sanitizeAgeDisplay(state.activeDetailItem.age) && navigator.onLine;
     state.activeDetailItem._ageRetrying = needBgAgeRetry;
     renderDetailContent(state.activeDetailItem);
+    // Cached detail views may predate the ratings enrichment. Reuse the existing
+    // OMDb cache for the open show only, without fetching for every card.
+    if (hasFull && omdbEnabled && state.activeDetailItem.imdbId && navigator.onLine) {
+      const target = state.activeDetailItem;
+      fetchOMDbById(target.imdbId, signal, true).then(data => {
+        if (!data || signal.aborted || state.activeDetailItem !== target) return;
+        applyEnrichmentToItem(target, data);
+      }).catch(() => {});
+    }
     if (navOpts.scrollToEpisodes) {
       requestAnimationFrame(() => {
         const epSec = body.querySelector("[data-mr-ep-section]");
@@ -9472,7 +9498,7 @@
         <div class="mr-cinema-bg-scrim" aria-hidden="true"></div>
         <div class="mr-cinema-bg-tint" aria-hidden="true"></div>
         <div class="mr-cinema-row">
-          <div class="mr-hero-poster" data-mr-hero-poster>
+          <div class="mr-hero-art"><div class="mr-hero-poster" data-mr-hero-poster>
             ${renderPosterInner(
               (() => {
                 const rawOrd = Array.isArray(item._posterOrdered) && item._posterOrdered.length
@@ -9483,7 +9509,8 @@
               })(),
               item.title, item.year || item.type, 400, item.imdbId, item, { eager: true, preserveOrder: true }
             )}
-            ${posterRatingStripHTML(item)}
+            </div>
+          ${posterRatingStripHTML(item)}
           </div>
           <div class="mr-hero-info">
             <div class="mr-hero-eyebrow">

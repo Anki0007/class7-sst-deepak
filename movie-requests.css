@@ -7976,7 +7976,7 @@ html.day-theme-active .mr-consent-backdrop .mr-consent-panel .mr-consent-primary
 }
 
 /* Poster scores stay attached to the poster while artwork rotates. */
-.mr-hero-poster > .mr-poster-score-strip {
+.mr-hero-art > .mr-poster-score-strip {
   position:absolute; z-index:6; left:0; right:0; bottom:0;
   display:flex; align-items:center; justify-content:space-around;
   gap:2px; padding:4px 2px; box-sizing:border-box;
@@ -7984,20 +7984,20 @@ html.day-theme-active .mr-consent-backdrop .mr-consent-panel .mr-consent-primary
   font:600 9px/1.2 Arial,sans-serif; white-space:nowrap;
   pointer-events:none;
 }
-.mr-hero-poster .mr-poster-score {
+.mr-hero-art .mr-poster-score {
   display:inline-flex; align-items:center; gap:2px;
 }
-.mr-hero-poster .mr-poster-score b {font-size:10px}
-.mr-hero-poster .mr-poster-score.is-imdb b {
+.mr-hero-art .mr-poster-score b {font-size:10px}
+.mr-hero-art .mr-poster-score.is-imdb b {
   color:#141414; background:#f5c518; border-radius:2px;
   padding:1px; font-size:8px;
 }
-.mr-hero-poster .mr-poster-score.is-metacritic b {
+.mr-hero-art .mr-poster-score.is-metacritic b {
   color:#fff; background:#333; border:1px solid #eee;
   border-radius:50%; width:12px; height:12px; text-align:center;
   line-height:12px; font-size:8px;
 }
-.mr-hero-poster > .mr-poster-score-strip.is-single {
+.mr-hero-art > .mr-poster-score-strip.is-single {
   left:auto; right:3px; bottom:3px; border-radius:4px; padding:3px 5px;
 }
 
@@ -8014,3 +8014,7 @@ html.day-theme-active .mr-consent-backdrop .mr-consent-panel .mr-consent-primary
 .mr-trend-poster .mr-poster-score {
   display:inline-flex; align-items:center; gap:2px; white-space:nowrap;
 }
+
+.mr-hero-art {position:relative; flex:0 0 auto;}
+.mr-hero-art > .mr-poster-score-strip {z-index:8; border-radius:0 0 12px 12px;}
+.mr-hero-art > .mr-poster-score-strip.is-single {border-radius:4px;}
