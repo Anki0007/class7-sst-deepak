@@ -9902,9 +9902,8 @@
           <div class="mr-hero-info">
             <div class="mr-hero-eyebrow">
               <span>${eyebrowParts.join(" · ")}</span>
-              ${st ? `<span class="mr-status-dot ${st.cls}">● ${esc(st.label)}</span>` : ""}
             </div>
-            <h2 class="mr-hero-title" data-mr-copy-title role="button" tabindex="0" title="Tap to copy name with year">${esc(item.title)}</h2>
+            <h2 class="mr-hero-title" data-mr-copy-title role="button" tabindex="0" title="Tap to copy name with year">${st ? `<span class="mr-detail-status-led ${esc(st.cls)}" role="img" aria-label="${esc(st.label)}"></span>` : ""}${esc(item.title)}</h2>
             ${item.tagline ? `<p class="mr-hero-tagline" data-mr-hero-tagline>${esc(item.tagline)}</p>` : ""}
             ${item.altTitle ? `<div class="mr-hero-alt">${esc(item.altTitle)}</div>` : ""}
             ${item.parentShow ? `<div class="mr-hero-parent">${esc(item.parentShow)}</div>` : ""}
@@ -9938,7 +9937,7 @@
           <div class="mr-score-cell">
             <span class="mr-score-k">Release</span>
             <span class="mr-score-v">${esc(yearStr)}</span>
-            <span class="mr-score-sub">${esc(st ? st.label : (item.airDate ? formatShortDate(item.airDate) : "Timeline"))}</span>
+            <span class="mr-score-sub mr-release-status">${st ? `<span class="mr-detail-status-led ${esc(st.cls)}" aria-hidden="true"></span>${esc(st.label)}` : esc(item.airDate ? formatShortDate(item.airDate) : "Timeline")}</span>
           </div>
           <div class="mr-score-cell">
             <span class="mr-score-k">${isSeriesLike ? "Episodes" : "Length"}</span>

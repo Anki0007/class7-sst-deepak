@@ -8077,3 +8077,56 @@ html.day-theme-active .mr-consent-backdrop .mr-consent-panel .mr-consent-primary
   font-size:11px;
   letter-spacing:0;
 }
+
+
+/* Detail status lights keep the title and release label compact. */
+#movie-detail-sheet .mr-detail-status-led {
+  --mr-status-led: #94a3b8;
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 50%;
+  background: var(--mr-status-led);
+  box-shadow: 0 0 5px var(--mr-status-led);
+  animation: mrDetailStatusBlink 1.8s ease-in-out infinite;
+  vertical-align: .12em;
+  margin-right: 5px;
+}
+#movie-detail-sheet .mr-detail-status-led.st-ongoing { --mr-status-led: #4ade80; }
+#movie-detail-sheet .mr-detail-status-led.st-ended { --mr-status-led: #f87171; }
+#movie-detail-sheet .mr-detail-status-led.st-tbd { --mr-status-led: #fbbf24; }
+#movie-detail-sheet .mr-detail-status-led.st-released { --mr-status-led: #22d3ee; }
+#movie-detail-sheet .mr-release-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+}
+#movie-detail-sheet .mr-release-status .mr-detail-status-led {
+  width: 6px;
+  height: 6px;
+  flex-basis: 6px;
+  margin: 0;
+}
+@keyframes mrDetailStatusBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .4; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #movie-detail-sheet .mr-detail-status-led { animation: none; }
+}
+
+/* Give the release status its full single-line width in the detail ribbon. */
+@media (min-width: 351px) {
+  #movie-detail-sheet .mr-score-ribbon {
+    grid-template-columns: minmax(76px, 1.12fr) minmax(0, 1fr) minmax(min-content, 1fr) minmax(0, 1fr);
+  }
+}
+#movie-detail-sheet .mr-release-status {
+  -webkit-box-orient: initial;
+  text-overflow: clip;
+}
