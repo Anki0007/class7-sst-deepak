@@ -7922,3 +7922,15 @@ html.day-theme-active .mr-consent-backdrop .mr-consent-panel .mr-consent-primary
 .mr-consent-backdrop.low-power .mr-consent-check-area {
   box-shadow:none!important;
 }
+
+/* Small scores on episode artwork */
+.mr-ep-thumb .mr-image-rating, .mr-req-ep-thumb .mr-image-rating,
+.mr-consent-ep-img .mr-image-rating {
+  font:800 9px/1.1 Arial,sans-serif; padding:2px 4px;
+  right:3px; bottom:3px; max-width:calc(100% - 6px);
+}
+@supports (font-size:1cqw) {
+  .mr-ep-thumb .mr-image-rating, .mr-req-ep-thumb .mr-image-rating {
+    font-size:clamp(8px, 9cqw, 11px);
+  }
+}

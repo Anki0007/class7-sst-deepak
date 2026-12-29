@@ -1583,7 +1583,7 @@
       const isEp = item.type === "episode";
       const showType = getMediaTypeLabel(item, true);
       const series = ["series", "anime"].includes(showType);
-      const ep = isEp ? {name:item.title, image:{medium:item.poster}, airdate:item.airDate || item.year, season:item.seasonNum, number:item.episodeNum, rating:{average:item.rating,source:item.ratingSource}, ratings:item.ratings || []}
+      const ep = isEp ? {name:item.title, image:{medium:item.poster}, airdate:item.airDate || "", runtime:item.runtime, season:item.seasonNum, number:item.episodeNum, rating:{average:item.rating,source:item.ratingSource}, ratings:item.ratings || []}
         : series && Array.isArray(item._episodes) ? (item._episodes.find(e => e.season === item.matchedSeasonNum && e.number === item.episodeNum) || item._episodes.find(e => e.image?.medium) || item._episodes[0]) : null;
       const showName = isEp ? item.parentShow || item.title : item.title;
       const showYear = isEp ? item.parentYear : item.year;
@@ -1621,14 +1621,26 @@
         box.innerHTML = '<div class="mr-consent-ep-img"></div><div class="mr-consent-info"><small>Episode</small><strong data-ep-name></strong><div data-ep-date></div><div data-ep-ratings></div></div>';
         box.querySelector(".mr-consent-ep-img").innerHTML = renderPosterInner([ep.image?.medium, ep.image?.original].filter(Boolean), ep.name, "", 160);
         box.querySelector("[data-ep-name]").textContent = ep.name || "Episode";
-        box.querySelector("[data-ep-date]").textContent = [ep.season && ep.number ? "S" + ep.season + " E" + ep.number : "", ep.airdate ? String(ep.airdate) : ""].filter(Boolean).join(" · ");
+        const updateEpisodeMeta = () => {
+          box.querySelector("[data-ep-date]").textContent = [
+            ep.season && ep.number ? "S" + ep.season + " E" + ep.number : "",
+            ep.airdate ? String(ep.airdate) : "",
+            formatRuntimeMinutes(ep.runtime)
+          ].filter(Boolean).join(" · ");
+        };
+        updateEpisodeMeta();
         if (getEpisodeBlurState(ep, item)) box.querySelector(".mr-consent-ep-img img")?.classList.add("mr-adult-blur");
         putImdbCorner(box.querySelector(".mr-consent-ep-img"), ep);
         box.querySelector("[data-ep-ratings]").innerHTML = "";
-        if (isEp && bestRating(ep)?.kind !== "imdb" && item.imdbId && item.seasonNum && item.episodeNum) {
-          fetchIMDbSeasonEpisodes(item.imdbId, item.seasonNum, null).then(episodes => {
-            const match = episodes?.find(e => Number(e.number) === Number(item.episodeNum) && Number(e.season) === Number(item.seasonNum));
-            if (match?.rating?.average && box.isConnected) putImdbCorner(box.querySelector(".mr-consent-ep-img"), match);
+        if (bestRating(ep)?.kind !== "imdb" && item.imdbId && ep.season && ep.number) {
+          fetchIMDbSeasonEpisodes(item.imdbId, ep.season, null).then(episodes => {
+            const match = episodes?.find(e => Number(e.number) === Number(ep.number) && Number(e.season) === Number(ep.season));
+            if (!match || !box.isConnected) return;
+            if (!formatRuntimeMinutes(ep.runtime) && match.runtime) { ep.runtime = match.runtime; updateEpisodeMeta(); }
+            const existing = bestRating(ep), incoming = bestRating(match);
+            if (incoming && (!existing || ratingRank(incoming.source) < ratingRank(existing.source))) {
+              putImdbCorner(box.querySelector(".mr-consent-ep-img"), match);
+            }
           }).catch(() => {});
         }
       }
@@ -9212,7 +9224,8 @@
       const upcoming = isUpcomingDate(ep.airdate);
       const em = resolveActionBtnMeta(epUid, item, { savedTxt: "Req'd", forceTxt: "Force", readyTxt: "↻ Req", defaultTxt: "+ Req", unreleasedItem: buildEpReleaseProbe(item, ep) });
       const epBtnCls = em.cls, epBtnTxt = em.icon;
-      const durText = formatRuntimeMinutes(ep.runtime), rateVal = ep.rating?.average ? Number(ep.rating.average).toFixed(1) : null, rateSrc = ep.rating?.source || "";
+      const epScore = bestRating(ep);
+      const durText = formatRuntimeMinutes(ep.runtime), rateVal = epScore?.value || null, rateSrc = epScore?.source || "";
       const summary = stripHtml(ep.summary || "");
       const epMediaHtml = buildSheetMediaButtonsHTML(item.imdbId, ep.season, ep.number, { title: `${item.title} ${code} · ${ep.name}`, showTitle: item.title });
       const isEpHighlighted = (item.highlightSeasonNum || item.seasonNum) === ep.season && (item.highlightEpisodeNum || item.episodeNum) === ep.number;
