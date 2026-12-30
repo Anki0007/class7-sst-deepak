@@ -1989,7 +1989,7 @@
     return out;
   }
   async function fetchWikipediaShowInfo(title, year, type, signal) {
-    const key = `wiki_box_${normStr(title)}_${year || ""}_${type}`;
+    const key = `wiki_box_v2_${normStr(title)}_${year || ""}_${type}`;
     if (wikiInfoboxCache.has(key)) return wikiInfoboxCache.get(key);
     try {
       const isTV = type === "series" || type === "anime";
@@ -2027,12 +2027,25 @@
         const am = plainIntro.match(/\b(U\/A\s*16\+|UA\s*16\+|U\/A\s*13\+|UA\s*13\+|U\/A\s*7\+|TV-MA|TV-14|TV-PG|PG-13|NC-17|18\+|16\+|CBFC\s+(?:U\/A|U|A))\b/i);
         if (am) ageFromText = normalizeAge(am[1], "Wikipedia");
       }
+      const wikiRatings = [];
+      const rtWikiM = wt.match(/Rotten\s*Tomatoes[^.\n]{0,180}?\b(\d{1,3})\s*%/i) || wt.match(/\|\s*(?:rt|rotten[\s_]*tomatoes)\s*=\s*(\d{1,3})\s*%?/i);
+      if (rtWikiM) {
+        const rv = Number(rtWikiM[1]);
+        if (Number.isFinite(rv) && rv > 0 && rv <= 100) wikiRatings.push({ source: "Rotten Tomatoes", value: rv });
+      }
+      const mcWikiM = wt.match(/Metacritic[^.\n]{0,180}?(?:score\s*(?:of\s*)?|average\s*(?:score\s*(?:of\s*)?)?|rating\s*(?:of\s*)?)(\d{1,3})\s*(?:out of 100|\/\s*100)/i) || wt.match(/\|\s*(?:mc|metacritic)\s*=\s*(\d{1,3})\b/i);
+      if (mcWikiM) {
+        const mv = Number(mcWikiM[1]);
+        if (Number.isFinite(mv) && mv > 0 && mv <= 100) wikiRatings.push({ source: "Metacritic", value: mv });
+      }
       const res = {
         cast: castDetailed.map(c => c.name), castDetailed, directors, writers,
         network: networkClean && networkClean.length <= 36 ? networkClean : null, countries, languages,
         runtime: rtClean && rtClean.length <= 24 ? rtClean : null,
         seasonsCount: sNum ? parseInt(sNum, 10) : null, episodesCount: eNum ? parseInt(eNum, 10) : null,
-        countPrio: 10, age: ageFromBox || ageFromText, sources: ["Wiki"]
+        countPrio: 10, age: ageFromBox || ageFromText,
+        ...(wikiRatings.length ? { ratings: wikiRatings } : {}),
+        sources: ["Wiki"]
       };
       wikiInfoboxCache.set(key, res);
       return res;
@@ -2379,10 +2392,12 @@
     const list = collectPosterScores(item, opts.excludeSource || "");
     if (!list.length) return "";
     const compact = Boolean(opts.compact);
+    const GENERIC_ICON_ALIAS = { allmovie: "AM", filmaffinity: "FA", rogerebert: "RE", kinopoisk: "KP", douban: "DB", allocine: "AC" };
     const renderScoreBadge = (r) => {
       const meta = STRIP_META[r.kind];
       const name = meta ? meta.name : r.source;
-      const icon = meta ? meta.icon : r.source.replace(/[^A-Za-z0-9]/g, "").slice(0, 4).toUpperCase() || "★";
+      const srcSlug = String(r.source || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const icon = meta ? meta.icon : (GENERIC_ICON_ALIAS[srcSlug] || srcSlug.slice(0, 4).toUpperCase() || "★");
       const val = r.kind === "tomato"
         ? Math.round(r.value) + "%"
         : (r.kind === "metacritic"
@@ -2926,8 +2941,13 @@
           }
         }
       }
+      const mcRaw = Number(main?.metacritic?.metascore?.score ?? top?.metacritic?.metascore?.score ?? alt?.metascore ?? 0);
+      const imdbRatings = [];
+      if (hasValidRating) imdbRatings.push({ source: "IMDb", value: ratingNumber, canonical: true });
+      if (Number.isFinite(mcRaw) && mcRaw > 0 && mcRaw <= 100) imdbRatings.push({ source: "Metacritic", value: Math.round(mcRaw) });
       const res = {
-        rating: hasValidRating ? ratingNumber : null, ratingSource: hasValidRating ? "IMDb" : null, ratingVotes: hasValidRating ? ratingVotes : null, ratingIsCanonical: hasValidRating, age,
+        rating: hasValidRating ? ratingNumber : null, ratingSource: hasValidRating ? "IMDb" : null, ratingVotes: hasValidRating ? ratingVotes : null, ratingIsCanonical: hasValidRating,
+        ...(imdbRatings.length ? { ratings: imdbRatings } : {}), age,
         year: Number(top?.releaseYear?.year || alt?.year || (s?.datePublished ? String(s.datePublished).slice(0, 4) : 0)) || null,
         endYear: Number(top?.releaseYear?.endYear || 0) || null, type: isSeries ? "series" : (/^(movie|featurefilm|shortfilm|tvmovie)$/.test(typeStr) ? "movie" : null),
         seasonsCount: isSeries && seasonsArrLen ? seasonsArrLen : null,
@@ -3467,15 +3487,66 @@
   }
   async function fetchWikidataCerts(imdbId, signal, timeoutMs = 3400) {
     if (!imdbId || !/^tt\d{6,10}$/i.test(imdbId)) return null;
-    const key = `wd_cert_${imdbId}`; if (enrichCache.has(key)) return enrichCache.get(key);
-    const sparql = `SELECT ?cbfcLabel ?mpaaLabel ?bbfcLabel ?fskLabel ?ifcoLabel ?kijkLabel ?kaviLabel WHERE { ?item wdt:P345 "${imdbId}". OPTIONAL { ?item wdt:P6452 ?cbfc. } OPTIONAL { ?item wdt:P1657 ?mpaa. } OPTIONAL { ?item wdt:P2629 ?bbfc. } OPTIONAL { ?item wdt:P1981 ?fsk. } OPTIONAL { ?item wdt:P7573 ?ifco. } OPTIONAL { ?item wdt:P2684 ?kijk. } OPTIONAL { ?item wdt:P5152 ?kavi. } SERVICE wikibase:label { bd:serviceParam wikibase:language "[AUTO_LANGUAGE],en,hi,mul". } } LIMIT 3`;
+    const key = `wd_cert_v2_${imdbId}`; if (enrichCache.has(key)) return enrichCache.get(key);
+    const sparql = `SELECT DISTINCT ?cbfcLabel ?mpaaLabel ?bbfcLabel ?fskLabel ?ifcoLabel ?kijkLabel ?kaviLabel ?revScore ?revSrcLabel WHERE { ?item wdt:P345 "${imdbId}". OPTIONAL { ?item wdt:P6452 ?cbfc. } OPTIONAL { ?item wdt:P1657 ?mpaa. } OPTIONAL { ?item wdt:P2629 ?bbfc. } OPTIONAL { ?item wdt:P1981 ?fsk. } OPTIONAL { ?item wdt:P7573 ?ifco. } OPTIONAL { ?item wdt:P2684 ?kijk. } OPTIONAL { ?item wdt:P5152 ?kavi. } OPTIONAL { ?item p:P444 ?st. ?st ps:P444 ?revScore. OPTIONAL { ?st pq:P447 ?revSrc. } } SERVICE wikibase:label { bd:serviceParam wikibase:language "[AUTO_LANGUAGE],en,hi,mul". } } LIMIT 60`;
     try {
       const data = await fetchJSON(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(sparql)}`, signal, timeoutMs, { headers: { Accept: "application/sparql-results+json" } });
       const cands = [];
+      const ratingMap = new Map();
       const pushWd = (val, src) => {
         const clean = String(val || "").trim();
         if (!clean || /^[QP]\d+$/i.test(clean) || /^https?:\/\//i.test(clean)) return;
         cands.push({ val: clean, src });
+      };
+      const pushWdScore = (rawScore, rawSrc) => {
+        const txt = String(rawScore || "").trim();
+        const srcRaw = String(rawSrc || "").trim();
+        if (!txt || !srcRaw || /^[QP]\d+$/i.test(srcRaw) || /^https?:\/\//i.test(srcRaw)) return;
+        const sl = srcRaw.toLowerCase();
+        let srcName = "";
+        if (sl.includes("rotten tomato")) srcName = "Rotten Tomatoes";
+        else if (sl.includes("metacritic")) srcName = "Metacritic";
+        else if (sl === "imdb" || sl.includes("internet movie database")) srcName = "IMDb";
+        else if (sl.includes("tmdb") || sl.includes("movie database")) srcName = "TMDB";
+        else if (sl.includes("tvmaze")) srcName = "TVMaze";
+        else if (sl.includes("anilist")) srcName = "AniList";
+        else if (sl.includes("myanimelist") || sl === "mal") srcName = "MAL";
+        else if (sl.includes("allmovie")) srcName = "AllMovie";
+        else if (sl.includes("filmaffinity")) srcName = "FilmAffinity";
+        else if (sl.includes("rogerebert")) srcName = "RogerEbert";
+        else if (sl.includes("kinopoisk")) srcName = "Kinopoisk";
+        else if (sl.includes("douban")) srcName = "Douban";
+        else if (sl.includes("allocin")) srcName = "AlloCiné";
+        else return;
+        const fracM = txt.match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/);
+        const pctM = txt.match(/^(\d+(?:\.\d+)?)\s*%$/);
+        const plainM = txt.match(/^(\d+(?:\.\d+)?)$/);
+        let val = NaN, isPct = false;
+        if (pctM) {
+          val = Number(pctM[1]);
+          isPct = true;
+        } else if (fracM) {
+          const num = Number(fracM[1]), den = Number(fracM[2]);
+          if (den > 0) {
+            if (srcName === "Rotten Tomatoes" || srcName === "Metacritic") val = den === 100 ? num : (num / den) * 100;
+            else val = (num / den) * 10;
+          }
+        } else if (plainM) {
+          val = Number(plainM[1]);
+        }
+        if (!Number.isFinite(val) || val <= 0) return;
+        if (srcName === "Rotten Tomatoes" || srcName === "Metacritic") {
+          if (val > 100) return;
+          val = Math.round(val);
+        } else {
+          if (isPct && val <= 100) val = val / 10;
+          if (val > 10) return;
+          val = Number(val.toFixed(1));
+        }
+        const prev = ratingMap.get(srcName);
+        if (!prev || (srcName === "Rotten Tomatoes" && isPct && !prev._isPct)) {
+          ratingMap.set(srcName, { source: srcName, value: val, _isPct: isPct });
+        }
       };
       for (const r of (data?.results?.bindings || [])) {
         if (r.cbfcLabel?.value) pushWd(r.cbfcLabel.value, "CBFC (IN)");
@@ -3485,10 +3556,18 @@
         if (r.ifcoLabel?.value) pushWd(r.ifcoLabel.value, "IFCO (IE)");
         if (r.kijkLabel?.value) pushWd(r.kijkLabel.value, "Kijkwijzer");
         if (r.kaviLabel?.value) pushWd(r.kaviLabel.value, "KAVI");
+        if (r.revScore?.value && r.revSrcLabel?.value) pushWdScore(r.revScore.value, r.revSrcLabel.value);
       }
       const age = pickFirstValidAge(cands, "Wikidata");
-      if (age) enrichCache.set(key, { age });
-      return age ? { age, sources: ["Wikidata"] } : null;
+      const ratings = [...ratingMap.values()].map(x => ({ source: x.source, value: x.value }));
+      if (!age && !ratings.length) return null;
+      const res = {
+        ...(age ? { age } : {}),
+        ...(ratings.length ? { ratings } : {}),
+        sources: ["Wikidata"]
+      };
+      enrichCache.set(key, res);
+      return res;
     } catch { return null; }
   }
   async function fetchAniList(query, signal) {
@@ -4619,7 +4698,7 @@
     const yearQ = isObj && itemOrId.year ? String(itemOrId.year).trim() : "";
     const typeQ = isObj && itemOrId.type ? String(itemOrId.type).trim() : "";
     if (!validId && titleQ.length < 2) return null;
-    const k = `w_cert_v3_${validId || normStr(titleQ)}_${yearQ}_${typeQ}`;
+    const k = `w_cert_v4_${validId || normStr(titleQ)}_${yearQ}_${typeQ}`;
     if (enrichCache.has(k)) return enrichCache.get(k);
     try {
       const qs = new URLSearchParams({ action: "cert_lookup" });
@@ -4638,8 +4717,22 @@
         })),
         baseSrc
       );
-      if (age) {
-        const res = { age, sources: [baseSrc || "Cert"] };
+      const ratings = [];
+      for (const r of (Array.isArray(data?.ratings) ? data.ratings : [])) {
+        const src = String(r?.source || "").trim();
+        const kind = ratingKind(src);
+        const val = Number(r?.value);
+        const max = (kind === "tomato" || kind === "metacritic") ? 100 : 10;
+        if (kind && Number.isFinite(val) && val > 0 && val <= max) {
+          ratings.push({ source: src, value: (kind === "tomato" || kind === "metacritic") ? Math.round(val) : Number(val.toFixed(1)) });
+        }
+      }
+      if (age || ratings.length) {
+        const res = {
+          ...(age ? { age } : {}),
+          ...(ratings.length ? { ratings } : {}),
+          sources: [baseSrc || "Cert"]
+        };
         enrichCache.set(k, res);
         return res;
       }
@@ -4787,7 +4880,7 @@
     let jobsSettled = false;
     const allJobsDone = Promise.allSettled(jobs).then(() => { jobsSettled = true; });
     await withCap(allJobsDone, 4200);
-    if (!item.age && (item.imdbId || item.title) && !signal?.aborted) {
+    if ((!item.age || collectPosterScores(item, item.rating ? item.ratingSource : "").length < 2) && (item.imdbId || item.title) && !signal?.aborted) {
       const wc = await withCap(fetchWorkerCerts(item, signal, 4400), 4600);
       if (wc) applyEnrichmentToItem(item, wc);
     }
@@ -5620,9 +5713,9 @@
       ? `${spotHtml}${indiaHtml}${worldHtml}${recentHtml}`
       : `<div class="mr-empty-hero"><div class="mr-empty-ico">${ICON_SEARCH}</div><div class="mr-center-title">Discover Movies &amp; Shows</div><div class="mr-center-desc">Sirf 1 letter type karein — posters, ratings, trailer aur episodes turant khul jayenge!</div></div>`;
     home.classList.remove("hidden");
-    if (spot && spot.imdbId && omdbEnabled && navigator.onLine && !enrichCache.has(`omdb_i_${spot.imdbId}`)) {
+    if (spot && spot.imdbId && navigator.onLine && collectPosterScores(spot, spot.rating ? spot.ratingSource : "").length < 2) {
       const spotUid = spot.uid;
-      fetchOMDbById(spot.imdbId, null, false).then(d => {
+      const onSpotHydrated = (d) => {
         if (!d || !home.isConnected) return;
         applyEnrichmentToItem(spot, d);
         const box = home.querySelector(`[data-mr-spot-poster="${cssEsc(spotUid)}"]`);
@@ -5632,7 +5725,14 @@
           rSlot.innerHTML = `${renderProviderBrand(spot.ratingSource)}${renderProviderScore(spot.rating, spot.ratingSource)}${renderProviderVotes(spot.ratingVotes)}`;
         }
         updatePosterContainerStrip(box, spot, { excludeSource: spot.rating ? spot.ratingSource : "", compact: true });
-      }).catch(() => {});
+      };
+      fetchWikidataCerts(spot.imdbId, null, 3400).then(onSpotHydrated).catch(() => {});
+      if (omdbEnabled && !enrichCache.has(`omdb_i_${spot.imdbId}`)) {
+        fetchOMDbById(spot.imdbId, null, false).then(onSpotHydrated).catch(() => {});
+      }
+      if (!spot._workerCertChecked) {
+        fetchWorkerCerts(spot, null, 3600).then(onSpotHydrated).catch(() => {});
+      }
     }
   }
   function renderParsedChips(p) {
@@ -7938,6 +8038,7 @@
                 jobs.push(fetchIMDbDetails(tmp.imdbId, null, false));
                 jobs.push(fetchCinemetaMeta(tmp.imdbId, tType, null));
                 jobs.push(fetchTMDBAddonMeta(tmp.imdbId, tType, null));
+                jobs.push(fetchWikidataCerts(tmp.imdbId, null, 3200));
                 if (omdbEnabled) jobs.push(fetchOMDbById(tmp.imdbId, null, false));
               }
               const groupEps = isSer ? baseList.filter(r => r && (r.type === "episode" || r.seasonNum) && (!tmp.imdbId || r.imdbId === tmp.imdbId) && normStr(r.parentShow || r.title) === normStr(tQ)) : [];
@@ -9604,13 +9705,13 @@
       }
     }).catch(() => {});
     if (needBgAgeRetry) scheduleBackgroundAgeRetry(state.activeDetailItem, body, signal);
-    else if (navigator.onLine && !state.activeDetailItem._certificateVerified) {
+    else if (navigator.onLine && (!state.activeDetailItem._certificateVerified || (!state.activeDetailItem._workerCertChecked && collectPosterScores(state.activeDetailItem, state.activeDetailItem.rating ? state.activeDetailItem.ratingSource : "").length < 2))) {
       const target = state.activeDetailItem;
       fetchWorkerCerts(target, signal, 8000).then(result => {
-        if (!result?.age || signal.aborted || state.activeDetailItem !== target || !body.isConnected) return;
-        target._certificateVerified = true;
+        if ((!result?.age && !result?.ratings?.length) || signal.aborted || state.activeDetailItem !== target || !body.isConnected) return;
+        if (result.age) target._certificateVerified = true;
         applyEnrichmentToItem(target, result);
-        patchDetailAgeUI(target, body, false);
+        if (result.age) patchDetailAgeUI(target, body, false);
       }).catch(() => {});
     }
     if (state.activeDetailItem._pendingCastContinuation) {

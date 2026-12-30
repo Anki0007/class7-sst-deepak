@@ -2787,7 +2787,7 @@ export default {
         const typeParam = cleanMovieReqText(url.searchParams.get("t") || "", 16).toLowerCase();
         if (!imdbId && titleQ.length < 2) return json({ error: "Valid IMDb ID or title required" }, 400, cors);
 
-        const edgeCacheKey = new Request(`https://cert-cache.internal/v3?id=${encodeURIComponent(imdbId)}&q=${encodeURIComponent(normMediaTitle(titleQ))}&y=${yearVal || ""}&t=${encodeURIComponent(typeParam)}`);
+        const edgeCacheKey = new Request(`https://cert-cache.internal/v4?id=${encodeURIComponent(imdbId)}&q=${encodeURIComponent(normMediaTitle(titleQ))}&y=${yearVal || ""}&t=${encodeURIComponent(typeParam)}`);
         const edgeCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
         if (edgeCache) {
           const cachedRes = await edgeCache.match(edgeCacheKey).catch(() => null);
@@ -2804,6 +2804,20 @@ export default {
         };
         const certs = [];
         const seenCert = new Set();
+        const ratings = [];
+        const ratingIdx = new Map();
+        const addRating = (source, rawVal) => {
+          const s = String(source || "").trim();
+          const n = Number(rawVal);
+          const isPct = s === "Rotten Tomatoes" || s === "Metacritic";
+          const max = isPct ? 100 : 10;
+          if (!s || !Number.isFinite(n) || n <= 0 || n > max) return;
+          const cleanVal = isPct ? Math.round(n) : Number(n.toFixed(1));
+          const k = s.toLowerCase();
+          if (ratingIdx.has(k)) return;
+          ratingIdx.set(k, ratings.length);
+          ratings.push({ source: s, value: cleanVal });
+        };
         let resolvedSource = "";
         let certSource = "IMDb";
         let imdbAttempted = false;
@@ -2820,6 +2834,10 @@ export default {
         const scrapeHtml = (html) => {
           const ldMatch = html.match(/"contentRating"\s*:\s*"([^"]{1,32})"/i);
           if (ldMatch) addCert("", ldMatch[1]);
+          const imdbAggM = html.match(/"aggregateRating"\s*:\s*\{[^}]*"ratingValue"\s*:\s*([0-9]+(?:\.[0-9]+)?)/i);
+          if (imdbAggM) addRating("IMDb", imdbAggM[1]);
+          const mcHtmlM = html.match(/"metascore"\s*:\s*\{\s*"score"\s*:\s*(\d{1,3})/i);
+          if (mcHtmlM) addRating("Metacritic", mcHtmlM[1]);
           for (const m of html.matchAll(/href="[^"]*certificates=(IN|US|GB|AU|CA):([^"&]+)[^"]*"[^>]*>([^<]{1,28})</gi)) {
             addCert(m[1].toUpperCase(), decodeURIComponent(m[2].replace(/\+/g, " ")));
           }
@@ -2867,6 +2885,8 @@ export default {
               const fData = await findRes.json().catch(() => null);
               const mov = fData?.movie_results?.[0];
               const tv = fData?.tv_results?.[0];
+              if (mov?.vote_average) addRating("TMDB", mov.vote_average);
+              if (tv?.vote_average) addRating("TMDB", tv.vote_average);
               if (mov?.id) {
                 const rdRes = await fetch(`https://api.themoviedb.org/3/movie/${mov.id}/release_dates?api_key=${encodeURIComponent(tmdbKey)}`);
                 if (rdRes.ok) {
@@ -2911,7 +2931,7 @@ export default {
                   body: JSON.stringify({
                     operationName: "GetSuggestedTitles",
                     variables: { country: countryCode, language: "en", first: 6, filter: { searchQuery: qStr } },
-                    query: "query GetSuggestedTitles($country: Country!, $language: Language!, $first: Int!, $filter: TitleFilter) { popularTitles(country: $country, first: $first, filter: $filter) { edges { node { objectType content(country: $country, language: $language) { title originalReleaseYear ageCertification externalIds { imdbId } } } } } }"
+                    query: "query GetSuggestedTitles($country: Country!, $language: Language!, $first: Int!, $filter: TitleFilter) { popularTitles(country: $country, first: $first, filter: $filter) { edges { node { objectType content(country: $country, language: $language) { title originalReleaseYear ageCertification externalIds { imdbId } scoring { imdbScore tmdbScore tomatoMeter } } } } } }"
                   }),
                   cf: { cacheTtl: 86400, cacheEverything: true }
                 });
@@ -2919,16 +2939,31 @@ export default {
                 const jwJson = await jwRes.json().catch(() => null);
                 const edges = Array.isArray(jwJson?.data?.popularTitles?.edges) ? jwJson.data.popularTitles.edges : [];
                 if (!edges.length) continue;
-                if (imdbId) {
-                  const idHit = edges.find(e => String(e?.node?.content?.externalIds?.imdbId || "").toLowerCase() === imdbId && e?.node?.content?.ageCertification);
-                  if (idHit) {
-                    addCert(countryCode, idHit.node.content.ageCertification);
+                const applyJwNode = (node) => {
+                  const c = node?.content;
+                  if (!c) return false;
+                  const sc = c.scoring;
+                  if (sc) {
+                    if (sc.tomatoMeter) addRating("Rotten Tomatoes", sc.tomatoMeter);
+                    if (sc.tmdbScore) addRating("TMDB", sc.tmdbScore);
+                    if (sc.imdbScore) addRating("IMDb", sc.imdbScore);
+                  }
+                  if (c.ageCertification) {
+                    addCert(countryCode, c.ageCertification);
                     return true;
+                  }
+                  return false;
+                };
+                if (imdbId) {
+                  const idHit = edges.find(e => String(e?.node?.content?.externalIds?.imdbId || "").toLowerCase() === imdbId && (e?.node?.content?.ageCertification || e?.node?.content?.scoring));
+                  if (idHit) {
+                    if (applyJwNode(idHit.node)) return true;
+                    if (ratings.length) continue;
                   }
                 }
                 const strictHit = edges.find(e => {
                   const c = e?.node?.content;
-                  if (!c?.ageCertification) return false;
+                  if (!c || (!c.ageCertification && !c.scoring)) return false;
                   const cImdb = String(c.externalIds?.imdbId || "").toLowerCase();
                   if (imdbId && cImdb && cImdb !== imdbId) return false;
                   const nt = normMediaTitle(c.title);
@@ -2938,8 +2973,7 @@ export default {
                   if (typeParam && ((wantsSeries && objT === "MOVIE") || (!wantsSeries && typeParam === "movie" && objT === "SHOW"))) return false;
                   return true;
                 });
-                if (strictHit) {
-                  addCert(countryCode, strictHit.node.content.ageCertification);
+                if (strictHit && applyJwNode(strictHit.node)) {
                   return true;
                 }
               } catch {}
@@ -2956,14 +2990,16 @@ export default {
 
         const rank = c => c.country === "IN" ? 0 : (c.country === "US" ? 1 : (c.country === "GB" ? 2 : 3));
         certs.sort((a, b) => rank(a) - rank(b));
-        const ttl = certs.length > 0 ? 86400 : 600;
+        if (!resolvedSource && ratings.length) resolvedSource = "JustWatch";
+        const ttl = (certs.length > 0 || ratings.length > 0) ? 86400 : 600;
         const payload = {
           success: true,
           checked: true,
           source: resolvedSource || "",
           imdbAttempted,
           imdbSucceeded,
-          certs: certs.slice(0, 12)
+          certs: certs.slice(0, 12),
+          ratings: ratings.slice(0, 8)
         };
         const respToCache = new Response(JSON.stringify(payload), {
           status: 200,
