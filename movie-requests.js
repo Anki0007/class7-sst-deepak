@@ -15,7 +15,7 @@
   const REQ_KEY = "cinespace_saved_requests_v3";
   const NOTIF_KEY = "cinespace_movie_notifs_v1";
   const HIST_KEY = "cinespace_recent_searches_v1";
-  const TREND_CACHE_KEY = "cinespace_trending_v8";
+  const TREND_CACHE_KEY = "cinespace_trending_v9";
   const DEV_ID_KEY = "cinespace_dev_id_v1";
   const QUOTA_KEY = "cinespace_req_quota_v1";
   const TREND_TTL_MS = 30 * 60 * 1000;
@@ -2691,12 +2691,15 @@
       const rss = await fetchJSON("https://itunes.apple.com/in/rss/topmovies/limit=30/json", null, 3400);
       const entries = Array.isArray(rss?.feed?.entry) ? rss.feed.entry : [];
       return entries.map((e, i) => {
-        const title = e?.["im:name"]?.label || "";
-        if (!title) return null;
+        const rawTitle = String(e?.["im:name"]?.label || "").trim();
+        if (!rawTitle) return null;
+        const yearInTitle = rawTitle.match(/\(((?:19|20)\d{2})\)\s*$/);
+        const title = rawTitle.replace(/\s*\((?:19|20)\d{2}\)\s*$/g, "").trim() || rawTitle;
         const imgs = Array.isArray(e?.["im:image"]) ? e["im:image"] : [];
         const poster = cleanImgUrl(imgs[imgs.length - 1]?.label || imgs[0]?.label || "");
         const rel = e?.["im:releaseDate"]?.label || "";
-        const year = rel ? parseInt(rel.slice(0, 4), 10) : null;
+        const relYear = rel ? parseInt(rel.slice(0, 4), 10) : NaN;
+        const year = Number.isFinite(relYear) ? relYear : (yearInTitle ? parseInt(yearInTitle[1], 10) : null);
         const genre = e?.category?.attributes?.label || "";
         const rawId = e?.id?.attributes?.["im:id"] || `${normStr(title)}_${year || i}`;
         return {
@@ -4966,35 +4969,48 @@
   }
 
   async function enrichDetailFull(item, signal, targetSeason = null) {
-    const lookupTitle = (item.type === "episode" && item.parentShow) ? item.parentShow : item.title;
-    const lookupYear = (item.type === "episode" && item.parentYear) ? item.parentYear : item.year;
+    const rawLookup = (item.type === "episode" && item.parentShow) ? item.parentShow : item.title;
+    const yrInTitle = String(rawLookup || "").match(/\(((?:19|20)\d{2})\)\s*$/);
+    const lookupTitle = String(rawLookup || "").replace(/\s*\((?:19|20)\d{2}\)\s*$/g, "").trim() || rawLookup;
+    if (lookupTitle && lookupTitle !== item.title && item.type !== "episode") item.title = lookupTitle;
+    const lookupYear = ((item.type === "episode" && item.parentYear) ? item.parentYear : item.year) || (yrInTitle ? parseInt(yrInTitle[1], 10) : null);
     if (!item.imdbId && item.tmdbId) {
-      const scPre = await withCap(fetchWorkerShowCredits(null, item.type, signal, item.tmdbId), 3800);
+      const scPre = await withCap(fetchWorkerShowCredits(null, item.type, signal, item.tmdbId), 3200);
       if (scPre) applyEnrichmentToItem(item, scPre);
     }
     if (!item.imdbId && lookupTitle) {
       const cmType = (item.type === "series" || item.type === "anime" || item.type === "episode") ? "series" : "movie";
-      const [cmH, imH, omH] = await withCap(Promise.allSettled([
+      const [cmH, imH, omH, tmH] = await withCap(Promise.allSettled([
         fetchCinemetaSearch(lookupTitle, cmType, signal),
         fetchIMDb(lookupYear ? `${lookupTitle} ${lookupYear}` : lookupTitle, signal, true),
-        omdbEnabled ? fetchOMDb(lookupTitle, { year: lookupYear }, signal) : Promise.resolve([])
-      ]), 3200) || [];
-      const hits = [...(omH?.value || []), ...(cmH?.value || []), ...(imH?.value || [])];
+        omdbEnabled ? fetchOMDb(lookupTitle, { year: lookupYear }, signal) : Promise.resolve([]),
+        fetchWorkerTMDBSearch(lookupTitle, signal)
+      ]), 3400) || [];
+      const hits = [...(omH?.value || []), ...(tmH?.value || []), ...(cmH?.value || []), ...(imH?.value || [])];
       const nT = normStr(lookupTitle);
       const wantSeries = item.type === "series" || item.type === "anime" || item.type === "episode";
-      const candHits = hits.filter(h => {
-        if (!h.imdbId) return false;
+      const matchHit = (h) => {
         if (!item.typeUncertain && h.type) {
           const hSeries = h.type === "series" || h.type === "anime";
           if (wantSeries !== hSeries) return false;
         }
         return (stringSimilarity(nT, normStr(h.title)) >= 0.78 || tokenMatchScore(lookupTitle, h.title) >= 0.90) && (!lookupYear || !h.year || Math.abs(lookupYear - h.year) <= 2);
-      });
+      };
+      const candHits = hits.filter(h => h.imdbId && matchHit(h));
       candHits.sort((a, b) => {
-        const sc = x => (x.rating ? 4 : 0) + (x.poster ? 2 : 0) + (lookupYear && x.year === lookupYear ? 3 : 0) + (x.cinemetaPos === 1 ? 2 : 0) + ((x.sources || []).includes("OMDb") ? 2 : 0);
+        const sc = x => (x.rating ? 4 : 0) + (x.poster ? 2 : 0) + (lookupYear && x.year === lookupYear ? 3 : 0) + (x.cinemetaPos === 1 ? 2 : 0) + ((x.sources || []).includes("OMDb") ? 2 : 0) + (x.popularity ? Math.min(3, Math.round(x.popularity / 30)) : 0);
         return sc(b) - sc(a);
       });
-      if (candHits[0]) applyEnrichmentToItem(item, candHits[0]);
+      if (candHits[0]) {
+        applyEnrichmentToItem(item, candHits[0]);
+      } else {
+        const tmdbHit = (tmH?.value || []).find(h => h.tmdbId && matchHit(h));
+        if (tmdbHit) {
+          applyEnrichmentToItem(item, tmdbHit);
+          const scTmdb = await withCap(fetchWorkerShowCredits(null, tmdbHit.type || item.type, signal, tmdbHit.tmdbId), 3000);
+          if (scTmdb) applyEnrichmentToItem(item, scTmdb);
+        }
+      }
     }
     const jobs = [];
     const effType = item.type === "episode" ? "series" : (item.type || "movie");

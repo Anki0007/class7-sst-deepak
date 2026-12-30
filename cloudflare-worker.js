@@ -2321,7 +2321,7 @@ export default {
         const typeParam = cleanMovieReqText(url.searchParams.get("t") || "", 16).toLowerCase();
         if (!imdbId) return json({ error: "Valid IMDb ID required" }, 400, cors);
 
-        const edgeCacheKey = new Request(`https://show-universe-cache.internal/v3?id=${encodeURIComponent(imdbId)}&t=${encodeURIComponent(typeParam)}`);
+        const edgeCacheKey = new Request(`https://show-universe-cache.internal/v4?id=${encodeURIComponent(imdbId)}&t=${encodeURIComponent(typeParam)}`);
         const edgeCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
         if (edgeCache) {
           const cachedRes = await edgeCache.match(edgeCacheKey).catch(() => null);
@@ -2475,29 +2475,34 @@ export default {
           }));
         })() : Promise.resolve());
 
-        // Step 1: Resolve root Wikidata Q-ID + direct claims + enwiki sitelink
-        const rootSparql = await fetchJsonTimeout(
-          `https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(`SELECT ?item WHERE { ?item wdt:P345 "${imdbId}" } LIMIT 1`)}`,
-          { ...wikiHeaders, "Accept": "application/sparql-results+json" },
-          3200
-        );
-        const rootUri = rootSparql?.results?.bindings?.[0]?.item?.value || "";
-        if (rootUri) rootQid = rootUri.split("/").pop() || "";
+        // Step 1: Parallel Wikidata Q-ID + Wikipedia + AniList tracks (all capped under 4.2s total!)
+        let resolveWdDone;
+        const wdDoneSignal = new Promise(r => { resolveWdDone = r; });
 
-        if (rootQid) {
-          const rootEntRes = await fetchJsonTimeout(
-            `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${encodeURIComponent(rootQid)}&props=claims|sitelinks|labels&languages=en|hi&sitefilter=enwiki&format=json`,
-            wikiHeaders,
-            3200
-          );
-          const rootEnt = rootEntRes?.entities?.[rootQid];
-          enwikiTitle = rootEnt?.sitelinks?.enwiki?.title || "";
+        const wikidataPromise = (async () => {
+          try {
+            const rootSparql = await fetchJsonTimeout(
+              `https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(`SELECT ?item WHERE { ?item wdt:P345 "${imdbId}" } LIMIT 1`)}`,
+              { ...wikiHeaders, "Accept": "application/sparql-results+json" },
+              2200
+            );
+            const rootUri = rootSparql?.results?.bindings?.[0]?.item?.value || "";
+            if (rootUri) rootQid = rootUri.split("/").pop() || "";
+            if (!rootQid) return;
 
-          if (rootEnt) {
+            const rootEntRes = await fetchJsonTimeout(
+              `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${encodeURIComponent(rootQid)}&props=claims|sitelinks|labels&languages=en|hi&sitefilter=enwiki&format=json`,
+              wikiHeaders,
+              2000
+            );
+            const rootEnt = rootEntRes?.entities?.[rootQid];
+            enwikiTitle = rootEnt?.sitelinks?.enwiki?.title || "";
+            resolveWdDone(enwikiTitle);
+            if (!rootEnt) return;
+
             getClaimIds(rootEnt, "P155").forEach(q => queueDirectQid(q, "Prequel"));
             getClaimIds(rootEnt, "P156").forEach(q => queueDirectQid(q, "Sequel"));
             getClaimIds(rootEnt, "P4969").forEach(q => queueDirectQid(q, "Spin-off"));
-            // Adaptations are not treated as sequel or shared-universe links.
             for (const st of (rootEnt?.claims?.P179 || [])) {
               const pqPre = st?.qualifiers?.P155?.[0]?.datavalue?.value?.id;
               const pqSeq = st?.qualifiers?.P156?.[0]?.datavalue?.value?.id;
@@ -2511,13 +2516,12 @@ export default {
             const allGrpIds = [...new Set([...p8345Groups, ...p1434Groups, ...p179Groups])].slice(0, 12);
 
             const grpTasks = [];
-            // A) Reverse direct prequel/sequel/derivative/adaptation links on rootQid
             grpTasks.push((async () => {
-              const revSql = `SELECT DISTINCT ?relImdb ?relLabel ?relKind WHERE { { ?rel wdt:P155 wd:${rootQid} . BIND("Sequel" AS ?relKind) } UNION { ?rel wdt:P156 wd:${rootQid} . BIND("Prequel" AS ?relKind) } UNION { ?rel wdt:P4969 wd:${rootQid} . BIND("Spin-off" AS ?relKind) } ?rel wdt:P345 ?relImdb . FILTER NOT EXISTS { ?rel wdt:P31 wd:Q21191270 } FILTER NOT EXISTS { ?rel wdt:P31 wd:Q3464665 } } LIMIT 35`;
+              const revSql = `SELECT DISTINCT ?relImdb ?relKind WHERE { { ?rel wdt:P155 wd:${rootQid} . BIND("Sequel" AS ?relKind) } UNION { ?rel wdt:P156 wd:${rootQid} . BIND("Prequel" AS ?relKind) } UNION { ?rel wdt:P4969 wd:${rootQid} . BIND("Spin-off" AS ?relKind) } ?rel wdt:P345 ?relImdb . FILTER NOT EXISTS { ?rel wdt:P31 wd:Q21191270 } FILTER NOT EXISTS { ?rel wdt:P31 wd:Q3464665 } } LIMIT 30`;
               const r = await fetchJsonTimeout(
                 `https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(revSql)}`,
                 { ...wikiHeaders, "Accept": "application/sparql-results+json" },
-                3200
+                2200
               );
               for (const b of (r?.results?.bindings || [])) {
                 const cid = b?.relImdb?.value || "";
@@ -2525,13 +2529,12 @@ export default {
               }
             })());
 
-            // B) Validate group Q-IDs & fetch connected IMDb items in valid franchises/universes/series
             if (allGrpIds.length) {
               grpTasks.push((async () => {
                 const grpEnts = await fetchJsonTimeout(
                   `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${encodeURIComponent(allGrpIds.join("|"))}&props=labels|claims&languages=en&format=json`,
                   wikiHeaders,
-                  3000
+                  1800
                 );
                 const validGrpIds = [];
                 for (const gid of allGrpIds) {
@@ -2549,13 +2552,14 @@ export default {
                   if (!explicitFranchiseGroup && !(p179Groups.includes(gid) && (sharesTitle || namedUniverseGroup || isValidGroupP31))) continue;
                   validGrpIds.push(gid);
                   addGroupName(gLbl);
-                }                if (validGrpIds.length) {
+                }
+                if (validGrpIds.length) {
                   const vals = validGrpIds.slice(0, 4).map(g => `wd:${g}`).join(" ");
-                  const grpSql = `SELECT DISTINCT ?relImdb WHERE { VALUES ?g { ${vals} } { ?rel wdt:P179 ?g . } UNION { ?rel wdt:P8345 ?g . } UNION { ?rel wdt:P1434 ?g . } ?rel wdt:P345 ?relImdb . FILTER NOT EXISTS { ?rel wdt:P31 wd:Q21191270 } FILTER NOT EXISTS { ?rel wdt:P31 wd:Q3464665 } FILTER NOT EXISTS { ?rel wdt:P31 wd:Q7889 } } LIMIT 60`;
+                  const grpSql = `SELECT DISTINCT ?relImdb WHERE { VALUES ?g { ${vals} } { ?rel wdt:P179 ?g . } UNION { ?rel wdt:P8345 ?g . } UNION { ?rel wdt:P1434 ?g . } ?rel wdt:P345 ?relImdb . FILTER NOT EXISTS { ?rel wdt:P31 wd:Q21191270 } FILTER NOT EXISTS { ?rel wdt:P31 wd:Q3464665 } FILTER NOT EXISTS { ?rel wdt:P31 wd:Q7889 } } LIMIT 50`;
                   const gr = await fetchJsonTimeout(
                     `https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(grpSql)}`,
                     { ...wikiHeaders, "Accept": "application/sparql-results+json" },
-                    3400
+                    2200
                   );
                   for (const b of (gr?.results?.bindings || [])) {
                     const cid = b?.relImdb?.value || "";
@@ -2564,19 +2568,21 @@ export default {
                 }
               })());
             }
-
             await Promise.allSettled(grpTasks);
+          } finally {
+            resolveWdDone(enwikiTitle);
           }
-        }
+        })();
 
-        // Step 2: Wikipedia Automated Navbox + Infobox Preceded/Followed Chain (catches Hindi/regional/new universes cleanly)
+        // Step 2: Wikipedia Automated Navbox + Infobox Preceded/Followed Chain (starts fast without waiting >1.4s on Wikidata!)
         const wikiPromise = (async () => {
+          await Promise.race([wdDoneSignal, new Promise(r => setTimeout(r, 1400))]);
           let wpTitle = enwikiTitle;
           if (!wpTitle && titleHint.length >= 2) {
             const sr = await fetchJsonTimeout(
-              `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(`${titleHint} ${typeParam === "series" ? "TV series" : "film"}`)}&srlimit=5&format=json`,
+              `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(`${titleHint} ${typeParam === "series" ? "TV series" : "film"}`)}&srlimit=4&format=json`,
               wikiHeaders,
-              2500
+              1800
             );
             const hits = Array.isArray(sr?.query?.search) ? sr.query.search : [];
             const candTitles = hits.map(h => h.title).filter(Boolean);
@@ -2584,17 +2590,22 @@ export default {
               const pp = await fetchJsonTimeout(
                 `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(candTitles.join("|"))}&prop=pageprops&ppprop=wikibase_item&format=json`,
                 wikiHeaders,
-                2400
+                1800
               );
               const qList = Object.values(pp?.query?.pages || {}).map(p => ({ title: p.title, qid: p?.pageprops?.wikibase_item })).filter(x => x.qid);
               if (qList.length) {
                 const wdCheck = await fetchJsonTimeout(
                   `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${encodeURIComponent(qList.map(x => x.qid).join("|"))}&props=claims&format=json`,
                   wikiHeaders,
-                  2400
+                  1800
                 );
                 const exact = qList.find(x => String(wdCheck?.entities?.[x.qid]?.claims?.P345?.[0]?.mainsnak?.datavalue?.value || "").toLowerCase() === imdbId);
                 if (exact) wpTitle = exact.title;
+              }
+              if (!wpTitle) {
+                const normHint = normMediaTitle(titleHint);
+                const titleOnly = candTitles.find(ct => normMediaTitle(ct.replace(/\s*\([^)]*\)/g, "")) === normHint);
+                if (titleOnly) wpTitle = titleOnly;
               }
             }
           }
@@ -2755,7 +2766,7 @@ export default {
           }
         })();
 
-        await Promise.allSettled([wikiPromise, tmdbPromise]);
+        await Promise.race([Promise.allSettled([tmdbPromise, wikidataPromise, wikiPromise]), new Promise(r => setTimeout(r, 4200))]);
 
         // Resolve queued Q-IDs (direct Wikidata edges + Wikipedia links) AND harvest 2nd-hop trilogy/franchise siblings
         if (directQidQueue.size) {
@@ -2763,7 +2774,7 @@ export default {
           const wd = await fetchJsonTimeout(
             `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${encodeURIComponent(qids.join("|"))}&props=claims|labels&languages=en|hi&format=json`,
             wikiHeaders,
-            3000
+            1800
           );
           const hop2Qids = new Set();
           for (const qid of qids) {
@@ -2783,11 +2794,11 @@ export default {
               if (q2 !== rootQid && !directQidQueue.has(q2) && hop2Qids.size < 20) hop2Qids.add(q2);
             }
           }
-          if (hop2Qids.size) {
+          if (hop2Qids.size && connByImdb.size < 10) {
             const wd2 = await fetchJsonTimeout(
               `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${encodeURIComponent([...hop2Qids].join("|"))}&props=claims|labels&languages=en|hi&format=json`,
               wikiHeaders,
-              2400
+              1500
             );
             for (const q2 of hop2Qids) {
               const ent2 = wd2?.entities?.[q2];
@@ -2814,7 +2825,7 @@ export default {
           const mr = await fetchJsonTimeout(
             `https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(metaSql)}`,
             { ...wikiHeaders, "Accept": "application/sparql-results+json" },
-            3200
+            1600
           );
           const p31ByCid = new Map();
           for (const b of (mr?.results?.bindings || [])) {
@@ -2850,8 +2861,9 @@ export default {
           .slice(0, 36);
 
         const ALLOWED_IMDB_QID = new Set(["movie", "tvSeries", "tvMiniSeries", "tvMovie", "tvSpecial", "short", "video"]);
-        await Promise.allSettled(rawList.slice(0, 12).map(async (it) => {
-          const sg = await fetchJsonTimeout(`https://v2.sg.media-imdb.com/suggestion/x/${encodeURIComponent(it.imdbId)}.json`, { "Accept": "application/json" }, 2200);
+        await Promise.race([
+          Promise.allSettled(rawList.slice(0, 10).map(async (it) => {
+            const sg = await fetchJsonTimeout(`https://v2.sg.media-imdb.com/suggestion/x/${encodeURIComponent(it.imdbId)}.json`, { "Accept": "application/json" }, 1400);
           const hit = Array.isArray(sg?.d) ? (sg.d.find(x => String(x?.id || "").toLowerCase() === it.imdbId) || sg.d[0]) : null;
           if (!hit) return;
           if (hit.qid && !ALLOWED_IMDB_QID.has(hit.qid)) {
@@ -2864,7 +2876,9 @@ export default {
           if (hit.i?.imageUrl && !it.poster) {
             it.poster = String(hit.i.imageUrl).replace(/(@?\._V1_)[^/]*\.(jpg|jpeg|png|webp)$/i, "$1QL75_UX240_.$2");
           }
-        }));
+          })),
+          new Promise(r => setTimeout(r, 1500))
+        ]);
 
         const finalItems = rawList
           .filter(it => connByImdb.has(it.imdbId) && it.title)
