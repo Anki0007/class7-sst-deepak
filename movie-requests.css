@@ -549,17 +549,19 @@ html.day-theme-active .mr-spot-card {
 .mr-spot-card:active { transform: scale(0.99); }
 .mr-spot-poster {
   position: relative;
-  flex: 0 0 66px;
-  width: 66px;
-  height: 98px;
+  flex: 0 0 82px;
+  width: 82px;
+  height: 122px;
   border-radius: 11px;
   overflow: hidden;
+  isolation: isolate;
   background: var(--mr-surface-2);
   border: 1px solid rgba(255, 255, 255, 0.16);
 }
-.mr-spot-poster img {
+.mr-spot-poster img:not(.mr-rot-standby) {
   position: absolute;
   inset: 0;
+  z-index: 1;
   width: 100%;
   height: 100%;
   object-fit: fill;
@@ -872,6 +874,7 @@ img.mr-adult-blur {
   height: 124px;
   border-radius: 13px;
   overflow: hidden;
+  isolation: isolate;
   background: var(--mr-surface-2);
   border: 1px solid var(--mr-border);
 }
@@ -884,9 +887,10 @@ img.mr-adult-blur {
   pointer-events: none;
   z-index: 2;
 }
-.mr-trend-poster img {
+.mr-trend-poster img:not(.mr-rot-standby) {
   position: absolute;
   inset: 0;
+  z-index: 1;
   width: 100%;
   height: 100%;
   object-fit: fill;
@@ -2481,6 +2485,7 @@ html.day-theme-active .mr-cinema-hero .mr-genre-pill {
   height: 192px;
   border-radius: 16px;
   overflow: hidden;
+  isolation: isolate;
   background: var(--mr-surface-2);
   border: 2px solid rgba(255, 255, 255, 0.18);
   box-sizing: border-box;
@@ -2488,9 +2493,10 @@ html.day-theme-active .mr-cinema-hero .mr-genre-pill {
 html.day-theme-active .mr-hero-poster {
   border-color: rgba(15, 23, 42, 0.2);
 }
-.mr-hero-poster img {
+.mr-hero-poster img:not(.mr-rot-standby) {
   position: absolute;
   inset: 0;
+  z-index: 1;
   width: 100%;
   height: 100%;
   object-fit: fill;
@@ -2506,7 +2512,6 @@ html.day-theme-active .mr-hero-poster {
   opacity: 0;
   z-index: 2;
   pointer-events: none;
-  will-change: opacity;
   transition: opacity 0.72s ease-in-out;
 }
 .mr-rot-standby.is-rot-in {
@@ -2904,9 +2909,10 @@ html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cta-req.is-quota-lo
 .mr-univ-badge[hidden] { display: none !important; }
 .mr-univ-rel-tag {
   position: absolute;
-  left: 5px;
-  bottom: 5px;
-  z-index: 2;
+  top: 4px;
+  left: 4px;
+  bottom: auto;
+  z-index: 5;
   padding: 2px 5px;
   border-radius: 5px;
   background: rgba(8, 12, 24, 0.86);
@@ -7348,9 +7354,11 @@ html.day-theme-active .mr-suggest-status { background: rgba(248,250,252,.96); }
 .mr-suggestion-age-badge {
   position: absolute;
   z-index: 6;
-  left: 3px;
-  bottom: 3px;
-  max-width: calc(100% - 48px);
+  top: 4px;
+  right: 4px;
+  left: auto;
+  bottom: auto;
+  max-width: calc(100% - 30px);
   overflow: hidden;
   padding: 3px 5px;
   border: 1px solid rgba(255,255,255,.62);
@@ -7600,7 +7608,7 @@ html.day-theme-active .mr-consent-error {color:#633600;background:#fff1cc}
   border-radius:.35em; box-sizing:border-box;
 }
 @supports (font-size:1cqw) {
-  .mr-trend-poster {container-type:inline-size}
+  .mr-trend-poster, .mr-spot-poster {container-type:inline-size}
   .mr-trend-poster .mr-image-rating {font-size:clamp(8px,10cqw,14px)}
 }
 
@@ -7975,49 +7983,102 @@ html.day-theme-active .mr-consent-backdrop .mr-consent-panel .mr-consent-primary
   .mr-consent-panel .mr-consent-check-area.needs-check::before {animation:none; opacity:0}
 }
 
-/* Poster scores stay attached to the poster while artwork rotates. */
-.mr-hero-art > .mr-poster-score-strip {
-  position:absolute; z-index:6; left:0; right:0; bottom:0;
-  display:flex; align-items:center; justify-content:space-around;
-  gap:2px; padding:4px 2px; box-sizing:border-box;
-  background:#20242b; color:#fff; line-height:1.2;
-  font:600 9px/1.2 Arial,sans-serif; white-space:nowrap;
-  pointer-events:none;
+/* Poster scores stay pinned inside the poster's own isolated stacking context above rotating images. */
+.mr-hero-art { position:relative; flex:0 0 auto; }
+.mr-req-poster, .mr-card .mr-poster { isolation:isolate; }
+.mr-req-poster img:not(.mr-rot-standby), .mr-card .mr-poster img:not(.mr-rot-standby) { z-index:1; }
+
+.mr-poster-score-strip {
+  position:absolute; z-index:8; left:0; right:0; bottom:0;
+  transform:translateZ(0);
+  display:flex; align-items:center; justify-content:space-evenly;
+  flex-wrap:nowrap; gap:2px; padding:3.5px 4px; box-sizing:border-box;
+  background:rgba(15,20,28,.93); color:#fff; line-height:1.15;
+  font:700 8.8px/1.15 Arial,sans-serif; white-space:nowrap;
+  border-top:1px solid rgba(255,255,255,.14);
+  pointer-events:none; overflow:hidden;
 }
-.mr-hero-art .mr-poster-score {
+.mr-poster-score-strip.is-single {
+  left:auto; right:4px; bottom:4px; width:auto; max-width:calc(100% - 8px);
+  justify-content:center; padding:2.5px 6px; border-radius:6px;
+  border:1px solid rgba(255,255,255,.24);
+}
+.mr-poster-score-strip.is-pair {
+  justify-content:space-evenly; padding:3.5px 6px;
+}
+.mr-poster-score-strip.is-compact {
+  padding:2.5px 3px; font-size:7.4px;
+}
+.mr-poster-score-strip.is-compact.is-single {
+  right:3px; bottom:3px; padding:2px 5px; border-radius:5px;
+}
+.mr-poster-score-strip.is-compact.is-pair {
+  padding:2.5px 4px;
+}
+@supports (font-size:1cqw) {
+  .mr-hero-poster { container-type:inline-size; }
+  .mr-hero-poster > .mr-poster-score-strip { font-size:clamp(7.8px, 7.2cqw, 9.5px); }
+  .mr-poster-score-strip.is-compact { font-size:clamp(6.4px, 7.8cqw, 8.6px); }
+}
+
+.mr-poster-score-page {
+  display:none; width:100%; min-width:0;
+  align-items:center; justify-content:space-evenly; gap:2px;
+}
+.mr-poster-score-page.is-active {
+  display:flex;
+  animation:mrScoreFlipIn 180ms ease-out;
+}
+.mr-poster-score-page.is-cnt-1 { justify-content:center; }
+.mr-poster-score-page.is-cnt-2 { justify-content:space-evenly; }
+@keyframes mrScoreFlipIn {
+  from { opacity:.25; transform:translateY(2px); }
+  to { opacity:1; transform:none; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .mr-poster-score-page.is-active { animation:none; }
+}
+
+.mr-poster-score {
   display:inline-flex; align-items:center; gap:2px;
+  white-space:nowrap; min-width:0; font-variant-numeric:tabular-nums;
 }
-.mr-hero-art .mr-poster-score b {font-size:10px}
-.mr-hero-art .mr-poster-score.is-imdb b {
-  color:#141414; background:#f5c518; border-radius:2px;
-  padding:1px; font-size:8px;
+.mr-poster-score b {
+  display:inline-flex; align-items:center; justify-content:center;
+  font-size:.9em; font-weight:900; line-height:1; flex:none;
 }
-.mr-hero-art .mr-poster-score.is-metacritic b {
-  color:#fff; background:#333; border:1px solid #eee;
-  border-radius:50%; width:12px; height:12px; text-align:center;
-  line-height:12px; font-size:8px;
+.mr-poster-score.is-imdb b {
+  color:#111827; background:#f5c518; border-radius:2px;
+  padding:1px 2.5px; font-size:.82em;
 }
-.mr-hero-art > .mr-poster-score-strip.is-single {
-  left:auto; right:3px; bottom:3px; border-radius:4px; padding:3px 5px;
+.mr-poster-score.is-metacritic b {
+  color:#fff; background:#1f2937; border:1px solid #e5e7eb;
+  border-radius:50%; width:1.35em; height:1.35em;
+  line-height:1; font-size:.82em;
 }
-
-/* Compact artwork cards keep the same scores in a wrapping strip. */
-.mr-trend-poster > .mr-poster-score-strip {
-  position:absolute; z-index:6; left:0; right:0; bottom:0;
-  display:flex; flex-wrap:wrap; align-items:center; justify-content:center;
-  gap:2px 4px; padding:3px 2px; background:#20242b; color:#fff;
-  font:600 8px/1.2 Arial,sans-serif; pointer-events:none;
+.mr-poster-score.is-tomato b {
+  font-size:1.02em;
 }
-.mr-trend-poster > .mr-poster-score-strip.is-single {
-  left:auto; right:3px; bottom:3px; border-radius:4px;
+.mr-poster-score.is-tmdb b {
+  color:#041b24; background:#01b4e4; border-radius:2px;
+  padding:1px 2.5px; font-size:.76em;
 }
-.mr-trend-poster .mr-poster-score {
-  display:inline-flex; align-items:center; gap:2px; white-space:nowrap;
+.mr-poster-score.is-tvmaze b {
+  color:#fff; background:#3c948b; border-radius:2px;
+  padding:1px 2.5px; font-size:.78em;
 }
-
-.mr-hero-art {position:relative; flex:0 0 auto;}
-.mr-hero-art > .mr-poster-score-strip {z-index:8; border-radius:0 0 12px 12px;}
-.mr-hero-art > .mr-poster-score-strip.is-single {border-radius:4px;}
+.mr-poster-score.is-anilist b {
+  color:#061826; background:#02a9ff; border-radius:2px;
+  padding:1px 2.5px; font-size:.8em;
+}
+.mr-poster-score.is-mal b {
+  color:#fff; background:#2e51a2; border-radius:2px;
+  padding:1px 2.5px; font-size:.76em;
+}
+.mr-poster-score.is-generic b {
+  color:#fff; background:#6d28d9; border-radius:2px;
+  padding:1px 2.5px; font-size:.76em;
+}
 
 /* Background artwork fills its allocated area, including on narrow screens. */
 #movie-detail-sheet .mr-cinema-bg-img {

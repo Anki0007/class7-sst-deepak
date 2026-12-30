@@ -2229,12 +2229,15 @@
     if (n.includes("imdb")) return "imdb";
     if (n.includes("rotten") || n.includes("tomato")) return "tomato";
     if (n.includes("metacritic") || n === "metascore") return "metacritic";
-    if (n.includes("letterboxd")) return "";
+    if (n.includes("tmdb") || n.includes("themoviedb")) return "tmdb";
     if (n.includes("tvmaze")) return "tvmaze";
+    if (n.includes("anilist")) return "anilist";
+    if (n === "mal" || n.includes("myanimelist")) return "mal";
+    if (n.includes("letterboxd")) return "";
     return n ? "generic" : "";
   }
   function ratingRank(source) {
-    return ({imdb:0,tomato:1,metacritic:2,tvmaze:3,generic:4})[ratingKind(source)] ?? 6;
+    return ({imdb:0,tomato:1,metacritic:2,tvmaze:3,tmdb:4,anilist:5,mal:6,generic:7})[ratingKind(source)] ?? 8;
   }
   function bestRating(obj) {
     if (!obj) return null;
@@ -2248,6 +2251,7 @@
     if (Array.isArray(obj.ratings)) obj.ratings.forEach(r => add(r.value ?? r.rating, r.source));
     add(obj.imdbRating, "IMDb"); add(obj.tomatoRating, "Rotten Tomatoes");
     add(obj.metascore, "Metacritic"); add(obj.tvmazeRating, "TVMaze");
+    add(obj.tmdbRating, "TMDB"); add(obj.anilistRating, "AniList"); add(obj.malRating, "MAL");
     return list.sort((a,b) => ratingRank(a.source) - ratingRank(b.source))[0] || null;
   }
   function imageRatingText(r) {
@@ -2259,7 +2263,7 @@
   function updateImageScore(el, obj) {
     const r = bestRating(obj);
     if (!el || !r) return;
-    for (const kind of ["imdb","tomato","metacritic","letterboxd","tvmaze","generic"]) el.classList.remove("is-" + kind);
+    for (const kind of ["imdb","tomato","metacritic","letterboxd","tmdb","tvmaze","anilist","mal","generic"]) el.classList.remove("is-" + kind);
     el.classList.remove("is-empty");
     el.classList.add("mr-image-rating", "is-" + r.kind);
     el.textContent = imageRatingText(r);
@@ -2271,54 +2275,172 @@
     return r ? `<span class="mr-image-rating is-${r.kind} ${extraClass}" aria-label="${esc(r.source)} ${imageRatingText(r)}">${imageRatingText(r)}</span>` : "";
   }
   const posterScoreCache = new Map();
-  function posterRatingStripHTML(item) {
-    if (!item) return "";
-    const scores = {};
-    const add = (value, source) => {
-      const kind = ratingKind(source);
+  const STRIP_PRIORITY = ["tomato", "metacritic", "imdb", "tmdb", "tvmaze", "anilist", "mal", "generic"];
+  const STRIP_META = {
+    tomato: { name: "Rotten Tomatoes", icon: "🍅" },
+    metacritic: { name: "Metacritic", icon: "m" },
+    imdb: { name: "IMDb", icon: "IMDb" },
+    tmdb: { name: "TMDB", icon: "TMDB" },
+    tvmaze: { name: "TVMaze", icon: "TVm" },
+    anilist: { name: "AniList", icon: "AL" },
+    mal: { name: "MyAnimeList", icon: "MAL" }
+  };
+  function collectPosterScores(item, excludeSource = "") {
+    if (!item) return [];
+    const bySlot = new Map();
+    const add = (value, source, canonical = false) => {
+      const srcStr = String(source || "").trim();
+      const kind = ratingKind(srcStr);
+      if (!kind) return;
       const n = Number(value);
-      const max = kind === "imdb" ? 10 : 100;
-      if (["imdb", "metacritic", "tomato"].includes(kind) && !scores[kind] &&
-          Number.isFinite(n) && n > 0 && n <= max) scores[kind] = n;
+      const max = (kind === "tomato" || kind === "metacritic") ? 100 : 10;
+      if (!Number.isFinite(n) || n <= 0 || n > max) return;
+      const slot = kind === "generic" ? `generic:${srcStr.toLowerCase()}` : kind;
+      const prev = bySlot.get(slot);
+      if (!prev || (canonical && !prev.canonical)) {
+        bySlot.set(slot, { kind, source: srcStr, value: n, canonical: Boolean(canonical) });
+      }
     };
-    add(item.rating?.average ?? item.rating, item.rating?.source || item.ratingSource);
-    if (Array.isArray(item.ratings)) item.ratings.forEach(r => add(r.value ?? r.rating, r.source));
+    add(item.rating?.average ?? item.rating, item.rating?.source || item.ratingSource, Boolean(item._imdbRatingVerified));
+    if (Array.isArray(item.ratings)) {
+      item.ratings.forEach(r => add(r?.value ?? r?.rating, r?.source, Boolean(r?.canonical)));
+    }
     add(item.imdbRating, "IMDb");
-    add(item.metascore, "Metacritic");
     add(item.tomatoRating, "Rotten Tomatoes");
+    add(item.metascore, "Metacritic");
+    add(item.tvmazeRating, "TVMaze");
+    add(item.tmdbRating, "TMDB");
+    add(item.anilistRating, "AniList");
+    add(item.malRating, "MAL");
     const key = item.imdbId || item.uid || "";
     if (key) {
       const prev = posterScoreCache.get(key);
-      if (prev) for (const k of Object.keys(prev)) if (!scores[k]) scores[k] = prev[k];
-      if (Object.keys(scores).length) {
+      if (prev && typeof prev === "object") {
+        for (const [slot, rec] of Object.entries(prev)) {
+          if (!bySlot.has(slot) && rec && Number.isFinite(rec.value)) bySlot.set(slot, { ...rec });
+        }
+      }
+      if (bySlot.size) {
+        const snap = {};
+        for (const [slot, rec] of bySlot.entries()) snap[slot] = { kind: rec.kind, source: rec.source, value: rec.value };
         posterScoreCache.delete(key);
-        posterScoreCache.set(key, {...scores});
-        if (posterScoreCache.size > 80) posterScoreCache.delete(posterScoreCache.keys().next().value);
+        posterScoreCache.set(key, snap);
+        if (posterScoreCache.size > 120) posterScoreCache.delete(posterScoreCache.keys().next().value);
       }
     }
-    const kinds = ["imdb", "metacritic", "tomato"].filter(k => scores[k]);
-    if (!kinds.length || (kinds.length === 1 && kinds[0] === "imdb")) return "";
-    const names = {imdb:"IMDb", metacritic:"Metacritic", tomato:"Rotten Tomatoes"};
-    const icons = {imdb:"IMDb", metacritic:"M", tomato:"🍅"};
-    return `<div class="mr-poster-score-strip${kinds.length === 1 ? " is-single" : ""}">${kinds.map(k => {
-      const value = k === "imdb" ? scores[k].toFixed(1) + "/10" :
-        Math.round(scores[k]) + (k === "tomato" ? "%" : "");
-      return `<span class="mr-poster-score is-${k}" aria-label="${names[k]} ${value}"><b aria-hidden="true">${icons[k]}</b>${value}</span>`;
-    }).join("")}</div>`;
+    const exKind = excludeSource ? ratingKind(excludeSource) : "";
+    const exSrcNorm = String(excludeSource || "").trim().toLowerCase();
+    const list = [...bySlot.values()].filter(entry => {
+      if (!exKind) return true;
+      if (exKind === "generic") return entry.kind !== "generic" || entry.source.toLowerCase() !== exSrcNorm;
+      return entry.kind !== exKind;
+    });
+    list.sort((a, b) => {
+      const ia = STRIP_PRIORITY.indexOf(a.kind), ib = STRIP_PRIORITY.indexOf(b.kind);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    });
+    return list;
+  }
+  let scoreFlipTimer = 0;
+  function stopScoreFlipTicker() {
+    if (scoreFlipTimer) { clearInterval(scoreFlipTimer); scoreFlipTimer = 0; }
+  }
+  function tickPosterScoreFlips() {
+    if (document.hidden) return;
+    const detSh = document.getElementById("movie-detail-sheet");
+    const ov = document.getElementById("movie-portal-overlay");
+    const subPop = document.getElementById("subject-overview-popup");
+    const detOpen = Boolean(detSh && !detSh.classList.contains("hidden"));
+    const ovOpen = Boolean(ov && !ov.classList.contains("hidden"));
+    const subOpen = Boolean(subPop && subPop.classList.contains("is-movie-search-open"));
+    const scope = detOpen ? detSh : (ovOpen ? ov : (subOpen ? subPop : null));
+    if (!scope) { stopScoreFlipTicker(); return; }
+    const strips = [...scope.querySelectorAll(".mr-poster-score-strip.is-multi[data-mr-score-pages]")];
+    if (!strips.length) {
+      if (!document.querySelector(".mr-poster-score-strip.is-multi[data-mr-score-pages]")) stopScoreFlipTicker();
+      return;
+    }
+    for (const strip of strips) {
+      const pages = strip.querySelectorAll(":scope > .mr-poster-score-page");
+      if (pages.length < 2) continue;
+      const cur = Number(strip.dataset.mrScorePage || 0);
+      const next = (cur + 1) % pages.length;
+      pages[cur]?.classList.remove("is-active");
+      pages[next]?.classList.add("is-active");
+      strip.dataset.mrScorePage = String(next);
+    }
+  }
+  function ensureScoreFlipTicker() {
+    if (scoreFlipTimer) return;
+    scoreFlipTimer = window.setInterval(tickPosterScoreFlips, 2800);
+  }
+  function posterRatingStripHTML(item, opts = {}) {
+    if (!item) return "";
+    const list = collectPosterScores(item, opts.excludeSource || "");
+    if (!list.length) return "";
+    const compact = Boolean(opts.compact);
+    const renderScoreBadge = (r) => {
+      const meta = STRIP_META[r.kind];
+      const name = meta ? meta.name : r.source;
+      const icon = meta ? meta.icon : r.source.replace(/[^A-Za-z0-9]/g, "").slice(0, 4).toUpperCase() || "★";
+      const val = r.kind === "tomato"
+        ? Math.round(r.value) + "%"
+        : (r.kind === "metacritic"
+          ? String(Math.round(r.value))
+          : (compact ? r.value.toFixed(1) : r.value.toFixed(1) + "/10"));
+      return `<span class="mr-poster-score is-${r.kind}" aria-label="${esc(name)} ${val}"><b aria-hidden="true">${esc(icon)}</b>${val}</span>`;
+    };
+    const sig = list.map(r => `${r.kind}:${r.value}`).join(",");
+    const clsParts = ["mr-poster-score-strip"];
+    if (compact) clsParts.push("is-compact");
+    if (list.length === 1) {
+      clsParts.push("is-single");
+      return `<div class="${clsParts.join(" ")}" data-mr-strip-sig="${esc(sig)}">${renderScoreBadge(list[0])}</div>`;
+    }
+    if (list.length <= 3) {
+      clsParts.push(list.length === 2 ? "is-pair" : "is-trio");
+      return `<div class="${clsParts.join(" ")}" data-mr-strip-sig="${esc(sig)}">${list.map(renderScoreBadge).join("")}</div>`;
+    }
+    const pages = [];
+    for (let i = 0; i < list.length; i += 3) pages.push(list.slice(i, i + 3));
+    clsParts.push("is-multi");
+    window.setTimeout(ensureScoreFlipTicker, 0);
+    return `<div class="${clsParts.join(" ")}" data-mr-strip-sig="${esc(sig)}" data-mr-score-pages="${pages.length}" data-mr-score-page="0">${pages.map((chunk, idx) => `<span class="mr-poster-score-page${idx === 0 ? " is-active" : ""} is-cnt-${chunk.length}">${chunk.map(renderScoreBadge).join("")}</span>`).join("")}</div>`;
+  }
+  function updatePosterContainerStrip(container, item, opts = {}) {
+    if (!container || !item) return;
+    const html = posterRatingStripHTML(item, opts);
+    const old = container.querySelector(":scope > .mr-poster-score-strip");
+    const nextSig = html ? (html.match(/data-mr-strip-sig="([^"]*)"/)?.[1] || html) : "";
+    const prevSig = old ? (old.dataset.mrStripSig || "") : "";
+    if (Boolean(old) === Boolean(html) && prevSig === nextSig) return;
+    if (old) old.remove();
+    if (html) container.insertAdjacentHTML("beforeend", html);
+    container._scoreStripHTML = html;
   }
   function refreshPosterRatingStrip(item) {
     if (!item) return;
-    posterRatingStripHTML(item);
+    collectPosterScores(item);
     const active = state.activeDetailItem;
     if (!active || (active !== item && (!item.uid || active.uid !== item.uid))) return;
-    const art = document.querySelector("#movie-detail-sheet .mr-hero-art");
-    if (!art) return;
-    const html = posterRatingStripHTML(active);
-    const old = art.querySelector(".mr-poster-score-strip");
-    if (art._scoreStripHTML === html && Boolean(old) === Boolean(html)) return;
-    if (old) old.remove();
-    if (html) art.insertAdjacentHTML("beforeend", html);
-    art._scoreStripHTML = html;
+    const sh = document.getElementById("movie-detail-sheet");
+    if (!sh) return;
+    const ratingRow = sh.querySelector(".mr-hero-rating-row");
+    if (ratingRow && active.rating) {
+      const shownSrc = ratingRow.dataset.mrHeroRatingSource || "";
+      const shownVal = ratingRow.dataset.mrHeroRatingVal || "";
+      const nextSrc = String(active.ratingSource || "Rating");
+      const nextVal = Number(active.rating).toFixed(1);
+      if (shownSrc !== nextSrc || shownVal !== nextVal) {
+        const slot = ratingRow.querySelector("[data-mr-hero-rating-slot]");
+        if (slot) slot.innerHTML = `${renderProviderBrand(nextSrc, true)}${renderProviderScore(active.rating, nextSrc)}`;
+        ratingRow.dataset.mrHeroRatingSource = nextSrc;
+        ratingRow.dataset.mrHeroRatingVal = nextVal;
+      }
+    }
+    const posterBox = sh.querySelector("[data-mr-hero-poster]") || sh.querySelector(".mr-hero-art");
+    if (!posterBox) return;
+    updatePosterContainerStrip(posterBox, active, { excludeSource: active.rating ? active.ratingSource : "" });
   }
   function normalizeEpRecord(ep) {
     const sn = Number(ep?.season), en = Number(ep?.number);
@@ -3630,15 +3752,33 @@
   }
   function mapOMDb(x) {
     const yr = x.Year ? parseInt(String(x.Year).slice(0, 4), 10) : null, poster = x.Poster && x.Poster !== "N/A" ? x.Poster : null;
-    const rVal = x.imdbRating && x.imdbRating !== "N/A" ? Number(x.imdbRating) : null;
+    let rVal = x.imdbRating && x.imdbRating !== "N/A" ? Number(x.imdbRating) : null;
+    const omdbRatings = [];
+    if (Array.isArray(x.Ratings)) {
+      for (const r of x.Ratings) {
+        if (r.Source === "Rotten Tomatoes") {
+          const v = parseFloat(r.Value);
+          if (Number.isFinite(v) && v > 0 && v <= 100) omdbRatings.push({ source: "Rotten Tomatoes", value: v });
+        } else if (r.Source === "Metacritic") {
+          const v = parseFloat(r.Value);
+          if (Number.isFinite(v) && v > 0 && v <= 100) omdbRatings.push({ source: "Metacritic", value: v });
+        } else if (r.Source === "Internet Movie Database" && !rVal) {
+          const v = parseFloat(r.Value);
+          if (Number.isFinite(v) && v > 0 && v <= 10) rVal = v;
+        }
+      }
+    }
+    if (Number(x.Metascore) > 0 && !omdbRatings.some(r => r.source === "Metacritic")) {
+      omdbRatings.push({ source: "Metacritic", value: Number(x.Metascore) });
+    }
+    if (Number.isFinite(rVal) && rVal > 0 && rVal <= 10) {
+      omdbRatings.push({ source: "IMDb", value: rVal });
+    }
     return {
       uid: x.imdbID ? `imdb_${x.imdbID}` : `omdb_${normStr(x.Title)}`, title: x.Title, year: Number.isFinite(yr) ? yr : null,
       releaseInfo: x.Year && x.Year !== "N/A" ? x.Year : null, type: ["movie", "series", "episode"].includes(x.Type) ? x.Type : null,
       imdbId: x.imdbID || null, poster, posterPool: poster ? [poster] : [], rating: rVal, ratingSource: rVal ? "IMDb" : null,
-      ratings: [
-        ...(Array.isArray(x.Ratings) ? x.Ratings.filter(r => r.Source === "Rotten Tomatoes").map(r => ({source:"Rotten Tomatoes", value:parseFloat(r.Value)})) : []),
-        ...(Number(x.Metascore) > 0 ? [{source:"Metacritic",value:Number(x.Metascore)}] : [])
-      ],
+      ratings: omdbRatings,
       ratingVotes: x.imdbVotes && x.imdbVotes !== "N/A" ? Number(String(x.imdbVotes).replace(/,/g, "")) : null, age: normalizeAge(x.Rated, "OMDb"),
       cast: x.Actors && x.Actors !== "N/A" ? x.Actors.split(",").map(s => s.trim()) : [],
       directors: x.Director && x.Director !== "N/A" ? x.Director.split(",").map(s => s.trim()) : [],
@@ -3776,13 +3916,35 @@
     target.posterPool = pool;
     if (!target.poster && pool.length) target.poster = pool[0];
   }
+  function mergeItemRatings(target, data) {
+    if (!target) return;
+    const bySlot = new Map();
+    const pushR = (val, src, canonical = false) => {
+      const s = String(src || "").trim();
+      const kind = ratingKind(s);
+      if (!kind) return;
+      const n = Number(val);
+      const max = (kind === "tomato" || kind === "metacritic") ? 100 : 10;
+      if (!Number.isFinite(n) || n <= 0 || n > max) return;
+      const slot = kind === "generic" ? `generic:${s.toLowerCase()}` : kind;
+      const prev = bySlot.get(slot);
+      if (!prev || (canonical && !prev.canonical)) {
+        bySlot.set(slot, { source: s, value: n, canonical: Boolean(canonical) });
+      }
+    };
+    if (Array.isArray(target.ratings)) target.ratings.forEach(r => pushR(r?.value ?? r?.rating, r?.source, Boolean(r?.canonical)));
+    if (target.rating && target.ratingSource) pushR(target.rating, target.ratingSource, Boolean(target._imdbRatingVerified));
+    if (data) {
+      if (Array.isArray(data.ratings)) data.ratings.forEach(r => pushR(r?.value ?? r?.rating, r?.source, Boolean(r?.canonical)));
+      if (data.rating && data.ratingSource) pushR(data.rating, data.ratingSource, Boolean(data.ratingIsCanonical));
+    }
+    if (bySlot.size) target.ratings = [...bySlot.values()];
+  }
   function applyEnrichmentToItem(item, data) {
     if (!data) return;
     if (data.title && !item.title) item.title = data.title;
     const prevRatingSrc = item.ratingSource || "";
-    if (Array.isArray(data.ratings) && data.ratings.length) {
-      item.ratings = [...(item.ratings || []), ...data.ratings].filter((r,i,a) => a.findIndex(x => x.source === r.source) === i);
-    }
+    mergeItemRatings(item, data);
     const preferred = bestRating({rating:item.rating, ratingSource:item.ratingSource, ratings:[...(item.ratings || []), ...(data.ratings || []), ...(data.rating ? [{value:data.rating,source:data.ratingSource}] : [])]});
     if (data.rating && data.ratingIsCanonical && /imdb/i.test(String(data.ratingSource || ""))) {
       item.rating = Number(data.rating);
@@ -3987,6 +4149,7 @@
           personKeys: [...new Set(item.personKeys || [])],
           personRolesByKey: { ...(item.personRolesByKey || {}) }
         };
+        mergeItemRatings(copy, item);
         mergePosterPools(copy, item);
         if (copy.imdbId && trendingRankMap.has(copy.imdbId)) copy.trendingRank = trendingRankMap.get(copy.imdbId);
         copy.statusObj = normalizeShowStatus(copy.statusRaw, copy);
@@ -5136,7 +5299,7 @@
     return String(start);
   }
   function renderSearchSuggestionRating(item) {
-    return imageRatingHTML(item, "is-search");
+    return posterRatingStripHTML(item, { compact: true });
   }
   function renderSearchSuggestionAge(item) {
     applyTitleCertificateFallback(item);
@@ -5175,12 +5338,22 @@
   function syncSearchSuggestionPosterBadges(card, item) {
     const poster = card?.querySelector('.mr-poster');
     if (!poster) return;
-    const badgeHtml = `${renderSearchSuggestionAge(item)}${renderSearchSuggestionRating(item)}`;
-    const selector = '.mr-suggestion-age-badge, .mr-suggestion-rating, .mr-poster-rating, .mr-image-rating';
-    const currentHtml = Array.from(poster.querySelectorAll(selector)).map(node => node.outerHTML).join('');
-    if (currentHtml === badgeHtml) return;
-    poster.querySelectorAll(selector).forEach(node => node.remove());
-    if (badgeHtml) poster.insertAdjacentHTML('beforeend', badgeHtml);
+    const ageHtml = renderSearchSuggestionAge(item);
+    const stripHtml = renderSearchSuggestionRating(item);
+    const stripSig = stripHtml ? (stripHtml.match(/data-mr-strip-sig="([^"]*)"/)?.[1] || stripHtml) : "";
+    const curAgeEl = poster.querySelector('.mr-suggestion-age-badge');
+    const curStripEl = poster.querySelector('.mr-poster-score-strip');
+    const ageSame = (curAgeEl ? curAgeEl.outerHTML : "") === ageHtml;
+    const stripSame = Boolean(curStripEl) === Boolean(stripHtml) && (curStripEl ? (curStripEl.dataset.mrStripSig || "") : "") === stripSig;
+    if (ageSame && stripSame) return;
+    if (!ageSame) {
+      poster.querySelectorAll('.mr-suggestion-age-badge').forEach(node => node.remove());
+      if (ageHtml) poster.insertAdjacentHTML('beforeend', ageHtml);
+    }
+    if (!stripSame) {
+      poster.querySelectorAll('.mr-suggestion-rating, .mr-poster-rating, .mr-image-rating, .mr-poster-score-strip').forEach(node => node.remove());
+      if (stripHtml) poster.insertAdjacentHTML('beforeend', stripHtml);
+    }
   }
   function pickSearchSuggestionThumbnail(item) {
     if (!item) return { url: "" };
@@ -5255,7 +5428,7 @@
         <div class="mr-trend-poster">
           <span class="mr-trend-rank${rankCls}">#${rank}</span>
           ${renderPosterInner(it.posterPool || it.poster, it.title, it.year || "", 220, it.imdbId, it)}
-          ${posterRatingStripHTML(it) || imageRatingHTML(it, "is-trend")}
+          ${posterRatingStripHTML(it, { compact: true })}
         </div>
         <div class="mr-trend-title">${esc(it.title)}</div>
         <div class="mr-trend-sub">${esc([it.year, getTitleTypeLabel(it)].filter(Boolean).join(" · "))}</div>
@@ -5402,12 +5575,12 @@
     const spotHtml = spot ? `
       <div class="mr-spot-card" data-mr-trend="${esc(spot.uid)}">
         <div class="mr-spot-main">
-          <div class="mr-spot-poster">${renderPosterInner(spot.posterPool || spot.poster, spot.title, spot.year || "", 240, spot.imdbId, spot)}</div>
+          <div class="mr-spot-poster" data-mr-spot-poster="${esc(spot.uid)}">${renderPosterInner(spot.posterPool || spot.poster, spot.title, spot.year || "", 240, spot.imdbId, spot)}${posterRatingStripHTML(spot, { excludeSource: spot.rating ? spot.ratingSource : "", compact: true })}</div>
           <div class="mr-spot-info">
             <div class="mr-spot-eyebrow"><span class="mr-tricolor-bar" aria-hidden="true"></span><span>${spotSourceLabel}</span></div>
             <div class="mr-spot-title">${esc(spot.title)}</div>
             <div class="mr-spot-meta">
-              ${spot.rating ? `${renderProviderBrand(spot.ratingSource)}${renderProviderScore(spot.rating, spot.ratingSource)}${renderProviderVotes(spot.ratingVotes)}` : ""}
+              <span data-mr-spot-rate>${spot.rating ? `${renderProviderBrand(spot.ratingSource)}${renderProviderScore(spot.rating, spot.ratingSource)}${renderProviderVotes(spot.ratingVotes)}` : ""}</span>
               <span>${esc([spot.year, getTitleTypeLabel(spot)].filter(Boolean).join(" · "))}</span>
             </div>
             <span class="mr-spot-cta">View Details &amp; Trailer →</span>
@@ -5447,6 +5620,20 @@
       ? `${spotHtml}${indiaHtml}${worldHtml}${recentHtml}`
       : `<div class="mr-empty-hero"><div class="mr-empty-ico">${ICON_SEARCH}</div><div class="mr-center-title">Discover Movies &amp; Shows</div><div class="mr-center-desc">Sirf 1 letter type karein — posters, ratings, trailer aur episodes turant khul jayenge!</div></div>`;
     home.classList.remove("hidden");
+    if (spot && spot.imdbId && omdbEnabled && navigator.onLine && !enrichCache.has(`omdb_i_${spot.imdbId}`)) {
+      const spotUid = spot.uid;
+      fetchOMDbById(spot.imdbId, null, false).then(d => {
+        if (!d || !home.isConnected) return;
+        applyEnrichmentToItem(spot, d);
+        const box = home.querySelector(`[data-mr-spot-poster="${cssEsc(spotUid)}"]`);
+        if (!box) return;
+        const rSlot = home.querySelector("[data-mr-spot-rate]");
+        if (rSlot && spot.rating) {
+          rSlot.innerHTML = `${renderProviderBrand(spot.ratingSource)}${renderProviderScore(spot.rating, spot.ratingSource)}${renderProviderVotes(spot.ratingVotes)}`;
+        }
+        updatePosterContainerStrip(box, spot, { excludeSource: spot.rating ? spot.ratingSource : "", compact: true });
+      }).catch(() => {});
+    }
   }
   function renderParsedChips(p) {
     const bar = sEl("[data-mr-parsed]"); if (!bar) return;
@@ -6781,6 +6968,7 @@
     stopRequestThemeObserver?.();
     stopRequestThemeObserver = null;
     stopGlobalPosterTicker();
+    stopScoreFlipTicker();
     const ov = document.getElementById("movie-portal-overlay");
     if (!ov || ov.classList.contains("hidden")) return;
     if (state.activeController) state.activeController.abort();
@@ -7318,7 +7506,7 @@
           <div class="mr-req-hero-row is-float-flow">
             <div class="mr-req-poster" role="button" tabindex="0" data-mr-open-req="${esc(req.id)}" aria-label="Open ${esc(req.title)} details">
               ${renderPosterInner(reqPosterList, req.title, yearStr || req.type, 240, req.imdbId, req, { eager: true })}
-              ${renderPosterCornerRatingHTML(reqBest, `data-mr-req-score="${esc(hKey)}"`)}
+              ${posterRatingStripHTML({ imdbId: req.imdbId, uid: req.uid, rating: req.rating, ratingSource: req.ratingSource, ratings: [...(req.ratings || []), ...(heroMeta.ratings || []), ...(heroMeta.rating ? [{ source: heroMeta.ratingSource, value: heroMeta.rating }] : [])] }, { compact: true })}
             </div>
             <div class="mr-req-hero-top">
               <div class="mr-req-top-left">
@@ -7467,7 +7655,7 @@
             <div class="mr-req-hero-row is-float-flow">
               <div class="mr-req-poster" role="button" tabindex="0" data-mr-open-parent="${esc(grp.firstReq.id)}" aria-label="Open ${esc(grp.showTitle)} series details">
                 ${renderPosterInner([...(heroMeta.posters || []), ...(grp.posters || []), ...(grp.firstReq?.posters || []), grp.firstReq?.parentPoster || (grp.firstReq?.type !== "episode" ? grp.poster : ""), ...eps.map(e => e.parentPoster)].filter(Boolean), grp.showTitle, yearStr || "Series", 240, grp.imdbId, grp.firstReq, { eager: true })}
-                ${renderPosterCornerRatingHTML(grpBest, `data-mr-req-score="${esc(hKey)}"`)}
+                ${posterRatingStripHTML({ imdbId: grp.imdbId, uid: grp.firstReq?.uid, rating: grpBest?.value || grp.rating || grp.firstReq?.parentRating || grp.firstReq?.rating, ratingSource: grpBest?.source || grp.ratingSource || grp.firstReq?.parentRatingSource || grp.firstReq?.ratingSource, ratings: [...(grp.ratings || []), ...(grp.firstReq?.parentRatings || []), ...(grp.firstReq?.ratings || []), ...(heroMeta.ratings || []), ...(heroMeta.rating ? [{ source: heroMeta.ratingSource, value: heroMeta.rating }] : [])] }, { compact: true })}
               </div>
               <div class="mr-req-hero-top">
                 <div class="mr-req-top-left">
@@ -7689,6 +7877,11 @@
               applyRotPoolToImg(im, cachedH.posters, 240);
             });
           }
+          if (cachedH?.ratings?.length || cachedH?.rating) {
+            panel.querySelectorAll(`[data-mr-hero-key="${cssEsc(hk)}"] .mr-req-poster`).forEach(pBox => {
+              updatePosterContainerStrip(pBox, { imdbId: refReq.imdbId, uid: refReq.uid, rating: cachedH.rating || refReq.rating, ratingSource: cachedH.ratingSource || refReq.ratingSource, ratings: [...(refReq.ratings || []), ...(cachedH.ratings || [])] }, { compact: true });
+            });
+          }
           // Re-apply cached hero/episode plots & ratings immediately if syncRequestsFromCloud refreshed the list
           let touchedCached = false;
           if (cachedH?.plot) {
@@ -7745,6 +7938,7 @@
                 jobs.push(fetchIMDbDetails(tmp.imdbId, null, false));
                 jobs.push(fetchCinemetaMeta(tmp.imdbId, tType, null));
                 jobs.push(fetchTMDBAddonMeta(tmp.imdbId, tType, null));
+                if (omdbEnabled) jobs.push(fetchOMDbById(tmp.imdbId, null, false));
               }
               const groupEps = isSer ? baseList.filter(r => r && (r.type === "episode" || r.seasonNum) && (!tmp.imdbId || r.imdbId === tmp.imdbId) && normStr(r.parentShow || r.title) === normStr(tQ)) : [];
               const seasonsNeeded = [...new Set(groupEps.filter(e => (!String(e.plot || "").trim() || bestRating(e)?.kind !== "imdb") && e.seasonNum).map(e => Number(e.seasonNum)))].slice(0, 4);
@@ -7805,6 +7999,7 @@
                 rating: tmp.rating || refReq.rating || null,
                 ratingVotes: tmp.ratingVotes || refReq.ratingVotes || null,
                 ratingSource: tmp.ratingSource || refReq.ratingSource || "IMDb",
+                ratings: tmp.ratings || [],
                 genres: (tmp.genres || []).slice(0, 3),
                 age: tmp.age || refReq.age || null,
                 statusObj: normalizeShowStatus(tmp.statusRaw, tmp),
@@ -7827,13 +8022,10 @@
                   const mpEl = cardEl.querySelector(`[data-mr-req-mplot="${cssEsc(hk)}"]`);
                   if (updateHydratedPlotEl(mpEl, meta.plot)) needRelayout = true;
                 }
-                if (meta.rating) {
-                  const scEl = cardEl.querySelector(`[data-mr-req-score="${cssEsc(hk)}"]`);
-                  if (scEl && ratingRank(meta.ratingSource) < ratingRank(scEl.dataset.ratingSource)) {
-                    const num = Number(meta.rating);
-                    if (Number.isFinite(num) && num > 0) {
-                      updateImageScore(scEl, meta);
-                    }
+                if (meta.rating || meta.ratings?.length) {
+                  const pBox = cardEl.querySelector(".mr-req-poster");
+                  if (pBox) {
+                    updatePosterContainerStrip(pBox, { imdbId: refReq.imdbId, uid: refReq.uid, rating: meta.rating || refReq.rating, ratingSource: meta.ratingSource || refReq.ratingSource, ratings: [...(refReq.ratings || []), ...(meta.ratings || [])] }, { compact: true });
                   }
                 }
                 if (meta.age) {
@@ -9025,7 +9217,7 @@
         <div class="mr-trend-card" data-mr-univ-uid="${esc(it.uid)}" role="button" tabindex="0" aria-label="Open ${esc(it.title)}">
           <div class="mr-trend-poster">
             ${renderPosterInner(it.posterPool || it.poster, it.title, it.year || "", 200, it.imdbId, it)}
-            ${posterRatingStripHTML(it) || imageRatingHTML(it, "is-trend")}
+            ${posterRatingStripHTML(it, { compact: true })}
             <span class="mr-univ-rel-tag ${tag.cls}">${esc(tag.text)}</span>
           </div>
           <div class="mr-trend-title">${esc(it.title)}</div>
@@ -9149,7 +9341,7 @@
         <div class="mr-trend-card" data-mr-rel-uid="${esc(it.uid)}">
           <div class="mr-trend-poster">
             ${renderPosterInner(it.posterPool || it.poster, it.title, it.year || "", 200, it.imdbId, it)}
-            ${posterRatingStripHTML(it) || imageRatingHTML(it, "is-trend")}
+            ${posterRatingStripHTML(it, { compact: true })}
           </div>
           <div class="mr-trend-title">${esc(it.title)}</div>
           <div class="mr-trend-sub">${esc([it.year, getTitleTypeLabel(it)].filter(Boolean).join(" · "))}</div>
@@ -9242,7 +9434,10 @@
     sh?.classList.add("hidden");
     const ovClosed = document.getElementById("movie-portal-overlay");
     ovClosed?.classList.remove("is-bg-paused");
-    if (!ovClosed || ovClosed.classList.contains("hidden")) stopGlobalPosterTicker();
+    if (!ovClosed || ovClosed.classList.contains("hidden")) {
+      stopGlobalPosterTicker();
+      stopScoreFlipTicker();
+    }
     window.SceneActivity?.refresh?.();
     window.SharedJumpTop?.schedule?.();
   }
@@ -9320,7 +9515,7 @@
       ? samplePaletteForPosterUrl(firstPosterSrc, state.activeDetailItem.imdbId || "", 1500)
       : extractShowSpatialTheme(state.activeDetailItem, signal, 1500);
     const hasFull = !forceFresh && item._detailLoaded && item._olaChecked && item._fullCastChecked && item.castDetailed?.some(c => c.photo);
-    const loadingMarkup = `<div class="mr-cinema-hero"><div class="mr-cinema-row"><div class="mr-hero-art"><div class="mr-hero-poster" data-mr-hero-poster>${renderPosterInner(sessPosterList, item.title, item.year || "", 360, item.imdbId, item, { eager: true, preserveOrder: true })}</div>${posterRatingStripHTML(item)}</div><div class="mr-hero-info"><div class="mr-hero-eyebrow"><span class="mr-skel mr-skel-sm w40"></span></div>${item.title ? `<h2 class="mr-hero-title" style="margin-bottom:5px;">${esc(item.title)}</h2>` : `<div class="mr-skel mr-skel-lg w85" style="margin-bottom:6px;"></div>`}<div class="mr-det-load-rate"><span class="mr-skel mr-skel-tag"></span><span class="mr-skel w35"></span></div><div class="mr-det-load-pills"><span class="mr-skel mr-skel-chip"></span></div></div></div><div class="mr-det-load-genres" aria-hidden="true"><span class="mr-skel mr-skel-pill"></span><span class="mr-skel mr-skel-pill"></span><span class="mr-skel mr-skel-pill"></span></div><div class="mr-det-load-cta" aria-hidden="true"><span class="mr-skel-btn"></span><span class="mr-skel-btn is-primary"></span><span class="mr-skel-btn is-ico"></span></div></div><div class="mr-det-body-pad"><div class="mr-det-load-screen"><div class="mr-score-ribbon mr-score-ribbon-skel" aria-hidden="true"><div class="mr-score-cell"><span class="mr-skel mr-skel-tag is-gold"></span><span class="mr-skel mr-skel-val w55"></span><span class="mr-skel mr-skel-sub w70"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w40"></span><span class="mr-skel mr-skel-val w45"></span><span class="mr-skel mr-skel-sub w75"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w45"></span><span class="mr-skel mr-skel-val w50"></span><span class="mr-skel mr-skel-sub w65"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w50"></span><span class="mr-skel mr-skel-val w60"></span><span class="mr-skel mr-skel-sub w70"></span></div></div><div class="mr-det-load-progress" role="status" aria-live="polite"><span class="mr-det-load-progress-label">Loading details...</span><div class="mr-progress active" aria-hidden="true"></div></div><div class="mr-det-load-sec" aria-hidden="true"><div class="mr-det-load-head"><span class="mr-skel mr-skel-head w35"></span></div><div class="mr-det-load-card"><span class="mr-skel w95"></span><span class="mr-skel w85"></span><span class="mr-skel w65"></span></div></div><div class="mr-det-load-sec" aria-hidden="true"><div class="mr-det-load-head is-split"><span class="mr-skel mr-skel-head w40"></span><span class="mr-skel mr-skel-sub w25"></span></div><div class="mr-det-load-cast"><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div></div></div></div></div>`;
+    const loadingMarkup = `<div class="mr-cinema-hero"><div class="mr-cinema-row"><div class="mr-hero-art"><div class="mr-hero-poster" data-mr-hero-poster>${renderPosterInner(sessPosterList, item.title, item.year || "", 360, item.imdbId, item, { eager: true, preserveOrder: true })}${posterRatingStripHTML(item, { excludeSource: item.rating ? item.ratingSource : "" })}</div></div><div class="mr-hero-info"><div class="mr-hero-eyebrow"><span class="mr-skel mr-skel-sm w40"></span></div>${item.title ? `<h2 class="mr-hero-title" style="margin-bottom:5px;">${esc(item.title)}</h2>` : `<div class="mr-skel mr-skel-lg w85" style="margin-bottom:6px;"></div>`}<div class="mr-det-load-rate"><span class="mr-skel mr-skel-tag"></span><span class="mr-skel w35"></span></div><div class="mr-det-load-pills"><span class="mr-skel mr-skel-chip"></span></div></div></div><div class="mr-det-load-genres" aria-hidden="true"><span class="mr-skel mr-skel-pill"></span><span class="mr-skel mr-skel-pill"></span><span class="mr-skel mr-skel-pill"></span></div><div class="mr-det-load-cta" aria-hidden="true"><span class="mr-skel-btn"></span><span class="mr-skel-btn is-primary"></span><span class="mr-skel-btn is-ico"></span></div></div><div class="mr-det-body-pad"><div class="mr-det-load-screen"><div class="mr-score-ribbon mr-score-ribbon-skel" aria-hidden="true"><div class="mr-score-cell"><span class="mr-skel mr-skel-tag is-gold"></span><span class="mr-skel mr-skel-val w55"></span><span class="mr-skel mr-skel-sub w70"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w40"></span><span class="mr-skel mr-skel-val w45"></span><span class="mr-skel mr-skel-sub w75"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w45"></span><span class="mr-skel mr-skel-val w50"></span><span class="mr-skel mr-skel-sub w65"></span></div><div class="mr-score-cell"><span class="mr-skel mr-skel-sub w50"></span><span class="mr-skel mr-skel-val w60"></span><span class="mr-skel mr-skel-sub w70"></span></div></div><div class="mr-det-load-progress" role="status" aria-live="polite"><span class="mr-det-load-progress-label">Loading details...</span><div class="mr-progress active" aria-hidden="true"></div></div><div class="mr-det-load-sec" aria-hidden="true"><div class="mr-det-load-head"><span class="mr-skel mr-skel-head w35"></span></div><div class="mr-det-load-card"><span class="mr-skel w95"></span><span class="mr-skel w85"></span><span class="mr-skel w65"></span></div></div><div class="mr-det-load-sec" aria-hidden="true"><div class="mr-det-load-head is-split"><span class="mr-skel mr-skel-head w40"></span><span class="mr-skel mr-skel-sub w25"></span></div><div class="mr-det-load-cast"><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div><div class="mr-skel-cast-card"><span class="mr-skel w75"></span><span class="mr-skel mr-skel-sub w50"></span></div></div></div></div></div>`;
 
     state.activeDetailItem._onCastProgress = () => {
       if (!signal?.aborted && state.activeDetailItem?.uid === targetUid && body.isConnected && body.querySelector("[data-mr-cast-section]")) {
@@ -9908,8 +10103,8 @@
               })(),
               item.title, item.year || item.type, 400, item.imdbId, item, { eager: true, preserveOrder: true }
             )}
+            ${posterRatingStripHTML(item, { excludeSource: item.rating ? item.ratingSource : "" })}
             </div>
-          ${posterRatingStripHTML(item)}
           </div>
           <div class="mr-hero-info">
             <div class="mr-hero-eyebrow">
@@ -9919,8 +10114,8 @@
             ${item.tagline ? `<p class="mr-hero-tagline" data-mr-hero-tagline>${esc(item.tagline)}</p>` : ""}
             ${item.altTitle ? `<div class="mr-hero-alt">${esc(item.altTitle)}</div>` : ""}
             ${item.parentShow ? `<div class="mr-hero-parent">${esc(item.parentShow)}</div>` : ""}
-            <div class="mr-hero-rating-row">
-              ${renderProviderBrand(item.ratingSource, true)}${renderProviderScore(item.rating, item.ratingSource)}
+            <div class="mr-hero-rating-row" data-mr-hero-rating-source="${esc(item.rating ? (item.ratingSource || "Rating") : "")}" data-mr-hero-rating-val="${item.rating ? Number(item.rating).toFixed(1) : ""}">
+              <span data-mr-hero-rating-slot>${renderProviderBrand(item.ratingSource, true)}${renderProviderScore(item.rating, item.ratingSource)}</span>
               <span data-mr-hero-age-slot>${cleanAge ? `<span class="mr-age-chip ${cleanAge.tier}">${esc(cleanAge.short)}</span>` : ""}</span>
               ${heroTrendingHTML(item)}
               ${renderProviderVotes(item.ratingVotes)}
