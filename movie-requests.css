@@ -5997,11 +5997,11 @@ html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-bg-tint::aft
   -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 30%, #000 100%);
   mask-image: linear-gradient(180deg, transparent 0%, #000 30%, #000 100%);
 }
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+@supports ((or ({
   #movie-detail-sheet.has-show-theme .mr-cinema-bg-tint::after,
   html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-bg-tint::after {
-    -webkit-backdrop-filter: blur(5px);
-    backdrop-filter: blur(5px);
+    
+    
   }
 }
 #movie-detail-sheet .mr-detail-head-wrap {
@@ -6162,8 +6162,8 @@ html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-bg-img {
 #movie-detail-sheet.has-show-theme .mr-age-gate-box,
 #movie-detail-sheet.has-show-theme .mr-age-cd-bar,
 #movie-detail-sheet.has-show-theme .mr-score-ribbon {
-  -webkit-backdrop-filter: blur(7px) saturate(125%);
-  backdrop-filter: blur(7px) saturate(125%);
+  
+  
 }
 #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-genre-pill,
 #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-status-dot,
@@ -6298,8 +6298,8 @@ html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero.has-det
 }
 #movie-detail-sheet.has-show-theme .mr-quota-top-box,
 #movie-detail-sheet.has-show-theme .mr-age-gate-box {
-  -webkit-backdrop-filter: blur(7px) saturate(125%);
-  backdrop-filter: blur(7px) saturate(125%);
+  
+  
 }
 #movie-detail-sheet.has-show-theme .mr-quota-top-box {
   background: rgba(48, 14, 23, .62) !important;
@@ -6651,7 +6651,7 @@ html.day-theme-active .mr-pill-btn.active {
   box-shadow: inset 0 1px 0 rgba(255,255,255,.26), 0 3px 10px rgba(2,6,23,.16);
 }
 
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+@supports ((or ({
   .mr-search-credit-shell,
   .mr-pill-search-wrap,
   .mr-overlay-pill,
@@ -6693,8 +6693,8 @@ html.day-theme-active .mr-pill-btn.active {
   .mr-req-meta-pill,
   .mr-req-genre-pill,
   .mr-sheet-btn {
-    -webkit-backdrop-filter: blur(3px) saturate(118%);
-    backdrop-filter: blur(3px) saturate(118%);
+    
+    
   }
 }
 @media (prefers-reduced-transparency: reduce) {
@@ -6818,18 +6818,18 @@ html.day-theme-active #movie-detail-sheet.has-show-theme .mr-det-sug-row,
 html.day-theme-active #movie-detail-sheet.has-show-theme .mr-stat-tile {
   background: linear-gradient(135deg, rgba(255,255,255,.42), transparent 62%), linear-gradient(90deg, var(--mr-surf-l), var(--mr-surf-m) 50%, var(--mr-surf-r));
 }
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+@supports ((or ({
   #movie-detail-sheet.has-show-theme .mr-score-ribbon,
   #movie-detail-sheet.has-show-theme .mr-age-gate-box,
   #movie-detail-sheet.has-show-theme .mr-quota-top-box,
   #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-genre-pill,
   #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-age-chip,
   #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-status-dot {
-    -webkit-backdrop-filter: blur(3px) saturate(118%);
-    backdrop-filter: blur(3px) saturate(118%);
+    
+    
   }
 }
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+@supports ((or ({
   .mr-chip-strip,
   .mr-stat-tile,
   .mr-det-suggest-box,
@@ -6840,8 +6840,8 @@ html.day-theme-active #movie-detail-sheet.has-show-theme .mr-stat-tile {
   .mr-trend-rank,
   .mr-cast-card,
   .mr-quota-top-box {
-    -webkit-backdrop-filter: blur(3px) saturate(118%);
-    backdrop-filter: blur(3px) saturate(118%);
+    
+    
   }
 }
 /* Glass finish for search, cast and secondary action buttons. */
@@ -6893,15 +6893,15 @@ html.day-theme-active .mr-btn.danger-icon { background-color: rgba(254, 226, 226
 html.day-theme-active .mr-req-btn.force { background-color: rgba(254, 243, 199, .76); }
 html.day-theme-active .mr-btn.primary,
 html.day-theme-active .mr-ep-req { background-color: rgba(237, 233, 254, .76); }
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+@supports ((or ({
   .mr-pill-go,
   .mr-pill-clear,
   .mr-cc-item,
   .mr-req-sdel-btn,
   .mr-btn,
   .mr-ep-req {
-    -webkit-backdrop-filter: blur(3px) saturate(118%);
-    backdrop-filter: blur(3px) saturate(118%);
+    
+    
   }
 }
 /* Visible glass for chips, quota timers, refresh controls and admin notes. */
@@ -7001,7 +7001,7 @@ html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-gen
 html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-age-chip {
   background-image: linear-gradient(135deg, rgba(255,255,255,.44), transparent 64%);
 }
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+@supports ((or ({
   .mr-age-chip,
   .mr-genre-pill,
   .mr-circle-btn,
@@ -7016,8 +7016,8 @@ html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-hero .mr-age
   .mr-search-credit-shell.has-credits,
   .mr-overlay-pill,
   .mr-det-quota-bar:not(.hidden) {
-    -webkit-backdrop-filter: blur(3px) saturate(118%);
-    backdrop-filter: blur(3px) saturate(118%);
+    
+    
   }
 }
 /* Keep glass surfaces static: no backdrop compositing on low-end devices. */
@@ -7368,7 +7368,7 @@ html.day-theme-active .mr-suggestion-age-badge {
   background: rgba(248,250,252,.96);
   color: #0f172a;
 }
-.mr-suggest-adult-word { filter: blur(3px); }
+.mr-suggest-adult-word { color: transparent; text-shadow: 0 0 6px rgba(148,163,184,0.85); }
 .mr-suggest-trend-mark { margin-right: 3px; }
 /* Consent warning. Solid surfaces remain usable on older mobile browsers. */
 .mr-consent-backdrop {
@@ -7421,8 +7421,8 @@ html.day-theme-active .mr-consent-panel button {background:linear-gradient(150de
 html.day-theme-active .mr-consent-panel .mr-consent-primary {background:linear-gradient(150deg,#ffdc94,#efb54c);color:#231608;border-color:#bf872a}
 html.day-theme-active .mr-consent-info [data-consent-meta],html.day-theme-active .mr-consent-info [data-ep-date] {color:#43536a}
 @media (min-width:800px) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
-  @supports (backdrop-filter:blur(4px)) {
-    .mr-consent-panel {backdrop-filter:blur(4px)}
+  @supports ({
+    .mr-consent-panel {}
   }
 }
 
@@ -7457,10 +7457,10 @@ html.day-theme-active .mr-consent-info [data-consent-meta],html.day-theme-active
   pointer-events:auto!important;
   isolation:isolate;
 }
-@supports ((backdrop-filter:blur(7px)) or (-webkit-backdrop-filter:blur(7px))) {
+@supports ((or ({
   .mr-consent-panel {
-    -webkit-backdrop-filter:blur(7px);
-    backdrop-filter:blur(7px);
+    
+    
   }
 }
 html.day-theme-active .mr-consent-panel {
@@ -7514,16 +7514,16 @@ html.day-theme-active .mr-consent-panel {
 .mr-consent-ep-img {position:relative}
 
 /* Blur the page through the native dialog's backdrop, including on touch devices. */
-@supports ((backdrop-filter:blur(8px)) or (-webkit-backdrop-filter:blur(8px))) {
+@supports ((or ({
   dialog.mr-consent-backdrop {background:transparent!important}
   dialog.mr-consent-backdrop::backdrop {
     background:rgba(9,16,28,.40);
-    -webkit-backdrop-filter:blur(8px);
-    backdrop-filter:blur(8px);
+    
+    
   }
   div.mr-consent-backdrop {
-    -webkit-backdrop-filter:blur(8px);
-    backdrop-filter:blur(8px);
+    
+    
   }
 }
 @media (prefers-reduced-transparency:reduce) {
@@ -7659,8 +7659,8 @@ html.day-theme-active .mr-consent-panel .mr-consent-error {background:transparen
 .mr-consent-panel .mr-consent-actions {margin:2px 0 0;gap:7px}
 .mr-consent-panel .mr-consent-actions button {padding:7px 12px!important;border-radius:12px}
 .mr-consent-panel .mr-consent-check.needs-check {animation:none;outline:1px solid #e6a23b;outline-offset:1px;box-shadow:0 0 5px rgba(232,168,62,.55)}
-@supports ((backdrop-filter:blur(5px)) or (-webkit-backdrop-filter:blur(5px))) {
-  dialog.mr-consent-backdrop::backdrop {backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+@supports ((or ({
+  dialog.mr-consent-backdrop::backdrop {}
 }
 .mr-consent-backdrop.low-power::backdrop,.mr-consent-backdrop.low-power {
   -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
@@ -7791,8 +7791,8 @@ html.day-theme-active .mr-consent-panel .mr-consent-error {background:transparen
 .mr-consent-panel .mr-consent-actions {display:flex;gap:7px;margin:0}
 .mr-consent-panel .mr-consent-actions button {flex:1 1 0;padding:7px 8px!important;border-radius:10px}
 .mr-consent-panel .mr-consent-actions .mr-consent-primary {flex:1.5 1 0}
-@supports ((backdrop-filter:blur(5px)) or (-webkit-backdrop-filter:blur(5px))) {
-  dialog.mr-consent-backdrop::backdrop {backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+@supports ((or ({
+  dialog.mr-consent-backdrop::backdrop {}
 }
 .mr-consent-backdrop.low-power::backdrop,.mr-consent-backdrop.low-power {
   -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
@@ -8167,3 +8167,5 @@ html.day-theme-active #movie-detail-sheet .mr-cinema-hero .mr-cinema-backdrop > 
   -webkit-clip-path: none !important;
   clip-path: none !important;
 }
+
+body.tracker-tab-hidden .mr-status-svg *, body.tracker-tab-hidden .mr-sand-svg *, body.tracker-tab-hidden .mr-detail-status-led, body.tracker-tab-hidden .mr-suggest-status i { animation-play-state: paused !important; }

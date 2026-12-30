@@ -6,9 +6,11 @@
     const PREFS_KEY = 'index-theme-preferences-v1';
     const COLOR_MODE_KEY = 'index-page-color-mode-v1';
     const WEATHER_CACHE_KEY = 'ranchi_weather_cache_v1';
-    const PAGE_STATE_KEY = document.body?.classList?.contains('science-theme')
-        ? 'science-study-studio'
-        : 'sst-part2-studio';
+    const getPageStateKey = () => (
+        document.body?.classList?.contains('science-theme') || /(?:^|\/)science(?:\.html)?$/i.test(location.pathname)
+            ? 'science-study-studio'
+            : 'sst-part2-studio'
+    );
 
     const DEFAULT_LOCATION = {
         name: 'Ranchi',
@@ -194,7 +196,7 @@
             const sharedMode = localStorage.getItem(COLOR_MODE_KEY);
             if (sharedMode === 'day') return true;
             if (sharedMode === 'night') return false;
-            const st = JSON.parse(localStorage.getItem(PAGE_STATE_KEY) || '{}');
+            const st = JSON.parse(localStorage.getItem(getPageStateKey()) || '{}');
             if (st && st.theme === 'day') return true;
             if (st && st.theme === 'night') return false;
         } catch {}
@@ -206,11 +208,12 @@
             localStorage.setItem(COLOR_MODE_KEY, isDay ? 'day' : 'night');
         } catch {}
         try {
-            const prev = JSON.parse(localStorage.getItem(PAGE_STATE_KEY) || '{}') || {};
+            const pageKey = getPageStateKey();
+            const prev = JSON.parse(localStorage.getItem(pageKey) || '{}') || {};
             const nextTheme = isDay ? 'day' : 'night';
             if (prev.theme !== nextTheme) {
                 prev.theme = nextTheme;
-                localStorage.setItem(PAGE_STATE_KEY, JSON.stringify(prev));
+                localStorage.setItem(pageKey, JSON.stringify(prev));
             }
         } catch {}
     };
@@ -559,9 +562,8 @@ body.day-theme #summary-homework-popup .summary-live-flip-text{color:#0369a1!imp
             cEl.style.background = isDay ? 'rgba(15,23,42,0.14)' : 'rgba(2,6,23,0.34)';
             cEl.style.display = 'block';
         } else if (filterId === 'grayscale') {
-            cEl.style.background = 'transparent';
-            cEl.style.backdropFilter = 'grayscale(1)';
-            cEl.style.webkitBackdropFilter = 'grayscale(1)';
+            cEl.style.background = '#808080';
+            cEl.style.mixBlendMode = 'saturation';
             cEl.style.display = 'block';
         }
     };
@@ -769,20 +771,28 @@ body.day-theme #summary-homework-popup .summary-live-flip-text{color:#0369a1!imp
     };
 
     // =========================================================================
-    // RTL Marquee (Scroll only on overflow; 2 passes before flip)
+    // RTL Marquee (Scroll only on overflow; batched reads/writes to avoid reflow)
     // =========================================================================
     const syncRtlMarquee = root => {
-        (root || document).querySelectorAll('[data-rtl-marquee]').forEach(wrap => {
+        const wraps = [...(root || document).querySelectorAll('[data-rtl-marquee]')];
+        if (!wraps.length) return;
+        const entries = [];
+        for (const wrap of wraps) {
             const track = wrap.querySelector('[data-rtl-track]');
             const item = wrap.querySelector('[data-rtl-item]');
-            if (!track || !item) return;
+            if (!track || !item) continue;
             wrap.classList.remove('is-rtl-marquee');
             track.querySelectorAll('[data-rtl-clone]').forEach(n => n.remove());
             track.style.removeProperty('--rtl-mq-dur');
-            const wrapW = Math.floor(wrap.clientWidth);
-            if (wrapW <= 0) return;
-            const itemW = Math.ceil(item.getBoundingClientRect().width);
-            if (itemW > wrapW + 1) {
+            entries.push({ wrap, track, item });
+        }
+        const measurements = entries.map(({ wrap, item }) => ({
+            wrapW: Math.floor(wrap.clientWidth),
+            itemW: Math.ceil(item.getBoundingClientRect().width)
+        }));
+        entries.forEach(({ wrap, track, item }, idx) => {
+            const { wrapW, itemW } = measurements[idx];
+            if (wrapW > 0 && itemW > wrapW + 1) {
                 const clone = item.cloneNode(true);
                 clone.removeAttribute('data-rtl-item');
                 clone.setAttribute('data-rtl-clone', '1');
@@ -1061,7 +1071,7 @@ body.day-theme #summary-homework-popup .summary-live-flip-text{color:#0369a1!imp
         }
         const commitTheme = (immediate = false) => {
             pendingTargetDay = null;
-            document.body.classList.toggle('day-theme', nextDay);
+            document.body?.classList?.toggle('day-theme', nextDay);
             document.documentElement.classList.toggle('day-theme-active', nextDay);
             document.documentElement.dataset.colorMode = nextDay ? 'day' : 'night';
             syncPageStateTheme(nextDay);
@@ -1115,13 +1125,20 @@ body.day-theme #summary-homework-popup .summary-live-flip-text{color:#0369a1!imp
         if (weatherFetchBusy) return;
         const loc = sanitizeLocationObj(themePrefs.location);
         const locKey = getLocationKey(loc);
+        try {
+            const stored = JSON.parse(localStorage.getItem(WEATHER_CACHE_KEY) || 'null');
+            if (stored && stored.locationKey === locKey && (stored.fetchedAt || 0) > lastWeatherFetchAt) {
+                cachedWeather = stored;
+                lastWeatherFetchAt = stored.fetchedAt || 0;
+            }
+        } catch {}
         if (
             !force &&
             cachedWeather &&
             cachedWeather.version === 2 &&
             cachedWeather.locationKey === locKey &&
             typeof cachedWeather.feels === 'number' &&
-            typeof cachedWeather.aqi === 'number' &&
+            (typeof cachedWeather.aqi === 'number' || cachedWeather.aqiAttempted === true) &&
             Date.now() - lastWeatherFetchAt < 4 * 60 * 1000
         ) {
             refreshAllWeatherViews();
@@ -1133,17 +1150,13 @@ body.day-theme #summary-homework-popup .summary-live-flip-text{color:#0369a1!imp
         }
         weatherFetchBusy = true;
         const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-        const wttrCtrl = typeof AbortController === 'function' ? new AbortController() : null;
-        const t1 = ctrl ? setTimeout(() => ctrl.abort(), 6500) : 0;
-        const t2 = wttrCtrl ? setTimeout(() => wttrCtrl.abort(), 3500) : 0;
+        const t1 = ctrl ? setTimeout(() => ctrl.abort(), 7000) : 0;
         try {
             const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,surface_pressure,cloud_cover,visibility,dew_point_2m,is_day&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&timezone=auto`;
             const aqiUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${loc.lat}&longitude=${loc.lon}&current=us_aqi,european_aqi,pm2_5&timezone=auto`;
-            const wttrUrl = `https://wttr.in/${loc.lat.toFixed(4)},${loc.lon.toFixed(4)}?format=j1`;
-            const [wRes, aRes, wtRes] = await Promise.allSettled([
+            const [wRes, aRes] = await Promise.allSettled([
                 fetch(weatherUrl, { cache: 'no-store', signal: ctrl?.signal }),
-                fetch(aqiUrl, { cache: 'no-store', signal: ctrl?.signal }),
-                fetch(wttrUrl, { cache: 'no-store', signal: wttrCtrl?.signal })
+                fetch(aqiUrl, { cache: 'no-store', signal: ctrl?.signal })
             ]);
             if (wRes.status !== 'fulfilled' || !wRes.value.ok) throw new Error('Weather unavailable');
             const wData = await wRes.value.json();
@@ -1151,19 +1164,9 @@ body.day-theme #summary-homework-popup .summary-live-flip-text{color:#0369a1!imp
             if (aRes.status === 'fulfilled' && aRes.value.ok) {
                 try { aData = await aRes.value.json(); } catch {}
             }
-            let wtData = null;
-            if (wtRes.status === 'fulfilled' && wtRes.value.ok) {
-                try { wtData = await wtRes.value.json(); } catch {}
-            }
             const cur = wData?.current || {};
             const aCur = aData?.current || {};
-            const wtCur = wtData?.current_condition?.[0] || null;
-            const wtAstro = wtData?.weather?.[0]?.astronomy?.[0] || null;
             if (typeof cur.temperature_2m === 'number') {
-                const wtPress = Number(wtCur?.pressure);
-                const wtCloud = Number(wtCur?.cloudcover);
-                const wtVis = Number(wtCur?.visibility);
-                const wtDew = Number(wtData?.weather?.[0]?.hourly?.[0]?.DewPointC);
                 cachedWeather = {
                     version: 2,
                     locationKey: locKey,
@@ -1175,18 +1178,19 @@ body.day-theme #summary-homework-popup .summary-live-flip-text{color:#0369a1!imp
                     rainChance: Array.isArray(wData?.daily?.precipitation_probability_max) ? wData.daily.precipitation_probability_max[0] : null,
                     code: cur.weather_code ?? 0,
                     isDay: cur.is_day !== 0,
-                    sourceDesc: wtCur?.weatherDesc?.[0]?.value ? String(wtCur.weatherDesc[0].value).trim() : '',
-                    pressure: typeof cur.surface_pressure === 'number' ? cur.surface_pressure : (Number.isFinite(wtPress) ? wtPress : null),
-                    cloudCover: typeof cur.cloud_cover === 'number' ? cur.cloud_cover : (Number.isFinite(wtCloud) ? wtCloud : null),
-                    visKm: typeof cur.visibility === 'number' ? cur.visibility / 1000 : (Number.isFinite(wtVis) ? wtVis : null),
-                    dewPoint: typeof cur.dew_point_2m === 'number' ? cur.dew_point_2m : (Number.isFinite(wtDew) ? wtDew : null),
-                    sunrise: (Array.isArray(wData?.daily?.sunrise) ? wData.daily.sunrise[0] : '') || wtAstro?.sunrise || '',
-                    sunset: (Array.isArray(wData?.daily?.sunset) ? wData.daily.sunset[0] : '') || wtAstro?.sunset || '',
+                    sourceDesc: '',
+                    pressure: typeof cur.surface_pressure === 'number' ? cur.surface_pressure : null,
+                    cloudCover: typeof cur.cloud_cover === 'number' ? cur.cloud_cover : null,
+                    visKm: typeof cur.visibility === 'number' ? cur.visibility / 1000 : null,
+                    dewPoint: typeof cur.dew_point_2m === 'number' ? cur.dew_point_2m : null,
+                    sunrise: Array.isArray(wData?.daily?.sunrise) ? wData.daily.sunrise[0] : '',
+                    sunset: Array.isArray(wData?.daily?.sunset) ? wData.daily.sunset[0] : '',
                     max: Array.isArray(wData?.daily?.temperature_2m_max) ? wData.daily.temperature_2m_max[0] : null,
                     min: Array.isArray(wData?.daily?.temperature_2m_min) ? wData.daily.temperature_2m_min[0] : null,
                     aqi: typeof aCur.us_aqi === 'number'
                         ? aCur.us_aqi
                         : (typeof aCur.european_aqi === 'number' ? aCur.european_aqi : (cachedWeather?.locationKey === locKey ? (cachedWeather?.aqi ?? null) : null)),
+                    aqiAttempted: true,
                     pm25: typeof aCur.pm2_5 === 'number' ? aCur.pm2_5 : (cachedWeather?.pm25 ?? null),
                     fetchedAt: Date.now()
                 };
@@ -1196,7 +1200,6 @@ body.day-theme #summary-homework-popup .summary-live-flip-text{color:#0369a1!imp
         } catch {
         } finally {
             if (t1) clearTimeout(t1);
-            if (t2) clearTimeout(t2);
             weatherFetchBusy = false;
             refreshAllWeatherViews();
         }
@@ -1212,6 +1215,15 @@ body.day-theme #summary-homework-popup .summary-live-flip-text{color:#0369a1!imp
             if (!root._noticeCloseObs && typeof MutationObserver === 'function') {
                 root._noticeCloseObs = new MutationObserver(() => {
                     if (!root.isConnected || !document.getElementById('summary-homework-popup')) {
+                        if (root._summaryFlipTimer) {
+                            clearTimeout(root._summaryFlipTimer);
+                            root._summaryFlipTimer = 0;
+                        }
+                        if (root._summaryFlipTrack && root._summaryFlipOnIter) {
+                            root._summaryFlipTrack.removeEventListener('animationiteration', root._summaryFlipOnIter);
+                        }
+                        root._summaryFlipTrack = null;
+                        root._summaryFlipOnIter = null;
                         document.body.classList.remove('summary-notice-open');
                         syncSummaryOverlayLocks();
                         root._noticeCloseObs?.disconnect?.();
@@ -1436,7 +1448,8 @@ body.day-theme #summary-homework-popup .summary-live-flip-text{color:#0369a1!imp
             syncRtlMarquee(btn);
             const mqEl = btn.querySelector('[data-rtl-marquee].is-rtl-marquee [data-rtl-track]');
             if (mqEl) {
-                mqEl.style.setProperty('--rtl-mq-dur', '3.90s');
+                const dur = parseFloat(mqEl.style.getPropertyValue('--rtl-mq-dur')) || 3.9;
+                mqEl.style.setProperty('--rtl-mq-dur', `${Math.max(3.9, Math.min(7.5, dur)).toFixed(2)}s`);
             }
             if (document.hidden) return;
             bottomFlipState.timer = setTimeout(() => {
@@ -1501,6 +1514,7 @@ body.day-theme #summary-homework-popup .summary-live-flip-text{color:#0369a1!imp
     const closeLocationPicker = () => {
         const picker = document.getElementById('tracker-location-picker');
         if (!picker) return;
+        picker._cleanupSearch?.();
         picker._jumpTopRecord?.cleanup?.();
         picker.remove();
         syncSummaryOverlayLocks();
@@ -1581,6 +1595,10 @@ body.day-theme #summary-homework-popup .summary-live-flip-text{color:#0369a1!imp
         let currentItems = [];
         let searchTimer = 0;
         let activeCtrl = null;
+        picker._cleanupSearch = () => {
+            if (searchTimer) { clearTimeout(searchTimer); searchTimer = 0; }
+            if (activeCtrl) { try { activeCtrl.abort(); } catch {} activeCtrl = null; }
+        };
 
         const formatLocRegion = item => geo?.formatItemRegion
             ? geo.formatItemRegion(item)
@@ -2045,8 +2063,10 @@ body.day-theme #summary-homework-popup .summary-live-flip-text{color:#0369a1!imp
                 updateThemeControlsInMenu();
                 updateBottomDockFlip(false);
                 const c = getFormattedClockParts();
-                menu.querySelector('[data-tsm-clock-time]').textContent = c.timeText;
-                menu.querySelector('[data-tsm-clock-date]').textContent = c.dateText;
+                const tNode = menu.querySelector('[data-tsm-clock-time]');
+                const dNode = menu.querySelector('[data-tsm-clock-date]');
+                if (tNode) tNode.textContent = c.timeText;
+                if (dNode) dNode.textContent = c.dateText;
                 return;
             }
             const autoBtn = event.target.closest('[data-tsm-auto-toggle]');
@@ -2091,16 +2111,21 @@ body.day-theme #summary-homework-popup .summary-live-flip-text{color:#0369a1!imp
                 updateThemeControlsInMenu();
                 updateBottomDockFlip(false);
                 const c = getFormattedClockParts();
-                menu.querySelector('[data-tsm-clock-time]').textContent = c.timeText;
-                menu.querySelector('[data-tsm-clock-date]').textContent = c.dateText;
+                const tNode = menu.querySelector('[data-tsm-clock-time]');
+                const dNode = menu.querySelector('[data-tsm-clock-date]');
+                if (tNode) tNode.textContent = c.timeText;
+                if (dNode) dNode.textContent = c.dateText;
             }
         });
 
+        let brightnessSaveTimer = 0;
         menu.addEventListener('input', event => {
             const t = event.target;
             if (!(t instanceof HTMLInputElement)) return;
             if (t.hasAttribute('data-tsm-brightness')) {
                 applyBrightnessUi(t.value);
+                clearTimeout(brightnessSaveTimer);
+                brightnessSaveTimer = setTimeout(savePrefs, 180);
             } else if (t.hasAttribute('data-tsm-night-start')) {
                 if (parseMinutes(t.value) !== null) {
                     themePrefs.nightStart = t.value;
@@ -2121,6 +2146,7 @@ body.day-theme #summary-homework-popup .summary-live-flip-text{color:#0369a1!imp
         menu.addEventListener('change', event => {
             const t = event.target;
             if (t instanceof HTMLInputElement && t.hasAttribute('data-tsm-brightness')) {
+                clearTimeout(brightnessSaveTimer);
                 applyBrightnessUi(t.value);
                 savePrefs();
             }
@@ -2131,6 +2157,9 @@ body.day-theme #summary-homework-popup .summary-live-flip-text{color:#0369a1!imp
     // Cross-Tab Sync Listener & Initialization
     // =========================================================================
     const syncFromSharedStorage = () => {
+        if (themeCommitTimer) { clearTimeout(themeCommitTimer); themeCommitTimer = 0; }
+        if (themePostTimer) { clearTimeout(themePostTimer); themePostTimer = 0; }
+        pendingTargetDay = null;
         const prevLocKey = getLocationKey(themePrefs.location);
         themePrefs = loadPrefs();
         const nextLocKey = getLocationKey(themePrefs.location);
@@ -2284,28 +2313,40 @@ body.day-theme #summary-homework-popup .summary-live-flip-text{color:#0369a1!imp
         }, 30000);
 
         window.addEventListener('online', () => fetchWeather(true), { passive: true });
+        let resizeTimer = 0;
         window.addEventListener('resize', () => {
-            syncDockHeightVar();
-            syncRtlMarquee(document);
-            updateBottomDockFlip(false);
+            if (resizeTimer) cancelAnimationFrame(resizeTimer);
+            resizeTimer = requestAnimationFrame(() => {
+                resizeTimer = 0;
+                syncDockHeightVar();
+                syncRtlMarquee(document);
+                updateBottomDockFlip(false);
+            });
         }, { passive: true });
         window.addEventListener('storage', e => {
-            if (!e || !e.key || e.key === PREFS_KEY || e.key === COLOR_MODE_KEY || e.key === WEATHER_CACHE_KEY) {
+            const pageKey = getPageStateKey();
+            if (!e || !e.key || e.key === PREFS_KEY || e.key === COLOR_MODE_KEY || e.key === WEATHER_CACHE_KEY || e.key === pageKey || e.key === RECENT_LOCATIONS_KEY) {
                 syncFromSharedStorage();
             }
         });
         document.addEventListener('visibilitychange', () => {
-            document.body.classList.toggle('tracker-tab-hidden', Boolean(document.hidden));
-            syncDaySwitchBirds(!document.hidden && document.body.classList.contains('day-theme'));
+            document.body?.classList?.toggle('tracker-tab-hidden', Boolean(document.hidden));
+            syncDaySwitchBirds(!document.hidden && Boolean(document.body?.classList?.contains('day-theme')));
             if (!document.hidden) {
                 syncFromSharedStorage();
                 fetchWeather(false);
                 updateBottomDockFlip(false);
             } else {
+                bottomFlipState.startedAt = 0;
                 clearBottomFlipTimers();
             }
         }, { passive: true });
-        window.addEventListener('pageshow', () => {
+        let initialBootHandled = false;
+        window.addEventListener('pageshow', e => {
+            if (!initialBootHandled && !e?.persisted) {
+                initialBootHandled = true;
+                return;
+            }
             syncFromSharedStorage();
             fetchWeather(false);
         }, { passive: true });
@@ -2319,23 +2360,6 @@ body.day-theme #summary-homework-popup .summary-live-flip-text{color:#0369a1!imp
                 closeThemeSwitcherMenu();
             }
         });
-    };
-
-    window.SummaryDisplaySync = {
-        openSettings: openThemeSwitcherMenu,
-        closeSettings: closeThemeSwitcherMenu,
-        syncLocks: syncSummaryOverlayLocks,
-        openLocationPicker,
-        renderNoticeWeather,
-        fetchWeather,
-        syncRtlMarquee,
-        isDayMode: getCurrentTargetDay,
-        onManualThemeToggle(isDay) {
-            applyThemeState(isDay, { recordManual: true, showToast: false, animate: true });
-        },
-        syncInitialTheme() {
-            syncFromSharedStorage();
-        }
     };
 
     // =========================================================================
@@ -2520,6 +2544,7 @@ body.day-theme .fs-tray-weather{background:linear-gradient(180deg,#ffffff,#e2e8f
                 } else if (cmd === 'theme') {
                     document.getElementById('theme-btn')?.click();
                     setTimeout(syncTray, 60);
+                    setTimeout(syncTray, 540);
                 } else if (cmd === 'settings') {
                     closeTray();
                     openThemeSwitcherMenu();
@@ -2600,6 +2625,7 @@ body.day-theme .fs-tray-weather{background:linear-gradient(180deg,#ffffff,#e2e8f
         window.addEventListener('keydown', e => {
             if (e.key !== 'Escape') return;
             if (tray?.classList.contains('is-open')) {
+                e.stopImmediatePropagation();
                 e.stopPropagation();
                 closeTray();
             } else if (document.body.classList.contains('summary-fullscreen') && !document.getElementById('theme-switcher-menu') && !document.getElementById('summary-homework-popup')) {
