@@ -31,16 +31,6 @@
     return { dayIndex, dayStartMs, nextResetAt: dayStartMs + 86400000 };
   }
 
-  const isLowEndDevice = () => Boolean(
-    navigator.connection?.saveData ||
-    /slow-2g|2g/i.test(String(navigator.connection?.effectiveType || "")) ||
-    (Number(navigator.deviceMemory || 4) <= 2) ||
-    (Number(navigator.hardwareConcurrency || 4) <= 2)
-  );
-  const setBoundedCache = (map, key, val, limit = 160) => {
-    if (map.size >= limit) map.delete(map.keys().next().value);
-    map.set(key, val);
-  };
   const castErrorQueue = new Set();
   const hydrateCastImgOnError = (img) => {
     const cName = String(img?.getAttribute?.("data-cast-name") || "").trim();
@@ -49,8 +39,7 @@
     const nk = normStr(cName);
     const cached = wikiCastPhotoCache.get(nk);
     if (cached && cached !== img.src) { img.src = cached; return; }
-    if (castErrorQueue.has(nk)) { img.style.display = "none"; img.dataset.mrImgHidden = "1"; return; }
-    if (castErrorQueue.size >= 220) castErrorQueue.delete(castErrorQueue.values().next().value);
+    if (castErrorQueue.has(nk)) { img.remove(); return; }
     castErrorQueue.add(nk);
     const roleHint = /director|writer|producer|creator/i.test(img.getAttribute("data-cast-role") || "") ? "filmmaker" : "actor";
     const tryWiki = fetchJSON(`https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(cName)}&prop=pageimages&pithumbsize=240&redirects=1&format=json&origin=*`, null, 2800)
@@ -86,12 +75,7 @@
       if (next && next !== img.src) { img.src = next; return; }
     }
     if (img.hasAttribute("data-cast-name")) { hydrateCastImgOnError(img); return; }
-    if (img.hasAttribute("data-mr-search-thumb")) {
-      window.__movieSuggestionThumbError?.(img);
-      img.style.display = "none";
-      img.dataset.mrImgHidden = "1";
-      return;
-    }
+    if (img.hasAttribute("data-mr-search-thumb")) window.__movieSuggestionThumbError?.(img);
     img.remove();
   };
 
@@ -2056,7 +2040,7 @@
   }
   async function fillCastPhotosFromWikipedia(castList, signal, onBatchReady = null) {
     if (!Array.isArray(castList) || !castList.length) return castList;
-    const missing = castList.filter(c => c?.name && !c.photo).slice(0, isLowEndDevice() ? 28 : 64);
+    const missing = castList.filter(c => c?.name && !c.photo).slice(0, 140);
     if (!missing.length) return castList;
     const toQuery = [];
     let resolvedAny = false;
@@ -5538,15 +5522,10 @@
   function observeMissingSuggestionPosters(root, items) {
     suggestionPosterObserver?.disconnect();
     if (!navigator.onLine || typeof IntersectionObserver === "undefined") return;
-    const maxJobs = isLowEndDevice() ? 1 : 2;
     const byUid = new Map(items.map(it => [it.uid, it]));
-    const needsPoster = card => {
-      const img = card.querySelector(".mr-poster img");
-      return !img || img.dataset.mrImgHidden === "1" || card.dataset.mrThumbState === "missing";
-    };
     suggestionPosterObserver = new IntersectionObserver(entries => {
       for (const entry of entries) {
-        if (!entry.isIntersecting || posterJobs >= maxJobs) continue;
+        if (!entry.isIntersecting || posterJobs >= 2) continue;
         const card = entry.target;
         const item = byUid.get(card.dataset.mrUid);
         suggestionPosterObserver.unobserve(card);
@@ -5564,17 +5543,17 @@
             poster.insertAdjacentHTML("afterbegin", renderPosterInner(urls, item.title, item.year || item.type, 240, item.imdbId, item, {preserveOrder:true, searchSuggestion:true}));
           }
         }).catch(() => {}).finally(() => {
-          posterJobs = Math.max(0, posterJobs - 1);
+          posterJobs--;
           posterPending.delete(item.uid);
-          if (!root.isConnected) return;
-          root.querySelectorAll('.mr-card').forEach(el => {
-            if (needsPoster(el) && !byUid.get(el.dataset.mrUid)?._posterLookupDone) suggestionPosterObserver?.observe(el);
+          // Reobserve visible cards skipped while both slots were busy.
+          root.querySelectorAll('.mr-card[data-mr-thumb-state="missing"]').forEach(el => {
+            if (!byUid.get(el.dataset.mrUid)?._posterLookupDone) suggestionPosterObserver?.observe(el);
           });
         });
       }
     }, {rootMargin:"100px"});
     root.querySelectorAll('.mr-card').forEach(card => {
-      if (needsPoster(card)) suggestionPosterObserver.observe(card);
+      if (!card.querySelector(".mr-poster img")) suggestionPosterObserver.observe(card);
     });
   }
   function renderResultsList(items, ms, loadingMode = false) {
@@ -5609,9 +5588,6 @@
   }
   function resetSearchUI() {
     stopSearchTileLoading();
-    suggestionPosterObserver?.disconnect();
-    clearTimeout(searchSuggestionSafetyTimer);
-    searchSuggestionSafetyTimer = 0;
     if (state.activeController) state.activeController.abort();
     if (state.enrichController) state.enrichController.abort();
     state.searchId++;
@@ -5637,7 +5613,7 @@
     if (!q) { resetSearchUI(); return; }
     const parsed = parseSmartQuery(q);
     renderParsedChips(parsed);
-    if (!isManual && !parsed.imdbId && parsed.baseTitle.length < 2) return;
+    if (!isManual && !parsed.imdbId && parsed.baseTitle.length < 1) return;
     if (parsed.baseTitle.length < 1 && !parsed.imdbId) return;
 
     if (state.activeController) state.activeController.abort();
@@ -5712,7 +5688,7 @@
       if (lat) lat.textContent = `${((performance.now() - t0) / 1000).toFixed(1)}s`;
 
       // Enrich top visible cards immediately as they appear (reveal each card individually when its info loads!)
-      for (const item of ranked.slice(0, isLowEndDevice() ? 5 : 6)) {
+      for (const item of ranked.slice(0, 8)) {
         if (startedEnrichUids.has(item.uid) || enrichSig.aborted) continue;
         startedEnrichUids.add(item.uid);
         const pEnrich = enrichCardFast(item, enrichSig).then(() => {
@@ -5758,15 +5734,13 @@
       tasks.push(fetchItunes(searchTerm, "US", "tvSeason", signal, 35).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
       tasks.push(fetchAniList(searchTerm, signal).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
       tasks.push(fetchJikan(searchTerm, signal).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
-      if (isManual || searchTerm.length >= 3) {
-        tasks.push(fetchWikipedia(searchTerm, signal).then(res => {
-          if (res.suggestion) wikiSuggestion = res.suggestion;
-          if (res.personDetected) personDetected = true;
-          collected.push(...res.items);
-          if (res.items.length) scheduleStreamFlush();
-        }));
-      }
-      if (searchTerm.length >= (isManual ? 2 : 3)) {
+      tasks.push(fetchWikipedia(searchTerm, signal).then(res => {
+        if (res.suggestion) wikiSuggestion = res.suggestion;
+        if (res.personDetected) personDetected = true;
+        collected.push(...res.items);
+        if (res.items.length) scheduleStreamFlush();
+      }));
+      if (searchTerm.length >= 2) {
         tasks.push(fetchWorkerPersonAndOla(searchTerm, parsed, signal).then(res => {
           if (res.personFound) personDetected = true;
           collected.push(...res.items);
@@ -6070,14 +6044,7 @@
     const stale = !quotaCache?.known || quotaCache?.syncedForUser !== myKey || (Date.now() - Number(quotaCache?.lastSyncAt || 0) > 45000);
     if (stale) syncRequestsFromCloud({ quiet: true });
   }
-  let reqMutationEpoch = 0;
-  const recentlyDeletedReqIds = new Map();
-  const markDeletedReqIds = (ids) => {
-    const nowMs = Date.now();
-    for (const id of ids) if (id) recentlyDeletedReqIds.set(String(id), nowMs);
-  };
   async function submitMovieRequest(item, userNote = "", options = {}) {
-    reqMutationEpoch++;
     if (!item || !item.title) return false;
     const unrel = getUnreleasedInfo(item);
     if (unrel.blocked) {
@@ -6244,8 +6211,6 @@
     if (reqFetchInFlight) return reqFetchInFlight;
     const quiet = opts?.quiet === true;
     reqFetchInFlight = (async () => {
-      const syncEpoch = reqMutationEpoch;
-      const syncStartedAt = Date.now();
       if (!quiet) {
         state.reqLoading = true;
         const overlay = document.getElementById("movie-portal-overlay");
@@ -6255,13 +6220,11 @@
 
       // Flush any pending offline-created items first
       const pendingItems = savedRequests.filter(r => r._pendingSync && !r.id?.startsWith("mr_"));
-      let flushedAny = false;
       for (const p of pendingItems.slice(0, 10)) {
         const up = await callMovieWorker("movie_request_create", "POST", { item: p, student: currentStudentName() });
         if (up.ok && up.data?.request) {
           p._pendingSync = false;
           p.id = up.data.request.id;
-          flushedAny = true;
           clearLocalDisapproveCooldown(p.uid, p.requesterKey);
           if (up.data.quota) syncQuotaFromServer(up.data.quota, p.requesterKey);
         } else if (up.status === 429 || up.status === 400) {
@@ -6276,22 +6239,13 @@
         }
       }
 
-      if (flushedAny) persistLocalRequests();
       const res = await callMovieWorker("movie_requests_list", "GET");
       state.reqLoading = false;
       const overlay = document.getElementById("movie-portal-overlay");
       if (res.ok && Array.isArray(res.data?.requests)) {
         const prevById = new Map(savedRequests.map(r => [r.id, r]));
-        const nowCut = Date.now();
-        for (const [did, ts] of recentlyDeletedReqIds) { if (nowCut - ts > 30000) recentlyDeletedReqIds.delete(did); }
-        const mutatedDuringSync = reqMutationEpoch !== syncEpoch;
-        const localNewDuringSync = mutatedDuringSync
-          ? savedRequests.filter(r => Number(r.createdAt || 0) >= syncStartedAt - 1500 && !recentlyDeletedReqIds.has(String(r.id)) && !res.data.requests.some(sr => sr.id === r.id))
-          : [];
-        const localPending = savedRequests.filter(r => r._pendingSync && !recentlyDeletedReqIds.has(String(r.id)) && !res.data.requests.some(sr => sr.uid === r.uid && sr.requesterKey === r.requesterKey));
-        const mergedServer = res.data.requests
-          .filter(sr => !recentlyDeletedReqIds.has(String(sr.id)))
-          .map(sr => {
+        const localPending = savedRequests.filter(r => r._pendingSync && !res.data.requests.some(sr => sr.uid === r.uid && sr.requesterKey === r.requesterKey));
+        const mergedServer = res.data.requests.map(sr => {
           const prev = prevById.get(sr.id);
           const cachedCc = enrichCache.get(`cc_${sr.uid || sr.imdbId || normStr(sr.title)}`);
           const epHydKey = sr.seasonNum && sr.episodeNum ? `${sr.imdbId || normStr(sr.parentShow || sr.title)}_s${Number(sr.seasonNum)}_e${Number(sr.episodeNum)}` : "";
@@ -6321,7 +6275,7 @@
           if (!copy.age && prev?.age) copy.age = prev.age;
           return copy;
         });
-        savedRequests = [...localNewDuringSync, ...localPending, ...mergedServer];
+        savedRequests = [...localPending, ...mergedServer];
         if (res.data.quota || res.data.disapproveCooldowns) {
           syncQuotaFromServer(res.data.quota, "", res.data.disapproveCooldowns);
         }
@@ -6412,8 +6366,6 @@
         setLocalDisapproveCooldown(reqObj.uid, dAt + QUOTA_WINDOW_MS, reqObj.requesterKey);
       }
     }
-    reqMutationEpoch++;
-    markDeletedReqIds([reqObj.id]);
     savedRequests = savedRequests.filter(r => r.id !== reqObj.id);
     persistLocalRequests();
     refreshSearchToggleButtons();
@@ -6494,14 +6446,10 @@
     const myKey = currentStudentName().normalize("NFKC").replace(/\s+/g, "").toLowerCase();
     const targets = admin ? savedRequests : savedRequests.filter(r => !r.requesterKey || r.requesterKey === myKey);
     if (!targets.length) return;
-    try {
     if (admin) {
       if (!confirm(`Kya aap sabhi ${targets.length} requests admin aur sabhi users ke account se delete all karna chahte hain?`)) return;
-      if (anchorEl) anchorEl._mrSuppressClickUntil = Date.now() + 800;
       const res = await callMovieWorker("movie_request_delete", "POST", { all: true });
       if (!res.ok) { showToast(res.error || "Delete fail ho gaya."); return; }
-      reqMutationEpoch++;
-      markDeletedReqIds(savedRequests.map(x => x.id));
       savedRequests = [];
       persistLocalRequests();
       refreshSearchToggleButtons();
@@ -6546,8 +6494,6 @@
       }
     }
     const delIds = new Set(targets.map(r => r.id));
-    reqMutationEpoch++;
-    markDeletedReqIds(delIds);
     savedRequests = savedRequests.filter(r => !delIds.has(r.id));
     persistLocalRequests();
     refreshSearchToggleButtons();
@@ -6555,9 +6501,6 @@
     if (state.mode === "requests") renderRequestsContent();
     const refNote = refundedCnt > 0 ? ` (+${refundedCnt} credit${refundedCnt > 1 ? "s" : ""} returned)` : "";
     showToast(`Saari ${targets.length} requests delete ho gayi!${refNote}`);
-    } finally {
-      if (anchorEl) anchorEl._mrSuppressClickUntil = Date.now() + 650;
-    }
   }
 
   // ---------- Search Binding (Shared by Subject Pill Bar & Home Overlay) ----------
@@ -6574,8 +6517,8 @@
       if (!trimmed) { resetSearchUI(); return; }
       const parsed = parseSmartQuery(trimmed);
       renderParsedChips(parsed);
-      if (parsed.imdbId || parsed.baseTitle.length >= 2) {
-        state.debounceTimer = setTimeout(() => runSearch(trimmed, false), isLowEndDevice() ? 420 : 320);
+      if (parsed.imdbId || parsed.baseTitle.length >= 1) {
+        state.debounceTimer = setTimeout(() => runSearch(trimmed, false), 220);
       }
     };
 
@@ -6728,6 +6671,14 @@
         }
       };
       const sched = () => {
+        const sc = getScrollerFn?.();
+        if (sc && footEl.isConnected) {
+          const active = (sc.scrollHeight > sc.clientHeight) && sc.scrollTop > 24;
+          if (active !== lastActive) {
+            lastActive = active;
+            topBtn?.classList.toggle("is-active", active);
+          }
+        }
         if (!rafId) rafId = requestAnimationFrame(sync);
       };
       footEl.parentElement?.addEventListener("scroll", sched, { capture: true, passive: true });
@@ -6924,9 +6875,6 @@
     const body = ov.querySelector("[data-mr-ov-body]");
     const prevLoadedImgs = collectLoadedImgMap(body);
     clearSearchState(false);
-    state.searchMount = null;
-    state.activeInput = null;
-    state.activeClearBtn = null;
     head.innerHTML = `<div class="mr-search-credit-shell"><div class="mr-overlay-pill is-movie-search-open">${buildSearchPillMarkup({ inputAttr: "data-mr-req-search", clearAttr: "data-mr-req-clear", goAttr: "data-mr-req-go" })}<button type="button" class="mr-circle-btn" data-mr-req-refresh aria-label="Refresh requests" title="Refresh">${ICON_REFRESH}</button><button type="button" class="mr-circle-btn is-close" data-mr-close-ov aria-label="Close requests">×</button></div><div class="mr-det-quota-bar hidden" data-mr-quota-req></div></div>`;
     body.innerHTML = `<div class="mr-panel-root" data-mr-req-panel></div>`;
     ov.classList.remove("hidden");
@@ -8555,7 +8503,6 @@
   const requestInitialPosterThemes = new Map();
   let stopRequestThemeObserver = null;
   function loadAndSamplePosterUrl(srcUrl, signal) {
-    if (navigator.connection?.saveData) return Promise.resolve(null);
     if (srcUrl && posterPaletteCache.has(srcUrl)) return Promise.resolve(posterPaletteCache.get(srcUrl));
     return new Promise((resolve) => {
       if (signal?.aborted) { resolve(null); return; }
@@ -8803,9 +8750,8 @@
     } catch {}
   }
   function ensureGlobalPosterTicker(kickSoon = false) {
-    if (navigator.connection?.saveData) return;
     if (!posterRotatorTimer) {
-      posterRotatorTimer = window.setInterval(tickGlobalPosterRotator, isLowEndDevice() ? 2600 : 1800);
+      posterRotatorTimer = window.setInterval(tickGlobalPosterRotator, 1500);
     }
     if (kickSoon) {
       window.setTimeout(prewarmVisiblePosters, 80);
@@ -9163,13 +9109,11 @@
                   const tagEl = cardEl.querySelector(".mr-univ-rel-tag");
                   const newImg = document.createElement("img");
                   newImg.src = sized;
-                  if (getAdultBlurState(it).blur) newImg.className = "mr-adult-blur";
                   newImg.alt = it.title;
                   newImg.loading = "lazy";
                   newImg.decoding = "async";
                   newImg.referrerPolicy = "no-referrer";
-                  newImg.onerror = () => window.__movieImgFallback(newImg);
-                  cardEl.querySelector(".mr-poster-fb, .mr-poster-fallback")?.remove();
+                  cardEl.querySelector(".mr-poster-fallback")?.remove();
                   cardEl.insertBefore(newImg, tagEl || cardEl.firstChild);
                 }
               }
@@ -9326,17 +9270,7 @@
 
     const prevVisible = !sh.classList.contains("hidden") || wasReturningFromDetailSearch;
     if (!navOpts.fromBack && prevVisible && state.activeDetailItem && state.activeDetailItem.uid !== item?.uid) {
-      const prev = state.activeDetailItem;
-      detailHistoryStack.push({
-        ...prev,
-        cast: Array.isArray(prev.cast) ? [...prev.cast] : [],
-        directors: Array.isArray(prev.directors) ? [...prev.directors] : [],
-        writers: Array.isArray(prev.writers) ? [...prev.writers] : [],
-        genres: Array.isArray(prev.genres) ? [...prev.genres] : [],
-        posterPool: Array.isArray(prev.posterPool) ? [...prev.posterPool] : [],
-        backdrops: Array.isArray(prev.backdrops) ? [...prev.backdrops] : [],
-        trailerIds: Array.isArray(prev.trailerIds) ? [...prev.trailerIds] : []
-      });
+      detailHistoryStack.push({ ...state.activeDetailItem });
       if (detailHistoryStack.length > 8) detailHistoryStack.shift();
     }
     const detInp = sh.querySelector("[data-mr-det-search]");
@@ -10339,11 +10273,10 @@
         renderYouTubeFallbackCard();
         return;
       }
-      const mountSess = state.activeDetailState.heroSessId;
       const curIdx = idx % list.length;
       const ytId = list[curIdx];
       const oembedOk = await checkYouTubeEmbedOk(ytId, sig);
-      if (!state.activeDetailState.trailerOpen || state.activeDetailState.heroSessId !== mountSess || state.activeDetailItem?.uid !== item.uid || !trSlot?.isConnected) return;
+      if (!state.activeDetailState.trailerOpen || state.activeDetailItem?.uid !== item.uid) return;
       if (!oembedOk) {
         await tryAdvanceFromBlockedTrailer(ytId, list);
         return;
@@ -10505,12 +10438,11 @@
       addId(item.trailerYtId);
       addId(item.trailerUrl);
       (Array.isArray(item.trailerIds) ? item.trailerIds : []).forEach(addId);
-      const clickSess = state.activeDetailState.heroSessId;
       const sig = state.detailController?.signal || null;
       if (idPool.length) {
         renderCheckingTrailerBar();
         const firstOk = await checkYouTubeEmbedOk(idPool[0], sig);
-        if (!state.activeDetailState.trailerOpen || state.activeDetailState.heroSessId !== clickSess || state.activeDetailItem?.uid !== item.uid) return;
+        if (!state.activeDetailState.trailerOpen || state.activeDetailItem?.uid !== item.uid) return;
         if (firstOk) {
           const initialPlayingId = idPool[0];
           state.activeDetailState.trailerIds = idPool;
@@ -10532,7 +10464,7 @@
       }
       renderCheckingTrailerBar();
       await gatherAllTrailerSources(idPool, addId, sig);
-      if (!state.activeDetailState.trailerOpen || state.activeDetailState.heroSessId !== clickSess || state.activeDetailItem?.uid !== item.uid) return;
+      if (!state.activeDetailState.trailerOpen || state.activeDetailItem?.uid !== item.uid) return;
       state.activeDetailState.trailerIds = idPool;
       state.activeDetailState.trailerIdx = 0;
       await mountInlineTrailerFrame(idPool, 0);
@@ -10834,7 +10766,7 @@
             await submitMovieRequest(epItem, "", { anchorEl: rb });
           }
           const emAfter = resolveActionBtnMeta(epUid, item, { savedTxt: "Req'd", forceTxt: "Force", readyTxt: "↻ Req", defaultTxt: "+ Req", unreleasedItem: buildEpReleaseProbe(item, { name: rb.dataset.epName, airdate: rb.dataset.epAir }) });
-          rb.classList.remove("saved", "force", "locked", "is-unreleased", "cooldown", "quota-locked");
+          rb.classList.remove("saved", "force", "locked", "cooldown", "quota-locked");
           if (emAfter.cls) emAfter.cls.split(/\s+/).filter(Boolean).forEach(c => rb.classList.add(c));
           rb.innerHTML = emAfter.icon;
           rb.setAttribute("aria-label", emAfter.label || "Request");

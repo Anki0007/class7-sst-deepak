@@ -63,14 +63,8 @@ function parseWorkerExpiryMs(colL) {
   if (!t || /lifetime|forever|permanent|never/i.test(t)) return null;
   const ddmmyyyy = t.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
   if (ddmmyyyy) {
-    const ms = Date.UTC(
-      Number(ddmmyyyy[3]),
-      Number(ddmmyyyy[2]) - 1,
-      Number(ddmmyyyy[1]),
-      ddmmyyyy[4] ? Number(ddmmyyyy[4]) : 23,
-      ddmmyyyy[5] ? Number(ddmmyyyy[5]) : 59,
-      59
-    ) - IST_OFFSET_MS;
+    const dt = new Date(Number(ddmmyyyy[3]), Number(ddmmyyyy[2]) - 1, Number(ddmmyyyy[1]), ddmmyyyy[4] ? Number(ddmmyyyy[4]) : 23, ddmmyyyy[5] ? Number(ddmmyyyy[5]) : 59, 59);
+    const ms = dt.getTime();
     return Number.isFinite(ms) ? ms : null;
   }
   const parsed = Date.parse(t);
@@ -96,7 +90,7 @@ async function getMovieSheetLinksIndex(env) {
       if (!linksRaw || !/https?:\/\/|drive\.google\.com|\/d\/[A-Za-z0-9_-]{10,}/i.test(linksRaw)) continue;
       const expMs = parseWorkerExpiryMs(r[11]);
       if (expMs !== null && expMs < now) continue;
-      const colGLines = String(r[6] || "").split(/\r?\n/).map(s => s.trim());
+      const colGLines = String(r[6] || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
       for (let ti = 0; ti < targets.length; ti++) {
         const tgt = targets[ti];
         const lineLink = targets.length > 1 ? (colGLines[ti] || "") : linksRaw;
@@ -434,14 +428,9 @@ function hasStudentCredential(request, student) {
   const expected = String(student || "").normalize("NFKC").trim();
   return Boolean(supplied && expected && supplied === expected);
 }
-async function readJson(request, limit = 128 * 1024, allowEmpty = false) {
+async function readJson(request, limit = 128 * 1024) {
   const text = await request.text();
-  if (text.length > limit) {
-    const err = new Error("Request body too large");
-    err.status = 413;
-    throw err;
-  }
-  if (allowEmpty && !text.trim()) return {};
+  if (text.length > limit) throw new Error("Request body too large");
   return JSON.parse(text);
 }
 async function isAdmin(request, url, env) {
@@ -477,10 +466,7 @@ async function moderateArtwork(raw, env, cors) {
   try {
     const res = await fetch(raw, {redirect:"error", signal:AbortSignal.timeout(7000)});
     const type = (res.headers.get("content-type") || "").split(";")[0].toLowerCase();
-    if (!res.ok || !["image/jpeg","image/png","image/webp"].includes(type) || Number(res.headers.get("content-length") || 0) > 2500000) {
-      res.body?.cancel?.().catch(() => {});
-      return hiddenArtwork(cors);
-    }
+    if (!res.ok || !["image/jpeg","image/png","image/webp"].includes(type) || Number(res.headers.get("content-length") || 0) > 2500000) return hiddenArtwork(cors);
     const reader = res.body.getReader(), chunks = [];
     let size = 0;
     while (true) {
@@ -541,7 +527,7 @@ export default {
 
       if (action === "admin_logout") {
         if (method !== "POST") return json({ error: "Use POST" }, 405, cors);
-        const body = await readJson(request, 4096, true);
+        const body = await readJson(request, 4096);
         const token = body.token || tokenFrom(request, url);
         if (!token) return json({ error: "Missing admin token" }, 401, cors);
         if (env.ADMIN_LOCK) {
@@ -554,7 +540,6 @@ export default {
 
       if (action === "student_session_check") {
         if (method !== "POST") return json({ error: "Use POST" }, 405, cors);
-        if (!env.ADMIN_LOCK) return json({ error: "ADMIN_LOCK binding required" }, 503, cors);
         const body = await readJson(request, 4096);
         const student = String(body.student || "").trim();
         const loginAt = Number(body.loginAt || 0);
@@ -568,7 +553,6 @@ export default {
 
       if (action === "force_student_logout") {
         if (method !== "POST") return json({ error: "Use POST" }, 405, cors);
-        if (!env.ADMIN_LOCK) return json({ error: "ADMIN_LOCK binding required" }, 503, cors);
         if (!(await isAdmin(request, url, env))) return json({ error: "Unauthorized" }, 401, cors);
         const body = await readJson(request, 4096);
         const timestamp = Date.now();
@@ -588,7 +572,6 @@ export default {
 
       if (action === "hide_student_name") {
         if (method !== "POST") return json({ error: "Use POST" }, 405, cors);
-        if (!env.ADMIN_LOCK) return json({ error: "ADMIN_LOCK binding required" }, 503, cors);
         if (!(await isAdmin(request, url, env))) return json({ error: "Unauthorized" }, 401, cors);
         const body = await readJson(request, 4096);
         const student = String(body.student || "").trim();
@@ -600,7 +583,6 @@ export default {
 
       if (action === "delete_student_events") {
         if (method !== "POST") return json({ error: "Use POST" }, 405, cors);
-        if (!env.ADMIN_LOCK) return json({ error: "ADMIN_LOCK binding required" }, 503, cors);
         if (!(await isAdmin(request, url, env))) return json({ error: "Unauthorized" }, 401, cors);
         const body = await readJson(request, 4096);
         const student = String(body.student || "").trim();
@@ -629,7 +611,6 @@ export default {
 
       if (action === "hide_student_events") {
         if (method !== "POST") return json({ error: "Use POST" }, 405, cors);
-        if (!env.ADMIN_LOCK) return json({ error: "ADMIN_LOCK binding required" }, 503, cors);
         const body = await readJson(request, 16 * 1024);
         const student = String(body.student || "").trim();
         if (!hasStudentCredential(request, student)) return json({ error: "Student credential is invalid" }, 401, cors);
@@ -642,7 +623,6 @@ export default {
 
       if (action === "student_activity") {
         if (method !== "POST") return json({ error: "Use POST" }, 405, cors);
-        if (!env.ADMIN_LOCK) return json({ error: "ADMIN_LOCK binding required" }, 503, cors);
         const body = await readJson(request, 128 * 1024);
         if (!Array.isArray(body.records) || !body.records.length || body.records.length > 100) return json({ error: "Send an activity batch" }, 400, cors);
         const allowedKinds = new Set(["login", "homework_tap", "notes_session"]);
@@ -711,6 +691,7 @@ export default {
         let saved = 0;
         for (const group of groups.values()) {
           const student = group[0].student;
+          const indexStub = env.ADMIN_LOCK.get(env.ADMIN_LOCK.idFromName("student-activity-index-v1"));
           const stub = env.ADMIN_LOCK.get(env.ADMIN_LOCK.idFromName(`student-activity-ledger-v1:${nameKey(student)}`));
           const response = await stub.fetch("https://student-activity/activity/sync", { method: "POST", body: JSON.stringify({ records: group }), headers: { "Content-Type": "application/json" } });
           if (!response.ok) return json(await response.json().catch(() => ({ error: "Activity sync failed" })), response.status, cors);
@@ -721,7 +702,6 @@ export default {
 
       if (action === "get_student_events") {
         if (method !== "GET") return json({ error: "Use GET" }, 405, cors);
-        if (!env.ADMIN_LOCK) return json({ error: "ADMIN_LOCK binding required" }, 503, cors);
         const admin = await isAdmin(request, url, env);
         const student = admin ? "" : studentCredentialFrom(request);
         if (!admin && tokenFrom(request, url)) return json({ error: "Admin session expired" }, 401, cors);
@@ -742,13 +722,12 @@ export default {
         const pageSize = 40;
         const batch = names.slice(page * pageSize, (page + 1) * pageSize);
         const visibleNames = batch.filter(name => !hiddenNames.has(nameKey(name)));
-        const settled = await Promise.allSettled(visibleNames.map(async studentName => {
+        const results = await Promise.all(batch.map(async studentName => {
           const stub = env.ADMIN_LOCK.get(env.ADMIN_LOCK.idFromName(`student-activity-ledger-v1:${nameKey(studentName)}`));
           const response = await stub.fetch("https://student-activity/activity/list", { method: "POST", body: JSON.stringify({ student: studentName, admin: true }), headers: { "Content-Type": "application/json" } });
-          if (!response.ok) return [];
+          if (!response.ok) throw new Error("Could not load activity for " + studentName);
           return (await response.json()).records || [];
         }));
-        const results = settled.filter(r => r.status === "fulfilled").map(r => r.value);
         return json({ records: results.flat(), students: visibleNames, nextPage: (page + 1) * pageSize < names.length ? page + 1 : null, studentCount: visibleNames.length }, 200, cors);
       }
       const extractMovieQuotaKeys = async (request, url, bodyObj, studentName) => {
@@ -892,9 +871,7 @@ export default {
         if (!title || !q) return json({ ytIds: [] }, 200, cors);
         const normalize = x => String(x || "").toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
         const stop = new Set(["the","a","an","of","and","in","to","for"]);
-        const rawTokens = normalize(title).split(" ").filter(Boolean);
-        const filteredTokens = rawTokens.filter(x => !stop.has(x));
-        const tokens = filteredTokens.length ? filteredTokens : rawTokens;
+        const tokens = normalize(title).split(" ").filter(x => x && !stop.has(x));
 
         const endYear = /^\d{4}$/.test(url.searchParams.get("end") || "") ? Number(url.searchParams.get("end")) : null;
         const targetType = String(url.searchParams.get("t") || "").toLowerCase();
@@ -930,13 +907,14 @@ export default {
           if (isMovie && identity.series && !identity.movie) return;
           const years = String(name).match(/\b(?:19|20)\d{2}\b/g) || [];
           if (year && years.length && !years.some(y => Math.abs(Number(y)-Number(year)) <= 2 || (isSeries && endYear && Number(y) >= Number(year) && Number(y) <= endYear + 1))) return;
-          let score = 4;
-          if (/\btrailer\b/i.test(name)) score += 7;
+          let score = signal.test(name) ? 4 : 0;
+          if (/\btrailer\b/i.test(name)) score += 5;
           else if (/\bteaser\b/i.test(name)) score += 4;
           else if (/\bpromo\b/i.test(name)) score += 3;
           else if (/\b(?:coming up next|next episode)\b/i.test(name)) score -= 2;
           if (/\bofficial\b/i.test(name)) score += 3;
           if (/netflix|prime video|amazon|sony|disney|hotstar|jio|zee|tvf|pictures|studios|films|entertainment|crunchyroll|t-series/i.test(channel || "")) score += 2;
+          if (/\btrailer\b/i.test(name)) score += 2;
           if (isSeries && identity.series) score += 3;
           if (/\bseason\s*\d+|\bpart\s*\d+|\bfinale\b/i.test(name) &&
               !/\bseason\s*\d+|\bpart\s*\d+|\bfinale\b/i.test(title)) score -= 5;
@@ -954,23 +932,13 @@ export default {
         const readSearch = async term => {
           const r = await get("https://www.youtube.com/results?hl=en&gl=IN&search_query=" + encodeURIComponent(term));
           const html = await r.text();
-          const marker = /(?:var\s+)?ytInitialData\s*=\s*/.exec(html);
+          const marker = /(?:var\s+)?ytInitialData\s*=\s*/g.exec(html);
           if (!marker) return;
-          const startIdx = html.indexOf("{", marker.index + marker[0].length);
-          if (startIdx < 0) return;
-          let depth = 0, inStr = false, esc = false, endIdx = -1;
-          for (let i = startIdx; i < html.length && i < startIdx + 2_500_000; i++) {
-            const ch = html[i];
-            if (inStr) {
-              if (esc) esc = false;
-              else if (ch === "\\") esc = true;
-              else if (ch === '"') inStr = false;
-            } else if (ch === '"') inStr = true;
-            else if (ch === "{") depth++;
-            else if (ch === "}" && --depth === 0) { endIdx = i + 1; break; }
-          }
-          if (endIdx < 0) return;
-          let data; try { data = JSON.parse(html.slice(startIdx, endIdx)); } catch { return; }
+          const pos = marker.index + marker[0].length;
+          const last = html.indexOf("</script>",pos);
+          if (last < 0) return;
+          const raw = html.slice(pos,last).trim().replace(/;\s*$/, "");
+          let data; try { data = JSON.parse(raw); } catch { return; }
           const label = x => x?.simpleText || (x?.runs || []).map(v => v.text || "").join("");
           const visit = (o, depth) => {
             if (!o || typeof o !== "object" || depth > 35) return;
@@ -987,19 +955,19 @@ export default {
         const tmdbKey = String(env.TMDB_API_KEY || "").trim();
         const imdbId = String(url.searchParams.get("imdb") || "");
         const apiKey = String(env.YOUTUBE_API_KEY || "").trim();
-        const jobs = [...new Set([q, title + (year ? " " + year : "") + " teaser", title + " official clip", ...(isSeries ? [title + " TV series promo", ...(network ? [title + " " + network + " promo"] : [])] : [])])].map(readSearch);
+        const jobs = [...new Set([q, title + " " + (year || "") + " teaser", title + " official clip", ...(isSeries ? [title + " TV series promo", ...(network ? [title + " " + network + " promo"] : [])] : [])])].map(readSearch);
 
         if (tmdbKey && /^tt\d{6,10}$/.test(imdbId)) jobs.push((async () => {
           const tmdb = async path => {
             const u = new URL("https://api.themoviedb.org/3/" + path);
             u.searchParams.set("api_key",tmdbKey);
             if (path.startsWith("find/")) u.searchParams.set("external_source","imdb_id");
-            const res = await fetch(u.toString(),{signal:AbortSignal.timeout(5500), cf:{cacheTtl:21600,cacheEverything:true}});
+            const res = await fetch(u.toString(),{signal:AbortSignal.timeout(5500)});
             if (!res.ok) throw Error("catalog unavailable");
             return res.json();
           };
           const found = await tmdb("find/" + imdbId);
-          const tv = isSeries;
+          const tv = ["series","episode","tv","anime"].includes(url.searchParams.get("t"));
           const entry = (tv ? found.tv_results : found.movie_results)?.[0];
           if (!entry?.id) return;
           const videos = await tmdb((tv ? "tv/" : "movie/") + entry.id + "/videos");
@@ -1068,8 +1036,7 @@ export default {
         const addWorkerPoster = (rawUrl) => {
           const clean = String(rawUrl || "").trim();
           if (!/^https:\/\/[^"'<>\s]+$/i.test(clean)) return;
-          const fileSlug = (clean.includes("media-amazon.com/images/") ? clean.split("._V1_")[0] : clean.split("?")[0]).toLowerCase();
-          const k = fileSlug;
+          const k = (clean.match(/(\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp))$/i)?.[1] || clean.split("?")[0]).toLowerCase();
           if (seenWorkerPosters.has(k) || posters.length >= 70) return;
           seenWorkerPosters.add(k);
           posters.push(clean);
@@ -1098,7 +1065,6 @@ export default {
           try {
             const sRes = await fetch(`https://v8.olamovies.mov/api/search?q=${encodeURIComponent(qStr)}&limit=12`, {
               headers: { ...olaHeaders, "Accept": "application/json" },
-              signal: AbortSignal.timeout(4500),
               cf: { cacheTtl: 86400, cacheEverything: true }
             });
             if (!sRes.ok) continue;
@@ -1203,7 +1169,6 @@ export default {
                   try {
                     const mRes = await fetch(`https://v8.olamovies.mov${moreM[1].replace(/&amp;/g, "&")}`, {
                       headers: { ...olaHeaders, "Accept": "application/json" },
-                      signal: AbortSignal.timeout(3500),
                       cf: { cacheTtl: 86400, cacheEverything: true }
                     });
                     if (mRes.ok) {
@@ -1228,7 +1193,6 @@ export default {
             let tmdbId = null;
             if (imdbId) {
               const fRes = await fetch(`https://api.themoviedb.org/3/find/${encodeURIComponent(imdbId)}?external_source=imdb_id&api_key=${encodeURIComponent(tmdbKey)}`, {
-                signal: AbortSignal.timeout(4000),
                 cf: { cacheTtl: 86400, cacheEverything: true }
               });
               const fJson = fRes.ok ? await fRes.json().catch(() => null) : null;
@@ -1238,20 +1202,9 @@ export default {
               else if (!wantsSeries && mov?.id) { tmdbType = "movie"; tmdbId = mov.id; }
               else if (tv?.id) { tmdbType = "tv"; tmdbId = tv.id; }
               else if (mov?.id) { tmdbType = "movie"; tmdbId = mov.id; }
-            } else if (titleQ) {
-              const sType = wantsSeries ? "tv" : "movie";
-              const yParam = yearVal ? (wantsSeries ? `&first_air_date_year=${yearVal}` : `&year=${yearVal}`) : "";
-              const sRes = await fetch(`https://api.themoviedb.org/3/search/${sType}?query=${encodeURIComponent(titleQ)}${yParam}&api_key=${encodeURIComponent(tmdbKey)}`, {
-                signal: AbortSignal.timeout(4000),
-                cf: { cacheTtl: 86400, cacheEverything: true }
-              });
-              const sJson = sRes.ok ? await sRes.json().catch(() => null) : null;
-              const firstHit = Array.isArray(sJson?.results) ? sJson.results[0] : null;
-              if (firstHit?.id) { tmdbType = sType; tmdbId = firstHit.id; }
             }
             if (tmdbId) {
               const dRes = await fetch(`https://api.themoviedb.org/3/${tmdbType}/${tmdbId}?append_to_response=images,videos${fanartKey ? ",external_ids" : ""}&api_key=${encodeURIComponent(tmdbKey)}`, {
-                signal: AbortSignal.timeout(4500),
                 cf: { cacheTtl: 86400, cacheEverything: true }
               });
               if (dRes.ok) {
@@ -1327,7 +1280,6 @@ export default {
           try {
             const miRes = await fetch(`https://www.imdb.com/title/${encodeURIComponent(imdbId)}/mediaindex/`, {
               headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36", "Accept-Language": "en-US,en;q=0.9" },
-              signal: AbortSignal.timeout(4500),
               cf: { cacheTtl: 86400, cacheEverything: true }
             });
             if (!miRes.ok) return;
@@ -1503,13 +1455,12 @@ export default {
         const seenImdb = new Set();
         const tmdbKey = String(env.TMDB_API_KEY || "").trim();
 
-        const slug = (query || "a").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 64);
-        const firstChar = /^[a-z0-9]/.test(slug) ? slug[0] : "";
+        const slug = (query || "a").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 64) || "a";
+        const firstChar = /^[a-z0-9]/.test(slug) ? slug[0] : "x";
 
         const [sgRes, olaRes, tmdbSearchRes] = await Promise.allSettled([
-          (!nmParam && query.length >= 2 && slug && firstChar)
+          (!nmParam && query.length >= 2)
             ? fetch(`https://v3.sg.media-imdb.com/suggestion/${firstChar}/${encodeURIComponent(slug)}.json`, {
-                signal: AbortSignal.timeout(4000),
                 headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" },
                 cf: { cacheTtl: 3600, cacheEverything: true }
               }).then(r => r.ok ? r.json() : null).catch(() => null)
@@ -1663,28 +1614,17 @@ export default {
             if (!personName && pHit.name) personName = pHit.name;
           }
 
-          // Deep-fetch primary TMDB person details + combined credits (respect nmParam if explicitly provided)
-          let primaryTmdb = tmdbParam || (!nmParam ? (tmdbHits[0]?.id || 0) : 0);
-          if (!primaryTmdb && nmParam) {
-            try {
-              const findP = await fetch(`https://api.themoviedb.org/3/find/${encodeURIComponent(nmParam)}?external_source=imdb_id&api_key=${encodeURIComponent(tmdbKey)}`, {
-                signal: AbortSignal.timeout(3500),
-                cf: { cacheTtl: 3600, cacheEverything: true }
-              });
-              const fj = findP.ok ? await findP.json().catch(() => null) : null;
-              primaryTmdb = fj?.person_results?.[0]?.id || 0;
-            } catch {}
-          }
+          // Deep-fetch primary TMDB person details + combined credits
+          const primaryTmdb = tmdbParam || tmdbHits[0]?.id || 0;
           if (primaryTmdb) {
             try {
               const detRes = await fetch(`https://api.themoviedb.org/3/person/${primaryTmdb}?append_to_response=combined_credits,external_ids&api_key=${encodeURIComponent(tmdbKey)}`, {
-                signal: AbortSignal.timeout(4500),
                 cf: { cacheTtl: 3600, cacheEverything: true }
               });
               const dJson = detRes.ok ? await detRes.json().catch(() => null) : null;
               if (dJson?.id) {
-                const extImdb = dJson.external_ids?.imdb_id && /^nm\d+$/i.test(dJson.external_ids.imdb_id) ? dJson.external_ids.imdb_id.toLowerCase() : (nmParam || null);
-                const pKey = extImdb ? `imdb_${extImdb}` : `tmdb_${dJson.id}`;
+                const extImdb = dJson.external_ids?.imdb_id && /^nm\d+$/i.test(dJson.external_ids.imdb_id) ? dJson.external_ids.imdb_id.toLowerCase() : null;
+                const pKey = (extImdb && peopleMap.has(`imdb_${extImdb}`)) ? `imdb_${extImdb}` : `tmdb_${dJson.id}`;
                 const crCast = Array.isArray(dJson.combined_credits?.cast) ? dJson.combined_credits.cast : [];
                 const crCrew = Array.isArray(dJson.combined_credits?.crew) ? dJson.combined_credits.crew : [];
                 const roleSet = new Set();
@@ -1736,22 +1676,18 @@ export default {
           try {
             const nmCtrl = typeof AbortController !== "undefined" ? new AbortController() : null;
             const nmTimer = nmCtrl ? setTimeout(() => nmCtrl.abort(), 2600) : 0;
-            let nmHtml = "";
-            try {
-              const nmRes = await fetch(`https://www.imdb.com/name/${targetNm}/`, {
-                headers: {
-                  "User-Agent": "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36",
-                  "Accept-Language": "en-US,en;q=0.9"
-                },
-                signal: nmCtrl ? nmCtrl.signal : undefined,
-                cf: { cacheTtl: 86400, cacheEverything: true }
-              });
-              if (nmRes.status === 200) nmHtml = await nmRes.text();
-              else nmRes.body?.cancel?.().catch(() => {});
-            } finally {
-              if (nmTimer) clearTimeout(nmTimer);
-            }
-            if (nmHtml.length > 600) {
+            const nmRes = await fetch(`https://www.imdb.com/name/${targetNm}/`, {
+              headers: {
+                "User-Agent": "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36",
+                "Accept-Language": "en-US,en;q=0.9"
+              },
+              signal: nmCtrl ? nmCtrl.signal : undefined,
+              cf: { cacheTtl: 86400, cacheEverything: true }
+            });
+            if (nmTimer) clearTimeout(nmTimer);
+            if (nmRes.status === 200) {
+              const nmHtml = await nmRes.text();
+              if (nmHtml && nmHtml.length > 600) {
                 const pKey = `imdb_${targetNm}`;
                 const ldMatch = nmHtml.match(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/i);
                 let ldObj = null;
@@ -1826,6 +1762,7 @@ export default {
                   } catch {}
                 }
               }
+            }
           } catch {}
         }
 
@@ -1891,7 +1828,7 @@ export default {
         const writMap = new Map();
         const sources = [];
         const addSourceTag = (s) => { if (s && !sources.includes(s)) sources.push(s); };
-        const pushCredit = (nameRaw, roleRaw = "", photoRaw = "", isCrew = false) => {
+        const pushCredit = (nameRaw, roleRaw = "", photoRaw = "") => {
           const name = cleanMovieReqText(decodeOlaText(nameRaw), 64);
           if (!name || /^(?:unknown|various|none|n\/a)$/i.test(name)) return;
           const k = castPersonKey(name);
@@ -1914,10 +1851,8 @@ export default {
               else if (!nr.includes(ni) && `${prev.role} · ${role}`.length <= 64) prev.role = `${prev.role} · ${role}`;
             }
           }
-          if (isCrew) {
-            if (/director/i.test(role) && !dirMap.has(k)) dirMap.set(k, name);
-            if (/(?:writer|creator|screenplay|story)/i.test(role) && !writMap.has(k)) writMap.set(k, name);
-          }
+          if (/director/i.test(role) && !dirMap.has(k)) dirMap.set(k, name);
+          if (/(?:writer|creator|screenplay|story)/i.test(role) && !writMap.has(k)) writMap.set(k, name);
         };
 
         const tmdbKey = String(env.TMDB_API_KEY || "").trim();
@@ -1931,7 +1866,6 @@ export default {
           // 1. TMDB official credits / aggregate_credits (if key configured)
           (tmdbKey ? (async () => {
             const fRes = await fetch(`https://api.themoviedb.org/3/find/${encodeURIComponent(imdbId)}?external_source=imdb_id&api_key=${encodeURIComponent(tmdbKey)}`, {
-              signal: AbortSignal.timeout(4000),
               cf: { cacheTtl: 86400, cacheEverything: true }
             });
             if (!fRes.ok) return;
@@ -1941,7 +1875,7 @@ export default {
             const tId = tType === "tv" ? tv?.id : mov?.id;
             if (!tId) return;
             const ep = tType === "tv" ? `https://api.themoviedb.org/3/tv/${tId}/aggregate_credits?api_key=${encodeURIComponent(tmdbKey)}` : `https://api.themoviedb.org/3/movie/${tId}/credits?api_key=${encodeURIComponent(tmdbKey)}`;
-            const cRes = await fetch(ep, { signal: AbortSignal.timeout(4500), cf: { cacheTtl: 86400, cacheEverything: true } });
+            const cRes = await fetch(ep, { cf: { cacheTtl: 86400, cacheEverything: true } });
             if (!cRes.ok) return;
             const cj = await cRes.json().catch(() => null);
             const cArr = Array.isArray(cj?.cast) ? cj.cast : [];
@@ -1954,7 +1888,7 @@ export default {
             for (const cr of krArr.slice(0, 80)) {
               const job = cr?.job || (Array.isArray(cr?.jobs) ? cr.jobs.map(j => j?.job).find(Boolean) : "");
               if (/^(?:director|writer|screenplay|story|creator|executive producer|producer)$/i.test(String(job || ""))) {
-                pushCredit(cr?.name, job, cr?.profile_path ? `https://image.tmdb.org/t/p/w185${cr.profile_path}` : "", true);
+                pushCredit(cr?.name, job, cr?.profile_path ? `https://image.tmdb.org/t/p/w185${cr.profile_path}` : "");
               }
             }
           })().catch(() => {}) : Promise.resolve()),
@@ -1962,14 +1896,12 @@ export default {
           // 2. TVMaze show cast + crew (free, includes portraits & characters)
           (async () => {
             const lk = await fetch(`https://api.tvmaze.com/lookup/shows?imdb=${encodeURIComponent(imdbId)}`, {
-              signal: AbortSignal.timeout(4000),
               cf: { cacheTtl: 86400, cacheEverything: true }
             });
             if (!lk.ok) return;
             const show = await lk.json().catch(() => null);
             if (!show?.id) return;
             const fullRes = await fetch(`https://api.tvmaze.com/shows/${show.id}?embed[]=cast&embed[]=crew`, {
-              signal: AbortSignal.timeout(4000),
               cf: { cacheTtl: 86400, cacheEverything: true }
             });
             if (!fullRes.ok) return;
@@ -1980,7 +1912,7 @@ export default {
               pushCredit(c?.person?.name, c?.character?.name || "Cast", c?.person?.image?.medium || c?.person?.image?.original || "");
             }
             for (const cr of (Array.isArray(emb.crew) ? emb.crew : []).slice(0, 60)) {
-              pushCredit(cr?.person?.name, cr?.type || "Crew", cr?.person?.image?.medium || cr?.person?.image?.original || "", true);
+              pushCredit(cr?.person?.name, cr?.type || "Crew", cr?.person?.image?.medium || cr?.person?.image?.original || "");
             }
           })().catch(() => {}),
 
@@ -1989,7 +1921,6 @@ export default {
             const sparql = `SELECT ?pLabel ?roleLabel ?charLabel ?img WHERE { ?item wdt:P345 "${imdbId}" . { ?item p:P161 ?st . ?st ps:P161 ?p . OPTIONAL { ?st pq:P453 ?char } BIND("Cast" AS ?role) } UNION { ?item wdt:P57 ?p . BIND("Director" AS ?role) } UNION { ?item wdt:P58 ?p . BIND("Writer" AS ?role) } OPTIONAL { ?p wdt:P18 ?img } SERVICE wikibase:label { bd:serviceParam wikibase:language "en,hi" . } } LIMIT 140`;
             const wdRes = await fetch(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(sparql)}`, {
               headers: { "Accept": "application/sparql-results+json", "User-Agent": "CineSpaceBot/1.0" },
-              signal: AbortSignal.timeout(4500),
               cf: { cacheTtl: 86400, cacheEverything: true }
             });
             if (!wdRes.ok) return;
@@ -1999,13 +1930,11 @@ export default {
             for (const b of rows) {
               const pName = b?.pLabel?.value || "";
               if (!pName || /^Q\d+$/i.test(pName)) continue;
-              const baseRole = b?.roleLabel?.value || "Cast";
-              const isCrewRole = baseRole === "Director" || baseRole === "Writer";
-              const cRole = b?.charLabel?.value && !/^Q\d+$/i.test(b.charLabel.value) ? b.charLabel.value : baseRole;
+              const cRole = b?.charLabel?.value && !/^Q\d+$/i.test(b.charLabel.value) ? b.charLabel.value : (b?.roleLabel?.value || "Cast");
               let imgU = b?.img?.value || "";
               if (imgU && /^http:\/\//i.test(imgU)) imgU = imgU.replace(/^http:\/\//i, "https://");
               if (imgU && imgU.includes("Special:FilePath") && !imgU.includes("width=")) imgU += (imgU.includes("?") ? "&" : "?") + "width=240";
-              pushCredit(pName, cRole, imgU, isCrewRole);
+              pushCredit(pName, cRole, imgU);
             }
           })().catch(() => {}),
 
@@ -2013,7 +1942,6 @@ export default {
           (async () => {
             const fcRes = await fetch(`https://www.imdb.com/title/${imdbId}/fullcredits/`, {
               headers: { ...hdrs, "Accept": "text/html,application/xhtml+xml" },
-              signal: AbortSignal.timeout(4500),
               cf: { cacheTtl: 86400, cacheEverything: true }
             });
             if (!fcRes.ok) return;
@@ -2102,7 +2030,7 @@ export default {
           // 1. Batched Wikipedia pageimages (single request across all uncached names)
           const wikiBatchPromise = fetch(
             `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(missingNames.join("|"))}&prop=pageimages&pithumbsize=240&redirects=1&format=json`,
-            { headers: { "User-Agent": "CineSpaceBot/1.0" }, signal: AbortSignal.timeout(3500), cf: { cacheTtl: 86400, cacheEverything: true } }
+            { headers: { "User-Agent": "CineSpaceBot/1.0" }, cf: { cacheTtl: 86400, cacheEverything: true } }
           ).then(r => r.ok ? r.json() : null).catch(() => null);
 
           const wikiRes = await wikiBatchPromise;
@@ -2125,9 +2053,8 @@ export default {
             }
           }
 
-          // 2. Per-person IMDb Suggestion -> TMDB -> TVMaze People fallback for remaining missing names (capped to respect subrequest limits)
-          const remainingForFallback = missingNames.filter(n => !photos[n]).slice(0, 12);
-          await Promise.allSettled(remainingForFallback.map(async (name) => {
+          // 2. Per-person IMDb Suggestion -> TMDB -> TVMaze People fallback for remaining missing names
+          await Promise.allSettled(missingNames.map(async (name) => {
             if (photos[name]) return;
             const nTarget = normMediaTitle(name);
             if (!nTarget) return;
@@ -2137,7 +2064,6 @@ export default {
             try {
               const sg = await fetch(`https://v3.sg.media-imdb.com/suggestion/${firstChar}/${encodeURIComponent(slug)}.json`, {
                 headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" },
-                signal: AbortSignal.timeout(3500),
                 cf: { cacheTtl: 86400, cacheEverything: true }
               }).then(r => r.ok ? r.json() : null).catch(() => null);
               const list = (Array.isArray(sg?.d) ? sg.d : []).filter(h => /^nm\d+$/i.test(String(h?.id || "")) && typeof h?.i?.imageUrl === "string");
@@ -2151,7 +2077,6 @@ export default {
             if (!foundUrl && tmdbKey) {
               try {
                 const tr = await fetch(`https://api.themoviedb.org/3/search/person?query=${encodeURIComponent(name)}&api_key=${encodeURIComponent(tmdbKey)}`, {
-                  signal: AbortSignal.timeout(3500),
                   cf: { cacheTtl: 86400, cacheEverything: true }
                 }).then(r => r.ok ? r.json() : null).catch(() => null);
                 const pList = (Array.isArray(tr?.results) ? tr.results : []).filter(p => p?.profile_path);
@@ -2162,7 +2087,6 @@ export default {
             if (!foundUrl) {
               try {
                 const tvRes = await fetch(`https://api.tvmaze.com/search/people?q=${encodeURIComponent(name)}`, {
-                  signal: AbortSignal.timeout(3500),
                   cf: { cacheTtl: 86400, cacheEverything: true }
                 }).then(r => r.ok ? r.json() : null).catch(() => null);
                 const tvList = (Array.isArray(tvRes) ? tvRes : []).filter(x => x?.person?.image?.medium);
@@ -2174,14 +2098,14 @@ export default {
           }));
 
           if (edgeCache) {
-            await Promise.allSettled(Object.entries(photos).map(([nm, pUrl]) => {
+            for (const [nm, pUrl] of Object.entries(photos)) {
               const nTarget = normMediaTitle(nm);
-              if (!nTarget || !pUrl) return Promise.resolve();
+              if (!nTarget || !pUrl) continue;
               const cKey = new Request(`https://cast-photos-cache.internal/v2?p=${encodeURIComponent(nTarget)}`);
-              return edgeCache.put(cKey, new Response(JSON.stringify({ url: pUrl }), {
+              await edgeCache.put(cKey, new Response(JSON.stringify({ url: pUrl }), {
                 headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=86400" }
               })).catch(() => {});
-            }));
+            }
           }
         }
 
@@ -2827,8 +2751,8 @@ export default {
         if (full) params.set("plot", "full");
         const cache = typeof caches !== "undefined" ? caches.default : null;
         const key = new Request("https://omdb-cache.internal/v1?" + params.toString());
-        const hit = cache ? await cache.match(key).catch(() => null) : null;
-        if (hit) return new Response(hit.body, {headers:{...JSON_HEADERS,...cors,"Cache-Control":"public, max-age=21600"}});
+        const hit = cache ? await cache.match(key) : null;
+        if (hit) return new Response(hit.body, {headers:{...JSON_HEADERS,...cors}});
         params.set("apikey", env.OMDB_API_KEY);
         try {
           const upstream = await fetch("https://www.omdbapi.com/?" + params.toString(), {signal:AbortSignal.timeout(4500)});
@@ -2836,7 +2760,7 @@ export default {
           const data = await upstream.json();
           const body = JSON.stringify(data);
           if (cache && data.Response === "True") await cache.put(key, new Response(body, {headers:{"Content-Type":"application/json","Cache-Control":"public, max-age=21600"}})).catch(() => {});
-          return new Response(body, {headers:{...JSON_HEADERS,...cors,"Cache-Control":data.Response === "True" ? "public, max-age=21600" : "no-store"}});
+          return new Response(body, {headers:{...JSON_HEADERS,...cors}});
         } catch { return json({configured:true,Response:"False"}, 200, cors); }
       }
 
@@ -2850,7 +2774,7 @@ export default {
           if (r.status === 404 || r.status === 400) return json({available:false}, 200, cors);
           if (!r.ok) return json({available:null}, 200, cors);
           const data = await r.json();
-          return json({available:true,title:data.title || "",author:data.author_name || ""}, 200, { ...cors, "Cache-Control": "public, max-age=86400" });
+          return json({available:true,title:data.title || "",author:data.author_name || ""}, 200, cors);
         } catch { return json({available:null}, 200, cors); }
       }
       if (action === "cert_lookup") {
@@ -2902,7 +2826,7 @@ export default {
           for (const m of html.matchAll(/"country":\{"id":"(IN|US|GB|AU|CA)"[^}]*\}[\s\S]{0,160}"rating":"([^"]{1,28})"/gi)) {
             addCert(m[1].toUpperCase(), m[2]);
           }
-          for (const m of html.matchAll(/(India|United States|United Kingdom)\s*:\s*(U\/A\s*\d*\+?|UA\s*\d*\+?|U|A|S|PG-13|TV-MA|TV-14|TV-PG|TV-Y7|TV-G|PG|G|R|NC-17|12A|15|18)(?=$|[\s<,"')])/g)) {
+          for (const m of html.matchAll(/(India|United States|United Kingdom)\s*:\s*(U\/A\s*\d*\+?|UA\s*\d*\+?|U|A|S|PG-13|TV-MA|TV-14|TV-PG|TV-Y7|TV-G|PG|G|R|NC-17|12A|15|18)\b/gi)) {
             const c = /india/i.test(m[1]) ? "IN" : (/kingdom/i.test(m[1]) ? "GB" : "US");
             addCert(c, m[2]);
           }
@@ -2912,7 +2836,7 @@ export default {
         if (imdbId) {
           imdbAttempted = true;
           try {
-            const pgRes = await fetch(`https://www.imdb.com/title/${imdbId}/parentalguide/`, { headers: hdrs, signal: AbortSignal.timeout(4000), cf: { cacheTtl: 86400, cacheEverything: true } });
+            const pgRes = await fetch(`https://www.imdb.com/title/${imdbId}/parentalguide/`, { headers: hdrs, cf: { cacheTtl: 86400, cacheEverything: true } });
             if (pgRes.status === 200) {
               const html = await pgRes.text();
               if (html && html.length > 500) scrapeHtml(html);
@@ -2920,7 +2844,7 @@ export default {
           } catch {}
           if (!certs.length) {
             try {
-              const mainRes = await fetch(`https://www.imdb.com/title/${imdbId}/`, { headers: hdrs, signal: AbortSignal.timeout(4000), cf: { cacheTtl: 86400, cacheEverything: true } });
+              const mainRes = await fetch(`https://www.imdb.com/title/${imdbId}/`, { headers: hdrs, cf: { cacheTtl: 86400, cacheEverything: true } });
               if (mainRes.status === 200) {
                 const html = await mainRes.text();
                 if (html && html.length > 500) scrapeHtml(html);
@@ -2935,16 +2859,16 @@ export default {
 
         // 2. Auto-switch -> Official TMDB API (if configured via Worker secret TMDB_API_KEY)
         const tmdbKey = String(env.TMDB_API_KEY || "").trim();
-        if (!certs.length && imdbId && tmdbKey) {
+        if (imdbId && tmdbKey) {
           certSource = "TMDB";
           try {
-            const findRes = await fetch(`https://api.themoviedb.org/3/find/${imdbId}?external_source=imdb_id&api_key=${encodeURIComponent(tmdbKey)}`, { signal: AbortSignal.timeout(4000), cf: { cacheTtl: 86400, cacheEverything: true } });
+            const findRes = await fetch(`https://api.themoviedb.org/3/find/${imdbId}?external_source=imdb_id&api_key=${encodeURIComponent(tmdbKey)}`);
             if (findRes.ok) {
               const fData = await findRes.json().catch(() => null);
               const mov = fData?.movie_results?.[0];
               const tv = fData?.tv_results?.[0];
               if (mov?.id) {
-                const rdRes = await fetch(`https://api.themoviedb.org/3/movie/${mov.id}/release_dates?api_key=${encodeURIComponent(tmdbKey)}`, { signal: AbortSignal.timeout(4000), cf: { cacheTtl: 86400, cacheEverything: true } });
+                const rdRes = await fetch(`https://api.themoviedb.org/3/movie/${mov.id}/release_dates?api_key=${encodeURIComponent(tmdbKey)}`);
                 if (rdRes.ok) {
                   const rdData = await rdRes.json().catch(() => null);
                   const wanted = ["IN", "US", "GB", "AU", "CA"];
@@ -2955,7 +2879,7 @@ export default {
                   }
                 }
               } else if (tv?.id) {
-                const crRes = await fetch(`https://api.themoviedb.org/3/tv/${tv.id}/content_ratings?api_key=${encodeURIComponent(tmdbKey)}`, { signal: AbortSignal.timeout(4000), cf: { cacheTtl: 86400, cacheEverything: true } });
+                const crRes = await fetch(`https://api.themoviedb.org/3/tv/${tv.id}/content_ratings?api_key=${encodeURIComponent(tmdbKey)}`);
                 if (crRes.ok) {
                   const crData = await crRes.json().catch(() => null);
                   const wanted = ["IN", "US", "GB", "AU", "CA"];
@@ -2971,7 +2895,7 @@ export default {
         }
 
         // 3. Auto-switch -> JustWatch GraphQL (official Indian CBFC & US OTT ageCertification)
-        if (!certs.length && titleQ) {
+        if (titleQ) {
           certSource = "JustWatch";
           const jwSearchQueries = [titleQ];
           const baseTitleQ = titleQ.replace(/\s*[:\-–—]\s+.*$/, "").trim();
@@ -2983,7 +2907,6 @@ export default {
               try {
                 const jwRes = await fetch("https://apis.justwatch.com/graphql", {
                   method: "POST",
-                  signal: AbortSignal.timeout(4000),
                   headers: { "Content-Type": "application/json", "User-Agent": hdrs["User-Agent"] },
                   body: JSON.stringify({
                     operationName: "GetSuggestedTitles",
@@ -3059,24 +2982,14 @@ export default {
         let doc;
         try { doc = new URL(raw); } catch { return json({ error: "Valid notes document link required" }, 400, cors); }
         if (doc.protocol !== "https:" || doc.hostname !== "docs.google.com" || !/^\/document\//.test(doc.pathname)) return json({ error: "Only supported notes document links are allowed" }, 403, cors);
-        const upstream = await fetch(doc.toString(), { redirect: "follow", headers: { "Accept": "text/html" }, signal: AbortSignal.timeout(10000) });
-        if (!upstream.ok || !upstream.headers.get("content-type")?.includes("text/html")) {
-          upstream.body?.cancel?.().catch(() => {});
-          return json({ error: "Could not fetch the notes document" }, 502, cors);
-        }
+        const upstream = await fetch(doc.toString(), { redirect: "follow", headers: { "Accept": "text/html" } });
+        if (!upstream.ok || !upstream.headers.get("content-type")?.includes("text/html")) return json({ error: "Could not fetch the notes document" }, 502, cors);
         const finalUrl = new URL(upstream.url);
-        if (finalUrl.hostname !== "docs.google.com" && finalUrl.hostname !== "drive.google.com") {
-          upstream.body?.cancel?.().catch(() => {});
-          return json({ error: "Unexpected upstream redirect" }, 502, cors);
-        }
-        if (Number(upstream.headers.get("content-length") || 0) > 5_000_000) {
-          upstream.body?.cancel?.().catch(() => {});
-          return json({ error: "Document is too large" }, 413, cors);
-        }
+        if (finalUrl.hostname !== "docs.google.com" && finalUrl.hostname !== "drive.google.com") return json({ error: "Unexpected upstream redirect" }, 502, cors);
         let html = await upstream.text();
         if (html.length > 5_000_000) return json({ error: "Document is too large" }, 413, cors);
-        html = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
-        html = html.replace(/>\s*(https?:\/\/[^<"'\s]+?\.(?:gif|jpg|jpeg|png|webp)(?:\?[^<"'\s]*)?)\s*<\/a>/gi,
+        html = html.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "");
+        html = html.replace(/>\s*(https?:\/\/[^<]+?\.(?:gif|jpg|jpeg|png|webp)(?:\?[^<]*)?)\s*<\/a>/gi,
           '><img src="$1" style="max-width:100%;border-radius:12px;margin:15px 0;display:block"></a>');
         const nativeCSS = `<meta name="referrer" content="no-referrer"><style>body,html{background:#0a0a0f!important;margin:0!important;padding:5px!important;font-family:Arial,sans-serif!important;overflow-x:hidden!important}#contents{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(1.1);background:#fff;padding:15px!important;border-radius:12px;max-width:100%!important;margin:0 auto}img,video,iframe,canvas{filter:invert(1) hue-rotate(180deg)!important;border-radius:8px}table{max-width:100%!important;overflow-x:auto!important;display:block!important}#header,#footer{display:none!important}</style>`;
         html = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, nativeCSS + "</head>") : nativeCSS + html;
@@ -3111,7 +3024,7 @@ export default {
         driveUrl.searchParams.set("id", id);
         driveUrl.searchParams.set("export", "download");
         driveUrl.searchParams.set("confirm", "t");
-        let upstream = await fetch(driveUrl, { redirect: "follow", headers: upstreamHeaders, signal: AbortSignal.timeout(10000) });
+        let upstream = await fetch(driveUrl, { redirect: "follow", headers: upstreamHeaders });
         let contentType = upstream.headers.get("content-type") || "application/octet-stream";
         if (contentType.toLowerCase().includes("text/html")) {
           const html = await upstream.text();
@@ -3119,7 +3032,7 @@ export default {
           if (driveFailure) return { failure: driveFailure };
           const confirmationUrl = driveConfirmationUrl(html, upstream, id);
           if (!confirmationUrl) return { errorCode: "DRIVE_DOWNLOAD_UNAVAILABLE", status: 502 };
-          upstream = await fetch(confirmationUrl, { redirect: "follow", headers: upstreamHeaders, signal: AbortSignal.timeout(10000) });
+          upstream = await fetch(confirmationUrl, { redirect: "follow", headers: upstreamHeaders });
           contentType = upstream.headers.get("content-type") || "application/octet-stream";
           if (contentType.toLowerCase().includes("text/html")) {
             const retryHtml = await upstream.text();
@@ -3147,7 +3060,6 @@ export default {
         source.searchParams.set("mode", "stream");
         const upstream = await fetch("https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(accountId) + "/stream/copy", {
           method: "POST",
-          signal: AbortSignal.timeout(10000),
           headers: { "Authorization": "Bearer " + apiToken, "Content-Type": "application/json" },
           body: JSON.stringify({ url: source.href, meta: { name: "Drive " + id }, encodingMode: "previewFirst" })
         });
@@ -3184,7 +3096,6 @@ export default {
         } catch {}
         const upstream = await fetch("https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(accountId) + "/stream/copy", {
           method: "POST",
-          signal: AbortSignal.timeout(10000),
           headers: { "Authorization": "Bearer " + apiToken, "Content-Type": "application/json" },
           body: JSON.stringify({ url: sourceUrl.href, meta: { name: sourceName.slice(0, 120) }, encodingMode: "previewFirst" })
         });
@@ -3204,7 +3115,6 @@ export default {
         const apiToken = String(env.STREAM_API_TOKEN || "").trim();
         if (!accountId || !apiToken) return json({ error: "Cloudflare Stream is not configured on this Worker" }, 503, cors);
         const upstream = await fetch("https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(accountId) + "/stream/" + encodeURIComponent(uid), {
-          signal: AbortSignal.timeout(8000),
           headers: { "Authorization": "Bearer " + apiToken }
         });
         const payload = await upstream.json().catch(() => ({}));
@@ -3281,7 +3191,7 @@ export default {
             const val = upstream.headers.get(h);
             if (val) outHeaders.set(h, val);
           }
-          if (method === "HEAD" && !range && upstream.status === 206 && meta.sizeBytes) {
+          if (method === "HEAD" && upstream.status === 206 && meta.sizeBytes) {
             outHeaders.delete("content-range");
             outHeaders.set("content-length", String(meta.sizeBytes));
           }
@@ -3297,11 +3207,11 @@ export default {
           return new Response(upstream.body, { status: upstream.status, statusText: upstream.statusText, headers: outHeaders });
         }
         const original = meta.original;
-        const istNow = new Date(Date.now() + IST_OFFSET_MS);
-        const day = ["sun","mon","tue","wed","thu","fri","sat"][istNow.getUTCDay()];
-        const date = `${String(istNow.getUTCDate()).padStart(2,"0")}_${String(istNow.getUTCMonth()+1).padStart(2,"0")}_${String(istNow.getUTCFullYear()).slice(-2)}`;
-        const hour = istNow.getUTCHours() % 12 || 12, ampm = istNow.getUTCHours() >= 12 ? "pm" : "am";
-        const time = `${String(hour).padStart(2,"0")}_${String(istNow.getUTCMinutes()).padStart(2,"0")}_${String(istNow.getUTCSeconds()).padStart(2,"0")} ${ampm}`;
+        const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+        const day = ["sun","mon","tue","wed","thu","fri","sat"][now.getDay()];
+        const date = `${String(now.getDate()).padStart(2,"0")}_${String(now.getMonth()+1).padStart(2,"0")}_${String(now.getFullYear()).slice(-2)}`;
+        const hour = now.getHours() % 12 || 12, ampm = now.getHours() >= 12 ? "pm" : "am";
+        const time = `${String(hour).padStart(2,"0")}_${String(now.getMinutes()).padStart(2,"0")}_${String(now.getSeconds()).padStart(2,"0")} ${ampm}`;
         const extensionMatch = original.match(/(\.[A-Za-z0-9]{1,12})$/);
         const extension = extensionMatch ? extensionMatch[1] : "";
         const originalBase = extension ? original.slice(0, -extension.length) : original;
@@ -3315,15 +3225,17 @@ export default {
         return out;
       }
 
-      if (action === "proxy_img") {
-        if (method !== "GET") return json({ error: "Method not allowed" }, 405, cors);
-        const rawTarget = (url.searchParams.get("url") || "").trim();
+      const proxyActionUrl = new URL(request.url);
+      if (proxyActionUrl.searchParams.get("action") === "proxy_img") {
+        if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, cors);
+        const rawTarget = (proxyActionUrl.searchParams.get("url") || "").trim();
         if (!rawTarget || rawTarget.length > 2048) return json({ error: "Invalid image URL" }, 400, cors);
 
         const isAllowedPublicHost = (host) => {
           const h = String(host || "").toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
           if (!h || h.includes(":") || h === "localhost") return false;
           if (h.endsWith(".local") || h.endsWith(".internal") || h.endsWith(".localhost") || h.endsWith(".arpa")) return false;
+          // Require a standard public domain TLD (blocks raw/hex/octal/integer IPs)
           return /(\.[a-z]{2,}|\.xn--[a-z0-9]+)$/i.test(h);
         };
 
@@ -3333,17 +3245,8 @@ export default {
         } catch {
           return json({ error: "Malformed image URL" }, 400, cors);
         }
-        if (curUrl.protocol !== "https:" || curUrl.username || curUrl.password || curUrl.port || !isAllowedPublicHost(curUrl.hostname)) {
+        if (curUrl.protocol !== "https:" || curUrl.username || curUrl.password || !isAllowedPublicHost(curUrl.hostname)) {
           return json({ error: "Blocked image origin" }, 403, cors);
-        }
-
-        const proxyCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
-        const proxyCacheKey = new Request("https://proxy-img-cache.internal/v1/" + await sha256Hex(rawTarget));
-        if (proxyCache) {
-          const cachedImg = await proxyCache.match(proxyCacheKey).catch(() => null);
-          if (cachedImg) {
-            return new Response(cachedImg.body, { headers: { ...Object.fromEntries(cachedImg.headers), ...cors } });
-          }
         }
 
         let upstream = null;
@@ -3351,53 +3254,40 @@ export default {
           upstream = await fetch(curUrl.toString(), {
             method: "GET",
             redirect: "manual",
-            signal: AbortSignal.timeout(6000),
             headers: { "User-Agent": "Mozilla/5.0" }
           });
           if (upstream.status >= 300 && upstream.status < 400) {
             const loc = upstream.headers.get("location");
-            upstream.body?.cancel?.().catch(() => {});
             if (!loc || hop === 3) return json({ error: "Too many redirects" }, 502, cors);
             try {
               curUrl = new URL(loc, curUrl);
             } catch {
               return json({ error: "Invalid redirect URL" }, 400, cors);
             }
-            if (curUrl.protocol !== "https:" || curUrl.username || curUrl.password || curUrl.port || !isAllowedPublicHost(curUrl.hostname)) {
+            if (curUrl.protocol !== "https:" || curUrl.username || curUrl.password || !isAllowedPublicHost(curUrl.hostname)) {
               return json({ error: "Blocked redirect target" }, 403, cors);
             }
             continue;
           }
           break;
         }
-        if (!upstream || !upstream.ok) {
-          upstream?.body?.cancel?.().catch(() => {});
-          return json({ error: "Upstream image error" }, upstream ? upstream.status : 502, cors);
-        }
+        if (!upstream || !upstream.ok) return json({ error: "Upstream image error" }, upstream ? upstream.status : 502, cors);
 
         const ct = (upstream.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
         if (!/^image\/(?!svg\+xml$)[a-z0-9.+-]+$/i.test(ct)) {
-          upstream.body?.cancel?.().catch(() => {});
           return json({ error: "Unsupported content type" }, 415, cors);
         }
         const cl = parseInt(upstream.headers.get("content-length") || "0", 10);
         if (cl > 8 * 1024 * 1024) {
-          upstream.body?.cancel?.().catch(() => {});
           return json({ error: "Image too large" }, 413, cors);
         }
 
-        const baseHeaders = {
-          "Content-Type": ct,
-          "Cache-Control": "public, max-age=86400",
-          "X-Content-Type-Options": "nosniff"
-        };
-        if (cl > 0) baseHeaders["Content-Length"] = String(cl);
-        if (proxyCache && cl > 0 && cl <= 2 * 1024 * 1024) {
-          const [cBody, rBody] = upstream.body.tee();
-          await proxyCache.put(proxyCacheKey, new Response(cBody, { status: 200, headers: baseHeaders })).catch(() => {});
-          return new Response(rBody, { status: 200, headers: { ...baseHeaders, ...cors } });
-        }
-        return new Response(upstream.body, { status: 200, headers: { ...baseHeaders, ...cors } });
+        const headers = new Headers(cors);
+        headers.set("Content-Type", ct);
+        headers.set("Cache-Control", "public, max-age=86400");
+        headers.set("X-Content-Type-Options", "nosniff");
+        if (cl > 0) headers.set("Content-Length", String(cl));
+        return new Response(upstream.body, { status: 200, headers });
       }
 
       const isR2Path = !action && url.pathname.startsWith("/r2/");
@@ -3445,39 +3335,28 @@ export default {
         let requestedStart = 0;
         let requestedEnd = null;
         if (rangeHeader && method === "GET") {
-          const rm = rangeHeader.trim().match(/^bytes=(\d+)-(\d*)$|^bytes=-(\d+)$/);
+          const rm = rangeHeader.trim().match(/^bytes=(\d*)-(\d*)$/);
           if (rm) {
-            if (rm[1] !== undefined && rm[2] !== undefined && rm[2] !== "") {
+            if (rm[1] !== "" && rm[2] !== "") {
               requestedStart = Number(rm[1]);
               requestedEnd = Number(rm[2]);
               if (Number.isFinite(requestedStart) && Number.isFinite(requestedEnd) && requestedEnd >= requestedStart) {
                 parsedRange = { offset: requestedStart, length: requestedEnd - requestedStart + 1 };
               }
-            } else if (rm[1] !== undefined) {
+            } else if (rm[1] !== "") {
               requestedStart = Number(rm[1]);
               if (Number.isFinite(requestedStart)) parsedRange = { offset: requestedStart };
-            } else if (rm[3] !== undefined) {
-              const suffix = Number(rm[3]);
+            } else if (rm[2] !== "") {
+              const suffix = Number(rm[2]);
               if (Number.isFinite(suffix) && suffix > 0) parsedRange = { suffix };
             }
           }
         }
 
-        let obj = null;
-        try {
-          obj = method === "HEAD"
-            ? await env.VIDEO_R2.head(rawKey)
-            : await env.VIDEO_R2.get(rawKey, parsedRange ? { range: parsedRange } : undefined);
-        } catch {
-          return json({ error: "Invalid byte range" }, 416, cors);
-        }
+        const obj = method === "HEAD"
+          ? await env.VIDEO_R2.head(rawKey)
+          : await env.VIDEO_R2.get(rawKey, parsedRange ? { range: parsedRange } : undefined);
         if (!obj) return json({ error: "Video file not found in R2" }, 404, cors);
-        const ifRangeHdr = request.headers.get("If-Range");
-        if (parsedRange && ifRangeHdr && obj.httpEtag && ifRangeHdr.replace(/^W\//i, "").trim() !== obj.httpEtag.replace(/^W\//i, "").trim()) {
-          parsedRange = undefined;
-          obj = await env.VIDEO_R2.get(rawKey);
-          if (!obj) return json({ error: "Video file not found in R2" }, 404, cors);
-        }
 
         const outHeaders = new Headers(cors);
         outHeaders.set("Accept-Ranges", "bytes");
@@ -3506,11 +3385,8 @@ export default {
 
       return json({ error: "Unknown action" }, 404, cors);
     } catch (error) {
-      if ((action === "download" || (!action && url.searchParams.has("id"))) && url.searchParams.get("mode") !== "stream") {
-        return downloadFailurePage({ code: "DOWNLOAD_FAILED" }, 500, cors, env.ALLOWED_ORIGIN, url.searchParams.get("attempt") || "");
-      }
-      const status = error?.status === 413 ? 413 : (error instanceof SyntaxError ? 400 : 500);
-      return json({ error: error?.status === 413 ? "Request body too large" : (error instanceof SyntaxError ? "Invalid JSON" : "Request could not be completed") }, status, cors);
+      if (action === "download" || (!action && url.searchParams.has("id"))) return downloadFailurePage({ code: "DOWNLOAD_FAILED" }, 500, cors, env.ALLOWED_ORIGIN, url.searchParams.get("attempt") || "");
+      return json({ error: error instanceof SyntaxError ? "Invalid JSON" : "Request could not be completed" }, 500, cors);
     }
   }
 };
@@ -3525,7 +3401,6 @@ export class AdminSessionLock {
       if (!/^[A-Za-z0-9_-]{10,200}$/.test(fileId)) return json({ error: "Invalid file id" }, 400);
       return json((await this.state.storage.get("stream-media:" + fileId)) || {});
     }
-    const body = request.method === "GET" ? {} : await request.json().catch(() => ({}));
     if (path === "/stream-cache/put" && request.method === "POST") {
       const fileId = String(body.fileId || "");
       const uid = String(body.uid || "");
@@ -3533,6 +3408,7 @@ export class AdminSessionLock {
       await this.state.storage.put("stream-media:" + fileId, { uid, cachedAt: Date.now() });
       return json({ success: true });
     }
+    const body = await request.json().catch(() => ({}));
     if (path.startsWith("/movie-requests/")) {
       const now = Date.now();
       const cutoff = now - MOVIE_REQ_TTL_MS;
@@ -3691,7 +3567,7 @@ export class AdminSessionLock {
       const isReqSheetMatched = (reqItem, sLinks) => {
         if (!reqItem || !sLinks || reqItem.manualDisapprovedAt || !reqItem.imdbId) return false;
         const idLow = String(reqItem.imdbId).toLowerCase();
-        if (reqItem.seasonNum && reqItem.episodeNum && (reqItem.type === "episode" || reqItem.type === "series" || reqItem.type === "anime")) {
+        if (reqItem.type === "episode" && reqItem.seasonNum && reqItem.episodeNum) {
           return Boolean(sLinks.byEpKey?.[`${idLow}:${reqItem.seasonNum}:${reqItem.episodeNum}`] || sLinks.bySeasonKey?.[`${idLow}:${reqItem.seasonNum}`]);
         }
         if (reqItem.type !== "series" && reqItem.type !== "anime") {
@@ -3756,7 +3632,6 @@ export class AdminSessionLock {
         const ownerKey = nameKey(body.student || "");
         const sLinks = body.sheetLinks && typeof body.sheetLinks === "object" ? body.sheetLinks : null;
         if (sLinks) {
-          const autoApprovedEntries = [];
           for (const [k, reqItem] of [...active.entries()]) {
             if (!reqItem || reqItem.status !== "pending" || reqItem.manualDisapprovedAt || !reqItem.imdbId) continue;
             if (isReqSheetMatched(reqItem, sLinks)) {
@@ -3773,11 +3648,8 @@ export class AdminSessionLock {
                 _q: reqItem._q ? { ...reqItem._q, refunded: true, lockedByApprove: true } : { refunded: true, lockedByApprove: true }
               };
               active.set(k, updated);
-              autoApprovedEntries.push([k, updated]);
+              await this.state.storage.put(k, updated);
             }
-          }
-          if (autoApprovedEntries.length) {
-            await Promise.all(autoApprovedEntries.map(([k, u]) => this.state.storage.put(k, u)));
           }
         }
         const items = [...active.values()]
@@ -3877,41 +3749,6 @@ export class AdminSessionLock {
         let txResult = null;
         let storedRec = rec;
         await this.state.storage.transaction(async txn => {
-          const liveMreqMap = await txn.list({ prefix: "mreq:", limit: 1000 });
-          const liveMdis = !isAdm ? await txn.get(mdisKey) : null;
-          let liveDup = null;
-          let liveUserCount = 0;
-          let liveActiveCount = 0;
-          for (const [, val] of liveMreqMap) {
-            const cAt = Number(val?.createdAt || 0);
-            if (!val || !Number.isFinite(cAt) || cAt < cutoff) continue;
-            liveActiveCount++;
-            if (val.requesterKey === rec.requesterKey) {
-              if (val.uid === rec.uid) liveDup = val;
-              else liveUserCount++;
-            }
-          }
-          const liveDisRevAt = liveDup?.status === "disapproved" ? Number(liveDup.reviewedAt || liveDup.updatedAt || liveDup.createdAt || 0) : 0;
-          const liveUnlockAt = Math.max(Number(liveMdis?.unlockAt || 0), liveDisRevAt > 0 ? liveDisRevAt + MOVIE_REQ_DISAPPROVE_COOLDOWN_MS : 0);
-          if (!isAdm && liveUnlockAt > now) {
-            txResult = { earlyStatus: 429, payload: { error: `Ye show rejected kiya gaya tha. Exact 24 hours ke baad (${formatWaitHoursText(liveUnlockAt - now)} mein) dobara request kar sakte hain.`, code: "DISAPPROVED_COOLDOWN", uid: rec.uid, unlockAt: liveUnlockAt, retryAfterMs: liveUnlockAt - now, serverNow: now } };
-            return;
-          }
-          if (liveDup && liveDup.status !== "disapproved") {
-            const merged = { ...liveDup, userNote: rec.userNote !== undefined && rec.userNote !== "" ? rec.userNote : liveDup.userNote, poster: liveDup.poster || rec.poster, rating: liveDup.rating ?? rec.rating, age: liveDup.age || rec.age, updatedAt: now };
-            await txn.put("mreq:" + liveDup.id, merged);
-            const curQ = await evaluateQuota(txn, qk, isAdm);
-            txResult = { earlyStatus: 200, payload: { success: true, duplicate: true, request: stripReqInternal(merged), quota: stripQuotaInternal(curQ), ttlMs: MOVIE_REQ_TTL_MS } };
-            return;
-          }
-          if (liveActiveCount >= MOVIE_REQ_MAX_GLOBAL) {
-            txResult = { earlyStatus: 507, payload: { error: "Request queue is full. Please try later." } };
-            return;
-          }
-          if (!isAdm && liveUserCount >= MOVIE_REQ_MAX_PER_USER) {
-            txResult = { earlyStatus: 429, payload: { error: `Limit reached: max ${MOVIE_REQ_MAX_PER_USER} active credits in 7 days.` } };
-            return;
-          }
           const qState = await evaluateQuota(txn, qk, isAdm);
           if (!isAdm && qState.blockedBy) {
             txResult = { blocked: true, quota: stripQuotaInternal(qState) };
@@ -3943,9 +3780,6 @@ export class AdminSessionLock {
           txResult = { blocked: false, quota: stripQuotaInternal(afterQ) };
         });
 
-        if (txResult?.earlyStatus) {
-          return json(txResult.payload, txResult.earlyStatus);
-        }
         if (txResult?.blocked) {
           const qPub = txResult.quota;
           const waitStr = formatWaitHoursText(qPub.retryAfterMs);
@@ -4211,7 +4045,7 @@ export class AdminSessionLock {
             saved++;
           }
         });
-        return json({ success: true, saved, count: saved });
+        return json({ success: true, saved, count: current.size });
       }
       if (path === "/activity/list" && request.method === "POST") {
         const owner = body.admin ? "" : nameKey(body.student);
@@ -4226,28 +4060,20 @@ export class AdminSessionLock {
         const expiredDeleted = deletedRows.filter(([key, timestamp]) => Number(timestamp) < now - ACTIVITY_TTL_SECONDS * 1000).map(([key]) => key);
         if (expiredDeleted.length) await this.state.storage.delete(expiredDeleted);
         const deletedIds = cutoffDeleted.map(([key]) => key.slice("deleted:".length));
-        const recoveredToSave = [];
         const records = [...current.values()]
           .filter(row => (body.admin || nameKey(row.student) === owner) && (body.admin || !hidden.has(row.id)))
           .map(row => {
             if (row.kind !== "notes_session" || row.endedAt) return row;
             const lastSeenAt = Number(row.lastSeenAt || row.updatedAt || row.timestamp);
             if (!Number.isFinite(lastSeenAt) || now - lastSeenAt < NOTES_SESSION_STALE_MS) return row;
-            const fixed = {
+            return {
               ...row,
               endedAt: lastSeenAt,
               duration: Math.max(0, lastSeenAt - Number(row.startedAt || row.timestamp)),
               updatedAt: now,
               recovered: true
             };
-            recoveredToSave.push([`activity:${row.id}`, fixed]);
-            return fixed;
           });
-        if (recoveredToSave.length) {
-          for (let i = 0; i < recoveredToSave.length; i += 100) {
-            await this.state.storage.put(Object.fromEntries(recoveredToSave.slice(i, i + 100))).catch(() => {});
-          }
-        }
         records.sort((a, b) => Number(b.timestamp) - Number(a.timestamp));
         return json({ records, hiddenIds: body.admin ? [] : hiddenIds, deletedIds: body.admin ? [] : deletedIds, refreshedAt: now });
       }
@@ -4300,7 +4126,7 @@ export class AdminSessionLock {
         const keys = [...current].filter(([, value]) => {
           if (body.all !== true && nameKey(value.student) !== owner) return false;
           if (kinds.length && !kinds.includes(value.kind)) return false;
-          if (buttonSource && (value.kind !== "homework_tap" || value.buttonSource !== buttonSource)) return false;
+          if (buttonSource && value.kind === "homework_tap" && value.buttonSource !== buttonSource) return false;
           if (subjectKey && (!value.subject || String(value.subject).normalize("NFKC").toLowerCase().replace(/[\s_-]+/g, "") !== subjectKey)) return false;
           return true;
         }).map(([key]) => key);
