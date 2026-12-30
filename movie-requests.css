@@ -7570,6 +7570,7 @@ html.day-theme-active .mr-consent-backdrop.low-power .mr-consent-panel {--cg-sur
 .mr-image-rating.is-tomato {background:#dc2626;color:#fff;border-color:#fca5a5}
 .mr-image-rating.is-metacritic {background:#22c55e;color:#052e16;border-color:#86efac}
 .mr-image-rating.is-tvmaze {background:#0ea5e9;color:#082f49;border-color:#7dd3fc}
+.mr-image-rating.is-tmdb {background:#01b4e4;color:#041b24;border-color:#7dd3fc}
 .mr-ep-thumb .mr-image-rating, .mr-consent-imdb-corner.mr-image-rating {
   position:absolute; right:3px; bottom:3px; top:auto; left:auto; z-index:3;
 }

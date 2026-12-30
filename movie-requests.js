@@ -1288,11 +1288,25 @@
     return m ? { year: parseInt(m[1], 10), endYear: m[2] ? parseInt(m[2], 10) : null } : { year: null, endYear: null };
   }
 
+  function showStatusStrength(raw) {
+    const s = String(raw || "").trim().toLowerCase();
+    if (!s) return 0;
+    if (/\b(running|returning|returning series|airing|currently airing|ongoing|continuing|releasing|in series|ended|finished|completed|complete|concluded|finished airing)\b/.test(s) || /cancel+ed/.test(s)) return 3;
+    if (/in production|planned|upcoming|not yet aired|not yet released|post production|pre-production|announced|hiatus/.test(s)) return 2;
+    if (/to be determined|to be decided|\btbd\b|\btba\b/.test(s)) return 1;
+    return 1;
+  }
   function normalizeShowStatus(raw, item = null) {
     const s = String(raw || "").trim().toLowerCase();
     if (/\b(ended|finished|completed|complete|concluded|finished airing)\b/.test(s)) return { key: "ended", label: "Ended", cls: "st-ended" };
     if (/cancel+ed/.test(s)) return { key: "cancelled", label: "Cancelled", cls: "st-ended" };
     if (/\b(running|returning|returning series|airing|currently airing|ongoing|continuing|releasing|in series)\b/.test(s)) return { key: "ongoing", label: "Ongoing", cls: "st-ongoing" };
+    if (item && (item.type === "series" || item.type === "anime") && /to be determined|to be decided|\btbd\b|\btba\b/.test(s)) {
+      const curYrT = new Date().getFullYear();
+      if (item.releaseInfo && /[–-]\s*$/.test(item.releaseInfo) && (!item.year || item.year <= curYrT) && (Number(item.seasonsCount) >= 2 || (Array.isArray(item._episodes) && item._episodes.length >= 2))) {
+        return { key: "ongoing", label: "Ongoing", cls: "st-ongoing" };
+      }
+    }
     if (/to be determined|to be decided|\btbd\b|\btba\b|in development|in production|planned|not yet aired|not yet released|upcoming|post production|pre-production|announced|hiatus/.test(s)) {
       return { key: "tbd", label: /upcoming|not yet|announced|planned|post/.test(s) ? "Upcoming" : "To Be Decided", cls: "st-tbd" };
     }
@@ -1847,14 +1861,22 @@
       .replace(/bh/g, "b")
       .replace(/dh/g, "d")
       .replace(/th/g, "t")
+      .replace(/chh/g, "ch")
       .replace(/ck/g, "k")
       .replace(/q/g, "k")
+      .replace(/w/g, "v")
+      .replace(/z/g, "j")
       .replace(/aa+/g, "a")
       .replace(/ee+/g, "i")
       .replace(/oo+|uu+/g, "u")
       .replace(/([a-z])\1+/g, "$1")
       .replace(/\s+/g, " ")
       .trim();
+  }
+  function consonantSkeleton(s) {
+    const p = phoneticNorm(s).replace(/\s+/g, "");
+    if (p.length < 4) return p;
+    return p[0] + p.slice(1).replace(/[aeiouyh]/g, "");
   }
   function stringSimilarity(a, b) { const na = normStr(a), nb = normStr(b); if (!na || !nb) return 0; if (na === nb) return 1; return Math.max(0, 1 - levenshtein(na, nb) / Math.max(na.length, nb.length)); }
   function bestPhoneticSimilarity(a, b) {
@@ -1871,6 +1893,14 @@
     if (pa && pb) {
       if (pa === pb) best = Math.max(best, 0.96);
       else best = Math.max(best, (1 - levenshtein(pa, pb) / Math.max(pa.length, pb.length)) * 0.95);
+    }
+    const ca = consonantSkeleton(na), cb = consonantSkeleton(nb);
+    if (ca.length >= 4 && cb.length >= 4) {
+      if (ca === cb) best = Math.max(best, 0.89);
+      else {
+        const cd = 1 - levenshtein(ca, cb) / Math.max(ca.length, cb.length);
+        if (cd >= 0.72) best = Math.max(best, cd * 0.88);
+      }
     }
     return best;
   }
@@ -2795,7 +2825,16 @@
             trendingFeed.worldSource = "Cinemeta";
           }
         }
-      }      trendingFeed.loaded = trendingFeed.india.length > 0 || trendingFeed.world.length > 0;
+      }      trendingFeed.india = trendingFeed.india.map((it, i) => ({ ...it, displayRank: i + 1, trendingRank: i + 1 }));
+      trendingFeed.world = trendingFeed.world.map((it, i) => ({ ...it, displayRank: i + 1, trendingRank: i + 1 }));
+      trendingRankMap.clear();
+      for (const it of trendingFeed.india) {
+        if (it.imdbId && !trendingRankMap.has(it.imdbId)) trendingRankMap.set(it.imdbId, it.displayRank);
+      }
+      for (const it of trendingFeed.world) {
+        if (it.imdbId && !trendingRankMap.has(it.imdbId)) trendingRankMap.set(it.imdbId, it.displayRank);
+      }
+      trendingFeed.loaded = trendingFeed.india.length > 0 || trendingFeed.world.length > 0;
       if (trendingFeed.loaded) {
         const cacheStamp = (trendingFeed.india.length > 0 && trendingFeed.world.length > 0) ? Date.now() : (Date.now() - TREND_TTL_MS + 15 * 60 * 1000);
         try {
@@ -2975,34 +3014,51 @@
       return res;
     } catch { return null; }
   }
-  async function fetchIMDbSeasonEpisodes(imdbId, seasonNum, signal) {
-    if (!imdbId || !seasonNum) return [];
-    const key = `${imdbId}_lsn_${seasonNum}`; if (seasonImdbCache.has(key)) return seasonImdbCache.get(key);
+  async function fetchIMDbSeasonEpisodes(imdbId, seasonNum, signal, tmdbId = null) {
+    const cleanImdb = imdbId && /^tt\d{6,10}$/i.test(imdbId) ? imdbId : "";
+    const cleanTmdb = tmdbId ? String(tmdbId).replace(/\D/g, "") : "";
+    if ((!cleanImdb && !cleanTmdb) || !seasonNum) return [];
+    const key = `${cleanImdb || ("tmdb_" + cleanTmdb)}_lsn_${seasonNum}`;
+    if (seasonImdbCache.has(key)) return seasonImdbCache.get(key);
     try {
-      const data = await runIMDbPriority(() => fetchJSON(`https://imdb.iamidiotareyoutoo.com/search?tt=${encodeURIComponent(imdbId)}&lsn=${encodeURIComponent(seasonNum)}`, signal, 4200), true);
-      const eps = [];
-      const collect = node => {
-        if (!node || typeof node !== "object") return;
-        const en = node.episodeNumber ?? node.number ?? node.series?.episodeNumber?.episodeNumber;
-        const sn = node.seasonNumber ?? node.season ?? node.series?.episodeNumber?.seasonNumber ?? seasonNum;
-        const title = node.titleText?.text || node.originalTitleText?.text || node.name || node.title || "";
-        if (en != null && Number.isFinite(Number(en)) && (title || node.ratingsSummary || node.releaseDate)) {
-          const rd = node.releaseDate;
-          const airdate = typeof rd === "string" ? rd.slice(0, 10) : (rd?.year ? (rd.month && rd.day ? `${rd.year}-${String(rd.month).padStart(2, "0")}-${String(rd.day).padStart(2, "0")}` : String(rd.year)) : null);
-          const rVal = node.ratingsSummary?.aggregateRating ?? node.rating?.average ?? (typeof node.rating === "number" ? node.rating : null);
-          const rt = node.runtime?.seconds ? Math.round(node.runtime.seconds / 60) : parseDurationToMinutes(node.runtime);
-          const img = node.primaryImage?.url || node.image?.medium || node.image?.url || null;
-          eps.push({
-            id: node.id || `${imdbId}_s${sn}e${en}`, imdbId: node.id && /^tt\d+/i.test(node.id) ? node.id : null,
-            season: Number(sn), number: Number(en), name: title || `Episode ${en}`, airdate, runtime: rt,
-            rating: rVal ? { average: Number(rVal), source: "IMDb" } : null, ratingSource: rVal ? "IMDb" : null,
-            summary: stripHtml(node.plot?.plotText?.plainText || node.summary || node.description || ""), image: img ? { medium: img } : null
-          });
-        }
-      };
-      for (const arr of [data?.main?.episodes?.episodes?.edges, data?.top?.episodes?.episodes?.edges, data?.episodes?.edges, data?.episodes, data?.data?.episodes, data?.description, data?.main?.episodes?.items]) {
-        if (Array.isArray(arr)) arr.forEach(x => collect(x?.node || x));
-      }
+      const workerSeasonP = navigator.onLine
+        ? fetchJSON(`${getWorkerBase()}?action=tmdb_season&id=${encodeURIComponent(cleanImdb)}&tmdb=${encodeURIComponent(cleanTmdb)}&s=${encodeURIComponent(seasonNum)}`, signal, 4200)
+            .then(d => Array.isArray(d?.episodes) ? d.episodes : [])
+            .catch(() => [])
+        : Promise.resolve([]);
+      const imdbDirectP = cleanImdb
+        ? runIMDbPriority(() => fetchJSON(`https://imdb.iamidiotareyoutoo.com/search?tt=${encodeURIComponent(cleanImdb)}&lsn=${encodeURIComponent(seasonNum)}`, signal, 3800), true)
+            .then(data => {
+              const out = [];
+              const collect = node => {
+                if (!node || typeof node !== "object") return;
+                const en = node.episodeNumber ?? node.number ?? node.series?.episodeNumber?.episodeNumber;
+                const sn = node.seasonNumber ?? node.season ?? node.series?.episodeNumber?.seasonNumber ?? seasonNum;
+                const title = node.titleText?.text || node.originalTitleText?.text || node.name || node.title || "";
+                if (en != null && Number.isFinite(Number(en)) && (title || node.ratingsSummary || node.releaseDate)) {
+                  const rd = node.releaseDate;
+                  const airdate = typeof rd === "string" ? rd.slice(0, 10) : (rd?.year ? (rd.month && rd.day ? `${rd.year}-${String(rd.month).padStart(2, "0")}-${String(rd.day).padStart(2, "0")}` : String(rd.year)) : null);
+                  const rVal = node.ratingsSummary?.aggregateRating ?? node.rating?.average ?? (typeof node.rating === "number" ? node.rating : null);
+                  const rt = node.runtime?.seconds ? Math.round(node.runtime.seconds / 60) : parseDurationToMinutes(node.runtime);
+                  const img = node.primaryImage?.url || node.image?.medium || node.image?.url || null;
+                  out.push({
+                    id: node.id || `${cleanImdb}_s${sn}e${en}`, imdbId: node.id && /^tt\d+/i.test(node.id) ? node.id : null,
+                    season: Number(sn), number: Number(en), name: title || `Episode ${en}`, airdate, runtime: rt,
+                    rating: rVal ? { average: Number(rVal), source: "IMDb" } : null, ratingSource: rVal ? "IMDb" : null,
+                    summary: stripHtml(node.plot?.plotText?.plainText || node.summary || node.description || ""), image: img ? { medium: img } : null
+                  });
+                }
+              };
+              for (const arr of [data?.main?.episodes?.episodes?.edges, data?.top?.episodes?.episodes?.edges, data?.episodes?.edges, data?.episodes, data?.data?.episodes, data?.description, data?.main?.episodes?.items]) {
+                if (Array.isArray(arr)) arr.forEach(x => collect(x?.node || x));
+              }
+              return out;
+            }).catch(() => [])
+        : Promise.resolve([]);
+      const [wRes, iRes] = await Promise.allSettled([workerSeasonP, imdbDirectP]);
+      const wEps = wRes.status === "fulfilled" ? wRes.value : [];
+      const iEps = iRes.status === "fulfilled" ? iRes.value : [];
+      const eps = mergeEpisodes(wEps, iEps);
       if (eps.length) seasonImdbCache.set(key, eps);
       return eps;
     } catch { return []; }
@@ -3944,26 +4000,66 @@
       return res;
     } catch { return { personFound: false, people: [], items: [] }; }
   }
-  async function fetchWorkerShowCredits(imdbId, itemType, signal) {
-    if (!imdbId || !/^tt\d{6,10}$/i.test(imdbId) || !navigator.onLine) return null;
-    const effT = (itemType === "series" || itemType === "anime" || itemType === "tv") ? "series" : "movie";
-    const key = `w_sc_${imdbId}_${effT}`;
+  async function fetchWorkerTMDBSearch(query, signal) {
+    const clean = String(query || "").trim();
+    if (clean.length < 2 || !navigator.onLine) return [];
+    const k = `w_tmdbs_${clean.toLowerCase()}`;
+    if (enrichCache.has(k)) return enrichCache.get(k);
+    try {
+      const data = await fetchJSON(`${getWorkerBase()}?action=tmdb_search&q=${encodeURIComponent(clean)}`, signal, 3800);
+      const items = Array.isArray(data?.items) ? data.items : [];
+      if (items.length) enrichCache.set(k, items);
+      return items;
+    } catch { return []; }
+  }
+  async function fetchWorkerShowCredits(imdbId, itemType, signal, tmdbId = null) {
+    const validImdb = imdbId && /^tt\d{6,10}$/i.test(imdbId) ? imdbId : "";
+    const validTmdb = tmdbId ? String(tmdbId).replace(/\D/g, "") : "";
+    if ((!validImdb && !validTmdb) || !navigator.onLine) return null;
+    const effT = (itemType === "series" || itemType === "anime" || itemType === "tv") ? "series" : (itemType === "movie" ? "movie" : "");
+    const key = `w_sc_v2_${validImdb || ("tmdb_" + validTmdb)}_${effT}`;
     if (enrichCache.has(key)) return enrichCache.get(key);
     try {
-      const data = await fetchJSON(`${getWorkerBase()}?action=show_credits&id=${encodeURIComponent(imdbId)}&t=${encodeURIComponent(effT)}`, signal, 4800);
+      const qs = new URLSearchParams({ action: "show_credits" });
+      if (validImdb) qs.set("id", validImdb);
+      if (validTmdb) qs.set("tmdb", validTmdb);
+      if (effT) qs.set("t", effT);
+      const data = await fetchJSON(`${getWorkerBase()}?${qs.toString()}`, signal, 4800);
       if (!data?.success) return null;
       const castDetailed = Array.isArray(data.castDetailed) ? data.castDetailed.filter(c => c?.name) : [];
       const directors = Array.isArray(data.directors) ? data.directors : [];
       const writers = Array.isArray(data.writers) ? data.writers : [];
-      if (!castDetailed.length && !directors.length && !writers.length) return null;
+      const age = Array.isArray(data.certs) && data.certs.length ? pickFirstValidAge(data.certs, "TMDB") : null;
       const res = {
+        imdbId: data.imdbId || validImdb || null,
+        tmdbId: data.tmdbId || (validTmdb ? Number(validTmdb) : null),
+        title: data.title || null,
+        type: data.type || null,
+        statusRaw: data.statusRaw || null,
+        year: data.year || null,
+        endYear: data.endYear || null,
+        releaseInfo: data.releaseInfo || null,
+        seasonsCount: data.seasonsCount || null,
+        episodesCount: data.episodesCount || null,
+        runtime: data.runtime || null,
+        genres: Array.isArray(data.genres) ? data.genres : [],
+        countries: Array.isArray(data.countries) ? data.countries : [],
+        languages: Array.isArray(data.languages) ? data.languages : [],
+        plot: data.plot || "",
+        tagline: data.tagline || null,
+        rating: data.rating || null,
+        ratingSource: data.ratingSource || null,
+        ratingVotes: data.ratingVotes || null,
+        ratings: Array.isArray(data.ratings) ? data.ratings : [],
+        age,
+        countPrio: data.seasonsCount ? 75 : 50,
         cast: castDetailed.map(c => c.name),
         castDetailed,
         directors,
         writers,
         sources: Array.isArray(data.sources) && data.sources.length ? data.sources : ["WorkerCredits"]
       };
-      enrichCache.set(key, res);
+      if (castDetailed.length || res.tmdbId || res.imdbId || res.statusRaw || res.ratings.length || age) enrichCache.set(key, res);
       return res;
     } catch { return null; }
   }
@@ -4198,8 +4294,11 @@
     if (data.tvmazeWeight && (!item.tvmazeWeight || data.tvmazeWeight > item.tvmazeWeight)) item.tvmazeWeight = data.tvmazeWeight;
     if (data.popularity && (!item.popularity || data.popularity > item.popularity)) item.popularity = data.popularity;
     if (data.statusRaw) {
-      const isTv = Boolean(data.tvmazeId) || /^(running|ended|to be determined|in development)$/i.test(data.statusRaw);
-      if (!item.statusRaw || (isTv && !/^(running|ended|to be determined|in development)$/i.test(item.statusRaw))) item.statusRaw = data.statusRaw;
+      const curStr = showStatusStrength(item.statusRaw);
+      const incStr = showStatusStrength(data.statusRaw);
+      if (!item.statusRaw || incStr > curStr || (incStr === curStr && Boolean(data.tvmazeId || /returning|ended|canceled/i.test(data.statusRaw)) && !/returning|continuing|running|ended|canceled/i.test(String(item.statusRaw || "")))) {
+        item.statusRaw = data.statusRaw;
+      }
     }
     if (item.imdbId && !item.trendingRank && trendingRankMap.has(item.imdbId)) item.trendingRank = trendingRankMap.get(item.imdbId);
     item.statusObj = normalizeShowStatus(item.statusRaw, item);
@@ -4592,6 +4691,9 @@
         if (m) applyEnrichmentToItem(item, m);
       }).catch(() => {}), 2200);
     }
+    if (!item.imdbId && item.tmdbId) {
+      await withCap(fetchWorkerShowCredits(null, item.type, signal, item.tmdbId).then(d => { if (d) applyEnrichmentToItem(item, d); }), 2400);
+    }
     if (item.imdbId) {
       jobs.push(fetchCinemetaMeta(item.imdbId, item.type, signal).then(d => applyEnrichmentToItem(item, d)));
       jobs.push(fetchTMDBAddonMeta(item.imdbId, item.type, signal).then(d => applyEnrichmentToItem(item, d)));
@@ -4601,6 +4703,9 @@
     if (item.tvmazeId) jobs.push(fetchTVMazeFull(item.tvmazeId, signal).then(d => applyEnrichmentToItem(item, d)));
     if (omdbEnabled && item.imdbId) jobs.push(fetchOMDbById(item.imdbId, signal, false).then(d => { if (d) applyEnrichmentToItem(item, d); }));
     if (!item.age && item.type !== "episode") jobs.push(fetchItunesMetadataForItem(item, signal).then(d => applyEnrichmentToItem(item, d)));
+    if (!item.age && (item.imdbId || item.title) && navigator.onLine) {
+      jobs.push(fetchWorkerCerts(item, signal, 3000).then(wc => { if (wc) applyEnrichmentToItem(item, wc); }));
+    }
     if (item.imdbId && !item.poster) mergePosterPools(item, { poster: `https://images.metahub.space/poster/medium/${item.imdbId}/img` });
     await withCap(Promise.allSettled(jobs), 3200);
     item.statusObj = normalizeShowStatus(item.statusRaw, item);
@@ -4830,6 +4935,10 @@
   async function enrichDetailFull(item, signal, targetSeason = null) {
     const lookupTitle = (item.type === "episode" && item.parentShow) ? item.parentShow : item.title;
     const lookupYear = (item.type === "episode" && item.parentYear) ? item.parentYear : item.year;
+    if (!item.imdbId && item.tmdbId) {
+      const scPre = await withCap(fetchWorkerShowCredits(null, item.type, signal, item.tmdbId), 2800);
+      if (scPre) applyEnrichmentToItem(item, scPre);
+    }
     if (!item.imdbId && lookupTitle) {
       const cmType = (item.type === "series" || item.type === "anime" || item.type === "episode") ? "series" : "movie";
       const [cmH, imH] = await withCap(Promise.allSettled([
@@ -4857,10 +4966,12 @@
     if (item.imdbId) {
       // IMDb prioritized first; Worker multi-source credits (TMDB/TVMaze/Wikidata/IMDb fullcredits) + Cinemeta + TMDB-Pub run alongside
       jobs.push(fetchIMDbDetails(item.imdbId, signal, true).then(d => { applyEnrichmentToItem(item, d); notifyMedia(); }));
-      jobs.push(fetchWorkerShowCredits(item.imdbId, effType, signal).then(d => { if (d) { applyEnrichmentToItem(item, d); notifyMedia(); } }));
+      jobs.push(fetchWorkerShowCredits(item.imdbId, effType, signal, item.tmdbId).then(d => { if (d) { applyEnrichmentToItem(item, d); notifyMedia(); } }));
       jobs.push(fetchCinemetaMeta(item.imdbId, effType, signal).then(d => { applyEnrichmentToItem(item, d); notifyMedia(); }));
       jobs.push(fetchTMDBAddonMeta(item.imdbId, effType, signal).then(d => { applyEnrichmentToItem(item, d); notifyMedia(); }));
       jobs.push(fetchWikidataCerts(item.imdbId, signal).then(d => applyEnrichmentToItem(item, d)));
+    } else if (item.tmdbId) {
+      jobs.push(fetchWorkerShowCredits(null, effType, signal, item.tmdbId).then(d => { if (d) { applyEnrichmentToItem(item, d); notifyMedia(); } }));
     }
     if (item.imdbId || effTitle) {
       jobs.push(fetchOlaMoviesMedia({ imdbId: item.imdbId, title: effTitle, year: effYear, type: effType }, signal).then(d => { if (d) { applyEnrichmentToItem(item, d); notifyMedia(); } }));
@@ -4877,11 +4988,14 @@
     jobs.push(fetchWikipediaShowInfo(effTitle, effYear, effType, signal).then(w => { if (w) applyEnrichmentToItem(item, w); }));
     if ((!item.age || !item.poster) && effType !== "episode") jobs.push(fetchItunesMetadataForItem({ ...item, title: effTitle, year: effYear, type: effType }, signal).then(d => { applyEnrichmentToItem(item, d); notifyMedia(); }));
     if (omdbEnabled && item.imdbId) jobs.push(fetchOMDbById(item.imdbId, signal, true).then(d => { if (d) { applyEnrichmentToItem(item, d); notifyMedia(); } }));
+    if ((!item.age || collectPosterScores(item, item.rating ? item.ratingSource : "").length < 2) && (item.imdbId || item.title) && !signal?.aborted) {
+      jobs.push(fetchWorkerCerts(item, signal, 4200).then(wc => { if (wc) applyEnrichmentToItem(item, wc); }));
+    }
     let jobsSettled = false;
     const allJobsDone = Promise.allSettled(jobs).then(() => { jobsSettled = true; });
     await withCap(allJobsDone, 4200);
-    if ((!item.age || collectPosterScores(item, item.rating ? item.ratingSource : "").length < 2) && (item.imdbId || item.title) && !signal?.aborted) {
-      const wc = await withCap(fetchWorkerCerts(item, signal, 4400), 4600);
+    if ((!item.age || collectPosterScores(item, item.rating ? item.ratingSource : "").length < 2) && (item.imdbId || item.title) && !item._workerCertChecked && !signal?.aborted) {
+      const wc = await withCap(fetchWorkerCerts(item, signal, 3800), 4000);
       if (wc) applyEnrichmentToItem(item, wc);
     }
 
@@ -4898,9 +5012,12 @@
       photoBgPromise = fillCastPhotosFromWikipedia(item.castDetailed, signal, item._onCastProgress || null);
       f2.push(photoBgPromise);
     }
-    if (item.imdbId && (item.type === "series" || item.type === "anime" || item.seasonsCount || item._episodes?.length)) {
+    if (!item.tvmazeId && item.imdbId && (item.type === "series" || item.type === "anime") && effType !== "series" && effType !== "anime") {
+      f2.push(fetchJSON(`https://api.tvmaze.com/lookup/shows?imdb=${encodeURIComponent(item.imdbId)}`, signal, 2400).then(tv => tv?.id ? fetchTVMazeFull(tv.id, signal).then(full => applyEnrichmentToItem(item, full)) : null).catch(() => {}));
+    }
+    if ((item.imdbId || item.tmdbId) && (item.type === "series" || item.type === "anime" || item.seasonsCount || item._episodes?.length)) {
       const sNum = targetSeason || item.matchedSeasonNum || item.seasonNum || (item._episodes?.length ? Math.min(...item._episodes.map(e => e.season)) : 1);
-      f2.push(fetchIMDbSeasonEpisodes(item.imdbId, sNum, signal).then(eps => {
+      f2.push(fetchIMDbSeasonEpisodes(item.imdbId, sNum, signal, item.tmdbId).then(eps => {
         if (eps.length) {
           item._episodes = mergeEpisodes(item._episodes, eps);
           const mergedSch = classifyEpisodeScheme(item._episodes);
@@ -6012,6 +6129,7 @@
       tasks.push(fetchTVMaze(parsed.imdbId, parsed, signal).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
       if (omdbEnabled) tasks.push(fetchOMDb(parsed.imdbId, parsed, signal).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
     } else {
+      tasks.push(fetchWorkerTMDBSearch(searchTerm, signal).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
       tasks.push(fetchCinemetaSearch(searchTerm, "movie", signal).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
       tasks.push(fetchCinemetaSearch(searchTerm, "series", signal).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
       tasks.push(fetchIMDb(searchTerm, signal, true).then(r => { collected.push(...r); if (r.length) scheduleStreamFlush(); }));
@@ -6069,6 +6187,7 @@
       bestCorrQuery = candPool[0]?.title || null;
       if (bestCorrQuery && normStr(bestCorrQuery) !== normStr(searchTerm)) {
         await withCap(Promise.allSettled([
+          fetchWorkerTMDBSearch(bestCorrQuery, signal).then(r => collected.push(...r)),
           fetchCinemetaSearch(bestCorrQuery, "movie", signal).then(r => collected.push(...r)),
           fetchCinemetaSearch(bestCorrQuery, "series", signal).then(r => collected.push(...r)),
           fetchIMDb(bestCorrQuery, signal, true).then(r => collected.push(...r)),
@@ -10978,12 +11097,13 @@
           epFilter.placeholder = `Season ${nextS} episode search...`;
         }
         seasonTabsEl.querySelectorAll("[data-mr-season]").forEach(t => t.classList.toggle("active", parseInt(t.dataset.mrSeason, 10) === nextS));
-        if (item.imdbId && !seasonImdbCache.has(`${item.imdbId}_lsn_${nextS}`)) {
+        const sCacheK = `${item.imdbId || ("tmdb_" + (item.tmdbId || ""))}_lsn_${nextS}`;
+        if ((item.imdbId || item.tmdbId) && !seasonImdbCache.has(sCacheK)) {
           if (state.seasonController) state.seasonController.abort();
           state.seasonController = new AbortController();
           const sSig = state.seasonController.signal;
           if (epList) epList.innerHTML = `<div class="mr-center-box" style="padding:14px;"><span class="mr-spin"></span><div class="mr-center-desc">Season ${nextS} loading...</div></div>`;
-          const sEps = await withCap(fetchIMDbSeasonEpisodes(item.imdbId, nextS, sSig), 4400) || [];
+          const sEps = await withCap(fetchIMDbSeasonEpisodes(item.imdbId, nextS, sSig, item.tmdbId), 4400) || [];
           if (sSig.aborted || state.activeDetailItem?.uid !== item.uid) return;
           if (sEps.length) {
             state.activeDetailItem._episodes = mergeEpisodes(state.activeDetailItem._episodes, sEps);

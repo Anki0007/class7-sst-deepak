@@ -1799,11 +1799,12 @@ export default {
       if (action === "show_credits") {
         if (method !== "GET") return json({ error: "Use GET" }, 405, cors);
         const rawId = cleanMovieReqText(url.searchParams.get("id") || "", 20).toLowerCase();
-        const imdbId = /^tt\d{6,10}$/.test(rawId) ? rawId : "";
+        const tmdbParam = cleanMovieReqText(url.searchParams.get("tmdb") || "", 16).replace(/\D/g, "");
+        let imdbId = /^tt\d{6,10}$/.test(rawId) ? rawId : "";
         const typeParam = cleanMovieReqText(url.searchParams.get("t") || "", 16).toLowerCase();
-        if (!imdbId) return json({ error: "Valid IMDb ID required" }, 400, cors);
+        if (!imdbId && !tmdbParam) return json({ error: "Valid IMDb or TMDB ID required" }, 400, cors);
 
-        const edgeCacheKey = new Request(`https://show-credits-cache.internal/v1?id=${encodeURIComponent(imdbId)}&t=${encodeURIComponent(typeParam)}`);
+        const edgeCacheKey = new Request(`https://show-credits-cache.internal/v2?id=${encodeURIComponent(imdbId)}&tmdb=${encodeURIComponent(tmdbParam)}&t=${encodeURIComponent(typeParam)}`);
         const edgeCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
         if (edgeCache) {
           const cachedRes = await edgeCache.match(edgeCacheKey).catch(() => null);
@@ -1861,26 +1862,88 @@ export default {
           "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
           "Accept-Language": "en-US,en;q=0.9"
         };
+        const tmdbExtra = { certs: [], ratings: [] };
 
         await Promise.allSettled([
-          // 1. TMDB official credits / aggregate_credits (if key configured)
+          // 1. TMDB official details + credits (status, seasons, votes, certs, IMDb ID cross-link)
           (tmdbKey ? (async () => {
-            const fRes = await fetch(`https://api.themoviedb.org/3/find/${encodeURIComponent(imdbId)}?external_source=imdb_id&api_key=${encodeURIComponent(tmdbKey)}`, {
-              cf: { cacheTtl: 86400, cacheEverything: true }
-            });
-            if (!fRes.ok) return;
-            const fj = await fRes.json().catch(() => null);
-            const tv = fj?.tv_results?.[0], mov = fj?.movie_results?.[0];
-            const tType = (wantsSeries && tv?.id) ? "tv" : ((!wantsSeries && mov?.id) ? "movie" : (tv?.id ? "tv" : (mov?.id ? "movie" : "")));
-            const tId = tType === "tv" ? tv?.id : mov?.id;
+            let tType = wantsSeries ? "tv" : (typeParam === "movie" ? "movie" : "");
+            let tId = tmdbParam ? Number(tmdbParam) : 0;
+            if (!tId && imdbId) {
+              const fRes = await fetch(`https://api.themoviedb.org/3/find/${encodeURIComponent(imdbId)}?external_source=imdb_id&api_key=${encodeURIComponent(tmdbKey)}`, {
+                cf: { cacheTtl: 86400, cacheEverything: true }
+              });
+              if (fRes.ok) {
+                const fj = await fRes.json().catch(() => null);
+                const tv = fj?.tv_results?.[0], mov = fj?.movie_results?.[0];
+                tType = (wantsSeries && tv?.id) ? "tv" : ((!wantsSeries && mov?.id) ? "movie" : (tv?.id ? "tv" : (mov?.id ? "movie" : "")));
+                tId = tType === "tv" ? Number(tv?.id || 0) : Number(mov?.id || 0);
+              }
+            }
             if (!tId) return;
-            const ep = tType === "tv" ? `https://api.themoviedb.org/3/tv/${tId}/aggregate_credits?api_key=${encodeURIComponent(tmdbKey)}` : `https://api.themoviedb.org/3/movie/${tId}/credits?api_key=${encodeURIComponent(tmdbKey)}`;
-            const cRes = await fetch(ep, { cf: { cacheTtl: 86400, cacheEverything: true } });
-            if (!cRes.ok) return;
-            const cj = await cRes.json().catch(() => null);
+            if (!tType) tType = wantsSeries ? "tv" : "movie";
+            tmdbExtra.tmdbId = tId;
+            tmdbExtra.type = tType === "tv" ? "series" : "movie";
+            const detEp = tType === "tv"
+              ? `https://api.themoviedb.org/3/tv/${tId}?append_to_response=aggregate_credits,external_ids,content_ratings&api_key=${encodeURIComponent(tmdbKey)}`
+              : `https://api.themoviedb.org/3/movie/${tId}?append_to_response=credits,external_ids,release_dates&api_key=${encodeURIComponent(tmdbKey)}`;
+            const detRes = await fetch(detEp, { cf: { cacheTtl: 21600, cacheEverything: true } });
+            if (!detRes.ok) return;
+            const dj = await detRes.json().catch(() => null);
+            if (!dj?.id) return;
+            addSourceTag("TMDB");
+            const extImdb = String(dj?.external_ids?.imdb_id || "").trim().toLowerCase();
+            if (!imdbId && /^tt\d{6,10}$/.test(extImdb)) imdbId = extImdb;
+            if (dj.title || dj.name) tmdbExtra.title = String(dj.title || dj.name).trim();
+            if (dj.status) tmdbExtra.statusRaw = String(dj.status).trim();
+            if (dj.overview) tmdbExtra.plot = String(dj.overview).trim();
+            if (dj.tagline) tmdbExtra.tagline = String(dj.tagline).trim();
+            const relDate = String(dj.first_air_date || dj.release_date || "");
+            const yStart = /^\d{4}/.test(relDate) ? Number(relDate.slice(0, 4)) : null;
+            const lastDate = String(dj.last_air_date || "");
+            const isEnded = /ended|canceled/i.test(String(dj.status || ""));
+            const yEnd = (isEnded && /^\d{4}/.test(lastDate)) ? Number(lastDate.slice(0, 4)) : null;
+            if (yStart) {
+              tmdbExtra.year = yStart;
+              tmdbExtra.releaseInfo = tType === "tv"
+                ? (yEnd ? `${yStart}–${yEnd}` : (/returning|production|planned/i.test(String(dj.status || "")) ? `${yStart}–` : String(yStart)))
+                : String(yStart);
+            }
+            if (yEnd) tmdbExtra.endYear = yEnd;
+            if (tType === "tv") {
+              if (Number(dj.number_of_seasons) > 0) tmdbExtra.seasonsCount = Number(dj.number_of_seasons);
+              if (Number(dj.number_of_episodes) > 0) tmdbExtra.episodesCount = Number(dj.number_of_episodes);
+              const rt = Array.isArray(dj.episode_run_time) && dj.episode_run_time[0] ? Number(dj.episode_run_time[0]) : Number(dj.last_episode_to_air?.runtime || 0);
+              if (rt > 0) tmdbExtra.runtime = `${rt}m`;
+            } else if (Number(dj.runtime) > 0) {
+              tmdbExtra.runtime = `${Number(dj.runtime)}m`;
+            }
+            if (Array.isArray(dj.genres)) tmdbExtra.genres = dj.genres.map(g => g?.name).filter(Boolean).slice(0, 4);
+            if (Array.isArray(dj.origin_country) && dj.origin_country.length) tmdbExtra.countries = dj.origin_country.slice(0, 3);
+            else if (Array.isArray(dj.production_countries) && dj.production_countries.length) tmdbExtra.countries = dj.production_countries.map(c => c?.iso_3166_1 || c?.name).filter(Boolean).slice(0, 3);
+            if (Array.isArray(dj.spoken_languages) && dj.spoken_languages.length) tmdbExtra.languages = dj.spoken_languages.map(l => l?.english_name || l?.name).filter(Boolean).slice(0, 3);
+            if (dj.vote_average && Number(dj.vote_average) > 0 && Number(dj.vote_average) <= 10) {
+              const tVal = Number(Number(dj.vote_average).toFixed(1));
+              tmdbExtra.rating = tVal;
+              tmdbExtra.ratingSource = "TMDB";
+              tmdbExtra.ratings.push({ source: "TMDB", value: tVal });
+              if (Number(dj.vote_count) > 0) tmdbExtra.ratingVotes = Number(dj.vote_count);
+            }
+            if (tType === "tv" && Array.isArray(dj?.content_ratings?.results)) {
+              for (const cc of ["IN", "US", "GB", "AU", "CA"]) {
+                const hit = dj.content_ratings.results.find(r => r?.iso_3166_1 === cc && r?.rating);
+                if (hit?.rating) tmdbExtra.certs.push({ val: hit.rating, src: `TMDB ${cc}` });
+              }
+            } else if (tType === "movie" && Array.isArray(dj?.release_dates?.results)) {
+              for (const cc of ["IN", "US", "GB", "AU", "CA"]) {
+                const row = dj.release_dates.results.find(r => r?.iso_3166_1 === cc);
+                const cert = (row?.release_dates || []).map(x => x?.certification).find(Boolean);
+                if (cert) tmdbExtra.certs.push({ val: cert, src: `TMDB ${cc}` });
+              }
+            }
+            const cj = tType === "tv" ? dj.aggregate_credits : dj.credits;
             const cArr = Array.isArray(cj?.cast) ? cj.cast : [];
             const krArr = Array.isArray(cj?.crew) ? cj.crew : [];
-            if (cArr.length || krArr.length) addSourceTag("TMDB");
             for (const c of cArr.slice(0, 140)) {
               const ch = c?.character || (Array.isArray(c?.roles) ? c.roles.map(r => r?.character).filter(Boolean).slice(0, 2).join(" / ") : "");
               pushCredit(c?.name, ch || "Cast", c?.profile_path ? `https://image.tmdb.org/t/p/w185${c.profile_path}` : "");
@@ -1917,7 +1980,7 @@ export default {
           })().catch(() => {}),
 
           // 3. Wikidata SPARQL (free, never WAF-blocked, Wikimedia Commons portraits + roles)
-          (async () => {
+          (!imdbId ? Promise.resolve() : (async () => {
             const sparql = `SELECT ?pLabel ?roleLabel ?charLabel ?img WHERE { ?item wdt:P345 "${imdbId}" . { ?item p:P161 ?st . ?st ps:P161 ?p . OPTIONAL { ?st pq:P453 ?char } BIND("Cast" AS ?role) } UNION { ?item wdt:P57 ?p . BIND("Director" AS ?role) } UNION { ?item wdt:P58 ?p . BIND("Writer" AS ?role) } OPTIONAL { ?p wdt:P18 ?img } SERVICE wikibase:label { bd:serviceParam wikibase:language "en,hi" . } } LIMIT 140`;
             const wdRes = await fetch(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(sparql)}`, {
               headers: { "Accept": "application/sparql-results+json", "User-Agent": "CineSpaceBot/1.0" },
@@ -1936,10 +1999,10 @@ export default {
               if (imgU && imgU.includes("Special:FilePath") && !imgU.includes("width=")) imgU += (imgU.includes("?") ? "&" : "?") + "width=240";
               pushCredit(pName, cRole, imgU);
             }
-          })().catch(() => {}),
+          })().catch(() => {})),
 
           // 4. IMDb /fullcredits/ HTML (best-effort when not WAF 202)
-          (async () => {
+          (!imdbId ? Promise.resolve() : (async () => {
             const fcRes = await fetch(`https://www.imdb.com/title/${imdbId}/fullcredits/`, {
               headers: { ...hdrs, "Accept": "text/html,application/xhtml+xml" },
               cf: { cacheTtl: 86400, cacheEverything: true }
@@ -1977,19 +2040,20 @@ export default {
               gotAny = true;
             }
             if (gotAny) addSourceTag("IMDb");
-          })().catch(() => {})
+          })().catch(() => {}))
         ]);
 
         const castDetailed = [...creditMap.values()].slice(0, 180);
         const payload = {
           success: true,
           imdbId,
+          ...tmdbExtra,
           castDetailed,
           directors: [...dirMap.values()],
           writers: [...writMap.values()],
           sources
         };
-        const ttl = castDetailed.length ? 86400 : 300;
+        const ttl = (castDetailed.length || tmdbExtra.tmdbId) ? 21600 : 300;
         const respToCache = new Response(JSON.stringify(payload), {
           status: 200,
           headers: { ...JSON_HEADERS, "Cache-Control": `public, max-age=${ttl}` }
@@ -2743,14 +2807,18 @@ export default {
         const id = (url.searchParams.get("i") || "").trim();
         const search = (url.searchParams.get("s") || "").trim().slice(0, 120);
         const year = (url.searchParams.get("y") || "").trim();
+        const seasonQ = (url.searchParams.get("season") || "").trim();
+        const epQ = (url.searchParams.get("ep") || "").trim();
         const full = url.searchParams.get("plot") === "full";
         if ((id && !/^tt[0-9]{6,10}$/.test(id)) || (!id && search.length < 2)) return json({error:"Invalid lookup"}, 400, cors);
         const params = new URLSearchParams();
         if (id) params.set("i", id); else params.set("s", search);
         if (/^(19|20)[0-9]{2}$/.test(year)) params.set("y", year);
-        if (full) params.set("plot", "full");
+        if (/^[1-9]\d{0,2}$/.test(seasonQ)) params.set("Season", seasonQ);
+        if (/^[1-9]\d{0,3}$/.test(epQ)) params.set("Episode", epQ);
+        if (full && !params.has("Season")) params.set("plot", "full");
         const cache = typeof caches !== "undefined" ? caches.default : null;
-        const key = new Request("https://omdb-cache.internal/v1?" + params.toString());
+        const key = new Request("https://omdb-cache.internal/v2?" + params.toString());
         const hit = cache ? await cache.match(key) : null;
         if (hit) return new Response(hit.body, {headers:{...JSON_HEADERS,...cors}});
         params.set("apikey", env.OMDB_API_KEY);
@@ -2762,6 +2830,169 @@ export default {
           if (cache && data.Response === "True") await cache.put(key, new Response(body, {headers:{"Content-Type":"application/json","Cache-Control":"public, max-age=21600"}})).catch(() => {});
           return new Response(body, {headers:{...JSON_HEADERS,...cors}});
         } catch { return json({configured:true,Response:"False"}, 200, cors); }
+      }
+
+      if (action === "tmdb_search" && method === "GET") {
+        const q = cleanMovieReqText(url.searchParams.get("q") || "", 120);
+        if (q.length < 2) return json({ success: false, items: [] }, 400, cors);
+        const tmdbKey = String(env.TMDB_API_KEY || "").trim();
+        if (!tmdbKey) return json({ configured: false, items: [] }, 200, cors);
+        const edgeCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
+        const edgeKey = new Request(`https://tmdb-search-cache.internal/v1?q=${encodeURIComponent(q.toLowerCase())}`);
+        if (edgeCache) {
+          const hit = await edgeCache.match(edgeKey).catch(() => null);
+          if (hit) {
+            const out = new Response(hit.body, hit);
+            for (const [k, v] of Object.entries(cors)) out.headers.set(k, v);
+            return out;
+          }
+        }
+        try {
+          const r = await fetch(`https://api.themoviedb.org/3/search/multi?query=${encodeURIComponent(q)}&include_adult=false&language=en-US&page=1&api_key=${encodeURIComponent(tmdbKey)}`, {
+            signal: AbortSignal.timeout(4500),
+            cf: { cacheTtl: 900, cacheEverything: true }
+          });
+          if (!r.ok) return json({ success: false, items: [] }, 200, cors);
+          const data = await r.json().catch(() => null);
+          const items = (Array.isArray(data?.results) ? data.results : [])
+            .filter(x => (x?.media_type === "movie" || x?.media_type === "tv") && !x.adult)
+            .slice(0, 15)
+            .map(x => {
+              const title = String(x.title || x.name || "").trim();
+              if (!title) return null;
+              const orig = String(x.original_title || x.original_name || "").trim();
+              const dt = String(x.release_date || x.first_air_date || "");
+              const yr = /^\d{4}/.test(dt) ? Number(dt.slice(0, 4)) : null;
+              const poster = x.poster_path ? `https://image.tmdb.org/t/p/w342${x.poster_path}` : null;
+              const backdrop = x.backdrop_path ? `https://image.tmdb.org/t/p/w780${x.backdrop_path}` : null;
+              const score = Number(x.vote_average || 0);
+              const tVal = score > 0 && score <= 10 ? Number(score.toFixed(1)) : null;
+              return {
+                uid: `tmdb_${x.media_type}_${x.id}`,
+                tmdbId: Number(x.id),
+                title,
+                altTitle: orig && orig.toLowerCase() !== title.toLowerCase() ? orig : null,
+                year: yr,
+                type: x.media_type === "tv" ? "series" : "movie",
+                poster: poster || backdrop,
+                posterPool: poster ? [poster] : (backdrop ? [backdrop] : []),
+                background: backdrop,
+                backgrounds: backdrop ? [backdrop] : [],
+                rating: tVal,
+                ratingSource: tVal ? "TMDB" : null,
+                ratings: tVal ? [{ source: "TMDB", value: tVal }] : [],
+                ratingVotes: Number(x.vote_count || 0) || null,
+                popularity: Number(x.popularity || 0) || 0,
+                languages: x.original_language ? [String(x.original_language)] : [],
+                plot: String(x.overview || ""),
+                sources: ["TMDB"]
+              };
+            }).filter(Boolean);
+          const resp = new Response(JSON.stringify({ success: true, items }), { status: 200, headers: { ...JSON_HEADERS, "Cache-Control": "public, max-age=900" } });
+          if (edgeCache && items.length) await edgeCache.put(edgeKey, resp.clone()).catch(() => {});
+          return new Response(resp.body, { status: 200, headers: { ...JSON_HEADERS, ...cors, "Cache-Control": "public, max-age=900" } });
+        } catch {
+          return json({ success: false, items: [] }, 200, cors);
+        }
+      }
+
+      if (action === "tmdb_season" && method === "GET") {
+        const rawId = cleanMovieReqText(url.searchParams.get("id") || "", 20).toLowerCase();
+        const imdbId = /^tt\d{6,10}$/.test(rawId) ? rawId : "";
+        let tmdbId = cleanMovieReqText(url.searchParams.get("tmdb") || "", 16).replace(/\D/g, "");
+        const seasonNum = parseInt(url.searchParams.get("s") || "", 10);
+        if ((!imdbId && !tmdbId) || !Number.isFinite(seasonNum) || seasonNum < 1 || seasonNum > 100) {
+          return json({ success: false, episodes: [] }, 400, cors);
+        }
+        const edgeCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
+        const edgeKey = new Request(`https://tmdb-season-cache.internal/v1?id=${encodeURIComponent(imdbId)}&tmdb=${encodeURIComponent(tmdbId)}&s=${seasonNum}`);
+        if (edgeCache) {
+          const hit = await edgeCache.match(edgeKey).catch(() => null);
+          if (hit) {
+            const out = new Response(hit.body, hit);
+            for (const [k, v] of Object.entries(cors)) out.headers.set(k, v);
+            return out;
+          }
+        }
+        const tmdbKey = String(env.TMDB_API_KEY || "").trim();
+        const omdbKey = String(env.OMDB_API_KEY || "").trim();
+        const omdbPromise = (imdbId && omdbKey)
+          ? fetch(`https://www.omdbapi.com/?i=${encodeURIComponent(imdbId)}&Season=${seasonNum}&apikey=${encodeURIComponent(omdbKey)}`, { signal: AbortSignal.timeout(4500) })
+              .then(r => r.ok ? r.json() : null).catch(() => null)
+          : Promise.resolve(null);
+        const tmdbPromise = tmdbKey ? (async () => {
+          if (!tmdbId && imdbId) {
+            const fr = await fetch(`https://api.themoviedb.org/3/find/${encodeURIComponent(imdbId)}?external_source=imdb_id&api_key=${encodeURIComponent(tmdbKey)}`, {
+              signal: AbortSignal.timeout(4000), cf: { cacheTtl: 86400, cacheEverything: true }
+            }).catch(() => null);
+            const fj = fr?.ok ? await fr.json().catch(() => null) : null;
+            tmdbId = String(fj?.tv_results?.[0]?.id || "");
+          }
+          if (!tmdbId) return null;
+          const sr = await fetch(`https://api.themoviedb.org/3/tv/${tmdbId}/season/${seasonNum}?api_key=${encodeURIComponent(tmdbKey)}`, {
+            signal: AbortSignal.timeout(4500), cf: { cacheTtl: 21600, cacheEverything: true }
+          }).catch(() => null);
+          return sr?.ok ? await sr.json().catch(() => null) : null;
+        })() : Promise.resolve(null);
+
+        const [omdbRes, tmdbRes] = await Promise.allSettled([omdbPromise, tmdbPromise]);
+        const omdbData = omdbRes.status === "fulfilled" ? omdbRes.value : null;
+        const tmdbData = tmdbRes.status === "fulfilled" ? tmdbRes.value : null;
+
+        const epMap = new Map();
+        for (const e of (Array.isArray(tmdbData?.episodes) ? tmdbData.episodes : [])) {
+          const en = Number(e?.episode_number);
+          if (!Number.isFinite(en) || en <= 0) continue;
+          const tvote = Number(e?.vote_average || 0);
+          const hasTmdbScore = tvote > 0 && tvote <= 10;
+          epMap.set(en, {
+            id: `${imdbId || ("tmdb_" + tmdbId)}_s${seasonNum}e${en}`,
+            season: seasonNum,
+            number: en,
+            name: String(e.name || `Episode ${en}`).trim(),
+            airdate: e.air_date ? String(e.air_date).slice(0, 10) : null,
+            runtime: Number(e.runtime) > 0 ? Number(e.runtime) : null,
+            rating: hasTmdbScore ? { average: Number(tvote.toFixed(1)), source: "TMDB" } : null,
+            summary: String(e.overview || "").trim(),
+            image: e.still_path ? { medium: `https://image.tmdb.org/t/p/w300${e.still_path}` } : null
+          });
+        }
+        if (omdbData?.Response === "True" && Array.isArray(omdbData.Episodes)) {
+          for (const oe of omdbData.Episodes) {
+            const en = Number(oe?.Episode);
+            if (!Number.isFinite(en) || en <= 0) continue;
+            const iv = oe?.imdbRating && oe.imdbRating !== "N/A" ? Number(oe.imdbRating) : NaN;
+            const hasImdb = Number.isFinite(iv) && iv > 0 && iv <= 10;
+            const cur = epMap.get(en);
+            const rel = oe?.Released && oe.Released !== "N/A" ? String(oe.Released).slice(0, 10) : null;
+            const oid = oe?.imdbID && /^tt\d+/i.test(oe.imdbID) ? oe.imdbID : null;
+            if (!cur) {
+              epMap.set(en, {
+                id: oid || `${imdbId}_s${seasonNum}e${en}`,
+                imdbId: oid,
+                season: seasonNum,
+                number: en,
+                name: String(oe.Title || `Episode ${en}`).trim(),
+                airdate: rel,
+                runtime: null,
+                rating: hasImdb ? { average: Number(iv.toFixed(1)), source: "IMDb" } : null,
+                summary: "",
+                image: null
+              });
+            } else {
+              if (oid) cur.imdbId = oid;
+              if (!cur.airdate && rel) cur.airdate = rel;
+              if (oe.Title && /^episode\s*\d+$/i.test(cur.name)) cur.name = String(oe.Title).trim();
+              if (hasImdb) cur.rating = { average: Number(iv.toFixed(1)), source: "IMDb" };
+            }
+          }
+        }
+        const episodes = [...epMap.values()].sort((a, b) => a.number - b.number);
+        const payload = { success: true, season: seasonNum, episodes };
+        const ttl = episodes.length ? 21600 : 300;
+        const resp = new Response(JSON.stringify(payload), { status: 200, headers: { ...JSON_HEADERS, "Cache-Control": `public, max-age=${ttl}` } });
+        if (edgeCache && episodes.length) await edgeCache.put(edgeKey, resp.clone()).catch(() => {});
+        return new Response(resp.body, { status: 200, headers: { ...JSON_HEADERS, ...cors, "Cache-Control": `public, max-age=${ttl}` } });
       }
 
       if (action === "youtube_oembed" && method === "GET") {
