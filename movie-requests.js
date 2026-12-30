@@ -2423,7 +2423,7 @@
     if (!list.length) return "";
     const compact = Boolean(opts.compact);
     const GENERIC_ICON_ALIAS = { allmovie: "AM", filmaffinity: "FA", rogerebert: "RE", kinopoisk: "KP", douban: "DB", allocine: "AC" };
-    const renderScoreBadge = (r) => {
+    const renderScoreBadge = (r, rowCount = list.length) => {
       const meta = STRIP_META[r.kind];
       const name = meta ? meta.name : r.source;
       const srcSlug = String(r.source || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -2432,7 +2432,7 @@
         ? Math.round(r.value) + "%"
         : (r.kind === "metacritic"
           ? String(Math.round(r.value))
-          : (compact ? r.value.toFixed(1) : r.value.toFixed(1) + "/10"));
+          : ((compact || rowCount >= 3) ? r.value.toFixed(1) : r.value.toFixed(1) + "/10"));
       return `<span class="mr-poster-score is-${r.kind}" aria-label="${esc(name)} ${val}"><b aria-hidden="true">${esc(icon)}</b>${val}</span>`;
     };
     const sig = list.map(r => `${r.kind}:${r.value}`).join(",");
@@ -2440,17 +2440,17 @@
     if (compact) clsParts.push("is-compact");
     if (list.length === 1) {
       clsParts.push("is-single");
-      return `<div class="${clsParts.join(" ")}" data-mr-strip-sig="${esc(sig)}">${renderScoreBadge(list[0])}</div>`;
+      return `<div class="${clsParts.join(" ")}" data-mr-strip-sig="${esc(sig)}">${renderScoreBadge(list[0], 1)}</div>`;
     }
     if (list.length <= 3) {
       clsParts.push(list.length === 2 ? "is-pair" : "is-trio");
-      return `<div class="${clsParts.join(" ")}" data-mr-strip-sig="${esc(sig)}">${list.map(renderScoreBadge).join("")}</div>`;
+      return `<div class="${clsParts.join(" ")}" data-mr-strip-sig="${esc(sig)}">${list.map(r => renderScoreBadge(r, list.length)).join("")}</div>`;
     }
     const pages = [];
     for (let i = 0; i < list.length; i += 3) pages.push(list.slice(i, i + 3));
     clsParts.push("is-multi");
     window.setTimeout(ensureScoreFlipTicker, 0);
-    return `<div class="${clsParts.join(" ")}" data-mr-strip-sig="${esc(sig)}" data-mr-score-pages="${pages.length}" data-mr-score-page="0">${pages.map((chunk, idx) => `<span class="mr-poster-score-page${idx === 0 ? " is-active" : ""} is-cnt-${chunk.length}">${chunk.map(renderScoreBadge).join("")}</span>`).join("")}</div>`;
+    return `<div class="${clsParts.join(" ")}" data-mr-strip-sig="${esc(sig)}" data-mr-score-pages="${pages.length}" data-mr-score-page="0">${pages.map((chunk, idx) => `<span class="mr-poster-score-page${idx === 0 ? " is-active" : ""} is-cnt-${chunk.length}">${chunk.map(r => renderScoreBadge(r, chunk.length)).join("")}</span>`).join("")}</div>`;
   }
   function updatePosterContainerStrip(container, item, opts = {}) {
     if (!container || !item) return;

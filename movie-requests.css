@@ -7993,45 +7993,52 @@ html.day-theme-active .mr-consent-backdrop .mr-consent-panel .mr-consent-primary
   position:absolute; z-index:8; left:0; right:0; bottom:0;
   transform:translateZ(0);
   display:flex; align-items:center; justify-content:space-evenly;
-  flex-wrap:nowrap; gap:2px; padding:3.5px 4px; box-sizing:border-box;
-  background:rgba(15,20,28,.93); color:#fff; line-height:1.15;
-  font:700 8.8px/1.15 Arial,sans-serif; white-space:nowrap;
-  border-top:1px solid rgba(255,255,255,.14);
+  flex-wrap:nowrap; gap:2px; padding:3.5px 3px; box-sizing:border-box;
+  background:rgba(13,18,26,.92); color:#fff; line-height:1.15;
+  font:700 8.2px/1.15 Arial,sans-serif; white-space:nowrap;
+  border-top:1px solid rgba(255,255,255,.16);
   pointer-events:none; overflow:hidden;
 }
 .mr-poster-score-strip.is-single {
   left:auto; right:4px; bottom:4px; width:auto; max-width:calc(100% - 8px);
-  justify-content:center; padding:2.5px 6px; border-radius:6px;
+  justify-content:center; padding:3px 7px; border-radius:7px;
   border:1px solid rgba(255,255,255,.24);
 }
 .mr-poster-score-strip.is-pair {
-  justify-content:space-evenly; padding:3.5px 6px;
+  justify-content:space-evenly; gap:4px; padding:3.5px 5px;
 }
 .mr-poster-score-strip.is-compact {
-  padding:2.5px 3px; font-size:7.4px;
+  padding:2.5px 2px; gap:1.5px; font-size:6.8px;
 }
 .mr-poster-score-strip.is-compact.is-single {
-  right:3px; bottom:3px; padding:2px 5px; border-radius:5px;
+  right:3px; bottom:3px; padding:2px 5.5px; border-radius:5px;
 }
 .mr-poster-score-strip.is-compact.is-pair {
-  padding:2.5px 4px;
+  padding:2.5px 3.5px; gap:3px;
 }
 @supports (font-size:1cqw) {
   .mr-hero-poster { container-type:inline-size; }
-  .mr-hero-poster > .mr-poster-score-strip { font-size:clamp(7.8px, 7.2cqw, 9.5px); }
-  .mr-poster-score-strip.is-compact { font-size:clamp(6.4px, 7.8cqw, 8.6px); }
+  .mr-hero-poster > .mr-poster-score-strip { font-size:clamp(6.8px, 6.2cqw, 9px); }
+  .mr-hero-poster > .mr-poster-score-strip.is-single,
+  .mr-hero-poster > .mr-poster-score-strip.is-pair { font-size:clamp(7.4px, 6.7cqw, 9.5px); }
+  .mr-poster-score-strip.is-compact { font-size:clamp(5.2px, 5.9cqw, 7.5px); }
+  .mr-poster-score-strip.is-compact.is-single,
+  .mr-poster-score-strip.is-compact.is-pair { font-size:clamp(6.2px, 7.1cqw, 8.5px); }
 }
 
 .mr-poster-score-page {
   display:none; width:100%; min-width:0;
   align-items:center; justify-content:space-evenly; gap:2px;
 }
+.mr-poster-score-strip.is-compact .mr-poster-score-page {
+  gap:1.5px;
+}
 .mr-poster-score-page.is-active {
   display:flex;
   animation:mrScoreFlipIn 180ms ease-out;
 }
 .mr-poster-score-page.is-cnt-1 { justify-content:center; }
-.mr-poster-score-page.is-cnt-2 { justify-content:space-evenly; }
+.mr-poster-score-page.is-cnt-2 { justify-content:space-evenly; gap:4px; }
 @keyframes mrScoreFlipIn {
   from { opacity:.25; transform:translateY(2px); }
   to { opacity:1; transform:none; }
@@ -8042,45 +8049,44 @@ html.day-theme-active .mr-consent-backdrop .mr-consent-panel .mr-consent-primary
 
 .mr-poster-score {
   display:inline-flex; align-items:center; gap:2px;
-  white-space:nowrap; min-width:0; font-variant-numeric:tabular-nums;
+  white-space:nowrap; flex:0 0 auto; font-variant-numeric:tabular-nums;
 }
 .mr-poster-score b {
   display:inline-flex; align-items:center; justify-content:center;
-  font-size:.9em; font-weight:900; line-height:1; flex:none;
+  font-size:.86em; font-weight:900; line-height:1; flex:none;
 }
 .mr-poster-score.is-imdb b {
-  color:#111827; background:#f5c518; border-radius:2px;
-  padding:1px 2.5px; font-size:.82em;
+  color:#111827; background:#f5c518; border-radius:3px;
+  padding:1px 2.2px; font-size:.76em;
 }
 .mr-poster-score.is-metacritic b {
   color:#fff; background:#1f2937; border:1px solid #e5e7eb;
-  border-radius:50%; width:1.35em; height:1.35em;
-  line-height:1; font-size:.82em;
+  border-radius:50%; width:1.3em; height:1.3em;
+  line-height:1; font-size:.78em;
 }
 .mr-poster-score.is-tomato b {
-  font-size:1.02em;
+  font-size:.98em;
 }
 .mr-poster-score.is-tmdb b {
-  color:#041b24; background:#01b4e4; border-radius:2px;
-  padding:1px 2.5px; font-size:.76em;
+  color:#041b24; background:#01b4e4; border-radius:3px;
+  padding:1px 2.2px; font-size:.7em;
 }
 .mr-poster-score.is-tvmaze b {
-  color:#fff; background:#3c948b; border-radius:2px;
-  padding:1px 2.5px; font-size:.78em;
+  color:#fff; background:#3c948b; border-radius:3px;
+  padding:1px 2.2px; font-size:.74em;
 }
 .mr-poster-score.is-anilist b {
-  color:#061826; background:#02a9ff; border-radius:2px;
-  padding:1px 2.5px; font-size:.8em;
+  color:#061826; background:#02a9ff; border-radius:3px;
+  padding:1px 2.2px; font-size:.76em;
 }
 .mr-poster-score.is-mal b {
-  color:#fff; background:#2e51a2; border-radius:2px;
-  padding:1px 2.5px; font-size:.76em;
+  color:#fff; background:#2e51a2; border-radius:3px;
+  padding:1px 2.2px; font-size:.72em;
 }
 .mr-poster-score.is-generic b {
-  color:#fff; background:#6d28d9; border-radius:2px;
-  padding:1px 2.5px; font-size:.76em;
+  color:#fff; background:#6d28d9; border-radius:3px;
+  padding:1px 2.2px; font-size:.72em;
 }
-
 /* Background artwork fills its allocated area, including on narrow screens. */
 #movie-detail-sheet .mr-cinema-bg-img {
   object-fit:fill !important;
