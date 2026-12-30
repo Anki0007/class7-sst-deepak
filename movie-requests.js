@@ -15,7 +15,7 @@
   const REQ_KEY = "cinespace_saved_requests_v3";
   const NOTIF_KEY = "cinespace_movie_notifs_v1";
   const HIST_KEY = "cinespace_recent_searches_v1";
-  const TREND_CACHE_KEY = "cinespace_trending_v7";
+  const TREND_CACHE_KEY = "cinespace_trending_v8";
   const DEV_ID_KEY = "cinespace_dev_id_v1";
   const QUOTA_KEY = "cinespace_req_quota_v1";
   const TREND_TTL_MS = 30 * 60 * 1000;
@@ -3633,12 +3633,15 @@
       const data = await fetchJSON("https://graphql.anilist.co", signal, 3000, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ query: gql, variables: { search: query } }) });
       return (data?.data?.Page?.media || []).map(a => {
         const title = a.title?.english || a.title?.romaji || ""; if (!title) return null;
+        const popNorm = a.popularity ? Math.min(45, Math.round(Number(a.popularity) / 4000)) : 0;
+        const isMinorFmt = Boolean(a.format && !/^(?:TV|MOVIE|OVA|ONA)$/i.test(a.format));
         return {
           uid: `anilist_${a.id}`, title, altTitle: a.title?.romaji && a.title.romaji !== title ? a.title.romaji : null, year: a.seasonYear || null,
           type: a.format === "MOVIE" ? "anime movie" : "anime", poster: a.coverImage?.extraLarge || a.coverImage?.large || a.coverImage?.medium || null,
           posterPool: [a.coverImage?.extraLarge, a.coverImage?.large, a.coverImage?.medium].filter(Boolean),
           backgrounds: a.bannerImage ? [a.bannerImage] : [],
-          rating: a.averageScore ? Number((a.averageScore / 10).toFixed(1)) : null, ratingSource: a.averageScore ? "AniList" : null, ratingVotes: a.popularity || null,
+          rating: a.averageScore ? Number((a.averageScore / 10).toFixed(1)) : null, ratingSource: a.averageScore ? "AniList" : null, ratingVotes: null,
+          popularity: popNorm, isSpecial: isMinorFmt,
           age: a.isAdult ? normalizeAge("18+", "AniList") : null, cast: (a.studios?.nodes || []).map(n => n.name).filter(Boolean),
           genres: (a.genres || []).slice(0, 3), seasonsCount: a.format === "TV" ? 1 : null, episodesCount: a.episodes || null, countPrio: 25, runtime: a.duration ? `${a.duration}m` : null,
           statusRaw: a.status || null, plot: stripHtml(a.description || ""), trailerUrl: a.trailer?.site === "youtube" && a.trailer?.id ? `https://www.youtube.com/watch?v=${a.trailer.id}` : null, sources: ["AniList"]
@@ -3717,7 +3720,7 @@
 
       const mediaRe = /\b(film|movie|television series|tv series|web series|miniseries|anime|sitcom|drama series|directed by|starring|released in)\b/i;
       const bioRe = /\b(actor|actress|filmmaker|film director|screenwriter|writer|producer|comedian|playback singer|composer|animator|politician|born \d{4})\b/i;
-      const noiseDescRe = /\b(actor|actress|filmmaker|film director|screenwriter|writer|producer|comedian|singer|politician|company|studio|production company|soundtrack|album|discography|award|ceremony|disambiguation|list of|index of|fictional character|organization|newspaper)\b/i;
+      const noiseDescRe = /\b(actor|actress|filmmaker|film director|screenwriter|writer|producer|comedian|singer|politician|company|studio|production company|soundtrack|album|discography|award|ceremony|disambiguation|list of|index of|fictional character|organization|newspaper|franchise|media franchise|video game)\b/i;
 
       const candMap = new Map();
       const personCandMap = new Map(); // wikiTitle -> { title, pageid, snippet, filmographyTitle }
@@ -3859,6 +3862,7 @@
         const okByTitleOrSnip = /\((?:\d{4}\s+)?(?:film|TV series|web series|miniseries|anime|Indian TV series)\)/i.test(cand.title) || (!cand.fromCredit && mediaRe.test(cand.snippet));
         if (!okByDesc && !okByTitleOrSnip) continue;
 
+        if (/\((?:franchise|video game|novel|soundtrack|album)\)/i.test(cand.title)) continue;
         const cleanTitle = cand.title.replace(/\s*\([^)]*(?:film|series|anime|season|episode|miniseries|tv|serial)[^)]*\)\s*$/i, "").trim();
         if (!cleanTitle || (qWords.length >= 2 && normStr(cleanTitle) === nq && !okByDesc)) continue;
         const yrD = desc.match(/\b(19\d{2}|20[0-3]\d)\b/), yrT = cand.title.match(/\((\d{4})\s+(?:film|TV|web|series)/i), yrS = cand.snippet.match(/\b(19\d{2}|20[0-3]\d)\b/);
@@ -4557,7 +4561,7 @@
         }
       }
 
-      const normBestT = foldMediaNumbers(normStr(bestMatchedTitle));
+      const normBestT = stripLeadArt(foldMediaNumbers(normStr(bestMatchedTitle)));
       const bestWords = normBestT.split(" ").filter(Boolean);
       const extraWords = Math.max(0, bestWords.length - Math.max(1, qKeyTokens.length));
 
@@ -4566,16 +4570,17 @@
       const isPopularHit = Boolean(
         item.trendingRank
         || (item.imdbRank && item.imdbRank <= 2500)
-        || votes >= 12000
+        || votes >= 8000
         || (item.popularity && item.popularity >= 22)
-        || ((item.sources || []).length >= 2 && rawRate >= 7.2)
+        || (item.cinemetaPos && item.cinemetaPos <= 2 && item.imdbId)
+        || ((item.sources || []).length >= 2 && (rawRate >= 7.2 || Boolean(item.imdbId)))
       );
       const obscureUnvotedNamesake = !isPopularHit && (!votes || votes < 1500) && (!rawRate || rawRate < 7.0 || (item.year && item.year < 1995));
 
       let relTier = 0;
       if (exactMain || exactCoreMain || exactCorr || (startsMain && bestTok >= 0.85)) {
         relTier = (obscureUnvotedNamesake && !exactCorr) ? 3 : 4;
-      } else if (phraseMain && isPopularHit && (startsAny || bestTok >= 0.75)) {
+      } else if (phraseMain && isPopularHit && (startsMain || (item.popularity && item.popularity >= 38) || votes >= 12000 || item.trendingRank)) {
         relTier = 4;
       } else if (phraseMain || bestSim >= 0.80 || (qKeyTokens.length >= 2 && bestCoveredCount === qKeyTokens.length) || startsAny || (wordHitMain && bestTok >= 0.78)) {
         relTier = 3;
@@ -4585,6 +4590,7 @@
         relTier = 1;
       }
       if (parsed.year && item.year === parsed.year && relTier >= 2 && relTier < 4) relTier = Math.min(4, relTier + 1);
+      if (item.isWikiFallback && !item.imdbId && relTier > 2) relTier = 2;
 
       const isVerifiedMedia = Boolean(
         item.imdbId
@@ -4599,15 +4605,17 @@
         ? ((rawRate * votes + 6.4 * 35) / (votes + 35))
         : (credTier === 0 && rawRate > 6.6 ? 6.6 : rawRate);
 
-      // Netflix/Prime style Fame & Popularity: Trending + Most Searched + Most Voted + Multi-Source
+      // Netflix/Prime style Fame & Popularity: Trending + Most Searched (Cinemeta/IMDb/TMDB) + Most Voted + Multi-Source
       const pop = computePopularityScore(item);
-      const trBoost = item.trendingRank ? Math.max(140, 520 - item.trendingRank * 6) : 0;
-      const imdbSearchBoost = (item.imdbRank && item.imdbRank < 60000) ? Math.max(25, 400 - Math.log10(Math.max(1, item.imdbRank)) * 78) : 0;
-      const votedBoost = votes > 0 ? Math.min(420, Math.log10(Math.max(1, votes)) * 75) : 0;
-      const srcFame = Math.min(130, Math.max(0, (item.sources || []).length - 1) * 45)
-        + (item.tvmazeWeight ? Math.min(80, item.tvmazeWeight * 0.8) : 0)
-        + (item.popularity ? Math.min(180, item.popularity * 1.6) : 0);
-      const fameScore = trBoost + imdbSearchBoost + votedBoost + srcFame;
+      const trBoost = item.trendingRank ? Math.max(220, 760 - item.trendingRank * 8) : 0;
+      const imdbSearchBoost = (item.imdbRank && item.imdbRank < 60000) ? Math.max(30, 520 - Math.log10(Math.max(1, item.imdbRank)) * 96) : 0;
+      const cinemetaBoost = (item.cinemetaPos && item.cinemetaPos <= 15) ? Math.max(35, 340 - (item.cinemetaPos - 1) * 32) : 0;
+      const votedBoost = votes > 0 ? Math.min(540, Math.log10(Math.max(1, votes)) * 96) : 0;
+      const srcFame = Math.min(180, Math.max(0, (item.sources || []).length - 1) * 55)
+        + (item.tvmazeWeight ? Math.min(90, item.tvmazeWeight * 0.9) : 0)
+        + (item.popularity ? Math.min(280, item.popularity * 2.2) : 0)
+        - (item.isSpecial ? 140 : 0);
+      const fameScore = trBoost + imdbSearchBoost + cinemetaBoost + votedBoost + srcFame;
       const lovedScore = effRating * 30;
 
       // Let major trending/most-voted hits naturally rise above obscure namesakes
@@ -4961,19 +4969,20 @@
     const lookupTitle = (item.type === "episode" && item.parentShow) ? item.parentShow : item.title;
     const lookupYear = (item.type === "episode" && item.parentYear) ? item.parentYear : item.year;
     if (!item.imdbId && item.tmdbId) {
-      const scPre = await withCap(fetchWorkerShowCredits(null, item.type, signal, item.tmdbId), 2800);
+      const scPre = await withCap(fetchWorkerShowCredits(null, item.type, signal, item.tmdbId), 3800);
       if (scPre) applyEnrichmentToItem(item, scPre);
     }
     if (!item.imdbId && lookupTitle) {
       const cmType = (item.type === "series" || item.type === "anime" || item.type === "episode") ? "series" : "movie";
-      const [cmH, imH] = await withCap(Promise.allSettled([
+      const [cmH, imH, omH] = await withCap(Promise.allSettled([
         fetchCinemetaSearch(lookupTitle, cmType, signal),
-        fetchIMDb(lookupYear ? `${lookupTitle} ${lookupYear}` : lookupTitle, signal, true)
+        fetchIMDb(lookupYear ? `${lookupTitle} ${lookupYear}` : lookupTitle, signal, true),
+        omdbEnabled ? fetchOMDb(lookupTitle, { year: lookupYear }, signal) : Promise.resolve([])
       ]), 3200) || [];
-      const hits = [...(cmH?.value || []), ...(imH?.value || [])];
+      const hits = [...(omH?.value || []), ...(cmH?.value || []), ...(imH?.value || [])];
       const nT = normStr(lookupTitle);
       const wantSeries = item.type === "series" || item.type === "anime" || item.type === "episode";
-      const match = hits.find(h => {
+      const candHits = hits.filter(h => {
         if (!h.imdbId) return false;
         if (!item.typeUncertain && h.type) {
           const hSeries = h.type === "series" || h.type === "anime";
@@ -4981,7 +4990,11 @@
         }
         return (stringSimilarity(nT, normStr(h.title)) >= 0.78 || tokenMatchScore(lookupTitle, h.title) >= 0.90) && (!lookupYear || !h.year || Math.abs(lookupYear - h.year) <= 2);
       });
-      if (match) applyEnrichmentToItem(item, match);
+      candHits.sort((a, b) => {
+        const sc = x => (x.rating ? 4 : 0) + (x.poster ? 2 : 0) + (lookupYear && x.year === lookupYear ? 3 : 0) + (x.cinemetaPos === 1 ? 2 : 0) + ((x.sources || []).includes("OMDb") ? 2 : 0);
+        return sc(b) - sc(a);
+      });
+      if (candHits[0]) applyEnrichmentToItem(item, candHits[0]);
     }
     const jobs = [];
     const effType = item.type === "episode" ? "series" : (item.type || "movie");
@@ -4999,7 +5012,7 @@
       jobs.push(fetchWorkerShowCredits(null, effType, signal, item.tmdbId).then(d => { if (d) { applyEnrichmentToItem(item, d); notifyMedia(); } }));
     }
     if (item.imdbId || effTitle) {
-      jobs.push(fetchOlaMoviesMedia({ imdbId: item.imdbId, title: effTitle, year: effYear, type: effType }, signal).then(d => { if (d) { applyEnrichmentToItem(item, d); notifyMedia(); } }));
+      jobs.push(fetchOlaMoviesMedia({ imdbId: item.imdbId, tmdbId: item.tmdbId, title: effTitle, year: effYear, type: effType }, signal).then(d => { if (d) { applyEnrichmentToItem(item, d); notifyMedia(); } }));
     }
     if (item.tvmazeId) jobs.push(fetchTVMazeFull(item.tvmazeId, signal).then(d => { applyEnrichmentToItem(item, d); notifyMedia(); }));
     else if ((effType === "series" || effType === "anime") && item.imdbId) {
@@ -6117,7 +6130,7 @@
       if (lat) lat.textContent = `${((performance.now() - t0) / 1000).toFixed(1)}s`;
 
       // Enrich top visible cards immediately as they appear (reveal each card individually when its info loads!)
-      for (const item of ranked.slice(0, 8)) {
+      for (const item of ranked.slice(0, 12)) {
         if (startedEnrichUids.has(item.uid) || enrichSig.aborted) continue;
         startedEnrichUids.add(item.uid);
         const pEnrich = enrichCardFast(item, enrichSig).then(() => {

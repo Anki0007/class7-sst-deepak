@@ -2005,12 +2005,14 @@ export default {
           // 2. TVMaze show cast + crew (free, includes portraits & characters)
           (async () => {
             const lk = await fetch(`https://api.tvmaze.com/lookup/shows?imdb=${encodeURIComponent(imdbId)}`, {
+              signal: AbortSignal.timeout(2200),
               cf: { cacheTtl: 86400, cacheEverything: true }
             });
             if (!lk.ok) return;
             const show = await lk.json().catch(() => null);
             if (!show?.id) return;
             const fullRes = await fetch(`https://api.tvmaze.com/shows/${show.id}?embed[]=cast&embed[]=crew`, {
+              signal: AbortSignal.timeout(2200),
               cf: { cacheTtl: 86400, cacheEverything: true }
             });
             if (!fullRes.ok) return;
@@ -2030,6 +2032,7 @@ export default {
             const sparql = `SELECT ?pLabel ?roleLabel ?charLabel ?img WHERE { ?item wdt:P345 "${imdbId}" . { ?item p:P161 ?st . ?st ps:P161 ?p . OPTIONAL { ?st pq:P453 ?char } BIND("Cast" AS ?role) } UNION { ?item wdt:P57 ?p . BIND("Director" AS ?role) } UNION { ?item wdt:P58 ?p . BIND("Writer" AS ?role) } OPTIONAL { ?p wdt:P18 ?img } SERVICE wikibase:label { bd:serviceParam wikibase:language "en,hi" . } } LIMIT 140`;
             const wdRes = await fetch(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(sparql)}`, {
               headers: { "Accept": "application/sparql-results+json", "User-Agent": "CineSpaceBot/1.0" },
+              signal: AbortSignal.timeout(2400),
               cf: { cacheTtl: 86400, cacheEverything: true }
             });
             if (!wdRes.ok) return;
@@ -2229,7 +2232,7 @@ export default {
       if (action === "trending_feed") {
         if (method !== "GET") return json({ error: "Use GET" }, 405, cors);
         const edgeCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
-        const edgeKey = new Request("https://trending-cache.internal/v2/tmdb-daily-and-theaters");
+        const edgeKey = new Request("https://trending-cache.internal/v3/tmdb-daily-and-theaters");
         if (edgeCache) {
           const cachedRes = await edgeCache.match(edgeKey).catch(() => null);
           if (cachedRes) {
@@ -2284,6 +2287,23 @@ export default {
           const theatricalWorld = (Array.isArray(worldCinemaRaw?.results) ? worldCinemaRaw.results : [])
             .slice(0, 20).map((x, i) => mapItem(x, i, "movie", "TMDB World Theaters")).filter(Boolean);
           if (!items.length && !theatricalIndia.length && !theatricalWorld.length) return json({ success: false, error: "TMDB trend source unavailable" }, 503, cors);
+          const allTrendObjs = [...items.slice(0, 14), ...theatricalIndia.slice(0, 10), ...theatricalWorld.slice(0, 10)];
+          const uniqueExternalKeys = [...new Map(allTrendObjs.filter(x => x?.tmdbId && !x.imdbId).map(x => [`${x.type === "series" ? "tv" : "movie"}_${x.tmdbId}`, { t: x.type === "series" ? "tv" : "movie", id: x.tmdbId }])).values()].slice(0, 26);
+          const extIdMap = new Map();
+          await Promise.race([
+            Promise.allSettled(uniqueExternalKeys.map(async k => {
+              const ex = await fetchTmdbList(`${k.t}/${k.id}/external_ids`);
+              const ii = String(ex?.imdb_id || "").trim().toLowerCase();
+              if (/^tt\d{6,10}$/.test(ii)) extIdMap.set(`${k.t}_${k.id}`, ii);
+            })),
+            new Promise(r => setTimeout(r, 2200))
+          ]);
+          for (const x of [...items, ...theatricalIndia, ...theatricalWorld]) {
+            if (!x?.imdbId && x?.tmdbId) {
+              const ii = extIdMap.get(`${x.type === "series" ? "tv" : "movie"}_${x.tmdbId}`);
+              if (ii) x.imdbId = ii;
+            }
+          }
           const payload = { success: true, source: items.length ? "TMDB Daily" : "TMDB Now Playing", updatedAt: Date.now(), items, theatricalIndia, theatricalWorld };
           const cached = new Response(JSON.stringify(payload), { status: 200, headers: { ...JSON_HEADERS, "Cache-Control": "public, max-age=1800" } });
           if (edgeCache) await edgeCache.put(edgeKey, cached.clone()).catch(() => {});
