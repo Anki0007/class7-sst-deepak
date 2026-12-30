@@ -622,33 +622,44 @@
       topHtml: `<div class="mr-quota-top-box mr-warn-ptr-box has-btn-arrow is-${esc(qSnap.blockedBy)}"><div class="mr-quota-top-head"><span class="mr-quota-top-k">${headTxt}</span><span class="mr-quota-top-try">TRY AGAIN IN</span>${renderWatchHTML(qSnap.retryAfterMs, "data-mr-quota-cd")}</div><span class="mr-warn-ptr-down" aria-hidden="true"></span></div>`
     };
   }
+
+  let detailBackdropObserver = null, detailBackdropObservedHero = null;
+  function stopDetailBackdropObserver() {
+    detailBackdropObserver?.disconnect();
+    detailBackdropObserver = null;
+    detailBackdropObservedHero = null;
+  }
+  function updateDetailBackdropBounds(hero) {
+    if (!hero?.isConnected) return;
+    const anchor = hero.querySelector('.mr-backdrop-anchor');
+    const cta = hero.querySelector('.mr-cta-row');
+    if (!anchor || !cta) return;
+    const heroTop = hero.getBoundingClientRect().top;
+    const anchorTop = anchor.getBoundingClientRect().top;
+    const buttonHeight = cta.getBoundingClientRect().height;
+    const buttonGap = parseFloat(getComputedStyle(cta).marginTop) || 0;
+    // The anchor stays before notices, even when a notice pushes the buttons down.
+    const height = Math.max(1, Math.round(anchorTop - heroTop + buttonGap + buttonHeight * 0.25));
+    const value = height + 'px';
+    if (hero.style.getPropertyValue('--mr-backdrop-height') !== value) {
+      hero.style.setProperty('--mr-backdrop-height', value);
+    }
+  }
+  function watchDetailBackdrop(hero) {
+    if (!hero?.isConnected) return;
+    if (detailBackdropObservedHero === hero) return;
+    stopDetailBackdropObserver();
+    if (!hero || typeof ResizeObserver === 'undefined') return;
+    detailBackdropObservedHero = hero;
+    detailBackdropObserver = new ResizeObserver(() => updateDetailBackdropBounds(hero));
+    hero.querySelectorAll('.mr-cinema-row, .mr-genre-row, .mr-cta-row').forEach(el => detailBackdropObserver.observe(el));
+  }
   function alignDetailWarningArrows(body) {
     if (!body) return;
-    const fadeHero = body.querySelector(".mr-cinema-hero.has-detail-fade-anchor");
-    const ctaRow = fadeHero?.querySelector(".mr-cta-row");
-    const fadeNotice = body.querySelector(".mr-age-gate-box, .mr-quota-top-box") || ctaRow;
-    if (fadeHero && fadeNotice) {
-      const hr = fadeHero.getBoundingClientRect();
-      const nr = fadeNotice.getBoundingClientRect();
-      const cr = ctaRow?.getBoundingClientRect();
-      if (hr.height > 0 && nr.top > hr.top) {
-        const quarterButtonPx = cr?.height ? cr.height * 0.25 : 0;
-        const noticeEndPx = Math.max(1, Math.min(hr.height, nr.top - hr.top + quarterButtonPx));
-        const end = Math.max(1, Math.min(100, (noticeEndPx / hr.height) * 100));
-        const fadeStart = Math.max(0, end - 18);
-        const fadeMid = Math.max(fadeStart + 1, end - 10);
-        const fadeNear = Math.max(fadeMid + 1, end - 3);
-        const fade = `linear-gradient(180deg, #000 0%, #000 ${fadeStart.toFixed(2)}%, rgba(0,0,0,.72) ${fadeMid.toFixed(2)}%, rgba(0,0,0,.22) ${fadeNear.toFixed(2)}%, transparent ${end.toFixed(2)}%)`;
-        const clipBottom = Math.max(0, hr.height - noticeEndPx);
-        fadeHero.style.setProperty("--mr-notice-fade-end", `${end.toFixed(2)}%`);
-        fadeHero.querySelectorAll(".mr-cinema-bg-img").forEach(img => {
-          img.style.height = "100%";
-          img.style.webkitMaskImage = fade;
-          img.style.maskImage = fade;
-          img.style.webkitClipPath = `inset(0 0 ${clipBottom.toFixed(2)}px 0)`;
-          img.style.clipPath = `inset(0 0 ${clipBottom.toFixed(2)}px 0)`;
-        });
-      }
+    const fadeHero = body.querySelector('.mr-cinema-hero.has-detail-fade-anchor');
+    if (fadeHero) {
+      updateDetailBackdropBounds(fadeHero);
+      watchDetailBackdrop(fadeHero);
     }
     if (!window.__mrArrowResizeBound) {
       window.__mrArrowResizeBound = true;
@@ -9209,6 +9220,7 @@
 
   let activeTrailerTeardown = null;
   function closeDetailSheet() {
+    stopDetailBackdropObserver();
     clearAgeCountdownTimer();
     clearAgeRetryTimer();
     clearHeroSlideTimer();
@@ -9881,7 +9893,7 @@
 
     const detailHtml = `
       <div class="mr-cinema-hero has-detail-fade-anchor${state.activeDetailState.trailerOpen ? " has-trailer-open" : ""}${(ageGateBanner || quotaSlots.topHtml) ? " has-detail-notice" : ""}">
-        ${heroBgHtml}
+        <div class="mr-cinema-backdrop" aria-hidden="true">${heroBgHtml}</div>
         <div class="mr-cinema-bg-scrim" aria-hidden="true"></div>
         <div class="mr-cinema-bg-tint" aria-hidden="true"></div>
         <div class="mr-cinema-row">
@@ -9916,6 +9928,7 @@
           </div>
         </div>
         ${item.genres?.length ? `<div class="mr-genre-row">${item.genres.slice(0, 4).map(g => `<span class="mr-genre-pill">${esc(g)}</span>`).join("")}</div>` : ""}
+        <div class="mr-backdrop-anchor" aria-hidden="true"></div>
         <div data-mr-age-gate-slot style="${ageGateBanner ? "position:relative;z-index:3;margin-top:9px;" : "display:none;"}">${ageGateBanner}</div>
         <div data-mr-quota-top style="${quotaSlots.topHtml ? "position:relative;z-index:3;margin-top:8px;" : "display:none;"}">${quotaSlots.topHtml}</div>
         <div class="mr-cta-row">

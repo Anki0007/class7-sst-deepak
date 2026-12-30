@@ -8130,3 +8130,40 @@ html.day-theme-active .mr-consent-backdrop .mr-consent-panel .mr-consent-primary
   -webkit-box-orient: initial;
   text-overflow: clip;
 }
+
+/* The backdrop uses one fixed, full-image surface for every slide. */
+#movie-detail-sheet .mr-cinema-backdrop {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: var(--mr-backdrop-height, 60%);
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 76%, rgba(0,0,0,.82) 88%, rgba(0,0,0,.4) 95%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 76%, rgba(0,0,0,.82) 88%, rgba(0,0,0,.4) 95%, transparent 100%);
+}
+#movie-detail-sheet .mr-backdrop-anchor {
+  display: block;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  pointer-events: none;
+}
+#movie-detail-sheet .mr-cinema-hero .mr-cinema-backdrop > .mr-cinema-bg-img,
+html.day-theme-active #movie-detail-sheet .mr-cinema-hero .mr-cinema-backdrop > .mr-cinema-bg-img {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  object-fit: fill !important;
+  object-position: center !important;
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+  -webkit-clip-path: none !important;
+  clip-path: none !important;
+}
