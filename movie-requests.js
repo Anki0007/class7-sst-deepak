@@ -9486,7 +9486,26 @@
         const card = e.target.closest("[data-mr-univ-uid]");
         if (!card) return;
         const picked = list.find(x => x.uid === card.dataset.mrUnivUid);
-        if (picked) openDetailSheet(picked);
+        if (picked) {
+          picked._parentUniverseSnapshot = {
+            groupName: data.groupName || "",
+            sourceUid: item.uid,
+            sourceItem: {
+              uid: item.uid,
+              imdbId,
+              title: item.title,
+              year: item.year || null,
+              type: item.type || null,
+              typeUncertain: !item.type,
+              poster: item.poster || "",
+              posterPool: (item.posterPool && item.posterPool.length) ? item.posterPool.slice(0, 3) : (item.poster ? [item.poster] : []),
+              rating: item.rating || null
+            },
+            pickedRel: picked._univRelation || "Same Universe",
+            items: list
+          };
+          openDetailSheet(picked);
+        }
       };
     };
 
@@ -9514,24 +9533,57 @@
       return { groupName: String(groupName || "").trim(), items };
     };
 
+    const buildSnapshotFallback = () => {
+      const snap = item._parentUniverseSnapshot;
+      if (!snap || !Array.isArray(snap.items)) return { groupName: "", items: [] };
+      const revRel = /^prequel$/i.test(snap.pickedRel) ? "Sequel" : (/^sequel$/i.test(snap.pickedRel) ? "Prequel" : "Same Universe");
+      const seenIds = new Set([imdbId, targetUid]);
+      const out = [];
+      if (snap.sourceItem && snap.sourceItem.imdbId && !seenIds.has(snap.sourceItem.imdbId)) {
+        seenIds.add(snap.sourceItem.imdbId);
+        out.push({ ...snap.sourceItem, _univRelation: revRel });
+      }
+      for (const s of snap.items) {
+        if (!s || seenIds.has(s.imdbId) || seenIds.has(s.uid)) continue;
+        seenIds.add(s.imdbId);
+        out.push({ ...s, _univRelation: "Same Universe" });
+      }
+      return { groupName: snap.groupName || "", items: out };
+    };
+
     const cacheKey = `univ_${imdbId}`;
     const cached = item._universeData || enrichCache.get(cacheKey);
-    if (cached && Array.isArray(cached.items)) {
-      if (cached.items.length) paintUniverse(cached);
+    if (cached && Array.isArray(cached.items) && cached.items.length) {
+      paintUniverse(cached);
       return;
     }
 
-    if (!navigator.onLine || signal?.aborted) return;
+    if (!navigator.onLine || signal?.aborted) {
+      const snapOnly = buildSnapshotFallback();
+      if (snapOnly.items.length) paintUniverse(snapOnly);
+      return;
+    }
     try {
       const effT = (item.type === "series" || item.type === "anime" || item.type === "tv") ? "series" : "movie";
       const data = await fetchJSON(
         `${getWorkerBase()}?action=show_universe&id=${encodeURIComponent(imdbId)}&t=${encodeURIComponent(effT)}&q=${encodeURIComponent(item.title || "")}`,
         signal,
-        5500
+        9000
       );
-      if (!data?.success || signal?.aborted || state.activeDetailItem?.uid !== targetUid) return;
-      const normalized = normalizeList(data.items, data.groupName);
-      enrichCache.set(cacheKey, normalized);
+      if (signal?.aborted || state.activeDetailItem?.uid !== targetUid) return;
+      const normalized = (data?.success) ? normalizeList(data.items, data.groupName) : { groupName: "", items: [] };
+      const snapFb = buildSnapshotFallback();
+      if (snapFb.items.length) {
+        if (!normalized.groupName && snapFb.groupName) normalized.groupName = snapFb.groupName;
+        const have = new Set(normalized.items.map(x => x.imdbId));
+        for (const fb of snapFb.items) {
+          if (fb.imdbId && !have.has(fb.imdbId)) {
+            have.add(fb.imdbId);
+            normalized.items.push(fb);
+          }
+        }
+      }
+      if (normalized.items.length || data?.success) enrichCache.set(cacheKey, normalized);
       if (!normalized.items.length) return;
       paintUniverse(normalized);
 
