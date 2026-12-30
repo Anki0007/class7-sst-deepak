@@ -7993,9 +7993,10 @@ html.day-theme-active .mr-consent-backdrop .mr-consent-panel .mr-consent-primary
   position:absolute; z-index:8; left:0; right:0; bottom:0;
   transform:translateZ(0);
   display:flex; align-items:center; justify-content:space-evenly;
-  flex-wrap:nowrap; gap:2px; padding:3.5px 3px; box-sizing:border-box;
-  background:rgba(13,18,26,.92); color:#fff; line-height:1.15;
-  font:700 8.2px/1.15 Arial,sans-serif; white-space:nowrap;
+  flex-wrap:nowrap; padding:4px 4px; box-sizing:border-box;
+  background:linear-gradient(180deg, rgba(12,17,26,.84) 0%, rgba(8,12,19,.96) 100%);
+  color:#fff; line-height:1.15;
+  font:700 8.5px/1.15 Arial,sans-serif; white-space:nowrap;
   border-top:1px solid rgba(255,255,255,.16);
   pointer-events:none; overflow:hidden;
 }
@@ -8005,40 +8006,35 @@ html.day-theme-active .mr-consent-backdrop .mr-consent-panel .mr-consent-primary
   border:1px solid rgba(255,255,255,.24);
 }
 .mr-poster-score-strip.is-pair {
-  justify-content:space-evenly; gap:4px; padding:3.5px 5px;
+  justify-content:space-evenly; padding:4px 5px;
 }
 .mr-poster-score-strip.is-compact {
-  padding:2.5px 2px; gap:1.5px; font-size:6.8px;
+  padding:3px 3px; font-size:7.6px;
 }
 .mr-poster-score-strip.is-compact.is-single {
-  right:3px; bottom:3px; padding:2px 5.5px; border-radius:5px;
+  right:3px; bottom:3px; padding:2.5px 6px; border-radius:5px;
 }
 .mr-poster-score-strip.is-compact.is-pair {
-  padding:2.5px 3.5px; gap:3px;
+  padding:3px 4px;
 }
 @supports (font-size:1cqw) {
   .mr-hero-poster { container-type:inline-size; }
-  .mr-hero-poster > .mr-poster-score-strip { font-size:clamp(6.8px, 6.2cqw, 9px); }
+  .mr-hero-poster > .mr-poster-score-strip { font-size:clamp(7.5px, 6.6cqw, 9.2px); }
   .mr-hero-poster > .mr-poster-score-strip.is-single,
-  .mr-hero-poster > .mr-poster-score-strip.is-pair { font-size:clamp(7.4px, 6.7cqw, 9.5px); }
-  .mr-poster-score-strip.is-compact { font-size:clamp(5.2px, 5.9cqw, 7.5px); }
-  .mr-poster-score-strip.is-compact.is-single,
-  .mr-poster-score-strip.is-compact.is-pair { font-size:clamp(6.2px, 7.1cqw, 8.5px); }
+  .mr-hero-poster > .mr-poster-score-strip.is-pair { font-size:clamp(8.0px, 7.2cqw, 9.8px); }
+  .mr-poster-score-strip.is-compact { font-size:clamp(6.8px, 7.4cqw, 8.6px); }
+  .mr-poster-score-strip.is-compact.is-trio { font-size:clamp(6.4px, 6.9cqw, 8.2px); }
 }
 
 .mr-poster-score-page {
   display:none; width:100%; min-width:0;
-  align-items:center; justify-content:space-evenly; gap:2px;
-}
-.mr-poster-score-strip.is-compact .mr-poster-score-page {
-  gap:1.5px;
+  align-items:center; justify-content:space-evenly;
 }
 .mr-poster-score-page.is-active {
   display:flex;
   animation:mrScoreFlipIn 180ms ease-out;
 }
 .mr-poster-score-page.is-cnt-1 { justify-content:center; }
-.mr-poster-score-page.is-cnt-2 { justify-content:space-evenly; gap:4px; }
 @keyframes mrScoreFlipIn {
   from { opacity:.25; transform:translateY(2px); }
   to { opacity:1; transform:none; }
@@ -8048,12 +8044,19 @@ html.day-theme-active .mr-consent-backdrop .mr-consent-panel .mr-consent-primary
 }
 
 .mr-poster-score {
-  display:inline-flex; align-items:center; gap:2px;
+  display:inline-flex; align-items:center; justify-content:center; gap:2.5px;
   white-space:nowrap; flex:0 0 auto; font-variant-numeric:tabular-nums;
+}
+.mr-poster-score-strip:not(.is-single) .mr-poster-score + .mr-poster-score {
+  padding-left:3.5px;
+  border-left:1px solid rgba(255,255,255,.15);
+}
+.mr-poster-score-strip.is-compact .mr-poster-score + .mr-poster-score {
+  padding-left:2.5px;
 }
 .mr-poster-score b {
   display:inline-flex; align-items:center; justify-content:center;
-  font-size:.86em; font-weight:900; line-height:1; flex:none;
+  font-size:.86em; font-weight:900; line-height:1; flex:none; letter-spacing:-.02em;
 }
 .mr-poster-score.is-imdb b {
   color:#111827; background:#f5c518; border-radius:3px;
@@ -8069,11 +8072,11 @@ html.day-theme-active .mr-consent-backdrop .mr-consent-panel .mr-consent-primary
 }
 .mr-poster-score.is-tmdb b {
   color:#041b24; background:#01b4e4; border-radius:3px;
-  padding:1px 2.2px; font-size:.7em;
+  padding:1px 2px; font-size:.7em;
 }
 .mr-poster-score.is-tvmaze b {
   color:#fff; background:#3c948b; border-radius:3px;
-  padding:1px 2.2px; font-size:.74em;
+  padding:1px 2px; font-size:.74em;
 }
 .mr-poster-score.is-anilist b {
   color:#061826; background:#02a9ff; border-radius:3px;
@@ -8081,7 +8084,7 @@ html.day-theme-active .mr-consent-backdrop .mr-consent-panel .mr-consent-primary
 }
 .mr-poster-score.is-mal b {
   color:#fff; background:#2e51a2; border-radius:3px;
-  padding:1px 2.2px; font-size:.72em;
+  padding:1px 2px; font-size:.72em;
 }
 .mr-poster-score.is-generic b {
   color:#fff; background:#6d28d9; border-radius:3px;

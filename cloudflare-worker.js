@@ -992,13 +992,14 @@ export default {
         if (method !== "GET") return json({ error: "Use GET" }, 405, cors);
         const rawId = cleanMovieReqText(url.searchParams.get("id") || "", 20).toLowerCase();
         const imdbId = /^tt\d{6,10}$/.test(rawId) ? rawId : "";
+        const tmdbParamId = cleanMovieReqText(url.searchParams.get("tmdb") || "", 16).replace(/\D/g, "");
         const titleQ = cleanMovieReqText(url.searchParams.get("q") || "", 120);
         const yearNum = parseInt(url.searchParams.get("y") || "", 10);
         const yearVal = Number.isFinite(yearNum) && yearNum >= 1880 && yearNum <= 2100 ? yearNum : null;
         const typeParam = cleanMovieReqText(url.searchParams.get("t") || "", 16).toLowerCase();
-        if (!imdbId && titleQ.length < 1) return json({ error: "Valid IMDb ID or title required" }, 400, cors);
+        if (!imdbId && !tmdbParamId && titleQ.length < 1) return json({ error: "Valid IMDb ID or title required" }, 400, cors);
 
-        const edgeCacheKey = new Request(`https://ola-media-cache.internal/v4?id=${encodeURIComponent(imdbId)}&q=${encodeURIComponent(normMediaTitle(titleQ))}&y=${yearVal || ""}&t=${encodeURIComponent(typeParam)}`);
+        const edgeCacheKey = new Request(`https://ola-media-cache.internal/v5?id=${encodeURIComponent(imdbId)}&tmdb=${encodeURIComponent(tmdbParamId)}&q=${encodeURIComponent(normMediaTitle(titleQ))}&y=${yearVal || ""}&t=${encodeURIComponent(typeParam)}`);
         const edgeCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
         if (edgeCache) {
           const cachedRes = await edgeCache.match(edgeCacheKey).catch(() => null);
@@ -1187,11 +1188,11 @@ export default {
         const fanartBackdrops = [];
         const fanartPosters = [];
         const tmdbKey = String(env.TMDB_API_KEY || "").trim();
-        const tmdbEnrichPromise = (tmdbKey && (imdbId || titleQ)) ? (async () => {
+        const tmdbEnrichPromise = (tmdbKey && (imdbId || tmdbParamId || titleQ)) ? (async () => {
           try {
             let tmdbType = wantsSeries ? "tv" : "movie";
-            let tmdbId = null;
-            if (imdbId) {
+            let tmdbId = tmdbParamId ? Number(tmdbParamId) : null;
+            if (!tmdbId && imdbId) {
               const fRes = await fetch(`https://api.themoviedb.org/3/find/${encodeURIComponent(imdbId)}?external_source=imdb_id&api_key=${encodeURIComponent(tmdbKey)}`, {
                 cf: { cacheTtl: 86400, cacheEverything: true }
               });
@@ -1202,6 +1203,28 @@ export default {
               else if (!wantsSeries && mov?.id) { tmdbType = "movie"; tmdbId = mov.id; }
               else if (tv?.id) { tmdbType = "tv"; tmdbId = tv.id; }
               else if (mov?.id) { tmdbType = "movie"; tmdbId = mov.id; }
+            }
+            if (!tmdbId && titleQ) {
+              const sPath = wantsSeries ? "tv" : (typeParam === "movie" ? "movie" : "multi");
+              const sRes = await fetch(`https://api.themoviedb.org/3/search/${sPath}?query=${encodeURIComponent(titleQ)}${yearVal && sPath !== "multi" ? `&${sPath === "tv" ? "first_air_date_year" : "year"}=${yearVal}` : ""}&include_adult=false&api_key=${encodeURIComponent(tmdbKey)}`, {
+                cf: { cacheTtl: 21600, cacheEverything: true }
+              });
+              if (sRes.ok) {
+                const sJson = await sRes.json().catch(() => null);
+                const nt = normMediaTitle(titleQ);
+                const pool = (Array.isArray(sJson?.results) ? sJson.results : []).filter(x => !x?.adult && (x?.media_type === "movie" || x?.media_type === "tv" || sPath !== "multi"));
+                const hit = pool.find(x => {
+                  const xt = normMediaTitle(x.title || x.name || "");
+                  const dt = String(x.release_date || x.first_air_date || "");
+                  const xy = /^\d{4}/.test(dt) ? Number(dt.slice(0, 4)) : 0;
+                  return xt === nt && (!yearVal || !xy || Math.abs(xy - yearVal) <= 2);
+                }) || pool[0];
+                if (hit?.id) {
+                  tmdbId = hit.id;
+                  if (hit.media_type === "tv") tmdbType = "tv";
+                  else if (hit.media_type === "movie") tmdbType = "movie";
+                }
+              }
             }
             if (tmdbId) {
               const dRes = await fetch(`https://api.themoviedb.org/3/${tmdbType}/${tmdbId}?append_to_response=images,videos${fanartKey ? ",external_ids" : ""}&api_key=${encodeURIComponent(tmdbKey)}`, {
@@ -1804,7 +1827,7 @@ export default {
         const typeParam = cleanMovieReqText(url.searchParams.get("t") || "", 16).toLowerCase();
         if (!imdbId && !tmdbParam) return json({ error: "Valid IMDb or TMDB ID required" }, 400, cors);
 
-        const edgeCacheKey = new Request(`https://show-credits-cache.internal/v2?id=${encodeURIComponent(imdbId)}&tmdb=${encodeURIComponent(tmdbParam)}&t=${encodeURIComponent(typeParam)}`);
+        const edgeCacheKey = new Request(`https://show-credits-cache.internal/v3?id=${encodeURIComponent(imdbId)}&tmdb=${encodeURIComponent(tmdbParam)}&t=${encodeURIComponent(typeParam)}`);
         const edgeCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
         if (edgeCache) {
           const cachedRes = await edgeCache.match(edgeCacheKey).catch(() => null);
@@ -1885,8 +1908,8 @@ export default {
             tmdbExtra.tmdbId = tId;
             tmdbExtra.type = tType === "tv" ? "series" : "movie";
             const detEp = tType === "tv"
-              ? `https://api.themoviedb.org/3/tv/${tId}?append_to_response=aggregate_credits,external_ids,content_ratings&api_key=${encodeURIComponent(tmdbKey)}`
-              : `https://api.themoviedb.org/3/movie/${tId}?append_to_response=credits,external_ids,release_dates&api_key=${encodeURIComponent(tmdbKey)}`;
+              ? `https://api.themoviedb.org/3/tv/${tId}?append_to_response=aggregate_credits,external_ids,content_ratings,images&api_key=${encodeURIComponent(tmdbKey)}`
+              : `https://api.themoviedb.org/3/movie/${tId}?append_to_response=credits,external_ids,release_dates,images&api_key=${encodeURIComponent(tmdbKey)}`;
             const detRes = await fetch(detEp, { cf: { cacheTtl: 21600, cacheEverything: true } });
             if (!detRes.ok) return;
             const dj = await detRes.json().catch(() => null);
@@ -1941,6 +1964,29 @@ export default {
                 if (cert) tmdbExtra.certs.push({ val: cert, src: `TMDB ${cc}` });
               }
             }
+            const scPosters = [];
+            if (dj.poster_path && /^\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$/i.test(dj.poster_path)) {
+              scPosters.push(`https://image.tmdb.org/t/p/w500${dj.poster_path}`);
+            }
+            for (const p of (Array.isArray(dj?.images?.posters) ? dj.images.posters : []).filter(p => !p?.aspect_ratio || p.aspect_ratio < 0.92).slice(0, 24)) {
+              if (p?.file_path && /^\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$/i.test(p.file_path)) {
+                const u = `https://image.tmdb.org/t/p/w500${p.file_path}`;
+                if (!scPosters.includes(u)) scPosters.push(u);
+              }
+            }
+            const scBgs = [];
+            if (dj.backdrop_path && /^\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$/i.test(dj.backdrop_path)) {
+              scBgs.push(`https://image.tmdb.org/t/p/w780${dj.backdrop_path}`);
+            }
+            for (const b of (Array.isArray(dj?.images?.backdrops) ? dj.images.backdrops : []).slice(0, 24)) {
+              if (b?.aspect_ratio && b.aspect_ratio < 1.15) continue;
+              if (b?.file_path && /^\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$/i.test(b.file_path)) {
+                const u = `https://image.tmdb.org/t/p/w780${b.file_path}`;
+                if (!scBgs.includes(u)) scBgs.push(u);
+              }
+            }
+            if (scPosters.length) { tmdbExtra.poster = scPosters[0]; tmdbExtra.posters = scPosters; }
+            if (scBgs.length) { tmdbExtra.background = scBgs[0]; tmdbExtra.backgrounds = scBgs; }
             const cj = tType === "tv" ? dj.aggregate_credits : dj.credits;
             const cArr = Array.isArray(cj?.cast) ? cj.cast : [];
             const krArr = Array.isArray(cj?.crew) ? cj.crew : [];

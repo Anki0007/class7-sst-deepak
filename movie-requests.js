@@ -2438,16 +2438,17 @@
     const sig = list.map(r => `${r.kind}:${r.value}`).join(",");
     const clsParts = ["mr-poster-score-strip"];
     if (compact) clsParts.push("is-compact");
+    const compactWidePerPage = (compact && list.length >= 3 && list.slice(0, 3).filter(r => r.kind !== "tomato" && r.kind !== "metacritic").length >= 2) ? 2 : 3;
     if (list.length === 1) {
       clsParts.push("is-single");
       return `<div class="${clsParts.join(" ")}" data-mr-strip-sig="${esc(sig)}">${renderScoreBadge(list[0], 1)}</div>`;
     }
-    if (list.length <= 3) {
+    if (list.length <= compactWidePerPage) {
       clsParts.push(list.length === 2 ? "is-pair" : "is-trio");
       return `<div class="${clsParts.join(" ")}" data-mr-strip-sig="${esc(sig)}">${list.map(r => renderScoreBadge(r, list.length)).join("")}</div>`;
     }
     const pages = [];
-    for (let i = 0; i < list.length; i += 3) pages.push(list.slice(i, i + 3));
+    for (let i = 0; i < list.length; i += compactWidePerPage) pages.push(list.slice(i, i + compactWidePerPage));
     clsParts.push("is-multi");
     window.setTimeout(ensureScoreFlipTicker, 0);
     return `<div class="${clsParts.join(" ")}" data-mr-strip-sig="${esc(sig)}" data-mr-score-pages="${pages.length}" data-mr-score-page="0">${pages.map((chunk, idx) => `<span class="mr-poster-score-page${idx === 0 ? " is-active" : ""} is-cnt-${chunk.length}">${chunk.map(r => renderScoreBadge(r, chunk.length)).join("")}</span>`).join("")}</div>`;
@@ -3073,7 +3074,7 @@
       const out = (Array.isArray(data?.metas) ? data.metas : []).slice(0, 20).map((m, idx) => {
         const id = m.id && /^tt\d+/i.test(m.id) ? m.id : null;
         const { year, endYear } = parseYearFromReleaseInfo(m.releaseInfo);
-        const poster = m.poster || (id ? `https://images.metahub.space/poster/medium/${id}/img` : null);
+        const poster = cleanImgUrl(m.poster) || null;
         const rVal = m.imdbRating && !isNaN(Number(m.imdbRating)) ? Number(m.imdbRating) : null;
         return {
           uid: id ? `imdb_${id}` : `cmg_${t}_${normStr(m.name)}_${year || ""}`, title: m.name || "", year, endYear,
@@ -4017,7 +4018,7 @@
     const validTmdb = tmdbId ? String(tmdbId).replace(/\D/g, "") : "";
     if ((!validImdb && !validTmdb) || !navigator.onLine) return null;
     const effT = (itemType === "series" || itemType === "anime" || itemType === "tv") ? "series" : (itemType === "movie" ? "movie" : "");
-    const key = `w_sc_v2_${validImdb || ("tmdb_" + validTmdb)}_${effT}`;
+    const key = `w_sc_v3_${validImdb || ("tmdb_" + validTmdb)}_${effT}`;
     if (enrichCache.has(key)) return enrichCache.get(key);
     try {
       const qs = new URLSearchParams({ action: "show_credits" });
@@ -4030,6 +4031,8 @@
       const directors = Array.isArray(data.directors) ? data.directors : [];
       const writers = Array.isArray(data.writers) ? data.writers : [];
       const age = Array.isArray(data.certs) && data.certs.length ? pickFirstValidAge(data.certs, "TMDB") : null;
+      const scPosters = Array.isArray(data.posters) ? data.posters.map(cleanImgUrl).filter(Boolean) : [];
+      const scBgs = Array.isArray(data.backgrounds) ? data.backgrounds.map(cleanImgUrl).filter(Boolean) : [];
       const res = {
         imdbId: data.imdbId || validImdb || null,
         tmdbId: data.tmdbId || (validTmdb ? Number(validTmdb) : null),
@@ -4047,6 +4050,10 @@
         languages: Array.isArray(data.languages) ? data.languages : [],
         plot: data.plot || "",
         tagline: data.tagline || null,
+        poster: cleanImgUrl(data.poster) || scPosters[0] || null,
+        posterPool: scPosters,
+        background: cleanImgUrl(data.background) || scBgs[0] || null,
+        backgrounds: scBgs,
         rating: data.rating || null,
         ratingSource: data.ratingSource || null,
         ratingVotes: data.ratingVotes || null,
@@ -4554,11 +4561,29 @@
       const bestWords = normBestT.split(" ").filter(Boolean);
       const extraWords = Math.max(0, bestWords.length - Math.max(1, qKeyTokens.length));
 
+      const rawRate = Number(item.rating || 0);
+      const votes = Number(item.ratingVotes || 0);
+      const isPopularHit = Boolean(
+        item.trendingRank
+        || (item.imdbRank && item.imdbRank <= 2500)
+        || votes >= 12000
+        || (item.popularity && item.popularity >= 22)
+        || ((item.sources || []).length >= 2 && rawRate >= 7.2)
+      );
+      const obscureUnvotedNamesake = !isPopularHit && (!votes || votes < 1500) && (!rawRate || rawRate < 7.0 || (item.year && item.year < 1995));
+
       let relTier = 0;
-      if (exactMain || exactCoreMain || exactCorr || (startsMain && bestTok >= 0.85)) relTier = 4;
-      else if (phraseMain || bestSim >= 0.80 || (qKeyTokens.length >= 2 && bestCoveredCount === qKeyTokens.length) || startsAny || (wordHitMain && bestTok >= 0.78)) relTier = 3;
-      else if (wordHitAny || bestTok >= 0.70 || bestSim >= 0.62) relTier = 2;
-      else if (isCreditMatch) relTier = 1;
+      if (exactMain || exactCoreMain || exactCorr || (startsMain && bestTok >= 0.85)) {
+        relTier = (obscureUnvotedNamesake && !exactCorr) ? 3 : 4;
+      } else if (phraseMain && isPopularHit && (startsAny || bestTok >= 0.75)) {
+        relTier = 4;
+      } else if (phraseMain || bestSim >= 0.80 || (qKeyTokens.length >= 2 && bestCoveredCount === qKeyTokens.length) || startsAny || (wordHitMain && bestTok >= 0.78)) {
+        relTier = 3;
+      } else if (wordHitAny || bestTok >= 0.70 || bestSim >= 0.62) {
+        relTier = 2;
+      } else if (isCreditMatch) {
+        relTier = 1;
+      }
       if (parsed.year && item.year === parsed.year && relTier >= 2 && relTier < 4) relTier = Math.min(4, relTier + 1);
 
       const isVerifiedMedia = Boolean(
@@ -4570,28 +4595,26 @@
       );
       const credTier = (isVerifiedMedia && !item.isWikiFallback) ? 1 : ((item.poster && item.rating) ? 1 : 0);
 
-      const rawRate = Number(item.rating || 0);
-      const votes = Number(item.ratingVotes || 0);
       const effRating = (rawRate > 0 && votes > 0 && votes < 35)
         ? ((rawRate * votes + 6.4 * 35) / (votes + 35))
         : (credTier === 0 && rawRate > 6.6 ? 6.6 : rawRate);
 
-      // Fame & Search-Popularity score: Trending + Most Searched (IMDb Rank) + Most Voted + Multi-Source
+      // Netflix/Prime style Fame & Popularity: Trending + Most Searched + Most Voted + Multi-Source
       const pop = computePopularityScore(item);
-      const trBoost = item.trendingRank ? Math.max(60, 260 - item.trendingRank * 2) : 0;
-      const imdbSearchBoost = (item.imdbRank && item.imdbRank < 60000) ? Math.max(15, 250 - Math.log10(Math.max(1, item.imdbRank)) * 52) : 0;
-      const votedBoost = votes > 0 ? Math.min(250, Math.log10(Math.max(1, votes)) * 42) : 0;
-      const srcFame = Math.min(85, Math.max(0, (item.sources || []).length - 1) * 32)
-        + (item.tvmazeWeight ? Math.min(60, item.tvmazeWeight * 0.6) : 0)
-        + (item.popularity ? Math.min(75, item.popularity * 0.75) : 0);
+      const trBoost = item.trendingRank ? Math.max(140, 520 - item.trendingRank * 6) : 0;
+      const imdbSearchBoost = (item.imdbRank && item.imdbRank < 60000) ? Math.max(25, 400 - Math.log10(Math.max(1, item.imdbRank)) * 78) : 0;
+      const votedBoost = votes > 0 ? Math.min(420, Math.log10(Math.max(1, votes)) * 75) : 0;
+      const srcFame = Math.min(130, Math.max(0, (item.sources || []).length - 1) * 45)
+        + (item.tvmazeWeight ? Math.min(80, item.tvmazeWeight * 0.8) : 0)
+        + (item.popularity ? Math.min(180, item.popularity * 1.6) : 0);
       const fameScore = trBoost + imdbSearchBoost + votedBoost + srcFame;
-      const lovedScore = effRating * 26;
+      const lovedScore = effRating * 30;
 
-      // Keep exact/core/prefix closeness clear while allowing iconic hits to beat obscure low-rated namesakes
-      const lowRatedObscureExact = (rawRate > 0 && rawRate < 5.0 && votes < 5000 && !item.trendingRank && (!item.imdbRank || item.imdbRank > 15000));
-      let closeness = bestTok * 85 + bestSim * 85 - Math.min(48, extraWords * 9);
-      if (exactMain) closeness += lowRatedObscureExact ? 65 : 275;
-      else if (exactCoreMain) closeness += lowRatedObscureExact ? 55 : 235;
+      // Let major trending/most-voted hits naturally rise above obscure namesakes
+      const lowRatedObscureExact = obscureUnvotedNamesake || (rawRate > 0 && rawRate < 5.0 && votes < 5000 && !item.trendingRank && (!item.imdbRank || item.imdbRank > 15000));
+      let closeness = bestTok * 75 + bestSim * 75 - Math.min(42, extraWords * 7);
+      if (exactMain) closeness += lowRatedObscureExact ? 35 : 220;
+      else if (exactCoreMain) closeness += lowRatedObscureExact ? 30 : 190;
       else if (exactCorr) closeness += 190;
       else if (startsMain) closeness += 135;
       else if (phraseMain) closeness += 90;
@@ -4717,11 +4740,12 @@
     const isObj = itemOrId && typeof itemOrId === "object";
     const imdbId = isObj ? String(itemOrId.imdbId || "").trim() : String(itemOrId || "").trim();
     const validId = /^tt\d{6,10}$/i.test(imdbId) ? imdbId.toLowerCase() : "";
+    const tmdbQ = isObj && itemOrId.tmdbId ? String(itemOrId.tmdbId).replace(/\D/g, "") : "";
     const titleQ = isObj ? String(itemOrId.title || "").trim() : "";
     const yearQ = isObj && itemOrId.year ? String(itemOrId.year).trim() : "";
     const typeQ = isObj && itemOrId.type ? String(itemOrId.type).trim() : "";
-    if (!validId && titleQ.length < 1) return null;
-    const k = `ola_media_${validId || normStr(titleQ)}_${yearQ}_${typeQ}`;
+    if (!validId && !tmdbQ && titleQ.length < 1) return null;
+    const k = `ola_media_${validId || normStr(titleQ)}_${tmdbQ}_${yearQ}_${typeQ}`;
     if (enrichCache.has(k)) {
       const cached = enrichCache.get(k);
       if (isObj) { itemOrId._olaChecked = true; itemOrId._olaUnknownAction = false; }
@@ -4730,6 +4754,7 @@
     try {
       const qs = new URLSearchParams({ action: "olamovies_media" });
       if (validId) qs.set("id", validId);
+      if (tmdbQ) qs.set("tmdb", tmdbQ);
       if (titleQ) qs.set("q", titleQ);
       if (yearQ) qs.set("y", yearQ);
       if (typeQ) qs.set("t", typeQ);
@@ -5272,11 +5297,11 @@
       if (domThumbState) item._mrSuggestionThumbState = domThumbState;
       const hasThumbnail = thumbState === 'missing' ? false : (thumbState === 'loaded' ? true : Boolean(item._mrSuggestionThumbUrl
         || cleanImgUrl(item.poster)
-        || (Array.isArray(item.posterPool) && item.posterPool.some(url => cleanImgUrl(url)))
-        || (item.imdbId && /^tt\d{6,10}$/i.test(item.imdbId))));
+        || (Array.isArray(item.posterPool) && item.posterPool.some(url => cleanImgUrl(url)))));
       const age = sanitizeAgeDisplay(item.age) || normalizeAge(item.certification || item.contentRating || item.rated || "", item.age?.src || "");
       const is18Plus = item.isAdult === true || Number(age?.minAge || 0) >= 18;
-      const tier = !hasThumbnail ? 2 : ((is18Plus || isSearchSuggestionAdultItem(item) || getAdultBlurState(item).blur) ? 1 : 0);
+      const isBlurred = Boolean(is18Plus || isSearchSuggestionAdultItem(item) || getAdultBlurState(item).blur);
+      const tier = !hasThumbnail ? 2 : (isBlurred ? 1 : 0);
       safetyTier.set(item, tier);
     }
     list.sort((a, b) => (safetyTier.get(a) - safetyTier.get(b)) || (originalOrder.get(a) - originalOrder.get(b)));
