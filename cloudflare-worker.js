@@ -2517,7 +2517,7 @@ export default {
 
             const grpTasks = [];
             grpTasks.push((async () => {
-              const revSql = `SELECT DISTINCT ?relImdb ?relKind WHERE { { ?rel wdt:P155 wd:${rootQid} . BIND("Sequel" AS ?relKind) } UNION { ?rel wdt:P156 wd:${rootQid} . BIND("Prequel" AS ?relKind) } UNION { ?rel wdt:P4969 wd:${rootQid} . BIND("Spin-off" AS ?relKind) } ?rel wdt:P345 ?relImdb . FILTER NOT EXISTS { ?rel wdt:P31 wd:Q21191270 } FILTER NOT EXISTS { ?rel wdt:P31 wd:Q3464665 } } LIMIT 30`;
+              const revSql = `SELECT DISTINCT ?rel ?relImdb ?relKind WHERE { { ?rel wdt:P155 wd:${rootQid} . BIND("Sequel" AS ?relKind) } UNION { ?rel wdt:P156 wd:${rootQid} . BIND("Prequel" AS ?relKind) } UNION { ?rel wdt:P4969 wd:${rootQid} . BIND("Spin-off" AS ?relKind) } ?rel wdt:P345 ?relImdb . FILTER NOT EXISTS { ?rel wdt:P31 wd:Q21191270 } FILTER NOT EXISTS { ?rel wdt:P31 wd:Q3464665 } } LIMIT 30`;
               const r = await fetchJsonTimeout(
                 `https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(revSql)}`,
                 { ...wikiHeaders, "Accept": "application/sparql-results+json" },
@@ -2525,7 +2525,10 @@ export default {
               );
               for (const b of (r?.results?.bindings || [])) {
                 const cid = b?.relImdb?.value || "";
-                if (cid) upsertConn(cid, { relation: b?.relKind?.value || "Same Universe" });
+                const relKind = b?.relKind?.value || "Same Universe";
+                const rq = (b?.rel?.value || "").split("/").pop() || "";
+                if (rq) queueDirectQid(rq, relKind);
+                if (cid) upsertConn(cid, { relation: relKind });
               }
             })());
 

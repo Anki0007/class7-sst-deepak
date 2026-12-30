@@ -5047,7 +5047,7 @@
     }
     let jobsSettled = false;
     const allJobsDone = Promise.allSettled(jobs).then(() => { jobsSettled = true; });
-    await withCap(allJobsDone, 4200);
+    await withCap(allJobsDone, 3400);
     if ((!item.age || collectPosterScores(item, item.rating ? item.ratingSource : "").length < 2) && (item.imdbId || item.title) && !item._workerCertChecked && !signal?.aborted) {
       const wc = await withCap(fetchWorkerCerts(item, signal, 3800), 4000);
       if (wc) applyEnrichmentToItem(item, wc);
@@ -5083,7 +5083,7 @@
         }
       }));
     }
-    if (f2.length) await withCap(Promise.allSettled(f2), 3600);
+    if (f2.length) await withCap(Promise.allSettled(f2), 900);
     // Keep reference to any still-running cast/photo jobs so openDetail patches Cast & Crew live when they finish
     item._pendingCastContinuation = (!jobsSettled || photoBgPromise)
       ? Promise.allSettled([allJobsDone, photoBgPromise || Promise.resolve()]).then(async () => {
