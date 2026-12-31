@@ -184,17 +184,19 @@ window.attachEpisodeNavOverlay = function(containerEl, entry, meta, serverPref, 
 
     if (!document.getElementById('psp-ep-nav-css')) {
         document.head.insertAdjacentHTML('beforeend', `<style id="psp-ep-nav-css">
-.psp-ep-edge{position:absolute;top:50%;transform:translateY(-50%);z-index:26;display:flex;align-items:center;gap:6px;max-width:176px;padding:5px 7px;border-radius:12px;border:1px solid rgba(56,189,248,.48);background:rgba(9,14,26,.92);color:#f8fafc;cursor:pointer;pointer-events:auto;touch-action:manipulation;text-align:left;box-shadow:0 4px 14px rgba(0,0,0,.62);transition:opacity .22s ease,transform .14s ease}
+.psp-ep-edge{position:absolute;top:50%;transform:translateY(-50%);z-index:26;display:flex;flex-direction:column;align-items:stretch;gap:5px;width:118px;max-width:124px;height:auto!important;padding:6px;border-radius:12px;border:1px solid rgba(56,189,248,.48);background:rgba(9,14,26,.92);color:#f8fafc;cursor:pointer;pointer-events:auto;touch-action:manipulation;text-align:left;white-space:normal!important;overflow:visible!important;box-shadow:0 4px 14px rgba(0,0,0,.62);transition:opacity .22s ease,transform .14s ease}
 .psp-ep-edge.is-prev{left:8px}
-.psp-ep-edge.is-next{right:8px;flex-direction:row-reverse;text-align:right}
+.psp-ep-edge.is-next{right:8px}
 .psp-ep-edge:active{transform:translateY(-50%) scale(.96)}
-.psp-ep-edge-thumb{width:46px;height:28px;flex:none;border-radius:6px;object-fit:cover;background:#1e293b;border:1px solid rgba(148,163,184,.28)}
-.psp-ep-edge-meta{min-width:0;display:flex;flex-direction:column;gap:1px}
-.psp-ep-edge-dir{font-size:9px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:#38bdf8;white-space:nowrap}
-.psp-ep-edge-title{font-size:10.5px;font-weight:800;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:104px}
+.psp-ep-edge-dir{font-size:9px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#38bdf8;text-align:center;line-height:1.1;white-space:nowrap}
+.psp-ep-edge-thumb{width:100%;height:auto;aspect-ratio:16/9;flex:none;display:block;border-radius:7px;object-fit:cover;background:#1e293b;border:1px solid rgba(148,163,184,.28)}
+.psp-ep-edge-meta{min-width:0;display:block;text-align:left;line-height:1.3;white-space:normal!important;overflow:visible!important;word-break:break-word;overflow-wrap:anywhere}
+.psp-ep-edge-code{display:inline;font-size:9.5px;font-weight:900;letter-spacing:.04em;color:#38bdf8;margin-right:4px}
+.psp-ep-edge-title{display:inline;font-size:10px;font-weight:800;color:#f8fafc;white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
 #pro-stream-player-modal.is-ui-hidden .psp-ep-edge,#provider-player-view.is-ui-hidden .psp-ep-edge{opacity:0!important;pointer-events:none!important}
 #provider-player-view.is-ui-hidden [data-emb-bar]{opacity:0!important;pointer-events:none!important}
-@media(max-width:440px){.psp-ep-edge{max-width:162px;padding:4px 6px;gap:5px}.psp-ep-edge-thumb{width:40px;min-width:40px;height:24px;display:block}.psp-ep-edge-title{max-width:96px;font-size:10px}.psp-ep-edge-dir{font-size:8.5px}}
+@media(max-width:440px){.psp-ep-edge{width:96px;max-width:102px;padding:5px;gap:4px}.psp-ep-edge-dir{font-size:8.5px}.psp-ep-edge-meta{line-height:1.26}.psp-ep-edge-code{font-size:9px}.psp-ep-edge-title{font-size:9.5px}}
+@media(max-width:360px){.psp-ep-edge{width:86px;max-width:90px;padding:4px;gap:3px}.psp-ep-edge-code{font-size:8.5px}.psp-ep-edge-title{font-size:9px}}
 </style>`);
     }
 
@@ -251,8 +253,9 @@ window.attachEpisodeNavOverlay = function(containerEl, entry, meta, serverPref, 
             const thumbImg = thumbUrl
                 ? `<img class="psp-ep-edge-thumb" src="${escTxt(thumbUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'">`
                 : '';
-            const dirLbl = dir === 'prev' ? `‹ ${epItem.episodeCode}` : `${epItem.episodeCode} ›`;
-            btn.innerHTML = `${thumbImg}<div class="psp-ep-edge-meta"><span class="psp-ep-edge-dir">${escTxt(dirLbl)}</span><span class="psp-ep-edge-title">${escTxt(safeName)}</span></div>`;
+            const dirLbl = dir === 'prev' ? '‹ PREVIOUS' : 'NEXT ›';
+            const epCode = String(epItem.episodeCode || '').trim();
+            btn.innerHTML = `<span class="psp-ep-edge-dir">${dirLbl}</span>${thumbImg}<div class="psp-ep-edge-meta">${epCode ? `<span class="psp-ep-edge-code">${escTxt(epCode)}</span>` : ''}<span class="psp-ep-edge-title">${escTxt(safeName)}</span></div>`;
         };
         applyEpBtnVisual(epItem.thumb, epItem.epName || epItem.episodeCode);
         btn.onclick = (ev) => {
