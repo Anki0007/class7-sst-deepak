@@ -3983,7 +3983,7 @@ export default {
       if (action === "download" || (!action && url.searchParams.has("id"))) {
         const attemptId = url.searchParams.get("attempt") || "";
         const isStreamMode = url.searchParams.get("mode") === "stream";
-        if (method !== "GET" && (!isStreamMode || method !== "HEAD")) {
+        if (method !== "GET" && method !== "HEAD") {
           return isStreamMode ? json({ error: "Method not allowed" }, 405, cors) : downloadFailurePage({ code: "METHOD_NOT_ALLOWED" }, 405, cors, env.ALLOWED_ORIGIN, attemptId);
         }
         const id = url.searchParams.get("id") || "";
@@ -3995,7 +3995,7 @@ export default {
         const range = request.headers.get("Range");
         const ifRange = request.headers.get("If-Range");
         if (range && /^bytes=(?:\d+-\d*|-\d+)$/.test(range.trim())) upstreamHeaders.set("Range", range.trim());
-        else if ((isStreamMode && method === "HEAD") || !isStreamMode) upstreamHeaders.set("Range", "bytes=0-0");
+        else if (method === "HEAD") upstreamHeaders.set("Range", "bytes=0-0");
         if (ifRange && range) upstreamHeaders.set("If-Range", ifRange);
         const driveRes = await resolveDriveUpstream(id, upstreamHeaders);
         if (driveRes.failure) {
@@ -4006,36 +4006,12 @@ export default {
         if (!driveRes.upstream) {
           return isStreamMode ? json({ error: driveRes.errorCode || "Stream unavailable" }, driveRes.status || 502, cors) : downloadFailurePage({ code: driveRes.errorCode || "DRIVE_DOWNLOAD_UNAVAILABLE" }, driveRes.status || 502, cors, env.ALLOWED_ORIGIN, attemptId);
         }
-        let upstream = driveRes.upstream;
+        const upstream = driveRes.upstream;
         if (!upstream.ok) {
           upstream.body?.cancel?.().catch(() => {});
           return isStreamMode ? json({ error: "Upstream stream failed", status: upstream.status }, upstream.status || 502, cors) : downloadFailurePage({ code: "UPSTREAM_DOWNLOAD_FAILED" }, upstream.status || 502, cors, env.ALLOWED_ORIGIN, attemptId);
         }
         const meta = extractDriveMeta(upstream);
-        // For V1 Download: large files (>50MB) redirect directly to verified Google CDN so browser never stalls around ~70MB!
-        // Small files (<=50MB) continue below through Worker so user keeps the custom (Ankits_Cloud) filename.
-        const isLargeV1File = !isStreamMode && (!meta.sizeBytes || meta.sizeBytes > 50 * 1024 * 1024);
-        if (isLargeV1File && upstream.url && /^https:\/\//i.test(upstream.url)) {
-          upstream.body?.cancel?.().catch(() => {});
-          return new Response(null, {
-            status: 302,
-            headers: {
-              ...cors,
-              "Location": upstream.url,
-              "Cache-Control": "no-store"
-            }
-          });
-        }
-        if (!isStreamMode && !range) {
-          // Re-fetch full body without Range: bytes=0-0 for small (<=50MB) files served with custom filename!
-          upstream.body?.cancel?.().catch(() => {});
-          const fullRes = await resolveDriveUpstream(id, new Headers());
-          if (!fullRes.upstream || !fullRes.upstream.ok) {
-            fullRes.upstream?.body?.cancel?.().catch(() => {});
-            return downloadFailurePage({ code: fullRes.errorCode || "UPSTREAM_DOWNLOAD_FAILED" }, fullRes.status || fullRes.upstream?.status || 502, cors, env.ALLOWED_ORIGIN, attemptId);
-          }
-          upstream = fullRes.upstream;
-        }
         if (isStreamMode) {
           const forcedMime = (url.searchParams.get("mime") || "").trim().toLowerCase();
           const finalMime = /^(?:video|audio)\/[a-z0-9.+-]+$/i.test(forcedMime) ? forcedMime : meta.resolvedMime;
@@ -4069,8 +4045,16 @@ export default {
         const extension = extensionMatch ? extensionMatch[1] : "";
         const originalBase = extension ? original.slice(0, -extension.length) : original;
         const filename = `(Ankits_Cloud)${originalBase}[${subj}][${date}][${day}][${time}]${extension}`;
-        const out = new Response(upstream.body, upstream);
+        const out = method === "HEAD" ? new Response(null, { status: 200, headers: new Headers(upstream.headers) }) : new Response(upstream.body, upstream);
+        if (method === "HEAD") {
+          upstream.body?.cancel?.().catch(() => {});
+          if (upstream.status === 206 && meta.sizeBytes) {
+            out.headers.delete("content-range");
+            out.headers.set("content-length", String(meta.sizeBytes));
+          }
+        }
         for (const [name,value] of Object.entries(cors)) out.headers.set(name,value);
+        out.headers.set("Accept-Ranges", "bytes");
         out.headers.set("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(filename)}`);
         out.headers.set("Content-Type", driveRes.contentType || meta.rawCt);
         out.headers.set("Cache-Control", "no-store");
