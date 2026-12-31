@@ -418,7 +418,17 @@ window.openSourcePlayer = function(links, options = {}) {
                 let cloudHls = null, cloudDash = null, activeStreamUid = "", streamReadyPromise = null, cloudflareFailed = false;
                 const scanAbort = new AbortController();
                 const firstSrc = getCurSource();
-                const resumeKey = 'pro_stream_pos_' + (firstSrc.fileId || cfg.fileId || encodeURIComponent(firstSrc.rawUrl || cfg.directUrl || 'media')).slice(0, 64);
+                const hashResumeUrl = str => {
+                    const s = String(str || 'media');
+                    let h1 = 0x811c9dc5, h2 = 0x9e3779b9;
+                    for (let i = 0; i < s.length; i++) {
+                        const c = s.charCodeAt(i);
+                        h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+                        h2 = Math.imul(h2 ^ (c + i), 0x85ebca6b) >>> 0;
+                    }
+                    return `${h1.toString(36)}_${h2.toString(36)}`;
+                };
+                const resumeKey = 'pro_stream_pos_' + (firstSrc.fileId || cfg.fileId || hashResumeUrl(firstSrc.rawUrl || cfg.directUrl || 'media'));
 
                 let streamBaseUrl = buildStreamUrl();
                 let forceMp4Url = buildStreamUrl('video/mp4');
@@ -442,18 +452,18 @@ window.openSourcePlayer = function(links, options = {}) {
                 const detectAndPromptAvIssue = () => {
                     if (!root.isConnected || extPromptDismissed || curEngine === 'cloud' || cfg.mediaKind === 'audio') return;
                     if (video.paused && !detectedUnsupportedAudio) return;
-                    const ready = video.readyState >= 2 || detectedUnsupportedAudio;
-                    if (!ready) return;
+                    if (video.seeking || video.readyState < 3) {
+                        if (!detectedUnsupportedAudio) return;
+                    }
                     const t = Number(video.currentTime || 0);
-                    const autoMuted = Boolean(video.muted && !manualMuteByUser && t > 0.6);
-                    const noAudioTrack = Boolean(video.audioTracks && video.audioTracks.length === 0);
+                    if (t < 2.8 && !detectedUnsupportedAudio) return;
+                    const autoMuted = Boolean(video.muted && !manualMuteByUser && t > 2.8);
                     const mozMuted = video.mozHasAudio === false;
-                    const zeroAudioBytes = typeof video.webkitAudioDecodedByteCount === 'number' && t > 1.1 && video.webkitAudioDecodedByteCount === 0;
-                    const audioBad = Boolean((detectedUnsupportedAudio && curEngine !== 'cloudflare') || noAudioTrack || mozMuted || (!video.muted && zeroAudioBytes));
-                    const noVideoTrack = Boolean(video.videoTracks && video.videoTracks.length === 0);
-                    const noVideoDims = video.readyState >= 2 && t > 0.9 && (video.videoWidth === 0 || video.videoHeight === 0);
-                    const zeroVideoBytes = typeof video.webkitVideoDecodedByteCount === 'number' && t > 1.1 && video.webkitVideoDecodedByteCount === 0 && typeof video.webkitAudioDecodedByteCount === 'number' && video.webkitAudioDecodedByteCount > 0;
-                    const videoBad = Boolean(noVideoTrack || noVideoDims || zeroVideoBytes);
+                    const zeroAudioBytes = typeof video.webkitAudioDecodedByteCount === 'number' && t > 3.2 && video.webkitAudioDecodedByteCount === 0;
+                    const audioBad = Boolean((detectedUnsupportedAudio && curEngine !== 'cloudflare') || mozMuted || (!video.muted && zeroAudioBytes));
+                    const noVideoDims = video.readyState >= 3 && t > 2.8 && (video.videoWidth === 0 || video.videoHeight === 0);
+                    const zeroVideoBytes = typeof video.webkitVideoDecodedByteCount === 'number' && t > 3.2 && video.webkitVideoDecodedByteCount === 0 && typeof video.webkitAudioDecodedByteCount === 'number' && video.webkitAudioDecodedByteCount > 0;
+                    const videoBad = Boolean(noVideoDims || zeroVideoBytes);
                     if (audioBad && videoBad) showExtPlayerPrompt('both', autoMuted);
                     else if (videoBad) showExtPlayerPrompt('video', autoMuted);
                     else if (audioBad) showExtPlayerPrompt('audio', autoMuted);
@@ -961,9 +971,11 @@ window.openSourcePlayer = function(links, options = {}) {
                         loadEngine('cloud', startAt);
                         return true;
                     }
-                    // Final stop: NEVER trigger automatic file downloads from Play! Offer external stream apps cleanly.
-                    statusEl.textContent = 'Browser stream unsupported · Open in VLC / MX Player';
-                    showExtPlayerPrompt('both', false);
+                    // Final stop: NEVER trigger automatic file downloads from Play! Show external stream prompt only if playback truly failed.
+                    if (video.paused || video.error || video.readyState < 2) {
+                        statusEl.textContent = 'Browser stream unsupported · Open in VLC / MX Player';
+                        showExtPlayerPrompt('both', false);
+                    }
                     return false;
                 };
                 const loadEngine = (mode, startAt = 0, autoFallback = false) => {
@@ -1062,11 +1074,9 @@ window.openSourcePlayer = function(links, options = {}) {
                         });
                         return;
                     }
+                    if (startAt > 0) { pendingResumeAt = startAt; resumeApplyTries = 0; }
                     video.src = mediaUrl;
                     video.load();
-                    if (startAt > 0) {
-                        video.addEventListener('loadedmetadata', () => { try { video.currentTime = startAt; } catch {} }, { once: true });
-                    }
                     video.play().catch(error => {
                         if (!root.isConnected) return;
                         if (error?.name === 'NotAllowedError' || error?.name === 'AbortError') { if (error?.name === 'NotAllowedError') statusEl.textContent = 'Tap Play to start'; return; }
@@ -1074,20 +1084,42 @@ window.openSourcePlayer = function(links, options = {}) {
                     });
                 };
 
-                // Persistent exact-position save + Auto-resume 10 seconds earlier
+                // Persistent exact-position save + Auto-resume (clamped across metadata/canplay; never wiped before seek applies!)
                 let resumeHideTimer = 0;
-                const saveProgressNow = () => {
-                    const t = Number(video.currentTime || 0);
-                    if (Number.isFinite(t) && t > 3 && curEngine !== 'cloud' && curEngine !== 'cloudflare') {
-                        try { localStorage.setItem(resumeKey, String(Math.floor(t))); } catch {}
-                    }
-                };
                 let savedPos = 0;
                 try { savedPos = Number(localStorage.getItem(resumeKey) || 0); } catch {}
                 const urlInitialStart = Number(firstSrc.startSec || 0);
                 const autoStartAt = (Number.isFinite(savedPos) && savedPos > 3)
                     ? Math.max(0, Math.floor(savedPos - 10))
                     : (urlInitialStart > 0 ? urlInitialStart : 0);
+                let pendingResumeAt = autoStartAt > 0 ? autoStartAt : 0;
+                let resumeApplyTries = 0;
+                let lastGoodTime = 0, lastKnownDuration = 0, autoRecoverTries = 0, isDraggingSeek = false, continuousPlaySince = 0;
+                const applyPendingResume = () => {
+                    if (!(pendingResumeAt > 0) || !root.isConnected || curEngine === 'cloud') return;
+                    if (Math.abs(Number(video.currentTime || 0) - pendingResumeAt) <= 4) {
+                        pendingResumeAt = 0;
+                        return;
+                    }
+                    if (resumeApplyTries >= 6) {
+                        pendingResumeAt = 0;
+                        return;
+                    }
+                    resumeApplyTries++;
+                    try {
+                        const target = Number.isFinite(video.duration) && video.duration > 5
+                            ? Math.min(pendingResumeAt, Math.max(0, video.duration - 2))
+                            : pendingResumeAt;
+                        video.currentTime = target;
+                    } catch {}
+                };
+                const saveProgressNow = () => {
+                    if (pendingResumeAt > 0) return;
+                    const t = Number(video.currentTime || 0);
+                    if (Number.isFinite(t) && t > 3 && curEngine !== 'cloud' && curEngine !== 'cloudflare') {
+                        try { localStorage.setItem(resumeKey, String(Math.floor(t))); } catch {}
+                    }
+                };
                 preserveResumeOnFallback = autoStartAt > 0;
                 if (autoStartAt > 0 || (Number.isFinite(savedPos) && savedPos > 10)) {
                     root.querySelector('[data-psp-resume-txt]').textContent = `Resumed at ${fmtClock(autoStartAt)} (10s earlier)`;
@@ -1307,13 +1339,17 @@ window.openSourcePlayer = function(links, options = {}) {
                 document.addEventListener('visibilitychange', onVisChange);
 
                 video.addEventListener('loadedmetadata', () => {
+                    if (Number.isFinite(video.duration) && video.duration > 0) lastKnownDuration = Math.max(lastKnownDuration, video.duration);
                     timeEl.textContent = `${fmtClock(video.currentTime)} / ${fmtClock(video.duration)}`;
                     statusEl.textContent = 'Ready';
+                    applyPendingResume();
                     try { for (const track of [...(video.textTracks || [])]) track.mode = 'disabled'; } catch {}
-                    if (cfg.mediaKind !== 'audio') {
+                    if (cfg.mediaKind !== 'audio' && !getCurSource().isZip) {
                         setTimeout(() => { if (root.isConnected) scanMediaContainerTracks(streamBaseUrl); }, 250);
                     }
                 });
+                video.addEventListener('loadeddata', applyPendingResume);
+                video.addEventListener('canplay', applyPendingResume);
                 video.textTracks?.addEventListener?.('addtrack', event => { try { event.track.mode = 'disabled'; } catch {} });
                 let waitingTimer = 0;
                 const retryWithoutCors = startAt => {
@@ -1325,18 +1361,33 @@ window.openSourcePlayer = function(links, options = {}) {
                     return true;
                 };
                 const handleStreamStall = () => {
-                    statusEl.textContent = 'Buffering chunk…';
+                    statusEl.textContent = video.seeking ? 'Seeking…' : 'Buffering…';
                     clearTimeout(waitingTimer);
+                    if (video.seeking) return;
+                    const patienceMs = video.readyState < 2 ? 12000 : 7500;
                     waitingTimer = setTimeout(() => {
-                        if (!root.isConnected || video.paused || video.readyState >= 3 || curEngine === 'cloud') return;
+                        if (!root.isConnected || video.paused || video.seeking || video.readyState >= 3 || curEngine === 'cloud') return;
                         if (curEngine === 'cloudflare') {
                             cloudflareFailed = true;
-                            advanceFallback(video.currentTime || autoStartAt || 0);
+                            advanceFallback(video.currentTime || lastGoodTime || autoStartAt || 0);
                             return;
                         }
-                        if (retryWithoutCors(video.currentTime || autoStartAt || 0)) return;
-                        advanceFallback(video.currentTime || autoStartAt || 0);
-                    }, 2800);
+                        // If stream was already playing and connection dropped mid-playback, reconnect cleanly at lastGoodTime!
+                        if (lastGoodTime > 3 && autoRecoverTries < 6 && !video.error) {
+                            autoRecoverTries++;
+                            const resumePt = Math.max(0, Math.floor(lastGoodTime - 1));
+                            statusEl.textContent = `Reconnecting at ${fmtClock(resumePt)}…`;
+                            loadEngine(curEngine, resumePt);
+                            return;
+                        }
+                        // For ZIP streams while still buffering initial frames without a real error, don't abort with a false popup!
+                        if (getCurSource().isZip && !video.error && cloudflareFailed) {
+                            statusEl.textContent = 'Buffering stream… (or tap Menu > VLC/MX)';
+                            return;
+                        }
+                        if (retryWithoutCors(video.currentTime || lastGoodTime || autoStartAt || 0)) return;
+                        advanceFallback(video.currentTime || lastGoodTime || autoStartAt || 0);
+                    }, patienceMs);
                 };
                 video.addEventListener('waiting', handleStreamStall);
                 video.addEventListener('stalled', handleStreamStall);
@@ -1345,21 +1396,41 @@ window.openSourcePlayer = function(links, options = {}) {
                     statusEl.textContent = 'Playing';
                     playBtn.innerHTML = '<i class="fa-solid fa-pause"></i>';
                     preserveResumeOnFallback = false;
+                    if (!continuousPlaySince) continuousPlaySince = Date.now();
+                    if (extPromptBox && !extPromptBox.hidden && (cfg.mediaKind === 'audio' || video.videoWidth > 0)) {
+                        extPromptBox.hidden = true;
+                    }
+                    applyPendingResume();
                     if (volumeAudioCtx?.state === 'suspended') volumeAudioCtx.resume().catch(() => {});
                     wakeUi();
                     clearTimeout(avProbeTimer);
                     avProbeTimer = setTimeout(() => {
                         detectAndPromptAvIssue();
                         if (root.isConnected && !extPromptDismissed && extPromptBox?.hidden) {
-                            avProbeTimer = setTimeout(detectAndPromptAvIssue, 1300);
+                            avProbeTimer = setTimeout(detectAndPromptAvIssue, 1500);
                         }
-                    }, 950);
+                    }, 2800);
                 });
                 video.addEventListener('pause', () => {
+                    continuousPlaySince = 0;
                     statusEl.textContent = 'Paused';
                     playBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
                     saveProgressNow();
                     wakeUi();
+                });
+                video.addEventListener('ended', () => {
+                    // Recover automatically if stream stopped prematurely (e.g., 15s-60s upstream drop) well before actual end!
+                    if (curEngine !== 'cloud' && lastKnownDuration > 120 && lastGoodTime > 3 && lastGoodTime < lastKnownDuration - 18 && autoRecoverTries < 6) {
+                        autoRecoverTries++;
+                        const resumePt = Math.max(0, Math.floor(lastGoodTime - 2));
+                        statusEl.textContent = `Stream reconnecting at ${fmtClock(resumePt)}…`;
+                        loadEngine(curEngine, resumePt);
+                        return;
+                    }
+                    pendingResumeAt = 0;
+                    try { localStorage.removeItem(resumeKey); } catch {}
+                    playBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
+                    statusEl.textContent = 'Ended';
                 });
                 video.addEventListener('progress', () => {
                     if (!Number.isFinite(video.duration) || video.duration <= 0 || !video.buffered.length) return;
@@ -1368,13 +1439,19 @@ window.openSourcePlayer = function(links, options = {}) {
                 });
                 let lastSaveAt = 0, avTimeProbeDone = false;
                 video.addEventListener('timeupdate', () => {
+                    if (pendingResumeAt > 0) applyPendingResume();
                     if (Number.isFinite(video.duration) && video.duration > 0) {
-                        const pct = (video.currentTime / video.duration) * 100;
-                        fillBar.style.width = `${pct}%`;
-                        seekRange.value = Math.round(pct * 10);
+                        lastKnownDuration = Math.max(lastKnownDuration, video.duration);
+                        if (!isDraggingSeek) {
+                            const pct = (video.currentTime / video.duration) * 100;
+                            fillBar.style.width = `${pct}%`;
+                            seekRange.value = Math.round(pct * 10);
+                        }
                     }
-                    timeEl.textContent = `${fmtClock(video.currentTime)} / ${fmtClock(video.duration)}`;
-                    if (!avTimeProbeDone && !extPromptDismissed && video.currentTime > 1.2) {
+                    if (!video.seeking && video.currentTime > 1) lastGoodTime = video.currentTime;
+                    if (continuousPlaySince && Date.now() - continuousPlaySince > 12000) autoRecoverTries = 0;
+                    if (!isDraggingSeek) timeEl.textContent = `${fmtClock(video.currentTime)} / ${fmtClock(video.duration)}`;
+                    if (!avTimeProbeDone && !extPromptDismissed && video.currentTime > 2.8) {
                         avTimeProbeDone = true;
                         detectAndPromptAvIssue();
                     }
@@ -1388,11 +1465,11 @@ window.openSourcePlayer = function(links, options = {}) {
                     clearTimeout(waitingTimer);
                     if (curEngine === 'cloudflare') {
                         cloudflareFailed = true;
-                        advanceFallback(video.currentTime || autoStartAt || 0);
+                        advanceFallback(video.currentTime || lastGoodTime || autoStartAt || 0);
                         return;
                     }
-                    if (retryWithoutCors(video.currentTime || autoStartAt || 0)) return;
-                    advanceFallback(video.currentTime || autoStartAt || 0);
+                    if (retryWithoutCors(video.currentTime || lastGoodTime || autoStartAt || 0)) return;
+                    advanceFallback(video.currentTime || lastGoodTime || autoStartAt || 0);
                 });
 
                 // Controls wiring
@@ -1532,8 +1609,21 @@ window.openSourcePlayer = function(links, options = {}) {
                     // Final status
                     statusEl.textContent = `V2 download complete: ${totalChunks} chunks`;
                 };
-                root.querySelector('[data-psp-rew]').onclick = () => { video.currentTime = Math.max(0, video.currentTime - 10); showHud('-10s'); };
-                root.querySelector('[data-psp-fwd]').onclick = () => { video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 10); showHud('+10s'); };
+                const seekToSec = (targetSec, hudLabel = '') => {
+                    pendingResumeAt = 0;
+                    const dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : Infinity;
+                    const clamped = Math.max(0, Math.min(dur < Infinity ? Math.max(0, dur - 0.5) : Infinity, Number(targetSec) || 0));
+                    try { video.currentTime = clamped; } catch {}
+                    if (Number.isFinite(dur) && dur > 0) {
+                        const pct = Math.min(100, Math.max(0, (clamped / dur) * 100));
+                        fillBar.style.width = `${pct}%`;
+                        seekRange.value = Math.round(pct * 10);
+                        timeEl.textContent = `${fmtClock(clamped)} / ${fmtClock(dur)}`;
+                    }
+                    if (hudLabel) showHud(hudLabel);
+                };
+                root.querySelector('[data-psp-rew]').onclick = () => seekToSec((video.currentTime || 0) - 10, '-10s');
+                root.querySelector('[data-psp-fwd]').onclick = () => seekToSec((video.currentTime || 0) + 10, '+10s');
                 const volumeRange = root.querySelector('[data-psp-volume]');
                 const volumeValue = root.querySelector('[data-psp-volume-value]');
                 const volumeWrap = root.querySelector('[data-psp-volume-wrap]');
@@ -1630,11 +1720,30 @@ window.openSourcePlayer = function(links, options = {}) {
                     e.currentTarget.title = video.muted ? 'Unmute' : 'Mute';
                     showHud(video.muted ? 'Muted' : `Vol ${Math.round(video.volume * 100)}%`);
                 };
+                let seekCommitTimer = 0;
+                seekRange.addEventListener('pointerdown', () => { isDraggingSeek = true; clearTimeout(seekCommitTimer); });
                 seekRange.addEventListener('input', () => {
                     if (!Number.isFinite(video.duration) || video.duration <= 0) return;
-                    const t = (Number(seekRange.value) / 1000) * video.duration;
-                    video.currentTime = t;
+                    const pct = Number(seekRange.value) / 10;
+                    const t = (pct / 100) * video.duration;
+                    fillBar.style.width = `${pct}%`;
+                    timeEl.textContent = `${fmtClock(t)} / ${fmtClock(video.duration)}`;
+                    showHud(fmtClock(t));
+                    if (!isDraggingSeek) {
+                        clearTimeout(seekCommitTimer);
+                        seekCommitTimer = setTimeout(() => seekToSec(t), 140);
+                    }
                 });
+                const commitSeekBar = () => {
+                    clearTimeout(seekCommitTimer);
+                    if (!Number.isFinite(video.duration) || video.duration <= 0) { isDraggingSeek = false; return; }
+                    const t = (Number(seekRange.value) / 1000) * video.duration;
+                    isDraggingSeek = false;
+                    seekToSec(t);
+                };
+                seekRange.addEventListener('change', commitSeekBar);
+                seekRange.addEventListener('pointerup', commitSeekBar);
+                seekRange.addEventListener('pointercancel', () => { isDraggingSeek = false; });
                 const speeds = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
                 root.querySelector('[data-psp-speed]').onclick = e => {
                     const idx = speeds.indexOf(video.playbackRate);
@@ -1712,7 +1821,7 @@ window.openSourcePlayer = function(links, options = {}) {
                 syncFsIcon();
                 root.querySelector('[data-psp-lock]').onclick = () => { locked = true; setUiHidden(true); closeAllDrawers(); unlockBtn.hidden = false; };
                 unlockBtn.onclick = () => { locked = false; unlockBtn.hidden = true; wakeUi(); };
-                root.querySelector('[data-psp-resume-no]').onclick = () => { clearTimeout(resumeHideTimer); resumeBar.hidden = true; try { video.currentTime = 0; localStorage.removeItem(resumeKey); } catch {} showHud('Started from 00:00'); };
+                root.querySelector('[data-psp-resume-no]').onclick = () => { clearTimeout(resumeHideTimer); resumeBar.hidden = true; try { localStorage.removeItem(resumeKey); } catch {} seekToSec(0, 'Started from 00:00'); };
                 root.querySelector('[data-psp-resume-dismiss]').onclick = () => { clearTimeout(resumeHideTimer); resumeBar.hidden = true; };
 
                 // Stage gestures (tap controls and seek)
@@ -1766,7 +1875,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     if (wasHold) { video.playbackRate = prevRate; hold2x.classList.remove('is-show'); wasHold = false; gStartY = 0; return; }
                     if (gMode === 'seek' && Number.isFinite(video.duration)) {
                         const dx = isCssRot ? ((e.clientY || gStartY) - gStartY) : ((e.clientX || gStartX) - gStartX);
-                        video.currentTime = Math.max(0, Math.min(video.duration, gStartVal + Math.round(dx * 0.25)));
+                        seekToSec(gStartVal + Math.round(dx * 0.25));
                     } else if (!gMode && !tapMoved && e.type === 'pointerup' && !locked && !e.target.closest('button,a,input,iframe,.psp-resume-bar')) {
                         if ((ccDrawer && !ccDrawer.hidden) || !moreDrawer.hidden || (audioDrawer && !audioDrawer.hidden)) {
                             clearTimeout(singleTapTimer);
@@ -1783,8 +1892,7 @@ window.openSourcePlayer = function(links, options = {}) {
                             singleTapTimer = 0;
                             lastTapAt = 0;
                             const left = isCssRot ? ((e.clientY - rect.top) < rect.height * 0.5) : (((e.clientX || 0) - rect.left) < rect.width * 0.5);
-                            video.currentTime = left ? Math.max(0, video.currentTime - 10) : Math.min(video.duration || Infinity, video.currentTime + 10);
-                            showHud(left ? '-10s' : '+10s');
+                            seekToSec(left ? ((video.currentTime || 0) - 10) : ((video.currentTime || 0) + 10), left ? '-10s' : '+10s');
                         } else {
                             lastTapAt = now; lastTapX = tapAxis;
                             clearTimeout(singleTapTimer);
@@ -1808,10 +1916,10 @@ window.openSourcePlayer = function(links, options = {}) {
                         if ((ccDrawer && !ccDrawer.hidden) || !moreDrawer.hidden || (audioDrawer && !audioDrawer.hidden)) { closeAllDrawers(); }
                         else closePlayer();
                     } else if (e.key === ' ' || e.key.toLowerCase() === 'k') { e.preventDefault(); playBtn.click(); }
-                    else if (e.key === 'ArrowLeft') { video.currentTime = Math.max(0, video.currentTime - 5); showHud('-5s'); }
-                    else if (e.key === 'ArrowRight') { video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 5); showHud('+5s'); }
-                    else if (e.key.toLowerCase() === 'j') { video.currentTime = Math.max(0, video.currentTime - 10); showHud('-10s'); }
-                    else if (e.key.toLowerCase() === 'l') { video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 10); showHud('+10s'); }
+                    else if (e.key === 'ArrowLeft') { seekToSec((video.currentTime || 0) - 5, '-5s'); }
+                    else if (e.key === 'ArrowRight') { seekToSec((video.currentTime || 0) + 5, '+5s'); }
+                    else if (e.key.toLowerCase() === 'j') { seekToSec((video.currentTime || 0) - 10, '-10s'); }
+                    else if (e.key.toLowerCase() === 'l') { seekToSec((video.currentTime || 0) + 10, '+10s'); }
                     else if (e.key === 'ArrowUp') { e.preventDefault(); video.volume = Math.min(1, video.volume + 0.1); showHud(`Vol ${Math.round(video.volume * 100)}%`); }
                     else if (e.key === 'ArrowDown') { e.preventDefault(); video.volume = Math.max(0, video.volume - 0.1); showHud(`Vol ${Math.round(video.volume * 100)}%`); }
                     else if (e.key.toLowerCase() === 'm') { root.querySelector('[data-psp-mute]').click(); }

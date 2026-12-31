@@ -3693,11 +3693,21 @@ export default {
           return new Response(upRes.body, { status: 200, headers: outHeaders });
         }
 
-        // Method 8 (DEFLATE): zero-buffer streaming unpack via DecompressionStream('deflate-raw')
-        outHeaders.set("Accept-Ranges", "none");
+        // Method 8 (DEFLATE): zero-buffer streaming unpack via DecompressionStream('deflate-raw') + 206 Range seek support
+        outHeaders.set("Accept-Ranges", "bytes");
+        const totalUncomp = info.uncompSize || 0;
         if (method === "HEAD") {
-          if (info.uncompSize > 0) outHeaders.set("Content-Length", String(info.uncompSize));
+          if (totalUncomp > 0) outHeaders.set("Content-Length", String(totalUncomp));
           return new Response(null, { status: 200, headers: outHeaders });
+        }
+        let reqStart = 0, reqEnd = totalUncomp > 0 ? totalUncomp - 1 : -1;
+        if (rm) {
+          reqStart = Number(rm[1]);
+          reqEnd = rm[2] !== "" ? Number(rm[2]) : (totalUncomp > 0 ? totalUncomp - 1 : -1);
+          if (totalUncomp > 0 && reqStart >= totalUncomp) {
+            return new Response(null, { status: 416, headers: { ...cors, "Content-Range": `bytes */${totalUncomp}` } });
+          }
+          if (totalUncomp > 0 && reqEnd >= totalUncomp) reqEnd = totalUncomp - 1;
         }
         const compEnd = info.compSize > 0 ? String(info.dataOff + info.compSize - 1) : "";
         const upRes = await fetch(info.finalUrl || targetUrl.href, {
@@ -3705,21 +3715,22 @@ export default {
           headers: { Range: `bytes=${info.dataOff}-${compEnd}`, "User-Agent": "Mozilla/5.0" }
         });
         if (!upRes.ok || !upRes.body) { upRes.body?.cancel?.().catch(() => {}); return json({ error: "Upstream ZIP stream unavailable" }, upRes.status || 502, cors); }
-        let compressedStream = upRes.body;
-        if (info.compSize > 0) {
-          let remaining = info.compSize;
-          compressedStream = upRes.body.pipeThrough(new TransformStream({
-            transform(chunk, ctrl) {
-              if (remaining <= 0) { ctrl.terminate(); return; }
-              if (chunk.byteLength <= remaining) { remaining -= chunk.byteLength; ctrl.enqueue(chunk); }
-              else { ctrl.enqueue(chunk.subarray(0, remaining)); remaining = 0; ctrl.terminate(); }
-            }
-          }));
+        const rawVideoStream = upRes.body.pipeThrough(new DecompressionStream("deflate-raw"));
+
+        // Fast zero-JS-callback passthrough when streaming linearly from byte 0
+        if (reqStart === 0 && (reqEnd < 0 || (totalUncomp > 0 && reqEnd === totalUncomp - 1))) {
+          if (rm && totalUncomp > 0) {
+            outHeaders.set("Content-Range", `bytes 0-${totalUncomp - 1}/${totalUncomp}`);
+            outHeaders.set("Content-Length", String(totalUncomp));
+            return new Response(rawVideoStream, { status: 206, headers: outHeaders });
+          }
+          if (totalUncomp > 0) outHeaders.set("Content-Length", String(totalUncomp));
+          return new Response(rawVideoStream, { status: 200, headers: outHeaders });
         }
-        const rawVideoStream = compressedStream.pipeThrough(new DecompressionStream("deflate-raw"));
-        // Support small initial byte-range header probes (e.g., 0-1 or container track scan 0-262143) fast without waiting for whole file.
-        if (rm && Number(rm[1]) === 0 && rm[2] !== "" && Number(rm[2]) <= 524288) {
-          const wantLen = Number(rm[2]) + 1;
+
+        // Fast synchronous prefix read for tiny header probes (e.g., 0-1 or 0-262143)
+        if (reqStart === 0 && reqEnd >= 0 && reqEnd <= 524288) {
+          const wantLen = reqEnd + 1;
           const reader = rawVideoStream.getReader();
           const parts = [];
           let got = 0;
@@ -3739,13 +3750,50 @@ export default {
           let off = 0;
           for (const p of parts) { slice.set(p, off); off += p.byteLength; }
           if (got > 0) {
-            outHeaders.set("Content-Range", `bytes 0-${got - 1}/${info.uncompSize || "*"}`);
+            outHeaders.set("Content-Range", `bytes 0-${got - 1}/${totalUncomp || "*"}`);
             outHeaders.set("Content-Length", String(got));
             return new Response(slice, { status: 206, headers: outHeaders });
           }
         }
-        if (info.uncompSize > 0) outHeaders.set("Content-Length", String(info.uncompSize));
-        return new Response(rawVideoStream, { status: 200, headers: outHeaders });
+
+        // Streaming skip + slice for any forward seek Range: bytes=S-E without buffering skipped bytes in RAM
+        const reader = rawVideoStream.getReader();
+        let curOff = 0;
+        const rangedStream = new ReadableStream({
+          async pull(ctrl) {
+            try {
+              while (true) {
+                const { value, done } = await reader.read();
+                if (done || !value) { ctrl.close(); return; }
+                const chunkStart = curOff;
+                const chunkEnd = curOff + value.byteLength - 1;
+                curOff += value.byteLength;
+                if (chunkEnd < reqStart) continue;
+                const sIdx = reqStart > chunkStart ? (reqStart - chunkStart) : 0;
+                const eIdx = (reqEnd >= 0 && reqEnd < chunkEnd) ? (reqEnd - chunkStart + 1) : value.byteLength;
+                if (eIdx > sIdx) ctrl.enqueue((sIdx === 0 && eIdx === value.byteLength) ? value : value.subarray(sIdx, eIdx));
+                if (reqEnd >= 0 && curOff > reqEnd) {
+                  reader.cancel().catch(() => {});
+                  ctrl.close();
+                }
+                return;
+              }
+            } catch (e) {
+              reader.cancel().catch(() => {});
+              ctrl.error(e);
+            }
+          },
+          cancel() { return reader.cancel().catch(() => {}); }
+        });
+        if (rm) {
+          const hdrEnd = reqEnd >= reqStart ? reqEnd : (totalUncomp > 0 ? totalUncomp - 1 : "");
+          if (hdrEnd !== "" && Number(hdrEnd) >= reqStart) {
+            outHeaders.set("Content-Range", `bytes ${reqStart}-${hdrEnd}/${totalUncomp || "*"}`);
+            outHeaders.set("Content-Length", String(Number(hdrEnd) - reqStart + 1));
+          }
+          return new Response(rangedStream, { status: 206, headers: outHeaders });
+        }
+        return new Response(rangedStream, { status: 200, headers: outHeaders });
       }
 
       if (action === "media_proxy") {
