@@ -640,7 +640,20 @@ window.openSourcePlayer = function(links, options = {}) {
                     window.openSourcePlayer(requestedLinks);
                     return;
                 }
-                document.getElementById('pro-stream-player-modal')?.remove();
+                const existingModal = document.getElementById('pro-stream-player-modal');
+                const reuseExistingFullscreenRoot = Boolean(
+                    existingModal
+                    && existingModal.isConnected
+                    && cfg.preserveFullscreen
+                    && (document.fullscreenElement === existingModal || document.webkitFullscreenElement === existingModal)
+                );
+                if (reuseExistingFullscreenRoot) {
+                    try { existingModal._pspSoftCleanup?.(); } catch {}
+                    existingModal.dataset.pspSwitchingEp = '';
+                } else if (existingModal) {
+                    try { existingModal._pspSoftCleanup?.(); } catch {}
+                    existingModal.remove();
+                }
                 if (!document.getElementById('pro-stream-player-css')) {
                     document.head.insertAdjacentHTML('beforeend', `<style id="pro-stream-player-css">
 #pro-stream-player-modal{position:fixed;inset:0;z-index:2147483647;background:#000;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation;overscroll-behavior:contain}
@@ -835,10 +848,12 @@ window.openSourcePlayer = function(links, options = {}) {
                     } catch { return urlStr; }
                 };
 
-                const root = document.createElement('div');
+                const root = reuseExistingFullscreenRoot ? existingModal : document.createElement('div');
+                const rootAc = new AbortController();
                 root.id = 'pro-stream-player-modal';
                 root.setAttribute('role', 'dialog');
                 root.setAttribute('aria-modal', 'true');
+                if (reuseExistingFullscreenRoot) root.className = '';
                 root.innerHTML = `<div class="psp-shell">
                     <div class="psp-stage" data-psp-stage>
                         <video id="pro-video-el" playsinline webkit-playsinline preload="metadata"${useCorsMedia ? ' crossorigin="anonymous"' : ''}></video>
@@ -946,9 +961,16 @@ window.openSourcePlayer = function(links, options = {}) {
                         </div>
                     </div>
                 </div>`;
-                document.body.appendChild(root);
+                if (!root.isConnected) document.body.appendChild(root);
                 // Keep the close control alive even if an optional player feature fails during setup.
-                root.querySelector('[data-psp-close]')?.addEventListener('click', () => root.remove());
+                root.querySelector('[data-psp-close]')?.addEventListener('click', () => {
+                    try {
+                        if (document.fullscreenElement === root || document.webkitFullscreenElement === root) {
+                            (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
+                        }
+                    } catch {}
+                    root.remove();
+                }, { signal: rootAc.signal });
                 let setupPhase = 'initializing player';
                 try {
 
@@ -1093,8 +1115,8 @@ window.openSourcePlayer = function(links, options = {}) {
                     cloudSensor.addEventListener('pointermove', wakeUi, { passive: true });
                     cloudSensor.addEventListener('pointerdown', wakeUi, { passive: true });
                 }
-                root.addEventListener('touchstart', wakeUi, { passive: true });
-                root.addEventListener('touchmove', wakeUi, { passive: true });
+                root.addEventListener('touchstart', wakeUi, { passive: true, signal: rootAc.signal });
+                root.addEventListener('touchmove', wakeUi, { passive: true, signal: rootAc.signal });
                 let revealTapCandidate = null;
                 let revealTapPoint = null;
                 let uiWasVisibleAtPointerDown = true;
@@ -1112,7 +1134,7 @@ window.openSourcePlayer = function(links, options = {}) {
                         revealTapCandidate = candidate;
                         revealTapPoint = { id: event.pointerId, x: event.clientX, y: event.clientY };
                     }
-                }, { capture: true });
+                }, { capture: true, signal: rootAc.signal });
                 root.addEventListener('pointermove', event => {
                     if (event.pointerType === 'mouse' || (cloudSensor && event.target === cloudSensor)) { wakeUi(); }
                     const driveWakeLayer = event.target?.closest?.('[data-psp-drive-wake]');
@@ -1122,8 +1144,8 @@ window.openSourcePlayer = function(links, options = {}) {
                         revealTapCandidate = null;
                         revealTapPoint = null;
                     }
-                }, { capture: true, passive: true });
-                root.addEventListener('pointercancel', () => { revealTapCandidate = null; revealTapPoint = null; }, { capture: true, passive: true });
+                }, { capture: true, passive: true, signal: rootAc.signal });
+                root.addEventListener('pointercancel', () => { revealTapCandidate = null; revealTapPoint = null; }, { capture: true, passive: true, signal: rootAc.signal });
                 root.addEventListener('pointerup', event => {
                     const revealedControl = revealTapPoint && event.pointerId === revealTapPoint.id && revealTapCandidate?.isConnected
                         ? revealTapCandidate
@@ -1133,7 +1155,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     if (!revealedControl || revealedControl.disabled || revealedControl.closest('[hidden]')) return;
                     event.preventDefault();
                     revealedControl.click();
-                }, { capture: true });
+                }, { capture: true, signal: rootAc.signal });
 
                 // Unified Container Scanner (Sniffs MP4/MKV metadata and flags audio codecs the browser may not decode)
 
@@ -1654,14 +1676,11 @@ window.openSourcePlayer = function(links, options = {}) {
                         video.style.display = 'none';
                         const f = document.createElement('iframe');
                         f.className = 'psp-cloud-frame';
-                        const driveStartAt = Math.max(0, Math.floor(Number(startAt) || cur.startSec || 0));
-                        cloudBaseSec = driveStartAt;
+                        // Do not auto-resume G-Drive View Mode from saved stream timestamps
+                        cloudBaseSec = 0;
                         cloudVisibleWatchMs = 0;
                         lastCloudTickMs = Date.now();
-                        if (driveStartAt > 3 && !preserveResumeOnFallback) { try { localStorage.setItem(resumeKey, String(driveStartAt)); } catch {} }
-                        const driveUrl = new URL(drivePreviewUrl);
-                        if (driveStartAt > 0) driveUrl.searchParams.set('t', `${driveStartAt}s`);
-                        f.src = driveUrl.href;
+                        f.src = drivePreviewUrl;
                         f.allow = 'autoplay; fullscreen; picture-in-picture';
                         f.allowFullscreen = true;
                         f.onerror = () => {
@@ -1756,15 +1775,8 @@ window.openSourcePlayer = function(links, options = {}) {
                     return cloudBaseSec + activeWatched;
                 };
                 const cloudWatchTimer = setInterval(() => {
-                    if (!root.isConnected) return;
-                    if (curEngine === 'cloud') {
-                        const tCloud = getCloudElapsedSec();
-                        if (tCloud > 3) {
-                            lastGoodTime = tCloud;
-                            try { localStorage.setItem(resumeKey, String(Math.floor(tCloud))); } catch {}
-                        }
-                    }
-                }, 2000);
+                    if (!root.isConnected || curEngine === 'cloud') return;
+                }, 15000);
                 const hasNativeSeekRange = () => {
                     try {
                         return Boolean(video.seekable && video.seekable.length > 0 && video.seekable.end(video.seekable.length - 1) > 1);
@@ -1836,13 +1848,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     } catch {}
                 };
                 const saveProgressNow = () => {
-                    if (curEngine === 'cloud') {
-                        const tCloud = getCloudElapsedSec();
-                        if (tCloud > 3) {
-                            try { localStorage.setItem(resumeKey, String(Math.floor(tCloud))); } catch {}
-                        }
-                        return;
-                    }
+                    if (curEngine === 'cloud') return;
                     if (pendingResumeAt > 0) return;
                     const t = Number(video.currentTime || 0);
                     if (Number.isFinite(t) && t > 3 && curEngine !== 'cloudflare') {
@@ -1850,11 +1856,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     }
                 };
                 preserveResumeOnFallback = autoStartAt > 0;
-                if (autoStartAt > 0 || (Number.isFinite(savedPos) && savedPos > 10)) {
-                    root.querySelector('[data-psp-resume-txt]').textContent = `Resumed at ${fmtClock(autoStartAt)} (10s earlier)`;
-                    resumeBar.hidden = false;
-                    resumeHideTimer = setTimeout(() => { resumeBar.hidden = true; }, 4500);
-                }
+                if (resumeBar) resumeBar.hidden = true;
 
                 // Video presentation modes
                 const fitModes = [
@@ -1905,7 +1907,7 @@ window.openSourcePlayer = function(links, options = {}) {
                 const isVideoMedia = cfg.mediaKind !== 'audio';
                 const hasNativeFullscreen = () => document.fullscreenElement === root || document.webkitFullscreenElement === root;
                 let manualFullscreen = Boolean(cfg.preserveFullscreen);
-                let ownFullscreenActive = false;
+                let ownFullscreenActive = reuseExistingFullscreenRoot;
                 const isFsActive = () => hasNativeFullscreen() || manualFullscreen;
                 const isNativeLandscape = () => window.innerWidth > window.innerHeight;
                 const isVisualLandscape = () => root.classList.contains('is-css-rotated-to-portrait') ? false : (root.classList.contains('is-css-rotated') || isNativeLandscape());
@@ -2226,7 +2228,7 @@ window.openSourcePlayer = function(links, options = {}) {
 
                 // Controls wiring
                 setupPhase = 'binding player controls';
-                const closePlayer = () => {
+                const softCleanup = () => {
                     saveProgressNow();
                     clearTimeout(idleTimer);
                     clearInterval(cloudWatchTimer);
@@ -2238,11 +2240,10 @@ window.openSourcePlayer = function(links, options = {}) {
                     clearTimeout(oriFallbackTimer);
                     clearTimeout(singleTapTimer);
                     try { scanAbort.abort(); } catch {}
+                    try { rootAc.abort(); } catch {}
                     if (cloudHls) { cloudHls.destroy(); cloudHls = null; }
                     try { volumeAudioCtx?.close?.(); } catch {}
                     try { video.pause(); video.removeAttribute('src'); video.load(); } catch {}
-                    if (isFsActive()) { (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {}); }
-                    unlockOrientation();
                     document.removeEventListener('keydown', onKey);
                     document.removeEventListener('fullscreenchange', onFsChange);
                     document.removeEventListener('webkitfullscreenchange', onFsChange);
@@ -2253,6 +2254,12 @@ window.openSourcePlayer = function(links, options = {}) {
                     window.removeEventListener('focus', wakeUi);
                     window.removeEventListener('pagehide', onPageHide);
                     document.removeEventListener('visibilitychange', onVisChange);
+                };
+                root._pspSoftCleanup = softCleanup;
+                const closePlayer = () => {
+                    softCleanup();
+                    if (isFsActive()) { (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {}); }
+                    unlockOrientation();
                     try { window.SceneActivity?.refresh?.(); } catch {}
                     root.remove();
                 };
@@ -2529,7 +2536,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     if (fit) { setFitMode(fit.getAttribute('data-psp-fit')); return; }
                     const engine = e.target.closest('[data-psp-engine]');
                     if (engine) { loadEngine(engine.getAttribute('data-psp-engine'), video.currentTime || 0); moreDrawer.hidden = true; }
-                });
+                }, { signal: rootAc.signal });
                 root.querySelector('[data-psp-retry-chunk]').onclick = () => { const t = video.currentTime || 0; loadEngine(curEngine, t); moreDrawer.hidden = true; };
                 const copyStream = () => { navigator.clipboard?.writeText(streamBaseUrl).then(() => showHud('Stream URL Copied · Paste in VLC / MX / NS')).catch(() => {}); };
                 root.querySelectorAll('[data-psp-ext-copy]').forEach(btn => { btn.onclick = copyStream; });
@@ -2699,9 +2706,9 @@ window.openSourcePlayer = function(links, options = {}) {
 
                 if (cfg.preserveOrientation === 'portrait') {
                     manualOrientation = 'portrait';
-                    manualFullscreen = Boolean(cfg.preserveFullscreen);
+                    manualFullscreen = Boolean(cfg.preserveFullscreen || hasNativeFullscreen());
                     root.classList.remove('is-css-rotated');
-                    if (cfg.preserveFullscreen && !isFsActive()) {
+                    if (manualFullscreen && !hasNativeFullscreen()) {
                         const out = reqFullscreenHideUi();
                         if (out && typeof out.then === 'function') out.then(() => { enterPortraitWithFallback(); syncFsIcon(); }).catch(() => { enterPortraitWithFallback(); syncFsIcon(); });
                         else enterPortraitWithFallback();
@@ -2710,7 +2717,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     }
                     syncFsIcon();
                 } else if (isVideoMedia && (cfg.preserveOrientation === 'landscape' || cfg.autoLandscape !== false)) {
-                    if (isNativeLandscape() && !cfg.preserveFullscreen) {
+                    if (isNativeLandscape() && !cfg.preserveFullscreen && !hasNativeFullscreen()) {
                         manualOrientation = cfg.preserveOrientation === 'landscape' ? 'landscape' : null;
                         syncRotateUi();
                     } else {
@@ -2718,9 +2725,13 @@ window.openSourcePlayer = function(links, options = {}) {
                         manualOrientation = 'landscape';
                         if (!isNativeLandscape()) applyCssRotateFallback(true);
                         syncFsIcon();
-                        const out = reqFullscreenHideUi();
-                        if (out && typeof out.then === 'function') out.then(() => { enterLandscapeWithFallback(); syncFsIcon(); }).catch(() => { enterLandscapeWithFallback(); syncFsIcon(); });
-                        else enterLandscapeWithFallback();
+                        if (!hasNativeFullscreen()) {
+                            const out = reqFullscreenHideUi();
+                            if (out && typeof out.then === 'function') out.then(() => { enterLandscapeWithFallback(); syncFsIcon(); }).catch(() => { enterLandscapeWithFallback(); syncFsIcon(); });
+                            else enterLandscapeWithFallback();
+                        } else {
+                            enterLandscapeWithFallback();
+                        }
                     }
                 }
                 if (cfg.mediaKind !== 'audio' && !getCurSource().isZip) {
