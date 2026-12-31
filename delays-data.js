@@ -25,16 +25,16 @@ const delayData = [
         targetChapter: 'Ch 4: Another Peek Beyond the Point',
         days: 1,
         classHeld: 'off',
-        reason: '🅰🅽   🆄🅿🅳🅰🆃🅴   🅸🆂   🅲🆄🆁🆁🅴🅽🆃🅻🆈   🅸🅽   🅿🆁🅾🅶🆁🅴🆂🆂⏳'
+        reason: 'आपके भैया ने Phone करके बताया कि आपकी तबीयत ख़राब है। इस प्रकार यह  <strong>CHAPTER 4: Another Peek Beyond the Point</strong> का लगातार 4th Delay है और Total मिलाकर 10th Delay है।'
     },
     {
         date: '26 December 2026',
         day: 'Saturday',
         subject: 'sst',
-        targetChapter: 'Ch 2: India and Her Neighbours.',
+        targetChapter: 'Ch 2: India and Her Neighbours',
         days: 1,
         classHeld: 'off',
-        reason: '🅰🅽   🆄🅿🅳🅰🆃🅴   🅸🆂   🅲🆄🆁🆁🅴🅽🆃🅻🆈   🅸🅽   🅿🆁🅾🅶🆁🅴🆂🆂⏳'
+        reason: 'आपके भैया ने Phone करके बताया कि आपकी तबीयत ख़राब है। इस प्रकार <strong>CHAPTER 2: India and Her Neighbours</strong> का 4th Delay हुआ।'
     },
     {
         date: '24 December 2026',
@@ -43,7 +43,7 @@ const delayData = [
         targetChapter: 'Ch 4: Another Peek Beyond the Point',
         days: 1,
         classHeld: 'sst',
-        reason: '🅰🅽   🆄🅿🅳🅰🆃🅴   🅸🆂   🅲🆄🆁🆁🅴🅽🆃🅻🆈   🅸🅽   🅿🆁🅾🅶🆁🅴🆂🆂⏳'
+        reason: 'आपने बताया कि आप <mark>SCIENCE EXHIBITION</mark> से आने के बाद आप थके हुए थे और आपने आख़िरी Figure It Out का Homework नहीं किया। यह  <strong>CHAPTER 4: Another Peek Beyond the Point</strong> Another Peak का लगातार 3rd Delay है और Total मिलाकर 9th Delay है।'
     },
     {
         date: '23 December 2026',
