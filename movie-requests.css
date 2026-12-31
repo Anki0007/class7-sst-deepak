@@ -8240,3 +8240,156 @@ html.day-theme-active #movie-detail-sheet .mr-cinema-hero .mr-cinema-backdrop > 
   -webkit-clip-path: none !important;
   clip-path: none !important;
 }
+
+/* =========================================================
+   OLD / NEW UI SWITCH PILL (Footer Dock) & NEW SHOWCASE HERO UI
+   Zero DOM duplication, zero backdrop-filter cost for low-end phones.
+   ========================================================= */
+.mr-foot-ui-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 9999px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid var(--mr-border-hi, rgba(148, 163, 184, 0.32));
+}
+html.day-theme-active .mr-foot-ui-toggle {
+  background: #e2e8f0;
+  border-color: #cbd5e1;
+}
+#movie-detail-sheet.has-show-theme .mr-foot-ui-toggle {
+  border-color: var(--mr-bot-bd, var(--mr-border-hi));
+}
+.mr-ui-mode-btn {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  height: 20px;
+  padding: 0 9px;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--mr-muted, #94a3b8);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+.mr-ui-mode-btn:active {
+  transform: scale(0.95);
+}
+.mr-ui-mode-btn.is-active {
+  background: linear-gradient(135deg, #3b82f6, #6366f1);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35);
+}
+html.day-theme-active .mr-ui-mode-btn {
+  color: #475569;
+}
+html.day-theme-active .mr-ui-mode-btn.is-active {
+  color: #ffffff;
+}
+#movie-detail-sheet.has-show-theme .mr-ui-mode-btn.is-active {
+  background: var(--mr-acc-text, #60a5fa);
+  color: #060913;
+}
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-ui-mode-btn.is-active {
+  background: var(--mr-acc-text, #2563eb);
+  color: #ffffff;
+}
+
+/* ---------- NEW UI: Unobstructed Widescreen Showcase Banner + Floating Poster ---------- */
+html.mr-ui-new #movie-detail-sheet .mr-cinema-hero {
+  padding: 0 13px 14px !important;
+  overflow: hidden;
+  border-bottom: 1px solid var(--mr-border);
+}
+html.mr-ui-new #movie-detail-sheet .mr-cinema-backdrop {
+  position: relative;
+  top: auto;
+  left: auto;
+  width: calc(100% + 26px);
+  margin: 0 -13px;
+  height: 10px;
+  overflow: hidden;
+  z-index: 1;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 72%, rgba(0, 0, 0, 0.78) 87%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 72%, rgba(0, 0, 0, 0.78) 87%, transparent 100%);
+}
+html.mr-ui-new #movie-detail-sheet .mr-cinema-hero.has-backdrop-art .mr-cinema-backdrop {
+  aspect-ratio: 16 / 9;
+  height: auto;
+  max-height: 218px;
+}
+@supports not (aspect-ratio: 16 / 9) {
+  html.mr-ui-new #movie-detail-sheet .mr-cinema-hero.has-backdrop-art .mr-cinema-backdrop {
+    height: 184px;
+  }
+}
+html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-cinema-bg-scrim,
+html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-cinema-bg-tint {
+  display: none !important;
+}
+html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-cinema-backdrop > .mr-cinema-bg-img,
+html.mr-ui-new.day-theme-active #movie-detail-sheet .mr-cinema-hero .mr-cinema-backdrop > .mr-cinema-bg-img {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  object-position: center 22% !important;
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+}
+html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-cinema-backdrop > .mr-cinema-bg-img.is-loaded,
+html.mr-ui-new.day-theme-active #movie-detail-sheet .mr-cinema-hero .mr-cinema-backdrop > .mr-cinema-bg-img.is-loaded {
+  opacity: 1 !important;
+}
+html.mr-ui-new #movie-detail-sheet .mr-cinema-hero.has-backdrop-art .mr-cinema-row {
+  margin-top: -62px;
+  align-items: flex-start;
+  gap: 12px;
+  position: relative;
+  z-index: 3;
+}
+html.mr-ui-new #movie-detail-sheet .mr-cinema-hero:not(.has-backdrop-art) .mr-cinema-row {
+  margin-top: 4px;
+}
+html.mr-ui-new #movie-detail-sheet .mr-cinema-hero.has-backdrop-art .mr-hero-art {
+  flex: 0 0 auto;
+}
+html.mr-ui-new #movie-detail-sheet .mr-cinema-hero.has-backdrop-art .mr-hero-poster {
+  border: 1.5px solid rgba(255, 255, 255, 0.34);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.62);
+}
+html.mr-ui-new.day-theme-active #movie-detail-sheet .mr-cinema-hero.has-backdrop-art .mr-hero-poster {
+  border: 2px solid rgba(255, 255, 255, 0.94);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.24);
+}
+html.mr-ui-new #movie-detail-sheet .mr-cinema-hero.has-backdrop-art .mr-hero-info {
+  padding-top: 66px;
+  min-width: 0;
+}
+html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-hero-title,
+html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-hero-tagline,
+html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-hero-eyebrow,
+html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-hero-alt,
+html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-hero-parent,
+html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-hero-score,
+html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-hero-votes {
+  text-shadow: none;
+}
+html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-hero-title {
+  font-size: 19px;
+  line-height: 1.15;
+}
+html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-genre-row {
+  margin-top: 10px;
+}
+html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-cta-row {
+  margin-top: 10px;
+}
