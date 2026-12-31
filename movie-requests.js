@@ -5071,23 +5071,68 @@
     return `<div class="mr-sheet-media-wrap">${rows}</div>`;
   }
 
+  const _mrEpFetchDone = new Map();
   window.__mrGetEpisodeMetaMap = function(imdbId) {
     const map = new Map();
     const idLow = String(imdbId || "").trim().toLowerCase();
-    const candidates = [state.activeDetailItem, ...(state.currentResults || []), ...(state.cachedLists?.trending || [])].filter(Boolean);
+    const searchPool = state.cachedLists && typeof state.cachedLists === "object"
+      ? Object.values(state.cachedLists).flatMap(v => Array.isArray(v) ? v : [])
+      : [];
+    const candidates = [state.activeDetailItem, ...(state.currentResults || []), ...searchPool].filter(Boolean);
+    let showPoster = "";
+    let showTmdbId = "";
     for (const item of candidates) {
       if (String(item.imdbId || "").trim().toLowerCase() !== idLow) continue;
-      const fallbackPoster = item.poster || item.parentPoster || "";
+      const itemPoster = cleanImgUrl(item.poster || item.parentPoster || "") || "";
+      if (!showPoster && itemPoster) showPoster = itemPoster;
+      if (!showTmdbId && item.tmdbId) showTmdbId = String(item.tmdbId);
       if (Array.isArray(item._episodes)) {
         for (const ep of item._episodes) {
           const s = Number(ep?.season || 0), n = Number(ep?.number || 0);
           if (!s || !n) continue;
           const k = `${s}:${n}`;
-          if (!map.has(k)) map.set(k, { name: String(ep.name || "").trim(), thumb: ep.image?.medium || ep.image?.original || fallbackPoster });
+          const epNm = String(ep.name || "").trim();
+          const epThumb = cleanImgUrl(ep.image?.medium || ep.image?.original || "") || itemPoster || showPoster;
+          const prev = map.get(k);
+          if (!prev || (!prev.thumb && epThumb) || (!prev.name && epNm)) {
+            map.set(k, {
+              name: epNm || prev?.name || "",
+              thumb: epThumb || prev?.thumb || ""
+            });
+          }
         }
       }
     }
+    if (showPoster) map.set("_showPoster", showPoster);
+    if (showTmdbId) map.set("_tmdbId", showTmdbId);
     return map;
+  };
+  window.__mrEnsureSeasonMeta = async function(imdbId, seasonNum, cb) {
+    const idLow = String(imdbId || "").trim().toLowerCase();
+    const sNum = Number(seasonNum || 0);
+    if (!/^tt\d{6,10}$/.test(idLow) || !sNum) return;
+    const key = `${idLow}:${sNum}`;
+    if (_mrEpFetchDone.has(key)) {
+      try { cb?.(window.__mrGetEpisodeMetaMap(idLow)); } catch {}
+      return;
+    }
+    const existingMap = window.__mrGetEpisodeMetaMap(idLow);
+    const tmdbId = existingMap.get("_tmdbId") || null;
+    const p = Promise.resolve().then(async () => {
+      try {
+        const eps = await fetchIMDbSeasonEpisodes(idLow, sNum, null, tmdbId);
+        if (Array.isArray(eps) && eps.length) {
+          const targets = [state.activeDetailItem, ...(state.currentResults || [])].filter(it => it && String(it.imdbId || "").trim().toLowerCase() === idLow);
+          for (const t of targets) {
+            t._episodes = mergeEpisodes(t._episodes, eps);
+          }
+        }
+      } catch {}
+      return window.__mrGetEpisodeMetaMap(idLow);
+    });
+    _mrEpFetchDone.set(key, p);
+    const finalMap = await p;
+    try { cb?.(finalMap); } catch {}
   };
 
   function handleSheetMediaClick(e) {

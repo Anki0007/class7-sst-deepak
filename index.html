@@ -2889,7 +2889,7 @@
     <!-- Delay records live in delays-data.js; chapter entries live in chapters-data.js -->
     <script src="./delays-data.js"></script>
     <script src="./chapters-data.js"></script>
-        <script src="./video-player.js?v=20261231-player-ui-21" defer></script>
+        <script src="./video-player.js?v=20261231-player-ui-22" defer></script>
 
     <script>
         // delayData (delays-data.js) and syllabusData (chapters-data.js) loaded above
@@ -5300,20 +5300,21 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     if (!downloadButton.isConnected) return;
                     downloadButton.classList.add(useVersion2 ? 'is-v2-loading' : 'is-mutating');
                     let dlCheckQuotaHit = false;
-                    let directCdnDlUrl = '';
                     if (!useVersion2) {
                         try {
                             const dlU = new URL(mediaDownloadUrl, window.location.href);
                             const pId = (dlU.pathname.match(/\/(?:file\/)?d\/([^/]+)/) || [])[1] || '';
                             const fId = dlU.searchParams.get('id') || pId;
-                            if (fId && /(?:^|\.)workers\.dev$/i.test(dlU.hostname)) {
-                                const chkRes = await fetch(`${dlU.origin}/?action=dl_check&id=${encodeURIComponent(fId)}`, { cache: 'no-store' });
+                            const chkHost = /(?:^|\.)workers\.dev$/i.test(dlU.hostname) ? dlU.origin : ((fId && /(?:^|\.)(?:drive\.google\.com|drive\.usercontent\.google\.com)$/i.test(dlU.hostname)) ? 'https://ankits-cloud.minaserver8457.workers.dev' : '');
+                            if (fId && chkHost) {
+                                const ac = new AbortController();
+                                const tId = setTimeout(() => ac.abort(), 4500);
+                                const chkRes = await fetch(`${chkHost}/?action=dl_check&id=${encodeURIComponent(fId)}`, { cache: 'no-store', signal: ac.signal });
+                                clearTimeout(tId);
                                 const chkJson = await chkRes.json().catch(() => null);
                                 if (chkJson && chkJson.ok === false) {
                                     dlCheckQuotaHit = true;
                                     modal._downloadV1Failed = true;
-                                } else if (chkJson && chkJson.ok && chkJson.directUrl) {
-                                    directCdnDlUrl = chkJson.directUrl;
                                 }
                             }
                         } catch {}
@@ -5331,7 +5332,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                         scheduleAutomaticV2();
                         return;
                     }
-                    const downloadStarted = window.startProDownload(directCdnDlUrl || mediaDownloadUrl, useVersion2);
+                    const downloadStarted = window.startProDownload(mediaDownloadUrl, useVersion2);
                     modal._downloadV2StartFailed = useVersion2 && downloadStarted === false;
                     setTimeout(() => {
                         if (!downloadButton.isConnected) return;
@@ -5562,11 +5563,13 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     const frame = document.createElement('iframe');
                     frame.setAttribute('aria-hidden', 'true');
                     frame.setAttribute('tabindex', '-1');
+                    frame.setAttribute('referrerpolicy', 'no-referrer');
                     frame.title = "Ankit's Cloud download";
                     frame.style.cssText = 'position:fixed;width:1px;height:1px;left:-10px;bottom:0;border:0;opacity:0;pointer-events:none';
                     modal._downloadV1Frame = frame;
                     frame.src = targetUrl.href;
                     document.body.appendChild(frame);
+                    setTimeout(() => { if (frame.isConnected) frame.remove(); }, 60000);
                     return true;
                 }
                 const link = document.createElement('a');
@@ -16537,7 +16540,7 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
         const MOVIE_NOTIF_STORAGE_KEY = 'cinespace_movie_notifs_v1';
         const MOVIE_NOTIF_CHECK_KEY = 'cinespace_movie_notif_chk_v1';
         const MOVIE_REQ_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-        const ASSET_VER = '20261231-v206-servers-v1auto-epnav';
+        const ASSET_VER = '20261231-v208-autohide-epthumb';
         const MOVIE_SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTqsWVwkzMK3Q3rgy9o-VKdgiM2kLS4M2Mci5eqkJhDc7zS7P7bYxTXN5Khra9axNMD59WkPvzjz1jC/pub?output=csv';
         const MOVIE_SHEET_META_CACHE_KEY = 'tracker_movie_sheet_meta_v1';
         let portalLoadPromise = null;
@@ -17086,6 +17089,7 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                 const idx = readCachedIndex();
                 if (!idx || !Array.isArray(idx.allMovieRows)) return [];
                 const epMap = window.__mrGetEpisodeMetaMap ? window.__mrGetEpisodeMetaMap(idLow) : null;
+                const fallbackShowPoster = epMap?.get?.('_showPoster') || '';
                 const bySe = new Map();
                 for (const r of idx.allMovieRows) {
                     if (r.imdbId !== idLow || !r.seasonNum || !r.episodeNum || !r.links?.length) continue;
@@ -17096,6 +17100,7 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                         const meta = epMap?.get?.(key) || {};
                         const showNm = showTitleHint || r.titleHint || 'Series';
                         const epName = meta.name || `Episode ${r.episodeNum}`;
+                        const epThumb = meta.thumb || fallbackShowPoster || r.poster || '';
                         bySe.set(key, {
                             imdbId: idLow,
                             seasonNum: Number(r.seasonNum),
@@ -17103,8 +17108,9 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                             episodeCode: epCode,
                             showTitle: showNm,
                             epName,
+                            hasRealEpName: Boolean(meta.name),
                             displayTitle: `${showNm} ${epCode} · ${epName}`,
-                            thumb: meta.thumb || '',
+                            thumb: epThumb,
                             entry: { ...lk, imdbId: idLow, seasonNum: Number(r.seasonNum), episodeNum: Number(r.episodeNum), episodeCode: epCode, title: `${showNm} ${epCode} · ${epName}`, showTitle: showNm }
                         });
                     }
@@ -17163,10 +17169,13 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                         btnEl.setAttribute('aria-label', 'Loading V1 download');
                     }
                     // Automated V1 check -> if quota limit/fail, switch immediately to V2 & auto-press!
-                    // If ok -> start direct CDN download, show tick mark, then turn V1 into V2 after 4s!
+                    // If ok -> trigger Worker 302 CDN download inside hidden iframe (never direct drive.usercontent iframe, which browsers block via CSP!), show tick mark, then turn V1 into V2 after 4s!
                     let checkData = null;
                     try {
-                        const r = await fetch(`${WORKER_ORIGIN}/?action=dl_check&id=${encodeURIComponent(entry.driveId)}`, { cache: 'no-store' });
+                        const ac = new AbortController();
+                        const tId = window.setTimeout(() => ac.abort(), 4500);
+                        const r = await fetch(`${WORKER_ORIGIN}/?action=dl_check&id=${encodeURIComponent(entry.driveId)}`, { cache: 'no-store', signal: ac.signal });
+                        window.clearTimeout(tId);
                         if (r.ok) checkData = await r.json().catch(() => null);
                     } catch (_) {}
 
@@ -17186,19 +17195,18 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                         return true;
                     }
 
-                    // V1 download eligible -> trigger download & show ✓ tick mark, then switch to V2 after 4s!
-                    const triggerHref = (checkData && checkData.ok && checkData.directUrl) ? checkData.directUrl : (() => {
-                        const u = new URL(targetUrl.href);
-                        u.searchParams.set('attempt', attemptId);
-                        return u.href;
-                    })();
+                    // V1 download eligible -> always trigger via Worker URL (returns 302 to Google CDN so Chromium starts real download without CSP block & without ~70MB proxy stall)
+                    const workerDlUrl = new URL(targetUrl.href);
+                    workerDlUrl.searchParams.set('attempt', attemptId);
                     const dlFrame = document.createElement('iframe');
                     dlFrame.setAttribute('aria-hidden', 'true');
                     dlFrame.setAttribute('tabindex', '-1');
+                    dlFrame.setAttribute('referrerpolicy', 'no-referrer');
                     dlFrame.title = "Ankit's Cloud download";
                     dlFrame.style.cssText = 'position:fixed;width:2px;height:2px;left:-10px;bottom:0;border:0;opacity:0;pointer-events:none';
-                    dlFrame.src = triggerHref;
+                    dlFrame.src = workerDlUrl.href;
                     document.body.appendChild(dlFrame);
+                    window.setTimeout(() => { if (dlFrame.isConnected) dlFrame.remove(); }, 60000);
 
                     if (btnEl?.isConnected && !rec.v1Failed) {
                         btnEl.classList.remove('is-v1-loading', 'is-v2');

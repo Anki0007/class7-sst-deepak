@@ -186,15 +186,17 @@ window.attachEpisodeNavOverlay = function(containerEl, entry, meta, serverPref, 
 
     if (!document.getElementById('psp-ep-nav-css')) {
         document.head.insertAdjacentHTML('beforeend', `<style id="psp-ep-nav-css">
-.psp-ep-edge{position:absolute;top:50%;transform:translateY(-50%);z-index:26;display:flex;align-items:center;gap:6px;max-width:160px;padding:5px 7px;border-radius:12px;border:1px solid rgba(56,189,248,.48);background:rgba(9,14,26,.92);color:#f8fafc;cursor:pointer;pointer-events:auto;touch-action:manipulation;text-align:left;box-shadow:0 4px 14px rgba(0,0,0,.62)}
+.psp-ep-edge{position:absolute;top:50%;transform:translateY(-50%);z-index:26;display:flex;align-items:center;gap:6px;max-width:176px;padding:5px 7px;border-radius:12px;border:1px solid rgba(56,189,248,.48);background:rgba(9,14,26,.92);color:#f8fafc;cursor:pointer;pointer-events:auto;touch-action:manipulation;text-align:left;box-shadow:0 4px 14px rgba(0,0,0,.62);transition:opacity .22s ease,transform .14s ease}
 .psp-ep-edge.is-prev{left:8px}
 .psp-ep-edge.is-next{right:8px;flex-direction:row-reverse;text-align:right}
 .psp-ep-edge:active{transform:translateY(-50%) scale(.96)}
-.psp-ep-edge-thumb{width:44px;height:26px;flex:none;border-radius:6px;object-fit:cover;background:#1e293b;border:1px solid rgba(148,163,184,.28)}
+.psp-ep-edge-thumb{width:46px;height:28px;flex:none;border-radius:6px;object-fit:cover;background:#1e293b;border:1px solid rgba(148,163,184,.28)}
 .psp-ep-edge-meta{min-width:0;display:flex;flex-direction:column;gap:1px}
 .psp-ep-edge-dir{font-size:9px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:#38bdf8;white-space:nowrap}
-.psp-ep-edge-title{font-size:10.5px;font-weight:800;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:96px}
-@media(max-width:440px){.psp-ep-edge{max-width:128px;padding:4px 5px;gap:4px}.psp-ep-edge-thumb{width:34px;height:22px}.psp-ep-edge-title{max-width:74px;font-size:9.5px}.psp-ep-edge-dir{font-size:8.5px}}
+.psp-ep-edge-title{font-size:10.5px;font-weight:800;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:104px}
+#pro-stream-player-modal.is-ui-hidden .psp-ep-edge,#provider-player-view.is-ui-hidden .psp-ep-edge{opacity:0!important;pointer-events:none!important}
+#provider-player-view.is-ui-hidden [data-emb-bar]{opacity:0!important;pointer-events:none!important}
+@media(max-width:440px){.psp-ep-edge{max-width:142px;padding:4px 5px;gap:5px}.psp-ep-edge-thumb{width:38px;height:24px}.psp-ep-edge-title{max-width:82px;font-size:9.5px}.psp-ep-edge-dir{font-size:8.5px}}
 </style>`);
     }
 
@@ -241,18 +243,35 @@ window.attachEpisodeNavOverlay = function(containerEl, entry, meta, serverPref, 
         btn.type = 'button';
         btn.className = `psp-ep-edge ${dir === 'prev' ? 'is-prev' : 'is-next'}`;
         btn.setAttribute('data-psp-ep-nav', dir);
-        btn.title = `${dir === 'prev' ? 'Previous' : 'Next'} Episode: ${epItem.displayTitle}`;
-        const thumbImg = epItem.thumb
-            ? `<img class="psp-ep-edge-thumb" src="${escTxt(epItem.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'">`
-            : '';
-        const dirLbl = dir === 'prev' ? `‹ ${epItem.episodeCode}` : `${epItem.episodeCode} ›`;
-        const nameTxt = epItem.epName || epItem.episodeCode;
-        btn.innerHTML = `${thumbImg}<div class="psp-ep-edge-meta"><span class="psp-ep-edge-dir">${escTxt(dirLbl)}</span><span class="psp-ep-edge-title">${escTxt(nameTxt)}</span></div>`;
+        const applyEpBtnVisual = (thumbUrl, epNameStr) => {
+            const safeName = String(epNameStr || epItem.episodeCode);
+            btn.title = `${dir === 'prev' ? 'Previous' : 'Next'} Episode: ${epItem.showTitle || ''} ${epItem.episodeCode} · ${safeName}`.trim();
+            const thumbImg = thumbUrl
+                ? `<img class="psp-ep-edge-thumb" src="${escTxt(thumbUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'">`
+                : '';
+            const dirLbl = dir === 'prev' ? `‹ ${epItem.episodeCode}` : `${epItem.episodeCode} ›`;
+            btn.innerHTML = `${thumbImg}<div class="psp-ep-edge-meta"><span class="psp-ep-edge-dir">${escTxt(dirLbl)}</span><span class="psp-ep-edge-title">${escTxt(safeName)}</span></div>`;
+        };
+        applyEpBtnVisual(epItem.thumb, epItem.epName || epItem.episodeCode);
         btn.onclick = (ev) => {
             ev.stopPropagation();
             switchToEp(epItem);
         };
         containerEl.appendChild(btn);
+        if ((!epItem.thumb || !epItem.hasRealEpName) && window.__mrEnsureSeasonMeta) {
+            window.__mrEnsureSeasonMeta(imdbId, epItem.seasonNum, updatedMap => {
+                if (!btn.isConnected || !updatedMap) return;
+                const found = updatedMap.get(`${epItem.seasonNum}:${epItem.episodeNum}`) || {};
+                const bestThumb = found.thumb || updatedMap.get('_showPoster') || epItem.thumb || '';
+                const bestName = found.name || epItem.epName || epItem.episodeCode;
+                if (bestThumb !== epItem.thumb || bestName !== epItem.epName) {
+                    epItem.thumb = bestThumb;
+                    epItem.epName = bestName;
+                    epItem.displayTitle = `${epItem.showTitle || 'Series'} ${epItem.episodeCode} · ${bestName}`;
+                    applyEpBtnVisual(bestThumb, bestName);
+                }
+            });
+        }
     };
     if (prevEp) makeBtn(prevEp, 'prev');
     if (nextEp) makeBtn(nextEp, 'next');
@@ -464,7 +483,8 @@ window.openSourcePlayer = function(links, options = {}) {
     view.id = 'provider-player-view';
     view.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#080c15;display:flex;flex-direction:column;color:white;font:600 13px system-ui';
     const bar = document.createElement('div');
-    bar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 10px;flex-wrap:wrap;background:#0f172a;border-bottom:1px solid rgba(56,189,248,.28)';
+    bar.setAttribute('data-emb-bar', '1');
+    bar.style.cssText = 'position:absolute;top:0;left:0;right:0;z-index:28;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:max(7px,env(safe-area-inset-top)) 10px 10px;flex-wrap:wrap;background:linear-gradient(180deg,rgba(9,14,26,.94) 0%,rgba(9,14,26,.72) 72%,rgba(9,14,26,0) 100%);transition:opacity .22s ease';
     const leftMeta = document.createElement('div');
     leftMeta.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0';
     const label = document.createElement('span');
@@ -496,9 +516,41 @@ window.openSourcePlayer = function(links, options = {}) {
         el.style.cssText = `padding:6px 10px;border:1px solid ${isRed ? '#ef4444' : (isHl ? '#0284c7' : '#475569')};border-radius:8px;background:${isRed ? '#dc2626' : (isHl ? '#0369a1' : '#1e293b')};color:white;font:700 11.5px system-ui;cursor:pointer;touch-action:manipulation`;
         el.onclick = fn; actions.appendChild(el); return el;
     };
-    const close = () => { view.remove(); options.onClose?.(); };
+    const sensor = document.createElement('div');
+    sensor.style.cssText = 'position:absolute;inset:0;z-index:12;pointer-events:none;background:transparent';
+    const isFineHover = () => { try { return window.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches === true; } catch { return false; } };
+    let embIdleTimer = 0;
+    const hideEmbedUi = () => {
+        if (!view.isConnected) return;
+        view.classList.add('is-ui-hidden');
+        if (isFineHover()) sensor.style.pointerEvents = 'auto';
+        else if (!document.fullscreenElement && document.activeElement === frame) {
+            try { view.focus({ preventScroll: true }); } catch {}
+        }
+    };
+    const wakeEmbedUi = () => {
+        if (!view.isConnected) return;
+        view.classList.remove('is-ui-hidden');
+        sensor.style.pointerEvents = 'none';
+        clearTimeout(embIdleTimer);
+        embIdleTimer = setTimeout(hideEmbedUi, 3000);
+    };
+    sensor.addEventListener('pointermove', wakeEmbedUi, { passive: true });
+    sensor.addEventListener('pointerdown', wakeEmbedUi, { passive: true });
+    view.addEventListener('pointermove', wakeEmbedUi, { passive: true });
+    view.addEventListener('touchstart', wakeEmbedUi, { passive: true });
+    view.addEventListener('touchmove', wakeEmbedUi, { passive: true });
+    view.addEventListener('pointerdown', wakeEmbedUi, { passive: true });
+    window.addEventListener('blur', wakeEmbedUi);
+    const close = () => {
+        clearTimeout(embIdleTimer);
+        window.removeEventListener('blur', wakeEmbedUi);
+        view.remove();
+        options.onClose?.();
+    };
     view.tabIndex = -1;
     view.addEventListener('keydown', event => {
+        wakeEmbedUi();
         if (event.key === 'Escape') { event.stopPropagation(); close(); }
     });
     bar.append(leftMeta, actions);
@@ -541,13 +593,14 @@ window.openSourcePlayer = function(links, options = {}) {
         if (!next.hidden) next.click();
         else label.textContent = 'Embed failed · Tap All Servers or Close';
     };
-    stageWrap.appendChild(frame);
-    view.append(bar, stageWrap);
+    stageWrap.append(frame, sensor);
+    view.append(stageWrap, bar);
     document.body.appendChild(view);
     if (options.epEntry && window.attachEpisodeNavOverlay) {
-        window.attachEpisodeNavOverlay(stageWrap, options.epEntry, options.epMeta || {}, options.serverPref || { type: 'embed', typeOccurrence: 0 }, () => { try { view.remove(); } catch {} });
+        window.attachEpisodeNavOverlay(stageWrap, options.epEntry, options.epMeta || {}, options.serverPref || { type: 'embed', typeOccurrence: 0 }, () => { clearTimeout(embIdleTimer); window.removeEventListener('blur', wakeEmbedUi); try { view.remove(); } catch {} });
     }
     show();
+    wakeEmbedUi();
     view.focus();
 };
 
@@ -562,7 +615,7 @@ window.openSourcePlayer = function(links, options = {}) {
                 document.getElementById('pro-stream-player-modal')?.remove();
                 if (!document.getElementById('pro-stream-player-css')) {
                     document.head.insertAdjacentHTML('beforeend', `<style id="pro-stream-player-css">
-#pro-stream-player-modal{position:fixed;inset:0;z-index:2147483646;background:#000;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation;overscroll-behavior:contain}
+#pro-stream-player-modal{position:fixed;inset:0;z-index:2147483647;background:#000;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation;overscroll-behavior:contain}
 .psp-shell{position:relative;width:100%;height:100%;background:#000;color:#f8fafc;overflow:hidden;font-family:system-ui,-apple-system,sans-serif}
 #pro-stream-player-modal.is-css-rotated .psp-shell{position:absolute;top:50%;left:50%;width:var(--psp-vh,100vh);height:var(--psp-vw,100vw);transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center}
 #pro-stream-player-modal.is-css-rotated .psp-drawer{max-height:calc(var(--psp-vw,100vw) - 96px);width:min(310px,calc(var(--psp-vh,100vh) - 24px))}
@@ -586,6 +639,7 @@ window.openSourcePlayer = function(links, options = {}) {
 #pro-video-el{width:100%;height:100%;max-width:none;max-height:none;object-fit:fill;background:#000;display:block}
 .psp-bright-mask{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:2}
 .psp-cloud-frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;z-index:5}
+.psp-cloud-sensor{position:absolute;inset:0;z-index:12;pointer-events:none;background:transparent}
 .psp-drive-wake{display:none!important;pointer-events:none!important}
 .psp-hud-pill{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:16;padding:7px 14px;border-radius:999px;background:rgba(2,6,23,.84);border:1px solid rgba(56,189,248,.4);color:#f8fafc;font-size:12px;font-weight:900;pointer-events:none;opacity:0;transition:opacity .12s ease}
 .psp-notice-banner{position:absolute;left:50%;bottom:max(72px,calc(env(safe-area-inset-bottom) + 66px));transform:translateX(-50%);z-index:21;max-width:min(380px,calc(100% - 24px));padding:7px 12px;border-radius:10px;background:rgba(9,13,22,.94);border:1px solid rgba(56,189,248,.52);color:#e0f2fe;font-size:11px;font-weight:800;text-align:center;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.6)}
@@ -596,9 +650,8 @@ window.openSourcePlayer = function(links, options = {}) {
 .psp-unlock{position:absolute;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));z-index:24;padding:7px 12px;border-radius:999px;border:1px solid #38bdf8;background:rgba(2,6,23,.9);color:#e0f2fe;font-size:10.5px;font-weight:900;cursor:pointer}
 #pro-stream-player-modal.is-drive-preview [data-psp-ctrl]{display:none!important}.psp-ctrl{position:absolute;bottom:0;left:0;right:0;z-index:18;background:linear-gradient(0deg,rgba(2,6,23,.92) 0%,rgba(2,6,23,.58) 70%,rgba(2,6,23,0) 100%);padding:14px max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));transition:opacity .2s ease}
 .psp-ctrl.is-idle,.psp-head.is-idle{opacity:0;pointer-events:none}
-#pro-stream-player-modal.is-drive-preview .psp-head{top:max(6px,env(safe-area-inset-top));left:50%;right:auto;bottom:auto;width:auto;padding:0;background:none;transform:translateX(-50%);opacity:1!important;pointer-events:auto!important}
+#pro-stream-player-modal.is-drive-preview .psp-head{top:max(6px,env(safe-area-inset-top));left:50%;right:auto;bottom:auto;width:auto;padding:0;background:none;transform:translateX(-50%);transition:opacity .22s ease}
 #pro-stream-player-modal.is-drive-preview .psp-head .psp-head-meta{display:none}
-#pro-stream-player-modal.is-drive-preview .psp-head.is-idle{opacity:1!important;pointer-events:auto!important}
 .psp-seek-wrap{position:relative;height:22px;display:flex;align-items:center;cursor:pointer;touch-action:none}
 .psp-seek-track{position:relative;width:100%;height:5px;border-radius:999px;background:rgba(148,163,184,.28);overflow:hidden}
 .psp-seek-buf{position:absolute;inset:0 auto 0 0;background:rgba(148,163,184,.5);width:0%}
@@ -760,6 +813,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     <div class="psp-stage" data-psp-stage>
                         <video id="pro-video-el" playsinline webkit-playsinline preload="metadata"${useCorsMedia ? ' crossorigin="anonymous"' : ''}></video>
                         <div class="psp-bright-mask" data-psp-bright-mask></div>
+                        <div class="psp-cloud-sensor" data-psp-cloud-sensor></div>
                         <div class="psp-hud-pill" data-psp-hud></div>
                         <div class="psp-notice-banner" data-psp-notice hidden></div>
                         <div class="psp-hold2x" data-psp-hold2x>2&times; FAST &raquo;</div>
@@ -975,18 +1029,34 @@ window.openSourcePlayer = function(links, options = {}) {
                     clearTimeout(hudTimer);
                     hudTimer = setTimeout(() => hud.classList.remove('is-show'), 750);
                 };
+                const cloudSensor = root.querySelector('[data-psp-cloud-sensor]');
+                const isFineHoverDevice = () => {
+                    try { return window.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches === true; } catch { return false; }
+                };
                 const setUiHidden = hide => {
                     head.classList.toggle('is-idle', hide);
                     ctrl.classList.toggle('is-idle', hide);
+                    root.classList.toggle('is-ui-hidden', hide);
                     shell?.classList.toggle('is-ui-hidden', hide);
-                    const driveWakeLayer = root.querySelector('[data-psp-drive-wake]');
-                    if (driveWakeLayer) driveWakeLayer.style.pointerEvents = hide && root.classList.contains('is-drive-preview') ? 'auto' : 'none';
+                    if (cloudSensor) {
+                        cloudSensor.style.pointerEvents = (hide && curEngine === 'cloud' && isFineHoverDevice()) ? 'auto' : 'none';
+                    }
+                    if (hide && curEngine === 'cloud' && !isFineHoverDevice() && !document.fullscreenElement && document.activeElement?.classList?.contains('psp-cloud-frame')) {
+                        try { root.tabIndex = -1; root.focus({ preventScroll: true }); } catch {}
+                    }
                 };
                 const wakeUi = () => {
+                    if (locked) return;
                     setUiHidden(false);
                     clearTimeout(idleTimer);
-                    if (curEngine !== 'cloud') idleTimer = setTimeout(() => setUiHidden(true), 5000);
+                    idleTimer = setTimeout(() => setUiHidden(true), 3000);
                 };
+                if (cloudSensor) {
+                    cloudSensor.addEventListener('pointermove', wakeUi, { passive: true });
+                    cloudSensor.addEventListener('pointerdown', wakeUi, { passive: true });
+                }
+                root.addEventListener('touchstart', wakeUi, { passive: true });
+                root.addEventListener('touchmove', wakeUi, { passive: true });
                 let revealTapCandidate = null;
                 let revealTapPoint = null;
                 let uiWasVisibleAtPointerDown = true;
@@ -1006,6 +1076,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     }
                 }, { capture: true });
                 root.addEventListener('pointermove', event => {
+                    if (event.pointerType === 'mouse' || (cloudSensor && event.target === cloudSensor)) { wakeUi(); }
                     const driveWakeLayer = event.target?.closest?.('[data-psp-drive-wake]');
                     if (driveWakeLayer && root.contains(driveWakeLayer)) { wakeUi(); return; }
                     if (!revealTapPoint || event.pointerId !== revealTapPoint.id) return;
@@ -1563,8 +1634,7 @@ window.openSourcePlayer = function(links, options = {}) {
                         stage.appendChild(f);
                         activeDriveFrame = f;
                         fitDriveLandscapeViewport(f);
-                        setUiHidden(false);
-                        clearTimeout(idleTimer);
+                        wakeUi();
                         return;
                     }
                     root.classList.remove('is-drive-preview');
