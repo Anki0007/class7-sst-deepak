@@ -644,6 +644,14 @@
     if (hero.style.getPropertyValue('--mr-backdrop-height') !== value) {
       hero.style.setProperty('--mr-backdrop-height', value);
     }
+    const poster = hero.querySelector('.mr-hero-poster');
+    if (poster) {
+      const splitPx = Math.max(0, Math.round(poster.getBoundingClientRect().right - hero.getBoundingClientRect().left - 14));
+      const splitVal = splitPx + 'px';
+      if (hero.style.getPropertyValue('--mr-hero-split') !== splitVal) {
+        hero.style.setProperty('--mr-hero-split', splitVal);
+      }
+    }
   }
   function watchDetailBackdrop(hero) {
     if (!hero?.isConnected) return;
@@ -7226,29 +7234,15 @@
     if (!cvs || !imgEl || !imgEl.naturalWidth || !imgEl.naturalHeight) return;
     try {
       const nw = imgEl.naturalWidth, nh = imgEl.naturalHeight;
-      const rect = backdropEl.getBoundingClientRect();
-      const splitPx = parseFloat(getComputedStyle(backdropEl.closest(".mr-cinema-hero") || backdropEl).getPropertyValue("--mr-hero-split")) || 116;
-      const sharpW = Math.max(160, (rect.width || 424) - splitPx);
-      const sharpH = Math.max(120, (rect.height || 254) + 120);
-      const targetAspect = sharpW / sharpH;
-      const srcAspect = nw / nh;
-      let visX = 0, visY = 0, visW = nw, visH = nh;
-      if (srcAspect > targetAspect) {
-        visW = Math.max(16, nh * targetAspect);
-        visX = (nw - visW) * 0.5;
-      } else {
-        visH = Math.max(16, nw / targetAspect);
-        visY = (nh - visH) * 0.22;
-      }
       if (!_heroStretchTmp1) {
         _heroStretchTmp1 = document.createElement("canvas");
-        _heroStretchTmp1.width = 4;
-        _heroStretchTmp1.height = 12;
+        _heroStretchTmp1.width = 16;
+        _heroStretchTmp1.height = 48;
       }
       if (!_heroStretchTmp2) {
         _heroStretchTmp2 = document.createElement("canvas");
-        _heroStretchTmp2.width = 10;
-        _heroStretchTmp2.height = 18;
+        _heroStretchTmp2.width = 8;
+        _heroStretchTmp2.height = 24;
       }
       const c1 = _heroStretchTmp1.getContext("2d");
       const c2 = _heroStretchTmp2.getContext("2d");
@@ -7257,19 +7251,27 @@
       c1.imageSmoothingEnabled = true;
       c2.imageSmoothingEnabled = true;
       out.imageSmoothingEnabled = true;
-      // Sample the exact vertical edge behind the poster's right rim so left-bleed matches seamlessly.
-      const edgeSx = visX + visW * 0.035;
-      const edgeSw = Math.max(6, Math.round(visW * 0.08));
-      const featherSw = Math.max(10, Math.round(visW * 0.14));
-      c1.clearRect(0, 0, 4, 12);
-      c1.drawImage(imgEl, edgeSx, visY, edgeSw, visH, 0, 0, 4, 12);
-      c2.clearRect(0, 0, 10, 18);
-      c2.drawImage(imgEl, visX, visY, featherSw, visH, 0, 0, 10, 18);
+      // Exact 1:1 vertical match with sharp object-fit:fill image; mirror-stretch left portion outward from poster rim -> screen left edge.
+      const spanW = Math.max(16, Math.round(nw * 0.42));
+      const farW = Math.max(12, Math.round(nw * 0.28));
+      c1.clearRect(0, 0, 16, 48);
+      c1.save();
+      c1.translate(16, 0);
+      c1.scale(-1, 1);
+      c1.drawImage(imgEl, 0, 0, spanW, nh, 0, 0, 16, 48);
+      c1.restore();
+      c2.clearRect(0, 0, 8, 24);
+      c2.save();
+      c2.translate(8, 0);
+      c2.scale(-1, 1);
+      c2.drawImage(imgEl, 0, 0, farW, nh, 0, 0, 8, 24);
+      c2.restore();
+      // Paint ultra-blurry stretched base across entire left zone, blending progressively crisper right near the poster edge.
       out.clearRect(0, 0, cvs.width, cvs.height);
       out.globalAlpha = 1;
-      out.drawImage(_heroStretchTmp1, 0, 0, 4, 12, 0, 0, cvs.width, cvs.height);
-      out.globalAlpha = 0.48;
-      out.drawImage(_heroStretchTmp2, 0, 0, 10, 18, Math.round(cvs.width * 0.30), 0, Math.round(cvs.width * 0.70), cvs.height);
+      out.drawImage(_heroStretchTmp2, 0, 0, 8, 24, 0, 0, cvs.width, cvs.height);
+      out.globalAlpha = 0.62;
+      out.drawImage(_heroStretchTmp1, 0, 0, 16, 48, Math.round(cvs.width * 0.18), 0, Math.round(cvs.width * 0.82), cvs.height);
       out.globalAlpha = 1;
       cvs.classList.add("is-loaded");
     } catch {}

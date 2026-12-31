@@ -8396,31 +8396,32 @@ html.day-theme-active #movie-detail-sheet.has-show-theme .mr-ui-mode-btn.is-acti
   display: none;
 }
 html.mr-ui-new #movie-detail-sheet .mr-cinema-hero {
-  --mr-hero-split: max(112px, calc((100vw - 424px) / 2 + 112px));
+  --mr-hero-split: max(129px, calc((100vw - 424px) / 2 + 129px));
 }
 @media (max-width: 355px) {
   html.mr-ui-new #movie-detail-sheet .mr-cinema-hero {
-    --mr-hero-split: 96px;
+    --mr-hero-split: 111px;
   }
 }
-/* Parent handles clean vertical bottom fade; left blur canvas + sharp right image share it identically. */
+/* Exact Old UI backdrop height (bottom edge untouched) + bottom fade shared cleanly by stretch canvas & sharp image. */
 html.mr-ui-new #movie-detail-sheet .mr-cinema-backdrop {
-  height: calc(var(--mr-backdrop-height, 60%) + 120px) !important;
-  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 60%, rgba(0, 0, 0, 0.82) 70%, rgba(0, 0, 0, 0.4) 86%, transparent 100%) !important;
-  mask-image: linear-gradient(180deg, #000 0%, #000 60%, rgba(0, 0, 0, 0.82) 70%, rgba(0, 0, 0, 0.4) 86%, transparent 100%) !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: var(--mr-backdrop-height, 60%) !important;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 76%, rgba(0, 0, 0, 0.82) 88%, rgba(0, 0, 0, 0.4) 95%, transparent 100%) !important;
+  mask-image: linear-gradient(180deg, #000 0%, #000 76%, rgba(0, 0, 0, 0.82) 88%, rgba(0, 0, 0, 0.4) 95%, transparent 100%) !important;
 }
 html.mr-ui-new #movie-detail-sheet .mr-cinema-bg-stretch {
   display: block;
   position: absolute;
   top: 0;
   left: 0;
-  width: calc(var(--mr-hero-split) + 48px);
+  width: calc(var(--mr-hero-split) + 28px);
   height: 100%;
   z-index: 0;
   pointer-events: none;
   opacity: 0;
-  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 70%, transparent 100%);
-  mask-image: linear-gradient(90deg, #000 0%, #000 70%, transparent 100%);
   transition: opacity 0.55s ease;
 }
 html.mr-ui-new #movie-detail-sheet .mr-cinema-bg-stretch.is-loaded {
@@ -8429,7 +8430,7 @@ html.mr-ui-new #movie-detail-sheet .mr-cinema-bg-stretch.is-loaded {
 html.mr-ui-new #movie-detail-sheet .mr-cinema-bg-stretch.mr-adult-blur {
   opacity: 0.72;
 }
-/* Sharp background artwork finishes cleanly behind poster right edge (reaching 100% crisp right at the edge). */
+/* Zero-crop 100% fill inside sharp area (from tiny bit behind poster right edge -> right screen edge, top -> Old bottom height). */
 html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-cinema-backdrop > .mr-cinema-bg-img,
 html.mr-ui-new.day-theme-active #movie-detail-sheet .mr-cinema-hero .mr-cinema-backdrop > .mr-cinema-bg-img {
   top: 0 !important;
@@ -8437,11 +8438,10 @@ html.mr-ui-new.day-theme-active #movie-detail-sheet .mr-cinema-hero .mr-cinema-b
   right: auto !important;
   width: calc(100% - var(--mr-hero-split)) !important;
   height: 100% !important;
-  object-fit: cover !important;
-  object-position: center 22% !important;
+  object-fit: fill !important;
   z-index: 1;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.52) 4.8%, #000 9.6%, #000 100%) !important;
-  mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.52) 4.8%, #000 9.6%, #000 100%) !important;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.52) 3%, #000 7%, #000 100%) !important;
+  mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.52) 3%, #000 7%, #000 100%) !important;
 }
 html.mr-ui-new #movie-detail-sheet .mr-hero-poster {
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(255, 255, 255, 0.16);
