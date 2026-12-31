@@ -4006,14 +4006,16 @@ export default {
         if (!driveRes.upstream) {
           return isStreamMode ? json({ error: driveRes.errorCode || "Stream unavailable" }, driveRes.status || 502, cors) : downloadFailurePage({ code: driveRes.errorCode || "DRIVE_DOWNLOAD_UNAVAILABLE" }, driveRes.status || 502, cors, env.ALLOWED_ORIGIN, attemptId);
         }
-        const upstream = driveRes.upstream;
+        let upstream = driveRes.upstream;
         if (!upstream.ok) {
           upstream.body?.cancel?.().catch(() => {});
           return isStreamMode ? json({ error: "Upstream stream failed", status: upstream.status }, upstream.status || 502, cors) : downloadFailurePage({ code: "UPSTREAM_DOWNLOAD_FAILED" }, upstream.status || 502, cors, env.ALLOWED_ORIGIN, attemptId);
         }
-        // For V1 Download: redirect directly to the verified Google Drive CDN download URL after 0-0 probe succeeds!
-        // This eliminates the ~70MB Cloudflare proxy throttle that slows downloads down to 1-2 years while still catching quota/404 for V2 fallback!
-        if (!isStreamMode && upstream.url && /^https:\/\//i.test(upstream.url)) {
+        const meta = extractDriveMeta(upstream);
+        // For V1 Download: large files (>50MB) redirect directly to verified Google CDN so browser never stalls around ~70MB!
+        // Small files (<=50MB) continue below through Worker so user keeps the custom (Ankits_Cloud) filename.
+        const isLargeV1File = !isStreamMode && (!meta.sizeBytes || meta.sizeBytes > 50 * 1024 * 1024);
+        if (isLargeV1File && upstream.url && /^https:\/\//i.test(upstream.url)) {
           upstream.body?.cancel?.().catch(() => {});
           return new Response(null, {
             status: 302,
@@ -4024,7 +4026,16 @@ export default {
             }
           });
         }
-        const meta = extractDriveMeta(upstream);
+        if (!isStreamMode && !range) {
+          // Re-fetch full body without Range: bytes=0-0 for small (<=50MB) files served with custom filename!
+          upstream.body?.cancel?.().catch(() => {});
+          const fullRes = await resolveDriveUpstream(id, new Headers());
+          if (!fullRes.upstream || !fullRes.upstream.ok) {
+            fullRes.upstream?.body?.cancel?.().catch(() => {});
+            return downloadFailurePage({ code: fullRes.errorCode || "UPSTREAM_DOWNLOAD_FAILED" }, fullRes.status || fullRes.upstream?.status || 502, cors, env.ALLOWED_ORIGIN, attemptId);
+          }
+          upstream = fullRes.upstream;
+        }
         if (isStreamMode) {
           const forcedMime = (url.searchParams.get("mime") || "").trim().toLowerCase();
           const finalMime = /^(?:video|audio)\/[a-z0-9.+-]+$/i.test(forcedMime) ? forcedMime : meta.resolvedMime;

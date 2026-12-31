@@ -2889,7 +2889,7 @@
     <!-- Delay records live in delays-data.js; chapter entries live in chapters-data.js -->
     <script src="./delays-data.js"></script>
     <script src="./chapters-data.js"></script>
-        <script src="./video-player.js?v=20261231-player-ui-22" defer></script>
+        <script src="./video-player.js?v=20261231-player-ui-23" defer></script>
 
     <script>
         // delayData (delays-data.js) and syllabusData (chapters-data.js) loaded above
@@ -3625,6 +3625,9 @@
                     })
                     .map(element => ({ element, z: overlayZIndex(element) }))
                     .sort((a, b) => {
+                        const pIds = new Set(['pro-stream-player-modal', 'provider-player-view', 'psp-source-picker-modal']);
+                        const aPlayer = pIds.has(a.element.id), bPlayer = pIds.has(b.element.id);
+                        if (aPlayer !== bPlayer) return aPlayer ? -1 : 1;
                         if (a.element.contains(b.element)) return 1;
                         if (b.element.contains(a.element)) return -1;
                         if (b.z !== a.z) return b.z - a.z;
@@ -3638,6 +3641,7 @@
                 const navBarSafeModals = new Set(['tracker-homework-notice', 'date-detail-popup', 'popup-overlay']);
                 const setElementLocked = (el, locked) => {
                     if (!el || !el.isConnected) return;
+                    if (locked && (el.id === 'pro-stream-player-modal' || el.id === 'provider-player-view' || el.id === 'psp-source-picker-modal')) locked = false;
                     if ('inert' in el && el.inert !== locked) el.inert = locked;
                     el.classList.toggle('ui-bg-locked', locked);
                 };
@@ -5560,16 +5564,14 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 }
                 if (isWorkerDownload) {
                     window._ankitsCloudDownloadOrigin = targetUrl.origin;
-                    const frame = document.createElement('iframe');
-                    frame.setAttribute('aria-hidden', 'true');
-                    frame.setAttribute('tabindex', '-1');
-                    frame.setAttribute('referrerpolicy', 'no-referrer');
-                    frame.title = "Ankit's Cloud download";
-                    frame.style.cssText = 'position:fixed;width:1px;height:1px;left:-10px;bottom:0;border:0;opacity:0;pointer-events:none';
-                    modal._downloadV1Frame = frame;
-                    frame.src = targetUrl.href;
-                    document.body.appendChild(frame);
-                    setTimeout(() => { if (frame.isConnected) frame.remove(); }, 60000);
+                    const dlLink = document.createElement('a');
+                    dlLink.href = targetUrl.href;
+                    dlLink.rel = 'noopener noreferrer';
+                    dlLink.setAttribute('referrerpolicy', 'no-referrer');
+                    dlLink.style.display = 'none';
+                    document.body.appendChild(dlLink);
+                    dlLink.click();
+                    dlLink.remove();
                     return true;
                 }
                 const link = document.createElement('a');
@@ -11360,7 +11362,7 @@ window.recoverInterruptedNotesSession = function() {
             };
             if (window.SharedJumpTop) mountTimelineJumpTop();
             else document.addEventListener('DOMContentLoaded', mountTimelineJumpTop, { once: true });
-            let lastRodEndY = -1;
+            let lastRodEndY = -1, timelineRodFrame = 0;
             const updateTimelineRod = () => {
                 timelineRodFrame = 0;
                 const rod = timelineContainer?.querySelector(':scope > .timeline-line');
@@ -16540,7 +16542,7 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
         const MOVIE_NOTIF_STORAGE_KEY = 'cinespace_movie_notifs_v1';
         const MOVIE_NOTIF_CHECK_KEY = 'cinespace_movie_notif_chk_v1';
         const MOVIE_REQ_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-        const ASSET_VER = '20261231-v208-autohide-epthumb';
+        const ASSET_VER = '20261231-v209-player-hotfix-v1link';
         const MOVIE_SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTqsWVwkzMK3Q3rgy9o-VKdgiM2kLS4M2Mci5eqkJhDc7zS7P7bYxTXN5Khra9axNMD59WkPvzjz1jC/pub?output=csv';
         const MOVIE_SHEET_META_CACHE_KEY = 'tracker_movie_sheet_meta_v1';
         let portalLoadPromise = null;
@@ -17195,28 +17197,30 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                         return true;
                     }
 
-                    // V1 download eligible -> always trigger via Worker URL (returns 302 to Google CDN so Chromium starts real download without CSP block & without ~70MB proxy stall)
+                    // V1 download eligible -> trigger top-level same-tab <a> click (never navigates away on attachment responses & works reliably on Brave / Android Chrome unlike hidden iframes!)
                     const workerDlUrl = new URL(targetUrl.href);
                     workerDlUrl.searchParams.set('attempt', attemptId);
-                    const dlFrame = document.createElement('iframe');
-                    dlFrame.setAttribute('aria-hidden', 'true');
-                    dlFrame.setAttribute('tabindex', '-1');
-                    dlFrame.setAttribute('referrerpolicy', 'no-referrer');
-                    dlFrame.title = "Ankit's Cloud download";
-                    dlFrame.style.cssText = 'position:fixed;width:2px;height:2px;left:-10px;bottom:0;border:0;opacity:0;pointer-events:none';
-                    dlFrame.src = workerDlUrl.href;
-                    document.body.appendChild(dlFrame);
-                    window.setTimeout(() => { if (dlFrame.isConnected) dlFrame.remove(); }, 60000);
+                    const dlA = document.createElement('a');
+                    dlA.href = workerDlUrl.href;
+                    dlA.rel = 'noopener noreferrer';
+                    dlA.setAttribute('referrerpolicy', 'no-referrer');
+                    dlA.style.display = 'none';
+                    document.body.appendChild(dlA);
+                    dlA.click();
+                    dlA.remove();
 
+                    const v1Verified = Boolean(checkData && checkData.ok === true);
                     if (btnEl?.isConnected && !rec.v1Failed) {
                         btnEl.classList.remove('is-v1-loading', 'is-v2');
                         btnEl.classList.add('is-v1-done');
                         const lbl = btnEl.querySelector('[data-mr-dl-state]');
-                        if (lbl) lbl.textContent = 'Started';
-                        btnEl.title = 'Download V1 started — turning into V2 shortly';
+                        if (lbl) lbl.textContent = v1Verified ? 'Started' : 'V2 Ready';
+                        btnEl.title = v1Verified ? 'Download V1 started — turning into V2 shortly' : 'V1 triggered — tap again for V2 if needed';
                         btnEl.setAttribute('aria-label', 'Download started');
                     }
-                    showMovieActionToast(`✅ "${entry.label || 'File'}" download shuru ho gayi hai!`);
+                    showMovieActionToast(v1Verified
+                        ? `✅ "${entry.label || 'File'}" download shuru ho gayi hai!`
+                        : `⚠️ "${entry.label || 'File'}" V1 try kiya — agar download na ho to V2 dabayein`);
 
                     // After 4 seconds, turn V1 button cleanly into V2 button!
                     window.setTimeout(() => {

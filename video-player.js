@@ -533,7 +533,7 @@ window.openSourcePlayer = function(links, options = {}) {
         view.classList.remove('is-ui-hidden');
         sensor.style.pointerEvents = 'none';
         clearTimeout(embIdleTimer);
-        embIdleTimer = setTimeout(hideEmbedUi, 3000);
+        embIdleTimer = setTimeout(hideEmbedUi, 4000);
     };
     sensor.addEventListener('pointermove', wakeEmbedUi, { passive: true });
     sensor.addEventListener('pointerdown', wakeEmbedUi, { passive: true });
@@ -715,6 +715,8 @@ window.openSourcePlayer = function(links, options = {}) {
                         return /\.zip$/i.test(decodeURIComponent(u.pathname));
                     } catch { return /\.zip(?:$|[?#])/i.test(String(rawUrl || '')); }
                 };
+                const isHlsManifest = url => /\.m3u8(?:$|[?#])/i.test(String(url || '')) || /(?:format|type)=m3u8(?:&|$)/i.test(String(url || ''));
+                const isDashManifest = url => /\.mpd(?:$|[?#])/i.test(String(url || '')) || /(?:format|type)=mpd(?:&|$)/i.test(String(url || ''));
                 const makeSourceEntry = (rawUrl, fallbackDriveId = '') => {
                     const cleanUrl = String(rawUrl || '').trim();
                     const fid = (cleanUrl && window.getMediaLinkKind(cleanUrl) === 'drive' ? extractDriveIdAny(cleanUrl) : '') || String(fallbackDriveId || '').trim();
@@ -1049,7 +1051,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     if (locked) return;
                     setUiHidden(false);
                     clearTimeout(idleTimer);
-                    idleTimer = setTimeout(() => setUiHidden(true), 3000);
+                    idleTimer = setTimeout(() => setUiHidden(true), 4000);
                 };
                 if (cloudSensor) {
                     cloudSensor.addEventListener('pointermove', wakeUi, { passive: true });
@@ -1312,8 +1314,6 @@ window.openSourcePlayer = function(links, options = {}) {
                     });
                     return window.__ankiDashLoad;
                 };
-                const isHlsManifest = url => /\.m3u8(?:$|[?#])/i.test(String(url || '')) || /(?:format|type)=m3u8(?:&|$)/i.test(String(url || ''));
-                const isDashManifest = url => /\.mpd(?:$|[?#])/i.test(String(url || '')) || /(?:format|type)=mpd(?:&|$)/i.test(String(url || ''));
                 const needsAudioTranscode = tracks => tracks.some(track => /(?:AC.?3|TRUEHD|DTS|MLP|FLAC|ALAC|PCM)/i.test(String(track.codec || '')));
                 const needsServerTranscode = url => {
                     try {
@@ -2204,6 +2204,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     window.removeEventListener('focus', wakeUi);
                     window.removeEventListener('pagehide', onPageHide);
                     document.removeEventListener('visibilitychange', onVisChange);
+                    try { window.SceneActivity?.refresh?.(); } catch {}
                     root.remove();
                 };
                 root.querySelector('[data-psp-close]').onclick = closePlayer;
@@ -2683,6 +2684,7 @@ window.openSourcePlayer = function(links, options = {}) {
                 if (initMode === 'cloud') {
                     showPlayerNotice('G-Drive View Mode · Single tap se controls, ya "Next Server" / "Servers" dabaye', 4200);
                 }
+                try { window.SceneActivity?.refresh?.(); } catch {}
                 if (cfg.epEntry && window.attachEpisodeNavOverlay) {
                     window.attachEpisodeNavOverlay(root, cfg.epEntry, cfg.epMeta || {}, cfg.serverPref || { type: initMode === 'cloud' ? 'drive-view' : 'stream', typeOccurrence: 0 }, () => saveProgressNow());
                 }
