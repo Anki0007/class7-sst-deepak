@@ -7216,11 +7216,93 @@
     if (!trendingFeed.loaded) loadTrendingFeeds();
   }
 
+  const HERO_UI_MODE_KEY = "mr_hero_ui_mode_v2";
+  let currentHeroUiMode = (() => {
+    try { return localStorage.getItem(HERO_UI_MODE_KEY) === "old" ? "old" : "new"; } catch { return "new"; }
+  })();
+  let _heroStretchTmp1 = null, _heroStretchTmp2 = null;
+  function paintHeroStretchCanvas(backdropEl, imgEl) {
+    const cvs = backdropEl?.querySelector("[data-mr-hero-bg-stretch]");
+    if (!cvs || !imgEl || !imgEl.naturalWidth || !imgEl.naturalHeight) return;
+    try {
+      const nw = imgEl.naturalWidth, nh = imgEl.naturalHeight;
+      const rect = backdropEl.getBoundingClientRect();
+      const splitPx = parseFloat(getComputedStyle(backdropEl.closest(".mr-cinema-hero") || backdropEl).getPropertyValue("--mr-hero-split")) || 116;
+      const sharpW = Math.max(160, (rect.width || 424) - splitPx);
+      const sharpH = Math.max(120, (rect.height || 254) + 120);
+      const targetAspect = sharpW / sharpH;
+      const srcAspect = nw / nh;
+      let visX = 0, visY = 0, visW = nw, visH = nh;
+      if (srcAspect > targetAspect) {
+        visW = Math.max(16, nh * targetAspect);
+        visX = (nw - visW) * 0.5;
+      } else {
+        visH = Math.max(16, nw / targetAspect);
+        visY = (nh - visH) * 0.22;
+      }
+      if (!_heroStretchTmp1) {
+        _heroStretchTmp1 = document.createElement("canvas");
+        _heroStretchTmp1.width = 4;
+        _heroStretchTmp1.height = 12;
+      }
+      if (!_heroStretchTmp2) {
+        _heroStretchTmp2 = document.createElement("canvas");
+        _heroStretchTmp2.width = 10;
+        _heroStretchTmp2.height = 18;
+      }
+      const c1 = _heroStretchTmp1.getContext("2d");
+      const c2 = _heroStretchTmp2.getContext("2d");
+      const out = cvs.getContext("2d");
+      if (!c1 || !c2 || !out) return;
+      c1.imageSmoothingEnabled = true;
+      c2.imageSmoothingEnabled = true;
+      out.imageSmoothingEnabled = true;
+      // Sample the exact vertical edge behind the poster's right rim so left-bleed matches seamlessly.
+      const edgeSx = visX + visW * 0.035;
+      const edgeSw = Math.max(6, Math.round(visW * 0.08));
+      const featherSw = Math.max(10, Math.round(visW * 0.14));
+      c1.clearRect(0, 0, 4, 12);
+      c1.drawImage(imgEl, edgeSx, visY, edgeSw, visH, 0, 0, 4, 12);
+      c2.clearRect(0, 0, 10, 18);
+      c2.drawImage(imgEl, visX, visY, featherSw, visH, 0, 0, 10, 18);
+      out.clearRect(0, 0, cvs.width, cvs.height);
+      out.globalAlpha = 1;
+      out.drawImage(_heroStretchTmp1, 0, 0, 4, 12, 0, 0, cvs.width, cvs.height);
+      out.globalAlpha = 0.48;
+      out.drawImage(_heroStretchTmp2, 0, 0, 10, 18, Math.round(cvs.width * 0.30), 0, Math.round(cvs.width * 0.70), cvs.height);
+      out.globalAlpha = 1;
+      cvs.classList.add("is-loaded");
+    } catch {}
+  }
+  function applyHeroUiMode(mode) {
+    currentHeroUiMode = mode === "old" ? "old" : "new";
+    try { localStorage.setItem(HERO_UI_MODE_KEY, currentHeroUiMode); } catch {}
+    document.documentElement.classList.toggle("mr-ui-new", currentHeroUiMode === "new");
+    document.querySelectorAll("[data-mr-ui-mode-btn]").forEach(btn => {
+      const isAct = btn.dataset.mrUiModeBtn === currentHeroUiMode;
+      btn.classList.toggle("is-active", isAct);
+      btn.setAttribute("aria-pressed", isAct ? "true" : "false");
+    });
+    if (currentHeroUiMode === "new") {
+      const bd = document.querySelector("#movie-detail-sheet .mr-cinema-backdrop");
+      const activeImg = bd?.querySelector(".mr-cinema-bg-img.is-loaded") || bd?.querySelector(".mr-cinema-bg-img");
+      if (bd && activeImg) paintHeroStretchCanvas(bd, activeImg);
+    }
+  }
+  applyHeroUiMode(currentHeroUiMode);
+
   function mountPortalFooterDock(footEl, getScrollerFn, suffix) {
     if (!footEl) return () => {};
     if (!footEl.dataset.mrDockInit) {
       footEl.dataset.mrDockInit = "1";
-      footEl.innerHTML = `<div class="mr-foot-theme-slot" data-mr-foot-theme></div><button type="button" class="mr-dock-top-btn" data-mr-dock-top aria-label="Back to top" title="Back to top"><span class="mr-dock-ring-wrap"><svg class="mr-dock-ring" viewBox="0 0 24 24" aria-hidden="true"><circle class="mr-dock-ring-track" cx="12" cy="12" r="9.5"></circle><circle class="mr-dock-ring-prog" data-mr-dock-ring cx="12" cy="12" r="9.5" stroke-dasharray="59.69" stroke-dashoffset="59.69"></circle></svg><svg class="mr-dock-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6M12 8v10"></path></svg></span><span>Top</span></button>`;
+      footEl.innerHTML = `<div class="mr-foot-theme-slot" data-mr-foot-theme></div><div class="mr-foot-ui-toggle" role="group" aria-label="Hero UI style"><button type="button" class="mr-ui-mode-btn${currentHeroUiMode === "old" ? " is-active" : ""}" data-mr-ui-mode-btn="old" aria-pressed="${currentHeroUiMode === "old" ? "true" : "false"}">Old</button><button type="button" class="mr-ui-mode-btn${currentHeroUiMode === "new" ? " is-active" : ""}" data-mr-ui-mode-btn="new" aria-pressed="${currentHeroUiMode === "new" ? "true" : "false"}">New</button></div><button type="button" class="mr-dock-top-btn" data-mr-dock-top aria-label="Back to top" title="Back to top"><span class="mr-dock-ring-wrap"><svg class="mr-dock-ring" viewBox="0 0 24 24" aria-hidden="true"><circle class="mr-dock-ring-track" cx="12" cy="12" r="9.5"></circle><circle class="mr-dock-ring-prog" data-mr-dock-ring cx="12" cy="12" r="9.5" stroke-dasharray="59.69" stroke-dashoffset="59.69"></circle></svg><svg class="mr-dock-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6M12 8v10"></path></svg></span><span>Top</span></button>`;
+      footEl.querySelectorAll("[data-mr-ui-mode-btn]").forEach(btn => {
+        btn.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          applyHeroUiMode(btn.dataset.mrUiModeBtn);
+        });
+      });
       const themeSlot = footEl.querySelector("[data-mr-foot-theme]");
       const mirror = window.createThemeSwitchMirror?.(`night-mode-checkbox-mr-${suffix || "portal"}`);
       if (themeSlot && mirror) themeSlot.appendChild(mirror);
@@ -10314,8 +10396,14 @@
       return savedUrls;
     };
     const buffer = createHeroImageBuffer(a, pool);
+    const backdropEl = a.parentElement;
     const alive = () => !stopped && a.ownerDocument === document && body.isConnected && state.activeDetailItem?.uid === item.uid;
-    const markInitial = () => { if (!stopped && active === a && a.naturalWidth) a.classList.add("is-loaded"); };
+    const markInitial = () => {
+      if (!stopped && active === a && a.naturalWidth) {
+        a.classList.add("is-loaded");
+        if (currentHeroUiMode === "new") paintHeroStretchCanvas(backdropEl, a);
+      }
+    };
     a.addEventListener("load", markInitial);
     if (a.complete && a.naturalWidth) markInitial();
     const tick = () => {
@@ -10338,6 +10426,7 @@
           outgoing.insertAdjacentElement("afterend", incoming);
           void incoming.offsetWidth;
           incoming.classList.add("is-loaded");
+          if (currentHeroUiMode === "new") paintHeroStretchCanvas(backdropEl, incoming);
           outgoing.classList.remove("is-loaded");
           active = incoming;
           finishFade = () => {
@@ -10522,7 +10611,7 @@
     if (item._spatialPalette) setSheetSpatialTheme(document.getElementById("movie-detail-sheet"), item._spatialPalette);
     const heroSlides = collectHeroSlides(item).map(moderatedArtwork);
     const blurCls = adultInfo.blur ? " mr-adult-blur" : "";
-    const heroBgHtml = `<img class="mr-cinema-bg-img is-layer-a${blurCls}" data-mr-hero-bg="a" data-mr-hero-bg-img ${heroSlides[0] ? `src="${esc(heroSlides[0])}"` : ""} alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" /><img class="mr-cinema-bg-img is-layer-b${blurCls}" data-mr-hero-bg="b" alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />`;
+    const heroBgHtml = `<canvas class="mr-cinema-bg-stretch${blurCls}" data-mr-hero-bg-stretch width="36" height="48" aria-hidden="true"></canvas><img class="mr-cinema-bg-img is-layer-a${blurCls}" data-mr-hero-bg="a" data-mr-hero-bg-img ${heroSlides[0] ? `src="${esc(heroSlides[0])}"` : ""} alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" /><img class="mr-cinema-bg-img is-layer-b${blurCls}" data-mr-hero-bg="b" alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />`;
     const eyebrowParts = [esc(getMediaTypeLabel(item).toUpperCase())];
     if (item.seasonNum && item.episodeNum) eyebrowParts.push(`S${String(item.seasonNum).padStart(2, "0")}E${String(item.episodeNum).padStart(2, "0")}`);
     if (item.runtime) eyebrowParts.push(esc(item.runtime));
