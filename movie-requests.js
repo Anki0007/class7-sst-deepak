@@ -646,7 +646,7 @@
     }
     const poster = hero.querySelector('.mr-hero-poster');
     if (poster) {
-      const splitPx = Math.max(0, Math.round(poster.getBoundingClientRect().right - hero.getBoundingClientRect().left - 14));
+      const splitPx = Math.max(0, Math.round(poster.getBoundingClientRect().right - hero.getBoundingClientRect().left - 34));
       const splitVal = splitPx + 'px';
       if (hero.style.getPropertyValue('--mr-hero-split') !== splitVal) {
         hero.style.setProperty('--mr-hero-split', splitVal);
@@ -7229,8 +7229,8 @@
     try { return localStorage.getItem(HERO_UI_MODE_KEY) === "old" ? "old" : "new"; } catch { return "new"; }
   })();
   let _heroStretchTmp1 = null, _heroStretchTmp2 = null;
-  function paintHeroStretchCanvas(backdropEl, imgEl) {
-    const cvs = backdropEl?.querySelector("[data-mr-hero-bg-stretch]");
+  function paintHeroStretchCanvas(slideEl, imgEl) {
+    const cvs = slideEl?.querySelector("[data-mr-hero-bg-stretch]");
     if (!cvs || !imgEl || !imgEl.naturalWidth || !imgEl.naturalHeight) return;
     try {
       const nw = imgEl.naturalWidth, nh = imgEl.naturalHeight;
@@ -7241,8 +7241,8 @@
       }
       if (!_heroStretchTmp2) {
         _heroStretchTmp2 = document.createElement("canvas");
-        _heroStretchTmp2.width = 8;
-        _heroStretchTmp2.height = 24;
+        _heroStretchTmp2.width = 6;
+        _heroStretchTmp2.height = 26;
       }
       const c1 = _heroStretchTmp1.getContext("2d");
       const c2 = _heroStretchTmp2.getContext("2d");
@@ -7251,29 +7251,28 @@
       c1.imageSmoothingEnabled = true;
       c2.imageSmoothingEnabled = true;
       out.imageSmoothingEnabled = true;
-      // Exact 1:1 vertical match with sharp object-fit:fill image; mirror-stretch left portion outward from poster rim -> screen left edge.
-      const spanW = Math.max(16, Math.round(nw * 0.42));
-      const farW = Math.max(12, Math.round(nw * 0.28));
+      // Progressive blur-stretch of the SAME image's left boundary (0 -> 18% width), mirrored gently at the boundary so colors match seamlessly behind poster.
+      const spanW = Math.max(12, Math.round(nw * 0.22));
+      const farW = Math.max(8, Math.round(nw * 0.14));
       c1.clearRect(0, 0, 16, 48);
       c1.save();
       c1.translate(16, 0);
       c1.scale(-1, 1);
       c1.drawImage(imgEl, 0, 0, spanW, nh, 0, 0, 16, 48);
       c1.restore();
-      c2.clearRect(0, 0, 8, 24);
+      c2.clearRect(0, 0, 6, 26);
       c2.save();
-      c2.translate(8, 0);
+      c2.translate(6, 0);
       c2.scale(-1, 1);
-      c2.drawImage(imgEl, 0, 0, farW, nh, 0, 0, 8, 24);
+      c2.drawImage(imgEl, 0, 0, farW, nh, 0, 0, 6, 26);
       c2.restore();
-      // Paint ultra-blurry stretched base across entire left zone, blending progressively crisper right near the poster edge.
       out.clearRect(0, 0, cvs.width, cvs.height);
       out.globalAlpha = 1;
-      out.drawImage(_heroStretchTmp2, 0, 0, 8, 24, 0, 0, cvs.width, cvs.height);
-      out.globalAlpha = 0.62;
-      out.drawImage(_heroStretchTmp1, 0, 0, 16, 48, Math.round(cvs.width * 0.18), 0, Math.round(cvs.width * 0.82), cvs.height);
+      out.drawImage(_heroStretchTmp2, 0, 0, 6, 26, 0, 0, cvs.width, cvs.height);
+      out.globalAlpha = 0.58;
+      out.drawImage(_heroStretchTmp1, 0, 0, 16, 48, Math.round(cvs.width * 0.22), 0, Math.round(cvs.width * 0.78), cvs.height);
       out.globalAlpha = 1;
-      cvs.classList.add("is-loaded");
+      cvs.dataset.mrPaintedSrc = imgEl.currentSrc || imgEl.getAttribute("src") || "";
     } catch {}
   }
   function applyHeroUiMode(mode) {
@@ -7286,9 +7285,10 @@
       btn.setAttribute("aria-pressed", isAct ? "true" : "false");
     });
     if (currentHeroUiMode === "new") {
-      const bd = document.querySelector("#movie-detail-sheet .mr-cinema-backdrop");
-      const activeImg = bd?.querySelector(".mr-cinema-bg-img.is-loaded") || bd?.querySelector(".mr-cinema-bg-img");
-      if (bd && activeImg) paintHeroStretchCanvas(bd, activeImg);
+      document.querySelectorAll("#movie-detail-sheet .mr-cinema-slide").forEach(slide => {
+        const imgEl = slide.querySelector(".mr-cinema-bg-img");
+        if (imgEl && imgEl.naturalWidth) paintHeroStretchCanvas(slide, imgEl);
+      });
     }
   }
   applyHeroUiMode(currentHeroUiMode);
@@ -10382,11 +10382,10 @@
   // Both clocks share the same tick, so poster changes align with every second backdrop tick.
   function startHeroBackdropRotation(body, item) {
     const a = body.querySelector('[data-mr-hero-bg="a"]');
-    const b = body.querySelector('[data-mr-hero-bg="b"]');
-    if (!a || !b) return;
+    const slideA = body.querySelector('[data-mr-hero-slide="a"]');
+    if (!a || !slideA) return;
     const posterSync = prepareSyncedHeroPoster(body, item);
-    b.remove();
-    let active = a, stopped = false, fading = false, fadeTimer = 0, finishFade = null, ticks = 0;
+    let active = a, activeSlide = slideA, stopped = false, fading = false, fadeTimer = 0, finishFade = null, ticks = 0;
     let poolSignature = "", savedUrls = [];
     const pool = () => {
       const listKey = value => Array.isArray(value) ? value.join(",") : "";
@@ -10398,12 +10397,12 @@
       return savedUrls;
     };
     const buffer = createHeroImageBuffer(a, pool);
-    const backdropEl = a.parentElement;
     const alive = () => !stopped && a.ownerDocument === document && body.isConnected && state.activeDetailItem?.uid === item.uid;
     const markInitial = () => {
       if (!stopped && active === a && a.naturalWidth) {
+        if (currentHeroUiMode === "new") paintHeroStretchCanvas(slideA, a);
         a.classList.add("is-loaded");
-        if (currentHeroUiMode === "new") paintHeroStretchCanvas(backdropEl, a);
+        slideA.classList.add("is-loaded");
       }
     };
     a.addEventListener("load", markInitial);
@@ -10418,22 +10417,38 @@
         const incoming = buffer.take();
         if (incoming) {
           const outgoing = active;
+          const outSlide = activeSlide;
           fading = true;
           const nextLayer = outgoing.getAttribute("data-mr-hero-bg") === "a" ? "b" : "a";
-          incoming.className = "mr-cinema-bg-img is-layer-" + nextLayer + (outgoing.classList.contains("mr-adult-blur") ? " mr-adult-blur" : "");
+          const adultCls = outgoing.classList.contains("mr-adult-blur") ? " mr-adult-blur" : "";
+          const nextSlide = document.createElement("div");
+          nextSlide.className = "mr-cinema-slide is-layer-" + nextLayer;
+          nextSlide.setAttribute("data-mr-hero-slide", nextLayer);
+          const nextCvs = document.createElement("canvas");
+          nextCvs.className = "mr-cinema-bg-stretch" + adultCls;
+          nextCvs.setAttribute("data-mr-hero-bg-stretch", "");
+          nextCvs.width = 48;
+          nextCvs.height = 64;
+          nextCvs.setAttribute("aria-hidden", "true");
+          incoming.className = "mr-cinema-bg-img is-layer-" + nextLayer + adultCls;
           incoming.setAttribute("data-mr-hero-bg", nextLayer);
           incoming.setAttribute("data-mr-hero-bg-img", "");
           incoming.alt = "";
           incoming.setAttribute("aria-hidden", "true");
-          outgoing.insertAdjacentElement("afterend", incoming);
-          void incoming.offsetWidth;
+          nextSlide.appendChild(nextCvs);
+          nextSlide.appendChild(incoming);
+          if (currentHeroUiMode === "new") paintHeroStretchCanvas(nextSlide, incoming);
+          outSlide.insertAdjacentElement("afterend", nextSlide);
+          void nextSlide.offsetWidth;
           incoming.classList.add("is-loaded");
-          if (currentHeroUiMode === "new") paintHeroStretchCanvas(backdropEl, incoming);
+          nextSlide.classList.add("is-loaded");
           outgoing.classList.remove("is-loaded");
+          outSlide.classList.remove("is-loaded");
           active = incoming;
+          activeSlide = nextSlide;
           finishFade = () => {
             clearTimeout(fadeTimer);
-            outgoing.remove();
+            outSlide.remove();
             fading = false; finishFade = null;
             if (!stopped) buffer.warm();
           };
@@ -10613,7 +10628,7 @@
     if (item._spatialPalette) setSheetSpatialTheme(document.getElementById("movie-detail-sheet"), item._spatialPalette);
     const heroSlides = collectHeroSlides(item).map(moderatedArtwork);
     const blurCls = adultInfo.blur ? " mr-adult-blur" : "";
-    const heroBgHtml = `<canvas class="mr-cinema-bg-stretch${blurCls}" data-mr-hero-bg-stretch width="36" height="48" aria-hidden="true"></canvas><img class="mr-cinema-bg-img is-layer-a${blurCls}" data-mr-hero-bg="a" data-mr-hero-bg-img ${heroSlides[0] ? `src="${esc(heroSlides[0])}"` : ""} alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" /><img class="mr-cinema-bg-img is-layer-b${blurCls}" data-mr-hero-bg="b" alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />`;
+    const heroBgHtml = `<div class="mr-cinema-slide is-layer-a" data-mr-hero-slide="a"><canvas class="mr-cinema-bg-stretch${blurCls}" data-mr-hero-bg-stretch width="48" height="64" aria-hidden="true"></canvas><img class="mr-cinema-bg-img is-layer-a${blurCls}" data-mr-hero-bg="a" data-mr-hero-bg-img ${heroSlides[0] ? `src="${esc(heroSlides[0])}"` : ""} alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" /></div>`;
     const eyebrowParts = [esc(getMediaTypeLabel(item).toUpperCase())];
     if (item.seasonNum && item.episodeNum) eyebrowParts.push(`S${String(item.seasonNum).padStart(2, "0")}E${String(item.episodeNum).padStart(2, "0")}`);
     if (item.runtime) eyebrowParts.push(esc(item.runtime));

@@ -8225,8 +8225,8 @@ html.day-theme-active .mr-consent-backdrop .mr-consent-panel .mr-consent-primary
   border: 0;
   pointer-events: none;
 }
-#movie-detail-sheet .mr-cinema-hero .mr-cinema-backdrop > .mr-cinema-bg-img,
-html.day-theme-active #movie-detail-sheet .mr-cinema-hero .mr-cinema-backdrop > .mr-cinema-bg-img {
+#movie-detail-sheet .mr-cinema-hero .mr-cinema-backdrop .mr-cinema-bg-img,
+html.day-theme-active #movie-detail-sheet .mr-cinema-hero .mr-cinema-backdrop .mr-cinema-bg-img {
   position: absolute !important;
   inset: 0 !important;
   width: 100% !important;
@@ -8392,18 +8392,23 @@ html.day-theme-active #movie-detail-sheet.has-show-theme .mr-ui-mode-btn.is-acti
   background: var(--mr-acc-text, #2563eb);
   color: #ffffff;
 }
+.mr-cinema-slide {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
 .mr-cinema-bg-stretch {
   display: none;
 }
 html.mr-ui-new #movie-detail-sheet .mr-cinema-hero {
-  --mr-hero-split: max(129px, calc((100vw - 424px) / 2 + 129px));
+  --mr-hero-split: max(109px, calc((100vw - 424px) / 2 + 109px));
 }
 @media (max-width: 355px) {
   html.mr-ui-new #movie-detail-sheet .mr-cinema-hero {
-    --mr-hero-split: 111px;
+    --mr-hero-split: 91px;
   }
 }
-/* Exact Old UI backdrop height (bottom edge untouched) + bottom fade shared cleanly by stretch canvas & sharp image. */
+/* Exact Old UI backdrop height + bottom fade; each slide fades atomically as one composite layer. */
 html.mr-ui-new #movie-detail-sheet .mr-cinema-backdrop {
   top: 0 !important;
   left: 0 !important;
@@ -8412,36 +8417,53 @@ html.mr-ui-new #movie-detail-sheet .mr-cinema-backdrop {
   -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 76%, rgba(0, 0, 0, 0.82) 88%, rgba(0, 0, 0, 0.4) 95%, transparent 100%) !important;
   mask-image: linear-gradient(180deg, #000 0%, #000 76%, rgba(0, 0, 0, 0.82) 88%, rgba(0, 0, 0, 0.4) 95%, transparent 100%) !important;
 }
+html.mr-ui-new #movie-detail-sheet .mr-cinema-slide {
+  opacity: 0;
+  will-change: opacity;
+  transition: opacity 0.88s ease-in-out;
+}
+html.mr-ui-new #movie-detail-sheet .mr-cinema-slide.is-loaded {
+  opacity: 0.74;
+}
+html.mr-ui-new.day-theme-active #movie-detail-sheet .mr-cinema-slide.is-loaded {
+  opacity: 0.66;
+}
+html.mr-ui-new #movie-detail-sheet.has-show-theme .mr-cinema-slide.is-loaded {
+  opacity: 0.92;
+}
+html.mr-ui-new.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-slide.is-loaded {
+  opacity: 0.88;
+}
+@media (prefers-contrast: more) {
+  html.mr-ui-new #movie-detail-sheet:not(.has-show-theme) .mr-cinema-slide.is-loaded { opacity: 0.16; }
+  html.mr-ui-new.day-theme-active #movie-detail-sheet:not(.has-show-theme) .mr-cinema-slide.is-loaded { opacity: 0.10; }
+}
 html.mr-ui-new #movie-detail-sheet .mr-cinema-bg-stretch {
   display: block;
   position: absolute;
   top: 0;
   left: 0;
-  width: calc(var(--mr-hero-split) + 28px);
+  width: calc(var(--mr-hero-split) + 60px);
   height: 100%;
   z-index: 0;
   pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.55s ease;
+  opacity: 1 !important;
 }
-html.mr-ui-new #movie-detail-sheet .mr-cinema-bg-stretch.is-loaded {
-  opacity: 1;
-}
-html.mr-ui-new #movie-detail-sheet .mr-cinema-bg-stretch.mr-adult-blur {
-  opacity: 0.72;
-}
-/* Zero-crop 100% fill inside sharp area (from tiny bit behind poster right edge -> right screen edge, top -> Old bottom height). */
-html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-cinema-backdrop > .mr-cinema-bg-img,
-html.mr-ui-new.day-theme-active #movie-detail-sheet .mr-cinema-hero .mr-cinema-backdrop > .mr-cinema-bg-img {
+/* Both children inside .mr-cinema-slide remain opacity:1 so alpha stays strictly 1.00 across transition zone (0 seam!). */
+html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-cinema-slide > .mr-cinema-bg-img,
+html.mr-ui-new.day-theme-active #movie-detail-sheet .mr-cinema-hero .mr-cinema-slide > .mr-cinema-bg-img {
+  position: absolute !important;
   top: 0 !important;
   left: var(--mr-hero-split) !important;
   right: auto !important;
   width: calc(100% - var(--mr-hero-split)) !important;
   height: 100% !important;
   object-fit: fill !important;
+  opacity: 1 !important;
+  transition: none !important;
   z-index: 1;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.52) 3%, #000 7%, #000 100%) !important;
-  mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.52) 3%, #000 7%, #000 100%) !important;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.08) 3%, rgba(0, 0, 0, 0.35) 6.5%, rgba(0, 0, 0, 0.72) 10%, rgba(0, 0, 0, 0.94) 13%, #000 16%, #000 100%) !important;
+  mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.08) 3%, rgba(0, 0, 0, 0.35) 6.5%, rgba(0, 0, 0, 0.72) 10%, rgba(0, 0, 0, 0.94) 13%, #000 16%, #000 100%) !important;
 }
 html.mr-ui-new #movie-detail-sheet .mr-hero-poster {
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(255, 255, 255, 0.16);
