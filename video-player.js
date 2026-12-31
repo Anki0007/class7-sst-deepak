@@ -441,57 +441,73 @@ window.openPlaySourcePicker = function(entry, metaOrCb, embedCbFallback) {
     }
     if (!document.getElementById('psp-picker-glass-css')) {
         document.head.insertAdjacentHTML('beforeend', `<style id="psp-picker-glass-css">
-#psp-source-picker-modal{position:fixed;inset:0;z-index:2147483645;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(9,16,28,.56);font-family:system-ui,-apple-system,sans-serif;-webkit-tap-highlight-color:transparent}
-@supports ((backdrop-filter:blur(9px)) or (-webkit-backdrop-filter:blur(9px))){#psp-source-picker-modal:not(.low-power){-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px)}}
-.psp-glass-card{position:relative;box-sizing:border-box;width:100%;max-width:486px;max-height:90vh;overflow:auto;padding:16px;border-radius:20px;border:1px solid rgba(206,222,244,.34);border-top:2px solid rgba(125,211,252,.68);background:linear-gradient(155deg,rgba(20,31,50,.92),rgba(10,17,30,.95));color:#f8fafc;box-shadow:0 18px 44px rgba(0,0,0,.48),inset 0 1px rgba(255,255,255,.2);pointer-events:auto}
-#psp-source-picker-modal:not(.low-power) .psp-glass-card{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
-html.day-theme-active .psp-glass-card{background:linear-gradient(155deg,rgba(250,252,255,.94),rgba(232,240,250,.95));color:#0f172a;border-color:rgba(75,96,125,.35);box-shadow:0 18px 44px rgba(15,23,42,.22),inset 0 1px rgba(255,255,255,.7)}
-.psp-pop-close{position:absolute;top:11px;right:11px;z-index:5;width:34px;height:34px;border-radius:50%;border:1.5px solid #ef4444;background:#dc2626;color:#ffffff;font-size:21px;font-weight:700;line-height:1;display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 16px rgba(220,38,38,.45),inset 0 1px rgba(255,255,255,.35);transition:transform .12s ease}
-.psp-pop-close:active{transform:scale(.92)}
-.psp-media-box{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding-bottom:11px;border-bottom:1px solid rgba(148,163,184,.22);padding-right:34px}
-.psp-media-box.has-ep{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:10px;padding-right:0}
-.psp-media-col{display:flex;flex-wrap:wrap;align-content:flex-start;align-items:flex-start;gap:7px;min-width:0}
-.psp-media-col.is-ep{border-left:1px solid rgba(148,163,184,.24);padding-left:10px;padding-right:32px}
-.psp-m-poster{position:relative;width:68px;height:98px;border-radius:8px;overflow:hidden;background:#1e293b;border:1px solid rgba(255,255,255,.16);flex:none}
-.psp-m-epimg{position:relative;width:100%;max-width:146px;aspect-ratio:16/10;border-radius:8px;overflow:hidden;background:#1e293b;border:1px solid rgba(255,255,255,.16);flex:none}
-.psp-m-poster img,.psp-m-epimg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.psp-m-badge{position:absolute;right:4px;bottom:4px;padding:1px 5px;border-radius:4px;background:rgba(13,19,29,.9);color:#fde047;border:1px solid rgba(255,203,70,.6);font:800 9.5px/1.25 system-ui;pointer-events:none}
-.psp-m-badge.is-ep{color:#7dd3fc;border-color:rgba(56,189,248,.6)}
-.psp-m-meta{min-width:0;flex:1 1 100%}
-.psp-m-lbl{font-size:10px;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em}
-.psp-m-title{font-size:14.5px;font-weight:850;line-height:1.25;color:#7dd3fc;margin-top:1px;word-break:break-word}
-html.day-theme-active .psp-m-title{color:#0369a1}
-.psp-m-sub{font-size:11.5px;color:#cbd5e1;margin-top:2px;line-height:1.3}
-html.day-theme-active .psp-m-sub{color:#475569}
-.psp-srv-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:10px 0 8px}
-.psp-srv-heading{font-size:10px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:#7dd3fc}
-html.day-theme-active .psp-srv-heading{color:#0284c7}
-.psp-size-pill{font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(148,163,184,.16);border:1px solid rgba(148,163,184,.28);color:#e2e8f0;white-space:nowrap}
-html.day-theme-active .psp-size-pill{color:#1e293b;background:rgba(15,23,42,.08);border-color:rgba(15,23,42,.18)}
-.psp-srv-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.psp-srv-btn{display:flex;flex-direction:column;justify-content:space-between;gap:4px;min-width:0;padding:10px 11px;border-radius:13px;border:1px solid rgba(255,255,255,.2);background:linear-gradient(155deg,rgba(255,255,255,.11),rgba(255,255,255,.04));color:inherit;text-align:left;cursor:pointer;box-shadow:inset 0 1px rgba(255,255,255,.2);transition:transform .1s ease,border-color .15s ease}
-.psp-srv-btn:active{transform:scale(.97)}
-.psp-srv-btn.is-full{grid-column:1 / -1;flex-direction:row;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px}
-.psp-srv-btn.is-drive-1{border-color:rgba(16,185,129,.55);background:linear-gradient(145deg,rgba(16,185,129,.22),rgba(6,95,70,.32))}
-.psp-srv-btn.is-drive-2{border-color:rgba(56,189,248,.58);background:linear-gradient(145deg,rgba(14,165,233,.25),rgba(3,105,161,.34))}
-html.day-theme-active .psp-srv-btn{border-color:rgba(15,23,42,.16);background:linear-gradient(155deg,rgba(255,255,255,.8),rgba(226,232,240,.65))}
-html.day-theme-active .psp-srv-btn.is-drive-1{border-color:rgba(16,185,129,.5);background:linear-gradient(145deg,rgba(209,250,229,.88),rgba(167,243,208,.75))}
-html.day-theme-active .psp-srv-btn.is-drive-2{border-color:rgba(2,132,199,.45);background:linear-gradient(145deg,rgba(224,242,254,.9),rgba(186,230,253,.8))}
-.psp-srv-top{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%}
-.psp-srv-name{font-size:13px;font-weight:900;white-space:nowrap}
-.psp-srv-tag{font-size:9px;font-weight:900;padding:2px 6px;border-radius:999px;background:rgba(15,23,42,.45);color:#e2e8f0;border:1px solid rgba(255,255,255,.22);white-space:nowrap}
-.psp-srv-btn.is-drive-1 .psp-srv-tag{background:rgba(16,185,129,.35);color:#ecfdf5;border-color:rgba(110,231,183,.55)}
-.psp-srv-btn.is-drive-2 .psp-srv-tag{background:rgba(14,165,233,.38);color:#f0f9ff;border-color:rgba(125,211,252,.6)}
-html.day-theme-active .psp-srv-tag{background:rgba(15,23,42,.12);color:#0f172a;border-color:rgba(15,23,42,.18)}
-html.day-theme-active .psp-srv-btn.is-drive-1 .psp-srv-tag{background:#059669;color:#ffffff}
-html.day-theme-active .psp-srv-btn.is-drive-2 .psp-srv-tag{background:#0284c7;color:#ffffff}
-.psp-srv-sub{font-size:11px;font-weight:600;opacity:.88;line-height:1.25}
-@media(max-width:400px){.psp-media-box.has-ep{column-gap:8px}.psp-m-poster{width:58px;height:84px}.psp-srv-btn{padding:9px}.psp-srv-name{font-size:12.5px}.psp-srv-sub{font-size:10.5px}}
+#psp-source-picker-modal.psp-srv-modal{position:fixed!important;inset:0!important;z-index:2147483645!important;width:100%!important;height:100%!important;margin:0!important;padding:12px!important;border:0!important;box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:center!important;overflow:auto!important;background:rgba(9,16,28,.56)!important;pointer-events:auto!important;font-family:system-ui,-apple-system,sans-serif;-webkit-tap-highlight-color:transparent}
+@supports ((backdrop-filter:blur(7px)) or (-webkit-backdrop-filter:blur(7px))){#psp-source-picker-modal.psp-srv-modal:not(.low-power){-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px)}}
+#psp-source-picker-modal .psp-srv-panel{
+  --cg-surface:rgba(28,40,60,.93);--cg-line:rgba(206,222,244,.34);--cg-text:#ffffff;--cg-muted:#d5e2f5;
+  --cg-shine:rgba(255,255,255,.24);--cg-edge:rgba(8,16,30,.48);
+  --cg-card-top:rgba(123,151,186,.24);--cg-card-bottom:rgba(32,48,70,.36);
+  position:relative!important;box-sizing:border-box!important;width:100%!important;max-width:426px!important;max-height:90dvh!important;
+  display:flex!important;flex-direction:column!important;gap:8px!important;padding:11px!important;overflow:visible!important;
+  border:1px solid var(--cg-line)!important;border-top:2px solid #e7aa46!important;border-radius:18px!important;
+  background:linear-gradient(145deg,rgba(42,57,77,.94),rgba(17,27,43,.96))!important;color:var(--cg-text)!important;
+  box-shadow:0 12px 28px rgba(0,0,0,.35),0 3px 0 var(--cg-edge),inset 0 1px var(--cg-shine),inset 0 -2px var(--cg-edge)!important;
+  pointer-events:auto!important;isolation:isolate;text-align:start;font:14px/1.4 system-ui,sans-serif
+}
+html.day-theme-active #psp-source-picker-modal .psp-srv-panel{
+  --cg-surface:rgba(255,255,255,.94);--cg-line:rgba(75,96,125,.35);--cg-text:#152338;--cg-muted:#3e516b;
+  --cg-shine:rgba(255,255,255,.85);--cg-edge:rgba(64,86,116,.28);
+  --cg-card-top:rgba(255,255,255,.78);--cg-card-bottom:rgba(176,198,227,.34);
+  background:linear-gradient(145deg,rgba(255,255,255,.95),rgba(228,237,249,.96))!important;border-top-color:#d18a22!important
+}
+#psp-source-picker-modal .psp-srv-scroll{display:flex;flex-direction:column;gap:8px;overflow-y:auto;max-height:calc(88dvh - 22px)}
+#psp-source-picker-modal .psp-srv-panel .psp-pop-close{position:absolute!important;top:-11px!important;right:-9px!important;z-index:10!important;width:36px!important;height:36px!important;min-width:36px!important;min-height:36px!important;padding:0!important;border-radius:50%!important;border:1.5px solid #fca5a5!important;background-color:#dc2626!important;background-image:linear-gradient(160deg,rgba(255,255,255,.32),rgba(0,0,0,.18))!important;color:#ffffff!important;font:800 22px/1 system-ui,sans-serif!important;display:grid!important;place-items:center!important;cursor:pointer;box-shadow:0 6px 16px rgba(220,38,38,.52),0 2px 0 #7f1d1d,inset 0 1px rgba(255,255,255,.55)!important;transition:transform .1s ease!important}
+#psp-source-picker-modal .psp-srv-panel .psp-pop-close:active{transform:translateY(1px) scale(.94)!important}
+#psp-source-picker-modal .mr-consent-media{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:7px!important;border:1px solid var(--cg-line)!important;border-radius:14px!important;background:linear-gradient(155deg,var(--cg-card-top),var(--cg-card-bottom))!important;box-shadow:inset 0 1px var(--cg-shine),inset 0 -1px var(--cg-edge),0 2px 0 var(--cg-edge)!important}
+#psp-source-picker-modal .psp-srv-panel.has-episode .mr-consent-media{grid-template-columns:minmax(0,.85fr) minmax(0,1.55fr)!important}
+#psp-source-picker-modal .mr-consent-media > .mr-consent-show,#psp-source-picker-modal .mr-consent-media > .mr-consent-ep{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:108px auto;align-content:start;align-items:start;gap:5px;min-width:0;margin:0;padding:6px!important;border:1px solid var(--cg-line)!important;border-radius:11px!important;background:linear-gradient(145deg,var(--cg-card-top),var(--cg-card-bottom))!important;box-shadow:inset 0 1px var(--cg-shine),0 2px 0 var(--cg-edge)!important;text-align:start}
+#psp-source-picker-modal .psp-srv-panel:not(.has-episode) .mr-consent-media > .mr-consent-show{display:flex!important;align-items:center!important;gap:10px!important}
+#psp-source-picker-modal .mr-consent-poster{position:relative;width:72px;max-width:100%;height:108px;justify-self:center;border-radius:7px;overflow:hidden;background:#354254;box-shadow:0 2px 4px var(--cg-edge),0 0 0 1px var(--cg-line);flex:none}
+#psp-source-picker-modal .mr-consent-ep-img{position:relative;width:100%;height:108px;border-radius:7px;overflow:hidden;background:#354254;box-shadow:0 2px 4px var(--cg-edge),0 0 0 1px var(--cg-line);flex:none}
+#psp-source-picker-modal .mr-consent-poster img,#psp-source-picker-modal .mr-consent-ep-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
+#psp-source-picker-modal .mr-consent-info{min-width:0;overflow-wrap:anywhere}
+#psp-source-picker-modal .psp-srv-panel.has-episode .mr-consent-show .mr-consent-info{text-align:center}
+#psp-source-picker-modal .mr-consent-info small{display:block;margin-bottom:2px;color:var(--cg-muted);font:650 10px/1.2 system-ui,sans-serif;letter-spacing:.04em}
+#psp-source-picker-modal .mr-consent-info strong{display:block;font:700 14px/1.22 system-ui,sans-serif;color:#7dd3fc}
+html.day-theme-active #psp-source-picker-modal .mr-consent-info strong{color:#0369a1}
+#psp-source-picker-modal .mr-consent-info [data-consent-meta],#psp-source-picker-modal .mr-consent-info [data-ep-date]{font:500 11px/1.3 system-ui,sans-serif;color:var(--cg-muted);margin-top:2px}
+#psp-source-picker-modal .mr-image-rating{position:absolute;right:3px;bottom:3px;z-index:4;font:800 9.5px/1.1 Arial,sans-serif;padding:2px 4px;border-radius:4px;border:1px solid rgba(255,255,255,.5);background:#f5c518;color:#111827;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+#psp-source-picker-modal .mr-image-rating.is-tomato{background:#dc2626;color:#fff;border-color:#fca5a5}
+#psp-source-picker-modal .mr-image-rating.is-metacritic{background:#22c55e;color:#052e16;border-color:#86efac}
+#psp-source-picker-modal .mr-image-rating.is-tvmaze{background:#0ea5e9;color:#082f49;border-color:#7dd3fc}
+#psp-source-picker-modal .mr-image-rating.is-tmdb{background:#01b4e4;color:#041b24;border-color:#7dd3fc}
+#psp-source-picker-modal .psp-srv-deck{padding:7px;border:1px solid var(--cg-line);border-radius:14px;background:linear-gradient(155deg,var(--cg-card-top),var(--cg-card-bottom));box-shadow:inset 0 1px var(--cg-shine),inset 0 -1px var(--cg-edge),0 2px 0 var(--cg-edge)}
+#psp-source-picker-modal .psp-srv-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 7px;padding:0 2px}
+#psp-source-picker-modal .psp-srv-heading{font:900 10px/1.2 system-ui,sans-serif;letter-spacing:.11em;text-transform:uppercase;color:#93c5fd}
+html.day-theme-active #psp-source-picker-modal .psp-srv-heading{color:#0369a1}
+#psp-source-picker-modal .psp-size-pill{font:800 10.5px/1.2 system-ui,sans-serif;padding:2px 8px;border-radius:999px;background:linear-gradient(160deg,var(--cg-card-top),var(--cg-card-bottom));border:1px solid var(--cg-line);color:var(--cg-text);box-shadow:inset 0 1px var(--cg-shine),0 1px 0 var(--cg-edge);white-space:nowrap}
+#psp-source-picker-modal .psp-srv-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#psp-source-picker-modal .psp-srv-panel .psp-srv-btn{display:flex!important;flex-direction:column!important;justify-content:space-between!important;align-items:flex-start!important;gap:4px;min-width:0;min-height:0!important;padding:9px 10px!important;border-radius:11px!important;border:1px solid var(--cg-line)!important;background:linear-gradient(155deg,var(--cg-card-top),var(--cg-card-bottom))!important;color:var(--cg-text)!important;text-align:left!important;cursor:pointer;box-shadow:inset 0 1px var(--cg-shine),0 3px 0 var(--cg-edge),0 6px 12px rgba(0,0,0,.2)!important;transition:transform .09s ease,box-shadow .09s ease!important}
+#psp-source-picker-modal .psp-srv-panel .psp-srv-btn:active{transform:translateY(2px)!important;box-shadow:inset 0 1px var(--cg-shine),0 1px 0 var(--cg-edge)!important}
+#psp-source-picker-modal .psp-srv-panel .psp-srv-btn.is-full{grid-column:1 / -1;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:10px;padding:9px 11px!important}
+#psp-source-picker-modal .psp-srv-panel .psp-srv-btn.is-drive-1{border-color:rgba(110,231,183,.58)!important;background:linear-gradient(150deg,rgba(16,185,129,.34),rgba(6,78,59,.54))!important}
+#psp-source-picker-modal .psp-srv-panel .psp-srv-btn.is-drive-2{border-color:rgba(125,211,252,.6)!important;background:linear-gradient(150deg,rgba(14,165,233,.34),rgba(7,89,133,.56))!important}
+html.day-theme-active #psp-source-picker-modal .psp-srv-panel .psp-srv-btn.is-drive-1{border-color:rgba(16,185,129,.58)!important;background:linear-gradient(155deg,rgba(209,250,229,.92),rgba(110,231,183,.58))!important}
+html.day-theme-active #psp-source-picker-modal .psp-srv-panel .psp-srv-btn.is-drive-2{border-color:rgba(2,132,199,.52)!important;background:linear-gradient(155deg,rgba(224,242,254,.94),rgba(125,211,252,.58))!important}
+#psp-source-picker-modal .psp-srv-top{display:flex;align-items:center;justify-content:space-between;gap:5px;width:100%}
+#psp-source-picker-modal .psp-srv-name{font:850 13px/1.2 system-ui,sans-serif;white-space:nowrap}
+#psp-source-picker-modal .psp-srv-tag{font:900 9px/1.1 system-ui,sans-serif;padding:2px 7px;border-radius:999px;background:rgba(15,23,42,.52);color:#f8fafc;border:1px solid rgba(255,255,255,.28);box-shadow:inset 0 1px rgba(255,255,255,.25),0 1px 0 var(--cg-edge);white-space:nowrap;flex:none}
+#psp-source-picker-modal .psp-srv-btn.is-drive-1 .psp-srv-tag{background:linear-gradient(155deg,#34d399,#059669);color:#fff;border-color:rgba(167,243,208,.72)}
+#psp-source-picker-modal .psp-srv-btn.is-drive-2 .psp-srv-tag{background:linear-gradient(155deg,#38bdf8,#0284c7);color:#fff;border-color:rgba(186,230,253,.72)}
+html.day-theme-active #psp-source-picker-modal .psp-srv-tag{background:rgba(15,23,42,.12);color:#0f172a;border-color:rgba(15,23,42,.2)}
+#psp-source-picker-modal .psp-srv-sub{font:650 11px/1.26 system-ui,sans-serif;color:var(--cg-muted)}
+@media(max-width:360px){#psp-source-picker-modal .psp-srv-panel.has-episode .mr-consent-media > .mr-consent-show,#psp-source-picker-modal .psp-srv-panel.has-episode .mr-consent-media > .mr-consent-ep{grid-template-rows:90px auto;padding:4px!important}#psp-source-picker-modal .mr-consent-poster{width:60px;height:90px}#psp-source-picker-modal .mr-consent-ep-img{height:90px}#psp-source-picker-modal .psp-srv-name{font-size:12px}#psp-source-picker-modal .psp-srv-sub{font-size:10px}}
 </style>`);
     }
     const meta = (metaOrCb && typeof metaOrCb === 'object') ? metaOrCb : {};
     const ov = document.createElement('div');
     ov.id = 'psp-source-picker-modal';
+    ov.className = 'mr-consent-backdrop psp-srv-modal';
     ov.setAttribute('role', 'dialog');
     ov.setAttribute('aria-modal', 'true');
     if ((navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2)) ov.classList.add('low-power');
@@ -508,16 +524,16 @@ html.day-theme-active .psp-srv-btn.is-drive-2 .psp-srv-tag{background:#0284c7;co
     const epMetaStr = cardData?.epMeta || (sNum && eNum ? `S${sNum} E${eNum}` : '');
     const epThumbUrl = cardData?.epThumb || showPosterUrl || '';
     const sizeText = String(meta.sizeText || entry?.size || '').trim();
+    const rateCls = k => (k === 'tomato' || k === 'metacritic' || k === 'tvmaze' || k === 'tmdb' || k === 'imdb') ? `is-${k}` : 'is-imdb';
 
     const posterHtml = showPosterUrl
         ? `<img src="${escTxt(showPosterUrl)}" alt="" loading="eager" referrerpolicy="no-referrer" onerror="this.remove()">`
-        : `<div style="height:100%;display:grid;place-items:center;font-size:18px;color:#94a3b8">&#127916;</div>`;
+        : `<div class="mr-poster-fb" style="font-size:18px;color:#94a3b8">&#127916;</div>`;
     const epImgHtml = epThumbUrl
         ? `<img src="${escTxt(epThumbUrl)}" alt="" loading="eager" referrerpolicy="no-referrer" onerror="this.remove()">`
-        : `<div style="height:100%;display:grid;place-items:center;font-size:16px;color:#94a3b8">&#9654;</div>`;
+        : `<div class="mr-poster-fb" style="font-size:16px;color:#94a3b8">&#9654;</div>`;
 
     const buildRowsHtml = () => {
-        // Pair each G-Drive link's Server 1 (drive-view) & Server 2 (drive-stream) side-by-side!
         const out = [];
         for (let i = 0; i < list.length; i++) {
             const src = list[i];
@@ -544,33 +560,37 @@ html.day-theme-active .psp-srv-btn.is-drive-2 .psp-srv-tag{background:#0284c7;co
         return out.join('');
     };
 
-    const mediaHtml = `<div class="psp-media-box${hasEpCard ? ' has-ep' : ''}">
-      <div class="psp-media-col">
-        <div class="psp-m-poster">${posterHtml}${cardData?.showRating ? `<span class="psp-m-badge">${escTxt(cardData.showRating)}</span>` : ''}</div>
-        <div class="psp-m-meta">
-          <div class="psp-m-title">${escTxt(showName)}</div>
-          ${showMetaLine ? `<div class="psp-m-sub">${escTxt(showMetaLine)}</div>` : ''}
+    const mediaHtml = `<div class="mr-consent-media">
+      <div class="mr-consent-show">
+        <div class="mr-consent-poster">${posterHtml}${cardData?.showRating ? `<span class="mr-consent-imdb-corner mr-image-rating ${rateCls(cardData.showRatingKind)}">${escTxt(cardData.showRating)}</span>` : ''}</div>
+        <div class="mr-consent-info">
+          <strong data-consent-name>${escTxt(showName)}</strong>
+          ${showMetaLine ? `<div data-consent-meta>${escTxt(showMetaLine)}</div>` : ''}
         </div>
       </div>
-      ${hasEpCard ? `<div class="psp-media-col is-ep">
-        <div class="psp-m-epimg">${epImgHtml}${cardData?.epRating ? `<span class="psp-m-badge is-ep">${escTxt(cardData.epRating)}</span>` : ''}</div>
-        <div class="psp-m-meta">
-          <div class="psp-m-lbl">Episode</div>
-          <div class="psp-m-title" data-psp-pick-epname>${escTxt(epNameStr)}</div>
-          <div class="psp-m-sub" data-psp-pick-epmeta>${escTxt(epMetaStr)}</div>
+      ${hasEpCard ? `<div class="mr-consent-show mr-consent-ep">
+        <div class="mr-consent-ep-img">${epImgHtml}${cardData?.epRating ? `<span class="mr-consent-imdb-corner mr-image-rating ${rateCls(cardData.epRatingKind)}">${escTxt(cardData.epRating)}</span>` : ''}</div>
+        <div class="mr-consent-info">
+          <small>Episode</small>
+          <strong data-psp-pick-epname>${escTxt(epNameStr)}</strong>
+          <div data-ep-date data-psp-pick-epmeta>${escTxt(epMetaStr)}</div>
         </div>
       </div>` : ''}
     </div>`;
 
-    ov.innerHTML = `<div class="psp-glass-card">
+    ov.innerHTML = `<section class="mr-consent-panel${hasEpCard ? ' has-episode' : ''} psp-srv-panel">
       <button type="button" class="psp-pop-close" data-picker-close aria-label="Close">&times;</button>
-      ${mediaHtml}
-      <div class="psp-srv-bar">
-        <span class="psp-srv-heading">ALL SERVERS (${list.length}) · AUTO-SWITCH ON</span>
-        ${sizeText ? `<span class="psp-size-pill">Size: ${escTxt(sizeText)}</span>` : ''}
+      <div class="psp-srv-scroll">
+        ${mediaHtml}
+        <div class="psp-srv-deck">
+          <div class="psp-srv-bar">
+            <span class="psp-srv-heading">ALL SERVERS (${list.length}) · AUTO-SWITCH ON</span>
+            ${sizeText ? `<span class="psp-size-pill">Size: ${escTxt(sizeText)}</span>` : ''}
+          </div>
+          <div class="psp-srv-grid">${buildRowsHtml()}</div>
+        </div>
       </div>
-      <div class="psp-srv-grid">${buildRowsHtml()}</div>
-    </div>`;
+    </section>`;
 
     if (hasEpCard && (!cardData?.epName || !cardData?.epThumb) && imdbId && window.__mrEnsureSeasonMeta) {
         window.__mrEnsureSeasonMeta(imdbId, sNum, () => {
