@@ -5031,6 +5031,9 @@
         embedUrls: Array.isArray(m.embedUrls) ? m.embedUrls : [],
         downloadUrl: info.downloadUrl || "",
         driveId: info.primaryDriveId || "",
+        imdbId: idLow,
+        seasonNum: seasonNum ? Number(seasonNum) : null,
+        episodeNum: episodeNum ? Number(episodeNum) : null,
         title: meta.title || m.label || "Show",
         showTitle: meta.showTitle || meta.title || "Movies",
         episodeCode: epCode
@@ -5045,6 +5048,7 @@
         : `<svg class="mr-sheet-vid-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M7 4v16M17 4v16M2 9.5h5M17 9.5h5M2 14.5h5M17 14.5h5"/><polygon points="10.2 9.2 15.2 12 10.2 14.8" fill="currentColor" stroke="none"/></svg>`;
       const playSvg = `<svg class="mr-sheet-btn-ico" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.5 4.2a1.3 1.3 0 0 1 1.97-1.11l11.6 7.8a1.3 1.3 0 0 1 0 2.22l-11.6 7.8A1.3 1.3 0 0 1 6.5 19.8V4.2Z"/></svg>`;
       const dlIcoSvg = `<svg class="mr-sheet-btn-ico mr-dl-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>`;
+      const dlSpinSvg = `<svg class="mr-sheet-btn-ico mr-dl-spin" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><circle cx="12" cy="12" r="9" opacity="0.28"/><path d="M21 12a9 9 0 0 0-9-9" stroke-linecap="round"/></svg>`;
       const dlTickSvg = `<svg class="mr-sheet-btn-ico mr-dl-tick" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>`;
       const customHint = (m.hasCustomType && m.label) ? ` (${m.label})` : "";
       if (embedOnly) {
@@ -5061,11 +5065,30 @@
       return `<div class="mr-sheet-media-unit">
         <button type="button" class="mr-sheet-btn is-play" data-mr-sheet-play="${epEnc}" title="Play${esc(customHint)}" aria-label="Play${esc(customHint)}">${playSvg}<span class="mr-sheet-lbl">Play</span></button>
         <div class="mr-sheet-media-mid" title="${esc(midLabel)}${esc(customHint)}">${midIconSvg}<span class="mr-sheet-sz">${esc(midLabel)}</span></div>
-        <button type="button" class="mr-sheet-btn is-dl" data-mr-sheet-dl="${epEnc}" title="Download${esc(customHint)}" aria-label="Download${esc(customHint)}">${dlIcoSvg}${dlTickSvg}<span class="mr-sheet-lbl" data-mr-dl-state>Download</span></button>
+        <button type="button" class="mr-sheet-btn is-dl" data-mr-sheet-dl="${epEnc}" title="Download${esc(customHint)}" aria-label="Download${esc(customHint)}">${dlIcoSvg}${dlSpinSvg}${dlTickSvg}<span class="mr-sheet-lbl" data-mr-dl-state>Download</span></button>
       </div>`;
     }).join("");
     return `<div class="mr-sheet-media-wrap">${rows}</div>`;
   }
+
+  window.__mrGetEpisodeMetaMap = function(imdbId) {
+    const map = new Map();
+    const idLow = String(imdbId || "").trim().toLowerCase();
+    const candidates = [state.activeDetailItem, ...(state.currentResults || []), ...(state.cachedLists?.trending || [])].filter(Boolean);
+    for (const item of candidates) {
+      if (String(item.imdbId || "").trim().toLowerCase() !== idLow) continue;
+      const fallbackPoster = item.poster || item.parentPoster || "";
+      if (Array.isArray(item._episodes)) {
+        for (const ep of item._episodes) {
+          const s = Number(ep?.season || 0), n = Number(ep?.number || 0);
+          if (!s || !n) continue;
+          const k = `${s}:${n}`;
+          if (!map.has(k)) map.set(k, { name: String(ep.name || "").trim(), thumb: ep.image?.medium || ep.image?.original || fallbackPoster });
+        }
+      }
+    }
+    return map;
+  };
 
   function handleSheetMediaClick(e) {
     const sourceBtn = e.target.closest("[data-mr-sheet-source]");
@@ -5073,7 +5096,7 @@
       e.stopPropagation();
       try {
         const entry = JSON.parse(sourceBtn.dataset.mrSheetSource || "{}");
-        window.openSourcePlayer?.(window.getSourcePlayerLinks(entry));
+        window.openSourcePlayer?.(window.getSourcePlayerLinks(entry), { epEntry: entry, epMeta: entry, serverPref: { type: "embed", typeOccurrence: 0 } });
       } catch {}
       return true;
     }
@@ -5086,7 +5109,7 @@
         if (info && (info.allSources || []).length > 1 && window.openPlaySourcePicker) {
           window.openPlaySourcePicker(entry, entry);
         } else if (info && info.playMode === "embed-only") {
-          window.openSourcePlayer?.(info.embedLinks);
+          window.openSourcePlayer?.(info.embedLinks, { epEntry: entry, epMeta: entry, serverPref: { type: "embed", typeOccurrence: 0 } });
         } else {
           window.MovieSheetSync?.directPlay?.(entry, entry);
         }

@@ -98,21 +98,33 @@ window.classifyMediaEntry = function(entry, workerOriginFallback = 'https://anki
         driveItems.push({ driveId: primaryDriveId, url: drvUrl });
     }
 
-    // Build unified ordered Source 1..N list:
-    // Source 1 (+ any extra Drive servers): Direct G-Drive View Mode (https://drive.google.com/file/d/<id>/preview)
-    // Next sources: Direct Streamable links (.mkv.zip / .mp4 / .m3u8)
-    // Next sources: Embed Players (hdplay4u / iframe embeds with AdBlock & Anti-Redirect Shield)
+    // Build dynamic Server 1..N list:
+    // For each G-Drive ID: Server X = G-Drive View Mode, Server Y = Cloudflare Streamable G-Drive Native Stream
+    // Next: Every other direct streamable link (.mkv.zip / .mp4 / .m3u8)
+    // Last: Embed links (hdplay4u / iframe embeds with AdBlock & Anti-Redirect Shield)
     const allSources = [];
+    const typeCounts = { 'drive-view': 0, 'drive-stream': 0, 'stream': 0, 'embed': 0 };
     driveItems.forEach((d, idx) => {
         allSources.push({
             index: allSources.length,
             type: 'drive-view',
-            label: `Source ${allSources.length + 1}`,
-            sub: driveItems.length > 1 ? `Google Drive Viewer (Server ${idx + 1})` : 'Google Drive Viewer (Direct View Mode)',
-            badge: 'G-DRIVE',
+            typeOccurrence: typeCounts['drive-view']++,
+            label: `Server ${allSources.length + 1}`,
+            sub: driveItems.length > 1 ? `G-Drive View Mode (Link ${idx + 1})` : 'G-Drive View Mode (Google Built-in Player)',
+            badge: 'DRIVE VIEW',
             driveId: d.driveId,
             url: d.url,
             previewUrl: `https://drive.google.com/file/d/${encodeURIComponent(d.driveId)}/preview`
+        });
+        allSources.push({
+            index: allSources.length,
+            type: 'drive-stream',
+            typeOccurrence: typeCounts['drive-stream']++,
+            label: `Server ${allSources.length + 1}`,
+            sub: driveItems.length > 1 ? `Cloudflare G-Drive Stream (Native Player ${idx + 1})` : 'Cloudflare G-Drive Stream (Native Player)',
+            badge: 'CF STREAM',
+            driveId: d.driveId,
+            url: `${workerOriginFallback}/?id=${encodeURIComponent(d.driveId)}&mode=stream`
         });
     });
     streamLinks.forEach((u, idx) => {
@@ -120,8 +132,9 @@ window.classifyMediaEntry = function(entry, workerOriginFallback = 'https://anki
         allSources.push({
             index: allSources.length,
             type: 'stream',
-            label: `Source ${allSources.length + 1}`,
-            sub: isZip ? 'Fast Stream Player (.mkv Unpack)' : `Direct Stream Player${streamLinks.length > 1 ? ` (${idx + 1})` : ''}`,
+            typeOccurrence: typeCounts['stream']++,
+            label: `Server ${allSources.length + 1}`,
+            sub: isZip ? `Direct Unpack Stream (.mkv)${streamLinks.length > 1 ? ` #${idx + 1}` : ''}` : `Direct Stream Player${streamLinks.length > 1 ? ` (${idx + 1})` : ''}`,
             badge: 'STREAM',
             isZip,
             url: u
@@ -133,8 +146,9 @@ window.classifyMediaEntry = function(entry, workerOriginFallback = 'https://anki
         allSources.push({
             index: allSources.length,
             type: 'embed',
-            label: `Source ${allSources.length + 1}`,
-            sub: `Web Player (${host} · AdBlock On)`,
+            typeOccurrence: typeCounts['embed']++,
+            label: `Server ${allSources.length + 1}`,
+            sub: `Embed Player (${host} · AdBlock On)`,
             badge: 'EMBED',
             url: u
         });
@@ -154,17 +168,128 @@ window.classifyMediaEntry = function(entry, workerOriginFallback = 'https://anki
 
 window.getSourcePlayerLinks = entry => window.classifyMediaEntry(entry).embedLinks;
 
+// Shared Middle-Left (Prev Episode) & Middle-Right (Next Episode) Floating Controls across Native, G-Drive View, and Embed players!
+window.attachEpisodeNavOverlay = function(containerEl, entry, meta, serverPref, beforeSwitchFn) {
+    if (!containerEl?.isConnected) return;
+    containerEl.querySelectorAll('[data-psp-ep-nav]').forEach(el => el.remove());
+    const imdbId = String(meta?.imdbId || entry?.imdbId || '').trim().toLowerCase();
+    const sNum = Number(meta?.seasonNum || entry?.seasonNum || 0);
+    const eNum = Number(meta?.episodeNum || entry?.episodeNum || 0);
+    if (!imdbId || !sNum || !eNum || !window.MovieSheetSync?.getShowPlaylist) return;
+    const playlist = window.MovieSheetSync.getShowPlaylist(imdbId, meta?.showTitle || entry?.showTitle || '') || [];
+    if (playlist.length < 2) return;
+    const curIdx = playlist.findIndex(p => Number(p.seasonNum) === sNum && Number(p.episodeNum) === eNum);
+    if (curIdx < 0) return;
+    const prevEp = curIdx > 0 ? playlist[curIdx - 1] : null;
+    const nextEp = curIdx + 1 < playlist.length ? playlist[curIdx + 1] : null;
+    if (!prevEp && !nextEp) return;
+
+    if (!document.getElementById('psp-ep-nav-css')) {
+        document.head.insertAdjacentHTML('beforeend', `<style id="psp-ep-nav-css">
+.psp-ep-edge{position:absolute;top:50%;transform:translateY(-50%);z-index:26;display:flex;align-items:center;gap:6px;max-width:160px;padding:5px 7px;border-radius:12px;border:1px solid rgba(56,189,248,.48);background:rgba(9,14,26,.92);color:#f8fafc;cursor:pointer;pointer-events:auto;touch-action:manipulation;text-align:left;box-shadow:0 4px 14px rgba(0,0,0,.62)}
+.psp-ep-edge.is-prev{left:8px}
+.psp-ep-edge.is-next{right:8px;flex-direction:row-reverse;text-align:right}
+.psp-ep-edge:active{transform:translateY(-50%) scale(.96)}
+.psp-ep-edge-thumb{width:44px;height:26px;flex:none;border-radius:6px;object-fit:cover;background:#1e293b;border:1px solid rgba(148,163,184,.28)}
+.psp-ep-edge-meta{min-width:0;display:flex;flex-direction:column;gap:1px}
+.psp-ep-edge-dir{font-size:9px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:#38bdf8;white-space:nowrap}
+.psp-ep-edge-title{font-size:10.5px;font-weight:800;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:96px}
+@media(max-width:440px){.psp-ep-edge{max-width:128px;padding:4px 5px;gap:4px}.psp-ep-edge-thumb{width:34px;height:22px}.psp-ep-edge-title{max-width:74px;font-size:9.5px}.psp-ep-edge-dir{font-size:8.5px}}
+</style>`);
+    }
+
+    const escTxt = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    const switchToEp = (epItem) => {
+        if (!epItem?.entry) return;
+        try { beforeSwitchFn?.(); } catch {}
+        const epEntry = {
+            ...epItem.entry,
+            imdbId,
+            seasonNum: epItem.seasonNum,
+            episodeNum: epItem.episodeNum,
+            episodeCode: epItem.episodeCode,
+            title: epItem.displayTitle,
+            showTitle: meta?.showTitle || epItem.showTitle || 'Series'
+        };
+        const epMeta = {
+            ...meta,
+            imdbId,
+            seasonNum: epItem.seasonNum,
+            episodeNum: epItem.episodeNum,
+            episodeCode: epItem.episodeCode,
+            title: epItem.displayTitle,
+            showTitle: meta?.showTitle || epItem.showTitle || 'Series'
+        };
+        const nextSources = window.classifyMediaEntry(epEntry).allSources || [];
+        let targetIdx = 0;
+        if (serverPref && serverPref.type) {
+            const occ = Number(serverPref.typeOccurrence || 0);
+            const sameTypeMatches = nextSources.filter(s => s.type === serverPref.type);
+            const picked = sameTypeMatches[occ] || sameTypeMatches[0];
+            if (picked) {
+                targetIdx = picked.index;
+            } else {
+                const toastMsg = `${epItem.episodeCode}: ${serverPref.type.toUpperCase()} available nahi — ${nextSources[0]?.label || 'Server 1'} start ho raha hai`;
+                window.__pspShowGlobalNotice?.(toastMsg);
+            }
+        }
+        window.launchPlayableSourceAt(epEntry, targetIdx, epMeta);
+    };
+
+    const makeBtn = (epItem, dir) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `psp-ep-edge ${dir === 'prev' ? 'is-prev' : 'is-next'}`;
+        btn.setAttribute('data-psp-ep-nav', dir);
+        btn.title = `${dir === 'prev' ? 'Previous' : 'Next'} Episode: ${epItem.displayTitle}`;
+        const thumbImg = epItem.thumb
+            ? `<img class="psp-ep-edge-thumb" src="${escTxt(epItem.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'">`
+            : '';
+        const dirLbl = dir === 'prev' ? `‹ ${epItem.episodeCode}` : `${epItem.episodeCode} ›`;
+        const nameTxt = epItem.epName || epItem.episodeCode;
+        btn.innerHTML = `${thumbImg}<div class="psp-ep-edge-meta"><span class="psp-ep-edge-dir">${escTxt(dirLbl)}</span><span class="psp-ep-edge-title">${escTxt(nameTxt)}</span></div>`;
+        btn.onclick = (ev) => {
+            ev.stopPropagation();
+            switchToEp(epItem);
+        };
+        containerEl.appendChild(btn);
+    };
+    if (prevEp) makeBtn(prevEp, 'prev');
+    if (nextEp) makeBtn(nextEp, 'next');
+};
+
+window.__pspShowGlobalNotice = function(msg, ms = 4200) {
+    let t = document.getElementById('psp-global-switch-toast');
+    if (!t) {
+        t = document.createElement('div');
+        t.id = 'psp-global-switch-toast';
+        t.style.cssText = 'position:fixed;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:2147483647;padding:8px 14px;border-radius:999px;background:#0f172a;border:1.5px solid #38bdf8;color:#e0f2fe;font:800 12px system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.6);max-width:92vw;text-align:center;pointer-events:none';
+        document.body.appendChild(t);
+    }
+    t.textContent = msg;
+    clearTimeout(t._tm);
+    t._tm = setTimeout(() => t.remove(), ms);
+};
+
 window.launchPlayableSourceAt = function(entry, startIdx = 0, meta = {}) {
     const info = window.classifyMediaEntry(entry || {});
     const list = info.allSources || [];
     if (!list.length) return false;
     const safeIdx = Math.max(0, Math.min(list.length - 1, Number(startIdx) || 0));
-    const ordered = [list[safeIdx], ...list.filter((_, i) => i !== safeIdx)];
-    const chosen = ordered[0];
+    const chosen = list[safeIdx];
+    const restAfter = [...list.slice(safeIdx + 1), ...list.slice(0, safeIdx)];
+    // Auto-switch keeps chosen server first, tries all non-embed servers before trying Embed LAST!
+    const nonEmbedRest = restAfter.filter(x => x.type !== 'embed');
+    const embedRest = restAfter.filter(x => x.type === 'embed');
+    const ordered = chosen.type === 'embed' ? [chosen, ...embedRest, ...nonEmbedRest] : [chosen, ...nonEmbedRest, ...embedRest];
     const workerOrigin = meta.workerOrigin || 'https://ankits-cloud.minaserver8457.workers.dev';
     const title = meta.title || entry?.title || entry?.label || 'Stream Video';
     const sizeText = meta.sizeText || entry?.size || '';
     const sizeBytes = meta.sizeBytes || 0;
+    const imdbId = String(meta.imdbId || entry?.imdbId || '').trim().toLowerCase();
+    const sNum = Number(meta.seasonNum || entry?.seasonNum || 0);
+    const eNum = Number(meta.episodeNum || entry?.episodeNum || 0);
+    const sharedResumeId = meta.resumeId || (imdbId ? (sNum && eNum ? `${imdbId}_s${sNum}_e${eNum}` : imdbId) : '');
     const trackerMeta = meta.trackerMeta || {
         subject: meta.showTitle || entry?.showTitle || 'Movies',
         chapterNumber: meta.episodeCode || entry?.episodeCode || '',
@@ -174,69 +299,72 @@ window.launchPlayableSourceAt = function(entry, startIdx = 0, meta = {}) {
         buttonSource: chosen.type === 'drive-view' ? 'GDrive_Link' : (chosen.type === 'embed' ? 'Embed_Link' : 'Direct_Stream')
     };
 
-    const showSwitchNotice = msg => {
-        let t = document.getElementById('psp-global-switch-toast');
-        if (!t) {
-            t = document.createElement('div');
-            t.id = 'psp-global-switch-toast';
-            t.style.cssText = 'position:fixed;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:2147483647;padding:8px 14px;border-radius:999px;background:#0f172a;border:1.5px solid #38bdf8;color:#e0f2fe;font:800 12px system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.6);max-width:92vw;text-align:center;pointer-events:none';
-            document.body.appendChild(t);
-        }
-        t.textContent = msg;
-        clearTimeout(t._tm);
-        t._tm = setTimeout(() => t.remove(), 4200);
-    };
+    const showSwitchNotice = msg => window.__pspShowGlobalNotice(msg, 4200);
 
     const launchStep = (stepIdx) => {
         if (stepIdx >= ordered.length) return;
         const curItem = ordered[stepIdx];
-        const nextItem = ordered[stepIdx + 1] || null;
         if (stepIdx > 0) {
-            showSwitchNotice(`⚠️ ${ordered[stepIdx - 1].label} fail/unavailable — ${curItem.label} (${curItem.badge}) start ho raha hai…`);
+            showSwitchNotice(`⚠️ ${ordered[stepIdx - 1].label} fail hua — ${curItem.label} (${curItem.badge}) start ho raha hai…`);
         }
 
         if (curItem.type === 'embed') {
             const embedListAfter = [curItem.url, ...ordered.slice(stepIdx + 1).filter(x => x.type === 'embed').map(x => x.url)];
             const firstNonEmbedIdx = ordered.findIndex((x, idx) => idx > stepIdx && x.type !== 'embed');
-            const fallbackDriveItem = ordered.find(x => x.type === 'drive-view') || null;
             window.openSourcePlayer(embedListAfter, {
+                epEntry: entry,
+                epMeta: meta,
+                serverPref: { type: 'embed', typeOccurrence: curItem.typeOccurrence || 0 },
                 onPickSources: list.length > 1 ? () => {
                     document.getElementById('provider-player-view')?.remove();
                     window.openPlaySourcePicker(entry, meta);
                 } : null,
-                onNext: firstNonEmbedIdx >= 0 ? () => launchStep(firstNonEmbedIdx) : (fallbackDriveItem && curItem.url ? () => window.launchPlayableSourceAt(entry, fallbackDriveItem.index, meta) : null)
+                onNext: firstNonEmbedIdx >= 0 ? () => launchStep(firstNonEmbedIdx) : null
             });
             return;
         }
 
-        // For 'drive-view' (Source 1!) or 'stream': build remaining stream & fallback list!
-        const remainingItems = ordered.slice(stepIdx);
-        const remainingNativeUrls = remainingItems.filter(x => x.type === 'stream').map(x => x.url);
-        const firstEmbedInRest = remainingItems.find(x => x.type === 'embed');
-        const firstDriveItem = curItem.type === 'drive-view' ? curItem : remainingItems.find(x => x.type === 'drive-view');
-        const driveOrderUrls = remainingItems.filter(x => x.type === 'drive-view').map(x => x.url);
+        // Native / G-Drive View / CF G-Drive Stream pipeline:
+        const remainingNonEmbed = ordered.slice(stepIdx).filter(x => x.type !== 'embed');
+        const embedFallbacks = ordered.filter(x => x.type === 'embed').map(x => x.url);
+        const startEngine = curItem.type === 'drive-view' ? 'cloud' : 'stream';
+        const firstStreamUrl = (curItem.type === 'drive-stream' || curItem.type === 'stream') ? curItem.url : '';
+        const fallbackList = remainingNonEmbed.slice(1).map(x => ({
+            type: x.type,
+            url: x.url,
+            driveId: x.driveId || '',
+            label: x.label,
+            badge: x.badge,
+            isZip: Boolean(x.isZip)
+        }));
 
         window.openProStreamPlayer?.({
             title,
             sizeText,
             sizeBytes,
-            fileId: curItem.type === 'drive-view' ? curItem.driveId : (firstDriveItem?.driveId || ''),
-            isDriveFile: curItem.type === 'drive-view',
-            startEngine: curItem.type === 'drive-view' ? 'cloud' : 'stream',
+            resumeId: sharedResumeId,
+            fileId: curItem.driveId || info.primaryDriveId || '',
+            isDriveFile: curItem.type === 'drive-view' || curItem.type === 'drive-stream',
+            startEngine,
+            activeServerLabel: curItem.label,
+            activeServerType: curItem.type,
             workerOrigin,
-            directUrl: curItem.type === 'stream' ? curItem.url : '',
-            fallbackUrls: curItem.type === 'drive-view'
-                ? [...driveOrderUrls.slice(1), ...remainingNativeUrls]
-                : [...remainingNativeUrls.slice(1), ...driveOrderUrls],
-            sourceQueueItems: list,
-            activeSourceIndex: curItem.index,
+            directUrl: firstStreamUrl,
+            fallbackItems: fallbackList,
+            fallbackUrls: remainingNonEmbed.slice(1).map(x => x.url),
+            epEntry: entry,
+            epMeta: meta,
+            serverPref: { type: curItem.type, typeOccurrence: curItem.typeOccurrence || 0 },
             onSwitchSourceRequest: list.length > 1 ? () => {
                 document.getElementById('pro-stream-player-modal')?.remove();
                 window.openPlaySourcePicker(entry, meta);
             } : null,
-            onFinalFallbackEmbed: info.embedLinks.length ? () => {
-                showSwitchNotice('⚠️ Stream fail hua — Embed Player par switch ho raha hai…');
-                window.openSourcePlayer(info.embedLinks, {
+            onFinalFallbackEmbed: embedFallbacks.length ? () => {
+                showSwitchNotice('⚠️ Stream servers fail hue — Embed Server par switch ho raha hai…');
+                window.openSourcePlayer(embedFallbacks, {
+                    epEntry: entry,
+                    epMeta: meta,
+                    serverPref: { type: 'embed', typeOccurrence: 0 },
                     onPickSources: list.length > 1 ? () => {
                         document.getElementById('provider-player-view')?.remove();
                         window.openPlaySourcePicker(entry, meta);
@@ -260,7 +388,7 @@ window.openPlaySourcePicker = function(entry, metaOrCb, embedCbFallback) {
     if (!list.length) return;
     if (list.length === 1) {
         if (typeof metaOrCb === 'function' || typeof embedCbFallback === 'function') {
-            if (list[0].type === 'embed') embedCbFallback ? embedCbFallback(info) : window.openSourcePlayer(info.embedLinks);
+            if (list[0].type === 'embed') embedCbFallback ? embedCbFallback(info) : window.openSourcePlayer(info.embedLinks, { epEntry: entry, epMeta: {} });
             else metaOrCb ? metaOrCb(info) : window.launchPlayableSourceAt(entry, 0, {});
         } else {
             window.launchPlayableSourceAt(entry, 0, metaOrCb || {});
@@ -279,7 +407,7 @@ window.openPlaySourcePicker = function(entry, metaOrCb, embedCbFallback) {
     const textMain = isDay ? '#0f172a' : '#f8fafc';
     const textSub = isDay ? '#475569' : '#94a3b8';
     const escTxt = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-    const titleStr = escTxt(meta.title || entry?.title || entry?.label || 'Choose Source');
+    const titleStr = escTxt(meta.title || entry?.title || entry?.label || 'Choose Server');
     const rowsHtml = list.map((src, idx) => {
         const isPrimary = idx === 0;
         const bg = isPrimary
@@ -301,10 +429,10 @@ window.openPlaySourcePicker = function(entry, metaOrCb, embedCbFallback) {
     ov.innerHTML = `<div style="width:min(380px,100%);max-height:85vh;display:flex;flex-direction:column;border-radius:18px;border:1.5px solid ${cardBorder};background:${cardBg};color:${textMain};padding:15px;box-shadow:0 18px 40px rgba(0,0,0,.52)">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex:none">
         <div style="min-width:0">
-          <div style="font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:#38bdf8">ALL SOURCES (${list.length}) · AUTO-SWITCH ON</div>
+          <div style="font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:#38bdf8">ALL SERVERS (${list.length}) · AUTO-SWITCH ON</div>
           <div style="font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px">${titleStr}</div>
         </div>
-        <button type="button" data-picker-close aria-label="Close" style="width:34px;height:34px;flex:none;border-radius:50%;border:1px solid ${cardBorder};background:transparent;color:${textMain};font-size:20px;line-height:1;cursor:pointer">&times;</button>
+        <button type="button" data-picker-close aria-label="Close" style="width:34px;height:34px;flex:none;border-radius:50%;border:1.5px solid #ef4444;background:#dc2626;color:#ffffff;font-size:20px;line-height:1;cursor:pointer">&times;</button>
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;overflow-y:auto;padding-right:2px">${rowsHtml}</div>
     </div>`;
@@ -348,22 +476,24 @@ window.openSourcePlayer = function(links, options = {}) {
 
     const actions = document.createElement('div');
     actions.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap';
+    const stageWrap = document.createElement('div');
+    stageWrap.style.cssText = 'position:relative;flex:1;min-height:0;display:flex;flex-direction:column;background:black';
     const frame = document.createElement('iframe');
     frame.title = 'Provider video player';
     frame.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
     frame.allowFullscreen = true;
     frame.referrerPolicy = 'origin-when-cross-origin';
-    // Sandbox blocks window.open() popup ads, popunders, and top-page ad redirects while keeping embeds working!
     frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-presentation');
     frame.style.cssText = 'border:0;width:100%;flex:1;min-height:0;background:black';
 
     let index = 0;
     let loadCount = 0;
-    let shieldOn = true;
-    const button = (text, fn, highlight = false) => {
+    const button = (text, fn, variant = 'default') => {
         const el = document.createElement('button');
         el.type = 'button'; el.textContent = text;
-        el.style.cssText = `padding:6px 10px;border:1px solid ${highlight ? '#0284c7' : '#475569'};border-radius:8px;background:${highlight ? '#0369a1' : '#1e293b'};color:white;font:700 11.5px system-ui;cursor:pointer;touch-action:manipulation`;
+        const isRed = variant === 'close';
+        const isHl = variant === 'highlight';
+        el.style.cssText = `padding:6px 10px;border:1px solid ${isRed ? '#ef4444' : (isHl ? '#0284c7' : '#475569')};border-radius:8px;background:${isRed ? '#dc2626' : (isHl ? '#0369a1' : '#1e293b')};color:white;font:700 11.5px system-ui;cursor:pointer;touch-action:manipulation`;
         el.onclick = fn; actions.appendChild(el); return el;
     };
     const close = () => { view.remove(); options.onClose?.(); };
@@ -373,26 +503,25 @@ window.openSourcePlayer = function(links, options = {}) {
     });
     bar.append(leftMeta, actions);
 
-    const reloadCleanBtn = button('↺ Clean Reload', () => show(), false);
-    if (options.onPickSources) button('All Sources', () => options.onPickSources(), true);
-    const next = button('Next Source', () => {
+    button('↺ Clean Reload', () => show(), 'default');
+    if (options.onPickSources) button('All Servers', () => options.onPickSources(), 'highlight');
+    const next = button('Next Server', () => {
         if (options.onNext) { view.remove(); options.onNext(); return; }
         if (index + 1 < urls.length) { index++; show(); }
-    });
-    button('Close', close);
+    }, 'default');
+    button('× Close', close, 'close');
 
     frame.addEventListener('load', () => {
         if (!view.isConnected) return;
         loadCount += 1;
-        if (loadCount > 1 && shieldOn) {
+        if (loadCount > 1) {
             shieldBadge.textContent = '🛡️ Redirect Blocked — Auto Restoring';
             shieldBadge.style.background = 'rgba(245,158,11,.22)';
             shieldBadge.style.borderColor = 'rgba(245,158,11,.6)';
             shieldBadge.style.color = '#fde68a';
             setTimeout(() => {
                 if (view.isConnected && loadCount > 1 && loadCount < 4) {
-                    const prevUrl = urls[index];
-                    frame.src = prevUrl;
+                    frame.src = urls[index];
                 }
             }, 120);
         }
@@ -410,10 +539,14 @@ window.openSourcePlayer = function(links, options = {}) {
     frame.onerror = () => {
         if (!view.isConnected) return;
         if (!next.hidden) next.click();
-        else label.textContent = 'Embed failed · Tap All Sources or Close';
+        else label.textContent = 'Embed failed · Tap All Servers or Close';
     };
-    view.append(bar, frame);
+    stageWrap.appendChild(frame);
+    view.append(bar, stageWrap);
     document.body.appendChild(view);
+    if (options.epEntry && window.attachEpisodeNavOverlay) {
+        window.attachEpisodeNavOverlay(stageWrap, options.epEntry, options.epMeta || {}, options.serverPref || { type: 'embed', typeOccurrence: 0 }, () => { try { view.remove(); } catch {} });
+    }
     show();
     view.focus();
 };
@@ -448,10 +581,12 @@ window.openSourcePlayer = function(links, options = {}) {
 .psp-ibtn:active,.psp-chip:active{transform:scale(.96)}
 #pro-stream-player-modal button:focus-visible,#pro-stream-player-modal a:focus-visible{outline:2px solid #67e8f9;outline-offset:2px}
 .psp-ibtn.is-on{border-color:#22d3ee;background:rgba(8,145,178,.36);color:#ecfeff}
+#pro-stream-player-modal [data-psp-close]{background:#dc2626!important;border-color:#ef4444!important;color:#ffffff!important}
+#pro-stream-player-modal [data-psp-close]:hover{background:#b91c1c!important}
 #pro-video-el{width:100%;height:100%;max-width:none;max-height:none;object-fit:fill;background:#000;display:block}
 .psp-bright-mask{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:2}
 .psp-cloud-frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;z-index:5}
-.psp-drive-wake{position:absolute;inset:0;z-index:6;background:transparent;touch-action:manipulation}
+.psp-drive-wake{display:none!important;pointer-events:none!important}
 .psp-hud-pill{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:16;padding:7px 14px;border-radius:999px;background:rgba(2,6,23,.84);border:1px solid rgba(56,189,248,.4);color:#f8fafc;font-size:12px;font-weight:900;pointer-events:none;opacity:0;transition:opacity .12s ease}
 .psp-notice-banner{position:absolute;left:50%;bottom:max(72px,calc(env(safe-area-inset-bottom) + 66px));transform:translateX(-50%);z-index:21;max-width:min(380px,calc(100% - 24px));padding:7px 12px;border-radius:10px;background:rgba(9,13,22,.94);border:1px solid rgba(56,189,248,.52);color:#e0f2fe;font-size:11px;font-weight:800;text-align:center;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.6)}
 .psp-hud-pill.is-show{opacity:1}
@@ -461,9 +596,9 @@ window.openSourcePlayer = function(links, options = {}) {
 .psp-unlock{position:absolute;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));z-index:24;padding:7px 12px;border-radius:999px;border:1px solid #38bdf8;background:rgba(2,6,23,.9);color:#e0f2fe;font-size:10.5px;font-weight:900;cursor:pointer}
 #pro-stream-player-modal.is-drive-preview [data-psp-ctrl]{display:none!important}.psp-ctrl{position:absolute;bottom:0;left:0;right:0;z-index:18;background:linear-gradient(0deg,rgba(2,6,23,.92) 0%,rgba(2,6,23,.58) 70%,rgba(2,6,23,0) 100%);padding:14px max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));transition:opacity .2s ease}
 .psp-ctrl.is-idle,.psp-head.is-idle{opacity:0;pointer-events:none}
-#pro-stream-player-modal.is-drive-preview .psp-head{top:max(48px,calc(env(safe-area-inset-top) + 42px));left:50%;right:auto;bottom:auto;width:auto;padding:0;background:none;transform:translateX(-50%)}
+#pro-stream-player-modal.is-drive-preview .psp-head{top:max(6px,env(safe-area-inset-top));left:50%;right:auto;bottom:auto;width:auto;padding:0;background:none;transform:translateX(-50%);opacity:1!important;pointer-events:auto!important}
 #pro-stream-player-modal.is-drive-preview .psp-head .psp-head-meta{display:none}
-#pro-stream-player-modal.is-drive-preview .psp-head.is-idle{opacity:0!important;pointer-events:none!important}
+#pro-stream-player-modal.is-drive-preview .psp-head.is-idle{opacity:1!important;pointer-events:auto!important}
 .psp-seek-wrap{position:relative;height:22px;display:flex;align-items:center;cursor:pointer;touch-action:none}
 .psp-seek-track{position:relative;width:100%;height:5px;border-radius:999px;background:rgba(148,163,184,.28);overflow:hidden}
 .psp-seek-buf{position:absolute;inset:0 auto 0 0;background:rgba(148,163,184,.5);width:0%}
@@ -663,7 +798,7 @@ window.openSourcePlayer = function(links, options = {}) {
                             </div>
                         </div>
                         <div class="psp-actions">
-                            <button type="button" class="psp-ibtn" data-psp-switch-src hidden title="Switch Source">Sources</button><button type="button" class="psp-ibtn" data-psp-next-src hidden title="Next Source">Next</button><button type="button" class="psp-ibtn" data-psp-drive-rotate title="Rotate screen" aria-label="Rotate screen"><i class="fa-solid fa-rotate"></i></button><button type="button" class="psp-ibtn" data-psp-drive-fs title="Fullscreen" aria-label="Fullscreen"><i class="fa-solid fa-expand"></i></button><button type="button" class="psp-ibtn" data-psp-close aria-label="Close Player">&times;</button>
+                            <button type="button" class="psp-ibtn" data-psp-switch-src hidden title="All Servers">Servers</button><button type="button" class="psp-ibtn" data-psp-next-src hidden title="Next Server">Next Server</button><button type="button" class="psp-ibtn" data-psp-drive-rotate title="Rotate screen" aria-label="Rotate screen"><i class="fa-solid fa-rotate"></i></button><button type="button" class="psp-ibtn" data-psp-drive-fs title="Fullscreen" aria-label="Fullscreen"><i class="fa-solid fa-expand"></i></button><button type="button" class="psp-ibtn" data-psp-close aria-label="Close Player">&times;</button>
                         </div>
                     </header>
                     <footer class="psp-ctrl" data-psp-ctrl>
@@ -774,7 +909,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     }
                     return `${h1.toString(36)}_${h2.toString(36)}`;
                 };
-                const resumeKey = 'pro_stream_pos_' + (firstSrc.fileId || cfg.fileId || hashResumeUrl(firstSrc.rawUrl || cfg.directUrl || 'media'));
+                const resumeKey = 'pro_stream_pos_' + (cfg.resumeId || firstSrc.fileId || cfg.fileId || hashResumeUrl(firstSrc.rawUrl || cfg.directUrl || 'media'));
 
                 let streamBaseUrl = buildStreamUrl();
                 let forceMp4Url = buildStreamUrl('video/mp4');
@@ -850,7 +985,7 @@ window.openSourcePlayer = function(links, options = {}) {
                 const wakeUi = () => {
                     setUiHidden(false);
                     clearTimeout(idleTimer);
-                    idleTimer = setTimeout(() => setUiHidden(true), 5000);
+                    if (curEngine !== 'cloud') idleTimer = setTimeout(() => setUiHidden(true), 5000);
                 };
                 let revealTapCandidate = null;
                 let revealTapPoint = null;
@@ -1413,25 +1548,23 @@ window.openSourcePlayer = function(links, options = {}) {
                         const f = document.createElement('iframe');
                         f.className = 'psp-cloud-frame';
                         const driveStartAt = Math.max(0, Math.floor(Number(startAt) || cur.startSec || 0));
+                        cloudBaseSec = driveStartAt;
+                        cloudVisibleWatchMs = 0;
+                        lastCloudTickMs = Date.now();
                         if (driveStartAt > 3 && !preserveResumeOnFallback) { try { localStorage.setItem(resumeKey, String(driveStartAt)); } catch {} }
                         const driveUrl = new URL(drivePreviewUrl);
                         if (driveStartAt > 0) driveUrl.searchParams.set('t', `${driveStartAt}s`);
                         f.src = driveUrl.href;
-                        f.allow = 'autoplay';
-                        f.allowFullscreen = false;
-                        f.addEventListener('pointerdown', wakeUi, { capture: true });
-                        f.addEventListener('touchstart', wakeUi, { capture: true, passive: true });
-                        f.addEventListener('focus', wakeUi);
+                        f.allow = 'autoplay; fullscreen; picture-in-picture';
+                        f.allowFullscreen = true;
+                        f.onerror = () => {
+                            if (root.isConnected && curEngine === 'cloud') advanceFallback(getCloudElapsedSec());
+                        };
                         stage.appendChild(f);
                         activeDriveFrame = f;
                         fitDriveLandscapeViewport(f);
-                        const driveWake = document.createElement('div');
-                        driveWake.className = 'psp-drive-wake';
-                        driveWake.setAttribute('data-psp-drive-wake', '');
-                        driveWake.setAttribute('aria-hidden', 'true');
-                        driveWake.style.pointerEvents = 'none';
-                        stage.appendChild(driveWake);
-                        wakeUi();
+                        setUiHidden(false);
+                        clearTimeout(idleTimer);
                         return;
                     }
                     root.classList.remove('is-drive-preview');
@@ -1502,6 +1635,30 @@ window.openSourcePlayer = function(links, options = {}) {
                 let pendingResumeAt = autoStartAt > 0 ? autoStartAt : 0;
                 let resumeApplyTries = 0;
                 let lastGoodTime = 0, lastKnownDuration = 0, autoRecoverTries = 0, isDraggingSeek = false, continuousPlaySince = 0;
+                let cloudBaseSec = 0, cloudVisibleWatchMs = 0, lastCloudTickMs = 0;
+                const getCloudElapsedSec = () => {
+                    if (curEngine === 'cloud' && !document.hidden && lastCloudTickMs > 0) {
+                        const nowMs = Date.now();
+                        const delta = Math.max(0, Math.min(5000, nowMs - lastCloudTickMs));
+                        cloudVisibleWatchMs += delta;
+                        lastCloudTickMs = nowMs;
+                    } else {
+                        lastCloudTickMs = Date.now();
+                    }
+                    // Allow ~3s initial load before advancing watch clock
+                    const activeWatched = Math.max(0, Math.floor((cloudVisibleWatchMs - 3000) / 1000));
+                    return cloudBaseSec + activeWatched;
+                };
+                const cloudWatchTimer = setInterval(() => {
+                    if (!root.isConnected) return;
+                    if (curEngine === 'cloud') {
+                        const tCloud = getCloudElapsedSec();
+                        if (tCloud > 3) {
+                            lastGoodTime = tCloud;
+                            try { localStorage.setItem(resumeKey, String(Math.floor(tCloud))); } catch {}
+                        }
+                    }
+                }, 2000);
                 const hasNativeSeekRange = () => {
                     try {
                         return Boolean(video.seekable && video.seekable.length > 0 && video.seekable.end(video.seekable.length - 1) > 1);
@@ -1573,9 +1730,16 @@ window.openSourcePlayer = function(links, options = {}) {
                     } catch {}
                 };
                 const saveProgressNow = () => {
+                    if (curEngine === 'cloud') {
+                        const tCloud = getCloudElapsedSec();
+                        if (tCloud > 3) {
+                            try { localStorage.setItem(resumeKey, String(Math.floor(tCloud))); } catch {}
+                        }
+                        return;
+                    }
                     if (pendingResumeAt > 0) return;
                     const t = Number(video.currentTime || 0);
-                    if (Number.isFinite(t) && t > 3 && curEngine !== 'cloud' && curEngine !== 'cloudflare') {
+                    if (Number.isFinite(t) && t > 3 && curEngine !== 'cloudflare') {
                         try { localStorage.setItem(resumeKey, String(Math.floor(t))); } catch {}
                     }
                 };
@@ -1946,6 +2110,7 @@ window.openSourcePlayer = function(links, options = {}) {
                 const closePlayer = () => {
                     saveProgressNow();
                     clearTimeout(idleTimer);
+                    clearInterval(cloudWatchTimer);
                     clearTimeout(waitingTimer);
                     clearTimeout(avProbeTimer);
                     clearTimeout(zipSeekDebounceTimer);
@@ -2305,7 +2470,7 @@ window.openSourcePlayer = function(links, options = {}) {
                 syncFsIcon();
                 root.querySelector('[data-psp-lock]').onclick = () => { locked = true; setUiHidden(true); closeAllDrawers(); unlockBtn.hidden = false; };
                 unlockBtn.onclick = () => { locked = false; unlockBtn.hidden = true; wakeUi(); };
-                root.querySelector('[data-psp-resume-no]').onclick = () => { clearTimeout(resumeHideTimer); resumeBar.hidden = true; pendingResumeAt = 0; zipAutoResumeDone = true; try { localStorage.removeItem(resumeKey); } catch {} if (isLinearZipStream()) executeZipByteSeek(0, 'Started from 00:00'); else seekToSec(0, 'Started from 00:00'); };
+                root.querySelector('[data-psp-resume-no]').onclick = () => { clearTimeout(resumeHideTimer); resumeBar.hidden = true; pendingResumeAt = 0; zipAutoResumeDone = true; try { localStorage.removeItem(resumeKey); } catch {} if (curEngine === 'cloud') { cloudBaseSec = 0; cloudVisibleWatchMs = 0; loadEngine('cloud', 0); } else if (isLinearZipStream()) executeZipByteSeek(0, 'Started from 00:00'); else seekToSec(0, 'Started from 00:00'); };
                 root.querySelector('[data-psp-resume-dismiss]').onclick = () => { clearTimeout(resumeHideTimer); resumeBar.hidden = true; };
 
                 // Stage gestures (tap controls and seek)
@@ -2446,7 +2611,10 @@ window.openSourcePlayer = function(links, options = {}) {
                     ? 'cloud'
                     : (isEmbedPageUrl(getCurSource().rawUrl) ? 'embed' : 'stream');
                 if (initMode === 'cloud') {
-                    showPlayerNotice('Google Drive Viewer active · Video na chale toh "Next" ya "Sources" dabaye', 4800);
+                    showPlayerNotice('G-Drive View Mode · Single tap se controls, ya "Next Server" / "Servers" dabaye', 4200);
+                }
+                if (cfg.epEntry && window.attachEpisodeNavOverlay) {
+                    window.attachEpisodeNavOverlay(root, cfg.epEntry, cfg.epMeta || {}, cfg.serverPref || { type: initMode === 'cloud' ? 'drive-view' : 'stream', typeOccurrence: 0 }, () => saveProgressNow());
                 }
                 loadEngine(initMode, autoStartAt);
                 } catch (error) {

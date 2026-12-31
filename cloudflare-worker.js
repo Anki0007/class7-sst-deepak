@@ -3929,6 +3929,29 @@ export default {
         return json({ ok: true, ready: Boolean(result.readyToStream), state: String(result.status?.state || "processing"), pctComplete: Number(result.pctComplete) || 0, playbackUrl: result.readyToStream ? String(result.playback?.hls || "") : "" }, 200, cors);
       }
 
+      if (action === "dl_check") {
+        if (method !== "GET") return json({ error: "Method not allowed" }, 405, cors);
+        const id = url.searchParams.get("id") || "";
+        if (!/^[A-Za-z0-9_-]{10,200}$/.test(id)) return json({ ok: false, error: "Invalid file id" }, 400, cors);
+        const checkRes = await resolveDriveUpstream(id, new Headers({ Range: "bytes=0-0" }));
+        if (checkRes.failure) {
+          return json({
+            ok: false,
+            quotaExceeded: checkRes.failure.status === 429,
+            code: checkRes.failure.code || "DRIVE_TEMPORARY_LIMIT",
+            message: checkRes.failure.error || "Download V1 unavailable"
+          }, 200, { ...cors, "Cache-Control": "no-store" });
+        }
+        if (!checkRes.upstream || !checkRes.upstream.ok) {
+          checkRes.upstream?.body?.cancel?.().catch(() => {});
+          const st = checkRes.status || checkRes.upstream?.status || 502;
+          return json({ ok: false, quotaExceeded: st === 429 || st === 403, code: checkRes.errorCode || "DRIVE_DOWNLOAD_UNAVAILABLE" }, 200, { ...cors, "Cache-Control": "no-store" });
+        }
+        const directUrl = (checkRes.upstream.url && /^https:\/\//i.test(checkRes.upstream.url)) ? checkRes.upstream.url : "";
+        checkRes.upstream.body?.cancel?.().catch(() => {});
+        return json({ ok: Boolean(directUrl), directUrl }, 200, { ...cors, "Cache-Control": "no-store" });
+      }
+
       if (action === "probe") {
         if (method !== "GET" && method !== "HEAD") return json({ error: "Method not allowed" }, 405, cors);
         const id = url.searchParams.get("id") || "";

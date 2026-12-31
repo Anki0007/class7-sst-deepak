@@ -2889,7 +2889,7 @@
     <!-- Delay records live in delays-data.js; chapter entries live in chapters-data.js -->
     <script src="./delays-data.js"></script>
     <script src="./chapters-data.js"></script>
-        <script src="./video-player.js?v=20261231-player-ui-20" defer></script>
+        <script src="./video-player.js?v=20261231-player-ui-21" defer></script>
 
     <script>
         // delayData (delays-data.js) and syllabusData (chapters-data.js) loaded above
@@ -5299,7 +5299,39 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     }
                     if (!downloadButton.isConnected) return;
                     downloadButton.classList.add(useVersion2 ? 'is-v2-loading' : 'is-mutating');
-                    const downloadStarted = window.startProDownload(mediaDownloadUrl, useVersion2);
+                    let dlCheckQuotaHit = false;
+                    let directCdnDlUrl = '';
+                    if (!useVersion2) {
+                        try {
+                            const dlU = new URL(mediaDownloadUrl, window.location.href);
+                            const pId = (dlU.pathname.match(/\/(?:file\/)?d\/([^/]+)/) || [])[1] || '';
+                            const fId = dlU.searchParams.get('id') || pId;
+                            if (fId && /(?:^|\.)workers\.dev$/i.test(dlU.hostname)) {
+                                const chkRes = await fetch(`${dlU.origin}/?action=dl_check&id=${encodeURIComponent(fId)}`, { cache: 'no-store' });
+                                const chkJson = await chkRes.json().catch(() => null);
+                                if (chkJson && chkJson.ok === false) {
+                                    dlCheckQuotaHit = true;
+                                    modal._downloadV1Failed = true;
+                                } else if (chkJson && chkJson.ok && chkJson.directUrl) {
+                                    directCdnDlUrl = chkJson.directUrl;
+                                }
+                            }
+                        } catch {}
+                    }
+                    if (!downloadButton.isConnected) return;
+                    if (dlCheckQuotaHit) {
+                        downloadToggle.checked = false;
+                        downloadToggle.disabled = false;
+                        downloadButton.classList.remove('is-mutating', 'is-v2-loading');
+                        downloadButton.classList.add('is-done');
+                        downloadHint.hidden = false;
+                        downloadHintText.textContent = '❌ G-Drive quota limit! Automatic Download V2 start ho raha hai…';
+                        if (downloadHintMark) downloadHintMark.hidden = true;
+                        if (downloadHintSpinner) downloadHintSpinner.hidden = false;
+                        scheduleAutomaticV2();
+                        return;
+                    }
+                    const downloadStarted = window.startProDownload(directCdnDlUrl || mediaDownloadUrl, useVersion2);
                     modal._downloadV2StartFailed = useVersion2 && downloadStarted === false;
                     setTimeout(() => {
                         if (!downloadButton.isConnected) return;
@@ -5322,9 +5354,9 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                         } else {
                             if (downloadHintSpinner) downloadHintSpinner.hidden = true;
                             if (downloadHintMark) downloadHintMark.hidden = false;
-                            downloadHintText.textContent = '✅Download initiated! If not, try clicking the 𝗗𝗢𝗪𝗡𝗟𝗢𝗔𝗗 𝗩𝟮✌️ button.☝️';
+                            downloadHintText.textContent = '✅Download initiated — V2 ready below if needed.';
                         }
-                    }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 100 : 3900);
+                    }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 100 : 4000);
                 });
                 downloadButton.addEventListener('keydown', event => {
                     if ((event.key === 'Enter' || event.key === ' ') && !downloadToggle.disabled) {
@@ -5506,7 +5538,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                         close.type = 'button';
                         close.setAttribute('aria-label', 'Close browser download page');
                         close.textContent = '×';
-                        close.style.cssText = 'width:36px;height:36px;border:1px solid var(--ui-border);border-radius:50%;background:var(--ui-surface-soft);color:var(--ui-text);font-size:24px;line-height:1;touch-action:manipulation';
+                        close.style.cssText = 'width:36px;height:36px;border:1.5px solid #ef4444;border-radius:50%;background:#dc2626;color:#ffffff;font-size:24px;line-height:1;touch-action:manipulation';
                         const frame = document.createElement('iframe');
                         frame.title = 'Ankit’s Cloud download warning page';
                         frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-downloads allow-same-origin');
@@ -16505,7 +16537,7 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
         const MOVIE_NOTIF_STORAGE_KEY = 'cinespace_movie_notifs_v1';
         const MOVIE_NOTIF_CHECK_KEY = 'cinespace_movie_notif_chk_v1';
         const MOVIE_REQ_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-        const ASSET_VER = '20261231-v205-normalize-fix';
+        const ASSET_VER = '20261231-v206-servers-v1auto-epnav';
         const MOVIE_SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTqsWVwkzMK3Q3rgy9o-VKdgiM2kLS4M2Mci5eqkJhDc7zS7P7bYxTXN5Khra9axNMD59WkPvzjz1jC/pub?output=csv';
         const MOVIE_SHEET_META_CACHE_KEY = 'tracker_movie_sheet_meta_v1';
         let portalLoadPromise = null;
@@ -17005,7 +17037,7 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                     close.type = 'button';
                     close.setAttribute('aria-label', 'Close browser download page');
                     close.textContent = '×';
-                    close.style.cssText = 'width:36px;height:36px;border:1px solid var(--ui-border,#334155);border-radius:50%;background:var(--ui-surface-soft,#1e293b);color:inherit;font-size:24px;line-height:1;touch-action:manipulation';
+                    close.style.cssText = 'width:36px;height:36px;border:1.5px solid #ef4444;border-radius:50%;background:#dc2626;color:#ffffff;font-size:24px;line-height:1;touch-action:manipulation';
                     const frame = document.createElement('iframe');
                     frame.title = "Ankit's Cloud download warning page";
                     frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-downloads allow-same-origin');
@@ -17048,9 +17080,41 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                 });
             }
 
+            const getShowPlaylist = (imdbId, showTitleHint = '') => {
+                const idLow = String(imdbId || '').trim().toLowerCase();
+                if (!/^tt\d{6,10}$/.test(idLow)) return [];
+                const idx = readCachedIndex();
+                if (!idx || !Array.isArray(idx.allMovieRows)) return [];
+                const epMap = window.__mrGetEpisodeMetaMap ? window.__mrGetEpisodeMetaMap(idLow) : null;
+                const bySe = new Map();
+                for (const r of idx.allMovieRows) {
+                    if (r.imdbId !== idLow || !r.seasonNum || !r.episodeNum || !r.links?.length) continue;
+                    const key = `${Number(r.seasonNum)}:${Number(r.episodeNum)}`;
+                    if (!bySe.has(key)) {
+                        const lk = r.links[0];
+                        const epCode = `S${String(r.seasonNum).padStart(2, '0')}E${String(r.episodeNum).padStart(2, '0')}`;
+                        const meta = epMap?.get?.(key) || {};
+                        const showNm = showTitleHint || r.titleHint || 'Series';
+                        const epName = meta.name || `Episode ${r.episodeNum}`;
+                        bySe.set(key, {
+                            imdbId: idLow,
+                            seasonNum: Number(r.seasonNum),
+                            episodeNum: Number(r.episodeNum),
+                            episodeCode: epCode,
+                            showTitle: showNm,
+                            epName,
+                            displayTitle: `${showNm} ${epCode} · ${epName}`,
+                            thumb: meta.thumb || '',
+                            entry: { ...lk, imdbId: idLow, seasonNum: Number(r.seasonNum), episodeNum: Number(r.episodeNum), episodeCode: epCode, title: `${showNm} ${epCode} · ${epName}`, showTitle: showNm }
+                        });
+                    }
+                }
+                return [...bySe.values()].sort((a, b) => (a.seasonNum - b.seasonNum) || (a.episodeNum - b.episodeNum));
+            };
+
             const directDownload = async (btnEl, entry, meta = {}) => {
                 if (!entry) return false;
-                if (entry.driveId && (btnEl?.classList?.contains('is-v1-loading') || btnEl?.classList?.contains('is-v1-done') || btnEl?.classList?.contains('is-v2'))) {
+                if (entry.driveId && (btnEl?.classList?.contains('is-v1-done') || btnEl?.classList?.contains('is-v2'))) {
                     const prevRec = activeDirectDownloads.get(btnEl._mrDlAttemptId || '');
                     if (prevRec) prevRec.v2Triggered = true;
                     btnEl.classList.remove('is-v1-loading', 'is-v1-done');
@@ -17062,6 +17126,8 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                     launchV2Stage(entry);
                     return true;
                 }
+                if (btnEl?.classList?.contains('is-v1-loading')) return true;
+
                 const subjLabel = meta.showTitle || 'Movies';
                 const trackerMeta = meta.trackerMeta || {
                     subject: subjLabel,
@@ -17072,10 +17138,7 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                     buttonSource: 'GDrive_Link'
                 };
                 if (!window.isAdmin && window.createDownloadActivityRecord && window.recordActivity) {
-                    try {
-                        const act = window.createDownloadActivityRecord(trackerMeta);
-                        if (act) await window.recordActivity(act, { requireCloud: true });
-                    } catch (_) {}
+                    try { Promise.resolve(window.recordActivity(window.createDownloadActivityRecord(trackerMeta), { requireCloud: false })).catch(() => {}); } catch (_) {}
                 }
                 let targetUrl;
                 try {
@@ -17087,7 +17150,6 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                 const isWorkerDl = /(?:^|\.)workers\.dev$/.test(targetUrl.hostname) && Boolean(entry.driveId);
                 if (isWorkerDl) {
                     const attemptId = (window.crypto?.randomUUID?.() || `mdl_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 72);
-                    targetUrl.searchParams.set('attempt', attemptId);
                     const rec = { entry, btnEl, v1Failed: false, v2Triggered: false };
                     activeDirectDownloads.set(attemptId, rec);
                     window.setTimeout(() => activeDirectDownloads.delete(attemptId), 90000);
@@ -17096,28 +17158,69 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                         btnEl.classList.remove('is-v1-done', 'is-v2');
                         btnEl.classList.add('is-v1-loading');
                         const lbl = btnEl.querySelector('[data-mr-dl-state]');
-                        if (lbl) lbl.textContent = 'V1…';
-                        btnEl.title = 'Starting V1 download — tap anytime for V2';
-                        btnEl.setAttribute('aria-label', 'Downloading V1, tap anytime for V2');
+                        if (lbl) lbl.textContent = 'Loading…';
+                        btnEl.title = 'Checking G-Drive & starting V1 download…';
+                        btnEl.setAttribute('aria-label', 'Loading V1 download');
                     }
-                    const frame = document.createElement('iframe');
-                    frame.setAttribute('aria-hidden', 'true');
-                    frame.setAttribute('tabindex', '-1');
-                    frame.title = "Ankit's Cloud movie download";
-                    frame.style.cssText = 'position:fixed;width:1px;height:1px;left:-10px;bottom:0;border:0;opacity:0;pointer-events:none';
-                    frame.src = targetUrl.href;
-                    document.body.appendChild(frame);
-                    window.setTimeout(() => {
-                        if (btnEl?.isConnected && !rec.v1Failed && !rec.v2Triggered && !btnEl.classList.contains('is-v2')) {
-                            btnEl.classList.remove('is-v1-loading');
-                            btnEl.classList.add('is-v1-done');
+                    // Automated V1 check -> if quota limit/fail, switch immediately to V2 & auto-press!
+                    // If ok -> start direct CDN download, show tick mark, then turn V1 into V2 after 4s!
+                    let checkData = null;
+                    try {
+                        const r = await fetch(`${WORKER_ORIGIN}/?action=dl_check&id=${encodeURIComponent(entry.driveId)}`, { cache: 'no-store' });
+                        if (r.ok) checkData = await r.json().catch(() => null);
+                    } catch (_) {}
+
+                    if (checkData && checkData.ok === false) {
+                        rec.v1Failed = true;
+                        rec.v2Triggered = true;
+                        if (btnEl?.isConnected) {
+                            btnEl.classList.remove('is-v1-loading', 'is-v1-done');
+                            btnEl.classList.add('is-v2');
                             const lbl = btnEl.querySelector('[data-mr-dl-state]');
-                            if (lbl) lbl.textContent = 'V1';
-                            btnEl.title = 'V1 started — tap anytime for V2';
-                            btnEl.setAttribute('aria-label', 'Download V1 started, tap for V2');
+                            if (lbl) lbl.textContent = 'V2';
+                            btnEl.title = 'Quota limit on V1 — Download V2 started';
+                            btnEl.setAttribute('aria-label', 'Download V2');
                         }
-                    }, 3400);
-                    showMovieActionToast(`⬇ "${entry.label || 'File'}" download shuru ho rahi hai!`);
+                        showMovieActionToast('⚠️ G-Drive quota limit — Download V2 automatic start ho raha hai…');
+                        launchV2Stage(entry);
+                        return true;
+                    }
+
+                    // V1 download eligible -> trigger download & show ✓ tick mark, then switch to V2 after 4s!
+                    const triggerHref = (checkData && checkData.ok && checkData.directUrl) ? checkData.directUrl : (() => {
+                        const u = new URL(targetUrl.href);
+                        u.searchParams.set('attempt', attemptId);
+                        return u.href;
+                    })();
+                    const dlFrame = document.createElement('iframe');
+                    dlFrame.setAttribute('aria-hidden', 'true');
+                    dlFrame.setAttribute('tabindex', '-1');
+                    dlFrame.title = "Ankit's Cloud download";
+                    dlFrame.style.cssText = 'position:fixed;width:2px;height:2px;left:-10px;bottom:0;border:0;opacity:0;pointer-events:none';
+                    dlFrame.src = triggerHref;
+                    document.body.appendChild(dlFrame);
+
+                    if (btnEl?.isConnected && !rec.v1Failed) {
+                        btnEl.classList.remove('is-v1-loading', 'is-v2');
+                        btnEl.classList.add('is-v1-done');
+                        const lbl = btnEl.querySelector('[data-mr-dl-state]');
+                        if (lbl) lbl.textContent = 'Started';
+                        btnEl.title = 'Download V1 started — turning into V2 shortly';
+                        btnEl.setAttribute('aria-label', 'Download started');
+                    }
+                    showMovieActionToast(`✅ "${entry.label || 'File'}" download shuru ho gayi hai!`);
+
+                    // After 4 seconds, turn V1 button cleanly into V2 button!
+                    window.setTimeout(() => {
+                        if (btnEl?.isConnected && !rec.v1Failed) {
+                            btnEl.classList.remove('is-v1-loading', 'is-v1-done');
+                            btnEl.classList.add('is-v2');
+                            const lbl = btnEl.querySelector('[data-mr-dl-state]');
+                            if (lbl) lbl.textContent = 'V2';
+                            btnEl.title = 'Tap anytime for Download V2';
+                            btnEl.setAttribute('aria-label', 'Download V2');
+                        }
+                    }, 4000);
                     return true;
                 }
                 const a = document.createElement('a');
@@ -17135,6 +17238,7 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                 parseTarget,
                 parseTargets,
                 getMatchesForShow,
+                getShowPlaylist,
                 hasShow,
                 refreshIndex,
                 groupNoticeRows,

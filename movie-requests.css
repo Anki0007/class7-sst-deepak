@@ -4575,23 +4575,31 @@ html.day-theme-active .mr-sheet-vid-ico {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
-.mr-sheet-btn.is-dl .mr-dl-tick {
+.mr-sheet-btn.is-dl .mr-dl-tick,
+.mr-sheet-btn.is-dl .mr-dl-spin {
   display: none;
 }
+@keyframes mrDlSpin { to { transform: rotate(360deg); } }
 
 .mr-sheet-btn.is-dl.is-v1-loading {
   background: linear-gradient(135deg, #0369a1 0%, #0891b2 55%, #06b6d4 100%);
   box-shadow: inset 0 0 0 1px rgba(125, 211, 252, 0.55);
 }
-
-.mr-sheet-btn.is-dl.is-v1-done {
-  background: linear-gradient(135deg, #0d9488 0%, #0284c7 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+.mr-sheet-btn.is-dl.is-v1-loading .mr-dl-ico { display: none; }
+.mr-sheet-btn.is-dl.is-v1-loading .mr-dl-spin {
+  display: block;
+  animation: mrDlSpin 0.8s linear infinite;
 }
 
+.mr-sheet-btn.is-dl.is-v1-done {
+  background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.mr-sheet-btn.is-dl.is-v1-done .mr-dl-ico,
+.mr-sheet-btn.is-dl.is-v1-done .mr-dl-spin { display: none; }
 .mr-sheet-btn.is-dl.is-v1-done .mr-dl-tick {
   display: block;
-  color: #bbf7d0;
+  color: #ecfdf5;
 }
 
 .mr-sheet-btn.is-dl.is-v2 {
