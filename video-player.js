@@ -184,11 +184,11 @@ window.attachEpisodeNavOverlay = function(containerEl, entry, meta, serverPref, 
 
     if (!document.getElementById('psp-ep-nav-css')) {
         document.head.insertAdjacentHTML('beforeend', `<style id="psp-ep-nav-css">
-.psp-ep-edge{position:absolute;top:50%;transform:translateY(-50%);z-index:26;display:flex;flex-direction:column;align-items:stretch;gap:5px;width:120px;max-width:126px;height:auto!important;padding:6px;border-radius:14px;border:1px solid rgba(206,222,244,.38);border-top:1.5px solid rgba(125,211,252,.78);background:linear-gradient(155deg,rgba(44,64,92,.66),rgba(14,23,39,.76));color:#f8fafc;cursor:pointer;pointer-events:auto;touch-action:manipulation;text-align:left;white-space:normal!important;overflow:visible!important;box-shadow:0 10px 24px rgba(0,0,0,.48),0 3px 0 rgba(6,12,24,.64),inset 0 1px 0 rgba(255,255,255,.38),inset 0 -2px 0 rgba(6,12,24,.45),inset 0 12px 18px -14px rgba(255,255,255,.26);transition:opacity .22s ease,transform .12s ease,box-shadow .12s ease}
-@supports ((backdrop-filter:blur(14px)) or (-webkit-backdrop-filter:blur(14px))){.psp-ep-edge:not(.psp-low-power){-webkit-backdrop-filter:blur(14px) saturate(145%);backdrop-filter:blur(14px) saturate(145%)}}
-.psp-ep-edge.psp-low-power{background:linear-gradient(155deg,rgba(24,37,56,.93),rgba(11,18,32,.96))}
-html.day-theme-active .psp-ep-edge{border-color:rgba(75,96,125,.38);border-top-color:rgba(2,132,199,.72);background:linear-gradient(155deg,rgba(255,255,255,.72),rgba(220,234,250,.82));color:#0f172a;box-shadow:0 10px 24px rgba(15,23,42,.22),0 3px 0 rgba(64,86,116,.34),inset 0 1px 0 rgba(255,255,255,.9),inset 0 -2px 0 rgba(64,86,116,.24)}
-html.day-theme-active .psp-ep-edge.psp-low-power{background:linear-gradient(155deg,rgba(255,255,255,.94),rgba(228,237,249,.96))}
+.psp-ep-edge{position:absolute;top:50%;transform:translateY(-50%);z-index:26;display:flex;flex-direction:column;align-items:stretch;gap:5px;width:120px;max-width:126px;height:auto!important;padding:6px;border-radius:14px;border:1px solid rgba(206,222,244,.38);border-top:1.5px solid rgba(125,211,252,.78);background:linear-gradient(155deg,rgba(24,37,58,.86),rgba(12,20,34,.92));color:#f8fafc;cursor:pointer;pointer-events:auto;touch-action:manipulation;text-align:left;white-space:normal!important;overflow:visible!important;box-shadow:0 10px 24px rgba(0,0,0,.48),0 3px 0 rgba(6,12,24,.64),inset 0 1px 0 rgba(255,255,255,.38),inset 0 -2px 0 rgba(6,12,24,.45),inset 0 12px 18px -14px rgba(255,255,255,.26);transition:opacity .22s ease,transform .12s ease,box-shadow .12s ease}
+@supports ((backdrop-filter:blur(18px)) or (-webkit-backdrop-filter:blur(18px))){.psp-ep-edge:not(.psp-low-power){-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%)}}
+.psp-ep-edge.psp-low-power{background:linear-gradient(155deg,rgba(22,35,54,.95),rgba(11,18,32,.97))}
+html.day-theme-active .psp-ep-edge{border-color:rgba(75,96,125,.38);border-top-color:rgba(2,132,199,.72);background:linear-gradient(155deg,rgba(255,255,255,.88),rgba(224,236,250,.93));color:#0f172a;box-shadow:0 10px 24px rgba(15,23,42,.22),0 3px 0 rgba(64,86,116,.34),inset 0 1px 0 rgba(255,255,255,.9),inset 0 -2px 0 rgba(64,86,116,.24)}
+html.day-theme-active .psp-ep-edge.psp-low-power{background:linear-gradient(155deg,rgba(255,255,255,.96),rgba(228,237,249,.98))}
 .psp-ep-edge.is-prev{left:8px}
 .psp-ep-edge.is-next{right:8px}
 .psp-ep-edge:active{transform:translateY(calc(-50% + 2px)) scale(.97);box-shadow:0 4px 10px rgba(0,0,0,.44),0 1px 0 rgba(6,12,24,.64),inset 0 1px 0 rgba(255,255,255,.28)}
@@ -471,28 +471,28 @@ window.openPlaySourcePicker = function(entry, metaOrCb, embedCbFallback) {
     }
     if (!document.getElementById('psp-picker-glass-css')) {
         document.head.insertAdjacentHTML('beforeend', `<style id="psp-picker-glass-css">
-#psp-source-picker-modal.psp-srv-modal{position:fixed!important;top:0!important;right:0!important;bottom:0!important;left:0!important;z-index:2147483645!important;width:100%!important;height:100%!important;margin:0!important;padding:12px!important;border:0!important;box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:center!important;overflow:auto!important;background:rgba(7,12,24,.5)!important;pointer-events:auto!important;font-family:system-ui,-apple-system,sans-serif;-webkit-tap-highlight-color:transparent}
-@supports ((backdrop-filter:blur(8px)) or (-webkit-backdrop-filter:blur(8px))){#psp-source-picker-modal.psp-srv-modal:not(.low-power){-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}}
+#psp-source-picker-modal.psp-srv-modal{position:fixed!important;top:0!important;right:0!important;bottom:0!important;left:0!important;z-index:2147483645!important;width:100%!important;height:100%!important;margin:0!important;padding:12px!important;border:0!important;box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:center!important;overflow:auto!important;background:rgba(6,11,22,.68)!important;pointer-events:auto!important;font-family:system-ui,-apple-system,sans-serif;-webkit-tap-highlight-color:transparent}
+@supports ((backdrop-filter:blur(18px)) or (-webkit-backdrop-filter:blur(18px))){#psp-source-picker-modal.psp-srv-modal:not(.low-power){-webkit-backdrop-filter:blur(18px) saturate(135%);backdrop-filter:blur(18px) saturate(135%)}}
 #psp-source-picker-modal .psp-srv-panel{
-  --cg-surface:rgba(30,45,68,.66);--cg-line:rgba(210,226,248,.36);--cg-text:#ffffff;--cg-muted:#d5e2f5;
+  --cg-surface:rgba(24,36,56,.9);--cg-line:rgba(210,226,248,.36);--cg-text:#ffffff;--cg-muted:#d5e2f5;
   --cg-shine:rgba(255,255,255,.32);--cg-edge:rgba(6,12,24,.56);
-  --cg-card-top:rgba(148,176,212,.24);--cg-card-bottom:rgba(24,38,58,.38);
+  --cg-card-top:rgba(148,176,212,.22);--cg-card-bottom:rgba(20,32,50,.48);
   position:relative!important;box-sizing:border-box!important;width:100%!important;max-width:426px!important;max-height:90vh!important;max-height:90dvh!important;
   display:flex!important;flex-direction:column!important;gap:8px!important;padding:11px!important;overflow:visible!important;
   border:1px solid var(--cg-line)!important;border-top:2px solid #e7aa46!important;border-radius:18px!important;
-  background:linear-gradient(155deg,rgba(46,65,92,.66),rgba(14,23,38,.78))!important;color:var(--cg-text)!important;
+  background:linear-gradient(155deg,rgba(28,43,66,.88),rgba(14,22,38,.93))!important;color:var(--cg-text)!important;
   box-shadow:0 20px 40px rgba(0,0,0,.46),0 3px 0 var(--cg-edge),inset 0 1px 0 var(--cg-shine),inset 0 -2px 0 var(--cg-edge),inset 0 18px 28px -22px rgba(255,255,255,.34)!important;
   pointer-events:auto!important;isolation:isolate;text-align:start;font:14px/1.4 system-ui,sans-serif
 }
-@supports ((backdrop-filter:blur(18px)) or (-webkit-backdrop-filter:blur(18px))){#psp-source-picker-modal.psp-srv-modal:not(.low-power) .psp-srv-panel{-webkit-backdrop-filter:blur(18px) saturate(145%);backdrop-filter:blur(18px) saturate(145%)}}
-#psp-source-picker-modal.low-power .psp-srv-panel{background:linear-gradient(155deg,rgba(32,46,68,.94),rgba(14,23,38,.96))!important}
+#psp-source-picker-modal.low-power{background:rgba(6,11,22,.78)!important}
+#psp-source-picker-modal.low-power .psp-srv-panel{background:linear-gradient(155deg,rgba(26,40,62,.95),rgba(13,21,36,.97))!important}
 html.day-theme-active #psp-source-picker-modal .psp-srv-panel{
-  --cg-surface:rgba(255,255,255,.72);--cg-line:rgba(75,96,125,.36);--cg-text:#152338;--cg-muted:#3e516b;
+  --cg-surface:rgba(248,251,255,.9);--cg-line:rgba(75,96,125,.36);--cg-text:#152338;--cg-muted:#3e516b;
   --cg-shine:rgba(255,255,255,.92);--cg-edge:rgba(64,86,116,.3);
-  --cg-card-top:rgba(255,255,255,.68);--cg-card-bottom:rgba(176,198,227,.34);
-  background:linear-gradient(155deg,rgba(255,255,255,.72),rgba(224,235,249,.8))!important;border-top-color:#d18a22!important
+  --cg-card-top:rgba(255,255,255,.78);--cg-card-bottom:rgba(190,210,235,.46);
+  background:linear-gradient(155deg,rgba(255,255,255,.9),rgba(226,236,249,.94))!important;border-top-color:#d18a22!important
 }
-html.day-theme-active #psp-source-picker-modal.low-power .psp-srv-panel{background:linear-gradient(155deg,rgba(255,255,255,.95),rgba(228,237,249,.96))!important}
+html.day-theme-active #psp-source-picker-modal.low-power .psp-srv-panel{background:linear-gradient(155deg,rgba(255,255,255,.96),rgba(228,237,249,.98))!important}
 #psp-source-picker-modal .psp-srv-scroll{display:flex;flex-direction:column;gap:8px;overflow-y:auto;max-height:calc(88vh - 22px);max-height:calc(88dvh - 22px)}
 #psp-source-picker-modal .psp-srv-panel .psp-pop-close{position:absolute!important;top:-11px!important;right:-9px!important;z-index:10!important;width:36px!important;height:36px!important;min-width:36px!important;min-height:36px!important;padding:0!important;border-radius:50%!important;border:1.5px solid #fca5a5!important;background-color:#dc2626!important;background-image:linear-gradient(160deg,rgba(255,255,255,.36),rgba(0,0,0,.2))!important;color:#ffffff!important;font:800 22px/1 system-ui,sans-serif!important;display:flex!important;align-items:center!important;justify-content:center!important;cursor:pointer;box-shadow:0 6px 16px rgba(220,38,38,.52),0 2px 0 #7f1d1d,inset 0 1px rgba(255,255,255,.58)!important;transition:transform .1s ease!important}
 #psp-source-picker-modal .psp-srv-panel .psp-pop-close:active{transform:translateY(1px) scale(.94)!important}
