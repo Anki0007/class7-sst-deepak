@@ -5304,7 +5304,9 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                     if (!downloadButton.isConnected) return;
                     downloadButton.classList.add(useVersion2 ? 'is-v2-loading' : 'is-mutating');
                     let dlCheckQuotaHit = false;
+                    let dlCheckVerified = true;
                     if (!useVersion2) {
+                        dlCheckVerified = false;
                         try {
                             const dlU = new URL(mediaDownloadUrl, window.location.href);
                             const pId = (dlU.pathname.match(/\/(?:file\/)?d\/([^/]+)/) || [])[1] || '';
@@ -5319,9 +5321,31 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                                 if (chkJson && chkJson.ok === false) {
                                     dlCheckQuotaHit = true;
                                     modal._downloadV1Failed = true;
+                                } else if (chkJson && chkJson.ok === true) {
+                                    dlCheckVerified = true;
+                                }
+                            } else {
+                                dlCheckVerified = true;
+                            }
+                            if (!dlCheckQuotaHit && !dlCheckVerified) {
+                                // Secondary HEAD fallback check if dl_check unreachable/timed out
+                                try {
+                                    const ac2 = new AbortController();
+                                    const t2 = setTimeout(() => ac2.abort(), 2500);
+                                    const hRes = await fetch(dlU.href, { method: 'HEAD', cache: 'no-store', signal: ac2.signal });
+                                    clearTimeout(t2);
+                                    const ct = (hRes.headers.get('content-type') || '').toLowerCase();
+                                    if (hRes.ok && !ct.includes('text/html')) dlCheckVerified = true;
+                                    else { dlCheckQuotaHit = true; modal._downloadV1Failed = true; }
+                                } catch {
+                                    dlCheckQuotaHit = true;
+                                    modal._downloadV1Failed = true;
                                 }
                             }
-                        } catch {}
+                        } catch {
+                            dlCheckQuotaHit = true;
+                            modal._downloadV1Failed = true;
+                        }
                     }
                     if (!downloadButton.isConnected) return;
                     if (dlCheckQuotaHit) {
@@ -5330,7 +5354,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                         downloadButton.classList.remove('is-mutating', 'is-v2-loading');
                         downloadButton.classList.add('is-done');
                         downloadHint.hidden = false;
-                        downloadHintText.textContent = '❌ G-Drive quota limit! Automatic Download V2 start ho raha hai…';
+                        downloadHintText.textContent = '❌ Download V1 fail/blocked — Automatic Download V2 start ho raha hai…';
                         if (downloadHintMark) downloadHintMark.hidden = true;
                         if (downloadHintSpinner) downloadHintSpinner.hidden = false;
                         scheduleAutomaticV2();
@@ -5361,7 +5385,7 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                             if (downloadHintMark) downloadHintMark.hidden = false;
                             downloadHintText.textContent = '✅Download initiated — V2 ready below if needed.';
                         }
-                    }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 100 : 4000);
+                    }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 100 : 3000);
                 });
                 downloadButton.addEventListener('keydown', event => {
                     if ((event.key === 'Enter' || event.key === ' ') && !downloadToggle.disabled) {
@@ -16542,7 +16566,7 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
         const MOVIE_NOTIF_STORAGE_KEY = 'cinespace_movie_notifs_v1';
         const MOVIE_NOTIF_CHECK_KEY = 'cinespace_movie_notif_chk_v1';
         const MOVIE_REQ_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-        const ASSET_VER = '20261231-v209-player-hotfix-v1link';
+        const ASSET_VER = '20261231-v210-v1tick-autodetect';
         const MOVIE_SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTqsWVwkzMK3Q3rgy9o-VKdgiM2kLS4M2Mci5eqkJhDc7zS7P7bYxTXN5Khra9axNMD59WkPvzjz1jC/pub?output=csv';
         const MOVIE_SHEET_META_CACHE_KEY = 'tracker_movie_sheet_meta_v1';
         let portalLoadPromise = null;
@@ -17170,8 +17194,12 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                         btnEl.title = 'Checking G-Drive & starting V1 download…';
                         btnEl.setAttribute('aria-label', 'Loading V1 download');
                     }
-                    // Automated V1 check -> if quota limit/fail, switch immediately to V2 & auto-press!
-                    // If ok -> trigger Worker 302 CDN download inside hidden iframe (never direct drive.usercontent iframe, which browsers block via CSP!), show tick mark, then turn V1 into V2 after 4s!
+                    // Automated V1 verification + fallback:
+                    // 1) Probe Worker dl_check; if unreachable/uncertain, confirm with Worker HEAD check.
+                    // 2) If V1 failed or did not verify as a real binary download -> automatically switch button to V2 & launch V2!
+                    // 3) If V1 verified -> trigger direct Worker download, show bright ✓ tick animation on button, then turn button to V2 after 3s!
+                    const workerDlUrl = new URL(targetUrl.href);
+                    workerDlUrl.searchParams.set('attempt', attemptId);
                     let checkData = null;
                     try {
                         const ac = new AbortController();
@@ -17181,7 +17209,23 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                         if (r.ok) checkData = await r.json().catch(() => null);
                     } catch (_) {}
 
-                    if (checkData && checkData.ok === false) {
+                    let v1Confirmed = Boolean(checkData && checkData.ok === true);
+                    let v1ExplicitFail = Boolean(checkData && checkData.ok === false);
+                    if (!v1ExplicitFail && !v1Confirmed) {
+                        try {
+                            const ac2 = new AbortController();
+                            const t2 = window.setTimeout(() => ac2.abort(), 2500);
+                            const hRes = await fetch(workerDlUrl.href, { method: 'HEAD', cache: 'no-store', signal: ac2.signal });
+                            window.clearTimeout(t2);
+                            const ct = (hRes.headers.get('content-type') || '').toLowerCase();
+                            if (hRes.ok && !ct.includes('text/html')) v1Confirmed = true;
+                            else v1ExplicitFail = true;
+                        } catch (_) {
+                            v1ExplicitFail = true;
+                        }
+                    }
+
+                    if (v1ExplicitFail || !v1Confirmed) {
                         rec.v1Failed = true;
                         rec.v2Triggered = true;
                         if (btnEl?.isConnected) {
@@ -17189,17 +17233,14 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                             btnEl.classList.add('is-v2');
                             const lbl = btnEl.querySelector('[data-mr-dl-state]');
                             if (lbl) lbl.textContent = 'V2';
-                            btnEl.title = 'Quota limit on V1 — Download V2 started';
+                            btnEl.title = 'V1 fail hua — Download V2 active';
                             btnEl.setAttribute('aria-label', 'Download V2');
                         }
-                        showMovieActionToast('⚠️ G-Drive quota limit — Download V2 automatic start ho raha hai…');
+                        showMovieActionToast('⚠️ V1 download start nahi hua — Download V2 automatic chalu ho raha hai…');
                         launchV2Stage(entry);
                         return true;
                     }
 
-                    // V1 download eligible -> trigger top-level same-tab <a> click (never navigates away on attachment responses & works reliably on Brave / Android Chrome unlike hidden iframes!)
-                    const workerDlUrl = new URL(targetUrl.href);
-                    workerDlUrl.searchParams.set('attempt', attemptId);
                     const dlA = document.createElement('a');
                     dlA.href = workerDlUrl.href;
                     dlA.rel = 'noopener noreferrer';
@@ -17209,20 +17250,17 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                     dlA.click();
                     dlA.remove();
 
-                    const v1Verified = Boolean(checkData && checkData.ok === true);
                     if (btnEl?.isConnected && !rec.v1Failed) {
                         btnEl.classList.remove('is-v1-loading', 'is-v2');
                         btnEl.classList.add('is-v1-done');
                         const lbl = btnEl.querySelector('[data-mr-dl-state]');
-                        if (lbl) lbl.textContent = v1Verified ? 'Started' : 'V2 Ready';
-                        btnEl.title = v1Verified ? 'Download V1 started — turning into V2 shortly' : 'V1 triggered — tap again for V2 if needed';
+                        if (lbl) lbl.textContent = 'Started';
+                        btnEl.title = 'Download started — V2 ready in 3s';
                         btnEl.setAttribute('aria-label', 'Download started');
                     }
-                    showMovieActionToast(v1Verified
-                        ? `✅ "${entry.label || 'File'}" download shuru ho gayi hai!`
-                        : `⚠️ "${entry.label || 'File'}" V1 try kiya — agar download na ho to V2 dabayein`);
+                    showMovieActionToast(`✅ "${entry.label || 'File'}" download start ho gaya hai!`);
 
-                    // After 4 seconds, turn V1 button cleanly into V2 button!
+                    // After 3 seconds, convert V1 button cleanly into V2 button!
                     window.setTimeout(() => {
                         if (btnEl?.isConnected && !rec.v1Failed) {
                             btnEl.classList.remove('is-v1-loading', 'is-v1-done');
@@ -17232,7 +17270,7 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                             btnEl.title = 'Tap anytime for Download V2';
                             btnEl.setAttribute('aria-label', 'Download V2');
                         }
-                    }, 4000);
+                    }, 3000);
                     return true;
                 }
                 const a = document.createElement('a');

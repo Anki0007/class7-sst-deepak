@@ -4580,6 +4580,15 @@ html.day-theme-active .mr-sheet-vid-ico {
   display: none;
 }
 @keyframes mrDlSpin { to { transform: rotate(360deg); } }
+@keyframes mrDlTickPop {
+  0% { opacity: 0.2; transform: scale(0.6); filter: brightness(1); }
+  55% { opacity: 1; transform: scale(1.24); filter: brightness(1.45) drop-shadow(0 0 6px #dcfce7); }
+  100% { opacity: 1; transform: scale(1); filter: brightness(1.2) drop-shadow(0 0 3px #86efac); }
+}
+@keyframes mrDlBtnGlow {
+  0%, 100% { filter: brightness(1.06); box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), 0 0 10px rgba(34,197,94,0.5); }
+  50% { filter: brightness(1.22); box-shadow: inset 0 1px 0 rgba(255,255,255,0.6), 0 0 16px rgba(74,222,128,0.85); }
+}
 
 .mr-sheet-btn.is-dl.is-v1-loading {
   background: linear-gradient(135deg, #0369a1 0%, #0891b2 55%, #06b6d4 100%);
@@ -4592,14 +4601,16 @@ html.day-theme-active .mr-sheet-vid-ico {
 }
 
 .mr-sheet-btn.is-dl.is-v1-done {
-  background: linear-gradient(135deg, #059669 0%, #10b981 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  background: linear-gradient(135deg, #10b981 0%, #22c55e 55%, #059669 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 0 12px rgba(34, 197, 94, 0.6);
+  animation: mrDlBtnGlow 1.1s ease-in-out infinite;
 }
 .mr-sheet-btn.is-dl.is-v1-done .mr-dl-ico,
 .mr-sheet-btn.is-dl.is-v1-done .mr-dl-spin { display: none; }
 .mr-sheet-btn.is-dl.is-v1-done .mr-dl-tick {
   display: block;
-  color: #ecfdf5;
+  color: #ffffff;
+  animation: mrDlTickPop 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .mr-sheet-btn.is-dl.is-v2 {
@@ -6802,7 +6813,7 @@ html.day-theme-active .mr-quota-top-box {
   background-image: linear-gradient(135deg, rgba(255,255,255,.24), rgba(255,255,255,.02) 62%), linear-gradient(135deg, #0369a1 0%, #0891b2 55%, #06b6d4 100%);
 }
 .mr-sheet-btn.is-dl.is-v1-done {
-  background-image: linear-gradient(135deg, rgba(255,255,255,.24), rgba(255,255,255,.02) 62%), linear-gradient(135deg, #0d9488 0%, #0284c7 100%);
+  background-image: linear-gradient(135deg, rgba(255,255,255,.3), rgba(255,255,255,.04) 62%), linear-gradient(135deg, #10b981 0%, #22c55e 55%, #059669 100%);
 }
 .mr-sheet-btn.is-dl.is-v2 {
   background-image: linear-gradient(135deg, rgba(255,255,255,.24), rgba(255,255,255,.02) 62%), linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
