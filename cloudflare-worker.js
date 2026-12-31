@@ -2953,7 +2953,7 @@ export default {
         const tmdbKey = String(env.TMDB_API_KEY || "").trim();
         if (!tmdbKey) return json({ configured: false, items: [] }, 200, cors);
         const edgeCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
-        const edgeKey = new Request(`https://tmdb-search-cache.internal/v1?q=${encodeURIComponent(q.toLowerCase())}`);
+        const edgeKey = new Request(`https://tmdb-search-cache.internal/v2?q=${encodeURIComponent(q.toLowerCase())}`);
         if (edgeCache) {
           const hit = await edgeCache.match(edgeKey).catch(() => null);
           if (hit) {
@@ -2969,6 +2969,13 @@ export default {
           });
           if (!r.ok) return json({ success: false, items: [] }, 200, cors);
           const data = await r.json().catch(() => null);
+          const TMDB_GENRE_NAMES = {
+            12: "Adventure", 14: "Fantasy", 16: "Animation", 18: "Drama", 27: "Horror",
+            28: "Action", 35: "Comedy", 36: "History", 37: "Western", 53: "Thriller",
+            80: "Crime", 99: "Documentary", 878: "Sci-Fi", 9648: "Mystery", 10402: "Music",
+            10749: "Romance", 10751: "Family", 10752: "War", 10759: "Action & Adventure",
+            10762: "Kids", 10765: "Sci-Fi & Fantasy", 10768: "War & Politics"
+          };
           const items = (Array.isArray(data?.results) ? data.results : [])
             .filter(x => (x?.media_type === "movie" || x?.media_type === "tv") && !x.adult)
             .slice(0, 15)
@@ -2982,13 +2989,19 @@ export default {
               const backdrop = x.backdrop_path ? `https://image.tmdb.org/t/p/w780${x.backdrop_path}` : null;
               const score = Number(x.vote_average || 0);
               const tVal = score > 0 && score <= 10 ? Number(score.toFixed(1)) : null;
+              const genres = (Array.isArray(x.genre_ids) ? x.genre_ids : []).map(id => TMDB_GENRE_NAMES[id]).filter(Boolean).slice(0, 4);
+              const langs = x.original_language ? [String(x.original_language)] : [];
+              const ctrys = Array.isArray(x.origin_country) ? x.origin_country.slice(0, 3) : [];
               return {
                 uid: `tmdb_${x.media_type}_${x.id}`,
                 tmdbId: Number(x.id),
+                _tmdbKind: x.media_type,
                 title,
                 altTitle: orig && orig.toLowerCase() !== title.toLowerCase() ? orig : null,
                 year: yr,
                 type: x.media_type === "tv" ? "series" : "movie",
+                genres,
+                countries: ctrys,
                 poster: poster || backdrop,
                 posterPool: poster ? [poster] : (backdrop ? [backdrop] : []),
                 background: backdrop,
@@ -2998,14 +3011,36 @@ export default {
                 ratings: tVal ? [{ source: "TMDB", value: tVal }] : [],
                 ratingVotes: Number(x.vote_count || 0) || null,
                 popularity: Number(x.popularity || 0) || 0,
-                languages: x.original_language ? [String(x.original_language)] : [],
+                languages: langs,
                 plot: String(x.overview || ""),
                 sources: ["TMDB"]
               };
             }).filter(Boolean);
-          const resp = new Response(JSON.stringify({ success: true, items }), { status: 200, headers: { ...JSON_HEADERS, "Cache-Control": "public, max-age=900" } });
+          // Resolve external IMDb IDs for top 7 search hits in parallel (<950ms) so ambiguous same-name titles never cross-merge!
+          if (items.length) {
+            await Promise.race([
+              Promise.allSettled(items.slice(0, 7).map(async (it) => {
+                try {
+                  const er = await fetch(`https://api.themoviedb.org/3/${it._tmdbKind}/${it.tmdbId}/external_ids?api_key=${encodeURIComponent(tmdbKey)}`, {
+                    signal: AbortSignal.timeout(950),
+                    cf: { cacheTtl: 86400, cacheEverything: true }
+                  });
+                  if (!er.ok) return;
+                  const ej = await er.json().catch(() => null);
+                  const ii = String(ej?.imdb_id || "").trim().toLowerCase();
+                  if (/^tt\d{6,10}$/.test(ii)) {
+                    it.imdbId = ii;
+                    it.uid = `imdb_${ii}`;
+                  }
+                } catch {}
+              })),
+              new Promise(r => setTimeout(r, 1000))
+            ]);
+          }
+          for (const it of items) delete it._tmdbKind;
+          const resp = new Response(JSON.stringify({ success: true, items }), { status: 200, headers: { ...JSON_HEADERS, "Cache-Control": "public, max-age=1800" } });
           if (edgeCache && items.length) await edgeCache.put(edgeKey, resp.clone()).catch(() => {});
-          return new Response(resp.body, { status: 200, headers: { ...JSON_HEADERS, ...cors, "Cache-Control": "public, max-age=900" } });
+          return new Response(resp.body, { status: 200, headers: { ...JSON_HEADERS, ...cors, "Cache-Control": "public, max-age=1800" } });
         } catch {
           return json({ success: false, items: [] }, 200, cors);
         }

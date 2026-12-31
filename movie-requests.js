@@ -2473,7 +2473,7 @@
         ? Math.round(r.value) + "%"
         : (r.kind === "metacritic"
           ? String(Math.round(r.value))
-          : ((compact || rowCount >= 3) ? r.value.toFixed(1) : r.value.toFixed(1) + "/10"));
+          : ((compact || rowCount >= 2) ? r.value.toFixed(1) : r.value.toFixed(1) + "/10"));
       return `<span class="mr-poster-score is-${r.kind}" aria-label="${esc(name)} ${val}"><b aria-hidden="true">${esc(icon)}</b>${val}</span>`;
     };
     const sig = list.map(r => `${r.kind}:${r.value}`).join(",");
@@ -2483,14 +2483,13 @@
       clsParts.push("is-single");
       return `<div class="${clsParts.join(" ")}" data-mr-strip-sig="${esc(sig)}">${renderScoreBadge(list[0], 1)}</div>`;
     }
-    if (list.length <= 3) {
-      clsParts.push(list.length === 2 ? "is-pair" : "is-trio");
-      return `<div class="${clsParts.join(" ")}" data-mr-strip-sig="${esc(sig)}">${list.map(r => renderScoreBadge(r, list.length)).join("")}</div>`;
+    if (list.length === 2) {
+      clsParts.push("is-pair");
+      return `<div class="${clsParts.join(" ")}" data-mr-strip-sig="${esc(sig)}">${list.map(r => renderScoreBadge(r, 2)).join("")}</div>`;
     }
     const pages = [];
-    for (let i = 0; i < list.length; i += 3) pages.push(list.slice(i, i + 3));
-    clsParts.push("is-multi");
-    if (pages.some(p => p.length >= 3)) clsParts.push("is-trio");
+    for (let i = 0; i < list.length; i += 2) pages.push(list.slice(i, i + 2));
+    clsParts.push("is-multi", "is-pair");
     window.setTimeout(ensureScoreFlipTicker, 0);
     return `<div class="${clsParts.join(" ")}" data-mr-strip-sig="${esc(sig)}" data-mr-score-pages="${pages.length}" data-mr-score-page="0">${pages.map((chunk, idx) => `<span class="mr-poster-score-page${idx === 0 ? " is-active" : ""} is-cnt-${chunk.length}">${chunk.map(r => renderScoreBadge(r, chunk.length)).join("")}</span>`).join("")}</div>`;
   }
@@ -3309,19 +3308,25 @@
     const calls = isTV ? [fetchItunes(item.title, "US", "tvSeason", signal, 10), fetchItunes(item.title, "GB", "tvSeason", signal, 10)] : [fetchItunes(item.title, "IN", "movie", signal, 10), fetchItunes(item.title, "US", "movie", signal, 10)];
     const all = (await Promise.allSettled(calls)).flatMap(s => s.status === "fulfilled" ? s.value : []);
     const nTarget = normStr(stripSeasonSuffix(item.title));
-    let bestAge = null, bestPoster = null, bestRuntime = null, bestGenres = [];
-    for (const cand of all) {
+    const titleMatchedCands = all.filter(cand => {
       const nCand = normStr(stripSeasonSuffix(cand.type === "episode" && cand.parentShow ? cand.parentShow : cand.title));
-      if (stringSimilarity(nTarget, nCand) < 0.78 && nCand !== nTarget) continue;
-      if (!isTV && item.year && cand.year && Math.abs(item.year - cand.year) > 2) continue;
-      if (isTV && item.year && cand.year && cand.year < item.year - 1) continue;
+      if (stringSimilarity(nTarget, nCand) < 0.78 && nCand !== nTarget) return false;
+      if (!isTV && item.year && cand.year && Math.abs(item.year - cand.year) > 2) return false;
+      if (isTV && item.year && cand.year && cand.year < item.year - 1) return false;
+      return true;
+    });
+    const uniqueDirs = new Set(titleMatchedCands.flatMap(c => c.directors || []).map(normStr).filter(Boolean));
+    const itemHasDirs = Array.isArray(item.directors) && item.directors.length > 0;
+    let bestAge = null, bestPoster = null, bestRuntime = null, bestGenres = [];
+    for (const cand of titleMatchedCands) {
       if (hasMediaIdentityConflict(item, cand)) continue;
       if (cand.genres?.some(g => /\b(?:kids|family|animation)\b/i.test(String(g))) && Array.isArray(item.genres) && item.genres.length && !item.genres.some(g => /\b(?:kids|family|animation|anime)\b/i.test(String(g)))) continue;
+      if (uniqueDirs.size > 1 && !itemHasDirs) continue;
       if (!bestAge && cand.age) bestAge = cand.age;
-      if (!bestPoster && !item.poster && cand.poster) bestPoster = cand.poster;
+      if (!bestPoster && !item.poster && !item.imdbId && cand.poster) bestPoster = cand.poster;
       if (!bestRuntime && cand.runtime && cand.type !== "episode") bestRuntime = cand.runtime;
       if (!bestGenres.length && cand.genres?.length) bestGenres = cand.genres;
-      if (bestAge && (bestPoster || item.poster)) break;
+      if (bestAge && (bestPoster || item.poster || item.imdbId)) break;
     }
     const res = { age: bestAge, poster: bestPoster, runtime: bestRuntime, genres: bestGenres, sources: bestAge ? ["iTunes"] : [] };
     if (res.age || res.poster) enrichCache.set(key, res);
@@ -4362,9 +4367,59 @@
     item.statusObj = normalizeShowStatus(item.statusRaw, item);
     if (Array.isArray(data.sources)) item.sources = [...new Set([...(item.sources || []), ...data.sources])];
   }
+  function hasPositiveIdentityMatch(a, b) {
+    if (!a || !b) return false;
+    const dA = (Array.isArray(a.directors) ? a.directors : []).map(normStr).filter(Boolean);
+    const dB = (Array.isArray(b.directors) ? b.directors : []).map(normStr).filter(Boolean);
+    if (dA.length && dB.length && dA.some(x => dB.some(y => x === y || x.includes(y) || y.includes(x)))) return true;
+    const cA = (Array.isArray(a.cast) ? a.cast : []).slice(0, 8).map(c => normStr(typeof c === "string" ? c : c?.name)).filter(n => n.includes(" "));
+    const cB = (Array.isArray(b.cast) ? b.cast : []).slice(0, 8).map(c => normStr(typeof c === "string" ? c : c?.name)).filter(n => n.includes(" "));
+    if (cA.length && cB.length && cA.some(x => cB.includes(x))) return true;
+    return false;
+  }
   function mergeItems(rawItems) {
+    // Detect ambiguous (title, isTv) buckets that have >=2 distinct IMDb/TMDB identities so same-name/same-year shows NEVER cross-contaminate!
+    const idsByBucket = new Map();
+    const recordBucket = (it) => {
+      if (!it || !it.title || it.type === "episode") return;
+      const isTv = it.type === "series" || it.type === "anime";
+      for (const rawT of [it.title, it.altTitle]) {
+        const nt = normStr(rawT);
+        if (!nt) continue;
+        const bk = `${nt}|${isTv ? 1 : 0}`;
+        let rec = idsByBucket.get(bk);
+        if (!rec) { rec = { imdbs: new Set(), tmdbs: new Set(), items: [] }; idsByBucket.set(bk, rec); }
+        if (it.imdbId && /^tt\d{6,10}$/i.test(it.imdbId)) rec.imdbs.add(it.imdbId.toLowerCase());
+        if (it.tmdbId) rec.tmdbs.add(Number(it.tmdbId));
+        rec.items.push(it);
+      }
+    };
+    rawItems.forEach(recordBucket);
+    const isAmbiguousTitleBucket = (titleStr, isTv, yrA, yrB) => {
+      const nt = normStr(titleStr);
+      if (!nt) return false;
+      const rec = idsByBucket.get(`${nt}|${isTv ? 1 : 0}`);
+      if (!rec) return false;
+      if (rec.imdbs.size >= 2 || rec.tmdbs.size >= 2) return true;
+      for (let i = 0; i < rec.items.length; i++) {
+        for (let j = i + 1; j < rec.items.length; j++) {
+          const x = rec.items[i], y = rec.items[j];
+          if ((!yrA || !x.year || Math.abs(x.year - yrA) <= 2) && (!yrB || !y.year || Math.abs(y.year - yrB) <= 2)) {
+            if (hasMediaIdentityConflict(x, y)) return true;
+          }
+        }
+      }
+      return false;
+    };
+
+    // Sort ID-bearing items first so canonical imdbId/tmdbId entries anchor cleanly before fallback sources arrive
+    const orderedRaw = [...rawItems].sort((a, b) => {
+      const rankId = x => (x?.imdbId ? 2 : 0) + (x?.tmdbId ? 1 : 0);
+      return rankId(b) - rankId(a);
+    });
+
     const merged = [];
-    for (const item of rawItems) {
+    for (const item of orderedRaw) {
       if (!item || !item.title) continue;
       const nTitle = normStr(item.title); if (!nTitle) continue;
       const existing = merged.find(m => {
@@ -4378,6 +4433,15 @@
         if (!item.typeUncertain && !m.typeUncertain && mTv !== iTv) return false;
         if (m.year && item.year && Math.abs(m.year - item.year) > 1) return false;
         if (hasMediaIdentityConflict(m, item)) return false;
+        const ambiguous = isAmbiguousTitleBucket(m.title, mTv, m.year, item.year) || isAmbiguousTitleBucket(item.title, iTv, m.year, item.year);
+        if (ambiguous) {
+          // If one side has tmdbId without imdbId and the other has imdbId without tmdbId, OR one side is unlinked (iTunes/Wiki),
+          // NEVER fuse them without positive director/cast proof!
+          if ((m.imdbId && !item.imdbId) || (m.tmdbId && !item.tmdbId) || (item.tmdbId && !m.tmdbId)) {
+            if (!hasPositiveIdentityMatch(m, item)) return false;
+          }
+          if (!item.imdbId && !item.tmdbId && !hasPositiveIdentityMatch(m, item)) return false;
+        }
         return true;
       });
       if (!existing) {
@@ -4754,7 +4818,10 @@
 
   async function enrichCardFast(item, signal) {
     const jobs = [];
-    if (!item.imdbId && item.type !== "episode" && item.title) {
+    if (!item.imdbId && item.tmdbId) {
+      await withCap(fetchWorkerShowCredits(null, item.type, signal, item.tmdbId).then(d => { if (d) applyEnrichmentToItem(item, d); }), 2400);
+    }
+    if (!item.imdbId && !item.tmdbId && item.type !== "episode" && item.title) {
       const qIm = item.year ? `${item.title} ${item.year}` : item.title;
       await withCap(fetchIMDb(qIm, signal, false).then(hits => {
         const nT = normStr(item.title);
@@ -4771,9 +4838,6 @@
         if (m) applyEnrichmentToItem(item, m);
       }).catch(() => {}), 2200);
     }
-    if (!item.imdbId && item.tmdbId) {
-      await withCap(fetchWorkerShowCredits(null, item.type, signal, item.tmdbId).then(d => { if (d) applyEnrichmentToItem(item, d); }), 2400);
-    }
     if (item.imdbId) {
       jobs.push(fetchCinemetaMeta(item.imdbId, item.type, signal).then(d => applyEnrichmentToItem(item, d)));
       jobs.push(fetchTMDBAddonMeta(item.imdbId, item.type, signal).then(d => applyEnrichmentToItem(item, d)));
@@ -4782,7 +4846,7 @@
     }
     if (item.tvmazeId) jobs.push(fetchTVMazeFull(item.tvmazeId, signal).then(d => applyEnrichmentToItem(item, d)));
     if (omdbEnabled && item.imdbId) jobs.push(fetchOMDbById(item.imdbId, signal, false).then(d => { if (d) applyEnrichmentToItem(item, d); }));
-    if (!item.age && item.type !== "episode") jobs.push(fetchItunesMetadataForItem(item, signal).then(d => applyEnrichmentToItem(item, d)));
+    if (!item.age && !item.imdbId && item.type !== "episode") jobs.push(fetchItunesMetadataForItem(item, signal).then(d => applyEnrichmentToItem(item, d)));
     if (!item.age && (item.imdbId || item.title) && navigator.onLine) {
       jobs.push(fetchWorkerCerts(item, signal, 3000).then(wc => { if (wc) applyEnrichmentToItem(item, wc); }));
     }
@@ -5085,8 +5149,10 @@
     if (item.type === "anime" || item.type === "anime movie") {
       jobs.push(fetchAnimeExtraMedia(effTitle, effYear, signal).then(d => { if (d) { applyEnrichmentToItem(item, d); notifyMedia(); } }));
     }
-    jobs.push(fetchWikipediaShowInfo(effTitle, effYear, effType, signal, item).then(w => { if (w) applyEnrichmentToItem(item, w); }));
-    if ((!item.age || !item.poster) && effType !== "episode") jobs.push(fetchItunesMetadataForItem({ ...item, title: effTitle, year: effYear, type: effType }, signal).then(d => { applyEnrichmentToItem(item, d); notifyMedia(); }));
+    if (!item.imdbId) {
+      jobs.push(fetchWikipediaShowInfo(effTitle, effYear, effType, signal, item).then(w => { if (w) applyEnrichmentToItem(item, w); }));
+      if ((!item.age || !item.poster) && effType !== "episode") jobs.push(fetchItunesMetadataForItem({ ...item, title: effTitle, year: effYear, type: effType }, signal).then(d => { applyEnrichmentToItem(item, d); notifyMedia(); }));
+    }
     if (omdbEnabled && item.imdbId) jobs.push(fetchOMDbById(item.imdbId, signal, true).then(d => { if (d) { applyEnrichmentToItem(item, d); notifyMedia(); } }));
     if ((!item.age || collectPosterScores(item, item.rating ? item.ratingSource : "").length < 2) && (item.imdbId || item.title) && !signal?.aborted) {
       jobs.push(fetchWorkerCerts(item, signal, 4200).then(wc => { if (wc) applyEnrichmentToItem(item, wc); }));
@@ -5094,6 +5160,11 @@
     let jobsSettled = false;
     const allJobsDone = Promise.allSettled(jobs).then(() => { jobsSettled = true; });
     await withCap(allJobsDone, 3400);
+    if (item.imdbId && (!item.age || !item.castDetailed?.length || !item.poster) && !signal?.aborted) {
+      const p2 = [fetchWikipediaShowInfo(effTitle, effYear, effType, signal, item).then(w => { if (w) applyEnrichmentToItem(item, w); })];
+      if (!item.age && effType !== "episode") p2.push(fetchItunesMetadataForItem({ ...item, title: effTitle, year: effYear, type: effType }, signal).then(d => { if (d) { applyEnrichmentToItem(item, d); notifyMedia(); } }));
+      await withCap(Promise.allSettled(p2), 1800);
+    }
     if ((!item.age || collectPosterScores(item, item.rating ? item.ratingSource : "").length < 2) && (item.imdbId || item.title) && !item._workerCertChecked && !signal?.aborted) {
       const wc = await withCap(fetchWorkerCerts(item, signal, 3800), 4000);
       if (wc) applyEnrichmentToItem(item, wc);
@@ -10694,16 +10765,22 @@
           ? settled[settled.length - 1].value
           : [];
         const newSearchCands = [];
+        const hasCatalogTrailers = Boolean(poolRef.length || (workerIds.catalogIds || []).length);
         for (const wid of workerIds) {
           const cleanW = extractYouTubeId(wid);
-          if ((workerIds.catalogIds || []).includes(cleanW)) { verifiedTrailerIds.add(cleanW); badTrailerIds.delete(cleanW); }
+          const isCat = (workerIds.catalogIds || []).includes(cleanW);
+          if (isCat) { verifiedTrailerIds.add(cleanW); badTrailerIds.delete(cleanW); }
           if (!cleanW || badTrailerIds.has(cleanW)) continue;
           if (!poolRef.includes(cleanW)) {
-            if (!(workerIds.catalogIds || []).includes(cleanW)) searchDerivedTrailerIds.add(cleanW);
-            newSearchCands.push(cleanW);
+            if (isCat) {
+              addIdFn(cleanW);
+            } else if (!hasCatalogTrailers) {
+              searchDerivedTrailerIds.add(cleanW);
+              newSearchCands.push(cleanW);
+            }
           }
         }
-        if (newSearchCands.length) {
+        if (!poolRef.length && newSearchCands.length) {
           const validated = await withCap(Promise.allSettled(newSearchCands.slice(0, 6).map(async (cid) => ({ cid, ok: await checkYouTubeEmbedOk(cid, sig) }))), 2400).catch(() => []);
           for (const vr of (validated || [])) {
             if (vr?.status === "fulfilled" && vr.value?.ok) addIdFn(vr.value.cid);

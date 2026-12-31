@@ -7993,10 +7993,10 @@ html.day-theme-active .mr-consent-backdrop .mr-consent-panel .mr-consent-primary
   position:absolute; z-index:8; left:0; right:0; bottom:0; width:100%; max-width:100%;
   transform:translateZ(0);
   display:flex; align-items:center; justify-content:space-evenly;
-  flex-wrap:nowrap; padding:3.5px 3px; box-sizing:border-box;
+  flex-wrap:nowrap; padding:3.5px 4px; box-sizing:border-box;
   background:linear-gradient(180deg, rgba(12,17,26,.86) 0%, rgba(8,12,19,.97) 100%);
-  color:#fff; line-height:1.15; letter-spacing:-0.015em;
-  font:700 8.2px/1.15 Arial,sans-serif; white-space:nowrap;
+  color:#fff; line-height:1.15; letter-spacing:-0.01em;
+  font:700 8.8px/1.15 Arial,sans-serif; white-space:nowrap;
   border-top:1px solid rgba(255,255,255,.16);
   pointer-events:none; overflow:hidden;
 }
@@ -8008,30 +8008,21 @@ html.day-theme-active .mr-consent-backdrop .mr-consent-panel .mr-consent-primary
 .mr-poster-score-strip.is-pair {
   justify-content:space-evenly; padding:3.5px 4px;
 }
-.mr-poster-score-strip.is-trio {
-  font-size:6.8px; padding:3px 2px; letter-spacing:-0.025em;
-}
 .mr-poster-score-strip.is-compact {
-  padding:2.5px 2px; font-size:6.8px;
+  padding:3px 3px; font-size:7.6px;
 }
 .mr-poster-score-strip.is-compact.is-single {
-  right:3px; bottom:3px; padding:2px 5.5px; border-radius:5px;
+  right:3px; bottom:3px; padding:2.5px 6px; border-radius:5px; font-size:8.0px;
 }
 .mr-poster-score-strip.is-compact.is-pair {
-  padding:2.5px 3px; font-size:7.0px;
-}
-.mr-poster-score-strip.is-compact.is-trio {
-  padding:2px 1.5px; font-size:5.7px; letter-spacing:-0.03em;
+  padding:2.5px 3px; font-size:7.4px;
 }
 @supports (font-size:1cqw) {
   .mr-hero-poster, .mr-poster, .mr-trend-poster, .mr-req-poster, .mr-spot-poster { container-type:inline-size; }
-  .mr-hero-poster > .mr-poster-score-strip { font-size:clamp(6.8px, 6.2cqw, 9.0px); }
-  .mr-hero-poster > .mr-poster-score-strip.is-single,
-  .mr-hero-poster > .mr-poster-score-strip.is-pair { font-size:clamp(7.8px, 7.1cqw, 9.8px); }
-  .mr-hero-poster > .mr-poster-score-strip.is-trio { font-size:clamp(6.2px, 5.8cqw, 8.2px); }
-  .mr-poster-score-strip.is-compact { font-size:clamp(5.8px, 6.6cqw, 8.2px); }
-  .mr-poster-score-strip.is-compact.is-pair { font-size:clamp(6.0px, 7.1cqw, 8.4px); }
-  .mr-poster-score-strip.is-compact.is-trio { font-size:clamp(4.7px, 5.5cqw, 7.2px); }
+  .mr-hero-poster > .mr-poster-score-strip { font-size:clamp(8.0px, 7.2cqw, 10.2px); }
+  .mr-hero-poster > .mr-poster-score-strip.is-single { font-size:clamp(8.4px, 7.8cqw, 10.6px); }
+  .mr-poster-score-strip.is-compact { font-size:clamp(6.8px, 7.6cqw, 9.2px); }
+  .mr-poster-score-strip.is-compact.is-pair { font-size:clamp(6.6px, 7.4cqw, 9.0px); }
 }
 
 .mr-poster-score-page {
