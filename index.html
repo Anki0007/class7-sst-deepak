@@ -2889,7 +2889,7 @@
     <!-- Delay records live in delays-data.js; chapter entries live in chapters-data.js -->
     <script src="./delays-data.js"></script>
     <script src="./chapters-data.js"></script>
-        <script src="./video-player.js?v=20261231-player-ui-18" defer></script>
+        <script src="./video-player.js?v=20261231-player-ui-20" defer></script>
 
     <script>
         // delayData (delays-data.js) and syllabusData (chapters-data.js) loaded above
@@ -5397,14 +5397,15 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 };
                 const refreshPlayStreamButton = () => {
                     if (!playStreamBtn || !playStreamBtn.isConnected) return;
-                    const canShowPlay = (classifiedEntry.playMode === 'embed-only') || (streamInfo.playable && hasNativeSource) || classifiedEntry.hasEmbed;
+                    const totalSources = (classifiedEntry.allSources || []).length;
+                    const canShowPlay = totalSources > 0 && ((classifiedEntry.playMode === 'embed-only') || (streamInfo.playable && hasNativeSource) || classifiedEntry.hasEmbed);
                     playStreamBtn.hidden = !canShowPlay;
                     const tEl = playStreamBtn.querySelector('[data-dl-play-title]');
                     const sEl = playStreamBtn.querySelector('[data-dl-play-sub]');
                     const icoEl = playStreamBtn.querySelector('.dl-stream-ico i');
-                    if (tEl) tEl.textContent = streamInfo.mediaKind === 'audio' && classifiedEntry.playMode === 'native-only' ? 'Listen' : 'Play';
-                    if (sEl) sEl.textContent = classifiedEntry.playMode === 'embed-only' ? 'Source Player' : (classifiedEntry.playMode === 'dual' ? 'Choose Source' : 'Stream');
-                    if (icoEl) icoEl.className = streamInfo.mediaKind === 'audio' && classifiedEntry.playMode === 'native-only' ? 'fa-solid fa-headphones' : 'fa-solid fa-play';
+                    if (tEl) tEl.textContent = streamInfo.mediaKind === 'audio' && totalSources === 1 && classifiedEntry.playMode === 'native-only' ? 'Listen' : 'Play';
+                    if (sEl) sEl.textContent = totalSources > 1 ? `${totalSources} Sources` : (classifiedEntry.playMode === 'embed-only' ? 'Web Player' : (classifiedEntry.primaryDriveId ? 'G-Drive View' : 'Stream'));
+                    if (icoEl) icoEl.className = streamInfo.mediaKind === 'audio' && totalSources === 1 && classifiedEntry.playMode === 'native-only' ? 'fa-solid fa-headphones' : 'fa-solid fa-play';
                 };
                 const hasDirectMediaUrl = /^https?:\/\//i.test(streamInfo.directUrl);
                 if (classifiedEntry.playMode === 'embed-only' || ((looksVideoHint || looksAudioHint || hasDirectMediaUrl || hasNativeSource) && (streamInfo.fileId || hasDirectMediaUrl || hasNativeSource) && !looksNonMedia)) {
@@ -5434,30 +5435,29 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                         .catch(() => {});
                 }
                 playStreamBtn?.addEventListener('click', () => {
-                    const launchNative = () => {
-                        const firstNative = classifiedEntry.nativeLinks[0] || streamInfo.directUrl || '';
-                        const dId = classifiedEntry.primaryDriveId || streamInfo.fileId || '';
-                        window.openProStreamPlayer?.({
-                            title: streamInfo.filename || title || 'Stream Video',
-                            sizeText: (dlSizeValEl?.textContent?.trim() || size || ''),
-                            sizeBytes: streamInfo.sizeBytes,
-                            fileId: dId,
-                            isDriveFile: Boolean(dId),
-                            workerOrigin: streamInfo.workerOrigin || 'https://ankits-cloud.minaserver8457.workers.dev',
-                            directUrl: dId ? '' : firstNative,
-                            fallbackUrls: classifiedEntry.nativeLinks,
-                            nativeOnly: true,
-                            mediaKind: streamInfo.mediaKind,
-                            mime: streamInfo.mime,
-                            trackerMeta
-                        });
+                    const playEntry = {
+                        url: parsedSourceEntry.mediaUrl || streamInfo.directUrl,
+                        sources: parsedSourceEntry.sources,
+                        embedUrls: parsedSourceEntry.embedUrls,
+                        driveId: classifiedEntry.primaryDriveId || streamInfo.fileId || '',
+                        kind: streamInfo.mediaKind,
+                        size: (dlSizeValEl?.textContent?.trim() || size || ''),
+                        title: streamInfo.filename || title || 'Stream Video'
                     };
-                    if (classifiedEntry.playMode === 'embed-only') {
+                    const playMeta = {
+                        title: playEntry.title,
+                        sizeText: playEntry.size,
+                        sizeBytes: streamInfo.sizeBytes || 0,
+                        workerOrigin: streamInfo.workerOrigin || 'https://ankits-cloud.minaserver8457.workers.dev',
+                        mime: streamInfo.mime || '',
+                        trackerMeta
+                    };
+                    if (window.openPlaySourcePicker) {
+                        window.openPlaySourcePicker(playEntry, playMeta);
+                    } else if (classifiedEntry.playMode === 'embed-only') {
                         window.openSourcePlayer?.(classifiedEntry.embedLinks);
-                    } else if (classifiedEntry.playMode === 'dual' && window.openPlaySourcePicker) {
-                        window.openPlaySourcePicker({ title: streamInfo.filename || title || 'Stream Video', sources: parsedSourceEntry.sources, embedUrls: parsedSourceEntry.embedUrls, driveId: classifiedEntry.primaryDriveId }, launchNative, () => window.openSourcePlayer?.(classifiedEntry.embedLinks));
                     } else {
-                        launchNative();
+                        window.launchPlayableSourceAt?.(playEntry, 0, playMeta);
                     }
                 });
 
@@ -16505,7 +16505,7 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
         const MOVIE_NOTIF_STORAGE_KEY = 'cinespace_movie_notifs_v1';
         const MOVIE_NOTIF_CHECK_KEY = 'cinespace_movie_notif_chk_v1';
         const MOVIE_REQ_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-        const ASSET_VER = '20261231-v203-colg-multiline';
+        const ASSET_VER = '20261231-v205-normalize-fix';
         const MOVIE_SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTqsWVwkzMK3Q3rgy9o-VKdgiM2kLS4M2Mci5eqkJhDc7zS7P7bYxTXN5Khra9axNMD59WkPvzjz1jC/pub?output=csv';
         const MOVIE_SHEET_META_CACHE_KEY = 'tracker_movie_sheet_meta_v1';
         let portalLoadPromise = null;
@@ -16940,7 +16940,6 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
 
             const directPlay = (entry, meta = {}) => {
                 if (!entry) return false;
-                const info = window.classifyMediaEntry ? window.classifyMediaEntry(entry, WORKER_ORIGIN) : null;
                 const trackerMeta = meta.trackerMeta || {
                     subject: meta.showTitle || 'Movies',
                     chapterNumber: meta.episodeCode || '',
@@ -16949,18 +16948,30 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                     fileSize: entry.size || '',
                     buttonSource: 'GDrive_Link'
                 };
+                const playMeta = {
+                    title: meta.title || entry.title || entry.label || 'Stream Video',
+                    showTitle: meta.showTitle || entry.showTitle || 'Movies',
+                    episodeCode: meta.episodeCode || entry.episodeCode || '',
+                    sizeText: entry.size || '',
+                    workerOrigin: WORKER_ORIGIN,
+                    trackerMeta
+                };
+                if (window.launchPlayableSourceAt) {
+                    return window.launchPlayableSourceAt(entry, Number(meta.startSourceIdx || 0), playMeta);
+                }
+                const info = window.classifyMediaEntry ? window.classifyMediaEntry(entry, WORKER_ORIGIN) : null;
                 const dId = info ? info.primaryDriveId : (entry.driveId || '');
                 const nativeUrls = info ? info.nativeLinks : (Array.isArray(entry.sources) && entry.sources.length ? entry.sources : [entry.url].filter(Boolean));
                 window.openProStreamPlayer?.({
-                    title: meta.title || entry.label || 'Stream Video',
-                    sizeText: entry.size || '',
+                    title: playMeta.title,
+                    sizeText: playMeta.sizeText,
                     sizeBytes: 0,
                     fileId: dId,
                     isDriveFile: Boolean(dId),
+                    startEngine: dId ? 'cloud' : 'stream',
                     workerOrigin: WORKER_ORIGIN,
                     directUrl: dId ? '' : (nativeUrls[0] || entry.url),
                     fallbackUrls: nativeUrls,
-                    nativeOnly: true,
                     mediaKind: entry.kind === 'audio' ? 'audio' : 'video',
                     mime: '',
                     trackerMeta

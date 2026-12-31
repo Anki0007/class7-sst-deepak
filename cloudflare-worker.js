@@ -3972,7 +3972,7 @@ export default {
         const range = request.headers.get("Range");
         const ifRange = request.headers.get("If-Range");
         if (range && /^bytes=(?:\d+-\d*|-\d+)$/.test(range.trim())) upstreamHeaders.set("Range", range.trim());
-        else if (isStreamMode && method === "HEAD") upstreamHeaders.set("Range", "bytes=0-0");
+        else if ((isStreamMode && method === "HEAD") || !isStreamMode) upstreamHeaders.set("Range", "bytes=0-0");
         if (ifRange && range) upstreamHeaders.set("If-Range", ifRange);
         const driveRes = await resolveDriveUpstream(id, upstreamHeaders);
         if (driveRes.failure) {
@@ -3987,6 +3987,19 @@ export default {
         if (!upstream.ok) {
           upstream.body?.cancel?.().catch(() => {});
           return isStreamMode ? json({ error: "Upstream stream failed", status: upstream.status }, upstream.status || 502, cors) : downloadFailurePage({ code: "UPSTREAM_DOWNLOAD_FAILED" }, upstream.status || 502, cors, env.ALLOWED_ORIGIN, attemptId);
+        }
+        // For V1 Download: redirect directly to the verified Google Drive CDN download URL after 0-0 probe succeeds!
+        // This eliminates the ~70MB Cloudflare proxy throttle that slows downloads down to 1-2 years while still catching quota/404 for V2 fallback!
+        if (!isStreamMode && upstream.url && /^https:\/\//i.test(upstream.url)) {
+          upstream.body?.cancel?.().catch(() => {});
+          return new Response(null, {
+            status: 302,
+            headers: {
+              ...cors,
+              "Location": upstream.url,
+              "Cache-Control": "no-store"
+            }
+          });
         }
         const meta = extractDriveMeta(upstream);
         if (isStreamMode) {

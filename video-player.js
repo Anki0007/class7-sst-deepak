@@ -1,9 +1,11 @@
 // Classify spreadsheet links without assuming every page URL is a file.
 window.normalizeMediaLink = function(raw) {
     let text = String(raw || '').trim().replace(/&amp;/gi, '&');
+    if (!text) return '';
     const iframeSrc = text.match(/<iframe\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/i);
     if (iframeSrc) text = iframeSrc[1].trim();
-    text = text.replace(/\\:/g, ':');
+    text = text.replace(/\\:/g, ':').trim();
+    if (!text || !/^(?:https?:\/\/|\/|\.\/|\.\.\/)/i.test(text)) return '';
     try {
         const u = new URL(text, location.href);
         return /^https?:$/.test(u.protocol) ? u.href : '';
@@ -53,6 +55,7 @@ window.classifyMediaEntry = function(entry, workerOriginFallback = 'https://anki
     const seen = new Set();
     const embedLinks = [];
     const driveLinks = [];
+    const driveItems = [];
     const streamLinks = [];
     let primaryDriveId = String(entry?.driveId || '').trim();
     const extractAnyDriveId = (uStr) => {
@@ -69,6 +72,7 @@ window.classifyMediaEntry = function(entry, workerOriginFallback = 'https://anki
         } catch {}
         return '';
     };
+    const seenDriveIds = new Set();
     for (const rawItem of rawList) {
         const u = window.normalizeMediaLink(rawItem);
         if (!u || seen.has(u)) continue;
@@ -77,18 +81,66 @@ window.classifyMediaEntry = function(entry, workerOriginFallback = 'https://anki
         if (kind === 'embed') {
             embedLinks.push(u);
         } else if (kind === 'drive') {
+            const did = extractAnyDriveId(u);
             driveLinks.push(u);
-            if (!primaryDriveId) primaryDriveId = extractAnyDriveId(u);
+            if (did && !primaryDriveId) primaryDriveId = did;
+            if (did && !seenDriveIds.has(did)) {
+                seenDriveIds.add(did);
+                driveItems.push({ driveId: did, url: u });
+            }
         } else {
             streamLinks.push(u);
         }
     }
-    if (!driveLinks.length && primaryDriveId) {
-        driveLinks.push(`https://drive.google.com/file/d/${encodeURIComponent(primaryDriveId)}/view`);
+    if (!driveItems.length && primaryDriveId) {
+        const drvUrl = `https://drive.google.com/file/d/${encodeURIComponent(primaryDriveId)}/view`;
+        driveLinks.push(drvUrl);
+        driveItems.push({ driveId: primaryDriveId, url: drvUrl });
     }
-    // Rule 2: G-Drive first, then streamable links (native player sequence)
+
+    // Build unified ordered Source 1..N list:
+    // Source 1 (+ any extra Drive servers): Direct G-Drive View Mode (https://drive.google.com/file/d/<id>/preview)
+    // Next sources: Direct Streamable links (.mkv.zip / .mp4 / .m3u8)
+    // Next sources: Embed Players (hdplay4u / iframe embeds with AdBlock & Anti-Redirect Shield)
+    const allSources = [];
+    driveItems.forEach((d, idx) => {
+        allSources.push({
+            index: allSources.length,
+            type: 'drive-view',
+            label: `Source ${allSources.length + 1}`,
+            sub: driveItems.length > 1 ? `Google Drive Viewer (Server ${idx + 1})` : 'Google Drive Viewer (Direct View Mode)',
+            badge: 'G-DRIVE',
+            driveId: d.driveId,
+            url: d.url,
+            previewUrl: `https://drive.google.com/file/d/${encodeURIComponent(d.driveId)}/preview`
+        });
+    });
+    streamLinks.forEach((u, idx) => {
+        const isZip = window.isZipDownloadUrl(u);
+        allSources.push({
+            index: allSources.length,
+            type: 'stream',
+            label: `Source ${allSources.length + 1}`,
+            sub: isZip ? 'Fast Stream Player (.mkv Unpack)' : `Direct Stream Player${streamLinks.length > 1 ? ` (${idx + 1})` : ''}`,
+            badge: 'STREAM',
+            isZip,
+            url: u
+        });
+    });
+    embedLinks.forEach((u) => {
+        let host = 'Embed';
+        try { host = new URL(u).hostname.replace(/^www\./i, ''); } catch {}
+        allSources.push({
+            index: allSources.length,
+            type: 'embed',
+            label: `Source ${allSources.length + 1}`,
+            sub: `Web Player (${host} · AdBlock On)`,
+            badge: 'EMBED',
+            url: u
+        });
+    });
+
     const nativeLinks = [...driveLinks, ...streamLinks];
-    // Rule 3 & 4: Download button never gets ZIP or Embed; prefer G-Drive (powers V1/V2), else non-zip direct link
     const nonZipStreamDl = streamLinks.find(u => !window.isZipDownloadUrl(u)) || '';
     const downloadUrl = primaryDriveId
         ? `${workerOriginFallback}/?id=${encodeURIComponent(primaryDriveId)}`
@@ -96,104 +148,269 @@ window.classifyMediaEntry = function(entry, workerOriginFallback = 'https://anki
     const hasDownload = Boolean(primaryDriveId || driveLinks.length || nonZipStreamDl);
     const hasNative = nativeLinks.length > 0;
     const hasEmbed = embedLinks.length > 0;
-    const playMode = (hasNative && hasEmbed) ? 'dual' : (hasEmbed && !hasNative ? 'embed-only' : 'native-only');
-    return { embedLinks, driveLinks, streamLinks, nativeLinks, primaryDriveId, downloadUrl, hasDownload, hasNative, hasEmbed, playMode };
+    const playMode = allSources.length > 1 ? 'multi' : (hasEmbed && !hasNative ? 'embed-only' : 'native-only');
+    return { embedLinks, driveLinks, driveItems, streamLinks, nativeLinks, allSources, primaryDriveId, downloadUrl, hasDownload, hasNative, hasEmbed, playMode };
 };
 
 window.getSourcePlayerLinks = entry => window.classifyMediaEntry(entry).embedLinks;
 
-window.openPlaySourcePicker = function(entry, onNative, onEmbed) {
+window.launchPlayableSourceAt = function(entry, startIdx = 0, meta = {}) {
+    const info = window.classifyMediaEntry(entry || {});
+    const list = info.allSources || [];
+    if (!list.length) return false;
+    const safeIdx = Math.max(0, Math.min(list.length - 1, Number(startIdx) || 0));
+    const ordered = [list[safeIdx], ...list.filter((_, i) => i !== safeIdx)];
+    const chosen = ordered[0];
+    const workerOrigin = meta.workerOrigin || 'https://ankits-cloud.minaserver8457.workers.dev';
+    const title = meta.title || entry?.title || entry?.label || 'Stream Video';
+    const sizeText = meta.sizeText || entry?.size || '';
+    const sizeBytes = meta.sizeBytes || 0;
+    const trackerMeta = meta.trackerMeta || {
+        subject: meta.showTitle || entry?.showTitle || 'Movies',
+        chapterNumber: meta.episodeCode || entry?.episodeCode || '',
+        chapterName: title,
+        buttonName: entry?.label || chosen.label || 'Play',
+        fileSize: sizeText,
+        buttonSource: chosen.type === 'drive-view' ? 'GDrive_Link' : (chosen.type === 'embed' ? 'Embed_Link' : 'Direct_Stream')
+    };
+
+    const showSwitchNotice = msg => {
+        let t = document.getElementById('psp-global-switch-toast');
+        if (!t) {
+            t = document.createElement('div');
+            t.id = 'psp-global-switch-toast';
+            t.style.cssText = 'position:fixed;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:2147483647;padding:8px 14px;border-radius:999px;background:#0f172a;border:1.5px solid #38bdf8;color:#e0f2fe;font:800 12px system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.6);max-width:92vw;text-align:center;pointer-events:none';
+            document.body.appendChild(t);
+        }
+        t.textContent = msg;
+        clearTimeout(t._tm);
+        t._tm = setTimeout(() => t.remove(), 4200);
+    };
+
+    const launchStep = (stepIdx) => {
+        if (stepIdx >= ordered.length) return;
+        const curItem = ordered[stepIdx];
+        const nextItem = ordered[stepIdx + 1] || null;
+        if (stepIdx > 0) {
+            showSwitchNotice(`⚠️ ${ordered[stepIdx - 1].label} fail/unavailable — ${curItem.label} (${curItem.badge}) start ho raha hai…`);
+        }
+
+        if (curItem.type === 'embed') {
+            const embedListAfter = [curItem.url, ...ordered.slice(stepIdx + 1).filter(x => x.type === 'embed').map(x => x.url)];
+            const firstNonEmbedIdx = ordered.findIndex((x, idx) => idx > stepIdx && x.type !== 'embed');
+            const fallbackDriveItem = ordered.find(x => x.type === 'drive-view') || null;
+            window.openSourcePlayer(embedListAfter, {
+                onPickSources: list.length > 1 ? () => {
+                    document.getElementById('provider-player-view')?.remove();
+                    window.openPlaySourcePicker(entry, meta);
+                } : null,
+                onNext: firstNonEmbedIdx >= 0 ? () => launchStep(firstNonEmbedIdx) : (fallbackDriveItem && curItem.url ? () => window.launchPlayableSourceAt(entry, fallbackDriveItem.index, meta) : null)
+            });
+            return;
+        }
+
+        // For 'drive-view' (Source 1!) or 'stream': build remaining stream & fallback list!
+        const remainingItems = ordered.slice(stepIdx);
+        const remainingNativeUrls = remainingItems.filter(x => x.type === 'stream').map(x => x.url);
+        const firstEmbedInRest = remainingItems.find(x => x.type === 'embed');
+        const firstDriveItem = curItem.type === 'drive-view' ? curItem : remainingItems.find(x => x.type === 'drive-view');
+        const driveOrderUrls = remainingItems.filter(x => x.type === 'drive-view').map(x => x.url);
+
+        window.openProStreamPlayer?.({
+            title,
+            sizeText,
+            sizeBytes,
+            fileId: curItem.type === 'drive-view' ? curItem.driveId : (firstDriveItem?.driveId || ''),
+            isDriveFile: curItem.type === 'drive-view',
+            startEngine: curItem.type === 'drive-view' ? 'cloud' : 'stream',
+            workerOrigin,
+            directUrl: curItem.type === 'stream' ? curItem.url : '',
+            fallbackUrls: curItem.type === 'drive-view'
+                ? [...driveOrderUrls.slice(1), ...remainingNativeUrls]
+                : [...remainingNativeUrls.slice(1), ...driveOrderUrls],
+            sourceQueueItems: list,
+            activeSourceIndex: curItem.index,
+            onSwitchSourceRequest: list.length > 1 ? () => {
+                document.getElementById('pro-stream-player-modal')?.remove();
+                window.openPlaySourcePicker(entry, meta);
+            } : null,
+            onFinalFallbackEmbed: info.embedLinks.length ? () => {
+                showSwitchNotice('⚠️ Stream fail hua — Embed Player par switch ho raha hai…');
+                window.openSourcePlayer(info.embedLinks, {
+                    onPickSources: list.length > 1 ? () => {
+                        document.getElementById('provider-player-view')?.remove();
+                        window.openPlaySourcePicker(entry, meta);
+                    } : null
+                });
+            } : null,
+            mediaKind: entry?.kind === 'audio' ? 'audio' : 'video',
+            mime: meta.mime || '',
+            trackerMeta
+        });
+    };
+
+    launchStep(0);
+    return true;
+};
+
+window.openPlaySourcePicker = function(entry, metaOrCb, embedCbFallback) {
     document.getElementById('psp-source-picker-modal')?.remove();
     const info = window.classifyMediaEntry(entry || {});
+    const list = info.allSources || [];
+    if (!list.length) return;
+    if (list.length === 1) {
+        if (typeof metaOrCb === 'function' || typeof embedCbFallback === 'function') {
+            if (list[0].type === 'embed') embedCbFallback ? embedCbFallback(info) : window.openSourcePlayer(info.embedLinks);
+            else metaOrCb ? metaOrCb(info) : window.launchPlayableSourceAt(entry, 0, {});
+        } else {
+            window.launchPlayableSourceAt(entry, 0, metaOrCb || {});
+        }
+        return;
+    }
+    const meta = (metaOrCb && typeof metaOrCb === 'object') ? metaOrCb : {};
     const ov = document.createElement('div');
     ov.id = 'psp-source-picker-modal';
     ov.setAttribute('role', 'dialog');
     ov.setAttribute('aria-modal', 'true');
-    ov.style.cssText = 'position:fixed;inset:0;z-index:2147483645;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(2,6,23,.82);font-family:system-ui,-apple-system,sans-serif';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:2147483645;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(2,6,23,.84);font-family:system-ui,-apple-system,sans-serif';
     const isDay = document.documentElement.classList.contains('day-theme-active');
     const cardBg = isDay ? '#ffffff' : '#0f172a';
     const cardBorder = isDay ? '#cbd5e1' : 'rgba(56,189,248,.38)';
     const textMain = isDay ? '#0f172a' : '#f8fafc';
     const textSub = isDay ? '#475569' : '#94a3b8';
     const escTxt = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-    const titleStr = escTxt(entry?.title || entry?.label || 'Choose Source');
-    ov.innerHTML = `<div style="width:min(360px,100%);border-radius:18px;border:1.5px solid ${cardBorder};background:${cardBg};color:${textMain};padding:16px;box-shadow:0 18px 40px rgba(0,0,0,.5)">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px">
+    const titleStr = escTxt(meta.title || entry?.title || entry?.label || 'Choose Source');
+    const rowsHtml = list.map((src, idx) => {
+        const isPrimary = idx === 0;
+        const bg = isPrimary
+            ? 'linear-gradient(135deg,#0284c7,#2563eb)'
+            : (isDay ? '#f1f5f9' : '#1e293b');
+        const col = isPrimary ? '#ffffff' : textMain;
+        const subCol = isPrimary ? 'rgba(255,255,255,.88)' : textSub;
+        const bdr = isPrimary ? '#0284c7' : cardBorder;
+        const badgeBg = isPrimary ? 'rgba(255,255,255,.22)' : 'rgba(56,189,248,.16)';
+        const badgeCol = isPrimary ? '#ffffff' : '#38bdf8';
+        return `<button type="button" data-pick-source-idx="${idx}" style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:11px 13px;border-radius:13px;border:1.5px solid ${bdr};background:${bg};color:${col};text-align:left;cursor:pointer">
+          <div style="min-width:0">
+            <div style="font-size:13.5px;font-weight:900">&#9654; ${escTxt(src.label)}</div>
+            <div style="font-size:11px;font-weight:600;color:${subCol};margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escTxt(src.sub)}</div>
+          </div>
+          <span style="flex:none;font-size:10px;font-weight:900;padding:3px 8px;border-radius:999px;background:${badgeBg};color:${badgeCol}">${escTxt(src.badge)}</span>
+        </button>`;
+    }).join('');
+    ov.innerHTML = `<div style="width:min(380px,100%);max-height:85vh;display:flex;flex-direction:column;border-radius:18px;border:1.5px solid ${cardBorder};background:${cardBg};color:${textMain};padding:15px;box-shadow:0 18px 40px rgba(0,0,0,.52)">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex:none">
         <div style="min-width:0">
-          <div style="font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:#38bdf8">SELECT PLAYER SOURCE</div>
+          <div style="font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:#38bdf8">ALL SOURCES (${list.length}) · AUTO-SWITCH ON</div>
           <div style="font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px">${titleStr}</div>
         </div>
-        <button type="button" data-picker-close aria-label="Close" style="width:34px;height:34px;border-radius:50%;border:1px solid ${cardBorder};background:transparent;color:${textMain};font-size:20px;line-height:1;cursor:pointer">&times;</button>
+        <button type="button" data-picker-close aria-label="Close" style="width:34px;height:34px;flex:none;border-radius:50%;border:1px solid ${cardBorder};background:transparent;color:${textMain};font-size:20px;line-height:1;cursor:pointer">&times;</button>
       </div>
-      <div style="display:flex;flex-direction:column;gap:9px">
-        <button type="button" data-pick-s1 style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:12px 14px;border-radius:13px;border:1.5px solid #0284c7;background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;text-align:left;cursor:pointer">
-          <div>
-            <div style="font-size:14px;font-weight:900">&#9654; Source 1</div>
-            <div style="font-size:11px;font-weight:600;opacity:.9;margin-top:2px">Fast Built-in Player (G-Drive &amp; Direct Streams)</div>
-          </div>
-          <span style="font-size:11px;font-weight:900;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.2)">NATIVE</span>
-        </button>
-        <button type="button" data-pick-s2 style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:12px 14px;border-radius:13px;border:1.5px solid ${cardBorder};background:${isDay ? '#f1f5f9' : '#1e293b'};color:${textMain};text-align:left;cursor:pointer">
-          <div>
-            <div style="font-size:14px;font-weight:900">&#9654; Source 2</div>
-            <div style="font-size:11px;font-weight:600;color:${textSub};margin-top:2px">External Embed Player (${info.embedLinks.length} server${info.embedLinks.length > 1 ? 's' : ''}, apna player)</div>
-          </div>
-          <span style="font-size:11px;font-weight:900;padding:3px 8px;border-radius:999px;background:rgba(56,189,248,.18);color:#38bdf8">EMBED</span>
-        </button>
-      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;overflow-y:auto;padding-right:2px">${rowsHtml}</div>
     </div>`;
     const close = () => ov.remove();
     ov.addEventListener('click', e => { if (e.target === ov) close(); });
     ov.querySelector('[data-picker-close]').onclick = close;
-    ov.querySelector('[data-pick-s1]').onclick = () => { close(); onNative?.(info); };
-    ov.querySelector('[data-pick-s2]').onclick = () => { close(); onEmbed?.(info); };
+    ov.querySelectorAll('[data-pick-source-idx]').forEach(btn => {
+        btn.onclick = () => {
+            const pickedIdx = Number(btn.getAttribute('data-pick-source-idx') || 0);
+            close();
+            if (typeof metaOrCb === 'function' || typeof embedCbFallback === 'function') {
+                const chosen = list[pickedIdx];
+                if (chosen?.type === 'embed' && embedCbFallback) embedCbFallback(info);
+                else window.launchPlayableSourceAt(entry, pickedIdx, meta);
+            } else {
+                window.launchPlayableSourceAt(entry, pickedIdx, meta);
+            }
+        };
+    });
     document.body.appendChild(ov);
 };
 
-// This view contains only the provider's player. Playback stays with the provider.
+// AdBlock + Anti-Redirect Shielded Embed Player
 window.openSourcePlayer = function(links, options = {}) {
     const urls = [...new Set((Array.isArray(links) ? links : [links]).map(window.normalizeMediaLink).filter(u => u && window.getMediaLinkKind(u) === 'embed'))];
     if (!urls.length) return;
     document.getElementById('provider-player-view')?.remove();
     const view = document.createElement('div');
     view.id = 'provider-player-view';
-    view.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#080c15;display:flex;flex-direction:column;color:white;font:600 14px system-ui';
+    view.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#080c15;display:flex;flex-direction:column;color:white;font:600 13px system-ui';
     const bar = document.createElement('div');
-    bar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px;flex-wrap:wrap;background:#172033';
+    bar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 10px;flex-wrap:wrap;background:#0f172a;border-bottom:1px solid rgba(56,189,248,.28)';
+    const leftMeta = document.createElement('div');
+    leftMeta.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0';
     const label = document.createElement('span');
+    label.style.cssText = 'font-weight:800;color:#f8fafc';
+    const shieldBadge = document.createElement('span');
+    shieldBadge.textContent = '🛡️ AdBlock & Anti-Redirect ON';
+    shieldBadge.style.cssText = 'font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:999px;background:rgba(16,185,129,.18);border:1px solid rgba(16,185,129,.45);color:#6ee7b7';
+    leftMeta.append(label, shieldBadge);
+
+    const actions = document.createElement('div');
+    actions.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap';
     const frame = document.createElement('iframe');
     frame.title = 'Provider video player';
-    frame.allow = 'autoplay; fullscreen; picture-in-picture';
+    frame.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
     frame.allowFullscreen = true;
+    frame.referrerPolicy = 'origin-when-cross-origin';
+    // Sandbox blocks window.open() popup ads, popunders, and top-page ad redirects while keeping embeds working!
+    frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-presentation');
     frame.style.cssText = 'border:0;width:100%;flex:1;min-height:0;background:black';
+
     let index = 0;
-    const button = (text, fn) => {
+    let loadCount = 0;
+    let shieldOn = true;
+    const button = (text, fn, highlight = false) => {
         const el = document.createElement('button');
         el.type = 'button'; el.textContent = text;
-        el.style.cssText = 'padding:8px 12px;border:1px solid #53647e;border-radius:8px;background:#26354b;color:white;font:inherit;cursor:pointer';
-        el.onclick = fn; bar.appendChild(el); return el;
+        el.style.cssText = `padding:6px 10px;border:1px solid ${highlight ? '#0284c7' : '#475569'};border-radius:8px;background:${highlight ? '#0369a1' : '#1e293b'};color:white;font:700 11.5px system-ui;cursor:pointer;touch-action:manipulation`;
+        el.onclick = fn; actions.appendChild(el); return el;
     };
     const close = () => { view.remove(); options.onClose?.(); };
     view.tabIndex = -1;
     view.addEventListener('keydown', event => {
         if (event.key === 'Escape') { event.stopPropagation(); close(); }
     });
-    bar.appendChild(label);
-    const next = button('Next source', () => {
+    bar.append(leftMeta, actions);
+
+    const reloadCleanBtn = button('↺ Clean Reload', () => show(), false);
+    if (options.onPickSources) button('All Sources', () => options.onPickSources(), true);
+    const next = button('Next Source', () => {
         if (options.onNext) { view.remove(); options.onNext(); return; }
         if (index + 1 < urls.length) { index++; show(); }
     });
-    button('Open source', () => window.open(urls[index], '_blank', 'noopener,noreferrer'));
     button('Close', close);
+
+    frame.addEventListener('load', () => {
+        if (!view.isConnected) return;
+        loadCount += 1;
+        if (loadCount > 1 && shieldOn) {
+            shieldBadge.textContent = '🛡️ Redirect Blocked — Auto Restoring';
+            shieldBadge.style.background = 'rgba(245,158,11,.22)';
+            shieldBadge.style.borderColor = 'rgba(245,158,11,.6)';
+            shieldBadge.style.color = '#fde68a';
+            setTimeout(() => {
+                if (view.isConnected && loadCount > 1 && loadCount < 4) {
+                    const prevUrl = urls[index];
+                    frame.src = prevUrl;
+                }
+            }, 120);
+        }
+    });
     function show() {
-        label.textContent = 'Source player ' + (index + 1) + '/' + urls.length;
+        loadCount = 0;
+        label.textContent = 'Embed Server ' + (index + 1) + '/' + urls.length;
+        shieldBadge.textContent = '🛡️ AdBlock & Anti-Redirect ON';
+        shieldBadge.style.background = 'rgba(16,185,129,.18)';
+        shieldBadge.style.borderColor = 'rgba(16,185,129,.45)';
+        shieldBadge.style.color = '#6ee7b7';
         next.hidden = !options.onNext && index + 1 >= urls.length;
         frame.src = urls[index];
     }
     frame.onerror = () => {
         if (!view.isConnected) return;
         if (!next.hidden) next.click();
-        else label.textContent = 'Source unavailable. Try Open source.';
+        else label.textContent = 'Embed failed · Tap All Sources or Close';
     };
     view.append(bar, frame);
     document.body.appendChild(view);
@@ -362,6 +579,8 @@ window.openSourcePlayer = function(links, options = {}) {
                     if (Array.isArray(cfg.fallbackUrls)) {
                         for (const fu of cfg.fallbackUrls) pushEntry(makeSourceEntry(fu));
                     }
+                    // Preserve explicit stream-first order when user picked a stream source, otherwise put Drive first
+                    if (cfg.directUrl && !cfg.isDriveFile) return list;
                     return list.sort((a, b) => Number(b.isDriveFile) - Number(a.isDriveFile));
                 })();
                 let curSourceIdx = 0;
@@ -444,7 +663,7 @@ window.openSourcePlayer = function(links, options = {}) {
                             </div>
                         </div>
                         <div class="psp-actions">
-                            <button type="button" class="psp-ibtn" data-psp-drive-rotate title="Rotate screen" aria-label="Rotate screen"><i class="fa-solid fa-rotate"></i></button><button type="button" class="psp-ibtn" data-psp-drive-fs title="Fullscreen" aria-label="Fullscreen"><i class="fa-solid fa-expand"></i></button><button type="button" class="psp-ibtn" data-psp-close aria-label="Close Player">&times;</button>
+                            <button type="button" class="psp-ibtn" data-psp-switch-src hidden title="Switch Source">Sources</button><button type="button" class="psp-ibtn" data-psp-next-src hidden title="Next Source">Next</button><button type="button" class="psp-ibtn" data-psp-drive-rotate title="Rotate screen" aria-label="Rotate screen"><i class="fa-solid fa-rotate"></i></button><button type="button" class="psp-ibtn" data-psp-drive-fs title="Fullscreen" aria-label="Fullscreen"><i class="fa-solid fa-expand"></i></button><button type="button" class="psp-ibtn" data-psp-close aria-label="Close Player">&times;</button>
                         </div>
                     </header>
                     <footer class="psp-ctrl" data-psp-ctrl>
@@ -1089,8 +1308,9 @@ window.openSourcePlayer = function(links, options = {}) {
                         loadEngine('cloudflare', startAt, true);
                         return true;
                     }
-                    // Phase 5: Try next source link (e.g., G-Drive quota full -> Backup streamable link!)
+                    // Phase 5: Try next source link (G-Drive View Mode -> Next Stream -> Fallback G-Drive View -> Embed!)
                     if (curSourceIdx + 1 < sourceCandidates.length) {
+                        const prevWasCloud = curEngine === 'cloud';
                         const prevWasDrive = Boolean(cur.isDriveFile);
                         curSourceIdx += 1;
                         corsFallbackUsed = false;
@@ -1098,8 +1318,16 @@ window.openSourcePlayer = function(links, options = {}) {
                         containerScanStarted = false;
                         syncActiveSourceMeta();
                         const nextSrc = getCurSource();
+                        const nextIsDriveCloud = Boolean((prevWasCloud || cfg.startEngine === 'cloud') && nextSrc.isDriveFile && nextSrc.drivePreviewUrl);
+                        if (nextIsDriveCloud) {
+                            drivePreviewUrl = nextSrc.drivePreviewUrl;
+                            statusEl.textContent = `Google Drive Viewer (${curSourceIdx + 1})…`;
+                            showPlayerNotice(`⚠️ Switching to Next Google Drive Server (${curSourceIdx + 1})…`, 4800);
+                            loadEngine('cloud', startAt);
+                            return true;
+                        }
                         const switchMsg = prevWasDrive
-                            ? '⚠️ G-Drive quota full / slow — Backup stream start ho raha hai, player close na karein…'
+                            ? '⚠️ G-Drive quota / server issue — Backup stream start ho raha hai, player close na karein…'
                             : `Link ${curSourceIdx + 1}/${sourceCandidates.length} load ho raha hai, please wait…`;
                         statusEl.textContent = prevWasDrive ? 'Switching to backup stream… (Please wait)' : `Trying Link ${curSourceIdx + 1}/${sourceCandidates.length}…`;
                         showPlayerNotice(switchMsg, 6000);
@@ -1107,15 +1335,20 @@ window.openSourcePlayer = function(links, options = {}) {
                         if (nextSrc.isZip && noticeBanner) noticeBanner.hidden = false;
                         return true;
                     }
-                    // Phase 6: Google Drive Cloud viewer (LAST resort after streamable links!)
+                    // Phase 6: Google Drive Cloud viewer OR Embed Player fallback at the end!
                     const primaryDriveIdx = sourceCandidates.findIndex(s => s.drivePreviewUrl);
                     if (primaryDriveIdx >= 0 && curEngine !== 'cloud') {
                         curSourceIdx = primaryDriveIdx;
                         syncActiveSourceMeta();
                         drivePreviewUrl = sourceCandidates[primaryDriveIdx].drivePreviewUrl;
                         statusEl.textContent = 'Opening Google Drive viewer… Please wait';
-                        showPlayerNotice('Backup stream fail hua — Google Drive Viewer open ho raha hai, player close na karein…', 5500);
+                        showPlayerNotice('Stream fail hua — Google Drive Viewer open ho raha hai, player close na karein…', 5500);
                         loadEngine('cloud', startAt);
+                        return true;
+                    }
+                    if (typeof cfg.onFinalFallbackEmbed === 'function') {
+                        closePlayer();
+                        cfg.onFinalFallbackEmbed();
                         return true;
                     }
                     // Final stop: NEVER trigger automatic file downloads or false popup while stream is merely buffering!
@@ -2194,8 +2427,28 @@ window.openSourcePlayer = function(links, options = {}) {
                 if (cfg.mediaKind !== 'audio' && !getCurSource().isZip) {
                     setTimeout(() => { if (root.isConnected && !containerScanStarted && !getCurSource().isZip) scanMediaContainerTracks(streamBaseUrl); }, 350);
                 }
+                const switchSrcBtn = root.querySelector('[data-psp-switch-src]');
+                const nextSrcBtn = root.querySelector('[data-psp-next-src]');
+                if (switchSrcBtn && typeof cfg.onSwitchSourceRequest === 'function') {
+                    switchSrcBtn.hidden = false;
+                    switchSrcBtn.onclick = () => cfg.onSwitchSourceRequest();
+                }
+                if (nextSrcBtn && (sourceCandidates.length > 1 || typeof cfg.onFinalFallbackEmbed === 'function')) {
+                    nextSrcBtn.hidden = false;
+                    nextSrcBtn.onclick = () => {
+                        if (!advanceFallback(video.currentTime || 0) && typeof cfg.onSwitchSourceRequest === 'function') {
+                            cfg.onSwitchSourceRequest();
+                        }
+                    };
+                }
                 setupPhase = 'starting video playback';
-                loadEngine(isEmbedPageUrl(getCurSource().rawUrl) ? 'embed' : 'stream', autoStartAt);
+                const initMode = (cfg.startEngine === 'cloud' && drivePreviewUrl)
+                    ? 'cloud'
+                    : (isEmbedPageUrl(getCurSource().rawUrl) ? 'embed' : 'stream');
+                if (initMode === 'cloud') {
+                    showPlayerNotice('Google Drive Viewer active · Video na chale toh "Next" ya "Sources" dabaye', 4800);
+                }
+                loadEngine(initMode, autoStartAt);
                 } catch (error) {
                     console.error('Video player setup failed:', error);
                     const recoveryStatus = root.querySelector('[data-psp-status]');

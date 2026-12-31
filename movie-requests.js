@@ -5083,14 +5083,10 @@
       try {
         const entry = JSON.parse(playBtn.dataset.mrSheetPlay || "{}");
         const info = window.classifyMediaEntry ? window.classifyMediaEntry(entry) : null;
-        if (info && info.playMode === "embed-only") {
+        if (info && (info.allSources || []).length > 1 && window.openPlaySourcePicker) {
+          window.openPlaySourcePicker(entry, entry);
+        } else if (info && info.playMode === "embed-only") {
           window.openSourcePlayer?.(info.embedLinks);
-        } else if (info && info.playMode === "dual" && window.openPlaySourcePicker) {
-          window.openPlaySourcePicker(
-            entry,
-            () => window.MovieSheetSync?.directPlay?.(entry, entry),
-            () => window.openSourcePlayer?.(info.embedLinks)
-          );
         } else {
           window.MovieSheetSync?.directPlay?.(entry, entry);
         }
