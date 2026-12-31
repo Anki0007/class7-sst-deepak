@@ -5021,6 +5021,7 @@
       const info = window.classifyMediaEntry
         ? window.classifyMediaEntry(m)
         : { embedLinks: [], nativeLinks: [m.url].filter(Boolean), primaryDriveId: m.driveId || "", downloadUrl: m.downloadUrl, hasDownload: Boolean(m.downloadUrl), hasNative: true, hasEmbed: false, playMode: "native-only" };
+      const posterGuess = cleanImgUrl(meta.poster || meta.parentPoster || state.activeDetailItem?.poster || "") || `https://images.metahub.space/poster/medium/${idLow}/img`;
       const payload = JSON.stringify({
         label: m.label || "File",
         kind: m.kind || "video",
@@ -5036,7 +5037,8 @@
         episodeNum: episodeNum ? Number(episodeNum) : null,
         title: meta.title || m.label || "Show",
         showTitle: meta.showTitle || meta.title || "Movies",
-        episodeCode: epCode
+        episodeCode: epCode,
+        poster: posterGuess
       });
       const epEnc = esc(payload);
       const embedOnly = info.playMode === "embed-only";
@@ -5197,7 +5199,7 @@
     const epMap = window.__mrGetEpisodeMetaMap(idLow);
     const s = Number(seasonNum || 0), n = Number(episodeNum || 0);
     const showName = showItem ? (showItem.parentShow || showItem.title || "") : "";
-    const showPoster = cleanImgUrl(showItem?.poster || showItem?.parentPoster || "") || epMap.get("_showPoster") || "";
+    const showPoster = cleanImgUrl(showItem?.poster || showItem?.parentPoster || "") || epMap.get("_showPoster") || (idLow ? `https://images.metahub.space/poster/medium/${idLow}/img` : "");
     const showType = showItem ? getMediaTypeLabel(showItem, true) : (s && n ? "series" : "movie");
     const isSeries = ["series", "anime"].includes(showType);
     const yr = showItem ? (showItem.parentYear || showItem.year || "") : "";
