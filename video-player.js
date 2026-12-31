@@ -19,9 +19,8 @@ window.getMediaLinkKind = function(raw) {
         if (/(^|\.)workers\.dev$/i.test(u.hostname) && u.searchParams.has('id') &&
             (u.searchParams.has('mode') || u.searchParams.has('subj') || u.searchParams.get('action') === 'download')) return 'drive';
         if (/(^|\.)hdplay4u\.net$/i.test(u.hostname) && /^\/tt\d{6,12}(?:\/|$)/i.test(u.pathname)) return 'embed';
-        if (/\/(?:embed(?:ed|ded)?|e|p|s|v|live-stream|stream|player)(?:\/|$)/i.test(u.pathname)) return 'embed';
-        if (/\.(?:m3u8|mpd)$/i.test(u.pathname)) return 'manifest';
-        if (/\.(?:mp4|m4v|webm|mkv|mov|avi|ts|m2ts|mp3|m4a|aac|wav|ogg|opus|flac|pdf|docx?|pptx?|xlsx?|zip|rar|7z|epub|txt|csv)$/i.test(u.pathname)) return 'file';
+        if (/\.(?:m3u8|mpd)$/i.test(u.pathname) || /(?:format|type)=(?:m3u8|mpd)(?:&|$)/i.test(u.search)) return 'manifest';
+        if (/\.(?:mp4|m4v|webm|mkv|mov|avi|ts|m2ts|flv|3gp|mp3|m4a|aac|wav|ogg|opus|flac|pdf|docx?|pptx?|xlsx?|zip|rar|7z|epub|txt|csv)(?:\.zip)?$/i.test(u.pathname)) return 'file';
         if (u.searchParams.get('export') === 'download' || u.searchParams.get('download') === '1' || /\/download(?:\/|$)/i.test(u.pathname)) return 'file';
         if (/\/(?:embed(?:ed|ded)?|e|p|s|v|live-stream|stream|player)(?:\/|$)/i.test(u.pathname)) return 'embed';
         return 'unknown';
@@ -187,15 +186,28 @@ window.openSourcePlayer = function(links, options = {}) {
                         return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
                     } catch { return 0; }
                 };
+                const isZipArchiveUrl = (rawUrl) => {
+                    try {
+                        const u = new URL(String(rawUrl || ''), location.href);
+                        return /\.zip$/i.test(decodeURIComponent(u.pathname));
+                    } catch { return /\.zip(?:$|[?#])/i.test(String(rawUrl || '')); }
+                };
                 const makeSourceEntry = (rawUrl, fallbackDriveId = '') => {
                     const cleanUrl = String(rawUrl || '').trim();
                     const fid = (cleanUrl && window.getMediaLinkKind(cleanUrl) === 'drive' ? extractDriveIdAny(cleanUrl) : '') || String(fallbackDriveId || '').trim();
                     const isDrive = Boolean(fid) && (
                         !cleanUrl || /(?:drive\.google\.com|drive\.usercontent\.google\.com|docs\.google\.com|workers\.dev)/i.test(cleanUrl)
                     );
+                    const isZip = !isDrive && isZipArchiveUrl(cleanUrl);
+                    const zipStreamUrl = (cfg.workerOrigin && isZip && /^https:\/\//i.test(cleanUrl))
+                        ? (() => { const u = new URL(`${cfg.workerOrigin}/`); u.searchParams.set('action', 'zip_stream'); u.searchParams.set('url', cleanUrl); return u.href; })()
+                        : '';
+                    const mediaProxyUrl = (cfg.workerOrigin && !isDrive && !isZip && /^https:\/\//i.test(cleanUrl) && !isHlsManifest(cleanUrl) && !isDashManifest(cleanUrl))
+                        ? (() => { const u = new URL(`${cfg.workerOrigin}/`); u.searchParams.set('action', 'media_proxy'); u.searchParams.set('url', cleanUrl); return u.href; })()
+                        : '';
                     const sUrl = (cfg.workerOrigin && isDrive && fid)
                         ? (() => { const u = new URL(`${cfg.workerOrigin}/`); u.searchParams.set('id', fid); u.searchParams.set('mode', 'stream'); return u.href; })()
-                        : cleanUrl;
+                        : (zipStreamUrl || cleanUrl);
                     const mp4Url = (cfg.workerOrigin && isDrive && fid)
                         ? (() => { const u = new URL(`${cfg.workerOrigin}/`); u.searchParams.set('id', fid); u.searchParams.set('mode', 'stream'); u.searchParams.set('mime', 'video/mp4'); return u.href; })()
                         : '';
@@ -203,7 +215,9 @@ window.openSourcePlayer = function(links, options = {}) {
                         rawUrl: cleanUrl || sUrl,
                         fileId: fid,
                         isDriveFile: isDrive,
+                        isZip,
                         streamUrl: sUrl,
+                        mediaProxyUrl,
                         forceMp4Url: mp4Url,
                         drivePreviewUrl: isDrive ? `https://drive.google.com/file/d/${encodeURIComponent(fid)}/preview` : '',
                         startSec: parseDriveStartSec(cleanUrl)
@@ -243,7 +257,7 @@ window.openSourcePlayer = function(links, options = {}) {
                 const playerTitle = (() => {
                     const raw = String(cfg.fileName || cfg.filename || cfg.title || '').trim();
                     try {
-                        const pathName = decodeURIComponent(new URL(cfg.directUrl || '').pathname.split('/').pop() || '').trim();
+                        const pathName = decodeURIComponent(new URL(cfg.directUrl || '').pathname.split('/').pop() || '').replace(/\.zip$/i, '').trim();
                         if (!cfg.fileName && !cfg.filename && /\.(?:mp4|m4v|mov|webm|mkv|avi|m3u8|mpd|ts|m2ts|flv|3gp|mp3|m4a|aac|wav|ogg|opus)$/i.test(pathName)) return pathName;
                     } catch {}
                     if (!raw) return 'Stream Video';
@@ -734,9 +748,11 @@ window.openSourcePlayer = function(links, options = {}) {
                 const needsServerTranscode = url => {
                     try {
                         const u = new URL(String(url || ''), location.href);
-                        const path = decodeURIComponent(u.pathname).toLowerCase();
-                        return /\.(?:mkv|avi|flv|m2ts|mpeg|mpg|vob|mts|mxf|lxf|gxf|3gp)$/.test(path) || /matroska|mpeg-2|video\/x-msvideo|video\/x-flv/i.test(String(cfg.mime || ''));
-                    } catch { return /\.(?:mkv|avi|flv|m2ts|mpeg|mpg|vob|mts|mxf|lxf|gxf|3gp)(?:[?#]|$)/i.test(String(url || '')); }
+                        const innerUrl = u.searchParams.get('url') || '';
+                        const checkTarget = innerUrl ? decodeURIComponent(innerUrl) : decodeURIComponent(u.pathname);
+                        const low = checkTarget.toLowerCase();
+                        return /\.(?:mkv|avi|flv|m2ts|mpeg|mpg|vob|mts|mxf|lxf|gxf|3gp)(?:\.zip)?(?:$|[?#])/.test(low) || /matroska|mpeg-2|video\/x-msvideo|video\/x-flv/i.test(String(cfg.mime || ''));
+                    } catch { return /\.(?:mkv|avi|flv|m2ts|mpeg|mpg|vob|mts|mxf|lxf|gxf|3gp)(?:\.zip)?(?:[?#]|$)/i.test(String(url || '')); }
                 };
                 const startManifestPlayback = async (url, startAt = 0) => {
                     if (cloudHls) { cloudHls.destroy(); cloudHls = null; }
@@ -881,9 +897,10 @@ window.openSourcePlayer = function(links, options = {}) {
 
                 let preserveResumeOnFallback = false;
                 let corsFallbackUsed = false;
-                // Strict automated order per source: stream -> force-mp4 -> cloudflare -> next source link -> G-Drive preview viewer LAST
-                // Enhanced: track quota errors and prefer V2 downloads when V1 stalls
+                // Strict automated order per source: stream -> media-proxy -> force-mp4 -> cloudflare -> next source link -> G-Drive preview viewer LAST
+                // Never auto-download when the user presses Play!
                 let embedTriedForIndex = -1;
+                let proxyTriedForIndex = -1;
                 let v1DownloadStallCount = 0;
                 const isEmbedPageUrl = raw => window.getMediaLinkKind(raw) === 'embed';
                 const advanceFallback = (startAt = 0) => {
@@ -904,19 +921,26 @@ window.openSourcePlayer = function(links, options = {}) {
                         }
                         return true;
                     }
-                    // Phase 2: Try force-MP4 stream (better than raw stream for quota-heavy files)
-                    if (curEngine === 'stream' && cur.forceMp4Url && cur.forceMp4Url !== cur.streamUrl) {
+                    // Phase 2: Worker CORS/ISP Range proxy fallback for non-ZIP direct streams
+                    if (curEngine === 'stream' && !cur.isDriveFile && !cur.isZip && cur.mediaProxyUrl && proxyTriedForIndex !== curSourceIdx && !isEmbedPageUrl(cur.rawUrl)) {
+                        proxyTriedForIndex = curSourceIdx;
+                        statusEl.textContent = 'Trying relay stream…';
+                        loadEngine('proxy', startAt, true);
+                        return true;
+                    }
+                    // Phase 3: Try force-MP4 stream (better than raw stream for quota-heavy Drive files)
+                    if ((curEngine === 'stream' || curEngine === 'proxy') && cur.forceMp4Url && cur.forceMp4Url !== cur.streamUrl) {
                         statusEl.textContent = 'Trying MP4 stream…';
                         loadEngine('force-mp4', startAt, true);
                         return true;
                     }
-                    // Phase 3: Cloudflare Stream (with reduced timeout from 15min to ~60s)
-                    if ((curEngine === 'stream' || curEngine === 'force-mp4') && !cloudflareFailed && cfg.workerOrigin && (cur.fileId || cur.rawUrl)) {
+                    // Phase 4: Cloudflare Stream transcode (handles .mkv, 10-bit HEVC, and unpacked .zip)
+                    if ((curEngine === 'stream' || curEngine === 'proxy' || curEngine === 'force-mp4') && !cloudflareFailed && cfg.workerOrigin && (cur.fileId || cur.rawUrl)) {
                         statusEl.textContent = 'Converting via Cloudflare Stream…';
                         loadEngine('cloudflare', startAt, true);
                         return true;
                     }
-                    // Phase 4: Try next source link if available
+                    // Phase 5: Try next source link if available
                     if (curSourceIdx + 1 < sourceCandidates.length) {
                         curSourceIdx += 1;
                         corsFallbackUsed = false;
@@ -927,30 +951,19 @@ window.openSourcePlayer = function(links, options = {}) {
                         loadEngine('stream', startAt, true);
                         return true;
                     }
-                    // Phase 5: Google Drive Cloud viewer (last resort when all streams fail)
+                    // Phase 6: Google Drive Cloud viewer (if available)
                     const primaryDriveIdx = sourceCandidates.findIndex(s => s.drivePreviewUrl);
-                    if (primaryDriveIdx >= 0) {
+                    if (primaryDriveIdx >= 0 && curEngine !== 'cloud') {
                         curSourceIdx = primaryDriveIdx;
                         syncActiveSourceMeta();
                         drivePreviewUrl = sourceCandidates[primaryDriveIdx].drivePreviewUrl;
-                        statusEl.textContent = 'All streams failed · Opening Google Drive viewer…';
+                        statusEl.textContent = 'Opening Google Drive viewer…';
                         loadEngine('cloud', startAt);
                         return true;
                     }
-                    // Phase 6: V2 download fallback (when V1 has stalled)
-                    if (cfg.directUrl && /V2/i.test(cfg.downloadVersion || '')) {
-                        statusEl.textContent = 'Starting V2 download…';
-                        // Trigger V2 download flow
-                        triggerV2Download();
-                        return true;
-                    }
-                    // Final fallback: V1 download with progress monitoring
-                    if (cfg.directUrl) {
-                        statusEl.textContent = 'Starting download…';
-                        triggerV1Download();
-                        return true;
-                    }
-                    statusEl.textContent = 'All streaming sources unavailable';
+                    // Final stop: NEVER trigger automatic file downloads from Play! Offer external stream apps cleanly.
+                    statusEl.textContent = 'Browser stream unsupported · Open in VLC / MX Player';
+                    showExtPlayerPrompt('both', false);
                     return false;
                 };
                 const loadEngine = (mode, startAt = 0, autoFallback = false) => {
@@ -1030,26 +1043,23 @@ window.openSourcePlayer = function(links, options = {}) {
                     root.classList.remove('is-drive-preview');
                     volumeWrap.hidden = true;
                     video.style.display = 'block';
-                    modeBadge.textContent = mode === 'force-mp4' ? 'FORCE MP4' : 'CHUNK STREAM';
+                    modeBadge.textContent = mode === 'force-mp4' ? 'FORCE MP4' : (mode === 'proxy' ? 'RELAY STREAM' : (cur.isZip ? 'ZIP STREAM' : 'CHUNK STREAM'));
                     statusEl.textContent = sourceCandidates.length > 1
                         ? `Link ${curSourceIdx + 1}/${sourceCandidates.length} · Loading…`
-                        : 'Loading chunk…';
-                    const mediaUrl = mode === 'force-mp4' ? forceMp4Url : streamBaseUrl;
+                        : (cur.isZip ? 'Unpacking stream…' : 'Loading stream…');
+                    const mediaUrl = mode === 'force-mp4'
+                        ? forceMp4Url
+                        : (mode === 'proxy' ? (cur.mediaProxyUrl || streamBaseUrl) : streamBaseUrl);
                     if (!mediaUrl) {
                         advanceFallback(startAt);
                         return;
                     }
-                    if (mode === 'stream' && (isHlsManifest(mediaUrl) || isDashManifest(mediaUrl))) {
+                    if ((mode === 'stream' || mode === 'proxy') && (isHlsManifest(mediaUrl) || isDashManifest(mediaUrl))) {
                         modeBadge.textContent = isHlsManifest(mediaUrl) ? 'HLS STREAM' : 'DASH STREAM';
                         statusEl.textContent = 'Loading streaming tracks…';
                         startManifestPlayback(mediaUrl, startAt).catch(() => {
                             advanceFallback(video.currentTime || startAt || 0);
                         });
-                        return;
-                    }
-                    if (mode === 'stream' && !cur.isDriveFile && !isEmbedPageUrl(cur.rawUrl) && cfg.workerOrigin && (cur.fileId || cur.rawUrl) && needsServerTranscode(mediaUrl)) {
-                        statusEl.textContent = 'Preparing browser-compatible video…';
-                        loadEngine('cloudflare', startAt, true);
                         return;
                     }
                     video.src = mediaUrl;
