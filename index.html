@@ -2889,7 +2889,7 @@
     <!-- Delay records live in delays-data.js; chapter entries live in chapters-data.js -->
     <script src="./delays-data.js"></script>
     <script src="./chapters-data.js"></script>
-        <script src="./video-player.js?v=20261231-player-ui-23" defer></script>
+        <script src="./video-player.js?v=20261231-player-ui-24" defer></script>
 
     <script>
         // delayData (delays-data.js) and syllabusData (chapters-data.js) loaded above
@@ -16566,7 +16566,7 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
         const MOVIE_NOTIF_STORAGE_KEY = 'cinespace_movie_notifs_v1';
         const MOVIE_NOTIF_CHECK_KEY = 'cinespace_movie_notif_chk_v1';
         const MOVIE_REQ_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-        const ASSET_VER = '20261231-v210-v1tick-autodetect';
+        const ASSET_VER = '20261231-v211-mobile-wake-ori-thumb';
         const MOVIE_SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTqsWVwkzMK3Q3rgy9o-VKdgiM2kLS4M2Mci5eqkJhDc7zS7P7bYxTXN5Khra9axNMD59WkPvzjz1jC/pub?output=csv';
         const MOVIE_SHEET_META_CACHE_KEY = 'tracker_movie_sheet_meta_v1';
         let portalLoadPromise = null;
@@ -17114,7 +17114,19 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                 if (!/^tt\d{6,10}$/.test(idLow)) return [];
                 const idx = readCachedIndex();
                 if (!idx || !Array.isArray(idx.allMovieRows)) return [];
-                const epMap = window.__mrGetEpisodeMetaMap ? window.__mrGetEpisodeMetaMap(idLow) : null;
+                let epMap = window.__mrGetEpisodeMetaMap ? window.__mrGetEpisodeMetaMap(idLow) : null;
+                if (!epMap || !epMap.size) {
+                    try {
+                        const saved = JSON.parse(localStorage.getItem('mr_ep_meta_cache_v1') || '{}')[idLow];
+                        if (saved && typeof saved === 'object') {
+                            epMap = new Map();
+                            if (saved._p) epMap.set('_showPoster', saved._p);
+                            for (const [k, v] of Object.entries(saved)) {
+                                if (/^\d+:\d+$/.test(k) && v) epMap.set(k, { name: String(v.n || ''), thumb: String(v.t || '') });
+                            }
+                        }
+                    } catch {}
+                }
                 const fallbackShowPoster = epMap?.get?.('_showPoster') || '';
                 const bySe = new Map();
                 for (const r of idx.allMovieRows) {

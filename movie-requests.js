@@ -5071,16 +5071,49 @@
     return `<div class="mr-sheet-media-wrap">${rows}</div>`;
   }
 
+  const MR_EP_CACHE_KEY = "mr_ep_meta_cache_v1";
+  const _readPersistedEpCache = () => {
+    try {
+      const obj = JSON.parse(localStorage.getItem(MR_EP_CACHE_KEY) || "{}");
+      return (obj && typeof obj === "object") ? obj : {};
+    } catch { return {}; }
+  };
+  const _writePersistedEpCache = (imdbId, map) => {
+    try {
+      if (!imdbId || !map || !map.size) return;
+      const store = _readPersistedEpCache();
+      const rec = {};
+      for (const [k, v] of map.entries()) {
+        if (k === "_showPoster") rec._p = v;
+        else if (k === "_tmdbId") rec._t = v;
+        else if (/^\d+:\d+$/.test(k) && v && (v.name || v.thumb)) rec[k] = { n: v.name || "", t: v.thumb || "" };
+      }
+      if (!Object.keys(rec).length) return;
+      delete store[imdbId];
+      store[imdbId] = rec;
+      const keys = Object.keys(store);
+      while (keys.length > 12) delete store[keys.shift()];
+      localStorage.setItem(MR_EP_CACHE_KEY, JSON.stringify(store));
+    } catch {}
+  };
   const _mrEpFetchDone = new Map();
   window.__mrGetEpisodeMetaMap = function(imdbId) {
     const map = new Map();
     const idLow = String(imdbId || "").trim().toLowerCase();
+    const persisted = _readPersistedEpCache()[idLow];
+    if (persisted && typeof persisted === "object") {
+      if (persisted._p) map.set("_showPoster", persisted._p);
+      if (persisted._t) map.set("_tmdbId", persisted._t);
+      for (const [k, v] of Object.entries(persisted)) {
+        if (/^\d+:\d+$/.test(k) && v) map.set(k, { name: String(v.n || ""), thumb: String(v.t || "") });
+      }
+    }
     const searchPool = state.cachedLists && typeof state.cachedLists === "object"
       ? Object.values(state.cachedLists).flatMap(v => Array.isArray(v) ? v : [])
       : [];
     const candidates = [state.activeDetailItem, ...(state.currentResults || []), ...searchPool].filter(Boolean);
-    let showPoster = "";
-    let showTmdbId = "";
+    let showPoster = map.get("_showPoster") || "";
+    let showTmdbId = map.get("_tmdbId") || "";
     for (const item of candidates) {
       if (String(item.imdbId || "").trim().toLowerCase() !== idLow) continue;
       const itemPoster = cleanImgUrl(item.poster || item.parentPoster || "") || "";
@@ -5105,6 +5138,7 @@
     }
     if (showPoster) map.set("_showPoster", showPoster);
     if (showTmdbId) map.set("_tmdbId", showTmdbId);
+    _writePersistedEpCache(idLow, map);
     return map;
   };
   window.__mrEnsureSeasonMeta = async function(imdbId, seasonNum, cb) {
@@ -5126,6 +5160,19 @@
           for (const t of targets) {
             t._episodes = mergeEpisodes(t._episodes, eps);
           }
+          const m2 = window.__mrGetEpisodeMetaMap(idLow);
+          for (const ep of eps) {
+            const s = Number(ep?.season || 0), n = Number(ep?.number || 0);
+            if (!s || !n) continue;
+            const k = `${s}:${n}`;
+            const cur = m2.get(k) || {};
+            m2.set(k, {
+              name: String(ep.name || cur.name || "").trim(),
+              thumb: cleanImgUrl(ep.image?.medium || ep.image?.original || "") || cur.thumb || m2.get("_showPoster") || ""
+            });
+          }
+          _writePersistedEpCache(idLow, m2);
+          return m2;
         }
       } catch {}
       return window.__mrGetEpisodeMetaMap(idLow);

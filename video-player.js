@@ -196,13 +196,16 @@ window.attachEpisodeNavOverlay = function(containerEl, entry, meta, serverPref, 
 .psp-ep-edge-title{font-size:10.5px;font-weight:800;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:104px}
 #pro-stream-player-modal.is-ui-hidden .psp-ep-edge,#provider-player-view.is-ui-hidden .psp-ep-edge{opacity:0!important;pointer-events:none!important}
 #provider-player-view.is-ui-hidden [data-emb-bar]{opacity:0!important;pointer-events:none!important}
-@media(max-width:440px){.psp-ep-edge{max-width:142px;padding:4px 5px;gap:5px}.psp-ep-edge-thumb{width:38px;height:24px}.psp-ep-edge-title{max-width:82px;font-size:9.5px}.psp-ep-edge-dir{font-size:8.5px}}
+@media(max-width:440px){.psp-ep-edge{max-width:162px;padding:4px 6px;gap:5px}.psp-ep-edge-thumb{width:40px;min-width:40px;height:24px;display:block}.psp-ep-edge-title{max-width:96px;font-size:10px}.psp-ep-edge-dir{font-size:8.5px}}
 </style>`);
     }
 
     const escTxt = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    const workerBase = meta?.workerOrigin || 'https://ankits-cloud.minaserver8457.workers.dev';
     const switchToEp = (epItem) => {
         if (!epItem?.entry) return;
+        const oriState = typeof containerEl?._pspGetOriState === 'function' ? containerEl._pspGetOriState() : null;
+        if (oriState && containerEl?.dataset) containerEl.dataset.pspSwitchingEp = '1';
         try { beforeSwitchFn?.(); } catch {}
         const epEntry = {
             ...epItem.entry,
@@ -220,7 +223,8 @@ window.attachEpisodeNavOverlay = function(containerEl, entry, meta, serverPref, 
             episodeNum: epItem.episodeNum,
             episodeCode: epItem.episodeCode,
             title: epItem.displayTitle,
-            showTitle: meta?.showTitle || epItem.showTitle || 'Series'
+            showTitle: meta?.showTitle || epItem.showTitle || 'Series',
+            ...(oriState ? { preserveOrientation: oriState.landscape ? 'landscape' : 'portrait', preserveFullscreen: Boolean(oriState.fullscreen) } : {})
         };
         const nextSources = window.classifyMediaEntry(epEntry).allSources || [];
         let targetIdx = 0;
@@ -258,8 +262,8 @@ window.attachEpisodeNavOverlay = function(containerEl, entry, meta, serverPref, 
             switchToEp(epItem);
         };
         containerEl.appendChild(btn);
-        if ((!epItem.thumb || !epItem.hasRealEpName) && window.__mrEnsureSeasonMeta) {
-            window.__mrEnsureSeasonMeta(imdbId, epItem.seasonNum, updatedMap => {
+        if (!epItem.thumb || !epItem.hasRealEpName) {
+            const applyResolvedMap = updatedMap => {
                 if (!btn.isConnected || !updatedMap) return;
                 const found = updatedMap.get(`${epItem.seasonNum}:${epItem.episodeNum}`) || {};
                 const bestThumb = found.thumb || updatedMap.get('_showPoster') || epItem.thumb || '';
@@ -270,7 +274,27 @@ window.attachEpisodeNavOverlay = function(containerEl, entry, meta, serverPref, 
                     epItem.displayTitle = `${epItem.showTitle || 'Series'} ${epItem.episodeCode} · ${bestName}`;
                     applyEpBtnVisual(bestThumb, bestName);
                 }
-            });
+            };
+            if (window.__mrEnsureSeasonMeta) {
+                window.__mrEnsureSeasonMeta(imdbId, epItem.seasonNum, applyResolvedMap);
+            } else {
+                // Direct lightweight Worker fallback when Movies module wasn't opened yet (e.g. mobile Notice shortcut)
+                Promise.resolve().then(async () => {
+                    try {
+                        const r = await fetch(`${workerBase}/?action=tmdb_season&id=${encodeURIComponent(imdbId)}&s=${encodeURIComponent(epItem.seasonNum)}`);
+                        const d = r.ok ? await r.json().catch(() => null) : null;
+                        const eps = Array.isArray(d?.episodes) ? d.episodes : [];
+                        if (eps.length && btn.isConnected) {
+                            const m2 = new Map();
+                            for (const ep of eps) {
+                                const s = Number(ep?.season || 0), n = Number(ep?.number || 0);
+                                if (s && n) m2.set(`${s}:${n}`, { name: String(ep.name || '').trim(), thumb: ep.image?.medium || ep.image?.original || '' });
+                            }
+                            applyResolvedMap(m2);
+                        }
+                    } catch {}
+                });
+            }
         }
     };
     if (prevEp) makeBtn(prevEp, 'prev');
@@ -373,6 +397,9 @@ window.launchPlayableSourceAt = function(entry, startIdx = 0, meta = {}) {
             fallbackUrls: remainingNonEmbed.slice(1).map(x => x.url),
             epEntry: entry,
             epMeta: meta,
+            preserveOrientation: meta.preserveOrientation || '',
+            preserveFullscreen: Boolean(meta.preserveFullscreen),
+            autoLandscape: meta.preserveOrientation ? meta.preserveOrientation === 'landscape' : meta.autoLandscape,
             serverPref: { type: curItem.type, typeOccurrence: curItem.typeOccurrence || 0 },
             onSwitchSourceRequest: list.length > 1 ? () => {
                 document.getElementById('pro-stream-player-modal')?.remove();
@@ -524,8 +551,8 @@ window.openSourcePlayer = function(links, options = {}) {
         if (!view.isConnected) return;
         view.classList.add('is-ui-hidden');
         if (isFineHover()) sensor.style.pointerEvents = 'auto';
-        else if (!document.fullscreenElement && document.activeElement === frame) {
-            try { view.focus({ preventScroll: true }); } catch {}
+        if (document.activeElement === frame) {
+            try { view.focus({ preventScroll: true }); window.focus?.(); } catch {}
         }
     };
     const wakeEmbedUi = () => {
@@ -533,7 +560,7 @@ window.openSourcePlayer = function(links, options = {}) {
         view.classList.remove('is-ui-hidden');
         sensor.style.pointerEvents = 'none';
         clearTimeout(embIdleTimer);
-        embIdleTimer = setTimeout(hideEmbedUi, 4000);
+        embIdleTimer = setTimeout(hideEmbedUi, 3500);
     };
     sensor.addEventListener('pointermove', wakeEmbedUi, { passive: true });
     sensor.addEventListener('pointerdown', wakeEmbedUi, { passive: true });
@@ -594,6 +621,7 @@ window.openSourcePlayer = function(links, options = {}) {
         else label.textContent = 'Embed failed · Tap All Servers or Close';
     };
     stageWrap.append(frame, sensor);
+    stageWrap._pspGetOriState = () => ({ landscape: window.innerWidth >= window.innerHeight, fullscreen: Boolean(document.fullscreenElement) });
     view.append(stageWrap, bar);
     document.body.appendChild(view);
     if (options.epEntry && window.attachEpisodeNavOverlay) {
@@ -1035,6 +1063,13 @@ window.openSourcePlayer = function(links, options = {}) {
                 const isFineHoverDevice = () => {
                     try { return window.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches === true; } catch { return false; }
                 };
+                const rearmDriveTapDetection = () => {
+                    if (!root.isConnected || curEngine !== 'cloud') return;
+                    const act = document.activeElement;
+                    if (act && (act === activeDriveFrame || act.classList?.contains('psp-cloud-frame') || act.tagName === 'IFRAME')) {
+                        try { root.tabIndex = -1; root.focus({ preventScroll: true }); window.focus?.(); } catch {}
+                    }
+                };
                 const setUiHidden = hide => {
                     head.classList.toggle('is-idle', hide);
                     ctrl.classList.toggle('is-idle', hide);
@@ -1043,15 +1078,16 @@ window.openSourcePlayer = function(links, options = {}) {
                     if (cloudSensor) {
                         cloudSensor.style.pointerEvents = (hide && curEngine === 'cloud' && isFineHoverDevice()) ? 'auto' : 'none';
                     }
-                    if (hide && curEngine === 'cloud' && !isFineHoverDevice() && !document.fullscreenElement && document.activeElement?.classList?.contains('psp-cloud-frame')) {
-                        try { root.tabIndex = -1; root.focus({ preventScroll: true }); } catch {}
+                    if (hide && curEngine === 'cloud') {
+                        rearmDriveTapDetection();
+                        setTimeout(() => { if (head.classList.contains('is-idle')) rearmDriveTapDetection(); }, 180);
                     }
                 };
                 const wakeUi = () => {
                     if (locked) return;
                     setUiHidden(false);
                     clearTimeout(idleTimer);
-                    idleTimer = setTimeout(() => setUiHidden(true), 4000);
+                    idleTimer = setTimeout(() => setUiHidden(true), 3500);
                 };
                 if (cloudSensor) {
                     cloudSensor.addEventListener('pointermove', wakeUi, { passive: true });
@@ -1868,15 +1904,17 @@ window.openSourcePlayer = function(links, options = {}) {
                 // Default Landscape + Auto-Rotate Detection + Fullscreen Helper
                 const isVideoMedia = cfg.mediaKind !== 'audio';
                 const hasNativeFullscreen = () => document.fullscreenElement === root || document.webkitFullscreenElement === root;
-                let manualFullscreen = false;
+                let manualFullscreen = Boolean(cfg.preserveFullscreen);
+                let ownFullscreenActive = false;
                 const isFsActive = () => hasNativeFullscreen() || manualFullscreen;
-                const isNativeLandscape = () => window.innerWidth > window.innerHeight || String(screen.orientation?.type || '').startsWith('landscape');
+                const isNativeLandscape = () => window.innerWidth > window.innerHeight;
                 const isVisualLandscape = () => root.classList.contains('is-css-rotated-to-portrait') ? false : (root.classList.contains('is-css-rotated') || isNativeLandscape());
                 const fsBtn = root.querySelector('[data-psp-fs]');
                 const rotateBtn = root.querySelector('[data-psp-rotate]');
                 const driveFsBtn = root.querySelector('[data-psp-drive-fs]');
                 const driveRotateBtn = root.querySelector('[data-psp-drive-rotate]');
-                let manualOrientation = isVideoMedia ? 'landscape' : null; // null = follow OS Auto-Rotate
+                let manualOrientation = cfg.preserveOrientation || (isVideoMedia ? 'landscape' : null); // null = follow OS Auto-Rotate
+                root._pspGetOriState = () => ({ landscape: isVisualLandscape(), fullscreen: isFsActive() });
                 let osAutoRotateDetected = false;
                 let ignoreOriUntil = 0;
                 let prevNativeLand = isNativeLandscape();
@@ -2004,7 +2042,15 @@ window.openSourcePlayer = function(links, options = {}) {
                     if (activeDriveFrame) requestAnimationFrame(() => fitDriveLandscapeViewport(activeDriveFrame));
                 };
                 const onFsChange = () => {
-                    if (!hasNativeFullscreen()) manualFullscreen = false;
+                    if (root.dataset.pspSwitchingEp === '1') return;
+                    const nowFsOnRoot = hasNativeFullscreen();
+                    if (nowFsOnRoot) {
+                        ownFullscreenActive = true;
+                    } else if (!ownFullscreenActive) {
+                        // Ignore stale fullscreenchange events fired when replacing the previous episode's modal
+                        return;
+                    }
+                    if (!nowFsOnRoot) manualFullscreen = false;
                     ignoreOriUntil = Date.now() + 900;
                     if (!isFsActive()) {
                         unlockOrientation();
@@ -2017,8 +2063,11 @@ window.openSourcePlayer = function(links, options = {}) {
                     syncFsIcon();
                     syncRotateUi();
                 };
-                document.addEventListener('fullscreenchange', onFsChange);
-                document.addEventListener('webkitfullscreenchange', onFsChange);
+                setTimeout(() => {
+                    if (!root.isConnected) return;
+                    document.addEventListener('fullscreenchange', onFsChange);
+                    document.addEventListener('webkitfullscreenchange', onFsChange);
+                }, 60);
                 screen.orientation?.addEventListener?.('change', onNativeOrientationChange);
                 window.addEventListener('orientationchange', onNativeOrientationChange);
                 window.addEventListener('resize', onNativeOrientationChange);
@@ -2648,12 +2697,26 @@ window.openSourcePlayer = function(links, options = {}) {
                 };
                 document.addEventListener('keydown', onKey);
 
-                if (isVideoMedia && cfg.autoLandscape !== false) {
-                    if (isNativeLandscape()) {
-                        manualOrientation = null; // Already landscape (or OS Auto-Rotate active): leave unlocked
+                if (cfg.preserveOrientation === 'portrait') {
+                    manualOrientation = 'portrait';
+                    manualFullscreen = Boolean(cfg.preserveFullscreen);
+                    root.classList.remove('is-css-rotated');
+                    if (cfg.preserveFullscreen && !isFsActive()) {
+                        const out = reqFullscreenHideUi();
+                        if (out && typeof out.then === 'function') out.then(() => { enterPortraitWithFallback(); syncFsIcon(); }).catch(() => { enterPortraitWithFallback(); syncFsIcon(); });
+                        else enterPortraitWithFallback();
+                    } else {
+                        enterPortraitWithFallback();
+                    }
+                    syncFsIcon();
+                } else if (isVideoMedia && (cfg.preserveOrientation === 'landscape' || cfg.autoLandscape !== false)) {
+                    if (isNativeLandscape() && !cfg.preserveFullscreen) {
+                        manualOrientation = cfg.preserveOrientation === 'landscape' ? 'landscape' : null;
                         syncRotateUi();
                     } else {
                         manualFullscreen = true;
+                        manualOrientation = 'landscape';
+                        if (!isNativeLandscape()) applyCssRotateFallback(true);
                         syncFsIcon();
                         const out = reqFullscreenHideUi();
                         if (out && typeof out.then === 'function') out.then(() => { enterLandscapeWithFallback(); syncFsIcon(); }).catch(() => { enterLandscapeWithFallback(); syncFsIcon(); });
