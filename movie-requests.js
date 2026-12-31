@@ -7224,10 +7224,6 @@
     if (!trendingFeed.loaded) loadTrendingFeeds();
   }
 
-  const HERO_UI_MODE_KEY = "mr_hero_ui_mode_v2";
-  let currentHeroUiMode = (() => {
-    try { return localStorage.getItem(HERO_UI_MODE_KEY) === "old" ? "old" : "new"; } catch { return "new"; }
-  })();
   let _heroStretchTmp1 = null, _heroStretchTmp2 = null;
   function paintHeroStretchCanvas(slideEl, imgEl) {
     const cvs = slideEl?.querySelector("[data-mr-hero-bg-stretch]");
@@ -7275,36 +7271,11 @@
       cvs.dataset.mrPaintedSrc = imgEl.currentSrc || imgEl.getAttribute("src") || "";
     } catch {}
   }
-  function applyHeroUiMode(mode) {
-    currentHeroUiMode = mode === "old" ? "old" : "new";
-    try { localStorage.setItem(HERO_UI_MODE_KEY, currentHeroUiMode); } catch {}
-    document.documentElement.classList.toggle("mr-ui-new", currentHeroUiMode === "new");
-    document.querySelectorAll("[data-mr-ui-mode-btn]").forEach(btn => {
-      const isAct = btn.dataset.mrUiModeBtn === currentHeroUiMode;
-      btn.classList.toggle("is-active", isAct);
-      btn.setAttribute("aria-pressed", isAct ? "true" : "false");
-    });
-    if (currentHeroUiMode === "new") {
-      document.querySelectorAll("#movie-detail-sheet .mr-cinema-slide").forEach(slide => {
-        const imgEl = slide.querySelector(".mr-cinema-bg-img");
-        if (imgEl && imgEl.naturalWidth) paintHeroStretchCanvas(slide, imgEl);
-      });
-    }
-  }
-  applyHeroUiMode(currentHeroUiMode);
-
   function mountPortalFooterDock(footEl, getScrollerFn, suffix) {
     if (!footEl) return () => {};
     if (!footEl.dataset.mrDockInit) {
       footEl.dataset.mrDockInit = "1";
-      footEl.innerHTML = `<div class="mr-foot-theme-slot" data-mr-foot-theme></div><div class="mr-foot-ui-toggle" role="group" aria-label="Hero UI style"><button type="button" class="mr-ui-mode-btn${currentHeroUiMode === "old" ? " is-active" : ""}" data-mr-ui-mode-btn="old" aria-pressed="${currentHeroUiMode === "old" ? "true" : "false"}">Old</button><button type="button" class="mr-ui-mode-btn${currentHeroUiMode === "new" ? " is-active" : ""}" data-mr-ui-mode-btn="new" aria-pressed="${currentHeroUiMode === "new" ? "true" : "false"}">New</button></div><button type="button" class="mr-dock-top-btn" data-mr-dock-top aria-label="Back to top" title="Back to top"><span class="mr-dock-ring-wrap"><svg class="mr-dock-ring" viewBox="0 0 24 24" aria-hidden="true"><circle class="mr-dock-ring-track" cx="12" cy="12" r="9.5"></circle><circle class="mr-dock-ring-prog" data-mr-dock-ring cx="12" cy="12" r="9.5" stroke-dasharray="59.69" stroke-dashoffset="59.69"></circle></svg><svg class="mr-dock-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6M12 8v10"></path></svg></span><span>Top</span></button>`;
-      footEl.querySelectorAll("[data-mr-ui-mode-btn]").forEach(btn => {
-        btn.addEventListener("click", (ev) => {
-          ev.preventDefault();
-          ev.stopPropagation();
-          applyHeroUiMode(btn.dataset.mrUiModeBtn);
-        });
-      });
+      footEl.innerHTML = `<div class="mr-foot-theme-slot" data-mr-foot-theme></div><button type="button" class="mr-dock-top-btn" data-mr-dock-top aria-label="Back to top" title="Back to top"><span class="mr-dock-ring-wrap"><svg class="mr-dock-ring" viewBox="0 0 24 24" aria-hidden="true"><circle class="mr-dock-ring-track" cx="12" cy="12" r="9.5"></circle><circle class="mr-dock-ring-prog" data-mr-dock-ring cx="12" cy="12" r="9.5" stroke-dasharray="59.69" stroke-dashoffset="59.69"></circle></svg><svg class="mr-dock-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6M12 8v10"></path></svg></span><span>Top</span></button>`;
       const themeSlot = footEl.querySelector("[data-mr-foot-theme]");
       const mirror = window.createThemeSwitchMirror?.(`night-mode-checkbox-mr-${suffix || "portal"}`);
       if (themeSlot && mirror) themeSlot.appendChild(mirror);
@@ -10400,7 +10371,7 @@
     const alive = () => !stopped && a.ownerDocument === document && body.isConnected && state.activeDetailItem?.uid === item.uid;
     const markInitial = () => {
       if (!stopped && active === a && a.naturalWidth) {
-        if (currentHeroUiMode === "new") paintHeroStretchCanvas(slideA, a);
+        paintHeroStretchCanvas(slideA, a);
         a.classList.add("is-loaded");
         slideA.classList.add("is-loaded");
       }
@@ -10437,7 +10408,7 @@
           incoming.setAttribute("aria-hidden", "true");
           nextSlide.appendChild(nextCvs);
           nextSlide.appendChild(incoming);
-          if (currentHeroUiMode === "new") paintHeroStretchCanvas(nextSlide, incoming);
+          paintHeroStretchCanvas(nextSlide, incoming);
           outSlide.insertAdjacentElement("afterend", nextSlide);
           void nextSlide.offsetWidth;
           incoming.classList.add("is-loaded");

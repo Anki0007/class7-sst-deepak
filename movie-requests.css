@@ -8333,83 +8333,27 @@ html.day-theme-active .mr-req-card:not(.has-show-theme) .mr-hero-tagline.mr-req-
   color: #d97706;
 }
 /* =========================================================
-   OLD / NEW UI SWITCH PILL & NEW SPLIT-STRETCH HERO BACKDROP
-   Preserves Old UI 100% cleanly; zero backdrop-filter cost.
+   ATOMIC SPLIT-STRETCH HERO BACKDROP
+   Sharp fill on right from behind poster rim; smooth blurred stretch behind poster to left edge.
+   Zero backdrop-filter cost for low-end Android devices.
    ========================================================= */
-.mr-foot-ui-toggle {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px;
-  gap: 2px;
-  border-radius: 9999px;
-  background: rgba(15, 23, 42, 0.72);
-  border: 1px solid var(--mr-border-hi, rgba(148, 163, 184, 0.32));
-}
-html.day-theme-active .mr-foot-ui-toggle {
-  background: #e2e8f0;
-  border-color: #cbd5e1;
-}
-#movie-detail-sheet.has-show-theme .mr-foot-ui-toggle {
-  border-color: var(--mr-bot-bd, var(--mr-border-hi));
-}
-.mr-ui-mode-btn {
-  appearance: none;
-  border: 0;
-  margin: 0;
-  height: 20px;
-  padding: 0 9px;
-  border-radius: 9999px;
-  background: transparent;
-  color: var(--mr-muted, #94a3b8);
-  font-family: inherit;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.01em;
-  line-height: 1;
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: background-color 0.16s ease, color 0.16s ease;
-}
-.mr-ui-mode-btn:active {
-  transform: scale(0.95);
-}
-.mr-ui-mode-btn.is-active {
-  background: linear-gradient(135deg, #3b82f6, #6366f1);
-  color: #ffffff;
-  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35);
-}
-html.day-theme-active .mr-ui-mode-btn {
-  color: #475569;
-}
-html.day-theme-active .mr-ui-mode-btn.is-active {
-  color: #ffffff;
-}
-#movie-detail-sheet.has-show-theme .mr-ui-mode-btn.is-active {
-  background: var(--mr-acc-text, #60a5fa);
-  color: #060913;
-}
-html.day-theme-active #movie-detail-sheet.has-show-theme .mr-ui-mode-btn.is-active {
-  background: var(--mr-acc-text, #2563eb);
-  color: #ffffff;
-}
 .mr-cinema-slide {
   position: absolute;
   inset: 0;
   pointer-events: none;
+  opacity: 0;
+  will-change: opacity;
+  transition: opacity 0.88s ease-in-out;
 }
-.mr-cinema-bg-stretch {
-  display: none;
-}
-html.mr-ui-new #movie-detail-sheet .mr-cinema-hero {
+#movie-detail-sheet .mr-cinema-hero {
   --mr-hero-split: max(109px, calc((100vw - 424px) / 2 + 109px));
 }
 @media (max-width: 355px) {
-  html.mr-ui-new #movie-detail-sheet .mr-cinema-hero {
+  #movie-detail-sheet .mr-cinema-hero {
     --mr-hero-split: 91px;
   }
 }
-/* Exact Old UI backdrop height + bottom fade; each slide fades atomically as one composite layer. */
-html.mr-ui-new #movie-detail-sheet .mr-cinema-backdrop {
+#movie-detail-sheet .mr-cinema-backdrop {
   top: 0 !important;
   left: 0 !important;
   width: 100% !important;
@@ -8417,28 +8361,23 @@ html.mr-ui-new #movie-detail-sheet .mr-cinema-backdrop {
   -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 76%, rgba(0, 0, 0, 0.82) 88%, rgba(0, 0, 0, 0.4) 95%, transparent 100%) !important;
   mask-image: linear-gradient(180deg, #000 0%, #000 76%, rgba(0, 0, 0, 0.82) 88%, rgba(0, 0, 0, 0.4) 95%, transparent 100%) !important;
 }
-html.mr-ui-new #movie-detail-sheet .mr-cinema-slide {
-  opacity: 0;
-  will-change: opacity;
-  transition: opacity 0.88s ease-in-out;
-}
-html.mr-ui-new #movie-detail-sheet .mr-cinema-slide.is-loaded {
+#movie-detail-sheet .mr-cinema-slide.is-loaded {
   opacity: 0.74;
 }
-html.mr-ui-new.day-theme-active #movie-detail-sheet .mr-cinema-slide.is-loaded {
+html.day-theme-active #movie-detail-sheet .mr-cinema-slide.is-loaded {
   opacity: 0.66;
 }
-html.mr-ui-new #movie-detail-sheet.has-show-theme .mr-cinema-slide.is-loaded {
+#movie-detail-sheet.has-show-theme .mr-cinema-slide.is-loaded {
   opacity: 0.92;
 }
-html.mr-ui-new.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-slide.is-loaded {
+html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-slide.is-loaded {
   opacity: 0.88;
 }
 @media (prefers-contrast: more) {
-  html.mr-ui-new #movie-detail-sheet:not(.has-show-theme) .mr-cinema-slide.is-loaded { opacity: 0.16; }
-  html.mr-ui-new.day-theme-active #movie-detail-sheet:not(.has-show-theme) .mr-cinema-slide.is-loaded { opacity: 0.10; }
+  #movie-detail-sheet:not(.has-show-theme) .mr-cinema-slide.is-loaded { opacity: 0.16; }
+  html.day-theme-active #movie-detail-sheet:not(.has-show-theme) .mr-cinema-slide.is-loaded { opacity: 0.10; }
 }
-html.mr-ui-new #movie-detail-sheet .mr-cinema-bg-stretch {
+#movie-detail-sheet .mr-cinema-bg-stretch {
   display: block;
   position: absolute;
   top: 0;
@@ -8449,9 +8388,8 @@ html.mr-ui-new #movie-detail-sheet .mr-cinema-bg-stretch {
   pointer-events: none;
   opacity: 1 !important;
 }
-/* Both children inside .mr-cinema-slide remain opacity:1 so alpha stays strictly 1.00 across transition zone (0 seam!). */
-html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-cinema-slide > .mr-cinema-bg-img,
-html.mr-ui-new.day-theme-active #movie-detail-sheet .mr-cinema-hero .mr-cinema-slide > .mr-cinema-bg-img {
+#movie-detail-sheet .mr-cinema-hero .mr-cinema-slide > .mr-cinema-bg-img,
+html.day-theme-active #movie-detail-sheet .mr-cinema-hero .mr-cinema-slide > .mr-cinema-bg-img {
   position: absolute !important;
   top: 0 !important;
   left: var(--mr-hero-split) !important;
@@ -8465,6 +8403,6 @@ html.mr-ui-new.day-theme-active #movie-detail-sheet .mr-cinema-hero .mr-cinema-s
   -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.08) 3%, rgba(0, 0, 0, 0.35) 6.5%, rgba(0, 0, 0, 0.72) 10%, rgba(0, 0, 0, 0.94) 13%, #000 16%, #000 100%) !important;
   mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.08) 3%, rgba(0, 0, 0, 0.35) 6.5%, rgba(0, 0, 0, 0.72) 10%, rgba(0, 0, 0, 0.94) 13%, #000 16%, #000 100%) !important;
 }
-html.mr-ui-new #movie-detail-sheet .mr-hero-poster {
+#movie-detail-sheet .mr-hero-poster {
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(255, 255, 255, 0.16);
 }
