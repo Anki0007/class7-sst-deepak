@@ -10338,7 +10338,13 @@
     };
     const buffer = createHeroImageBuffer(a, pool);
     const alive = () => !stopped && a.ownerDocument === document && body.isConnected && state.activeDetailItem?.uid === item.uid;
-    const markInitial = () => { if (!stopped && active === a && a.naturalWidth) { a.classList.add("is-loaded"); body.querySelector(".mr-cinema-hero")?.classList.add("has-backdrop-art"); } };
+        const syncBackdropArtClass = (imgEl) => {
+      const heroEl = body.querySelector(".mr-cinema-hero");
+      if (!heroEl || !imgEl) return;
+      const isLand = imgEl.naturalWidth > 0 && imgEl.naturalWidth >= imgEl.naturalHeight * 1.12;
+      heroEl.classList.toggle("has-backdrop-art", isLand);
+    };
+    const markInitial = () => { if (!stopped && active === a && a.naturalWidth) { a.classList.add("is-loaded"); syncBackdropArtClass(a); } };
     a.addEventListener("load", markInitial);
     if (a.complete && a.naturalWidth) markInitial();
     const tick = () => {
@@ -10361,7 +10367,7 @@
           outgoing.insertAdjacentElement("afterend", incoming);
           void incoming.offsetWidth;
           incoming.classList.add("is-loaded");
-          body.querySelector(".mr-cinema-hero")?.classList.add("has-backdrop-art");
+          syncBackdropArtClass(incoming);
           outgoing.classList.remove("is-loaded");
           active = incoming;
           finishFade = () => {
@@ -10545,6 +10551,15 @@
     const adultInfo = getAdultBlurState(item);
     if (item._spatialPalette) setSheetSpatialTheme(document.getElementById("movie-detail-sheet"), item._spatialPalette);
     const heroSlides = collectHeroSlides(item).map(moderatedArtwork);
+    const hasTrueLandscapeSlide = Boolean(
+      (Array.isArray(item?.olaBackdrops) && item.olaBackdrops.length)
+      || (Array.isArray(item?.backgrounds) && item.backgrounds.length)
+      || (Array.isArray(item?.backdrops) && item.backdrops.length)
+      || (Array.isArray(item?.gallery) && item.gallery.length)
+      || item?.background
+      || item?.backdrop
+      || (item?.imdbId && /^tt\d{6,10}$/i.test(item.imdbId))
+    );
     const blurCls = adultInfo.blur ? " mr-adult-blur" : "";
     const heroBgHtml = `<img class="mr-cinema-bg-img is-layer-a${blurCls}" data-mr-hero-bg="a" data-mr-hero-bg-img ${heroSlides[0] ? `src="${esc(heroSlides[0])}"` : ""} alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" /><img class="mr-cinema-bg-img is-layer-b${blurCls}" data-mr-hero-bg="b" alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />`;
     const eyebrowParts = [esc(getMediaTypeLabel(item).toUpperCase())];
@@ -10552,7 +10567,7 @@
     if (item.runtime) eyebrowParts.push(esc(item.runtime));
 
     const detailHtml = `
-      <div class="mr-cinema-hero has-detail-fade-anchor${heroSlides[0] ? " has-backdrop-art" : ""}${state.activeDetailState.trailerOpen ? " has-trailer-open" : ""}${(ageGateBanner || quotaSlots.topHtml) ? " has-detail-notice" : ""}">
+      <div class="mr-cinema-hero has-detail-fade-anchor${(heroSlides[0] && hasTrueLandscapeSlide) ? " has-backdrop-art" : ""}${state.activeDetailState.trailerOpen ? " has-trailer-open" : ""}${(ageGateBanner || quotaSlots.topHtml) ? " has-detail-notice" : ""}">
         <div class="mr-cinema-backdrop" aria-hidden="true">${heroBgHtml}</div>
         <div class="mr-cinema-bg-scrim" aria-hidden="true"></div>
         <div class="mr-cinema-bg-tint" aria-hidden="true"></div>
