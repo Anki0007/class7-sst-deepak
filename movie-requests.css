@@ -8302,12 +8302,32 @@ html.day-theme-active #movie-detail-sheet.has-show-theme .mr-ui-mode-btn.is-acti
   color: #ffffff;
 }
 
-/* ---------- NEW UI: Framed Uncropped Backdrop + Bento Identity Card (Zero Crop, Zero Blurry Band, Zero Void) ---------- */
+/* ---------- NEW UI: Edge-to-Edge IMAX Premiere Showcase (Tadkta Bhadkta WOW UI, Zero Crop, Zero Void) ---------- */
 html.mr-ui-new #movie-detail-sheet .mr-cinema-hero {
-  padding: 10px 13px 12px !important;
+  position: relative;
+  margin: 0 0 12px 0 !important;
+  padding: 0 0 16px 0 !important;
+  border-radius: 0 0 24px 24px !important;
   overflow: hidden;
-  border-bottom: 1px solid var(--mr-border);
-  margin-bottom: 11px;
+  background:
+    radial-gradient(ellipse 105% 58% at 18% 42%, hsla(var(--mr-show-h, 224), 92%, 52%, 0.34) 0%, transparent 66%),
+    radial-gradient(ellipse 90% 52% at 92% 76%, hsla(var(--mr-show-h2, 285), 88%, 50%, 0.26) 0%, transparent 68%),
+    linear-gradient(180deg, #070b17 0%, #0b1123 55%, #060914 100%) !important;
+  border: 0 !important;
+  border-bottom: 1.5px solid hsla(var(--mr-show-h, 224), 86%, 70%, 0.42) !important;
+  box-shadow:
+    0 14px 34px -8px rgba(0, 0, 0, 0.72),
+    0 4px 24px -6px hsla(var(--mr-show-h, 224), 90%, 54%, 0.34) !important;
+}
+html.mr-ui-new.day-theme-active #movie-detail-sheet .mr-cinema-hero {
+  background:
+    radial-gradient(ellipse 100% 54% at 15% 44%, hsla(var(--mr-show-h, 224), 88%, 68%, 0.24) 0%, transparent 66%),
+    radial-gradient(ellipse 90% 50% at 88% 82%, hsla(var(--mr-show-h2, 285), 82%, 70%, 0.20) 0%, transparent 68%),
+    linear-gradient(180deg, #f8faff 0%, #ffffff 62%, #f1f5fe 100%) !important;
+  border-bottom: 1.5px solid hsla(var(--mr-show-h, 224), 68%, 54%, 0.34) !important;
+  box-shadow:
+    0 12px 28px -8px rgba(15, 23, 42, 0.14),
+    0 4px 18px -6px hsla(var(--mr-show-h, 224), 78%, 56%, 0.20) !important;
 }
 html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-cinema-bg-scrim,
 html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-cinema-bg-tint {
@@ -8319,20 +8339,21 @@ html.mr-ui-new #movie-detail-sheet .mr-cinema-backdrop {
   top: auto;
   left: auto;
   width: 100%;
-  margin: 0 0 11px 0;
-  border-radius: 14px;
+  margin: 0;
+  border-radius: 0;
   overflow: hidden;
-  background: #060912;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.44);
+  background: #03050b;
+  border: 0;
+  border-bottom: 3px solid hsl(var(--mr-show-h, 224), 88%, 60%);
+  box-shadow: 0 10px 28px -6px hsla(var(--mr-show-h, 224), 92%, 50%, 0.45);
   -webkit-mask-image: none !important;
   mask-image: none !important;
   z-index: 2;
 }
 html.mr-ui-new.day-theme-active #movie-detail-sheet .mr-cinema-backdrop {
-  background: #0f172a;
-  border-color: rgba(15, 23, 42, 0.14);
-  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.16);
+  background: #060913;
+  border-bottom-color: hsl(var(--mr-show-h, 224), 82%, 54%);
+  box-shadow: 0 10px 24px -6px hsla(var(--mr-show-h, 224), 78%, 46%, 0.32);
 }
 html.mr-ui-new #movie-detail-sheet .mr-cinema-hero.has-backdrop-art .mr-cinema-backdrop {
   display: block;
@@ -8341,7 +8362,7 @@ html.mr-ui-new #movie-detail-sheet .mr-cinema-hero.has-backdrop-art .mr-cinema-b
 }
 @supports not (aspect-ratio: 16 / 9) {
   html.mr-ui-new #movie-detail-sheet .mr-cinema-hero.has-backdrop-art .mr-cinema-backdrop {
-    height: 196px;
+    height: 210px;
   }
 }
 html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-cinema-backdrop > .mr-cinema-bg-img,
@@ -8362,85 +8383,101 @@ html.mr-ui-new.day-theme-active #movie-detail-sheet .mr-cinema-hero .mr-cinema-b
 html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-cinema-row {
   position: relative;
   z-index: 3;
-  margin-top: 0;
-  padding: 10px;
-  border-radius: 14px;
-  background: rgba(12, 17, 29, 0.66);
-  border: 1px solid var(--mr-bar-bd, rgba(255, 255, 255, 0.14));
+  margin-top: 14px;
+  padding: 0 14px;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
   display: flex;
   flex-direction: row;
   align-items: center;
   text-align: left;
-  gap: 12px;
-}
-html.mr-ui-new.day-theme-active #movie-detail-sheet .mr-cinema-hero .mr-cinema-row {
-  background: rgba(255, 255, 255, 0.78);
-  border-color: var(--mr-bar-bd, rgba(15, 23, 42, 0.12));
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+  gap: 14px;
 }
 html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-hero-art {
   flex: 0 0 auto;
 }
 html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-hero-poster {
-  flex: 0 0 98px;
-  width: 98px;
-  height: 144px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+  flex: 0 0 94px;
+  width: 94px;
+  height: 138px;
+  border-radius: 13px;
+  border: 2px solid hsla(var(--mr-show-h, 224), 90%, 74%, 0.72);
+  box-shadow:
+    0 12px 26px rgba(0, 0, 0, 0.65),
+    0 0 22px -2px hsla(var(--mr-show-h, 224), 92%, 56%, 0.52);
 }
 html.mr-ui-new.day-theme-active #movie-detail-sheet .mr-cinema-hero .mr-hero-poster {
-  border-color: rgba(15, 23, 42, 0.14);
-  box-shadow: 0 5px 14px rgba(15, 23, 42, 0.14);
+  border: 2px solid hsl(var(--mr-show-h, 224), 72%, 56%);
+  box-shadow:
+    0 10px 24px rgba(15, 23, 42, 0.24),
+    0 0 18px -4px hsla(var(--mr-show-h, 224), 78%, 54%, 0.35);
 }
 html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-hero-info {
   flex: 1 1 auto;
   min-width: 0;
   padding-top: 0 !important;
-  min-height: 0 !important;
+  min-height: 130px !important;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   text-align: left;
   justify-content: center;
-  gap: 4px;
+  gap: 6px;
 }
 html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  padding: 3.5px 10px;
+  border-radius: 999px;
   font-size: 9.5px;
-  font-weight: 800;
+  font-weight: 900;
   letter-spacing: 0.09em;
-  color: var(--mr-acc-text, #93c5fd) !important;
-  text-shadow: none !important;
+  background: linear-gradient(135deg, hsla(var(--mr-show-h, 224), 90%, 56%, 0.34), hsla(var(--mr-show-h2, 280), 86%, 52%, 0.24));
+  border: 1px solid hsla(var(--mr-show-h, 224), 88%, 74%, 0.55);
+  color: #f8fafc !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35) !important;
   margin: 0;
 }
 html.mr-ui-new.day-theme-active #movie-detail-sheet .mr-cinema-hero .mr-hero-eyebrow {
-  color: var(--mr-acc-text, #1d4ed8) !important;
+  background: linear-gradient(135deg, hsla(var(--mr-show-h, 224), 88%, 56%, 0.16), hsla(var(--mr-show-h2, 280), 82%, 58%, 0.12));
+  border-color: hsla(var(--mr-show-h, 224), 76%, 48%, 0.38);
+  color: hsl(var(--mr-show-h, 224), 78%, 36%) !important;
+  text-shadow: none !important;
 }
 html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-hero-title {
-  font-size: 19px;
+  font-size: 23px;
   font-weight: 900;
-  line-height: 1.15;
-  letter-spacing: -0.015em;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
   color: #ffffff !important;
-  text-shadow: none !important;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.55) !important;
   margin: 0;
 }
 html.mr-ui-new.day-theme-active #movie-detail-sheet .mr-cinema-hero .mr-hero-title {
-  color: #0b1324 !important;
+  color: #081022 !important;
+  text-shadow: none !important;
 }
 html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-hero-tagline {
-  font-size: 11px;
+  font-size: 11.5px;
   line-height: 1.28;
   font-style: italic;
-  color: var(--mr-text-2, #cbd5e1) !important;
+  font-weight: 600;
+  color: #e2e8f0 !important;
   text-shadow: none !important;
-  opacity: 0.88;
-  margin: 0;
+  padding-left: 8px;
+  border-left: 3px solid hsl(var(--mr-show-h, 224), 90%, 66%);
+  opacity: 0.95;
+  margin: 1px 0;
 }
-html.mr-ui-new.day-theme-active #movie-detail-sheet .mr-cinema-hero .mr-hero-tagline,
+html.mr-ui-new.day-theme-active #movie-detail-sheet .mr-cinema-hero .mr-hero-tagline {
+  color: #1e293b !important;
+  border-left-color: hsl(var(--mr-show-h, 224), 78%, 50%);
+}
 html.mr-ui-new.day-theme-active #movie-detail-sheet .mr-cinema-hero .mr-hero-alt,
 html.mr-ui-new.day-theme-active #movie-detail-sheet .mr-cinema-hero .mr-hero-parent {
-  color: #334155 !important;
+  color: #475569 !important;
   text-shadow: none !important;
 }
 html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-hero-alt,
@@ -8453,7 +8490,7 @@ html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-hero-rating-row {
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-start;
-  gap: 5px;
+  gap: 7px;
 }
 html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-hero-score,
 html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-hero-votes,
@@ -8480,64 +8517,104 @@ html.mr-ui-new.day-theme-active #movie-detail-sheet .mr-score-cell:first-child .
   color: #475569 !important;
 }
 html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-genre-row {
-  margin-top: 9px;
+  margin-top: 12px;
+  padding: 0 14px;
+  border-top: 0;
   justify-content: flex-start;
   gap: 6px;
 }
 html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-genre-pill {
-  padding: 3.5px 10px;
-  font-size: 10px;
-  font-weight: 700;
+  padding: 4.5px 11px;
+  font-size: 10.5px;
+  font-weight: 800;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid var(--mr-bar-bd, rgba(255, 255, 255, 0.18));
+  background: linear-gradient(135deg, hsla(var(--mr-show-h, 224), 56%, 28%, 0.65), hsla(var(--mr-show-h2, 275), 52%, 24%, 0.55));
+  border: 1px solid hsla(var(--mr-show-h, 224), 80%, 70%, 0.36);
+  color: #f8fafc;
+  box-shadow: 0 3px 10px -4px rgba(0, 0, 0, 0.45);
 }
 html.mr-ui-new.day-theme-active #movie-detail-sheet .mr-cinema-hero .mr-genre-pill {
-  background: rgba(255, 255, 255, 0.86);
-  border-color: var(--mr-bar-bd, rgba(15, 23, 42, 0.14));
+  background: linear-gradient(135deg, hsla(var(--mr-show-h, 224), 78%, 95%, 0.96), hsla(var(--mr-show-h2, 275), 72%, 94%, 0.92));
+  border-color: hsla(var(--mr-show-h, 224), 60%, 54%, 0.30);
   color: #0f172a;
+  box-shadow: 0 2px 8px -3px hsla(var(--mr-show-h, 224), 60%, 44%, 0.16);
 }
 html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-cta-row {
-  margin-top: 10px;
-  gap: 8px;
+  margin-top: 12px;
+  padding: 0 14px;
+  gap: 9px;
 }
 html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-trailer-btn {
-  background: rgba(255, 255, 255, 0.10);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: linear-gradient(135deg, #ff3b5c 0%, #e11d48 56%, #be123c 100%);
+  border: 1px solid rgba(255, 165, 180, 0.42);
   color: #ffffff;
-  min-height: 38px;
-  border-radius: 12px;
-  box-shadow: none;
+  min-height: 42px;
+  border-radius: 13px;
+  font-weight: 900;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 8px 20px -4px rgba(225, 29, 72, 0.55);
 }
 html.mr-ui-new.day-theme-active #movie-detail-sheet .mr-cinema-hero .mr-trailer-btn {
-  background: #ffffff;
-  border: 1px solid rgba(15, 23, 42, 0.16);
-  color: #0f172a;
+  background: linear-gradient(135deg, #ff3b5c 0%, #e11d48 56%, #be123c 100%);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 8px 18px -4px rgba(225, 29, 72, 0.38);
 }
 html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-trailer-btn.is-open {
-  background: linear-gradient(135deg, #ef4444, #dc2626);
-  border-color: transparent;
+  background: linear-gradient(135deg, #dc2626, #991b1b);
+  border-color: rgba(255, 255, 255, 0.35);
   color: #ffffff;
 }
-html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-cta-req,
+html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-cta-req {
+  min-height: 42px;
+  border-radius: 13px;
+  font-weight: 900;
+  letter-spacing: 0.015em;
+  background: linear-gradient(135deg, hsl(var(--mr-show-h, 248), 88%, 62%) 0%, hsl(var(--mr-show-h2, 286), 84%, 56%) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.30);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 8px 22px -4px hsla(var(--mr-show-h, 250), 90%, 54%, 0.58);
+}
 html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-cta-icon {
-  min-height: 38px;
-  border-radius: 12px;
+  min-height: 42px;
+  border-radius: 13px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.05));
+  border: 1px solid hsla(var(--mr-show-h, 224), 76%, 72%, 0.34);
+  color: #f8fafc;
+}
+html.mr-ui-new.day-theme-active #movie-detail-sheet .mr-cinema-hero .mr-cta-icon {
+  background: #ffffff;
+  border-color: hsla(var(--mr-show-h, 224), 56%, 54%, 0.28);
+  color: #0f172a;
 }
 html.mr-ui-new #movie-detail-sheet .mr-det-body-pad .mr-score-ribbon {
-  border-radius: 14px;
+  border-radius: 16px;
+  background:
+    linear-gradient(180deg, hsla(var(--mr-show-h, 224), 60%, 24%, 0.32) 0%, rgba(12, 17, 32, 0.88) 100%);
+  border: 1px solid hsla(var(--mr-show-h, 224), 80%, 68%, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 8px 22px rgba(0, 0, 0, 0.34);
+}
+html.mr-ui-new.day-theme-active #movie-detail-sheet .mr-det-body-pad .mr-score-ribbon {
+  background:
+    linear-gradient(180deg, hsla(var(--mr-show-h, 224), 75%, 97%, 0.96) 0%, rgba(255, 255, 255, 0.96) 100%);
+  border-color: hsla(var(--mr-show-h, 224), 60%, 54%, 0.26);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
 }
 @media (max-width: 345px) {
+  html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-cinema-row,
+  html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-genre-row,
+  html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-cta-row {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
   html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-cinema-row {
-    padding: 8px;
-    gap: 10px;
+    gap: 11px;
   }
   html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-hero-poster {
-    flex-basis: 86px;
-    width: 86px;
-    height: 126px;
+    flex-basis: 84px;
+    width: 84px;
+    height: 124px;
   }
   html.mr-ui-new #movie-detail-sheet .mr-cinema-hero .mr-hero-title {
-    font-size: 17.5px;
+    font-size: 19px;
   }
 }
