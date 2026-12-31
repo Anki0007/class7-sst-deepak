@@ -5931,6 +5931,12 @@ html.day-theme-active #movie-detail-sheet.has-show-theme .mr-hero-info {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
+.mr-sheet-media-unit.is-no-dl {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.mr-sheet-media-unit.is-no-dl .mr-sheet-media-mid {
+  border-right: none;
+}
 html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-bg-img.is-loaded {
   opacity: 1 !important;
   filter: none !important;

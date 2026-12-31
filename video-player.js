@@ -1,7 +1,7 @@
 // Classify spreadsheet links without assuming every page URL is a file.
 window.normalizeMediaLink = function(raw) {
     let text = String(raw || '').trim().replace(/&amp;/gi, '&');
-    const iframeSrc = text.match(/<iframe\b[^>]*\bsrc\s*=\s*"([^"]+)"/i);
+    const iframeSrc = text.match(/<iframe\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/i);
     if (iframeSrc) text = iframeSrc[1].trim();
     text = text.replace(/\\:/g, ':');
     try {
@@ -9,16 +9,29 @@ window.normalizeMediaLink = function(raw) {
         return /^https?:$/.test(u.protocol) ? u.href : '';
     } catch { return ''; }
 };
+window.isZipDownloadUrl = function(raw) {
+    try {
+        const norm = window.normalizeMediaLink(raw);
+        if (!norm) return false;
+        const u = new URL(norm, location.href);
+        return /\.zip(?:$|[?#])/i.test(decodeURIComponent(u.pathname));
+    } catch { return /\.zip(?:$|[?#])/i.test(String(raw || '')); }
+};
 window.getMediaLinkKind = function(raw) {
     try {
-        const normalized = window.normalizeMediaLink(raw);
+        const rawStr = String(raw || '').trim();
+        if (/<iframe\b[^>]*\bsrc\s*=\s*["'][^"']+["']/i.test(rawStr)) {
+            const innerNorm = window.normalizeMediaLink(rawStr);
+            if (innerNorm) return 'embed';
+        }
+        const normalized = window.normalizeMediaLink(rawStr);
         if (!normalized) return 'unknown';
         const u = new URL(normalized, location.href);
         if (!/^https?:$/.test(u.protocol)) return 'unknown';
         if (/(^|\.)(?:drive\.google\.com|drive\.usercontent\.google\.com|docs\.google\.com)$/i.test(u.hostname) && (/\/d\//.test(u.pathname) || u.searchParams.has('id'))) return 'drive';
         if (/(^|\.)workers\.dev$/i.test(u.hostname) && u.searchParams.has('id') &&
             (u.searchParams.has('mode') || u.searchParams.has('subj') || u.searchParams.get('action') === 'download')) return 'drive';
-        if (/(^|\.)hdplay4u\.net$/i.test(u.hostname) && /^\/tt\d{6,12}(?:\/|$)/i.test(u.pathname)) return 'embed';
+        if (/(^|\.)hdplay4u\.net$/i.test(u.hostname) && (/^\/tt\d{6,12}(?:\/|$)/i.test(u.pathname) || /^\/(?:series|movie|tv|anime|embed)\/tt\d{6,12}(?:\/|$)/i.test(u.pathname))) return 'embed';
         if (/\.(?:m3u8|mpd)$/i.test(u.pathname) || /(?:format|type)=(?:m3u8|mpd)(?:&|$)/i.test(u.search)) return 'manifest';
         if (/\.(?:mp4|m4v|webm|mkv|mov|avi|ts|m2ts|flv|3gp|mp3|m4a|aac|wav|ogg|opus|flac|pdf|docx?|pptx?|xlsx?|zip|rar|7z|epub|txt|csv)(?:\.zip)?$/i.test(u.pathname)) return 'file';
         if (u.searchParams.get('export') === 'download' || u.searchParams.get('download') === '1' || /\/download(?:\/|$)/i.test(u.pathname)) return 'file';
@@ -26,11 +39,115 @@ window.getMediaLinkKind = function(raw) {
         return 'unknown';
     } catch { return 'unknown'; }
 };
-window.canDownloadMediaLink = raw => ['file', 'drive'].includes(window.getMediaLinkKind(raw));
+window.canDownloadMediaLink = raw => {
+    const kind = window.getMediaLinkKind(raw);
+    return (kind === 'drive') || (kind === 'file' && !window.isZipDownloadUrl(raw));
+};
 
-window.getSourcePlayerLinks = entry => {
-    const links = [entry?.url, ...(Array.isArray(entry?.sources) ? entry.sources : [])];
-    return [...new Set(links.filter(u => typeof u === 'string' && window.getMediaLinkKind(u) === 'embed'))];
+window.classifyMediaEntry = function(entry, workerOriginFallback = 'https://ankits-cloud.minaserver8457.workers.dev') {
+    const rawList = [];
+    if (entry?.url) rawList.push(entry.url);
+    if (Array.isArray(entry?.sources)) rawList.push(...entry.sources);
+    if (Array.isArray(entry?.embedUrls)) rawList.push(...entry.embedUrls);
+    const embedSet = new Set((Array.isArray(entry?.embedUrls) ? entry.embedUrls : []).map(window.normalizeMediaLink).filter(Boolean));
+    const seen = new Set();
+    const embedLinks = [];
+    const driveLinks = [];
+    const streamLinks = [];
+    let primaryDriveId = String(entry?.driveId || '').trim();
+    const extractAnyDriveId = (uStr) => {
+        try {
+            if (window.extractDriveId) {
+                const d = window.extractDriveId(uStr);
+                if (d) return d;
+            }
+            const u = new URL(uStr, location.href);
+            const pm = u.pathname.match(/\/(?:file\/)?d\/([A-Za-z0-9_-]{12,})/);
+            if (pm) return pm[1];
+            const qId = u.searchParams.get('id');
+            if (qId && /^[A-Za-z0-9_-]{12,}$/.test(qId)) return qId;
+        } catch {}
+        return '';
+    };
+    for (const rawItem of rawList) {
+        const u = window.normalizeMediaLink(rawItem);
+        if (!u || seen.has(u)) continue;
+        seen.add(u);
+        const kind = embedSet.has(u) ? 'embed' : window.getMediaLinkKind(u);
+        if (kind === 'embed') {
+            embedLinks.push(u);
+        } else if (kind === 'drive') {
+            driveLinks.push(u);
+            if (!primaryDriveId) primaryDriveId = extractAnyDriveId(u);
+        } else {
+            streamLinks.push(u);
+        }
+    }
+    if (!driveLinks.length && primaryDriveId) {
+        driveLinks.push(`https://drive.google.com/file/d/${encodeURIComponent(primaryDriveId)}/view`);
+    }
+    // Rule 2: G-Drive first, then streamable links (native player sequence)
+    const nativeLinks = [...driveLinks, ...streamLinks];
+    // Rule 3 & 4: Download button never gets ZIP or Embed; prefer G-Drive (powers V1/V2), else non-zip direct link
+    const nonZipStreamDl = streamLinks.find(u => !window.isZipDownloadUrl(u)) || '';
+    const downloadUrl = primaryDriveId
+        ? `${workerOriginFallback}/?id=${encodeURIComponent(primaryDriveId)}`
+        : (driveLinks[0] || nonZipStreamDl || '');
+    const hasDownload = Boolean(primaryDriveId || driveLinks.length || nonZipStreamDl);
+    const hasNative = nativeLinks.length > 0;
+    const hasEmbed = embedLinks.length > 0;
+    const playMode = (hasNative && hasEmbed) ? 'dual' : (hasEmbed && !hasNative ? 'embed-only' : 'native-only');
+    return { embedLinks, driveLinks, streamLinks, nativeLinks, primaryDriveId, downloadUrl, hasDownload, hasNative, hasEmbed, playMode };
+};
+
+window.getSourcePlayerLinks = entry => window.classifyMediaEntry(entry).embedLinks;
+
+window.openPlaySourcePicker = function(entry, onNative, onEmbed) {
+    document.getElementById('psp-source-picker-modal')?.remove();
+    const info = window.classifyMediaEntry(entry || {});
+    const ov = document.createElement('div');
+    ov.id = 'psp-source-picker-modal';
+    ov.setAttribute('role', 'dialog');
+    ov.setAttribute('aria-modal', 'true');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:2147483645;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(2,6,23,.82);font-family:system-ui,-apple-system,sans-serif';
+    const isDay = document.documentElement.classList.contains('day-theme-active');
+    const cardBg = isDay ? '#ffffff' : '#0f172a';
+    const cardBorder = isDay ? '#cbd5e1' : 'rgba(56,189,248,.38)';
+    const textMain = isDay ? '#0f172a' : '#f8fafc';
+    const textSub = isDay ? '#475569' : '#94a3b8';
+    const escTxt = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    const titleStr = escTxt(entry?.title || entry?.label || 'Choose Source');
+    ov.innerHTML = `<div style="width:min(360px,100%);border-radius:18px;border:1.5px solid ${cardBorder};background:${cardBg};color:${textMain};padding:16px;box-shadow:0 18px 40px rgba(0,0,0,.5)">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px">
+        <div style="min-width:0">
+          <div style="font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:#38bdf8">SELECT PLAYER SOURCE</div>
+          <div style="font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px">${titleStr}</div>
+        </div>
+        <button type="button" data-picker-close aria-label="Close" style="width:34px;height:34px;border-radius:50%;border:1px solid ${cardBorder};background:transparent;color:${textMain};font-size:20px;line-height:1;cursor:pointer">&times;</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:9px">
+        <button type="button" data-pick-s1 style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:12px 14px;border-radius:13px;border:1.5px solid #0284c7;background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;text-align:left;cursor:pointer">
+          <div>
+            <div style="font-size:14px;font-weight:900">&#9654; Source 1</div>
+            <div style="font-size:11px;font-weight:600;opacity:.9;margin-top:2px">Fast Built-in Player (G-Drive &amp; Direct Streams)</div>
+          </div>
+          <span style="font-size:11px;font-weight:900;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.2)">NATIVE</span>
+        </button>
+        <button type="button" data-pick-s2 style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:12px 14px;border-radius:13px;border:1.5px solid ${cardBorder};background:${isDay ? '#f1f5f9' : '#1e293b'};color:${textMain};text-align:left;cursor:pointer">
+          <div>
+            <div style="font-size:14px;font-weight:900">&#9654; Source 2</div>
+            <div style="font-size:11px;font-weight:600;color:${textSub};margin-top:2px">External Embed Player (${info.embedLinks.length} server${info.embedLinks.length > 1 ? 's' : ''}, apna player)</div>
+          </div>
+          <span style="font-size:11px;font-weight:900;padding:3px 8px;border-radius:999px;background:rgba(56,189,248,.18);color:#38bdf8">EMBED</span>
+        </button>
+      </div>
+    </div>`;
+    const close = () => ov.remove();
+    ov.addEventListener('click', e => { if (e.target === ov) close(); });
+    ov.querySelector('[data-picker-close]').onclick = close;
+    ov.querySelector('[data-pick-s1]').onclick = () => { close(); onNative?.(info); };
+    ov.querySelector('[data-pick-s2]').onclick = () => { close(); onEmbed?.(info); };
+    document.body.appendChild(ov);
 };
 
 // This view contains only the provider's player. Playback stays with the provider.
@@ -119,6 +236,7 @@ window.openSourcePlayer = function(links, options = {}) {
 .psp-cloud-frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;z-index:5}
 .psp-drive-wake{position:absolute;inset:0;z-index:6;background:transparent;touch-action:manipulation}
 .psp-hud-pill{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:16;padding:7px 14px;border-radius:999px;background:rgba(2,6,23,.84);border:1px solid rgba(56,189,248,.4);color:#f8fafc;font-size:12px;font-weight:900;pointer-events:none;opacity:0;transition:opacity .12s ease}
+.psp-notice-banner{position:absolute;left:50%;bottom:max(72px,calc(env(safe-area-inset-bottom) + 66px));transform:translateX(-50%);z-index:21;max-width:min(380px,calc(100% - 24px));padding:7px 12px;border-radius:10px;background:rgba(9,13,22,.94);border:1px solid rgba(56,189,248,.52);color:#e0f2fe;font-size:11px;font-weight:800;text-align:center;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.6)}
 .psp-hud-pill.is-show{opacity:1}
 .psp-hold2x{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:16;padding:4px 12px;border-radius:999px;background:rgba(14,165,233,.9);color:#fff;font-size:10.5px;font-weight:950;pointer-events:none;opacity:0}
 .psp-hold2x.is-show{opacity:1}
@@ -211,11 +329,17 @@ window.openSourcePlayer = function(links, options = {}) {
                     const mp4Url = (cfg.workerOrigin && isDrive && fid)
                         ? (() => { const u = new URL(`${cfg.workerOrigin}/`); u.searchParams.set('id', fid); u.searchParams.set('mode', 'stream'); u.searchParams.set('mime', 'video/mp4'); return u.href; })()
                         : '';
+                    let mediaBytes = 0;
+                    try {
+                        const qb = Number(new URL(cleanUrl, location.href).searchParams.get('bytes') || 0);
+                        if (Number.isFinite(qb) && qb > 0) mediaBytes = qb;
+                    } catch {}
                     return {
                         rawUrl: cleanUrl || sUrl,
                         fileId: fid,
                         isDriveFile: isDrive,
                         isZip,
+                        mediaBytes,
                         streamUrl: sUrl,
                         mediaProxyUrl,
                         forceMp4Url: mp4Url,
@@ -228,6 +352,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     const list = [];
                     const pushEntry = (e) => {
                         if (!e || (!e.streamUrl && !e.drivePreviewUrl)) return;
+                        if (cfg.nativeOnly && e.rawUrl && window.getMediaLinkKind(e.rawUrl) === 'embed') return;
                         const sig = e.isDriveFile ? `drv:${e.fileId}` : `url:${e.rawUrl}`;
                         if (seen.has(sig)) return;
                         seen.add(sig);
@@ -237,7 +362,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     if (Array.isArray(cfg.fallbackUrls)) {
                         for (const fu of cfg.fallbackUrls) pushEntry(makeSourceEntry(fu));
                     }
-                    return list.sort((a, b) => Number(a.isDriveFile) - Number(b.isDriveFile));
+                    return list.sort((a, b) => Number(b.isDriveFile) - Number(a.isDriveFile));
                 })();
                 let curSourceIdx = 0;
                 const getCurSource = () => sourceCandidates[curSourceIdx] || makeSourceEntry(cfg.directUrl || '', cfg.fileId || '');
@@ -282,6 +407,7 @@ window.openSourcePlayer = function(links, options = {}) {
                         <video id="pro-video-el" playsinline webkit-playsinline preload="metadata"${useCorsMedia ? ' crossorigin="anonymous"' : ''}></video>
                         <div class="psp-bright-mask" data-psp-bright-mask></div>
                         <div class="psp-hud-pill" data-psp-hud></div>
+                        <div class="psp-notice-banner" data-psp-notice hidden></div>
                         <div class="psp-hold2x" data-psp-hold2x>2&times; FAST &raquo;</div>
                         <button type="button" class="psp-unlock" data-psp-unlock hidden>&#128275; Tap to Unlock</button>
                         <div class="psp-resume-bar" data-psp-resume hidden>
@@ -415,7 +541,8 @@ window.openSourcePlayer = function(links, options = {}) {
                 let locked = false, hudTimer = 0, idleTimer = 0;
                 let containerScanStarted = false;
                 let detectedUnsupportedAudio = false, extPromptDismissed = false, manualMuteByUser = false, avProbeTimer = 0;
-                let cloudHls = null, cloudDash = null, activeStreamUid = "", streamReadyPromise = null, cloudflareFailed = false;
+                let cloudHls = null, cloudDash = null, activeStreamUid = "", streamReadyPromise = null, cloudflareFailed = Boolean(window.__ankiCfStreamUnavailable);
+                let curZipSeekByte = 0, zipAutoResumeDone = false, lastBufProgressMs = Date.now(), lastBufEndVal = 0;
                 const scanAbort = new AbortController();
                 const firstSrc = getCurSource();
                 const hashResumeUrl = str => {
@@ -451,18 +578,17 @@ window.openSourcePlayer = function(links, options = {}) {
                 };
                 const detectAndPromptAvIssue = () => {
                     if (!root.isConnected || extPromptDismissed || curEngine === 'cloud' || cfg.mediaKind === 'audio') return;
-                    if (video.paused && !detectedUnsupportedAudio) return;
-                    if (video.seeking || video.readyState < 3) {
-                        if (!detectedUnsupportedAudio) return;
-                    }
+                    if (video.paused || video.seeking || video.readyState < 3) return;
+                    const playedMs = continuousPlaySince ? (Date.now() - continuousPlaySince) : 0;
+                    if (playedMs < 3500 && !detectedUnsupportedAudio) return;
                     const t = Number(video.currentTime || 0);
-                    if (t < 2.8 && !detectedUnsupportedAudio) return;
-                    const autoMuted = Boolean(video.muted && !manualMuteByUser && t > 2.8);
+                    if (t < 3.5 && !detectedUnsupportedAudio) return;
+                    const autoMuted = Boolean(video.muted && !manualMuteByUser && t > 3.5);
                     const mozMuted = video.mozHasAudio === false;
-                    const zeroAudioBytes = typeof video.webkitAudioDecodedByteCount === 'number' && t > 3.2 && video.webkitAudioDecodedByteCount === 0;
+                    const zeroAudioBytes = typeof video.webkitAudioDecodedByteCount === 'number' && playedMs > 4000 && video.webkitAudioDecodedByteCount === 0;
                     const audioBad = Boolean((detectedUnsupportedAudio && curEngine !== 'cloudflare') || mozMuted || (!video.muted && zeroAudioBytes));
-                    const noVideoDims = video.readyState >= 3 && t > 2.8 && (video.videoWidth === 0 || video.videoHeight === 0);
-                    const zeroVideoBytes = typeof video.webkitVideoDecodedByteCount === 'number' && t > 3.2 && video.webkitVideoDecodedByteCount === 0 && typeof video.webkitAudioDecodedByteCount === 'number' && video.webkitAudioDecodedByteCount > 0;
+                    const noVideoDims = video.readyState >= 3 && playedMs > 4000 && (video.videoWidth === 0 || video.videoHeight === 0);
+                    const zeroVideoBytes = typeof video.webkitVideoDecodedByteCount === 'number' && playedMs > 4000 && video.webkitVideoDecodedByteCount === 0 && typeof video.webkitAudioDecodedByteCount === 'number' && video.webkitAudioDecodedByteCount > 0;
                     const videoBad = Boolean(noVideoDims || zeroVideoBytes);
                     if (audioBad && videoBad) showExtPlayerPrompt('both', autoMuted);
                     else if (videoBad) showExtPlayerPrompt('video', autoMuted);
@@ -480,6 +606,15 @@ window.openSourcePlayer = function(links, options = {}) {
                 };
                 syncActiveSourceMeta();
 
+                const noticeBanner = root.querySelector('[data-psp-notice]');
+                let noticeTimer = 0;
+                const showPlayerNotice = (msg, holdMs = 4500) => {
+                    if (!noticeBanner?.isConnected || !msg) return;
+                    noticeBanner.textContent = msg;
+                    noticeBanner.hidden = false;
+                    clearTimeout(noticeTimer);
+                    if (holdMs > 0) noticeTimer = setTimeout(() => { if (noticeBanner?.isConnected) noticeBanner.hidden = true; }, holdMs);
+                };
                 const showHud = msg => {
                     hud.textContent = msg;
                     hud.classList.add('is-show');
@@ -839,6 +974,10 @@ window.openSourcePlayer = function(links, options = {}) {
                         ? { cache: 'no-store' }
                         : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: curSrc.rawUrl }), cache: 'no-store' });
                     const prepared = await prepare.json().catch(() => ({}));
+                    if (prepare.status === 503 || prepare.status === 403 || /not configured/i.test(String(prepared.error || ''))) {
+                        window.__ankiCfStreamUnavailable = true;
+                        cloudflareFailed = true;
+                    }
                     if (!prepare.ok || !prepared.uid) throw new Error(prepared.error || 'Cloudflare Stream setup failed');
                     activeStreamUid = prepared.uid;
                     let playbackUrl = '';
@@ -944,37 +1083,47 @@ window.openSourcePlayer = function(links, options = {}) {
                         loadEngine('force-mp4', startAt, true);
                         return true;
                     }
-                    // Phase 4: Cloudflare Stream transcode (handles .mkv, 10-bit HEVC, and unpacked .zip)
-                    if ((curEngine === 'stream' || curEngine === 'proxy' || curEngine === 'force-mp4') && !cloudflareFailed && cfg.workerOrigin && (cur.fileId || cur.rawUrl)) {
+                    // Phase 4: Cloudflare Stream transcode (skip immediately if Worker doesn't have Cloudflare Stream configured)
+                    if ((curEngine === 'stream' || curEngine === 'proxy' || curEngine === 'force-mp4') && !cloudflareFailed && !window.__ankiCfStreamUnavailable && cfg.workerOrigin && (cur.fileId || cur.rawUrl)) {
                         statusEl.textContent = 'Converting via Cloudflare Stream…';
                         loadEngine('cloudflare', startAt, true);
                         return true;
                     }
-                    // Phase 5: Try next source link if available
+                    // Phase 5: Try next source link (e.g., G-Drive quota full -> Backup streamable link!)
                     if (curSourceIdx + 1 < sourceCandidates.length) {
+                        const prevWasDrive = Boolean(cur.isDriveFile);
                         curSourceIdx += 1;
                         corsFallbackUsed = false;
-                        cloudflareFailed = false;
+                        cloudflareFailed = Boolean(window.__ankiCfStreamUnavailable);
                         containerScanStarted = false;
                         syncActiveSourceMeta();
-                        statusEl.textContent = `Trying Link ${curSourceIdx + 1}/${sourceCandidates.length}…`;
+                        const nextSrc = getCurSource();
+                        const switchMsg = prevWasDrive
+                            ? '⚠️ G-Drive quota full / slow — Backup stream start ho raha hai, player close na karein…'
+                            : `Link ${curSourceIdx + 1}/${sourceCandidates.length} load ho raha hai, please wait…`;
+                        statusEl.textContent = prevWasDrive ? 'Switching to backup stream… (Please wait)' : `Trying Link ${curSourceIdx + 1}/${sourceCandidates.length}…`;
+                        showPlayerNotice(switchMsg, 6000);
                         loadEngine('stream', startAt, true);
+                        if (nextSrc.isZip && noticeBanner) noticeBanner.hidden = false;
                         return true;
                     }
-                    // Phase 6: Google Drive Cloud viewer (if available)
+                    // Phase 6: Google Drive Cloud viewer (LAST resort after streamable links!)
                     const primaryDriveIdx = sourceCandidates.findIndex(s => s.drivePreviewUrl);
                     if (primaryDriveIdx >= 0 && curEngine !== 'cloud') {
                         curSourceIdx = primaryDriveIdx;
                         syncActiveSourceMeta();
                         drivePreviewUrl = sourceCandidates[primaryDriveIdx].drivePreviewUrl;
-                        statusEl.textContent = 'Opening Google Drive viewer…';
+                        statusEl.textContent = 'Opening Google Drive viewer… Please wait';
+                        showPlayerNotice('Backup stream fail hua — Google Drive Viewer open ho raha hai, player close na karein…', 5500);
                         loadEngine('cloud', startAt);
                         return true;
                     }
-                    // Final stop: NEVER trigger automatic file downloads from Play! Show external stream prompt only if playback truly failed.
-                    if (video.paused || video.error || video.readyState < 2) {
+                    // Final stop: NEVER trigger automatic file downloads or false popup while stream is merely buffering!
+                    if (video.error) {
                         statusEl.textContent = 'Browser stream unsupported · Open in VLC / MX Player';
                         showExtPlayerPrompt('both', false);
+                    } else if (video.paused && video.readyState < 2) {
+                        statusEl.textContent = 'Stream slow · Tap Retry or use Menu > VLC / MX';
                     }
                     return false;
                 };
@@ -1056,9 +1205,14 @@ window.openSourcePlayer = function(links, options = {}) {
                     volumeWrap.hidden = true;
                     video.style.display = 'block';
                     modeBadge.textContent = mode === 'force-mp4' ? 'FORCE MP4' : (mode === 'proxy' ? 'RELAY STREAM' : (cur.isZip ? 'ZIP STREAM' : 'CHUNK STREAM'));
-                    statusEl.textContent = sourceCandidates.length > 1
-                        ? `Link ${curSourceIdx + 1}/${sourceCandidates.length} · Loading…`
-                        : (cur.isZip ? 'Unpacking stream…' : 'Loading stream…');
+                    statusEl.textContent = cur.isDriveFile
+                        ? 'Google Drive stream loading… Please wait'
+                        : (sourceCandidates.length > 1
+                            ? `Backup Stream (${curSourceIdx + 1}/${sourceCandidates.length}) · Loading…`
+                            : (cur.isZip ? 'Unpacking stream… Please wait' : 'Loading stream… Please wait'));
+                    if (cur.isDriveFile && sourceCandidates.length > 1) {
+                        showPlayerNotice('Google Drive stream load ho raha hai — agar fail hua to backup apne aap chalega, player close na karein…', 4500);
+                    }
                     const mediaUrl = mode === 'force-mp4'
                         ? forceMp4Url
                         : (mode === 'proxy' ? (cur.mediaProxyUrl || streamBaseUrl) : streamBaseUrl);
@@ -1074,11 +1228,31 @@ window.openSourcePlayer = function(links, options = {}) {
                         });
                         return;
                     }
-                    if (startAt > 0) { pendingResumeAt = startAt; resumeApplyTries = 0; }
-                    video.src = mediaUrl;
+                    let finalMediaUrl = mediaUrl;
+                    if (cur.isZip && mode === 'stream') {
+                        if (startAt <= 5) {
+                            curZipSeekByte = 0;
+                        } else if (lastKnownDuration > 10 && cur.mediaBytes > 65536) {
+                            curZipSeekByte = Math.max(4096, Math.min(cur.mediaBytes - 65536, Math.floor((Math.max(0, startAt - 2) / lastKnownDuration) * cur.mediaBytes)));
+                            zipAutoResumeDone = true;
+                        }
+                        if (curZipSeekByte > 0) {
+                            try {
+                                const zu = new URL(mediaUrl, location.href);
+                                zu.searchParams.set('seek_byte', String(curZipSeekByte));
+                                finalMediaUrl = zu.href;
+                            } catch {}
+                        }
+                    }
+                    if (startAt > 0 && !(cur.isZip && curZipSeekByte > 0)) { pendingResumeAt = startAt; resumeApplyTries = 0; }
+                    else if (cur.isZip && curZipSeekByte > 0) { pendingResumeAt = 0; }
+                    lastBufProgressMs = Date.now();
+                    lastBufEndVal = 0;
+                    const loadSeq = engineStepSeq;
+                    video.src = finalMediaUrl;
                     video.load();
                     video.play().catch(error => {
-                        if (!root.isConnected) return;
+                        if (!root.isConnected || loadSeq !== engineStepSeq) return;
                         if (error?.name === 'NotAllowedError' || error?.name === 'AbortError') { if (error?.name === 'NotAllowedError') statusEl.textContent = 'Tap Play to start'; return; }
                         advanceFallback(video.currentTime || startAt || 0);
                     });
@@ -1095,9 +1269,61 @@ window.openSourcePlayer = function(links, options = {}) {
                 let pendingResumeAt = autoStartAt > 0 ? autoStartAt : 0;
                 let resumeApplyTries = 0;
                 let lastGoodTime = 0, lastKnownDuration = 0, autoRecoverTries = 0, isDraggingSeek = false, continuousPlaySince = 0;
+                const hasNativeSeekRange = () => {
+                    try {
+                        return Boolean(video.seekable && video.seekable.length > 0 && video.seekable.end(video.seekable.length - 1) > 1);
+                    } catch { return false; }
+                };
+                const isLinearZipStream = () => Boolean(getCurSource().isZip && curEngine === 'stream' && !hasNativeSeekRange());
+                const estimateByteForSec = (targetSec, durSec) => {
+                    const cur = getCurSource();
+                    const dur = Number.isFinite(durSec) && durSec > 0 ? durSec : (lastKnownDuration > 0 ? lastKnownDuration : 1800);
+                    const totalB = cur.mediaBytes > 65536 ? cur.mediaBytes : Math.max(50 * 1024 * 1024, Math.floor(dur * 105000));
+                    const frac = Math.max(0, Math.min(0.985, Math.max(0, Number(targetSec) - 2) / dur));
+                    return Math.max(4096, Math.min(totalB - 65536, Math.floor(frac * totalB)));
+                };
+                let zipSeekDebounceTimer = 0, zipPendingSeekSec = null;
+                const executeZipByteSeek = (targetSec, hudLabel = '') => {
+                    const clamped = Math.max(0, Number(targetSec) || 0);
+                    const cur = getCurSource();
+                    if (!cur.streamUrl || !root.isConnected) return;
+                    const dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : lastKnownDuration;
+                    curZipSeekByte = clamped <= 4 ? 0 : estimateByteForSec(clamped, dur);
+                    pendingResumeAt = 0;
+                    zipAutoResumeDone = true;
+                    engineStepSeq += 1;
+                    const mySeq = engineStepSeq;
+                    clearTimeout(waitingTimer);
+                    lastBufProgressMs = Date.now();
+                    lastBufEndVal = 0;
+                    let targetUrl = cur.streamUrl;
+                    try {
+                        const zu = new URL(cur.streamUrl, location.href);
+                        if (curZipSeekByte > 0) zu.searchParams.set('seek_byte', String(curZipSeekByte));
+                        else zu.searchParams.delete('seek_byte');
+                        targetUrl = zu.href;
+                    } catch {}
+                    statusEl.textContent = clamped <= 4 ? 'Restarting from 00:00…' : `Seeking to ${fmtClock(clamped)}…`;
+                    if (hudLabel) showHud(hudLabel);
+                    video.src = targetUrl;
+                    video.load();
+                    video.play().catch(error => {
+                        if (!root.isConnected || mySeq !== engineStepSeq) return;
+                        if (error?.name === 'NotAllowedError') statusEl.textContent = 'Tap Play to start';
+                    });
+                };
                 const applyPendingResume = () => {
                     if (!(pendingResumeAt > 0) || !root.isConnected || curEngine === 'cloud') return;
-                    if (Math.abs(Number(video.currentTime || 0) - pendingResumeAt) <= 4) {
+                    const tGoal = pendingResumeAt;
+                    if (isLinearZipStream()) {
+                        if (zipAutoResumeDone || tGoal <= 6) { pendingResumeAt = 0; return; }
+                        if (!Number.isFinite(video.duration) || video.duration <= 5) return;
+                        pendingResumeAt = 0;
+                        zipAutoResumeDone = true;
+                        executeZipByteSeek(Math.min(tGoal, Math.max(0, video.duration - 2)), `Resumed ${fmtClock(tGoal)}`);
+                        return;
+                    }
+                    if (Math.abs(Number(video.currentTime || 0) - tGoal) <= 4) {
                         pendingResumeAt = 0;
                         return;
                     }
@@ -1108,8 +1334,8 @@ window.openSourcePlayer = function(links, options = {}) {
                     resumeApplyTries++;
                     try {
                         const target = Number.isFinite(video.duration) && video.duration > 5
-                            ? Math.min(pendingResumeAt, Math.max(0, video.duration - 2))
-                            : pendingResumeAt;
+                            ? Math.min(tGoal, Math.max(0, video.duration - 2))
+                            : tGoal;
                         video.currentTime = target;
                     } catch {}
                 };
@@ -1364,25 +1590,31 @@ window.openSourcePlayer = function(links, options = {}) {
                     statusEl.textContent = video.seeking ? 'Seeking…' : 'Buffering…';
                     clearTimeout(waitingTimer);
                     if (video.seeking) return;
-                    const patienceMs = video.readyState < 2 ? 12000 : 7500;
+                    const cur = getCurSource();
+                    const patienceMs = cur.isZip ? (video.readyState < 2 ? 22000 : 15000) : (video.readyState < 2 ? 12000 : 8500);
+                    const stallSeq = engineStepSeq;
                     waitingTimer = setTimeout(() => {
-                        if (!root.isConnected || video.paused || video.seeking || video.readyState >= 3 || curEngine === 'cloud') return;
+                        if (!root.isConnected || stallSeq !== engineStepSeq || video.paused || video.seeking || video.readyState >= 3 || curEngine === 'cloud') return;
+                        if (cur.isZip && !video.error && (Date.now() - lastBufProgressMs < 14000 || video.networkState === 2)) {
+                            statusEl.textContent = 'Buffering stream…';
+                            handleStreamStall();
+                            return;
+                        }
                         if (curEngine === 'cloudflare') {
                             cloudflareFailed = true;
                             advanceFallback(video.currentTime || lastGoodTime || autoStartAt || 0);
                             return;
                         }
-                        // If stream was already playing and connection dropped mid-playback, reconnect cleanly at lastGoodTime!
                         if (lastGoodTime > 3 && autoRecoverTries < 6 && !video.error) {
                             autoRecoverTries++;
-                            const resumePt = Math.max(0, Math.floor(lastGoodTime - 1));
+                            const resumePt = Math.max(0, Math.floor(lastGoodTime - 2));
                             statusEl.textContent = `Reconnecting at ${fmtClock(resumePt)}…`;
-                            loadEngine(curEngine, resumePt);
+                            if (isLinearZipStream()) executeZipByteSeek(resumePt, `Reconnecting ${fmtClock(resumePt)}`);
+                            else loadEngine(curEngine, resumePt);
                             return;
                         }
-                        // For ZIP streams while still buffering initial frames without a real error, don't abort with a false popup!
-                        if (getCurSource().isZip && !video.error && cloudflareFailed) {
-                            statusEl.textContent = 'Buffering stream… (or tap Menu > VLC/MX)';
+                        if (cur.isZip && !video.error) {
+                            statusEl.textContent = 'Loading stream… (slow network or tap Menu > VLC/MX)';
                             return;
                         }
                         if (retryWithoutCors(video.currentTime || lastGoodTime || autoStartAt || 0)) return;
@@ -1393,6 +1625,7 @@ window.openSourcePlayer = function(links, options = {}) {
                 video.addEventListener('stalled', handleStreamStall);
                 video.addEventListener('playing', () => {
                     clearTimeout(waitingTimer);
+                    if (noticeBanner) noticeBanner.hidden = true;
                     statusEl.textContent = 'Playing';
                     playBtn.innerHTML = '<i class="fa-solid fa-pause"></i>';
                     preserveResumeOnFallback = false;
@@ -1419,12 +1652,13 @@ window.openSourcePlayer = function(links, options = {}) {
                     wakeUi();
                 });
                 video.addEventListener('ended', () => {
-                    // Recover automatically if stream stopped prematurely (e.g., 15s-60s upstream drop) well before actual end!
-                    if (curEngine !== 'cloud' && lastKnownDuration > 120 && lastGoodTime > 3 && lastGoodTime < lastKnownDuration - 18 && autoRecoverTries < 6) {
+                    // Recover automatically if stream stopped prematurely (e.g., 15s-60s drop) well before actual end!
+                    if (curEngine !== 'cloud' && lastKnownDuration > 90 && lastGoodTime > 3 && lastGoodTime < lastKnownDuration - 18 && autoRecoverTries < 6) {
                         autoRecoverTries++;
                         const resumePt = Math.max(0, Math.floor(lastGoodTime - 2));
                         statusEl.textContent = `Stream reconnecting at ${fmtClock(resumePt)}…`;
-                        loadEngine(curEngine, resumePt);
+                        if (isLinearZipStream()) executeZipByteSeek(resumePt, `Reconnecting ${fmtClock(resumePt)}`);
+                        else loadEngine(curEngine, resumePt);
                         return;
                     }
                     pendingResumeAt = 0;
@@ -1433,8 +1667,10 @@ window.openSourcePlayer = function(links, options = {}) {
                     statusEl.textContent = 'Ended';
                 });
                 video.addEventListener('progress', () => {
-                    if (!Number.isFinite(video.duration) || video.duration <= 0 || !video.buffered.length) return;
+                    if (!video.buffered.length) return;
                     const end = video.buffered.end(video.buffered.length - 1);
+                    if (end > lastBufEndVal + 0.05) { lastBufEndVal = end; lastBufProgressMs = Date.now(); }
+                    if (!Number.isFinite(video.duration) || video.duration <= 0) return;
                     bufBar.style.width = `${Math.min(100, (end / video.duration) * 100)}%`;
                 });
                 let lastSaveAt = 0, avTimeProbeDone = false;
@@ -1479,6 +1715,8 @@ window.openSourcePlayer = function(links, options = {}) {
                     clearTimeout(idleTimer);
                     clearTimeout(waitingTimer);
                     clearTimeout(avProbeTimer);
+                    clearTimeout(zipSeekDebounceTimer);
+                    clearTimeout(noticeTimer);
                     clearTimeout(resumeHideTimer);
                     clearTimeout(oriFallbackTimer);
                     clearTimeout(singleTapTimer);
@@ -1609,21 +1847,34 @@ window.openSourcePlayer = function(links, options = {}) {
                     // Final status
                     statusEl.textContent = `V2 download complete: ${totalChunks} chunks`;
                 };
+                const getSeekBaseSec = () => (zipPendingSeekSec !== null ? zipPendingSeekSec : (video.currentTime || lastGoodTime || 0));
                 const seekToSec = (targetSec, hudLabel = '') => {
                     pendingResumeAt = 0;
-                    const dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : Infinity;
+                    const dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : (lastKnownDuration > 0 ? lastKnownDuration : Infinity);
                     const clamped = Math.max(0, Math.min(dur < Infinity ? Math.max(0, dur - 0.5) : Infinity, Number(targetSec) || 0));
-                    try { video.currentTime = clamped; } catch {}
                     if (Number.isFinite(dur) && dur > 0) {
                         const pct = Math.min(100, Math.max(0, (clamped / dur) * 100));
                         fillBar.style.width = `${pct}%`;
                         seekRange.value = Math.round(pct * 10);
                         timeEl.textContent = `${fmtClock(clamped)} / ${fmtClock(dur)}`;
                     }
+                    if (isLinearZipStream()) {
+                        zipPendingSeekSec = clamped;
+                        if (hudLabel) showHud(`${hudLabel} · ${fmtClock(clamped)}`);
+                        else showHud(fmtClock(clamped));
+                        clearTimeout(zipSeekDebounceTimer);
+                        zipSeekDebounceTimer = setTimeout(() => {
+                            const finalTarget = zipPendingSeekSec;
+                            zipPendingSeekSec = null;
+                            if (finalTarget !== null) executeZipByteSeek(finalTarget);
+                        }, 320);
+                        return;
+                    }
+                    try { video.currentTime = clamped; } catch {}
                     if (hudLabel) showHud(hudLabel);
                 };
-                root.querySelector('[data-psp-rew]').onclick = () => seekToSec((video.currentTime || 0) - 10, '-10s');
-                root.querySelector('[data-psp-fwd]').onclick = () => seekToSec((video.currentTime || 0) + 10, '+10s');
+                root.querySelector('[data-psp-rew]').onclick = () => seekToSec(getSeekBaseSec() - 10, '-10s');
+                root.querySelector('[data-psp-fwd]').onclick = () => seekToSec(getSeekBaseSec() + 10, '+10s');
                 const volumeRange = root.querySelector('[data-psp-volume]');
                 const volumeValue = root.querySelector('[data-psp-volume-value]');
                 const volumeWrap = root.querySelector('[data-psp-volume-wrap]');
@@ -1821,7 +2072,7 @@ window.openSourcePlayer = function(links, options = {}) {
                 syncFsIcon();
                 root.querySelector('[data-psp-lock]').onclick = () => { locked = true; setUiHidden(true); closeAllDrawers(); unlockBtn.hidden = false; };
                 unlockBtn.onclick = () => { locked = false; unlockBtn.hidden = true; wakeUi(); };
-                root.querySelector('[data-psp-resume-no]').onclick = () => { clearTimeout(resumeHideTimer); resumeBar.hidden = true; try { localStorage.removeItem(resumeKey); } catch {} seekToSec(0, 'Started from 00:00'); };
+                root.querySelector('[data-psp-resume-no]').onclick = () => { clearTimeout(resumeHideTimer); resumeBar.hidden = true; pendingResumeAt = 0; zipAutoResumeDone = true; try { localStorage.removeItem(resumeKey); } catch {} if (isLinearZipStream()) executeZipByteSeek(0, 'Started from 00:00'); else seekToSec(0, 'Started from 00:00'); };
                 root.querySelector('[data-psp-resume-dismiss]').onclick = () => { clearTimeout(resumeHideTimer); resumeBar.hidden = true; };
 
                 // Stage gestures (tap controls and seek)
@@ -1892,7 +2143,7 @@ window.openSourcePlayer = function(links, options = {}) {
                             singleTapTimer = 0;
                             lastTapAt = 0;
                             const left = isCssRot ? ((e.clientY - rect.top) < rect.height * 0.5) : (((e.clientX || 0) - rect.left) < rect.width * 0.5);
-                            seekToSec(left ? ((video.currentTime || 0) - 10) : ((video.currentTime || 0) + 10), left ? '-10s' : '+10s');
+                            seekToSec(left ? (getSeekBaseSec() - 10) : (getSeekBaseSec() + 10), left ? '-10s' : '+10s');
                         } else {
                             lastTapAt = now; lastTapX = tapAxis;
                             clearTimeout(singleTapTimer);
@@ -1916,10 +2167,10 @@ window.openSourcePlayer = function(links, options = {}) {
                         if ((ccDrawer && !ccDrawer.hidden) || !moreDrawer.hidden || (audioDrawer && !audioDrawer.hidden)) { closeAllDrawers(); }
                         else closePlayer();
                     } else if (e.key === ' ' || e.key.toLowerCase() === 'k') { e.preventDefault(); playBtn.click(); }
-                    else if (e.key === 'ArrowLeft') { seekToSec((video.currentTime || 0) - 5, '-5s'); }
-                    else if (e.key === 'ArrowRight') { seekToSec((video.currentTime || 0) + 5, '+5s'); }
-                    else if (e.key.toLowerCase() === 'j') { seekToSec((video.currentTime || 0) - 10, '-10s'); }
-                    else if (e.key.toLowerCase() === 'l') { seekToSec((video.currentTime || 0) + 10, '+10s'); }
+                    else if (e.key === 'ArrowLeft') { seekToSec(getSeekBaseSec() - 5, '-5s'); }
+                    else if (e.key === 'ArrowRight') { seekToSec(getSeekBaseSec() + 5, '+5s'); }
+                    else if (e.key.toLowerCase() === 'j') { seekToSec(getSeekBaseSec() - 10, '-10s'); }
+                    else if (e.key.toLowerCase() === 'l') { seekToSec(getSeekBaseSec() + 10, '+10s'); }
                     else if (e.key === 'ArrowUp') { e.preventDefault(); video.volume = Math.min(1, video.volume + 0.1); showHud(`Vol ${Math.round(video.volume * 100)}%`); }
                     else if (e.key === 'ArrowDown') { e.preventDefault(); video.volume = Math.max(0, video.volume - 0.1); showHud(`Vol ${Math.round(video.volume * 100)}%`); }
                     else if (e.key.toLowerCase() === 'm') { root.querySelector('[data-psp-mute]').click(); }
@@ -1940,8 +2191,8 @@ window.openSourcePlayer = function(links, options = {}) {
                         else enterLandscapeWithFallback();
                     }
                 }
-                if (cfg.mediaKind !== 'audio') {
-                    setTimeout(() => { if (root.isConnected && !containerScanStarted) scanMediaContainerTracks(streamBaseUrl); }, 350);
+                if (cfg.mediaKind !== 'audio' && !getCurSource().isZip) {
+                    setTimeout(() => { if (root.isConnected && !containerScanStarted && !getCurSource().isZip) scanMediaContainerTracks(streamBaseUrl); }, 350);
                 }
                 setupPhase = 'starting video playback';
                 loadEngine(isEmbedPageUrl(getCurSource().rawUrl) ? 'embed' : 'stream', autoStartAt);

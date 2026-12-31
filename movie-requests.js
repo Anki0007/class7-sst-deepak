@@ -5018,6 +5018,9 @@
       const epCode = (seasonNum && episodeNum)
         ? `S${String(seasonNum).padStart(2, "0")}E${String(episodeNum).padStart(2, "0")}`
         : (seasonNum ? `S${String(seasonNum).padStart(2, "0")}` : "");
+      const info = window.classifyMediaEntry
+        ? window.classifyMediaEntry(m)
+        : { embedLinks: [], nativeLinks: [m.url].filter(Boolean), primaryDriveId: m.driveId || "", downloadUrl: m.downloadUrl, hasDownload: Boolean(m.downloadUrl), hasNative: true, hasEmbed: false, playMode: "native-only" };
       const payload = JSON.stringify({
         label: m.label || "File",
         kind: m.kind || "video",
@@ -5025,16 +5028,17 @@
         size: m.size || "",
         url: m.url,
         sources: Array.isArray(m.sources) && m.sources.length ? m.sources : [m.url].filter(Boolean),
-        downloadUrl: m.downloadUrl,
-        driveId: m.driveId || "",
+        embedUrls: Array.isArray(m.embedUrls) ? m.embedUrls : [],
+        downloadUrl: info.downloadUrl || "",
+        driveId: info.primaryDriveId || "",
         title: meta.title || m.label || "Show",
         showTitle: meta.showTitle || meta.title || "Movies",
         episodeCode: epCode
       });
       const epEnc = esc(payload);
-      const sourceLinks = window.getSourcePlayerLinks?.(m) || [];
-      const mediaLinks = [m.url, ...(Array.isArray(m.sources) ? m.sources : [])].filter(Boolean);
-      const embedOnly = sourceLinks.length > 0 && mediaLinks.length > 0 && mediaLinks.every(link => window.getMediaLinkKind?.(link) === 'embed');
+      const embedOnly = info.playMode === "embed-only";
+      const hasDownloadBtn = Boolean(info.hasDownload && info.downloadUrl);
+      const singlePlayOnly = embedOnly || !hasDownloadBtn;
       const midLabel = m.size ? String(m.size).trim() : (m.hasCustomType && m.label ? String(m.label).trim() : "HD");
       const midIconSvg = m.kind === "audio"
         ? `<svg class="mr-sheet-vid-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`
@@ -5043,13 +5047,21 @@
       const dlIcoSvg = `<svg class="mr-sheet-btn-ico mr-dl-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>`;
       const dlTickSvg = `<svg class="mr-sheet-btn-ico mr-dl-tick" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>`;
       const customHint = (m.hasCustomType && m.label) ? ` (${m.label})` : "";
-      return `<div class="mr-sheet-media-unit${sourceLinks.length && !embedOnly ? " has-source" : ""}${embedOnly ? " is-embed-only" : ""}">
-        ${embedOnly
-          ? `<button type="button" class="mr-sheet-btn is-play" data-mr-sheet-source="${epEnc}" title="Play on source" aria-label="Play on source">${playSvg}<span class="mr-sheet-lbl">Play</span></button>`
-          : `<button type="button" class="mr-sheet-btn is-play" data-mr-sheet-play="${epEnc}" title="Play${esc(customHint)}" aria-label="Play${esc(customHint)}">${playSvg}<span class="mr-sheet-lbl">Play</span></button>
+      if (embedOnly) {
+        return `<div class="mr-sheet-media-unit is-embed-only">
+          <button type="button" class="mr-sheet-btn is-play" data-mr-sheet-source="${epEnc}" title="Play on source" aria-label="Play on source">${playSvg}<span class="mr-sheet-lbl">Play</span></button>
+        </div>`;
+      }
+      if (!hasDownloadBtn) {
+        return `<div class="mr-sheet-media-unit is-no-dl">
+          <button type="button" class="mr-sheet-btn is-play" data-mr-sheet-play="${epEnc}" title="Play${esc(customHint)}" aria-label="Play${esc(customHint)}">${playSvg}<span class="mr-sheet-lbl">Play</span></button>
+          <div class="mr-sheet-media-mid" title="${esc(midLabel)}${esc(customHint)}">${midIconSvg}<span class="mr-sheet-sz">${esc(midLabel)}</span></div>
+        </div>`;
+      }
+      return `<div class="mr-sheet-media-unit">
+        <button type="button" class="mr-sheet-btn is-play" data-mr-sheet-play="${epEnc}" title="Play${esc(customHint)}" aria-label="Play${esc(customHint)}">${playSvg}<span class="mr-sheet-lbl">Play</span></button>
         <div class="mr-sheet-media-mid" title="${esc(midLabel)}${esc(customHint)}">${midIconSvg}<span class="mr-sheet-sz">${esc(midLabel)}</span></div>
-        ${sourceLinks.length ? `<button type="button" class="mr-sheet-btn is-source" data-mr-sheet-source="${epEnc}">${playSvg}<span class="mr-sheet-lbl">Play on source</span></button>` : ""}
-        <button type="button" class="mr-sheet-btn is-dl" data-mr-sheet-dl="${epEnc}" title="Download${esc(customHint)}" aria-label="Download${esc(customHint)}">${dlIcoSvg}${dlTickSvg}<span class="mr-sheet-lbl" data-mr-dl-state>Download</span></button>`}
+        <button type="button" class="mr-sheet-btn is-dl" data-mr-sheet-dl="${epEnc}" title="Download${esc(customHint)}" aria-label="Download${esc(customHint)}">${dlIcoSvg}${dlTickSvg}<span class="mr-sheet-lbl" data-mr-dl-state>Download</span></button>
       </div>`;
     }).join("");
     return `<div class="mr-sheet-media-wrap">${rows}</div>`;
@@ -5070,7 +5082,18 @@
       e.stopPropagation();
       try {
         const entry = JSON.parse(playBtn.dataset.mrSheetPlay || "{}");
-        window.MovieSheetSync?.directPlay?.(entry, entry);
+        const info = window.classifyMediaEntry ? window.classifyMediaEntry(entry) : null;
+        if (info && info.playMode === "embed-only") {
+          window.openSourcePlayer?.(info.embedLinks);
+        } else if (info && info.playMode === "dual" && window.openPlaySourcePicker) {
+          window.openPlaySourcePicker(
+            entry,
+            () => window.MovieSheetSync?.directPlay?.(entry, entry),
+            () => window.openSourcePlayer?.(info.embedLinks)
+          );
+        } else {
+          window.MovieSheetSync?.directPlay?.(entry, entry);
+        }
       } catch {}
       return true;
     }

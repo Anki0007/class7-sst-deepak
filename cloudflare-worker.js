@@ -90,7 +90,7 @@ async function getMovieSheetLinksIndex(env) {
       if (!linksRaw || !/https?:\/\/|drive\.google\.com|\/d\/[A-Za-z0-9_-]{10,}/i.test(linksRaw)) continue;
       const expMs = parseWorkerExpiryMs(r[11]);
       if (expMs !== null && expMs < now) continue;
-      const colGLines = String(r[6] || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      const colGLines = String(r[6] || "").replace(/,\s*\r?\n\s*/g, ", ").replace(/\r?\n\s*,\s*/g, ", ").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
       for (let ti = 0; ti < targets.length; ti++) {
         const tgt = targets[ti];
         const lineLink = targets.length > 1 ? (colGLines[ti] || "") : linksRaw;
@@ -330,7 +330,7 @@ function corsHeaders(request, env) {
   const headers = {
     "Access-Control-Allow-Methods": "GET, HEAD, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Student-Key, X-Device-Id, X-Device-Fp, X-Device-Shape, Range, If-Range",
-    "Access-Control-Expose-Headers": "Accept-Ranges, Content-Length, Content-Range, Content-Disposition, Content-Type, ETag",
+    "Access-Control-Expose-Headers": "Accept-Ranges, Content-Length, Content-Range, Content-Disposition, Content-Type, ETag, X-Media-Size, X-Zip-Method",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin",
     "X-Content-Type-Options": "nosniff",
@@ -3448,6 +3448,27 @@ export default {
         return MEDIA_MIME_MAP[ext] || fallbackMime;
       };
       const parseZipUrlProbe = async (targetUrl) => {
+        const probeEdgeCache = typeof caches !== "undefined" ? caches.default : null;
+        const probeCacheKey = probeEdgeCache ? new Request("https://zip-probe-cache.internal/?u=" + encodeURIComponent(targetUrl.href)) : null;
+        if (probeEdgeCache && probeCacheKey) {
+          try {
+            const hit = await probeEdgeCache.match(probeCacheKey);
+            if (hit) {
+              const cachedObj = await hit.json();
+              if (cachedObj && (cachedObj.ok || cachedObj.notZip || cachedObj.encrypted)) return cachedObj;
+            }
+          } catch {}
+        }
+        const cacheProbeResult = async (resObj) => {
+          if (probeEdgeCache && probeCacheKey && resObj && (resObj.ok || resObj.notZip)) {
+            try {
+              await probeEdgeCache.put(probeCacheKey, new Response(JSON.stringify(resObj), {
+                headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" }
+              }));
+            } catch {}
+          }
+          return resObj;
+        };
         const readAtMost = async (res, limit) => {
           const reader = res.body?.getReader?.();
           if (!reader) return new Uint8Array(0);
@@ -3482,7 +3503,7 @@ export default {
         const crTotal = Number((cr.match(/\/(\d+)$/) || [])[1] || 0);
         const hdr = await readAtMost(headRes, 4096);
         if (hdr.length < 30 || hdr[0] !== 0x50 || hdr[1] !== 0x4B || hdr[2] !== 0x03 || hdr[3] !== 0x04) {
-          return { ok: false, notZip: true, finalUrl: headRes.url || targetUrl.href };
+          return await cacheProbeResult({ ok: false, notZip: true, finalUrl: headRes.url || targetUrl.href });
         }
         const dvHdr = new DataView(hdr.buffer, hdr.byteOffset, hdr.byteLength);
         const parseLocalHdr = (buf, dv) => {
@@ -3559,7 +3580,7 @@ export default {
         if (!bestUncompSz && Number.isFinite(qBytes) && qBytes > 0) bestUncompSz = qBytes;
         const innerName = safeFilename(picked.entryName ? picked.entryName.split("/").pop() : "") || safeFilename(decodeURIComponent(targetUrl.pathname.split("/").pop() || "stream.mkv").replace(/\.zip$/i, "")) || "stream.mkv";
         const mime = inferMediaMimeFromPath(innerName, inferMediaMimeFromPath(targetUrl.pathname, "video/x-matroska"));
-        return {
+        return await cacheProbeResult({
           ok: true,
           method: picked.method,
           dataOff: picked.dataOff,
@@ -3568,7 +3589,7 @@ export default {
           innerName,
           mime,
           finalUrl: headRes.url || targetUrl.href
-        };
+        });
       };
       const extractDriveMeta = (upstream) => {
         let original = "File";
@@ -3665,7 +3686,9 @@ export default {
         // Method 0 (STORE): full HTTP 206 byte-range seek support directly from upstream!
         if (info.method === 0) {
           outHeaders.set("Accept-Ranges", "bytes");
+          outHeaders.set("X-Zip-Method", "0");
           const total = info.uncompSize || info.compSize || 0;
+          if (total > 0) outHeaders.set("X-Media-Size", String(total));
           if (method === "HEAD") {
             if (total > 0) outHeaders.set("Content-Length", String(total));
             return new Response(null, { status: 200, headers: outHeaders });
@@ -3693,21 +3716,17 @@ export default {
           return new Response(upRes.body, { status: 200, headers: outHeaders });
         }
 
-        // Method 8 (DEFLATE): zero-buffer streaming unpack via DecompressionStream('deflate-raw') + 206 Range seek support
-        outHeaders.set("Accept-Ranges", "bytes");
+        // Method 8 (DEFLATE): linear zero-JS passthrough (Accept-Ranges: none avoids 20-30s MKV tail Cues freeze!) + ?seek_byte=N MKV Cluster splice
         const totalUncomp = info.uncompSize || 0;
+        outHeaders.set("Accept-Ranges", "none");
+        outHeaders.set("X-Zip-Method", "8");
+        if (totalUncomp > 0) outHeaders.set("X-Media-Size", String(totalUncomp));
+        const seekByteRaw = Number(url.searchParams.get("seek_byte") || 0);
+        const seekByte = (Number.isFinite(seekByteRaw) && seekByteRaw > 4096)
+          ? (totalUncomp > 65536 ? Math.min(totalUncomp - 65536, Math.floor(seekByteRaw)) : Math.floor(seekByteRaw))
+          : 0;
         if (method === "HEAD") {
-          if (totalUncomp > 0) outHeaders.set("Content-Length", String(totalUncomp));
           return new Response(null, { status: 200, headers: outHeaders });
-        }
-        let reqStart = 0, reqEnd = totalUncomp > 0 ? totalUncomp - 1 : -1;
-        if (rm) {
-          reqStart = Number(rm[1]);
-          reqEnd = rm[2] !== "" ? Number(rm[2]) : (totalUncomp > 0 ? totalUncomp - 1 : -1);
-          if (totalUncomp > 0 && reqStart >= totalUncomp) {
-            return new Response(null, { status: 416, headers: { ...cors, "Content-Range": `bytes */${totalUncomp}` } });
-          }
-          if (totalUncomp > 0 && reqEnd >= totalUncomp) reqEnd = totalUncomp - 1;
         }
         const compEnd = info.compSize > 0 ? String(info.dataOff + info.compSize - 1) : "";
         const upRes = await fetch(info.finalUrl || targetUrl.href, {
@@ -3717,66 +3736,95 @@ export default {
         if (!upRes.ok || !upRes.body) { upRes.body?.cancel?.().catch(() => {}); return json({ error: "Upstream ZIP stream unavailable" }, upRes.status || 502, cors); }
         const rawVideoStream = upRes.body.pipeThrough(new DecompressionStream("deflate-raw"));
 
-        // Fast zero-JS-callback passthrough when streaming linearly from byte 0
-        if (reqStart === 0 && (reqEnd < 0 || (totalUncomp > 0 && reqEnd === totalUncomp - 1))) {
-          if (rm && totalUncomp > 0) {
-            outHeaders.set("Content-Range", `bytes 0-${totalUncomp - 1}/${totalUncomp}`);
-            outHeaders.set("Content-Length", String(totalUncomp));
-            return new Response(rawVideoStream, { status: 206, headers: outHeaders });
-          }
-          if (totalUncomp > 0) outHeaders.set("Content-Length", String(totalUncomp));
+        // Instant zero-JS C++ passthrough when starting linearly from byte 0 (1-2.6s startup!)
+        if (seekByte <= 0) {
           return new Response(rawVideoStream, { status: 200, headers: outHeaders });
         }
 
-        // Fast synchronous prefix read for tiny header probes (e.g., 0-1 or 0-262143)
-        if (reqStart === 0 && reqEnd >= 0 && reqEnd <= 524288) {
-          const wantLen = reqEnd + 1;
-          const reader = rawVideoStream.getReader();
-          const parts = [];
-          let got = 0;
-          try {
-            while (got < wantLen) {
-              const { value, done } = await reader.read();
-              if (done || !value) break;
-              const take = Math.min(value.byteLength, wantLen - got);
-              parts.push(take === value.byteLength ? value : value.subarray(0, take));
-              got += take;
-              if (got >= wantLen) break;
+        // Fast Cluster-aligned Matroska splice for ?seek_byte=N: emits [MKV Header 0..firstCluster] + [Cluster >= seekByte..]
+        const findMkvClusterOffset = (buf, fromIdx) => {
+          const lim = buf.length - 12;
+          for (let i = Math.max(0, fromIdx); i < lim; i++) {
+            if (buf[i] === 0x1F && buf[i + 1] === 0x43 && buf[i + 2] === 0xB6 && buf[i + 3] === 0x75) {
+              const fb = buf[i + 4];
+              let vLen = 1, mask = 0x80;
+              while (vLen <= 8 && !(fb & mask)) { vLen++; mask >>= 1; }
+              if (vLen <= 8 && i + 4 + vLen + 1 < buf.length && buf[i + 4 + vLen] === 0xE7) {
+                const tb = buf[i + 4 + vLen + 1];
+                if (tb >= 0x81 && tb <= 0x88) return i;
+              }
             }
-          } finally {
-            reader.cancel().catch(() => {});
           }
-          const slice = new Uint8Array(got);
-          let off = 0;
-          for (const p of parts) { slice.set(p, off); off += p.byteLength; }
-          if (got > 0) {
-            outHeaders.set("Content-Range", `bytes 0-${got - 1}/${totalUncomp || "*"}`);
-            outHeaders.set("Content-Length", String(got));
-            return new Response(slice, { status: 206, headers: outHeaders });
-          }
-        }
+          return -1;
+        };
 
-        // Streaming skip + slice for any forward seek Range: bytes=S-E without buffering skipped bytes in RAM
         const reader = rawVideoStream.getReader();
+        const hdrChunks = [];
+        let hdrTotal = 0;
+        let mkvHeader = null;
+        let scanTail = new Uint8Array(0);
         let curOff = 0;
-        const rangedStream = new ReadableStream({
+        let spliced = false;
+        const splicedStream = new ReadableStream({
           async pull(ctrl) {
             try {
               while (true) {
                 const { value, done } = await reader.read();
                 if (done || !value) { ctrl.close(); return; }
                 const chunkStart = curOff;
-                const chunkEnd = curOff + value.byteLength - 1;
                 curOff += value.byteLength;
-                if (chunkEnd < reqStart) continue;
-                const sIdx = reqStart > chunkStart ? (reqStart - chunkStart) : 0;
-                const eIdx = (reqEnd >= 0 && reqEnd < chunkEnd) ? (reqEnd - chunkStart + 1) : value.byteLength;
-                if (eIdx > sIdx) ctrl.enqueue((sIdx === 0 && eIdx === value.byteLength) ? value : value.subarray(sIdx, eIdx));
-                if (reqEnd >= 0 && curOff > reqEnd) {
-                  reader.cancel().catch(() => {});
-                  ctrl.close();
+                if (spliced) {
+                  ctrl.enqueue(value);
+                  return;
                 }
-                return;
+                if (!mkvHeader) {
+                  hdrChunks.push(value);
+                  hdrTotal += value.byteLength;
+                  const probeLen = Math.min(hdrTotal, 131072);
+                  const merged = new Uint8Array(probeLen);
+                  let mp = 0;
+                  for (const hc of hdrChunks) {
+                    const tk = Math.min(hc.byteLength, probeLen - mp);
+                    if (tk > 0) { merged.set(tk === hc.byteLength ? hc : hc.subarray(0, tk), mp); mp += tk; }
+                  }
+                  const c0 = findMkvClusterOffset(merged, 64);
+                  if (c0 > 64) {
+                    mkvHeader = merged.subarray(0, c0);
+                    hdrChunks.length = 0;
+                    if (curOff >= seekByte) {
+                      const cAt = findMkvClusterOffset(value, Math.max(0, seekByte - chunkStart));
+                      if (cAt >= 0) {
+                        ctrl.enqueue(mkvHeader);
+                        ctrl.enqueue(value.subarray(cAt));
+                        spliced = true;
+                        return;
+                      }
+                      scanTail = value.slice(Math.max(0, value.byteLength - 16));
+                    } else if (curOff + 16 >= seekByte) {
+                      scanTail = value.slice(Math.max(0, value.byteLength - 16));
+                    }
+                  } else if (hdrTotal >= 131072) {
+                    mkvHeader = merged;
+                    hdrChunks.length = 0;
+                  }
+                  continue;
+                }
+                if (curOff < seekByte) {
+                  if (curOff + 16 >= seekByte) scanTail = value.slice(Math.max(0, value.byteLength - 16));
+                  continue;
+                }
+                const comb = scanTail.length ? new Uint8Array(scanTail.length + value.byteLength) : value;
+                if (scanTail.length) { comb.set(scanTail, 0); comb.set(value, scanTail.length); }
+                const relGoal = Math.max(0, (seekByte - chunkStart) + scanTail.length);
+                const cOff = findMkvClusterOffset(comb, Math.max(0, relGoal - 16));
+                if (cOff >= 0) {
+                  ctrl.enqueue(mkvHeader);
+                  ctrl.enqueue(cOff === 0 ? comb : comb.subarray(cOff));
+                  scanTail = new Uint8Array(0);
+                  spliced = true;
+                  return;
+                }
+                scanTail = comb.slice(Math.max(0, comb.length - 16));
               }
             } catch (e) {
               reader.cancel().catch(() => {});
@@ -3785,15 +3833,7 @@ export default {
           },
           cancel() { return reader.cancel().catch(() => {}); }
         });
-        if (rm) {
-          const hdrEnd = reqEnd >= reqStart ? reqEnd : (totalUncomp > 0 ? totalUncomp - 1 : "");
-          if (hdrEnd !== "" && Number(hdrEnd) >= reqStart) {
-            outHeaders.set("Content-Range", `bytes ${reqStart}-${hdrEnd}/${totalUncomp || "*"}`);
-            outHeaders.set("Content-Length", String(Number(hdrEnd) - reqStart + 1));
-          }
-          return new Response(rangedStream, { status: 206, headers: outHeaders });
-        }
-        return new Response(rangedStream, { status: 200, headers: outHeaders });
+        return new Response(splicedStream, { status: 200, headers: outHeaders });
       }
 
       if (action === "media_proxy") {

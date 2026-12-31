@@ -2889,7 +2889,7 @@
     <!-- Delay records live in delays-data.js; chapter entries live in chapters-data.js -->
     <script src="./delays-data.js"></script>
     <script src="./chapters-data.js"></script>
-        <script src="./video-player.js?v=20261231-player-ui-16" defer></script>
+        <script src="./video-player.js?v=20261231-player-ui-18" defer></script>
 
     <script>
         // delayData (delays-data.js) and syllabusData (chapters-data.js) loaded above
@@ -3908,11 +3908,16 @@
             window.parseMediaEntry = function(value) {
                 const normalize = part => String(part || '').trim().replace(/https\\:\/\//gi, 'https://').replace(/\\+\s*$/, '').replace(/[:;,]+$/, '').trim();
                 const raw = String(value || '').trim().replace(/https\\:\/\//gi, 'https://');
-                const iframeUrls = [];
-                const iframeSrcPattern = /<iframe\b[^>]*\bsrc\s*=\s*"([^"]+)"/gi;
-                let iframeMatch;
-                while ((iframeMatch = iframeSrcPattern.exec(raw))) iframeUrls.push(iframeMatch[1].trim());
-                const sourceText = iframeUrls.length ? iframeUrls.join('\n') : raw;
+                const embedUrls = [];
+                const extractIframe = (_m, src) => {
+                    const clean = normalize(src);
+                    if (clean && /^https?:\/\//i.test(clean) && !embedUrls.includes(clean)) embedUrls.push(clean);
+                    return clean ? (' ' + clean + ' ') : ' ';
+                };
+                // Unwrap <div>...<iframe src="...">...</div> or bare <iframe src="..."> in-place so comma neighbors (G-Drive / zip / direct links) are preserved!
+                let sourceText = raw
+                    .replace(/<div\b[^>]*>[\s\S]*?<iframe\b[^>]*\bsrc\s*=\s*["']([^"']+)["'][\s\S]*?<\/iframe>[\s\S]*?<\/div>/gi, extractIframe)
+                    .replace(/<iframe\b[^>]*\bsrc\s*=\s*["']([^"']+)["'][^>]*>(?:[\s\S]*?<\/iframe>)?/gi, extractIframe);
                 const parts = sourceText
                     .split(/\s*(?:,|\r?\n)\s*(?=https?:\/\/)/i)
                     .map(normalize)
@@ -3929,8 +3934,8 @@
                         sources.push(p);
                     }
                 }
-                const first = sources[0] || normalize(raw);
-                return { mediaUrl: first, sources: sources.length ? sources : (first ? [first] : []) };
+                const first = sources[0] || normalize(sourceText);
+                return { mediaUrl: first, sources: sources.length ? sources : (first ? [first] : []), embedUrls };
             };
 
             // ================= NAYA: FAIL-PROOF SPY TRACKER ENGINE =================
@@ -5085,7 +5090,10 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 const modal = document.getElementById('download-modal');
                 const sourceEntry = String(downloadUrl || '').trim();
                 const parsedSourceEntry = window.parseMediaEntry(sourceEntry);
-                const mediaDownloadUrl = parsedSourceEntry.mediaUrl;
+                const classifiedEntry = window.classifyMediaEntry
+                    ? window.classifyMediaEntry({ url: parsedSourceEntry.mediaUrl, sources: parsedSourceEntry.sources, embedUrls: parsedSourceEntry.embedUrls })
+                    : { embedLinks: [], nativeLinks: parsedSourceEntry.sources, driveLinks: [], streamLinks: parsedSourceEntry.sources, primaryDriveId: '', downloadUrl: parsedSourceEntry.mediaUrl, hasDownload: true, hasNative: true, hasEmbed: false, playMode: 'native-only' };
+                const mediaDownloadUrl = classifiedEntry.downloadUrl || parsedSourceEntry.mediaUrl;
                 if (modal._downloadCloseTimer) { clearTimeout(modal._downloadCloseTimer); modal._downloadCloseTimer = null; }
                 modal.style.zIndex = '20000';
                 const escapeHtml = value => String(value || '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -5338,19 +5346,19 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 }));
                 window.initDownloadYouTubeCarousel();
 
-                // Smart Streaming Play Button (auto-visible ONLY when video/audio playback is available)
+                // Hide Download button when ONLY embed or ONLY zip/embed exists (Rules 1, 3, 4)
+                if (!classifiedEntry.hasDownload) {
+                    downloadButton.hidden = true;
+                    downloadToggle.disabled = true;
+                } else {
+                    downloadButton.hidden = false;
+                }
+
+                // Smart Streaming Play Button (follows Rules 1-4 cleanly!)
                 if (modal._probeAbortController) { try { modal._probeAbortController.abort(); } catch {} modal._probeAbortController = null; }
                 const playStreamBtn = modal.querySelector('#dl-play-stream-btn');
-                const sourceLinks = window.getSourcePlayerLinks?.({ url: mediaDownloadUrl, sources: parsedSourceEntry.sources }) || [];
-                const sourceBtn = document.createElement('button');
-                sourceBtn.type = 'button';
-                sourceBtn.className = 'dl-stream-btn';
-                sourceBtn.textContent = 'Play on source';
-                sourceBtn.hidden = !sourceLinks.length;
-                sourceBtn.onclick = () => window.openSourcePlayer?.(sourceLinks);
-                playStreamBtn?.insertAdjacentElement('afterend', sourceBtn);
-                const hasNativeSource = [mediaDownloadUrl, ...(parsedSourceEntry.sources || [])]
-                    .some(u => u && window.getMediaLinkKind?.(u) !== 'embed');
+                const sourceLinks = classifiedEntry.embedLinks || [];
+                const hasNativeSource = classifiedEntry.hasNative;
                 const dlSizeValEl = modal.querySelector('[data-dl-size-value]');
                 let streamInfo = {
                     playable: false,
@@ -5389,16 +5397,17 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                 };
                 const refreshPlayStreamButton = () => {
                     if (!playStreamBtn || !playStreamBtn.isConnected) return;
-                    playStreamBtn.hidden = !streamInfo.playable || !hasNativeSource;
+                    const canShowPlay = (classifiedEntry.playMode === 'embed-only') || (streamInfo.playable && hasNativeSource) || classifiedEntry.hasEmbed;
+                    playStreamBtn.hidden = !canShowPlay;
                     const tEl = playStreamBtn.querySelector('[data-dl-play-title]');
                     const sEl = playStreamBtn.querySelector('[data-dl-play-sub]');
                     const icoEl = playStreamBtn.querySelector('.dl-stream-ico i');
-                    if (tEl) tEl.textContent = streamInfo.mediaKind === 'audio' ? 'Listen' : 'Play';
-                    if (sEl) sEl.textContent = 'Stream';
-                    if (icoEl) icoEl.className = streamInfo.mediaKind === 'audio' ? 'fa-solid fa-headphones' : 'fa-solid fa-play';
+                    if (tEl) tEl.textContent = streamInfo.mediaKind === 'audio' && classifiedEntry.playMode === 'native-only' ? 'Listen' : 'Play';
+                    if (sEl) sEl.textContent = classifiedEntry.playMode === 'embed-only' ? 'Source Player' : (classifiedEntry.playMode === 'dual' ? 'Choose Source' : 'Stream');
+                    if (icoEl) icoEl.className = streamInfo.mediaKind === 'audio' && classifiedEntry.playMode === 'native-only' ? 'fa-solid fa-headphones' : 'fa-solid fa-play';
                 };
                 const hasDirectMediaUrl = /^https?:\/\//i.test(streamInfo.directUrl);
-                if ((looksVideoHint || looksAudioHint || hasDirectMediaUrl) && (streamInfo.fileId || hasDirectMediaUrl) && !looksNonMedia) {
+                if (classifiedEntry.playMode === 'embed-only' || ((looksVideoHint || looksAudioHint || hasDirectMediaUrl || hasNativeSource) && (streamInfo.fileId || hasDirectMediaUrl || hasNativeSource) && !looksNonMedia)) {
                     streamInfo.playable = true;
                     streamInfo.mediaKind = looksAudioHint ? 'audio' : 'video';
                     refreshPlayStreamButton();
@@ -5425,19 +5434,31 @@ window.openDownloadModal = function(title, size, type, downloadUrl, subjectName,
                         .catch(() => {});
                 }
                 playStreamBtn?.addEventListener('click', () => {
-                    window.openProStreamPlayer?.({
-                        title: streamInfo.filename || title || 'Stream Video',
-                        sizeText: (dlSizeValEl?.textContent?.trim() || size || ''),
-                        sizeBytes: streamInfo.sizeBytes,
-                        fileId: streamInfo.fileId,
-                        isDriveFile: streamInfo.driveFile,
-                        workerOrigin: streamInfo.workerOrigin,
-                        directUrl: streamInfo.directUrl,
-                        fallbackUrls: streamInfo.fallbackUrls,
-                        mediaKind: streamInfo.mediaKind,
-                        mime: streamInfo.mime,
-                        trackerMeta
-                    });
+                    const launchNative = () => {
+                        const firstNative = classifiedEntry.nativeLinks[0] || streamInfo.directUrl || '';
+                        const dId = classifiedEntry.primaryDriveId || streamInfo.fileId || '';
+                        window.openProStreamPlayer?.({
+                            title: streamInfo.filename || title || 'Stream Video',
+                            sizeText: (dlSizeValEl?.textContent?.trim() || size || ''),
+                            sizeBytes: streamInfo.sizeBytes,
+                            fileId: dId,
+                            isDriveFile: Boolean(dId),
+                            workerOrigin: streamInfo.workerOrigin || 'https://ankits-cloud.minaserver8457.workers.dev',
+                            directUrl: dId ? '' : firstNative,
+                            fallbackUrls: classifiedEntry.nativeLinks,
+                            nativeOnly: true,
+                            mediaKind: streamInfo.mediaKind,
+                            mime: streamInfo.mime,
+                            trackerMeta
+                        });
+                    };
+                    if (classifiedEntry.playMode === 'embed-only') {
+                        window.openSourcePlayer?.(classifiedEntry.embedLinks);
+                    } else if (classifiedEntry.playMode === 'dual' && window.openPlaySourcePicker) {
+                        window.openPlaySourcePicker({ title: streamInfo.filename || title || 'Stream Video', sources: parsedSourceEntry.sources, embedUrls: parsedSourceEntry.embedUrls, driveId: classifiedEntry.primaryDriveId }, launchNative, () => window.openSourcePlayer?.(classifiedEntry.embedLinks));
+                    } else {
+                        launchNative();
+                    }
                 });
 
                 const box = document.getElementById('dl-pop-box');
@@ -16484,7 +16505,7 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
         const MOVIE_NOTIF_STORAGE_KEY = 'cinespace_movie_notifs_v1';
         const MOVIE_NOTIF_CHECK_KEY = 'cinespace_movie_notif_chk_v1';
         const MOVIE_REQ_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-        const ASSET_VER = '20261231-v200-precision-seek-resume';
+        const ASSET_VER = '20261231-v203-colg-multiline';
         const MOVIE_SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTqsWVwkzMK3Q3rgy9o-VKdgiM2kLS4M2Mci5eqkJhDc7zS7P7bYxTXN5Khra9axNMD59WkPvzjz1jC/pub?output=csv';
         const MOVIE_SHEET_META_CACHE_KEY = 'tracker_movie_sheet_meta_v1';
         let portalLoadPromise = null;
@@ -16532,13 +16553,19 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
             };
 
             const buildLinkObject = (rawLink, rawType, rawSize) => {
-                const parsedMedia = window.parseMediaEntry ? window.parseMediaEntry(rawLink) : { mediaUrl: rawLink };
+                const parsedMedia = window.parseMediaEntry ? window.parseMediaEntry(rawLink) : { mediaUrl: rawLink, sources: [rawLink], embedUrls: [] };
                 const mediaUrl = String(parsedMedia?.mediaUrl || rawLink).trim();
                 if (!mediaUrl) return null;
-                let driveId = window.extractDriveId ? (window.extractDriveId(mediaUrl) || '') : '';
-                if (!driveId && window.getMediaLinkKind?.(mediaUrl) === 'drive') {
-                    const qm = mediaUrl.match(/[?&]id=([A-Za-z0-9_-]{12,})/);
-                    if (qm) driveId = qm[1];
+                const allSources = Array.isArray(parsedMedia?.sources) && parsedMedia.sources.length ? parsedMedia.sources : [mediaUrl];
+                const embedUrls = Array.isArray(parsedMedia?.embedUrls) ? parsedMedia.embedUrls : [];
+                let driveId = '';
+                for (const su of allSources) {
+                    let candId = window.extractDriveId ? (window.extractDriveId(su) || '') : '';
+                    if (!candId && window.getMediaLinkKind?.(su) === 'drive') {
+                        const qm = su.match(/[?&]id=([A-Za-z0-9_-]{12,})/);
+                        if (qm) candId = qm[1];
+                    }
+                    if (candId) { driveId = candId; break; }
                 }
                 const ft = window.parseHomeworkFileTypeCell
                     ? window.parseHomeworkFileTypeCell(rawType, { isGDocsSource: false, isDrivePdf: false })
@@ -16546,7 +16573,8 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                 const cleanLabel = String(ft.label || 'File').replace(/[:,;\s]+$/g, '').trim() || 'File';
                 const size = String(rawSize || '').trim();
                 const cleanSize = size && !/^not specified$/i.test(size) ? size.toUpperCase() : '';
-                const dlUrl = driveId ? `${WORKER_ORIGIN}/?id=${encodeURIComponent(driveId)}` : mediaUrl;
+                const dlInfo = window.classifyMediaEntry ? window.classifyMediaEntry({ url: mediaUrl, sources: allSources, embedUrls, driveId }, WORKER_ORIGIN) : null;
+                const dlUrl = dlInfo ? dlInfo.downloadUrl : (driveId ? `${WORKER_ORIGIN}/?id=${encodeURIComponent(driveId)}` : mediaUrl);
                 return {
                     label: cleanLabel,
                     kind: ft.kind || 'video',
@@ -16555,7 +16583,8 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                     size: cleanSize,
                     rawSize: size,
                     url: mediaUrl,
-                    sources: Array.isArray(parsedMedia?.sources) && parsedMedia.sources.length ? parsedMedia.sources : [mediaUrl],
+                    sources: allSources,
+                    embedUrls,
                     downloadUrl: dlUrl,
                     driveId
                 };
@@ -16563,7 +16592,11 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
 
             const parseRowEntries = (row) => {
                 const rawALines = splitColLines(row[0]);
-                const rawGLines = splitColLines(row[6]);
+                // If user hits Ctrl+Enter right after a comma (`,\n`), keep it inside the same episode/entry!
+                const joinedG = String(row[6] || '')
+                    .replace(/,\s*\r?\n\s*/g, ', ')
+                    .replace(/\r?\n\s*,\s*/g, ', ');
+                const rawGLines = splitColLines(joinedG);
                 const nonEmptyG = rawGLines.filter(Boolean);
                 if (!nonEmptyG.length) return [];
                 const colH = splitColLines(row[7]);
@@ -16907,6 +16940,7 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
 
             const directPlay = (entry, meta = {}) => {
                 if (!entry) return false;
+                const info = window.classifyMediaEntry ? window.classifyMediaEntry(entry, WORKER_ORIGIN) : null;
                 const trackerMeta = meta.trackerMeta || {
                     subject: meta.showTitle || 'Movies',
                     chapterNumber: meta.episodeCode || '',
@@ -16915,15 +16949,18 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                     fileSize: entry.size || '',
                     buttonSource: 'GDrive_Link'
                 };
+                const dId = info ? info.primaryDriveId : (entry.driveId || '');
+                const nativeUrls = info ? info.nativeLinks : (Array.isArray(entry.sources) && entry.sources.length ? entry.sources : [entry.url].filter(Boolean));
                 window.openProStreamPlayer?.({
                     title: meta.title || entry.label || 'Stream Video',
                     sizeText: entry.size || '',
                     sizeBytes: 0,
-                    fileId: entry.driveId || '',
-                    isDriveFile: Boolean(entry.driveId),
+                    fileId: dId,
+                    isDriveFile: Boolean(dId),
                     workerOrigin: WORKER_ORIGIN,
-                    directUrl: entry.driveId ? '' : entry.url,
-                    fallbackUrls: Array.isArray(entry.sources) && entry.sources.length ? entry.sources : [entry.url].filter(Boolean),
+                    directUrl: dId ? '' : (nativeUrls[0] || entry.url),
+                    fallbackUrls: nativeUrls,
+                    nativeOnly: true,
                     mediaKind: entry.kind === 'audio' ? 'audio' : 'video',
                     mime: '',
                     trackerMeta
