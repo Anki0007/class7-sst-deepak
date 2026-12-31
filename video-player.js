@@ -104,14 +104,14 @@ window.classifyMediaEntry = function(entry, workerOriginFallback = 'https://anki
     // Last: Embed links (hdplay4u / iframe embeds with AdBlock & Anti-Redirect Shield)
     const allSources = [];
     const typeCounts = { 'drive-view': 0, 'drive-stream': 0, 'stream': 0, 'embed': 0 };
-    driveItems.forEach((d, idx) => {
+    driveItems.forEach((d) => {
         allSources.push({
             index: allSources.length,
             type: 'drive-view',
             typeOccurrence: typeCounts['drive-view']++,
             label: `Server ${allSources.length + 1}`,
-            sub: driveItems.length > 1 ? `G-Drive View Mode (Link ${idx + 1})` : 'G-Drive View Mode (Google Built-in Player)',
-            badge: 'DRIVE VIEW',
+            sub: '"STABLE", multi quality',
+            badge: 'STABLE',
             driveId: d.driveId,
             url: d.url,
             previewUrl: `https://drive.google.com/file/d/${encodeURIComponent(d.driveId)}/preview`
@@ -121,34 +121,32 @@ window.classifyMediaEntry = function(entry, workerOriginFallback = 'https://anki
             type: 'drive-stream',
             typeOccurrence: typeCounts['drive-stream']++,
             label: `Server ${allSources.length + 1}`,
-            sub: driveItems.length > 1 ? `Cloudflare G-Drive Stream (Native Player ${idx + 1})` : 'Cloudflare G-Drive Stream (Native Player)',
-            badge: 'CF STREAM',
+            sub: 'best experience, resume available',
+            badge: 'BEST EXP',
             driveId: d.driveId,
             url: `${workerOriginFallback}/?id=${encodeURIComponent(d.driveId)}&mode=stream`
         });
     });
-    streamLinks.forEach((u, idx) => {
+    streamLinks.forEach((u) => {
         const isZip = window.isZipDownloadUrl(u);
         allSources.push({
             index: allSources.length,
             type: 'stream',
             typeOccurrence: typeCounts['stream']++,
             label: `Server ${allSources.length + 1}`,
-            sub: isZip ? `Direct Unpack Stream (.mkv)${streamLinks.length > 1 ? ` #${idx + 1}` : ''}` : `Direct Stream Player${streamLinks.length > 1 ? ` (${idx + 1})` : ''}`,
+            sub: 'unstable, resume available',
             badge: 'STREAM',
             isZip,
             url: u
         });
     });
     embedLinks.forEach((u) => {
-        let host = 'Embed';
-        try { host = new URL(u).hostname.replace(/^www\./i, ''); } catch {}
         allSources.push({
             index: allSources.length,
             type: 'embed',
             typeOccurrence: typeCounts['embed']++,
             label: `Server ${allSources.length + 1}`,
-            sub: `Embed Player (${host} · AdBlock On)`,
+            sub: 'needs strong internet, ads appear',
             badge: 'EMBED',
             url: u
         });
@@ -441,47 +439,152 @@ window.openPlaySourcePicker = function(entry, metaOrCb, embedCbFallback) {
         }
         return;
     }
+    if (!document.getElementById('psp-picker-glass-css')) {
+        document.head.insertAdjacentHTML('beforeend', `<style id="psp-picker-glass-css">
+#psp-source-picker-modal{position:fixed;inset:0;z-index:2147483645;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(9,16,28,.56);font-family:system-ui,-apple-system,sans-serif;-webkit-tap-highlight-color:transparent}
+@supports ((backdrop-filter:blur(9px)) or (-webkit-backdrop-filter:blur(9px))){#psp-source-picker-modal:not(.low-power){-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px)}}
+.psp-glass-card{position:relative;box-sizing:border-box;width:100%;max-width:486px;max-height:90vh;overflow:auto;padding:16px;border-radius:20px;border:1px solid rgba(206,222,244,.34);border-top:2px solid rgba(125,211,252,.68);background:linear-gradient(155deg,rgba(20,31,50,.92),rgba(10,17,30,.95));color:#f8fafc;box-shadow:0 18px 44px rgba(0,0,0,.48),inset 0 1px rgba(255,255,255,.2);pointer-events:auto}
+#psp-source-picker-modal:not(.low-power) .psp-glass-card{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+html.day-theme-active .psp-glass-card{background:linear-gradient(155deg,rgba(250,252,255,.94),rgba(232,240,250,.95));color:#0f172a;border-color:rgba(75,96,125,.35);box-shadow:0 18px 44px rgba(15,23,42,.22),inset 0 1px rgba(255,255,255,.7)}
+.psp-pop-close{position:absolute;top:11px;right:11px;z-index:5;width:34px;height:34px;border-radius:50%;border:1.5px solid #ef4444;background:#dc2626;color:#ffffff;font-size:21px;font-weight:700;line-height:1;display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 16px rgba(220,38,38,.45),inset 0 1px rgba(255,255,255,.35);transition:transform .12s ease}
+.psp-pop-close:active{transform:scale(.92)}
+.psp-media-box{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding-bottom:11px;border-bottom:1px solid rgba(148,163,184,.22);padding-right:34px}
+.psp-media-box.has-ep{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:10px;padding-right:0}
+.psp-media-col{display:flex;flex-wrap:wrap;align-content:flex-start;align-items:flex-start;gap:7px;min-width:0}
+.psp-media-col.is-ep{border-left:1px solid rgba(148,163,184,.24);padding-left:10px;padding-right:32px}
+.psp-m-poster{position:relative;width:68px;height:98px;border-radius:8px;overflow:hidden;background:#1e293b;border:1px solid rgba(255,255,255,.16);flex:none}
+.psp-m-epimg{position:relative;width:100%;max-width:146px;aspect-ratio:16/10;border-radius:8px;overflow:hidden;background:#1e293b;border:1px solid rgba(255,255,255,.16);flex:none}
+.psp-m-poster img,.psp-m-epimg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.psp-m-badge{position:absolute;right:4px;bottom:4px;padding:1px 5px;border-radius:4px;background:rgba(13,19,29,.9);color:#fde047;border:1px solid rgba(255,203,70,.6);font:800 9.5px/1.25 system-ui;pointer-events:none}
+.psp-m-badge.is-ep{color:#7dd3fc;border-color:rgba(56,189,248,.6)}
+.psp-m-meta{min-width:0;flex:1 1 100%}
+.psp-m-lbl{font-size:10px;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em}
+.psp-m-title{font-size:14.5px;font-weight:850;line-height:1.25;color:#7dd3fc;margin-top:1px;word-break:break-word}
+html.day-theme-active .psp-m-title{color:#0369a1}
+.psp-m-sub{font-size:11.5px;color:#cbd5e1;margin-top:2px;line-height:1.3}
+html.day-theme-active .psp-m-sub{color:#475569}
+.psp-srv-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:10px 0 8px}
+.psp-srv-heading{font-size:10px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:#7dd3fc}
+html.day-theme-active .psp-srv-heading{color:#0284c7}
+.psp-size-pill{font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(148,163,184,.16);border:1px solid rgba(148,163,184,.28);color:#e2e8f0;white-space:nowrap}
+html.day-theme-active .psp-size-pill{color:#1e293b;background:rgba(15,23,42,.08);border-color:rgba(15,23,42,.18)}
+.psp-srv-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.psp-srv-btn{display:flex;flex-direction:column;justify-content:space-between;gap:4px;min-width:0;padding:10px 11px;border-radius:13px;border:1px solid rgba(255,255,255,.2);background:linear-gradient(155deg,rgba(255,255,255,.11),rgba(255,255,255,.04));color:inherit;text-align:left;cursor:pointer;box-shadow:inset 0 1px rgba(255,255,255,.2);transition:transform .1s ease,border-color .15s ease}
+.psp-srv-btn:active{transform:scale(.97)}
+.psp-srv-btn.is-full{grid-column:1 / -1;flex-direction:row;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px}
+.psp-srv-btn.is-drive-1{border-color:rgba(16,185,129,.55);background:linear-gradient(145deg,rgba(16,185,129,.22),rgba(6,95,70,.32))}
+.psp-srv-btn.is-drive-2{border-color:rgba(56,189,248,.58);background:linear-gradient(145deg,rgba(14,165,233,.25),rgba(3,105,161,.34))}
+html.day-theme-active .psp-srv-btn{border-color:rgba(15,23,42,.16);background:linear-gradient(155deg,rgba(255,255,255,.8),rgba(226,232,240,.65))}
+html.day-theme-active .psp-srv-btn.is-drive-1{border-color:rgba(16,185,129,.5);background:linear-gradient(145deg,rgba(209,250,229,.88),rgba(167,243,208,.75))}
+html.day-theme-active .psp-srv-btn.is-drive-2{border-color:rgba(2,132,199,.45);background:linear-gradient(145deg,rgba(224,242,254,.9),rgba(186,230,253,.8))}
+.psp-srv-top{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%}
+.psp-srv-name{font-size:13px;font-weight:900;white-space:nowrap}
+.psp-srv-tag{font-size:9px;font-weight:900;padding:2px 6px;border-radius:999px;background:rgba(15,23,42,.45);color:#e2e8f0;border:1px solid rgba(255,255,255,.22);white-space:nowrap}
+.psp-srv-btn.is-drive-1 .psp-srv-tag{background:rgba(16,185,129,.35);color:#ecfdf5;border-color:rgba(110,231,183,.55)}
+.psp-srv-btn.is-drive-2 .psp-srv-tag{background:rgba(14,165,233,.38);color:#f0f9ff;border-color:rgba(125,211,252,.6)}
+html.day-theme-active .psp-srv-tag{background:rgba(15,23,42,.12);color:#0f172a;border-color:rgba(15,23,42,.18)}
+html.day-theme-active .psp-srv-btn.is-drive-1 .psp-srv-tag{background:#059669;color:#ffffff}
+html.day-theme-active .psp-srv-btn.is-drive-2 .psp-srv-tag{background:#0284c7;color:#ffffff}
+.psp-srv-sub{font-size:11px;font-weight:600;opacity:.88;line-height:1.25}
+@media(max-width:400px){.psp-media-box.has-ep{column-gap:8px}.psp-m-poster{width:58px;height:84px}.psp-srv-btn{padding:9px}.psp-srv-name{font-size:12.5px}.psp-srv-sub{font-size:10.5px}}
+</style>`);
+    }
     const meta = (metaOrCb && typeof metaOrCb === 'object') ? metaOrCb : {};
     const ov = document.createElement('div');
     ov.id = 'psp-source-picker-modal';
     ov.setAttribute('role', 'dialog');
     ov.setAttribute('aria-modal', 'true');
-    ov.style.cssText = 'position:fixed;inset:0;z-index:2147483645;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(2,6,23,.84);font-family:system-ui,-apple-system,sans-serif';
-    const isDay = document.documentElement.classList.contains('day-theme-active');
-    const cardBg = isDay ? '#ffffff' : '#0f172a';
-    const cardBorder = isDay ? '#cbd5e1' : 'rgba(56,189,248,.38)';
-    const textMain = isDay ? '#0f172a' : '#f8fafc';
-    const textSub = isDay ? '#475569' : '#94a3b8';
+    if ((navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2)) ov.classList.add('low-power');
     const escTxt = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-    const titleStr = escTxt(meta.title || entry?.title || entry?.label || 'Choose Server');
-    const rowsHtml = list.map((src, idx) => {
-        const isPrimary = idx === 0;
-        const bg = isPrimary
-            ? 'linear-gradient(135deg,#0284c7,#2563eb)'
-            : (isDay ? '#f1f5f9' : '#1e293b');
-        const col = isPrimary ? '#ffffff' : textMain;
-        const subCol = isPrimary ? 'rgba(255,255,255,.88)' : textSub;
-        const bdr = isPrimary ? '#0284c7' : cardBorder;
-        const badgeBg = isPrimary ? 'rgba(255,255,255,.22)' : 'rgba(56,189,248,.16)';
-        const badgeCol = isPrimary ? '#ffffff' : '#38bdf8';
-        return `<button type="button" data-pick-source-idx="${idx}" style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:11px 13px;border-radius:13px;border:1.5px solid ${bdr};background:${bg};color:${col};text-align:left;cursor:pointer">
-          <div style="min-width:0">
-            <div style="font-size:13.5px;font-weight:900">&#9654; ${escTxt(src.label)}</div>
-            <div style="font-size:11px;font-weight:600;color:${subCol};margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escTxt(src.sub)}</div>
-          </div>
-          <span style="flex:none;font-size:10px;font-weight:900;padding:3px 8px;border-radius:999px;background:${badgeBg};color:${badgeCol}">${escTxt(src.badge)}</span>
-        </button>`;
-    }).join('');
-    ov.innerHTML = `<div style="width:min(380px,100%);max-height:85vh;display:flex;flex-direction:column;border-radius:18px;border:1.5px solid ${cardBorder};background:${cardBg};color:${textMain};padding:15px;box-shadow:0 18px 40px rgba(0,0,0,.52)">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex:none">
-        <div style="min-width:0">
-          <div style="font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:#38bdf8">ALL SERVERS (${list.length}) · AUTO-SWITCH ON</div>
-          <div style="font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px">${titleStr}</div>
+    const imdbId = String(meta.imdbId || entry?.imdbId || '').trim().toLowerCase();
+    const sNum = Number(meta.seasonNum || entry?.seasonNum || 0);
+    const eNum = Number(meta.episodeNum || entry?.episodeNum || 0);
+    const cardData = (imdbId && window.__mrGetShowCardData) ? window.__mrGetShowCardData(imdbId, sNum || null, eNum || null) : null;
+    const showName = cardData?.showName || meta.showTitle || entry?.showTitle || meta.title || entry?.title || entry?.label || 'Media';
+    const showMetaLine = cardData?.metaLine || (sNum && eNum ? 'Series' : '');
+    const showPosterUrl = cardData?.showPoster || meta.poster || entry?.poster || '';
+    const hasEpCard = Boolean(sNum && eNum);
+    const epNameStr = cardData?.epName || (meta.episodeCode || entry?.episodeCode || `Episode ${eNum}`);
+    const epMetaStr = cardData?.epMeta || (sNum && eNum ? `S${sNum} E${eNum}` : '');
+    const epThumbUrl = cardData?.epThumb || showPosterUrl || '';
+    const sizeText = String(meta.sizeText || entry?.size || '').trim();
+
+    const posterHtml = showPosterUrl
+        ? `<img src="${escTxt(showPosterUrl)}" alt="" loading="eager" referrerpolicy="no-referrer" onerror="this.remove()">`
+        : `<div style="height:100%;display:grid;place-items:center;font-size:18px;color:#94a3b8">&#127916;</div>`;
+    const epImgHtml = epThumbUrl
+        ? `<img src="${escTxt(epThumbUrl)}" alt="" loading="eager" referrerpolicy="no-referrer" onerror="this.remove()">`
+        : `<div style="height:100%;display:grid;place-items:center;font-size:16px;color:#94a3b8">&#9654;</div>`;
+
+    const buildRowsHtml = () => {
+        // Pair each G-Drive link's Server 1 (drive-view) & Server 2 (drive-stream) side-by-side!
+        const out = [];
+        for (let i = 0; i < list.length; i++) {
+            const src = list[i];
+            const nextSrc = list[i + 1];
+            const isDrivePair = src.type === 'drive-view' && nextSrc && nextSrc.type === 'drive-stream';
+            if (isDrivePair) {
+                out.push(`<button type="button" class="psp-srv-btn is-drive-1" data-pick-source-idx="${i}">
+                  <div class="psp-srv-top"><span class="psp-srv-name">&#9654; ${escTxt(src.label)}</span><span class="psp-srv-tag">${escTxt(src.badge)}</span></div>
+                  <div class="psp-srv-sub">${escTxt(src.sub)}</div>
+                </button>`);
+                out.push(`<button type="button" class="psp-srv-btn is-drive-2" data-pick-source-idx="${i + 1}">
+                  <div class="psp-srv-top"><span class="psp-srv-name">&#9654; ${escTxt(nextSrc.label)}</span><span class="psp-srv-tag">${escTxt(nextSrc.badge)}</span></div>
+                  <div class="psp-srv-sub">${escTxt(nextSrc.sub)}</div>
+                </button>`);
+                i++;
+            } else {
+                const cls = src.type === 'drive-view' ? 'is-drive-1' : (src.type === 'drive-stream' ? 'is-drive-2' : '');
+                out.push(`<button type="button" class="psp-srv-btn is-full ${cls}" data-pick-source-idx="${i}">
+                  <div style="min-width:0"><div class="psp-srv-name">&#9654; ${escTxt(src.label)}</div><div class="psp-srv-sub">${escTxt(src.sub)}</div></div>
+                  <span class="psp-srv-tag">${escTxt(src.badge)}</span>
+                </button>`);
+            }
+        }
+        return out.join('');
+    };
+
+    const mediaHtml = `<div class="psp-media-box${hasEpCard ? ' has-ep' : ''}">
+      <div class="psp-media-col">
+        <div class="psp-m-poster">${posterHtml}${cardData?.showRating ? `<span class="psp-m-badge">${escTxt(cardData.showRating)}</span>` : ''}</div>
+        <div class="psp-m-meta">
+          <div class="psp-m-title">${escTxt(showName)}</div>
+          ${showMetaLine ? `<div class="psp-m-sub">${escTxt(showMetaLine)}</div>` : ''}
         </div>
-        <button type="button" data-picker-close aria-label="Close" style="width:34px;height:34px;flex:none;border-radius:50%;border:1.5px solid #ef4444;background:#dc2626;color:#ffffff;font-size:20px;line-height:1;cursor:pointer">&times;</button>
       </div>
-      <div style="display:flex;flex-direction:column;gap:8px;overflow-y:auto;padding-right:2px">${rowsHtml}</div>
+      ${hasEpCard ? `<div class="psp-media-col is-ep">
+        <div class="psp-m-epimg">${epImgHtml}${cardData?.epRating ? `<span class="psp-m-badge is-ep">${escTxt(cardData.epRating)}</span>` : ''}</div>
+        <div class="psp-m-meta">
+          <div class="psp-m-lbl">Episode</div>
+          <div class="psp-m-title" data-psp-pick-epname>${escTxt(epNameStr)}</div>
+          <div class="psp-m-sub" data-psp-pick-epmeta>${escTxt(epMetaStr)}</div>
+        </div>
+      </div>` : ''}
     </div>`;
+
+    ov.innerHTML = `<div class="psp-glass-card">
+      <button type="button" class="psp-pop-close" data-picker-close aria-label="Close">&times;</button>
+      ${mediaHtml}
+      <div class="psp-srv-bar">
+        <span class="psp-srv-heading">ALL SERVERS (${list.length}) · AUTO-SWITCH ON</span>
+        ${sizeText ? `<span class="psp-size-pill">Size: ${escTxt(sizeText)}</span>` : ''}
+      </div>
+      <div class="psp-srv-grid">${buildRowsHtml()}</div>
+    </div>`;
+
+    if (hasEpCard && (!cardData?.epName || !cardData?.epThumb) && imdbId && window.__mrEnsureSeasonMeta) {
+        window.__mrEnsureSeasonMeta(imdbId, sNum, () => {
+            if (!ov.isConnected || !window.__mrGetShowCardData) return;
+            const upd = window.__mrGetShowCardData(imdbId, sNum, eNum);
+            if (upd?.epName) { const el = ov.querySelector('[data-psp-pick-epname]'); if (el) el.textContent = upd.epName; }
+            if (upd?.epMeta) { const el = ov.querySelector('[data-psp-pick-epmeta]'); if (el) el.textContent = upd.epMeta; }
+            if (upd?.epThumb) {
+                const box = ov.querySelector('.psp-m-epimg');
+                if (box && !box.querySelector('img')) box.insertAdjacentHTML('afterbegin', `<img src="${escTxt(upd.epThumb)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`);
+            }
+        });
+    }
+
     const close = () => ov.remove();
     ov.addEventListener('click', e => { if (e.target === ov) close(); });
     ov.querySelector('[data-picker-close]').onclick = close;

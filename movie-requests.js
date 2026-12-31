@@ -5182,6 +5182,55 @@
     try { cb?.(finalMap); } catch {}
   };
 
+  window.__mrGetShowCardData = function(imdbId, seasonNum = null, episodeNum = null) {
+    const idLow = String(imdbId || "").trim().toLowerCase();
+    const searchPool = state.cachedLists && typeof state.cachedLists === "object"
+      ? Object.values(state.cachedLists).flatMap(v => Array.isArray(v) ? v : [])
+      : [];
+    const candidates = [state.activeDetailItem, ...(state.currentResults || []), ...searchPool].filter(Boolean);
+    let showItem = null;
+    for (const it of candidates) {
+      if (String(it.imdbId || "").trim().toLowerCase() === idLow) {
+        if (!showItem || (Array.isArray(it._episodes) && it._episodes.length > (showItem._episodes?.length || 0))) showItem = it;
+      }
+    }
+    const epMap = window.__mrGetEpisodeMetaMap(idLow);
+    const s = Number(seasonNum || 0), n = Number(episodeNum || 0);
+    const showName = showItem ? (showItem.parentShow || showItem.title || "") : "";
+    const showPoster = cleanImgUrl(showItem?.poster || showItem?.parentPoster || "") || epMap.get("_showPoster") || "";
+    const showType = showItem ? getMediaTypeLabel(showItem, true) : (s && n ? "series" : "movie");
+    const isSeries = ["series", "anime"].includes(showType);
+    const yr = showItem ? (showItem.parentYear || showItem.year || "") : "";
+    const endYr = showItem?.endYear || "";
+    const years = yr ? String(yr) + (isSeries && endYr && endYr !== yr ? " \u2013 " + endYr : isSeries && showItem?.statusObj?.key === "ongoing" ? " \u2013 " : "") : "";
+    const typeLabel = showItem ? displayMediaType(showItem, true) : (s && n ? "Series" : "Movie");
+    const showR = showItem ? bestRating(showItem) : null;
+    let epName = "", epThumb = "", epDate = "", epRuntime = "", epR = null;
+    if (s && n) {
+      const epObj = Array.isArray(showItem?._episodes)
+        ? showItem._episodes.find(e => Number(e?.season) === s && Number(e?.number) === n)
+        : null;
+      const cachedEp = epMap.get(`${s}:${n}`) || {};
+      epName = String(epObj?.name || cachedEp.name || "").trim();
+      epThumb = cleanImgUrl(epObj?.image?.medium || epObj?.image?.original || "") || cachedEp.thumb || showPoster;
+      epDate = epObj?.airdate ? String(epObj.airdate) : "";
+      epRuntime = epObj?.runtime ? formatRuntimeMinutes(epObj.runtime) : "";
+      epR = epObj ? bestRating(epObj) : null;
+    }
+    return {
+      showName,
+      metaLine: [years, typeLabel].filter(Boolean).join(" · "),
+      showPoster,
+      showRating: showR ? imageRatingText(showR) : "",
+      showRatingKind: showR?.kind || "",
+      epName,
+      epThumb,
+      epMeta: [s && n ? `S${s} E${n}` : "", epDate, epRuntime].filter(Boolean).join(" · "),
+      epRating: epR ? imageRatingText(epR) : "",
+      epRatingKind: epR?.kind || ""
+    };
+  };
+
   function handleSheetMediaClick(e) {
     const sourceBtn = e.target.closest("[data-mr-sheet-source]");
     if (sourceBtn) {
