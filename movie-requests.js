@@ -1659,7 +1659,7 @@
         panel.classList.add("has-episode");
         const box = q("[data-consent-episode]");
         box.className = "mr-consent-show mr-consent-ep";
-        box.innerHTML = '<div class="mr-consent-ep-img"></div><div class="mr-consent-info"><small>Episode</small><strong data-ep-name></strong><div data-ep-date></div><div data-ep-ratings></div></div>';
+        box.innerHTML = '<div class="mr-consent-ep-img"></div><div class="mr-consent-info"><strong data-ep-name></strong><div data-ep-date></div><div data-ep-ratings></div></div>';
         box.querySelector(".mr-consent-ep-img").innerHTML = renderPosterInner([ep.image?.medium, ep.image?.original].filter(Boolean), ep.name, "", 160);
         box.querySelector("[data-ep-name]").textContent = ep.name || "Episode";
         const updateEpisodeMeta = () => {
@@ -1705,6 +1705,29 @@
         langBtn.title = "Translate to " + targetName;
         if (!error.hidden) error.textContent = checkMessage();
       }
+      function syncDock() {
+        const bgScroller = (() => {
+          const sels = ['#movie-detail-sheet .mr-sheet-scroll', '#movie-detail-sheet .mr-inline-mount', '#movie-portal-overlay .mr-inline-mount', '#movie-detail-sheet', '#movie-portal-overlay', '#subject-overview-popup .overflow-y-auto'];
+          for (const s of sels) {
+            const el = document.querySelector(s);
+            if (el && el.scrollHeight > el.clientHeight + 4 && el.scrollTop > 12) return el;
+          }
+          const root = document.scrollingElement || document.documentElement;
+          return (root && root.scrollHeight > root.clientHeight + 4 && root.scrollTop > 12) ? root : null;
+        })();
+        const selfScrollable = panel.scrollHeight > panel.clientHeight + 4 && panel.scrollTop > 12;
+        const activeSc = selfScrollable ? panel : bgScroller;
+        const topBtnEl = overlay.querySelector('[data-mr-dock-top]');
+        const ringEl = overlay.querySelector('[data-mr-dock-ring]');
+        const max = activeSc ? Math.max(0, activeSc.scrollHeight - activeSc.clientHeight) : 0;
+        const active = Boolean(activeSc && max > 0 && activeSc.scrollTop > 12);
+        topBtnEl?.classList.toggle('is-active', active);
+        if (ringEl) {
+          const prog = (activeSc && max > 0) ? Math.min(1, activeSc.scrollTop / max) : 0;
+          ringEl.style.strokeDashoffset = (59.69 * (1 - prog)).toFixed(2);
+        }
+        return activeSc;
+      }
       function close(value) {
         if (native && overlay.open) overlay.close();
         overlay.remove();
@@ -1746,13 +1769,33 @@
         e.stopPropagation();
         if (e.key === "Escape") { e.preventDefault(); close(false); }
         if (e.key === "Tab") {
-          const f = Array.from(panel.querySelectorAll("button:not(:disabled),input:not(:disabled)"));
+          const f = Array.from(overlay.querySelectorAll("button:not(:disabled),input:not(:disabled)"));
           if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length-1].focus(); }
           else if (!e.shiftKey && document.activeElement === f[f.length-1]) { e.preventDefault(); f[0].focus(); }
         }
       });
+      const consentDock = document.createElement("div");
+      consentDock.className = "mr-consent-dock";
+      consentDock.setAttribute("data-mr-consent-dock", "");
+      consentDock.innerHTML = `<div class="mr-foot-theme-slot" data-mr-foot-theme></div><button type="button" class="mr-dock-top-btn" data-mr-dock-top aria-label="Back to top" title="Back to top"><span class="mr-dock-ring-wrap"><svg class="mr-dock-ring" viewBox="0 0 24 24" aria-hidden="true"><circle class="mr-dock-ring-track" cx="12" cy="12" r="9.5"></circle><circle class="mr-dock-ring-prog" data-mr-dock-ring cx="12" cy="12" r="9.5" stroke-dasharray="59.69" stroke-dashoffset="59.69"></circle></svg><svg class="mr-dock-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6M12 8v10"></path></svg></span><span>Top</span></button>`;
+      const consentMirror = window.createThemeSwitchMirror?.("night-mode-checkbox-mr-consent");
+      if (consentMirror) consentDock.querySelector("[data-mr-foot-theme]")?.appendChild(consentMirror);
+      consentDock.querySelector("[data-mr-dock-top]")?.addEventListener("click", ev => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const sc = syncDock();
+        if (!sc) return;
+        try {
+          if (typeof sc.scrollTo === "function") sc.scrollTo({ top: 0, behavior: "smooth" });
+          else sc.scrollTop = 0;
+        } catch { sc.scrollTop = 0; }
+        setTimeout(syncDock, 180);
+      });
+      panel.addEventListener("scroll", syncDock, { passive: true });
+      overlay.appendChild(consentDock);
       translate();
       document.body.appendChild(overlay);
+      syncDock();
       if (native) { try { overlay.showModal(); } catch { overlay.setAttribute("open",""); } }
       langBtn.focus();
     });

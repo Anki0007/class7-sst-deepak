@@ -471,13 +471,13 @@ window.openPlaySourcePicker = function(entry, metaOrCb, embedCbFallback) {
     }
     if (!document.getElementById('psp-picker-glass-css')) {
         document.head.insertAdjacentHTML('beforeend', `<style id="psp-picker-glass-css">
-#psp-source-picker-modal.psp-srv-modal{position:fixed!important;top:0!important;right:0!important;bottom:0!important;left:0!important;z-index:2147483645!important;width:100%!important;height:100%!important;margin:0!important;padding:12px!important;border:0!important;box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:center!important;overflow:auto!important;background:rgba(6,11,22,.68)!important;pointer-events:auto!important;font-family:system-ui,-apple-system,sans-serif;-webkit-tap-highlight-color:transparent}
+#psp-source-picker-modal.psp-srv-modal{position:fixed!important;top:0!important;right:0!important;bottom:0!important;left:0!important;z-index:2147483645!important;width:100%!important;height:100%!important;margin:0!important;padding:12px 12px calc(64px + env(safe-area-inset-bottom))!important;border:0!important;box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:center!important;overflow:auto!important;background:rgba(6,11,22,.68)!important;pointer-events:auto!important;font-family:system-ui,-apple-system,sans-serif;-webkit-tap-highlight-color:transparent}
 @supports ((backdrop-filter:blur(18px)) or (-webkit-backdrop-filter:blur(18px))){#psp-source-picker-modal.psp-srv-modal:not(.low-power){-webkit-backdrop-filter:blur(18px) saturate(135%);backdrop-filter:blur(18px) saturate(135%)}}
 #psp-source-picker-modal .psp-srv-panel{
   --cg-surface:rgba(24,36,56,.9);--cg-line:rgba(210,226,248,.36);--cg-text:#ffffff;--cg-muted:#d5e2f5;
   --cg-shine:rgba(255,255,255,.32);--cg-edge:rgba(6,12,24,.56);
   --cg-card-top:rgba(148,176,212,.22);--cg-card-bottom:rgba(20,32,50,.48);
-  position:relative!important;box-sizing:border-box!important;width:100%!important;max-width:426px!important;max-height:90vh!important;max-height:90dvh!important;
+  position:relative!important;box-sizing:border-box!important;width:100%!important;max-width:426px!important;max-height:calc(90vh - 64px)!important;max-height:calc(90dvh - 64px)!important;
   display:flex!important;flex-direction:column!important;gap:8px!important;padding:11px!important;overflow:visible!important;
   border:1px solid var(--cg-line)!important;border-top:2px solid #e7aa46!important;border-radius:18px!important;
   background:linear-gradient(155deg,rgba(28,43,66,.88),rgba(14,22,38,.93))!important;color:var(--cg-text)!important;
@@ -493,19 +493,35 @@ html.day-theme-active #psp-source-picker-modal .psp-srv-panel{
   background:linear-gradient(155deg,rgba(255,255,255,.9),rgba(226,236,249,.94))!important;border-top-color:#d18a22!important
 }
 html.day-theme-active #psp-source-picker-modal.low-power .psp-srv-panel{background:linear-gradient(155deg,rgba(255,255,255,.96),rgba(228,237,249,.98))!important}
-#psp-source-picker-modal .psp-srv-scroll{display:flex;flex-direction:column;gap:8px;overflow-y:auto;max-height:calc(88vh - 22px);max-height:calc(88dvh - 22px)}
+#psp-source-picker-modal .psp-srv-scroll{display:flex;flex-direction:column;gap:8px;overflow-y:auto;max-height:calc(88vh - 86px);max-height:calc(88dvh - 86px)}
+#psp-source-picker-modal .psp-popup-dock{position:fixed!important;left:0!important;right:0!important;bottom:0!important;z-index:2147483647!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px;padding:8px 16px calc(8px + env(safe-area-inset-bottom))!important;border-top:1px solid rgba(206,222,244,.26);background:rgba(13,20,34,.9);box-shadow:0 -8px 22px rgba(0,0,0,.35)}
+html.day-theme-active #psp-source-picker-modal .psp-popup-dock{background:rgba(241,246,253,.94);border-top-color:rgba(75,96,125,.28)}
+#psp-source-picker-modal .psp-foot-theme-slot{display:inline-flex;align-items:center;min-height:24px}
+#psp-source-picker-modal .psp-foot-theme-slot .theme-switch{--toggle-size:7.5px;position:relative;width:46px;height:24px;margin:0;display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation}
+#psp-source-picker-modal .psp-dock-top-btn{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 11px 0 6px;border-radius:9999px;border:1px solid rgba(206,222,244,.34);background:rgba(30,41,59,.92);color:#f8fafc;font:800 11px/1 system-ui,sans-serif;cursor:pointer;touch-action:manipulation;opacity:.45;pointer-events:none;transition:opacity .15s ease,transform .1s ease}
+#psp-source-picker-modal .psp-dock-top-btn.is-active{opacity:1;pointer-events:auto}
+#psp-source-picker-modal .psp-dock-top-btn:active{transform:scale(.95)}
+html.day-theme-active #psp-source-picker-modal .psp-dock-top-btn{background:#f1f5f9;color:#0f172a;border-color:#94a3b8}
+#psp-source-picker-modal .psp-dock-ring-wrap{position:relative;width:18px;height:18px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+#psp-source-picker-modal .psp-dock-ring{position:absolute;top:0;left:0;width:18px;height:18px;transform:rotate(-90deg)}
+#psp-source-picker-modal .psp-dock-ring circle{fill:none;stroke-width:2.3}
+#psp-source-picker-modal .psp-dock-ring-track{stroke:rgba(148,163,184,.28)}
+#psp-source-picker-modal .psp-dock-ring-prog{stroke:#38bdf8;stroke-linecap:round}
+html.day-theme-active #psp-source-picker-modal .psp-dock-ring-prog{stroke:#0284c7}
+#psp-source-picker-modal .psp-dock-arrow{width:11px;height:11px;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;fill:none;position:relative}
 #psp-source-picker-modal .psp-srv-panel .psp-pop-close{position:absolute!important;top:-11px!important;right:-9px!important;z-index:10!important;width:36px!important;height:36px!important;min-width:36px!important;min-height:36px!important;padding:0!important;border-radius:50%!important;border:1.5px solid #fca5a5!important;background-color:#dc2626!important;background-image:linear-gradient(160deg,rgba(255,255,255,.36),rgba(0,0,0,.2))!important;color:#ffffff!important;font:800 22px/1 system-ui,sans-serif!important;display:flex!important;align-items:center!important;justify-content:center!important;cursor:pointer;box-shadow:0 6px 16px rgba(220,38,38,.52),0 2px 0 #7f1d1d,inset 0 1px rgba(255,255,255,.58)!important;transition:transform .1s ease!important}
 #psp-source-picker-modal .psp-srv-panel .psp-pop-close:active{transform:translateY(1px) scale(.94)!important}
 #psp-source-picker-modal .mr-consent-media{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:7px!important;border:1px solid var(--cg-line)!important;border-radius:14px!important;background:linear-gradient(155deg,var(--cg-card-top),var(--cg-card-bottom))!important;box-shadow:inset 0 1px var(--cg-shine),inset 0 -1px var(--cg-edge),0 2px 0 var(--cg-edge)!important}
 #psp-source-picker-modal .psp-srv-panel.has-episode .mr-consent-media{grid-template-columns:minmax(0,.85fr) minmax(0,1.55fr)!important}
-#psp-source-picker-modal .mr-consent-media > .mr-consent-show,#psp-source-picker-modal .mr-consent-media > .mr-consent-ep{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:108px auto;align-content:start;align-items:start;gap:5px;min-width:0;margin:0;padding:6px!important;border:1px solid var(--cg-line)!important;border-radius:11px!important;background:linear-gradient(150deg,var(--cg-card-top),var(--cg-card-bottom))!important;box-shadow:inset 0 1px var(--cg-shine),0 2px 0 var(--cg-edge)!important;text-align:start}
+#psp-source-picker-modal .mr-consent-media > .mr-consent-show,#psp-source-picker-modal .mr-consent-media > .mr-consent-ep{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:124px auto;align-content:start;align-items:start;gap:5px;min-width:0;margin:0;padding:6px!important;border:1px solid var(--cg-line)!important;border-radius:11px!important;background:linear-gradient(150deg,var(--cg-card-top),var(--cg-card-bottom))!important;box-shadow:inset 0 1px var(--cg-shine),0 2px 0 var(--cg-edge)!important;text-align:start}
 #psp-source-picker-modal .psp-srv-panel:not(.has-episode) .mr-consent-media > .mr-consent-show{display:flex!important;align-items:center!important;gap:10px!important}
-#psp-source-picker-modal .mr-consent-poster{position:relative;width:72px;min-width:72px;max-width:100%;height:108px;justify-self:center;border-radius:8px;overflow:hidden;background:#354254;box-shadow:0 3px 8px var(--cg-edge),0 0 0 1px var(--cg-line),inset 0 1px var(--cg-shine);flex:none}
-#psp-source-picker-modal .mr-consent-ep-img{position:relative;width:100%;height:108px;border-radius:8px;overflow:hidden;background:#354254;box-shadow:0 3px 8px var(--cg-edge),0 0 0 1px var(--cg-line),inset 0 1px var(--cg-shine);flex:none}
+#psp-source-picker-modal .mr-consent-poster{position:relative;width:100%;min-width:0;max-width:100%;height:124px;justify-self:stretch;border-radius:8px;overflow:hidden;background:#354254;box-shadow:0 3px 8px var(--cg-edge),0 0 0 1px var(--cg-line),inset 0 1px var(--cg-shine);flex:none}
+#psp-source-picker-modal .psp-srv-panel:not(.has-episode) .mr-consent-poster{width:78px;min-width:78px;height:114px}
+#psp-source-picker-modal .mr-consent-ep-img{position:relative;width:100%;height:124px;border-radius:8px;overflow:hidden;background:#354254;box-shadow:0 3px 8px var(--cg-edge),0 0 0 1px var(--cg-line),inset 0 1px var(--cg-shine);flex:none}
 #psp-source-picker-modal .mr-poster-fb{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;z-index:1;background:linear-gradient(155deg,rgba(71,85,105,.55),rgba(30,41,59,.85))}
-#psp-source-picker-modal .mr-consent-poster img,#psp-source-picker-modal .mr-consent-ep-img img{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;object-fit:cover;display:block;z-index:2}
+#psp-source-picker-modal .mr-consent-poster img,#psp-source-picker-modal .mr-consent-ep-img img{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;object-fit:fill!important;display:block;z-index:2}
 #psp-source-picker-modal .mr-consent-info{min-width:0;overflow-wrap:anywhere}
-#psp-source-picker-modal .psp-srv-panel.has-episode .mr-consent-show .mr-consent-info{text-align:center}
+#psp-source-picker-modal .psp-srv-panel.has-episode .mr-consent-info{text-align:center}
 #psp-source-picker-modal .mr-consent-info small{display:block;margin-bottom:2px;color:var(--cg-muted);font:650 10px/1.2 system-ui,sans-serif;letter-spacing:.04em}
 #psp-source-picker-modal .mr-consent-info strong{display:block;font:700 14px/1.22 system-ui,sans-serif;color:#7dd3fc}
 html.day-theme-active #psp-source-picker-modal .mr-consent-info strong{color:#0369a1}
@@ -535,7 +551,7 @@ html.day-theme-active #psp-source-picker-modal .psp-srv-panel .psp-srv-btn.is-dr
 #psp-source-picker-modal .psp-srv-btn.is-drive-2 .psp-srv-tag{background:linear-gradient(155deg,#38bdf8,#0284c7);color:#fff;border-color:rgba(186,230,253,.72)}
 html.day-theme-active #psp-source-picker-modal .psp-srv-tag{background:rgba(15,23,42,.12);color:#0f172a;border-color:rgba(15,23,42,.2)}
 #psp-source-picker-modal .psp-srv-sub{font:650 11px/1.26 system-ui,sans-serif;color:var(--cg-muted)}
-@media(max-width:360px){#psp-source-picker-modal .psp-srv-panel.has-episode .mr-consent-media > .mr-consent-show,#psp-source-picker-modal .psp-srv-panel.has-episode .mr-consent-media > .mr-consent-ep{grid-template-rows:90px auto;padding:4px!important}#psp-source-picker-modal .mr-consent-poster{width:60px;min-width:60px;height:90px}#psp-source-picker-modal .mr-consent-ep-img{height:90px}#psp-source-picker-modal .psp-srv-name{font-size:12px}#psp-source-picker-modal .psp-srv-sub{font-size:10px}}
+@media(max-width:360px){#psp-source-picker-modal .psp-srv-panel.has-episode .mr-consent-media > .mr-consent-show,#psp-source-picker-modal .psp-srv-panel.has-episode .mr-consent-media > .mr-consent-ep{grid-template-rows:104px auto;padding:4px!important}#psp-source-picker-modal .mr-consent-poster{width:100%;min-width:0;height:104px}#psp-source-picker-modal .mr-consent-ep-img{height:104px}#psp-source-picker-modal .psp-srv-name{font-size:12px}#psp-source-picker-modal .psp-srv-sub{font-size:10px}}
 </style>`);
     }
     const meta = (metaOrCb && typeof metaOrCb === 'object') ? metaOrCb : {};
@@ -664,7 +680,6 @@ html.day-theme-active #psp-source-picker-modal .psp-srv-tag{background:rgba(15,2
       ${hasEpCard ? `<div class="mr-consent-show mr-consent-ep">
         <div class="mr-consent-ep-img">${epImgHtml}${cardData?.epRating ? `<span class="mr-consent-imdb-corner mr-image-rating ${rateCls(cardData.epRatingKind)}">${escTxt(cardData.epRating)}</span>` : ''}</div>
         <div class="mr-consent-info">
-          <small>Episode</small>
           <strong data-psp-pick-epname>${escTxt(epNameStr)}</strong>
           <div data-ep-date data-psp-pick-epmeta>${escTxt(epMetaStr)}</div>
         </div>
@@ -775,7 +790,56 @@ html.day-theme-active #psp-source-picker-modal .psp-srv-tag{background:rgba(15,2
             }
         };
     });
+
+    const dock = document.createElement('div');
+    dock.className = 'psp-popup-dock';
+    dock.setAttribute('data-psp-popup-dock', '');
+    dock.innerHTML = `<div class="mr-foot-theme-slot psp-foot-theme-slot" data-psp-foot-theme></div><button type="button" class="psp-dock-top-btn" data-psp-dock-top aria-label="Back to top" title="Back to top"><span class="psp-dock-ring-wrap"><svg class="psp-dock-ring" viewBox="0 0 24 24" aria-hidden="true"><circle class="psp-dock-ring-track" cx="12" cy="12" r="9.5"></circle><circle class="psp-dock-ring-prog" data-psp-dock-ring cx="12" cy="12" r="9.5" stroke-dasharray="59.69" stroke-dashoffset="59.69"></circle></svg><svg class="psp-dock-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6M12 8v10"></path></svg></span><span>Top</span></button>`;
+    const themeSlot = dock.querySelector('[data-psp-foot-theme]');
+    const themeMirror = window.createThemeSwitchMirror?.('night-mode-checkbox-psp-picker');
+    if (themeSlot && themeMirror) themeSlot.appendChild(themeMirror);
+    const srvScroll = ov.querySelector('.psp-srv-scroll');
+    const syncDock = () => {
+        if (!ov.isConnected) return null;
+        const innerCan = srvScroll && srvScroll.scrollHeight > srvScroll.clientHeight + 4 && srvScroll.scrollTop > 10;
+        let targetSc = innerCan ? srvScroll : null;
+        if (!targetSc) {
+            const sels = ['#movie-detail-sheet .mr-sheet-scroll', '#movie-detail-sheet .mr-inline-mount', '#movie-portal-overlay .mr-inline-mount', '#movie-detail-sheet', '#movie-portal-overlay', '#subject-overview-popup .overflow-y-auto'];
+            for (const s of sels) {
+                const el = document.querySelector(s);
+                if (el && el.scrollHeight > el.clientHeight + 4 && el.scrollTop > 12) { targetSc = el; break; }
+            }
+            if (!targetSc) {
+                const root = document.scrollingElement || document.documentElement;
+                if (root && root.scrollHeight > root.clientHeight + 4 && root.scrollTop > 12) targetSc = root;
+            }
+        }
+        const topBtnEl = dock.querySelector('[data-psp-dock-top]');
+        const ringEl = dock.querySelector('[data-psp-dock-ring]');
+        const max = targetSc ? Math.max(0, targetSc.scrollHeight - targetSc.clientHeight) : 0;
+        const active = Boolean(targetSc && max > 0 && targetSc.scrollTop > 10);
+        topBtnEl?.classList.toggle('is-active', active);
+        if (ringEl) {
+            const prog = (targetSc && max > 0) ? Math.min(1, targetSc.scrollTop / max) : 0;
+            ringEl.style.strokeDashoffset = (59.69 * (1 - prog)).toFixed(2);
+        }
+        return targetSc;
+    };
+    srvScroll?.addEventListener('scroll', syncDock, { passive: true });
+    dock.querySelector('[data-psp-dock-top]')?.addEventListener('click', ev => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const sc = syncDock();
+        if (!sc) return;
+        try {
+            if (typeof sc.scrollTo === 'function') sc.scrollTo({ top: 0, behavior: 'smooth' });
+            else sc.scrollTop = 0;
+        } catch { sc.scrollTop = 0; }
+        setTimeout(syncDock, 180);
+    });
+    ov.appendChild(dock);
     document.body.appendChild(ov);
+    syncDock();
 };
 
 // AdBlock + Anti-Redirect Shielded Embed Player
