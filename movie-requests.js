@@ -2018,22 +2018,63 @@
     }
     return out;
   }
-  async function fetchWikipediaShowInfo(title, year, type, signal) {
-    const key = `wiki_box_v2_${normStr(title)}_${year || ""}_${type}`;
+  function hasMediaIdentityConflict(a, b) {
+    if (!a || !b) return false;
+    const idA = a.imdbId && /^tt\d{6,10}$/i.test(a.imdbId) ? a.imdbId.toLowerCase() : "";
+    const idB = b.imdbId && /^tt\d{6,10}$/i.test(b.imdbId) ? b.imdbId.toLowerCase() : "";
+    if (idA && idB && idA !== idB) return true;
+    const tmA = Number(a.tmdbId || 0), tmB = Number(b.tmdbId || 0);
+    if (tmA && tmB && tmA !== tmB) return true;
+    const isAnimGenres = (gs) => Array.isArray(gs) && gs.some(g => /\b(?:animation|animated|anime)\b/i.test(String(g || "")));
+    if (Array.isArray(a.genres) && a.genres.length && Array.isArray(b.genres) && b.genres.length) {
+      if (isAnimGenres(a.genres) !== isAnimGenres(b.genres)) return true;
+    }
+    const dirA = (Array.isArray(a.directors) ? a.directors : []).map(normStr).filter(Boolean);
+    const dirB = (Array.isArray(b.directors) ? b.directors : []).map(normStr).filter(Boolean);
+    if (dirA.length && dirB.length) {
+      const shareDir = dirA.some(da => dirB.some(db => da === db || da.includes(db) || db.includes(da)));
+      if (!shareDir) return true;
+    }
+    const langA = (Array.isArray(a.languages) ? a.languages : []).map(l => cleanLangLabel(l).toLowerCase()).filter(Boolean);
+    const langB = (Array.isArray(b.languages) ? b.languages : []).map(l => cleanLangLabel(l).toLowerCase()).filter(Boolean);
+    if (langA.length && langB.length && !langA.some(l => langB.includes(l))) return true;
+    const ctryA = (Array.isArray(a.countries) ? a.countries : []).map(c => cleanCountryLabel(c).toLowerCase()).filter(Boolean);
+    const ctryB = (Array.isArray(b.countries) ? b.countries : []).map(c => cleanCountryLabel(c).toLowerCase()).filter(Boolean);
+    if (ctryA.length && ctryB.length && !ctryA.some(c => ctryB.includes(c))) return true;
+    return false;
+  }
+  async function fetchWikipediaShowInfo(title, year, type, signal, hintItem = null) {
+    const dirHint = Array.isArray(hintItem?.directors) && hintItem.directors[0] ? normStr(hintItem.directors[0]) : "";
+    const ctryHint = Array.isArray(hintItem?.countries) && hintItem.countries[0] ? cleanCountryLabel(hintItem.countries[0]) : "";
+    const key = `wiki_box_v3_${normStr(title)}_${year || ""}_${type}_${dirHint}_${ctryHint}`;
     if (wikiInfoboxCache.has(key)) return wikiInfoboxCache.get(key);
     try {
       const isTV = type === "series" || type === "anime";
-      const q = year ? `${title} ${year} ${isTV ? "TV series" : "film"}` : `${title} ${isTV ? "TV series" : "film"}`;
-      const sr = await fetchJSON(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(q)}&srlimit=4&format=json&origin=*`, signal, 3000);
+      const q = year ? `${title} ${year} ${ctryHint && /^(?:India|Japan|South Korea)$/i.test(ctryHint) ? ctryHint + " " : ""}${isTV ? "TV series" : "film"}` : `${title} ${isTV ? "TV series" : "film"}`;
+      const sr = await fetchJSON(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(q)}&srlimit=5&format=json&origin=*`, signal, 3000);
       const nT = normStr(title);
-      const pick = (sr?.query?.search || []).find(h => { const ht = normStr(h.title.replace(/\s*\([^)]*\)/g, "")); return ht === nT || stringSimilarity(nT, ht) >= 0.78; });
-      if (!pick) return null;
-      const parsed = await fetchJSON(`https://en.wikipedia.org/w/api.php?action=parse&page=${encodeURIComponent(pick.title)}&prop=wikitext&redirects=1&format=json&origin=*`, signal, 3400);
-      const wt = parsed?.parse?.wikitext?.["*"] || ""; if (!wt) return null;
-      const hasFilmBox = /\{\{\s*Infobox\s+film\b/i.test(wt);
-      const hasTvBox = /\{\{\s*Infobox\s+(?:television|animanga|anime)\b/i.test(wt);
-      if (isTV && hasFilmBox && !hasTvBox) return null;
-      if (!isTV && type === "movie" && hasTvBox && !hasFilmBox) return null;
+      const cands = (sr?.query?.search || []).filter(h => { const ht = normStr(h.title.replace(/\s*\([^)]*\)/g, "")); return ht === nT || stringSimilarity(nT, ht) >= 0.78; }).slice(0, 3);
+      let wt = "";
+      for (const pick of cands) {
+        const parsed = await fetchJSON(`https://en.wikipedia.org/w/api.php?action=parse&page=${encodeURIComponent(pick.title)}&prop=wikitext&redirects=1&format=json&origin=*`, signal, 3200);
+        const candWt = parsed?.parse?.wikitext?.["*"] || ""; if (!candWt) continue;
+        const hasFilmBox = /\{\{\s*Infobox\s+film\b/i.test(candWt);
+        const hasTvBox = /\{\{\s*Infobox\s+(?:television|animanga|anime)\b/i.test(candWt);
+        if (isTV && hasFilmBox && !hasTvBox) continue;
+        if (!isTV && type === "movie" && hasTvBox && !hasFilmBox) continue;
+        if (hintItem) {
+          const candBox = candWt.slice(0, 6500);
+          const candDirs = splitWikiList(extractWikiField(candBox, ["director", "directors", "directed by"]));
+          const candCtrys = splitWikiList(extractWikiField(candBox, ["country", "countries"])).slice(0, 3);
+          const candLangs = splitWikiList(extractWikiField(candBox, ["language", "languages"])).slice(0, 3);
+          const isAnimWiki = /\banimated\s+(?:film|feature|comedy|series)\b/i.test(candWt.slice(0, 1800));
+          const candGenres = isAnimWiki ? ["Animation"] : [];
+          if (hasMediaIdentityConflict(hintItem, { directors: candDirs, countries: candCtrys, languages: candLangs, genres: candGenres })) continue;
+        }
+        wt = candWt;
+        break;
+      }
+      if (!wt) return null;
       const introBox = wt.slice(0, 6500);
       const infoboxCast = splitWikiList(extractWikiField(introBox, ["starring", "voices"]));
       const sectionCast = extractWikiCastSection(wt);
@@ -2438,18 +2479,18 @@
     const sig = list.map(r => `${r.kind}:${r.value}`).join(",");
     const clsParts = ["mr-poster-score-strip"];
     if (compact) clsParts.push("is-compact");
-    const compactWidePerPage = (compact && list.length >= 3 && list.slice(0, 3).filter(r => r.kind !== "tomato" && r.kind !== "metacritic").length >= 2) ? 2 : 3;
     if (list.length === 1) {
       clsParts.push("is-single");
       return `<div class="${clsParts.join(" ")}" data-mr-strip-sig="${esc(sig)}">${renderScoreBadge(list[0], 1)}</div>`;
     }
-    if (list.length <= compactWidePerPage) {
+    if (list.length <= 3) {
       clsParts.push(list.length === 2 ? "is-pair" : "is-trio");
       return `<div class="${clsParts.join(" ")}" data-mr-strip-sig="${esc(sig)}">${list.map(r => renderScoreBadge(r, list.length)).join("")}</div>`;
     }
     const pages = [];
-    for (let i = 0; i < list.length; i += compactWidePerPage) pages.push(list.slice(i, i + compactWidePerPage));
+    for (let i = 0; i < list.length; i += 3) pages.push(list.slice(i, i + 3));
     clsParts.push("is-multi");
+    if (pages.some(p => p.length >= 3)) clsParts.push("is-trio");
     window.setTimeout(ensureScoreFlipTicker, 0);
     return `<div class="${clsParts.join(" ")}" data-mr-strip-sig="${esc(sig)}" data-mr-score-pages="${pages.length}" data-mr-score-page="0">${pages.map((chunk, idx) => `<span class="mr-poster-score-page${idx === 0 ? " is-active" : ""} is-cnt-${chunk.length}">${chunk.map(r => renderScoreBadge(r, chunk.length)).join("")}</span>`).join("")}</div>`;
   }
@@ -2617,8 +2658,8 @@
     return exClean.sort((a, b) => a.season - b.season || a.number - b.number);
   }
 
-  const TRENDING_EXPLICIT_TITLE_RE = /\b(365\s*(?:days|dni)|fifty\s*shades|sex\s*\/\s*life|sex\s+life|dark\s+desire|after\s+(?:we\s+collided|we\s+fell|ever\s+happy|everything)|gandii?\s*baat|charmsukh|palang\s*tod|kavita\s*bhabhi|ullu|alt\s*balaji|hate\s+story|grand\s+masti|great\s+grand\s+masti|kyaa?\s*kool\s*hain?\s*hum|mastizaade|jism\s*2?|ragini\s*mms|raagini\s*mms|b\.?\s*a\.?\s*pass|one\s+night\s+stand|ishq\s+junoon|wajah\s+tum\s+ho|rasbhari|kamasutra|kama\s*sutra|emmanuelle|caligula|nymphomaniac|showgirls|shortbus|the\s+voyeurs|indecent\s+proposal|bitter\s+moon|blue\s+is\s+the\s+warmest|eyes\s+wide\s+shut|basic\s+instinct|xxx|porn|hentai|erotic[a]?|softcore|hardcore|playboy|brazzers|sex\s*tape)\b/i;
-  const TRENDING_EXPLICIT_TEXT_RE = /\b(erotic[a]?|softcore|hardcore|porn|pornograph\w*|xxx|hentai|ecchi|nsfw|nudity|nude|topless|explicit\s+sex|sexual\s+(?:content|desire|obsession|encounter|affair|relationship)|steamy|sensual\s+affair|bdsm|sadomasoch\w*|sex\s+addict\w*|sex\s+slave|sex\s+scenes?|striptease|strip\s+tease|strip\s+club|escort\s+service|brothel|camgirl|onlyfans|swingers?|threesome|orgy|voyeur\w*|fetish|adult\s+(?:film|movie|web\s*series|drama)|365\s+days\s+to\s+fall|imprisons\s+a\s+woman|mafia\s+boss\s+imprisons|falls\s+in\s+love\s+with\s+her\s+captor|seduce\s+him|steamy\s+romance|unabashed\s+sex)\b/i;
+  const TRENDING_EXPLICIT_TITLE_RE = /(?:^(?:(?:the\s+next|another)\s+)?365\s*(?:days|dni|din)(?:\s*[:\-]|$)|\b(fifty\s*shades|50\s*shades|mastram|mast\s+ram|sex\s*\/\s*life|sex\s+life|dark\s+desire|gandii?\s*baat|charmsukh|palang\s*tod|kavita\s*bhabhi|ullu|alt\s*balaji|hate\s+story|grand\s+masti|great\s+grand\s+masti|kyaa?\s*kool\s*hain?\s*hum|mastizaade|jism\s*2?|ragini\s*mms|raagini\s*mms|b\.?\s*a\.?\s*pass|one\s+night\s+stand|ishq\s+junoon|wajah\s+tum\s+ho|rasbhari|kamasutra|kama\s*sutra|emmanuelle|caligula|nymphomaniac|showgirls|shortbus|bitter\s+moon|blue\s+is\s+the\s+warmest|xxx|porn|hentai|erotic[a]?|softcore|hardcore|playboy|brazzers|sex\s*tape)\b)/i;
+  const TRENDING_EXPLICIT_TEXT_RE = /\b(erotic[a]?|softcore|hardcore|porn|pornograph\w*|xxx|hentai|ecchi|nsfw|explicit\s+sex|explicit\s+sexual\s+(?:acts|content|scenes)|primarily\s+(?:about|depicting)\s+sex|sex\s+addict\w*|sex\s+slave|striptease|strip\s+tease|strip\s+club|escort\s+service|brothel|camgirl|onlyfans|swingers?|threesome|orgy|fetish|bdsm|sadomasoch\w*|adult\s+(?:film|movie|web\s*series|drama)|365\s+days\s+to\s+fall|imprisons\s+a\s+woman|mafia\s+boss\s+imprisons|falls\s+in\s+love\s+with\s+her\s+captor|steamy\s+romance|unabashed\s+sex)\b/i;
   const TRENDING_EXPLICIT_GENRE_RE = /^(?:adult|erotic[a]?|hentai|ecchi|softcore|pornography|xxx|nsfw)$/i;
   const TRENDING_EXPLICIT_CERT_RE = /^(?:nc-?17|x|xx|xxx|rx|r18\+?|adult\s*only)$/i;
 
@@ -3262,7 +3303,8 @@
     } catch { return []; }
   }
   async function fetchItunesMetadataForItem(item, signal) {
-    const key = `itunes_meta_${normStr(item.title)}_${item.year || ""}_${item.type}`; if (enrichCache.has(key)) return enrichCache.get(key);
+    const dirHint = Array.isArray(item.directors) && item.directors[0] ? normStr(item.directors[0]) : "";
+    const key = `itunes_meta_v2_${normStr(item.title)}_${item.year || ""}_${item.type}_${dirHint}`; if (enrichCache.has(key)) return enrichCache.get(key);
     const isTV = item.type === "series" || item.type === "anime";
     const calls = isTV ? [fetchItunes(item.title, "US", "tvSeason", signal, 10), fetchItunes(item.title, "GB", "tvSeason", signal, 10)] : [fetchItunes(item.title, "IN", "movie", signal, 10), fetchItunes(item.title, "US", "movie", signal, 10)];
     const all = (await Promise.allSettled(calls)).flatMap(s => s.status === "fulfilled" ? s.value : []);
@@ -3273,11 +3315,13 @@
       if (stringSimilarity(nTarget, nCand) < 0.78 && nCand !== nTarget) continue;
       if (!isTV && item.year && cand.year && Math.abs(item.year - cand.year) > 2) continue;
       if (isTV && item.year && cand.year && cand.year < item.year - 1) continue;
+      if (hasMediaIdentityConflict(item, cand)) continue;
+      if (cand.genres?.some(g => /\b(?:kids|family|animation)\b/i.test(String(g))) && Array.isArray(item.genres) && item.genres.length && !item.genres.some(g => /\b(?:kids|family|animation|anime)\b/i.test(String(g)))) continue;
       if (!bestAge && cand.age) bestAge = cand.age;
-      if (!bestPoster && cand.poster) bestPoster = cand.poster;
+      if (!bestPoster && !item.poster && cand.poster) bestPoster = cand.poster;
       if (!bestRuntime && cand.runtime && cand.type !== "episode") bestRuntime = cand.runtime;
       if (!bestGenres.length && cand.genres?.length) bestGenres = cand.genres;
-      if (bestAge && bestPoster) break;
+      if (bestAge && (bestPoster || item.poster)) break;
     }
     const res = { age: bestAge, poster: bestPoster, runtime: bestRuntime, genres: bestGenres, sources: bestAge ? ["iTunes"] : [] };
     if (res.age || res.poster) enrichCache.set(key, res);
@@ -4325,13 +4369,15 @@
       const nTitle = normStr(item.title); if (!nTitle) continue;
       const existing = merged.find(m => {
         if (item.type === "episode" || m.type === "episode") return item.type === "episode" && m.type === "episode" && normStr(m.title) === nTitle && normStr(m.parentShow || "") === normStr(item.parentShow || "");
-        if (item.imdbId && m.imdbId && item.imdbId === m.imdbId) return true;
+        if (item.imdbId && m.imdbId) return item.imdbId.toLowerCase() === m.imdbId.toLowerCase();
+        if (item.tmdbId && m.tmdbId) return Number(item.tmdbId) === Number(m.tmdbId);
         const mt = normStr(m.title);
         if (!(mt === nTitle || (item.altTitle && normStr(item.altTitle) === mt) || (m.altTitle && normStr(m.altTitle) === nTitle))) return false;
         const mTv = m.type === "series" || m.type === "anime";
         const iTv = item.type === "series" || item.type === "anime";
         if (!item.typeUncertain && !m.typeUncertain && mTv !== iTv) return false;
         if (m.year && item.year && Math.abs(m.year - item.year) > 1) return false;
+        if (hasMediaIdentityConflict(m, item)) return false;
         return true;
       });
       if (!existing) {
@@ -4756,7 +4802,7 @@
     const yearQ = isObj && itemOrId.year ? String(itemOrId.year).trim() : "";
     const typeQ = isObj && itemOrId.type ? String(itemOrId.type).trim() : "";
     if (!validId && !tmdbQ && titleQ.length < 1) return null;
-    const k = `ola_media_${validId || normStr(titleQ)}_${tmdbQ}_${yearQ}_${typeQ}`;
+    const k = `ola_media_v2_${validId || normStr(titleQ)}_${tmdbQ}_${yearQ}_${typeQ}`;
     if (enrichCache.has(k)) {
       const cached = enrichCache.get(k);
       if (isObj) { itemOrId._olaChecked = true; itemOrId._olaUnknownAction = false; }
@@ -4839,7 +4885,7 @@
     const yearQ = isObj && itemOrId.year ? String(itemOrId.year).trim() : "";
     const typeQ = isObj && itemOrId.type ? String(itemOrId.type).trim() : "";
     if (!validId && titleQ.length < 2) return null;
-    const k = `w_cert_v4_${validId || normStr(titleQ)}_${yearQ}_${typeQ}`;
+    const k = `w_cert_v5_${validId || normStr(titleQ)}_${yearQ}_${typeQ}`;
     if (enrichCache.has(k)) return enrichCache.get(k);
     try {
       const qs = new URLSearchParams({ action: "cert_lookup" });
@@ -5039,7 +5085,7 @@
     if (item.type === "anime" || item.type === "anime movie") {
       jobs.push(fetchAnimeExtraMedia(effTitle, effYear, signal).then(d => { if (d) { applyEnrichmentToItem(item, d); notifyMedia(); } }));
     }
-    jobs.push(fetchWikipediaShowInfo(effTitle, effYear, effType, signal).then(w => { if (w) applyEnrichmentToItem(item, w); }));
+    jobs.push(fetchWikipediaShowInfo(effTitle, effYear, effType, signal, item).then(w => { if (w) applyEnrichmentToItem(item, w); }));
     if ((!item.age || !item.poster) && effType !== "episode") jobs.push(fetchItunesMetadataForItem({ ...item, title: effTitle, year: effYear, type: effType }, signal).then(d => { applyEnrichmentToItem(item, d); notifyMedia(); }));
     if (omdbEnabled && item.imdbId) jobs.push(fetchOMDbById(item.imdbId, signal, true).then(d => { if (d) { applyEnrichmentToItem(item, d); notifyMedia(); } }));
     if ((!item.age || collectPosterScores(item, item.rating ? item.ratingSource : "").length < 2) && (item.imdbId || item.title) && !signal?.aborted) {
@@ -5327,9 +5373,7 @@
       const hasThumbnail = thumbState === 'missing' ? false : (thumbState === 'loaded' ? true : Boolean(item._mrSuggestionThumbUrl
         || cleanImgUrl(item.poster)
         || (Array.isArray(item.posterPool) && item.posterPool.some(url => cleanImgUrl(url)))));
-      const age = sanitizeAgeDisplay(item.age) || normalizeAge(item.certification || item.contentRating || item.rated || "", item.age?.src || "");
-      const is18Plus = item.isAdult === true || Number(age?.minAge || 0) >= 18;
-      const isBlurred = Boolean(is18Plus || isSearchSuggestionAdultItem(item) || getAdultBlurState(item).blur);
+      const isBlurred = Boolean(getAdultBlurState(item).blur || isSearchSuggestionAdultItem(item));
       const tier = !hasThumbnail ? 2 : (isBlurred ? 1 : 0);
       safetyTier.set(item, tier);
     }

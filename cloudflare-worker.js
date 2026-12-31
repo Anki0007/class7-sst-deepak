@@ -919,7 +919,7 @@ export default {
           if (/\bseason\s*\d+|\bpart\s*\d+|\bfinale\b/i.test(name) &&
               !/\bseason\s*\d+|\bpart\s*\d+|\bfinale\b/i.test(title)) score -= 5;
           if (n.startsWith(normalize(title) + " ")) score += 2;
-          candidates.push({id,score});
+          candidates.push({id,score,castHit:Boolean(cast.some(x => (" " + n + " " + normalize(channel) + " ").includes(" " + x + " ")))});
         };
         const get = async u => {
           const r = await fetch(u, {signal:AbortSignal.timeout(5000), headers:{
@@ -982,7 +982,8 @@ export default {
         })());
         await Promise.allSettled(jobs);
         candidates.sort((a,b) => b.score-a.score);
-        const ids = [...new Set([...catalogIds, ...candidates.map(v => v.id)])].slice(0,12);
+        const extraCands = (imdbId && catalogIds.length) ? candidates.filter(v => v.castHit) : candidates;
+        const ids = [...new Set([...catalogIds, ...extraCands.map(v => v.id)])].slice(0,12);
         return new Response(JSON.stringify({success:true,ytIds:ids,catalogIds}), {
           headers:{...JSON_HEADERS,...cors,"Cache-Control":ids.length ? "public, max-age=21600" : "no-store"}
         });
@@ -999,7 +1000,7 @@ export default {
         const typeParam = cleanMovieReqText(url.searchParams.get("t") || "", 16).toLowerCase();
         if (!imdbId && !tmdbParamId && titleQ.length < 1) return json({ error: "Valid IMDb ID or title required" }, 400, cors);
 
-        const edgeCacheKey = new Request(`https://ola-media-cache.internal/v5?id=${encodeURIComponent(imdbId)}&tmdb=${encodeURIComponent(tmdbParamId)}&q=${encodeURIComponent(normMediaTitle(titleQ))}&y=${yearVal || ""}&t=${encodeURIComponent(typeParam)}`);
+        const edgeCacheKey = new Request(`https://ola-media-cache.internal/v6?id=${encodeURIComponent(imdbId)}&tmdb=${encodeURIComponent(tmdbParamId)}&q=${encodeURIComponent(normMediaTitle(titleQ))}&y=${yearVal || ""}&t=${encodeURIComponent(typeParam)}`);
         const edgeCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
         if (edgeCache) {
           const cachedRes = await edgeCache.match(edgeCacheKey).catch(() => null);
@@ -1227,11 +1228,13 @@ export default {
               }
             }
             if (tmdbId) {
-              const dRes = await fetch(`https://api.themoviedb.org/3/${tmdbType}/${tmdbId}?append_to_response=images,videos${fanartKey ? ",external_ids" : ""}&api_key=${encodeURIComponent(tmdbKey)}`, {
+              const dRes = await fetch(`https://api.themoviedb.org/3/${tmdbType}/${tmdbId}?append_to_response=images,videos,external_ids&api_key=${encodeURIComponent(tmdbKey)}`, {
                 cf: { cacheTtl: 86400, cacheEverything: true }
               });
               if (dRes.ok) {
                 const dJson = await dRes.json().catch(() => null);
+                const dExtImdb = String(dJson?.external_ids?.imdb_id || "").trim().toLowerCase();
+                if (imdbId && dExtImdb && dExtImdb !== imdbId) return;
                 if (!tagline && dJson?.tagline) tagline = decodeOlaText(dJson.tagline).slice(0, 220);
                 if (Array.isArray(dJson?.videos?.results)) {
                   const vids = dJson.videos.results.filter(v => v?.site === "YouTube" && /^[A-Za-z0-9_-]{11}$/.test(v?.key || ""));
@@ -3130,7 +3133,7 @@ export default {
         const typeParam = cleanMovieReqText(url.searchParams.get("t") || "", 16).toLowerCase();
         if (!imdbId && titleQ.length < 2) return json({ error: "Valid IMDb ID or title required" }, 400, cors);
 
-        const edgeCacheKey = new Request(`https://cert-cache.internal/v4?id=${encodeURIComponent(imdbId)}&q=${encodeURIComponent(normMediaTitle(titleQ))}&y=${yearVal || ""}&t=${encodeURIComponent(typeParam)}`);
+        const edgeCacheKey = new Request(`https://cert-cache.internal/v5?id=${encodeURIComponent(imdbId)}&q=${encodeURIComponent(normMediaTitle(titleQ))}&y=${yearVal || ""}&t=${encodeURIComponent(typeParam)}`);
         const edgeCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
         if (edgeCache) {
           const cachedRes = await edgeCache.match(edgeCacheKey).catch(() => null);
@@ -3298,13 +3301,13 @@ export default {
                   return false;
                 };
                 if (imdbId) {
-                  const idHit = edges.find(e => String(e?.node?.content?.externalIds?.imdbId || "").toLowerCase() === imdbId && (e?.node?.content?.ageCertification || e?.node?.content?.scoring));
-                  if (idHit) {
-                    if (applyJwNode(idHit.node)) return true;
-                    if (ratings.length) continue;
+                  const idNode = edges.find(e => String(e?.node?.content?.externalIds?.imdbId || "").toLowerCase() === imdbId);
+                  if (idNode) {
+                    if (applyJwNode(idNode.node) || ratings.length) return true;
+                    return false;
                   }
                 }
-                const strictHit = edges.find(e => {
+                const strictCands = edges.filter(e => {
                   const c = e?.node?.content;
                   if (!c || (!c.ageCertification && !c.scoring)) return false;
                   const cImdb = String(c.externalIds?.imdbId || "").toLowerCase();
@@ -3316,6 +3319,14 @@ export default {
                   if (typeParam && ((wantsSeries && objT === "MOVIE") || (!wantsSeries && typeParam === "movie" && objT === "SHOW"))) return false;
                   return true;
                 });
+                // When imdbId is already known, reject ambiguous same-title/same-year JustWatch rows without matching imdbId
+                const hasOtherSameTitleImdb = imdbId && edges.some(e => {
+                  const c = e?.node?.content;
+                  const cImdb = String(c?.externalIds?.imdbId || "").toLowerCase();
+                  const nt = normMediaTitle(c?.title || "");
+                  return cImdb && cImdb !== imdbId && (nt === nTarget || nt === normMediaTitle(qStr)) && (!yearVal || !c?.originalReleaseYear || Math.abs(Number(c.originalReleaseYear) - yearVal) <= 2);
+                });
+                const strictHit = (!imdbId || (!hasOtherSameTitleImdb && strictCands.length === 1)) ? strictCands[0] : null;
                 if (strictHit && applyJwNode(strictHit.node)) {
                   return true;
                 }
