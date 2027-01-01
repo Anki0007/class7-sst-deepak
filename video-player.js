@@ -959,6 +959,7 @@ html.day-theme-active #psp-source-picker-modal .psp-hl-sky{color:#0369a1}
     ov.appendChild(dock);
     document.body.appendChild(ov);
     syncDock();
+    return true;
 };
 
 // Silent Hardened Embed Player (Strict Sandbox + Continuous Anti-Redirect + Popup Guard)

@@ -2889,7 +2889,7 @@
     <!-- Delay records live in delays-data.js; chapter entries live in chapters-data.js -->
     <script src="./delays-data.js"></script>
     <script src="./chapters-data.js"></script>
-        <script src="./video-player.js?v=20270101-player-ui-40" defer></script>
+        <script src="./video-player.js?v=20270101-player-ui-41" defer></script>
 
     <script>
         // delayData (delays-data.js) and syllabusData (chapters-data.js) loaded above
@@ -17180,12 +17180,13 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                         btnEl,
                         workerOrigin: WORKER_ORIGIN,
                         onPickDownload: (picked) => {
+                            const pickedEntry = picked?.driveId ? { ...entry, driveId: picked.driveId } : entry;
                             if (picked.type === 'dl-v2') {
-                                launchV2Stage(entry);
+                                launchV2Stage(pickedEntry);
                             } else if (picked.type === 'dl-mirror') {
-                                directDownload(btnEl, entry, { ...meta, directMode: 'mirror', mirrorUrl: picked.url });
+                                directDownload(btnEl, pickedEntry, { ...meta, directMode: 'mirror', mirrorUrl: picked.url });
                             } else {
-                                directDownload(btnEl, entry, { ...meta, directMode: 'v1' });
+                                directDownload(btnEl, pickedEntry, { ...meta, directMode: 'v1' });
                             }
                         }
                     });
