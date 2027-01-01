@@ -110,7 +110,8 @@ window.classifyMediaEntry = function(entry, workerOriginFallback = 'https://anki
             type: 'drive-view',
             typeOccurrence: typeCounts['drive-view']++,
             label: `Server ${allSources.length + 1}`,
-            sub: 'Reliable · Multi-quality switcher',
+            sub: 'Smooth & reliable · Choose video quality',
+            subHtml: '<span class="psp-hl-ok">Smooth &amp; reliable</span> · Choose video quality',
             badge: 'STABLE',
             driveId: d.driveId,
             url: d.url,
@@ -121,7 +122,8 @@ window.classifyMediaEntry = function(entry, workerOriginFallback = 'https://anki
             type: 'drive-stream',
             typeOccurrence: typeCounts['drive-stream']++,
             label: `Server ${allSources.length + 1}`,
-            sub: 'Best player UI · Auto-resume',
+            sub: 'Best player · Auto-saves progress',
+            subHtml: '<span class="psp-hl-sky">Best player</span> · <span class="psp-hl-ok">Auto-saves progress</span>',
             badge: 'TOP PICK',
             driveId: d.driveId,
             url: `${workerOriginFallback}/?id=${encodeURIComponent(d.driveId)}&mode=stream`
@@ -134,7 +136,8 @@ window.classifyMediaEntry = function(entry, workerOriginFallback = 'https://anki
             type: 'stream',
             typeOccurrence: typeCounts['stream']++,
             label: `Server ${allSources.length + 1}`,
-            sub: 'Backup stream with Auto-resume · Speed may vary',
+            sub: 'Slow to start & can disconnect · Auto-saves progress',
+            subHtml: '<span class="psp-hl-warn">Slow to start</span> &amp; <span class="psp-hl-warn">can disconnect</span> · <span class="psp-hl-ok">Auto-saves progress</span>',
             badge: 'BACKUP',
             isZip,
             url: u
@@ -146,8 +149,9 @@ window.classifyMediaEntry = function(entry, workerOriginFallback = 'https://anki
             type: 'embed',
             typeOccurrence: typeCounts['embed']++,
             label: `Server ${allSources.length + 1}`,
-            sub: 'Works best on fast 5G/Wi-Fi · External ads appear',
-            badge: 'WEB EMBED',
+            sub: 'Needs fast internet · Ads will appear',
+            subHtml: 'Needs <span class="psp-hl-sky">fast internet</span> · <span class="psp-hl-ad">Ads will appear</span>',
+            badge: 'AD',
             url: u
         });
     });
@@ -549,8 +553,18 @@ html.day-theme-active #psp-source-picker-modal .psp-srv-panel .psp-srv-btn.is-dr
 #psp-source-picker-modal .psp-srv-tag{font:900 9px/1.1 system-ui,sans-serif;padding:2px 7px;border-radius:999px;background:rgba(15,23,42,.52);color:#f8fafc;border:1px solid rgba(255,255,255,.28);box-shadow:inset 0 1px rgba(255,255,255,.25),0 1px 0 var(--cg-edge);white-space:nowrap;flex:none}
 #psp-source-picker-modal .psp-srv-btn.is-drive-1 .psp-srv-tag{background:linear-gradient(155deg,#34d399,#059669);color:#fff;border-color:rgba(167,243,208,.72)}
 #psp-source-picker-modal .psp-srv-btn.is-drive-2 .psp-srv-tag{background:linear-gradient(155deg,#38bdf8,#0284c7);color:#fff;border-color:rgba(186,230,253,.72)}
+#psp-source-picker-modal .psp-srv-btn.is-embed .psp-srv-tag{background:linear-gradient(155deg,#f59e0b,#dc2626);color:#fff;border-color:rgba(254,202,202,.82);letter-spacing:.06em;padding:2px 9px}
 html.day-theme-active #psp-source-picker-modal .psp-srv-tag{background:rgba(15,23,42,.12);color:#0f172a;border-color:rgba(15,23,42,.2)}
-#psp-source-picker-modal .psp-srv-sub{font:650 11px/1.26 system-ui,sans-serif;color:var(--cg-muted)}
+html.day-theme-active #psp-source-picker-modal .psp-srv-btn.is-drive-1 .psp-srv-tag,html.day-theme-active #psp-source-picker-modal .psp-srv-btn.is-drive-2 .psp-srv-tag,html.day-theme-active #psp-source-picker-modal .psp-srv-btn.is-embed .psp-srv-tag{color:#fff}
+#psp-source-picker-modal .psp-srv-sub{font:650 11px/1.32 system-ui,sans-serif;color:var(--cg-muted)}
+#psp-source-picker-modal .psp-hl-warn{color:#fde047;font-weight:850;background:rgba(245,158,11,.18);padding:0 4px;border-radius:4px}
+#psp-source-picker-modal .psp-hl-ad{color:#fca5a5;font-weight:850;background:rgba(239,68,68,.2);padding:0 4px;border-radius:4px}
+#psp-source-picker-modal .psp-hl-ok{color:#6ee7b7;font-weight:800}
+#psp-source-picker-modal .psp-hl-sky{color:#7dd3fc;font-weight:800}
+html.day-theme-active #psp-source-picker-modal .psp-hl-warn{color:#9a3412;background:rgba(251,146,60,.24)}
+html.day-theme-active #psp-source-picker-modal .psp-hl-ad{color:#b91c1c;background:rgba(239,68,68,.16)}
+html.day-theme-active #psp-source-picker-modal .psp-hl-ok{color:#047857}
+html.day-theme-active #psp-source-picker-modal .psp-hl-sky{color:#0369a1}
 @media(max-width:360px){#psp-source-picker-modal .psp-srv-panel.has-episode .mr-consent-media > .mr-consent-show,#psp-source-picker-modal .psp-srv-panel.has-episode .mr-consent-media > .mr-consent-ep{grid-template-rows:104px auto;padding:4px!important}#psp-source-picker-modal .mr-consent-poster{width:100%;min-width:0;height:104px}#psp-source-picker-modal .mr-consent-ep-img{height:104px}#psp-source-picker-modal .psp-srv-name{font-size:12px}#psp-source-picker-modal .psp-srv-sub{font-size:10px}}
 </style>`);
     }
@@ -631,17 +645,17 @@ html.day-theme-active #psp-source-picker-modal .psp-srv-tag{background:rgba(15,2
             if (isDrivePair) {
                 out.push(`<button type="button" class="psp-srv-btn is-drive-1" data-pick-source-idx="${i}">
                   <div class="psp-srv-top"><span class="psp-srv-name">&#9654; ${escTxt(src.label)}</span><span class="psp-srv-tag">${escTxt(src.badge)}</span></div>
-                  <div class="psp-srv-sub">${escTxt(src.sub)}</div>
+                  <div class="psp-srv-sub">${src.subHtml || escTxt(src.sub)}</div>
                 </button>`);
                 out.push(`<button type="button" class="psp-srv-btn is-drive-2" data-pick-source-idx="${i + 1}">
                   <div class="psp-srv-top"><span class="psp-srv-name">&#9654; ${escTxt(nextSrc.label)}</span><span class="psp-srv-tag">${escTxt(nextSrc.badge)}</span></div>
-                  <div class="psp-srv-sub">${escTxt(nextSrc.sub)}</div>
+                  <div class="psp-srv-sub">${nextSrc.subHtml || escTxt(nextSrc.sub)}</div>
                 </button>`);
                 i++;
             } else {
-                const cls = src.type === 'drive-view' ? 'is-drive-1' : (src.type === 'drive-stream' ? 'is-drive-2' : '');
+                const cls = src.type === 'drive-view' ? 'is-drive-1' : (src.type === 'drive-stream' ? 'is-drive-2' : (src.type === 'embed' ? 'is-embed' : ''));
                 out.push(`<button type="button" class="psp-srv-btn is-full ${cls}" data-pick-source-idx="${i}">
-                  <div style="min-width:0"><div class="psp-srv-name">&#9654; ${escTxt(src.label)}</div><div class="psp-srv-sub">${escTxt(src.sub)}</div></div>
+                  <div style="min-width:0"><div class="psp-srv-name">&#9654; ${escTxt(src.label)}</div><div class="psp-srv-sub">${src.subHtml || escTxt(src.sub)}</div></div>
                   <span class="psp-srv-tag">${escTxt(src.badge)}</span>
                 </button>`);
             }
@@ -1028,6 +1042,10 @@ window.openSourcePlayer = function(links, options = {}) {
 .psp-hud-pill.is-show{opacity:1}
 .psp-hold2x{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:16;padding:4px 12px;border-radius:999px;background:rgba(14,165,233,.9);color:#fff;font-size:10.5px;font-weight:950;pointer-events:none;opacity:0}
 .psp-hold2x.is-show{opacity:1}
+.psp-buf-loader{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:20;pointer-events:none;display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:rgba(7,12,22,.84);border:1px solid rgba(56,189,248,.48);color:#e0f2fe;font:800 11.5px/1.2 system-ui,sans-serif;white-space:nowrap}
+.psp-buf-loader[hidden]{display:none!important}
+.psp-buf-spin{width:17px;height:17px;border-radius:50%;border:2.4px solid rgba(148,163,184,.28);border-top-color:#38bdf8;flex:none;animation:pspBufSpin .75s linear infinite}
+@keyframes pspBufSpin{to{transform:rotate(360deg)}}
 .psp-resume-bar{position:absolute;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));top:max(52px,calc(env(safe-area-inset-top) + 46px));z-index:19;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:12px;background:rgba(9,13,22,.94);border:1px solid rgba(56,189,248,.42);font-size:11px;font-weight:850}
 .psp-unlock{position:absolute;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));z-index:24;padding:7px 12px;border-radius:999px;border:1px solid #38bdf8;background:rgba(2,6,23,.9);color:#e0f2fe;font-size:10.5px;font-weight:900;cursor:pointer}
 #pro-stream-player-modal.is-drive-preview [data-psp-ctrl]{display:none!important}.psp-ctrl{position:absolute;bottom:0;left:0;right:0;z-index:18;background:linear-gradient(0deg,rgba(2,6,23,.92) 0%,rgba(2,6,23,.58) 70%,rgba(2,6,23,0) 100%);padding:14px max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));transition:opacity .2s ease}
@@ -1201,6 +1219,7 @@ window.openSourcePlayer = function(links, options = {}) {
                         <div class="psp-bright-mask" data-psp-bright-mask></div>
                         <div class="psp-cloud-sensor" data-psp-cloud-sensor></div>
                         <div class="psp-hud-pill" data-psp-hud></div>
+                        <div class="psp-buf-loader" data-psp-buf-loader hidden aria-live="polite"><span class="psp-buf-spin" aria-hidden="true"></span><span data-psp-buf-txt>Loading…</span></div>
                         <div class="psp-notice-banner" data-psp-notice hidden></div>
                         <div class="psp-hold2x" data-psp-hold2x>2&times; FAST &raquo;</div>
                         <button type="button" class="psp-unlock" data-psp-unlock hidden>&#128275; Tap to Unlock</button>
@@ -1335,6 +1354,17 @@ window.openSourcePlayer = function(links, options = {}) {
                 const resumeBar = root.querySelector('[data-psp-resume]');
                 const brightMask = root.querySelector('[data-psp-bright-mask]');
                 const unlockBtn = root.querySelector('[data-psp-unlock]');
+                const bufLoader = root.querySelector('[data-psp-buf-loader]');
+                const bufLoaderTxt = root.querySelector('[data-psp-buf-txt]');
+                const setBufLoader = (show, text = 'Loading…') => {
+                    if (!bufLoader?.isConnected) return;
+                    if (show) {
+                        if (bufLoaderTxt && text) bufLoaderTxt.textContent = text;
+                        bufLoader.hidden = false;
+                    } else {
+                        bufLoader.hidden = true;
+                    }
+                };
                 setupPhase = 'preparing player state';
 
                 let curEngine = 'stream';
@@ -2007,6 +2037,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     root.querySelectorAll('[data-psp-engine]').forEach(b => b.classList.toggle('is-on', b.getAttribute('data-psp-engine') === mode));
                     const cur = getCurSource();
                     if (mode === 'embed') {
+                        setBufLoader(false);
                         embedTriedForIndex = curSourceIdx;
                         video.pause();
                         root.style.display = 'none';
@@ -2021,6 +2052,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     }
 
                     if (mode === 'cloudflare') {
+                        setBufLoader(true, 'Preparing stream…');
                         volumeWrap.hidden = true;
                         cloudflareFailed = false;
                         const mySeq = engineStepSeq;
@@ -2035,6 +2067,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     if (cloudHls) { cloudHls.destroy(); cloudHls = null; }
                     if (cloudDash) { cloudDash.reset(); cloudDash = null; }
                     if (mode === 'cloud' && drivePreviewUrl) {
+                        setBufLoader(false);
                         root.classList.add('is-drive-preview');
                         volumeWrap.hidden = true;
                         modeBadge.textContent = 'DRIVE CLOUD';
@@ -2060,6 +2093,7 @@ window.openSourcePlayer = function(links, options = {}) {
                         return;
                     }
                     root.classList.remove('is-drive-preview');
+                    setBufLoader(true, cur.isZip ? 'Loading stream…' : 'Buffering…');
                     volumeWrap.hidden = true;
                     video.style.display = 'block';
                     modeBadge.textContent = mode === 'force-mp4' ? 'FORCE MP4' : (mode === 'proxy' ? 'RELAY STREAM' : (cur.isZip ? 'ZIP STREAM' : 'CHUNK STREAM'));
@@ -2111,7 +2145,10 @@ window.openSourcePlayer = function(links, options = {}) {
                     video.load();
                     video.play().catch(error => {
                         if (!root.isConnected || loadSeq !== engineStepSeq) return;
-                        if (error?.name === 'NotAllowedError' || error?.name === 'AbortError') { if (error?.name === 'NotAllowedError') statusEl.textContent = 'Tap Play to start'; return; }
+                        if (error?.name === 'NotAllowedError' || error?.name === 'AbortError') {
+                            if (error?.name === 'NotAllowedError') { setBufLoader(false); statusEl.textContent = 'Tap Play to start'; }
+                            return;
+                        }
                         advanceFallback(video.currentTime || startAt || 0);
                     });
                 };
@@ -2169,6 +2206,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     engineStepSeq += 1;
                     const mySeq = engineStepSeq;
                     clearTimeout(waitingTimer);
+                    setBufLoader(true, hudLabel || 'Seeking…');
                     lastBufProgressMs = Date.now();
                     lastBufEndVal = 0;
                     let targetUrl = cur.streamUrl;
@@ -2460,7 +2498,16 @@ window.openSourcePlayer = function(links, options = {}) {
                     }
                 });
                 video.addEventListener('loadeddata', applyPendingResume);
-                video.addEventListener('canplay', applyPendingResume);
+                video.addEventListener('canplay', () => {
+                    applyPendingResume();
+                    if (!video.paused && video.readyState >= 3) setBufLoader(false);
+                });
+                video.addEventListener('seeking', () => {
+                    if (curEngine !== 'cloud') setBufLoader(true, 'Seeking…');
+                });
+                video.addEventListener('seeked', () => {
+                    if (!video.paused && video.readyState >= 3) setBufLoader(false);
+                });
                 video.textTracks?.addEventListener?.('addtrack', event => { try { event.track.mode = 'disabled'; } catch {} });
                 let waitingTimer = 0;
                 const retryWithoutCors = startAt => {
@@ -2472,7 +2519,9 @@ window.openSourcePlayer = function(links, options = {}) {
                     return true;
                 };
                 const handleStreamStall = () => {
-                    statusEl.textContent = video.seeking ? 'Seeking…' : 'Buffering…';
+                    const stallLabel = video.seeking ? 'Seeking…' : (video.readyState < 2 ? 'Loading stream…' : 'Buffering…');
+                    statusEl.textContent = stallLabel;
+                    if (curEngine !== 'cloud') setBufLoader(true, stallLabel);
                     clearTimeout(waitingTimer);
                     if (video.seeking) return;
                     const cur = getCurSource();
@@ -2510,6 +2559,7 @@ window.openSourcePlayer = function(links, options = {}) {
                 video.addEventListener('stalled', handleStreamStall);
                 video.addEventListener('playing', () => {
                     clearTimeout(waitingTimer);
+                    setBufLoader(false);
                     if (noticeBanner) noticeBanner.hidden = true;
                     statusEl.textContent = 'Playing';
                     playBtn.innerHTML = '<i class="fa-solid fa-pause"></i>';
@@ -2535,6 +2585,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     }, 1700);
                 });
                 video.addEventListener('pause', () => {
+                    setBufLoader(false);
                     continuousPlaySince = 0;
                     statusEl.textContent = 'Paused';
                     playBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
@@ -2542,6 +2593,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     wakeUi();
                 });
                 video.addEventListener('ended', () => {
+                    setBufLoader(false);
                     // Recover automatically if stream stopped prematurely (e.g., 15s-60s drop) well before actual end!
                     if (curEngine !== 'cloud' && lastKnownDuration > 90 && lastGoodTime > 3 && lastGoodTime < lastKnownDuration - 18 && autoRecoverTries < 6) {
                         autoRecoverTries++;
@@ -2565,6 +2617,7 @@ window.openSourcePlayer = function(links, options = {}) {
                 });
                 let lastSaveAt = 0, avTimeProbeDone = false;
                 video.addEventListener('timeupdate', () => {
+                    if (bufLoader && !bufLoader.hidden && !video.paused && !video.seeking && video.readyState >= 3) setBufLoader(false);
                     if (pendingResumeAt > 0) applyPendingResume();
                     if (Number.isFinite(video.duration) && video.duration > 0) {
                         lastKnownDuration = Math.max(lastKnownDuration, video.duration);
@@ -2587,6 +2640,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     }
                 });
                 video.addEventListener('error', () => {
+                    setBufLoader(false);
                     if (curEngine === 'cloud' || !video.getAttribute('src') || !video.error) return;
                     clearTimeout(waitingTimer);
                     if (curEngine === 'cloudflare') {
