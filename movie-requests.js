@@ -7452,7 +7452,7 @@
     if (!trendingFeed.loaded) loadTrendingFeeds();
   }
 
-  let _heroStretchTmp1 = null, _heroStretchTmp2 = null;
+  let _heroStretchTmp1 = null, _heroStretchTmp2 = null, _heroStretchTmp3 = null;
   function paintHeroStretchCanvas(slideEl, imgEl) {
     const cvs = slideEl?.querySelector("[data-mr-hero-bg-stretch]");
     if (!cvs || !imgEl || !imgEl.naturalWidth || !imgEl.naturalHeight) return;
@@ -7465,37 +7465,57 @@
       }
       if (!_heroStretchTmp2) {
         _heroStretchTmp2 = document.createElement("canvas");
-        _heroStretchTmp2.width = 6;
-        _heroStretchTmp2.height = 26;
+        _heroStretchTmp2.width = 4;
+        _heroStretchTmp2.height = 24;
+      }
+      if (!_heroStretchTmp3) {
+        _heroStretchTmp3 = document.createElement("canvas");
+        _heroStretchTmp3.width = cvs.width || 48;
+        _heroStretchTmp3.height = cvs.height || 64;
       }
       const c1 = _heroStretchTmp1.getContext("2d");
       const c2 = _heroStretchTmp2.getContext("2d");
+      const c3 = _heroStretchTmp3.getContext("2d");
       const out = cvs.getContext("2d");
-      if (!c1 || !c2 || !out) return;
+      if (!c1 || !c2 || !c3 || !out) return;
+      if (_heroStretchTmp3.width !== cvs.width) _heroStretchTmp3.width = cvs.width;
+      if (_heroStretchTmp3.height !== cvs.height) _heroStretchTmp3.height = cvs.height;
       c1.imageSmoothingEnabled = true;
       c2.imageSmoothingEnabled = true;
+      c3.imageSmoothingEnabled = true;
       out.imageSmoothingEnabled = true;
-      // Progressive blur-stretch of the SAME image's left boundary (0 -> 18% width), mirrored gently at the boundary so colors match seamlessly behind poster.
-      const spanW = Math.max(12, Math.round(nw * 0.22));
-      const farW = Math.max(8, Math.round(nw * 0.14));
+      // Seamless progressive blur-stretch from 0px screen edge to the image seam (zero hard step).
+      const spanW = Math.max(12, Math.round(nw * 0.18));
+      const farW = Math.max(6, Math.round(nw * 0.09));
       c1.clearRect(0, 0, 16, 48);
       c1.save();
       c1.translate(16, 0);
       c1.scale(-1, 1);
       c1.drawImage(imgEl, 0, 0, spanW, nh, 0, 0, 16, 48);
       c1.restore();
-      c2.clearRect(0, 0, 6, 26);
+      c2.clearRect(0, 0, 4, 24);
       c2.save();
-      c2.translate(6, 0);
+      c2.translate(4, 0);
       c2.scale(-1, 1);
-      c2.drawImage(imgEl, 0, 0, farW, nh, 0, 0, 6, 26);
+      c2.drawImage(imgEl, 0, 0, farW, nh, 0, 0, 4, 24);
       c2.restore();
-      out.clearRect(0, 0, cvs.width, cvs.height);
+      const cw = cvs.width, ch = cvs.height;
+      c3.globalCompositeOperation = "source-over";
+      c3.clearRect(0, 0, cw, ch);
+      c3.drawImage(_heroStretchTmp1, 0, 0, 16, 48, 0, 0, cw, ch);
+      c3.globalCompositeOperation = "destination-in";
+      const grad = c3.createLinearGradient(0, 0, cw, 0);
+      grad.addColorStop(0, "rgba(0,0,0,0)");
+      grad.addColorStop(0.42, "rgba(0,0,0,0.28)");
+      grad.addColorStop(0.76, "rgba(0,0,0,0.78)");
+      grad.addColorStop(1, "rgba(0,0,0,1)");
+      c3.fillStyle = grad;
+      c3.fillRect(0, 0, cw, ch);
+      c3.globalCompositeOperation = "source-over";
+      out.clearRect(0, 0, cw, ch);
       out.globalAlpha = 1;
-      out.drawImage(_heroStretchTmp2, 0, 0, 6, 26, 0, 0, cvs.width, cvs.height);
-      out.globalAlpha = 0.58;
-      out.drawImage(_heroStretchTmp1, 0, 0, 16, 48, Math.round(cvs.width * 0.22), 0, Math.round(cvs.width * 0.78), cvs.height);
-      out.globalAlpha = 1;
+      out.drawImage(_heroStretchTmp2, 0, 0, 4, 24, 0, 0, cw, ch);
+      out.drawImage(_heroStretchTmp3, 0, 0, cw, ch, 0, 0, cw, ch);
       cvs.dataset.mrPaintedSrc = imgEl.currentSrc || imgEl.getAttribute("src") || "";
     } catch {}
   }
