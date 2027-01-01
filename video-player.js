@@ -122,8 +122,8 @@ window.classifyMediaEntry = function(entry, workerOriginFallback = 'https://anki
             type: 'drive-stream',
             typeOccurrence: typeCounts['drive-stream']++,
             label: `Server ${allSources.length + 1}`,
-            sub: 'Best player · Auto-saves progress',
-            subHtml: '<span class="psp-hl-sky">Best player</span> · <span class="psp-hl-ok">Auto-saves progress</span>',
+            sub: 'Best player · Auto-Resume',
+            subHtml: '<span class="psp-hl-sky">Best player</span> · <span class="psp-hl-ok">Auto-Resume</span>',
             badge: 'TOP PICK',
             driveId: d.driveId,
             url: `${workerOriginFallback}/?id=${encodeURIComponent(d.driveId)}&mode=stream`
@@ -136,8 +136,8 @@ window.classifyMediaEntry = function(entry, workerOriginFallback = 'https://anki
             type: 'stream',
             typeOccurrence: typeCounts['stream']++,
             label: `Server ${allSources.length + 1}`,
-            sub: 'Slow to start & can disconnect · Auto-saves progress',
-            subHtml: '<span class="psp-hl-warn">Slow to start</span> &amp; <span class="psp-hl-warn">can disconnect</span> · <span class="psp-hl-ok">Auto-saves progress</span>',
+            sub: 'Slow to start & can disconnect · Auto-Resume',
+            subHtml: '<span class="psp-hl-warn">Slow to start</span> &amp; <span class="psp-hl-warn">can disconnect</span> · <span class="psp-hl-ok">Auto-Resume</span>',
             badge: 'BACKUP',
             isZip,
             url: u
@@ -557,10 +557,10 @@ html.day-theme-active #psp-source-picker-modal .psp-srv-panel .psp-srv-btn.is-dr
 html.day-theme-active #psp-source-picker-modal .psp-srv-tag{background:rgba(15,23,42,.12);color:#0f172a;border-color:rgba(15,23,42,.2)}
 html.day-theme-active #psp-source-picker-modal .psp-srv-btn.is-drive-1 .psp-srv-tag,html.day-theme-active #psp-source-picker-modal .psp-srv-btn.is-drive-2 .psp-srv-tag,html.day-theme-active #psp-source-picker-modal .psp-srv-btn.is-embed .psp-srv-tag{color:#fff}
 #psp-source-picker-modal .psp-srv-sub{font:650 11px/1.32 system-ui,sans-serif;color:var(--cg-muted)}
-#psp-source-picker-modal .psp-hl-warn{color:#fde047;font-weight:850;background:rgba(245,158,11,.18);padding:0 4px;border-radius:4px}
-#psp-source-picker-modal .psp-hl-ad{color:#fca5a5;font-weight:850;background:rgba(239,68,68,.2);padding:0 4px;border-radius:4px}
-#psp-source-picker-modal .psp-hl-ok{color:#6ee7b7;font-weight:800}
-#psp-source-picker-modal .psp-hl-sky{color:#7dd3fc;font-weight:800}
+#psp-source-picker-modal .psp-hl-warn{color:#fde047;font-weight:850;background:rgba(245,158,11,.18);padding:0 4px;border-radius:4px;white-space:nowrap}
+#psp-source-picker-modal .psp-hl-ad{color:#fca5a5;font-weight:850;background:rgba(239,68,68,.2);padding:0 4px;border-radius:4px;white-space:nowrap}
+#psp-source-picker-modal .psp-hl-ok{color:#6ee7b7;font-weight:800;white-space:nowrap}
+#psp-source-picker-modal .psp-hl-sky{color:#7dd3fc;font-weight:800;white-space:nowrap}
 html.day-theme-active #psp-source-picker-modal .psp-hl-warn{color:#9a3412;background:rgba(251,146,60,.24)}
 html.day-theme-active #psp-source-picker-modal .psp-hl-ad{color:#b91c1c;background:rgba(239,68,68,.16)}
 html.day-theme-active #psp-source-picker-modal .psp-hl-ok{color:#047857}
@@ -856,14 +856,15 @@ html.day-theme-active #psp-source-picker-modal .psp-hl-sky{color:#0369a1}
     syncDock();
 };
 
-// AdBlock + Anti-Redirect Shielded Embed Player
+// Silent Hardened Embed Player (Strict Sandbox + Continuous Anti-Redirect + Popup Guard)
 window.openSourcePlayer = function(links, options = {}) {
     const urls = [...new Set((Array.isArray(links) ? links : [links]).map(window.normalizeMediaLink).filter(u => u && window.getMediaLinkKind(u) === 'embed'))];
     if (!urls.length) return;
+    try { document.getElementById('provider-player-view')?._embCleanup?.(); } catch {}
     document.getElementById('provider-player-view')?.remove();
     const view = document.createElement('div');
     view.id = 'provider-player-view';
-    view.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#080c15;display:flex;flex-direction:column;color:white;font:600 13px system-ui';
+    view.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:2147483647;background:#080c15;display:flex;flex-direction:column;color:white;font:600 13px system-ui';
     const bar = document.createElement('div');
     bar.setAttribute('data-emb-bar', '1');
     bar.style.cssText = 'position:absolute;top:0;left:0;right:0;z-index:28;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:max(7px,env(safe-area-inset-top)) 10px 10px;flex-wrap:wrap;background:linear-gradient(180deg,rgba(9,14,26,.94) 0%,rgba(9,14,26,.72) 72%,rgba(9,14,26,0) 100%);transition:opacity .22s ease';
@@ -871,10 +872,7 @@ window.openSourcePlayer = function(links, options = {}) {
     leftMeta.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0';
     const label = document.createElement('span');
     label.style.cssText = 'font-weight:800;color:#f8fafc';
-    const shieldBadge = document.createElement('span');
-    shieldBadge.textContent = '🛡️ AdBlock & Anti-Redirect ON';
-    shieldBadge.style.cssText = 'font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:999px;background:rgba(16,185,129,.18);border:1px solid rgba(16,185,129,.45);color:#6ee7b7';
-    leftMeta.append(label, shieldBadge);
+    leftMeta.append(label);
 
     const actions = document.createElement('div');
     actions.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap';
@@ -885,11 +883,27 @@ window.openSourcePlayer = function(links, options = {}) {
     frame.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
     frame.allowFullscreen = true;
     frame.referrerPolicy = 'origin-when-cross-origin';
-    frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-presentation');
-    frame.style.cssText = 'border:0;width:100%;flex:1;min-height:0;background:black';
+    frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
+    frame.style.cssText = 'border:0;width:100%;flex:1;min-height:0;background:black;transition:opacity .12s ease';
+
+    const origWinOpen = window.open;
+    const silentPopupGuard = function() { return null; };
+    let popupGuardActive = false;
+    const enablePopupGuard = () => {
+        if (popupGuardActive) return;
+        try { window.open = silentPopupGuard; popupGuardActive = true; } catch {}
+    };
+    const restorePopupGuard = () => {
+        if (!popupGuardActive) return;
+        try { if (window.open === silentPopupGuard) window.open = origWinOpen; } catch {}
+        popupGuardActive = false;
+    };
+    enablePopupGuard();
 
     let index = 0;
     let loadCount = 0;
+    let restoringRedirect = false;
+    const redirectStamps = [];
     const button = (text, fn, variant = 'default') => {
         const el = document.createElement('button');
         el.type = 'button'; el.textContent = text;
@@ -899,7 +913,7 @@ window.openSourcePlayer = function(links, options = {}) {
         el.onclick = fn; actions.appendChild(el); return el;
     };
     const sensor = document.createElement('div');
-    sensor.style.cssText = 'position:absolute;inset:0;z-index:12;pointer-events:none;background:transparent';
+    sensor.style.cssText = 'position:absolute;top:0;right:0;bottom:0;left:0;inset:0;z-index:12;pointer-events:none;background:transparent';
     const isFineHover = () => { try { return window.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches === true; } catch { return false; } };
     let embIdleTimer = 0;
     const hideEmbedUi = () => {
@@ -924,9 +938,14 @@ window.openSourcePlayer = function(links, options = {}) {
     view.addEventListener('touchmove', wakeEmbedUi, { passive: true });
     view.addEventListener('pointerdown', wakeEmbedUi, { passive: true });
     window.addEventListener('blur', wakeEmbedUi);
-    const close = () => {
+    const cleanupView = () => {
         clearTimeout(embIdleTimer);
         window.removeEventListener('blur', wakeEmbedUi);
+        restorePopupGuard();
+    };
+    view._embCleanup = cleanupView;
+    const close = () => {
+        cleanupView();
         view.remove();
         options.onClose?.();
     };
@@ -940,33 +959,42 @@ window.openSourcePlayer = function(links, options = {}) {
     button('↺ Clean Reload', () => show(), 'default');
     if (options.onPickSources) button('All Servers', () => options.onPickSources(), 'highlight');
     const next = button('Next Server', () => {
-        if (options.onNext) { view.remove(); options.onNext(); return; }
+        if (options.onNext) { cleanupView(); view.remove(); options.onNext(); return; }
         if (index + 1 < urls.length) { index++; show(); }
     }, 'default');
     button('× Close', close, 'close');
 
     frame.addEventListener('load', () => {
         if (!view.isConnected) return;
+        if (restoringRedirect) {
+            restoringRedirect = false;
+            loadCount = 1;
+            frame.style.opacity = '1';
+            return;
+        }
         loadCount += 1;
         if (loadCount > 1) {
-            shieldBadge.textContent = '🛡️ Redirect Blocked — Auto Restoring';
-            shieldBadge.style.background = 'rgba(245,158,11,.22)';
-            shieldBadge.style.borderColor = 'rgba(245,158,11,.6)';
-            shieldBadge.style.color = '#fde68a';
-            setTimeout(() => {
-                if (view.isConnected && loadCount > 1 && loadCount < 4) {
-                    frame.src = urls[index];
-                }
-            }, 120);
+            const now = Date.now();
+            while (redirectStamps.length && now - redirectStamps[0] > 4000) redirectStamps.shift();
+            redirectStamps.push(now);
+            if (redirectStamps.length > 6) {
+                if (!next.hidden) next.click();
+                return;
+            }
+            restoringRedirect = true;
+            frame.style.opacity = '0';
+            queueMicrotask(() => {
+                if (!view.isConnected) return;
+                frame.src = urls[index];
+            });
         }
     });
     function show() {
         loadCount = 0;
+        restoringRedirect = false;
+        redirectStamps.length = 0;
+        frame.style.opacity = '1';
         label.textContent = 'Embed Server ' + (index + 1) + '/' + urls.length;
-        shieldBadge.textContent = '🛡️ AdBlock & Anti-Redirect ON';
-        shieldBadge.style.background = 'rgba(16,185,129,.18)';
-        shieldBadge.style.borderColor = 'rgba(16,185,129,.45)';
-        shieldBadge.style.color = '#6ee7b7';
         next.hidden = !options.onNext && index + 1 >= urls.length;
         frame.src = urls[index];
     }
@@ -980,7 +1008,7 @@ window.openSourcePlayer = function(links, options = {}) {
     view.append(stageWrap, bar);
     document.body.appendChild(view);
     if (options.epEntry && window.attachEpisodeNavOverlay) {
-        window.attachEpisodeNavOverlay(stageWrap, options.epEntry, options.epMeta || {}, options.serverPref || { type: 'embed', typeOccurrence: 0 }, () => { clearTimeout(embIdleTimer); window.removeEventListener('blur', wakeEmbedUi); try { view.remove(); } catch {} });
+        window.attachEpisodeNavOverlay(stageWrap, options.epEntry, options.epMeta || {}, options.serverPref || { type: 'embed', typeOccurrence: 0 }, () => { cleanupView(); try { view.remove(); } catch {} });
     }
     show();
     wakeEmbedUi();
