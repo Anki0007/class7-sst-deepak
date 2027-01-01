@@ -3664,10 +3664,171 @@ export default {
         if (method !== "GET" && method !== "HEAD") return json({ error: "Method not allowed" }, 405, cors);
         const targetUrl = isPublicHttpsStreamUrl(url.searchParams.get("url"));
         if (!targetUrl) return json({ error: "A valid public HTTPS media URL is required" }, 400, cors);
+
+        const rangeHdr = request.headers.get("Range") || "";
+        const rm = rangeHdr.trim().match(/^bytes=(\d+)-(\d*)$/);
+        const seekByteRaw = Number(url.searchParams.get("seek_byte") || 0);
+        const wantsLinearFromZero = (method === "GET") && seekByteRaw <= 4096 && (!rm || (Number(rm[1]) === 0 && rm[2] === ""));
+        const probeEdgeCache = typeof caches !== "undefined" ? caches.default : null;
+        const probeCacheKey = probeEdgeCache ? new Request("https://zip-probe-cache.internal/?u=" + encodeURIComponent(targetUrl.href)) : null;
+
+        // Fast 1-connection path for GET from byte 0 (eliminates probe+cancel+302+re-connect waterfall on links like quick.cloudpaglu.site!)
+        if (wantsLinearFromZero) {
+          let cachedProbe = null;
+          if (probeEdgeCache && probeCacheKey) {
+            try {
+              const hit = await probeEdgeCache.match(probeCacheKey);
+              if (hit) cachedProbe = await hit.json();
+            } catch {}
+          }
+          if (!cachedProbe || cachedProbe.notZip) {
+            const upRes = await fetch(targetUrl.href, {
+              redirect: "follow",
+              headers: { Range: "bytes=0-", "User-Agent": "Mozilla/5.0" }
+            });
+            if (!upRes.ok || !upRes.body) {
+              upRes.body?.cancel?.().catch(() => {});
+              return json({ error: "Upstream media unavailable", status: upRes.status }, upRes.status || 502, cors);
+            }
+            const reader = upRes.body.getReader();
+            const headChunks = [];
+            let headLen = 0;
+            let eof = false;
+            while (headLen < 4096) {
+              const { value, done } = await reader.read();
+              if (done || !value) { eof = true; break; }
+              headChunks.push(value);
+              headLen += value.byteLength;
+            }
+            const headBuf = new Uint8Array(headLen);
+            let hOff = 0;
+            for (const c of headChunks) { headBuf.set(c, hOff); hOff += c.byteLength; }
+
+            const makePassthroughFromReader = (firstBytes) => {
+              let sentHead = false;
+              return new ReadableStream({
+                async pull(ctrl) {
+                  try {
+                    if (!sentHead) {
+                      sentHead = true;
+                      if (firstBytes && firstBytes.byteLength > 0) { ctrl.enqueue(firstBytes); return; }
+                    }
+                    if (eof) { ctrl.close(); return; }
+                    const { value, done } = await reader.read();
+                    if (done || !value) { ctrl.close(); return; }
+                    ctrl.enqueue(value);
+                  } catch (e) {
+                    reader.cancel().catch(() => {});
+                    ctrl.error(e);
+                  }
+                },
+                cancel() { return reader.cancel().catch(() => {}); }
+              });
+            };
+
+            const isZipSig = headBuf.length >= 30 && headBuf[0] === 0x50 && headBuf[1] === 0x4B && headBuf[2] === 0x03 && headBuf[3] === 0x04;
+            if (!isZipSig) {
+              if (probeEdgeCache && probeCacheKey && !cachedProbe) {
+                probeEdgeCache.put(probeCacheKey, new Response(JSON.stringify({ ok: false, notZip: true, finalUrl: upRes.url || targetUrl.href }), {
+                  headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" }
+                })).catch(() => {});
+              }
+              const upMeta = extractDriveMeta(upRes);
+              const pathMime = inferMediaMimeFromPath(targetUrl.pathname, "video/x-matroska");
+              const finalMime = (upMeta.resolvedMime && upMeta.resolvedMime !== "application/octet-stream") ? upMeta.resolvedMime : pathMime;
+              const fallbackName = safeFilename(decodeURIComponent(targetUrl.pathname.split("/").pop() || "stream.mkv").replace(/\.zip$/i, "")) || "stream.mkv";
+              const outHeaders = new Headers(cors);
+              const upAcceptsRange = (upRes.status === 206) || /bytes/i.test(upRes.headers.get("accept-ranges") || "");
+              outHeaders.set("Accept-Ranges", upAcceptsRange ? "bytes" : "none");
+              outHeaders.set("Content-Type", finalMime);
+              outHeaders.set("Content-Disposition", `inline; filename*=UTF-8''${encodeURIComponent(fallbackName)}`);
+              outHeaders.set("Cache-Control", "private, max-age=3600");
+              outHeaders.set("X-Content-Type-Options", "nosniff");
+              for (const h of ["content-range", "content-length", "etag", "last-modified"]) {
+                const val = upRes.headers.get(h);
+                if (val) outHeaders.set(h, val);
+              }
+              const qBytes = Number(targetUrl.searchParams.get("bytes") || 0);
+              if (!outHeaders.has("content-length") && Number.isFinite(qBytes) && qBytes > 0) outHeaders.set("Content-Length", String(qBytes));
+              const resStatus = (upAcceptsRange && rm && upRes.status === 206) ? 206 : 200;
+              return new Response(makePassthroughFromReader(headBuf), { status: resStatus, headers: outHeaders });
+            }
+
+            // Real ZIP starting at byte 0: if it's a single-entry DEFLATE/STORE without CD ambiguity, stream immediately from this SAME connection!
+            const dvHdr = new DataView(headBuf.buffer, headBuf.byteOffset, headBuf.byteLength);
+            const flags = dvHdr.getUint16(6, true);
+            const zMethod = dvHdr.getUint16(8, true);
+            const compSz = dvHdr.getUint32(18, true);
+            const uncompSz = dvHdr.getUint32(22, true);
+            const fnLen = dvHdr.getUint16(26, true);
+            const exLen = dvHdr.getUint16(28, true);
+            const dataOff = 30 + fnLen + exLen;
+            let entryName = "";
+            try { entryName = new TextDecoder("utf-8").decode(headBuf.subarray(30, Math.min(headBuf.length, 30 + fnLen))); } catch {}
+            const canInlineDecompress = ((flags & 1) === 0) && (zMethod === 8 || zMethod === 0) && dataOff < headBuf.length && (zMethod === 8 || (flags & 8) === 0);
+            if (canInlineDecompress) {
+              const qBytes = Number(targetUrl.searchParams.get("bytes") || 0);
+              const bestUncomp = uncompSz || (Number.isFinite(qBytes) && qBytes > 0 ? qBytes : 0);
+              const innerName = safeFilename(entryName ? entryName.split("/").pop() : "") || safeFilename(decodeURIComponent(targetUrl.pathname.split("/").pop() || "stream.mkv").replace(/\.zip$/i, "")) || "stream.mkv";
+              const mime = inferMediaMimeFromPath(innerName, inferMediaMimeFromPath(targetUrl.pathname, "video/x-matroska"));
+              if (probeEdgeCache && probeCacheKey) {
+                probeEdgeCache.put(probeCacheKey, new Response(JSON.stringify({
+                  ok: true, method: zMethod, dataOff, compSize: compSz, uncompSize: bestUncomp, innerName, mime, finalUrl: upRes.url || targetUrl.href
+                }), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" } })).catch(() => {});
+              }
+              const payloadStream = makePassthroughFromReader(headBuf.subarray(dataOff));
+              const outHeaders = new Headers(cors);
+              outHeaders.set("Content-Type", mime);
+              outHeaders.set("Content-Disposition", `inline; filename*=UTF-8''${encodeURIComponent(innerName)}`);
+              outHeaders.set("Cache-Control", "private, max-age=3600");
+              outHeaders.set("X-Content-Type-Options", "nosniff");
+              outHeaders.set("X-Zip-Method", String(zMethod));
+              if (bestUncomp > 0) outHeaders.set("X-Media-Size", String(bestUncomp));
+              if (zMethod === 0) {
+                const upAcceptsRange = (upRes.status === 206) || /bytes/i.test(upRes.headers.get("accept-ranges") || "");
+                outHeaders.set("Accept-Ranges", upAcceptsRange ? "bytes" : "none");
+                if (bestUncomp > 0) {
+                  if (upAcceptsRange && rm) outHeaders.set("Content-Range", `bytes 0-${bestUncomp - 1}/${bestUncomp}`);
+                  outHeaders.set("Content-Length", String(bestUncomp));
+                }
+                return new Response(payloadStream, { status: (upAcceptsRange && rm && bestUncomp > 0) ? 206 : 200, headers: outHeaders });
+              }
+              outHeaders.set("Accept-Ranges", "none");
+              return new Response(payloadStream.pipeThrough(new DecompressionStream("deflate-raw")), { status: 200, headers: outHeaders });
+            }
+            reader.cancel().catch(() => {});
+          }
+        }
+
         const info = await parseZipUrlProbe(targetUrl);
         if (!info.ok) {
           if (info.notZip) {
-            return Response.redirect(`${url.origin}/?action=media_proxy&url=${encodeURIComponent(targetUrl.href)}`, 302);
+            const upHeaders = new Headers({ "User-Agent": "Mozilla/5.0" });
+            if (rm) upHeaders.set("Range", rangeHdr.trim());
+            else if (method === "HEAD") upHeaders.set("Range", "bytes=0-0");
+            const upRes = await fetch(info.finalUrl || targetUrl.href, { redirect: "follow", headers: upHeaders });
+            if (!upRes.ok) { upRes.body?.cancel?.().catch(() => {}); return json({ error: "Upstream media unavailable", status: upRes.status }, upRes.status || 502, cors); }
+            const upMeta = extractDriveMeta(upRes);
+            const pathMime = inferMediaMimeFromPath(targetUrl.pathname, "video/x-matroska");
+            const finalMime = (upMeta.resolvedMime && upMeta.resolvedMime !== "application/octet-stream") ? upMeta.resolvedMime : pathMime;
+            const fallbackName = safeFilename(decodeURIComponent(targetUrl.pathname.split("/").pop() || "stream.mkv").replace(/\.zip$/i, "")) || "stream.mkv";
+            const outHeaders = new Headers(cors);
+            for (const h of ["content-range", "content-length", "etag", "last-modified"]) {
+              const val = upRes.headers.get(h);
+              if (val) outHeaders.set(h, val);
+            }
+            if (method === "HEAD" && upRes.status === 206 && upMeta.sizeBytes) {
+              outHeaders.delete("content-range");
+              outHeaders.set("content-length", String(upMeta.sizeBytes));
+            }
+            const upAcceptsRange = (upRes.status === 206) || /bytes/i.test(upRes.headers.get("accept-ranges") || "");
+            outHeaders.set("Accept-Ranges", upAcceptsRange ? "bytes" : "none");
+            outHeaders.set("Content-Type", finalMime);
+            outHeaders.set("Content-Disposition", `inline; filename*=UTF-8''${encodeURIComponent(fallbackName)}`);
+            outHeaders.set("Cache-Control", "private, max-age=3600");
+            outHeaders.set("X-Content-Type-Options", "nosniff");
+            if (method === "HEAD") { upRes.body?.cancel?.().catch(() => {}); return new Response(null, { status: 200, headers: outHeaders }); }
+            return new Response(upRes.body, { status: upRes.status, statusText: upRes.statusText, headers: outHeaders });
           }
           if (info.encrypted) return json({ error: "Encrypted ZIP streams are not supported" }, 422, cors);
           return json({ error: "Could not read ZIP media header" }, info.status || 502, cors);
@@ -3680,8 +3841,6 @@ export default {
         outHeaders.set("Content-Disposition", `inline; filename*=UTF-8''${encodeURIComponent(info.innerName)}`);
         outHeaders.set("Cache-Control", "private, max-age=3600");
         outHeaders.set("X-Content-Type-Options", "nosniff");
-        const rangeHdr = request.headers.get("Range") || "";
-        const rm = rangeHdr.trim().match(/^bytes=(\d+)-(\d*)$/);
 
         // Method 0 (STORE): full HTTP 206 byte-range seek support directly from upstream!
         if (info.method === 0) {
@@ -3707,7 +3866,13 @@ export default {
             headers: { Range: `bytes=${upStart}-${upEnd}`, "User-Agent": "Mozilla/5.0" }
           });
           if (!upRes.ok) { upRes.body?.cancel?.().catch(() => {}); return json({ error: "Upstream range failed" }, upRes.status || 502, cors); }
-          if (rm && upEnd !== "" && total > 0) {
+          if (upRes.status === 200 && upStart > 0) {
+            upRes.body?.cancel?.().catch(() => {});
+            return json({ error: "Upstream ignored seek offset" }, 416, cors);
+          }
+          const upSupportsByte = upRes.status === 206 || /bytes/i.test(upRes.headers.get("accept-ranges") || "");
+          if (!upSupportsByte) outHeaders.set("Accept-Ranges", "none");
+          if (rm && upEnd !== "" && total > 0 && upRes.status === 206) {
             outHeaders.set("Content-Range", `bytes ${s}-${e}/${total}`);
             outHeaders.set("Content-Length", String(e - s + 1));
             return new Response(upRes.body, { status: 206, headers: outHeaders });
@@ -3721,7 +3886,6 @@ export default {
         outHeaders.set("Accept-Ranges", "none");
         outHeaders.set("X-Zip-Method", "8");
         if (totalUncomp > 0) outHeaders.set("X-Media-Size", String(totalUncomp));
-        const seekByteRaw = Number(url.searchParams.get("seek_byte") || 0);
         const seekByte = (Number.isFinite(seekByteRaw) && seekByteRaw > 4096)
           ? (totalUncomp > 65536 ? Math.min(totalUncomp - 65536, Math.floor(seekByteRaw)) : Math.floor(seekByteRaw))
           : 0;
@@ -3868,7 +4032,8 @@ export default {
           outHeaders.delete("content-range");
           outHeaders.set("content-length", String(meta.sizeBytes));
         }
-        outHeaders.set("Accept-Ranges", upRes.headers.get("accept-ranges") || "bytes");
+        const upAcceptsRange = (upRes.status === 206) || /bytes/i.test(upRes.headers.get("accept-ranges") || "");
+        outHeaders.set("Accept-Ranges", upAcceptsRange ? "bytes" : "none");
         outHeaders.set("Content-Type", finalMime);
         outHeaders.set("Content-Disposition", `inline; filename*=UTF-8''${encodeURIComponent(meta.original || "stream.mp4")}`);
         outHeaders.set("Cache-Control", "private, max-age=3600");

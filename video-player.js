@@ -1342,6 +1342,7 @@ window.openSourcePlayer = function(links, options = {}) {
                 let locked = false, hudTimer = 0, idleTimer = 0;
                 let containerScanStarted = false;
                 let detectedUnsupportedAudio = false, extPromptDismissed = false, manualMuteByUser = false, avProbeTimer = 0;
+                const videoCodecFailedIdx = new Set();
                 let cloudHls = null, cloudDash = null, activeStreamUid = "", streamReadyPromise = null, cloudflareFailed = Boolean(window.__ankiCfStreamUnavailable);
                 let curZipSeekByte = 0, zipAutoResumeDone = false, lastBufProgressMs = Date.now(), lastBufEndVal = 0;
                 const scanAbort = new AbortController();
@@ -1365,11 +1366,15 @@ window.openSourcePlayer = function(links, options = {}) {
                 const extUnmuteBtn = root.querySelector('[data-psp-ext-unmute]');
                 const showExtPlayerPrompt = (reason = 'audio', showUnmute = false) => {
                     if (extPromptDismissed || !extPromptBox?.isConnected) return;
+                    const cur = getCurSource();
+                    const is10BitHint = /(?:\b10[\s._-]?bit\b|\bx265\b|\bhevc\b)/i.test(`${cur.rawUrl || ''} ${cfg.title || ''}`);
                     if (extPromptMsg) {
                         extPromptMsg.textContent = reason === 'both'
                             ? '⚠️ Audio aur Video dono browser mein play nahi ho rahe'
                             : (reason === 'video'
-                                ? '🎬 Audio chal raha hai par Video black / dikh nahi raha'
+                                ? (is10BitHint
+                                    ? '🎬 10-bit/HEVC Video browser mein black aata hai — VLC / MX Player mein play karein'
+                                    : '🎬 Audio chal raha hai par Video black / dikh nahi raha')
                                 : (reason === 'muted'
                                     ? '🔇 Video mute ho gaya hai — Unmute ya Local Player try karein'
                                     : '🔇 Audio play nahi ho raha (Unsupported codec / muted)'));
@@ -1379,21 +1384,42 @@ window.openSourcePlayer = function(links, options = {}) {
                 };
                 const detectAndPromptAvIssue = () => {
                     if (!root.isConnected || extPromptDismissed || curEngine === 'cloud' || cfg.mediaKind === 'audio') return;
-                    if (video.paused || video.seeking || video.readyState < 3) return;
+                    if (video.paused || video.seeking || video.readyState < 2) return;
                     const playedMs = continuousPlaySince ? (Date.now() - continuousPlaySince) : 0;
-                    if (playedMs < 3500 && !detectedUnsupportedAudio) return;
                     const t = Number(video.currentTime || 0);
-                    if (t < 3.5 && !detectedUnsupportedAudio) return;
+                    if (playedMs < 1500 && !detectedUnsupportedAudio) return;
+                    if (t < 1.3 && !detectedUnsupportedAudio) return;
                     const autoMuted = Boolean(video.muted && !manualMuteByUser && t > 3.5);
                     const mozMuted = video.mozHasAudio === false;
-                    const zeroAudioBytes = typeof video.webkitAudioDecodedByteCount === 'number' && playedMs > 4000 && video.webkitAudioDecodedByteCount === 0;
+                    const zeroAudioBytes = typeof video.webkitAudioDecodedByteCount === 'number' && playedMs > 3800 && video.webkitAudioDecodedByteCount === 0;
                     const audioBad = Boolean((detectedUnsupportedAudio && curEngine !== 'cloudflare') || mozMuted || (!video.muted && zeroAudioBytes));
-                    const noVideoDims = video.readyState >= 3 && playedMs > 4000 && (video.videoWidth === 0 || video.videoHeight === 0);
-                    const zeroVideoBytes = typeof video.webkitVideoDecodedByteCount === 'number' && playedMs > 4000 && video.webkitVideoDecodedByteCount === 0 && typeof video.webkitAudioDecodedByteCount === 'number' && video.webkitAudioDecodedByteCount > 0;
+                    const noVideoDims = video.readyState >= 2 && playedMs >= 1500 && (video.videoWidth === 0 || video.videoHeight === 0);
+                    const zeroVideoBytes = typeof video.webkitVideoDecodedByteCount === 'number' && playedMs > 2800 && video.webkitVideoDecodedByteCount === 0 && typeof video.webkitAudioDecodedByteCount === 'number' && video.webkitAudioDecodedByteCount > 0;
                     const videoBad = Boolean(noVideoDims || zeroVideoBytes);
-                    if (audioBad && videoBad) showExtPlayerPrompt('both', autoMuted);
-                    else if (videoBad) showExtPlayerPrompt('video', autoMuted);
-                    else if (audioBad) showExtPlayerPrompt('audio', autoMuted);
+                    if (videoBad && !videoCodecFailedIdx.has(curSourceIdx)) {
+                        videoCodecFailedIdx.add(curSourceIdx);
+                        const is10BitUrl = u => /(?:\b10[\s._-]?bit\b|\bx265\b|\bhevc\b)/i.test(String(u || ''));
+                        const nextCompatIdx = sourceCandidates.findIndex((s, i) => i > curSourceIdx && !videoCodecFailedIdx.has(i) && (s.drivePreviewUrl || isEmbedPageUrl(s.rawUrl) || !is10BitUrl(s.rawUrl)));
+                        if (nextCompatIdx >= 0) {
+                            const nextS = sourceCandidates[nextCompatIdx];
+                            const resumeSec = Math.max(0, Math.floor(lastGoodTime || t || 0));
+                            curSourceIdx = nextCompatIdx;
+                            corsFallbackUsed = false;
+                            containerScanStarted = false;
+                            syncActiveSourceMeta();
+                            showPlayerNotice('🎬 Video codec browser mein black aa raha hai — Compatible server switch ho raha hai…', 5500);
+                            if (nextS.drivePreviewUrl && (cfg.startEngine === 'cloud' || is10BitUrl(getCurSource().rawUrl))) {
+                                drivePreviewUrl = nextS.drivePreviewUrl;
+                                loadEngine('cloud', resumeSec);
+                            } else {
+                                loadEngine(isEmbedPageUrl(nextS.rawUrl) ? 'embed' : 'stream', resumeSec, true);
+                            }
+                            return;
+                        }
+                    }
+                    if (audioBad && videoBad) { showExtPlayerPrompt('both', autoMuted); wakeUi(); }
+                    else if (videoBad) { showExtPlayerPrompt('video', autoMuted); wakeUi(); }
+                    else if (audioBad && playedMs >= 3500) { showExtPlayerPrompt('audio', autoMuted); wakeUi(); }
                     else if (autoMuted) showExtPlayerPrompt('muted', true);
                 };
                 const syncActiveSourceMeta = () => {
@@ -2499,9 +2525,14 @@ window.openSourcePlayer = function(links, options = {}) {
                     avProbeTimer = setTimeout(() => {
                         detectAndPromptAvIssue();
                         if (root.isConnected && !extPromptDismissed && extPromptBox?.hidden) {
-                            avProbeTimer = setTimeout(detectAndPromptAvIssue, 1500);
+                            avProbeTimer = setTimeout(() => {
+                                detectAndPromptAvIssue();
+                                if (root.isConnected && !extPromptDismissed && extPromptBox?.hidden) {
+                                    avProbeTimer = setTimeout(detectAndPromptAvIssue, 2000);
+                                }
+                            }, 1600);
                         }
-                    }, 2800);
+                    }, 1700);
                 });
                 video.addEventListener('pause', () => {
                     continuousPlaySince = 0;
