@@ -2889,7 +2889,7 @@
     <!-- Delay records live in delays-data.js; chapter entries live in chapters-data.js -->
     <script src="./delays-data.js"></script>
     <script src="./chapters-data.js"></script>
-        <script src="./video-player.js?v=20270101-player-ui-38" defer></script>
+        <script src="./video-player.js?v=20270101-player-ui-40" defer></script>
 
     <script>
         // delayData (delays-data.js) and syllabusData (chapters-data.js) loaded above
@@ -17173,7 +17173,41 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
 
             const directDownload = async (btnEl, entry, meta = {}) => {
                 if (!entry) return false;
-                if (entry.driveId && (btnEl?.classList?.contains('is-v1-done') || btnEl?.classList?.contains('is-v2'))) {
+                const mode = String(meta?.directMode || '').trim();
+                if (!mode && window.openDownloadSourcePicker) {
+                    const opened = window.openDownloadSourcePicker(entry, {
+                        ...meta,
+                        btnEl,
+                        workerOrigin: WORKER_ORIGIN,
+                        onPickDownload: (picked) => {
+                            if (picked.type === 'dl-v2') {
+                                launchV2Stage(entry);
+                            } else if (picked.type === 'dl-mirror') {
+                                directDownload(btnEl, entry, { ...meta, directMode: 'mirror', mirrorUrl: picked.url });
+                            } else {
+                                directDownload(btnEl, entry, { ...meta, directMode: 'v1' });
+                            }
+                        }
+                    });
+                    if (opened) return true;
+                }
+                if (mode === 'v2') {
+                    return launchV2Stage(entry);
+                }
+                if (mode === 'mirror' && meta?.mirrorUrl) {
+                    const ma = document.createElement('a');
+                    ma.href = meta.mirrorUrl;
+                    ma.rel = 'noopener noreferrer';
+                    ma.setAttribute('referrerpolicy', 'no-referrer');
+                    ma.setAttribute('download', '');
+                    ma.style.display = 'none';
+                    document.body.appendChild(ma);
+                    ma.click();
+                    ma.remove();
+                    showMovieActionToast(`⚡ Mirror download started!`);
+                    return true;
+                }
+                if (entry.driveId && !mode && (btnEl?.classList?.contains('is-v1-done') || btnEl?.classList?.contains('is-v2'))) {
                     const prevRec = activeDirectDownloads.get(btnEl._mrDlAttemptId || '');
                     if (prevRec) prevRec.v2Triggered = true;
                     btnEl.classList.remove('is-v1-loading', 'is-v1-done');

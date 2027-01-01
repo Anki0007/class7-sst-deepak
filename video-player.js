@@ -342,10 +342,23 @@ window.launchPlayableSourceAt = function(entry, startIdx = 0, meta = {}) {
     const title = meta.title || entry?.title || entry?.label || 'Stream Video';
     const sizeText = meta.sizeText || entry?.size || '';
     const sizeBytes = meta.sizeBytes || 0;
-    const imdbId = String(meta.imdbId || entry?.imdbId || '').trim().toLowerCase();
+    const imdbMatchAny = (() => {
+        const raw = String(meta.imdbId || entry?.imdbId || '').trim().toLowerCase();
+        if (/^tt\d{6,10}$/.test(raw)) return raw;
+        const pool = [entry?.url, ...(Array.isArray(entry?.sources) ? entry.sources : []), ...(Array.isArray(entry?.embedUrls) ? entry.embedUrls : []), ...list.map(x => x.url), meta.title, entry?.title].filter(Boolean);
+        for (const s of pool) {
+            const m = String(s).match(/\b(tt\d{6,10})\b/i);
+            if (m) return m[1].toLowerCase();
+        }
+        return '';
+    })();
+    const imdbId = imdbMatchAny;
     const sNum = Number(meta.seasonNum || entry?.seasonNum || 0);
     const eNum = Number(meta.episodeNum || entry?.episodeNum || 0);
-    const sharedResumeId = meta.resumeId || (imdbId ? (sNum && eNum ? `${imdbId}_s${sNum}_e${eNum}` : imdbId) : '');
+    const epFallbackKey = (!imdbId && (meta.showTitle || entry?.showTitle || title))
+        ? String(`${meta.showTitle || entry?.showTitle || title}_${meta.episodeCode || entry?.episodeCode || ''}`).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 64)
+        : '';
+    const sharedResumeId = meta.resumeId || (imdbId ? (sNum && eNum ? `${imdbId}_s${sNum}_e${eNum}` : imdbId) : epFallbackKey);
     const trackerMeta = meta.trackerMeta || {
         subject: meta.showTitle || entry?.showTitle || 'Movies',
         chapterNumber: meta.episodeCode || entry?.episodeCode || '',
@@ -459,8 +472,55 @@ window.__pspImgFallback = window.__pspImgFallback || function(img) {
 };
 const _pspOmdbCache = new Map();
 
+window.classifyDownloadEntry = function(entry, workerOriginFallback = 'https://ankits-cloud.minaserver8457.workers.dev') {
+    const info = window.classifyMediaEntry(entry || {}, workerOriginFallback);
+    const downloads = [];
+    const subjLabel = String(entry?.showTitle || entry?.title || 'Movies');
+    (info.driveItems || []).forEach((d, idx) => {
+        const suffix = info.driveItems.length > 1 ? ` ${idx + 1}` : '';
+        downloads.push({
+            index: downloads.length,
+            type: 'dl-v1',
+            label: `Direct DL${suffix}`,
+            sub: 'Instant direct file · Original filename',
+            subHtml: '<span class="psp-hl-ok">Instant direct file</span> · Original filename',
+            badge: 'FAST · V1',
+            driveId: d.driveId,
+            url: `${workerOriginFallback}/?id=${encodeURIComponent(d.driveId)}&subj=${encodeURIComponent(subjLabel)}`
+        });
+        downloads.push({
+            index: downloads.length,
+            type: 'dl-v2',
+            label: `🚀 Drive V2${suffix}`,
+            sub: 'Opens on-page · Tap "Download anyway" for max speed',
+            subHtml: 'Opens on-page · Tap <span class="psp-hl-sky">&ldquo;Download anyway&rdquo;</span> 🚀',
+            badge: '🚀 ROCKET',
+            driveId: d.driveId,
+            url: `https://drive.usercontent.google.com/download?export=download&id=${encodeURIComponent(d.driveId)}`
+        });
+    });
+    let mirrorNum = 1;
+    (info.streamLinks || []).forEach((u) => {
+        const kind = window.getMediaLinkKind(u);
+        if (kind === 'embed' || kind === 'manifest') return;
+        const isZip = window.isZipDownloadUrl(u);
+        downloads.push({
+            index: downloads.length,
+            type: 'dl-mirror',
+            label: `⚡ Mirror Download ${mirrorNum++}`,
+            sub: isZip ? 'High speed · Downloads .zip · May stop midway' : 'High speed · Can stop or fail sometimes',
+            subHtml: isZip
+                ? '<span class="psp-hl-sky">High speed</span> · <span class="psp-hl-warn">Downloads .zip</span> · <span class="psp-hl-warn">May stop midway</span>'
+                : '<span class="psp-hl-sky">High speed</span> · <span class="psp-hl-warn">Can stop or fail sometimes</span>',
+            badge: isZip ? '⚡ FAST · ZIP' : '⚡ FAST',
+            isZip,
+            url: u
+        });
+    });
+    return { ...info, downloads };
+};
+
 window.openPlaySourcePicker = function(entry, metaOrCb, embedCbFallback) {
-    document.getElementById('psp-source-picker-modal')?.remove();
     const info = window.classifyMediaEntry(entry || {});
     const list = info.allSources || [];
     if (!list.length) return;
@@ -473,6 +533,53 @@ window.openPlaySourcePicker = function(entry, metaOrCb, embedCbFallback) {
         }
         return;
     }
+    const meta = (metaOrCb && typeof metaOrCb === 'object') ? metaOrCb : {};
+    return window._openUnifiedPicker({
+        mode: 'play',
+        entry,
+        meta,
+        items: list,
+        headingText: `ALL SERVERS (${list.length}) · AUTO-SWITCH ON`,
+        onSelect: (pickedIdx) => {
+            if (typeof metaOrCb === 'function' || typeof embedCbFallback === 'function') {
+                const chosen = list[pickedIdx];
+                if (chosen?.type === 'embed' && embedCbFallback) embedCbFallback(info);
+                else window.launchPlayableSourceAt(entry, pickedIdx, meta);
+            } else {
+                window.launchPlayableSourceAt(entry, pickedIdx, meta);
+            }
+        }
+    });
+};
+
+window.openDownloadSourcePicker = function(entry, meta = {}) {
+    const dlInfo = window.classifyDownloadEntry(entry || {}, meta.workerOrigin || 'https://ankits-cloud.minaserver8457.workers.dev');
+    const list = dlInfo.downloads || [];
+    if (!list.length) return false;
+    return window._openUnifiedPicker({
+        mode: 'download',
+        entry,
+        meta,
+        items: list,
+        headingText: `ALL DOWNLOADS (${list.length}) · CHOOSE SPEED`,
+        onSelect: (pickedIdx) => {
+            const chosen = list[pickedIdx];
+            if (!chosen) return;
+            if (typeof meta.onPickDownload === 'function') {
+                meta.onPickDownload(chosen, dlInfo);
+                return;
+            }
+            if (window.MovieSheetSync?.directDownload) {
+                window.MovieSheetSync.directDownload(meta.btnEl || null, entry, { ...meta, directMode: chosen.type === 'dl-v2' ? 'v2' : (chosen.type === 'dl-mirror' ? 'mirror' : 'v1'), mirrorUrl: chosen.url });
+            }
+        }
+    });
+};
+
+window._openUnifiedPicker = function({ mode = 'play', entry = {}, meta = {}, items: list = [], headingText = '', onSelect = null }) {
+    document.getElementById('psp-source-picker-modal')?.remove();
+    if (!list.length) return false;
+    const info = window.classifyMediaEntry(entry || {});
     if (!document.getElementById('psp-picker-glass-css')) {
         document.head.insertAdjacentHTML('beforeend', `<style id="psp-picker-glass-css">
 #psp-source-picker-modal.psp-srv-modal{position:fixed!important;top:0!important;right:0!important;bottom:0!important;left:0!important;z-index:2147483645!important;width:100%!important;height:100%!important;margin:0!important;padding:12px 12px calc(64px + env(safe-area-inset-bottom))!important;border:0!important;box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:center!important;overflow:auto!important;background:rgba(6,11,22,.68)!important;pointer-events:auto!important;font-family:system-ui,-apple-system,sans-serif;-webkit-tap-highlight-color:transparent}
@@ -541,16 +648,16 @@ html.day-theme-active #psp-source-picker-modal .mr-consent-info strong{color:#03
 html.day-theme-active #psp-source-picker-modal .psp-srv-heading{color:#0369a1}
 #psp-source-picker-modal .psp-size-pill{font:800 10.5px/1.2 system-ui,sans-serif;padding:2px 8px;border-radius:999px;background:linear-gradient(160deg,var(--cg-card-top),var(--cg-card-bottom));border:1px solid var(--cg-line);color:var(--cg-text);box-shadow:inset 0 1px var(--cg-shine),0 1px 0 var(--cg-edge);white-space:nowrap}
 #psp-source-picker-modal .psp-srv-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
-#psp-source-picker-modal .psp-srv-panel .psp-srv-btn{display:flex!important;flex-direction:column!important;justify-content:space-between!important;align-items:flex-start!important;gap:4px;min-width:0;min-height:0!important;padding:9px 10px!important;border-radius:11px!important;border:1px solid var(--cg-line)!important;background:linear-gradient(155deg,var(--cg-card-top),var(--cg-card-bottom))!important;color:var(--cg-text)!important;text-align:left!important;cursor:pointer;box-shadow:inset 0 1px var(--cg-shine),0 3px 0 var(--cg-edge),0 6px 12px rgba(0,0,0,.22)!important;transition:transform .09s ease,box-shadow .09s ease!important}
+#psp-source-picker-modal .psp-srv-panel .psp-srv-btn{display:flex!important;flex-direction:column!important;justify-content:space-between!important;align-items:flex-start!important;gap:4px;min-width:0;min-height:0!important;padding:8px 9px!important;overflow:hidden!important;border-radius:11px!important;border:1px solid var(--cg-line)!important;background:linear-gradient(155deg,var(--cg-card-top),var(--cg-card-bottom))!important;color:var(--cg-text)!important;text-align:left!important;cursor:pointer;box-shadow:inset 0 1px var(--cg-shine),0 3px 0 var(--cg-edge),0 6px 12px rgba(0,0,0,.22)!important;transition:transform .09s ease,box-shadow .09s ease!important}
 #psp-source-picker-modal .psp-srv-panel .psp-srv-btn:active{transform:translateY(2px)!important;box-shadow:inset 0 1px var(--cg-shine),0 1px 0 var(--cg-edge)!important}
 #psp-source-picker-modal .psp-srv-panel .psp-srv-btn.is-full{grid-column:1 / -1;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:10px;padding:9px 11px!important}
 #psp-source-picker-modal .psp-srv-panel .psp-srv-btn.is-drive-1{border-color:rgba(110,231,183,.58)!important;background:linear-gradient(150deg,rgba(16,185,129,.34),rgba(6,78,59,.52))!important}
 #psp-source-picker-modal .psp-srv-panel .psp-srv-btn.is-drive-2{border-color:rgba(125,211,252,.6)!important;background:linear-gradient(150deg,rgba(14,165,233,.34),rgba(7,89,133,.54))!important}
 html.day-theme-active #psp-source-picker-modal .psp-srv-panel .psp-srv-btn.is-drive-1{border-color:rgba(16,185,129,.58)!important;background:linear-gradient(155deg,rgba(209,250,229,.84),rgba(110,231,183,.52))!important}
 html.day-theme-active #psp-source-picker-modal .psp-srv-panel .psp-srv-btn.is-drive-2{border-color:rgba(2,132,199,.52)!important;background:linear-gradient(155deg,rgba(224,242,254,.86),rgba(125,211,252,.52))!important}
-#psp-source-picker-modal .psp-srv-top{display:flex;align-items:center;justify-content:space-between;gap:5px;width:100%}
-#psp-source-picker-modal .psp-srv-name{font:850 13px/1.2 system-ui,sans-serif;white-space:nowrap}
-#psp-source-picker-modal .psp-srv-tag{font:900 9px/1.1 system-ui,sans-serif;padding:2px 7px;border-radius:999px;background:rgba(15,23,42,.52);color:#f8fafc;border:1px solid rgba(255,255,255,.28);box-shadow:inset 0 1px rgba(255,255,255,.25),0 1px 0 var(--cg-edge);white-space:nowrap;flex:none}
+#psp-source-picker-modal .psp-srv-top{display:flex;align-items:center;justify-content:space-between;gap:4px;width:100%;min-width:0}
+#psp-source-picker-modal .psp-srv-name{font:850 12.5px/1.2 system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#psp-source-picker-modal .psp-srv-tag{font:900 8.5px/1.1 system-ui,sans-serif;padding:2px 6px;border-radius:999px;background:rgba(15,23,42,.52);color:#f8fafc;border:1px solid rgba(255,255,255,.28);box-shadow:inset 0 1px rgba(255,255,255,.25),0 1px 0 var(--cg-edge);white-space:nowrap;flex:none}
 #psp-source-picker-modal .psp-srv-btn.is-drive-1 .psp-srv-tag{background:linear-gradient(155deg,#34d399,#059669);color:#fff;border-color:rgba(167,243,208,.72)}
 #psp-source-picker-modal .psp-srv-btn.is-drive-2 .psp-srv-tag{background:linear-gradient(155deg,#38bdf8,#0284c7);color:#fff;border-color:rgba(186,230,253,.72)}
 #psp-source-picker-modal .psp-srv-btn.is-embed .psp-srv-tag{background:linear-gradient(155deg,#f59e0b,#dc2626);color:#fff;border-color:rgba(254,202,202,.82);letter-spacing:.06em;padding:2px 9px}
@@ -568,10 +675,10 @@ html.day-theme-active #psp-source-picker-modal .psp-hl-sky{color:#0369a1}
 @media(max-width:360px){#psp-source-picker-modal .psp-srv-panel.has-episode .mr-consent-media > .mr-consent-show,#psp-source-picker-modal .psp-srv-panel.has-episode .mr-consent-media > .mr-consent-ep{grid-template-rows:104px auto;padding:4px!important}#psp-source-picker-modal .mr-consent-poster{width:100%;min-width:0;height:104px}#psp-source-picker-modal .mr-consent-ep-img{height:104px}#psp-source-picker-modal .psp-srv-name{font-size:12px}#psp-source-picker-modal .psp-srv-sub{font-size:10px}}
 </style>`);
     }
-    const meta = (metaOrCb && typeof metaOrCb === 'object') ? metaOrCb : {};
     const ov = document.createElement('div');
     ov.id = 'psp-source-picker-modal';
     ov.className = 'mr-consent-backdrop psp-srv-modal';
+    ov.setAttribute('data-picker-mode', mode);
     ov.setAttribute('role', 'dialog');
     ov.setAttribute('aria-modal', 'true');
     if ((navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2)) ov.classList.add('low-power');
@@ -641,21 +748,25 @@ html.day-theme-active #psp-source-picker-modal .psp-hl-sky{color:#0369a1}
         for (let i = 0; i < list.length; i++) {
             const src = list[i];
             const nextSrc = list[i + 1];
-            const isDrivePair = src.type === 'drive-view' && nextSrc && nextSrc.type === 'drive-stream';
-            if (isDrivePair) {
+            const isPair = (src.type === 'drive-view' && nextSrc && nextSrc.type === 'drive-stream')
+                || (src.type === 'dl-v1' && nextSrc && nextSrc.type === 'dl-v2');
+            if (isPair) {
                 out.push(`<button type="button" class="psp-srv-btn is-drive-1" data-pick-source-idx="${i}">
-                  <div class="psp-srv-top"><span class="psp-srv-name">&#9654; ${escTxt(src.label)}</span><span class="psp-srv-tag">${escTxt(src.badge)}</span></div>
+                  <div class="psp-srv-top"><span class="psp-srv-name">${mode === 'download' ? '&#11015; ' : '&#9654; '}${escTxt(src.label)}</span><span class="psp-srv-tag">${escTxt(src.badge)}</span></div>
                   <div class="psp-srv-sub">${src.subHtml || escTxt(src.sub)}</div>
                 </button>`);
                 out.push(`<button type="button" class="psp-srv-btn is-drive-2" data-pick-source-idx="${i + 1}">
-                  <div class="psp-srv-top"><span class="psp-srv-name">&#9654; ${escTxt(nextSrc.label)}</span><span class="psp-srv-tag">${escTxt(nextSrc.badge)}</span></div>
+                  <div class="psp-srv-top"><span class="psp-srv-name">${mode === 'download' ? '' : '&#9654; '}${escTxt(nextSrc.label)}</span><span class="psp-srv-tag">${escTxt(nextSrc.badge)}</span></div>
                   <div class="psp-srv-sub">${nextSrc.subHtml || escTxt(nextSrc.sub)}</div>
                 </button>`);
                 i++;
             } else {
-                const cls = src.type === 'drive-view' ? 'is-drive-1' : (src.type === 'drive-stream' ? 'is-drive-2' : (src.type === 'embed' ? 'is-embed' : ''));
+                const isG1 = src.type === 'drive-view' || src.type === 'dl-v1';
+                const isG2 = src.type === 'drive-stream' || src.type === 'dl-v2';
+                const cls = isG1 ? 'is-drive-1' : (isG2 ? 'is-drive-2' : (src.type === 'embed' ? 'is-embed' : ''));
+                const ico = mode === 'download' ? (src.type === 'dl-v1' ? '&#11015; ' : '') : '&#9654; ';
                 out.push(`<button type="button" class="psp-srv-btn is-full ${cls}" data-pick-source-idx="${i}">
-                  <div style="min-width:0"><div class="psp-srv-name">&#9654; ${escTxt(src.label)}</div><div class="psp-srv-sub">${src.subHtml || escTxt(src.sub)}</div></div>
+                  <div style="min-width:0"><div class="psp-srv-name">${ico}${escTxt(src.label)}</div><div class="psp-srv-sub">${src.subHtml || escTxt(src.sub)}</div></div>
                   <span class="psp-srv-tag">${escTxt(src.badge)}</span>
                 </button>`);
             }
@@ -706,7 +817,7 @@ html.day-theme-active #psp-source-picker-modal .psp-hl-sky{color:#0369a1}
         ${mediaHtml}
         <div class="psp-srv-deck">
           <div class="psp-srv-bar">
-            <span class="psp-srv-heading">ALL SERVERS (${list.length}) · AUTO-SWITCH ON</span>
+            <span class="psp-srv-heading">${escTxt(headingText || `ALL SERVERS (${list.length}) · AUTO-SWITCH ON`)}</span>
             ${sizeText ? `<span class="psp-size-pill">Size: ${escTxt(sizeText)}</span>` : ''}
           </div>
           <div class="psp-srv-grid">${buildRowsHtml()}</div>
@@ -795,13 +906,7 @@ html.day-theme-active #psp-source-picker-modal .psp-hl-sky{color:#0369a1}
         btn.onclick = () => {
             const pickedIdx = Number(btn.getAttribute('data-pick-source-idx') || 0);
             close();
-            if (typeof metaOrCb === 'function' || typeof embedCbFallback === 'function') {
-                const chosen = list[pickedIdx];
-                if (chosen?.type === 'embed' && embedCbFallback) embedCbFallback(info);
-                else window.launchPlayableSourceAt(entry, pickedIdx, meta);
-            } else {
-                window.launchPlayableSourceAt(entry, pickedIdx, meta);
-            }
+            onSelect?.(pickedIdx);
         };
     });
 
@@ -1352,6 +1457,7 @@ window.openSourcePlayer = function(links, options = {}) {
                 if (!root.isConnected) document.body.appendChild(root);
                 // Keep the close control alive even if an optional player feature fails during setup.
                 root.querySelector('[data-psp-close]')?.addEventListener('click', () => {
+                    if (root._pspFullControlsBound) return;
                     try {
                         if (document.fullscreenElement === root || document.webkitFullscreenElement === root) {
                             (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
@@ -1821,7 +1927,7 @@ window.openSourcePlayer = function(links, options = {}) {
                         }
                         const Hls = await loadHlsLibrary();
                         if (!Hls.isSupported()) throw new Error('HLS is not supported on this device');
-                        cloudHls = new Hls({ enableWorker: true, lowLatencyMode: false });
+                        cloudHls = new Hls({ enableWorker: true, lowLatencyMode: false, ...(startAt > 0 ? { startPosition: startAt } : {}) });
                         cloudHls.subtitleDisplay = false;
                         cloudHls.subtitleTrack = -1;
                         cloudHls.on(Hls.Events.ERROR, (_event, data) => {
@@ -2181,17 +2287,20 @@ window.openSourcePlayer = function(links, options = {}) {
                     });
                 };
 
-                // Persistent exact-position save + Auto-resume (clamped across metadata/canplay; never wiped before seek applies!)
+                // Persistent exact-position save + Auto-resume (10s earlier across ALL servers except G-Drive View & Embeds!)
                 let resumeHideTimer = 0;
-                let savedPos = 0;
-                try { savedPos = Number(localStorage.getItem(resumeKey) || 0); } catch {}
+                let savedPos = 0, savedDur = 0;
+                try {
+                    savedPos = Number(localStorage.getItem(resumeKey) || 0);
+                    savedDur = Number(localStorage.getItem(resumeKey + '_dur') || 0);
+                } catch {}
                 const urlInitialStart = Number(firstSrc.startSec || 0);
                 const autoStartAt = (Number.isFinite(savedPos) && savedPos > 3)
                     ? Math.max(0, Math.floor(savedPos - 10))
                     : (urlInitialStart > 0 ? urlInitialStart : 0);
                 let pendingResumeAt = autoStartAt > 0 ? autoStartAt : 0;
                 let resumeApplyTries = 0;
-                let lastGoodTime = 0, lastKnownDuration = 0, autoRecoverTries = 0, isDraggingSeek = false, continuousPlaySince = 0;
+                let lastGoodTime = 0, lastKnownDuration = (Number.isFinite(savedDur) && savedDur > 10) ? savedDur : 0, autoRecoverTries = 0, isDraggingSeek = false, continuousPlaySince = 0;
                 let cloudBaseSec = 0, cloudVisibleWatchMs = 0, lastCloudTickMs = 0;
                 const getCloudElapsedSec = () => {
                     if (curEngine === 'cloud' && !document.hidden && lastCloudTickMs > 0) {
@@ -2257,7 +2366,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     if (!(pendingResumeAt > 0) || !root.isConnected || curEngine === 'cloud') return;
                     const tGoal = pendingResumeAt;
                     if (isLinearZipStream()) {
-                        if (zipAutoResumeDone || tGoal <= 6) { pendingResumeAt = 0; return; }
+                        if (zipAutoResumeDone || tGoal <= 1) { pendingResumeAt = 0; return; }
                         if (!Number.isFinite(video.duration) || video.duration <= 5) return;
                         pendingResumeAt = 0;
                         zipAutoResumeDone = true;
@@ -2268,7 +2377,8 @@ window.openSourcePlayer = function(links, options = {}) {
                         pendingResumeAt = 0;
                         return;
                     }
-                    if (resumeApplyTries >= 6) {
+                    if (video.seeking) return;
+                    if (resumeApplyTries >= 12) {
                         pendingResumeAt = 0;
                         return;
                     }
@@ -2283,9 +2393,14 @@ window.openSourcePlayer = function(links, options = {}) {
                 const saveProgressNow = () => {
                     if (curEngine === 'cloud') return;
                     if (pendingResumeAt > 0) return;
-                    const t = Number(video.currentTime || 0);
-                    if (Number.isFinite(t) && t > 3 && curEngine !== 'cloudflare') {
-                        try { localStorage.setItem(resumeKey, String(Math.floor(t))); } catch {}
+                    const rawT = Number(video.currentTime || 0);
+                    const t = (rawT < 2 && lastGoodTime > 3) ? lastGoodTime : rawT;
+                    if (Number.isFinite(t) && t > 3) {
+                        try {
+                            localStorage.setItem(resumeKey, String(Math.floor(t)));
+                            const dur = Number.isFinite(video.duration) && video.duration > 10 ? video.duration : lastKnownDuration;
+                            if (dur > 10) localStorage.setItem(resumeKey + '_dur', String(Math.floor(dur)));
+                        } catch {}
                     }
                 };
                 preserveResumeOnFallback = autoStartAt > 0;
@@ -2534,6 +2649,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     if (curEngine !== 'cloud') setBufLoader(true, 'Seeking…');
                 });
                 video.addEventListener('seeked', () => {
+                    if (pendingResumeAt > 0 && Math.abs(Number(video.currentTime || 0) - pendingResumeAt) <= 6) pendingResumeAt = 0;
                     if (!video.paused && video.readyState >= 3) setBufLoader(false);
                 });
                 video.textTracks?.addEventListener?.('addtrack', event => { try { event.track.mode = 'disabled'; } catch {} });
@@ -2646,7 +2762,6 @@ window.openSourcePlayer = function(links, options = {}) {
                 let lastSaveAt = 0, avTimeProbeDone = false;
                 video.addEventListener('timeupdate', () => {
                     if (bufLoader && !bufLoader.hidden && !video.paused && !video.seeking && video.readyState >= 3) setBufLoader(false);
-                    if (pendingResumeAt > 0) applyPendingResume();
                     if (Number.isFinite(video.duration) && video.duration > 0) {
                         lastKnownDuration = Math.max(lastKnownDuration, video.duration);
                         if (!isDraggingSeek) {
@@ -2717,6 +2832,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     try { window.SceneActivity?.refresh?.(); } catch {}
                     root.remove();
                 };
+                root._pspFullControlsBound = true;
                 root.querySelector('[data-psp-close]').onclick = closePlayer;
 
                 // ================= V1/V2 DOWNLOAD TRIGGER =================
