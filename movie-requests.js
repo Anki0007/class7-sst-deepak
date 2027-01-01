@@ -646,7 +646,7 @@
     }
     const poster = hero.querySelector('.mr-hero-poster');
     if (poster) {
-      const splitPx = Math.max(0, Math.round(poster.getBoundingClientRect().right - hero.getBoundingClientRect().left - 34));
+      const splitPx = Math.max(0, Math.round(poster.getBoundingClientRect().right - hero.getBoundingClientRect().left - 24));
       const splitVal = splitPx + 'px';
       if (hero.style.getPropertyValue('--mr-hero-split') !== splitVal) {
         hero.style.setProperty('--mr-hero-split', splitVal);
@@ -7460,12 +7460,12 @@
       const nw = imgEl.naturalWidth, nh = imgEl.naturalHeight;
       if (!_heroStretchTmp1) {
         _heroStretchTmp1 = document.createElement("canvas");
-        _heroStretchTmp1.width = 16;
-        _heroStretchTmp1.height = 48;
+        _heroStretchTmp1.width = 4;
+        _heroStretchTmp1.height = 36;
       }
       if (!_heroStretchTmp2) {
         _heroStretchTmp2 = document.createElement("canvas");
-        _heroStretchTmp2.width = 4;
+        _heroStretchTmp2.width = 2;
         _heroStretchTmp2.height = 24;
       }
       if (!_heroStretchTmp3) {
@@ -7484,37 +7484,30 @@
       c2.imageSmoothingEnabled = true;
       c3.imageSmoothingEnabled = true;
       out.imageSmoothingEnabled = true;
-      // Seamless progressive blur-stretch from 0px screen edge to the image seam (zero hard step).
-      const spanW = Math.max(12, Math.round(nw * 0.18));
-      const farW = Math.max(6, Math.round(nw * 0.09));
-      c1.clearRect(0, 0, 16, 48);
-      c1.save();
-      c1.translate(16, 0);
-      c1.scale(-1, 1);
-      c1.drawImage(imgEl, 0, 0, spanW, nh, 0, 0, 16, 48);
-      c1.restore();
-      c2.clearRect(0, 0, 4, 24);
-      c2.save();
-      c2.translate(4, 0);
-      c2.scale(-1, 1);
-      c2.drawImage(imgEl, 0, 0, farW, nh, 0, 0, 4, 24);
-      c2.restore();
+      // Sample ONLY the very left edge of the image (0..2% and 0..4%) so zero inner stripes repeat;
+      // extend those exact edge colors smoothly to screen left edge so the boundary stays invisible.
+      const edgeW = Math.max(2, Math.round(nw * 0.015));
+      const nearW = Math.max(6, Math.round(nw * 0.045));
+      c2.clearRect(0, 0, 2, 24);
+      c2.drawImage(imgEl, 0, 0, edgeW, nh, 0, 0, 2, 24);
+      c1.clearRect(0, 0, 4, 36);
+      c1.drawImage(imgEl, 0, 0, nearW, nh, 0, 0, 4, 36);
       const cw = cvs.width, ch = cvs.height;
       c3.globalCompositeOperation = "source-over";
       c3.clearRect(0, 0, cw, ch);
-      c3.drawImage(_heroStretchTmp1, 0, 0, 16, 48, 0, 0, cw, ch);
+      c3.drawImage(_heroStretchTmp1, 0, 0, 4, 36, 0, 0, cw, ch);
       c3.globalCompositeOperation = "destination-in";
       const grad = c3.createLinearGradient(0, 0, cw, 0);
       grad.addColorStop(0, "rgba(0,0,0,0)");
-      grad.addColorStop(0.42, "rgba(0,0,0,0.28)");
-      grad.addColorStop(0.76, "rgba(0,0,0,0.78)");
+      grad.addColorStop(0.55, "rgba(0,0,0,0.30)");
+      grad.addColorStop(0.85, "rgba(0,0,0,0.75)");
       grad.addColorStop(1, "rgba(0,0,0,1)");
       c3.fillStyle = grad;
       c3.fillRect(0, 0, cw, ch);
       c3.globalCompositeOperation = "source-over";
       out.clearRect(0, 0, cw, ch);
       out.globalAlpha = 1;
-      out.drawImage(_heroStretchTmp2, 0, 0, 4, 24, 0, 0, cw, ch);
+      out.drawImage(_heroStretchTmp2, 0, 0, 2, 24, 0, 0, cw, ch);
       out.drawImage(_heroStretchTmp3, 0, 0, cw, ch, 0, 0, cw, ch);
       cvs.dataset.mrPaintedSrc = imgEl.currentSrc || imgEl.getAttribute("src") || "";
     } catch {}

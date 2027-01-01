@@ -8428,7 +8428,7 @@ html.day-theme-active #movie-detail-sheet.has-show-theme .mr-cinema-slide.is-loa
   position: absolute;
   top: 0;
   left: 0;
-  width: calc(var(--mr-hero-split) + 120px);
+  width: calc(var(--mr-hero-split) + 38px);
   height: 100%;
   z-index: 0;
   pointer-events: none;
@@ -8446,8 +8446,8 @@ html.day-theme-active #movie-detail-sheet .mr-cinema-hero .mr-cinema-slide > .mr
   opacity: 1 !important;
   transition: none !important;
   z-index: 1;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0px, rgba(0, 0, 0, 0.08) 14px, rgba(0, 0, 0, 0.34) 36px, rgba(0, 0, 0, 0.68) 60px, rgba(0, 0, 0, 0.92) 82px, #000 104px, #000 100%) !important;
-  mask-image: linear-gradient(90deg, transparent 0px, rgba(0, 0, 0, 0.08) 14px, rgba(0, 0, 0, 0.34) 36px, rgba(0, 0, 0, 0.68) 60px, rgba(0, 0, 0, 0.92) 82px, #000 104px, #000 100%) !important;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0px, rgba(0, 0, 0, 0.16) 7px, rgba(0, 0, 0, 0.56) 15px, rgba(0, 0, 0, 0.90) 23px, #000 30px, #000 100%) !important;
+  mask-image: linear-gradient(90deg, transparent 0px, rgba(0, 0, 0, 0.16) 7px, rgba(0, 0, 0, 0.56) 15px, rgba(0, 0, 0, 0.90) 23px, #000 30px, #000 100%) !important;
 }
 #movie-detail-sheet .mr-hero-poster {
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(255, 255, 255, 0.16);
