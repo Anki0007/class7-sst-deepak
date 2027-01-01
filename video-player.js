@@ -136,8 +136,8 @@ window.classifyMediaEntry = function(entry, workerOriginFallback = 'https://anki
             type: 'stream',
             typeOccurrence: typeCounts['stream']++,
             label: `Server ${allSources.length + 1}`,
-            sub: 'Slow to start & can disconnect · Auto-Resume',
-            subHtml: '<span class="psp-hl-warn">Slow to start</span> &amp; <span class="psp-hl-warn">can disconnect</span> · <span class="psp-hl-ok">Auto-Resume</span>',
+            sub: 'Slow to start · Can disconnect · Forward & Resume may not always work',
+            subHtml: '<span class="psp-hl-warn">Slow to start</span> &amp; <span class="psp-hl-warn">can disconnect</span> · <span class="psp-hl-warn">Skip &amp; Resume</span> may not always work',
             badge: 'BACKUP',
             isZip,
             url: u
