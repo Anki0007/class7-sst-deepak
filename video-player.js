@@ -1149,9 +1149,9 @@ window.openSourcePlayer = function(links, options = {}) {
 #pro-stream-player-modal{position:fixed;inset:0;z-index:2147483647;background:#000;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation;overscroll-behavior:contain}
 .psp-shell{position:relative;width:100%;height:100%;background:#000;color:#f8fafc;overflow:hidden;font-family:system-ui,-apple-system,sans-serif}
 #pro-stream-player-modal.is-css-rotated .psp-shell{position:absolute;top:50%;left:50%;width:var(--psp-vh,100vh);height:var(--psp-vw,100vw);transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center}
-#pro-stream-player-modal.is-css-rotated .psp-drawer{max-height:calc(var(--psp-vw,100vw) - 96px);width:min(310px,calc(var(--psp-vh,100vh) - 24px))}
+#pro-stream-player-modal.is-css-rotated .psp-drawer,#pro-stream-player-modal.is-css-rotated .psp-speed-pop{max-height:calc(var(--psp-vw,100vw) - 96px);width:min(330px,calc(var(--psp-vh,100vh) - 24px))}
 #pro-stream-player-modal.is-css-rotated-to-portrait .psp-shell{position:absolute;top:50%;left:50%;width:var(--psp-vh,100vh);height:var(--psp-vw,100vw);transform:translate(-50%,-50%) rotate(-90deg);transform-origin:center center}
-#pro-stream-player-modal.is-css-rotated-to-portrait .psp-drawer{max-height:calc(var(--psp-vw,100vw) - 96px);width:min(310px,calc(var(--psp-vh,100vh) - 24px))}
+#pro-stream-player-modal.is-css-rotated-to-portrait .psp-drawer,#pro-stream-player-modal.is-css-rotated-to-portrait .psp-speed-pop{max-height:calc(var(--psp-vw,100vw) - 96px);width:min(330px,calc(var(--psp-vh,100vh) - 24px))}
 #pro-stream-player-modal [hidden]{display:none!important}
 #pro-stream-player-modal button,#pro-stream-player-modal a,#pro-stream-player-modal label{pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .psp-stage{position:absolute;inset:0;width:100%;height:100%;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none}
@@ -1196,7 +1196,16 @@ window.openSourcePlayer = function(links, options = {}) {
 .psp-grp{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .psp-time{font-size:10px;font-weight:900;font-variant-numeric:tabular-nums;color:#cbd5e1;white-space:nowrap}
 .psp-volume{display:flex;align-items:center;gap:6px;font-size:10px;color:#cbd5e1}.psp-volume-clip{width:clamp(70px,18vw,150px);height:24px;overflow:hidden;flex:none;transition:width .08s ease}.psp-volume-clip input{display:block;width:clamp(202px,calc(54vw - 8px),442px);max-width:none;min-width:0;margin:0;accent-color:#22d3ee}.psp-volume-mute{display:grid;place-items:center;width:24px;height:28px;padding:0;border:0;background:transparent;color:#e2e8f0;cursor:pointer}
-.psp-drawer{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:max(60px,calc(env(safe-area-inset-bottom) + 56px));z-index:25;width:min(310px,90vw);max-height:calc(100vh - 104px);max-height:calc(100dvh - 104px);overflow-y:auto;padding:10px;border-radius:14px;background:#0f172a;border:1px solid rgba(56,189,248,.35);display:flex;flex-direction:column;gap:8px;font-size:11px}
+.psp-drawer{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:max(60px,calc(env(safe-area-inset-bottom) + 56px));z-index:42;width:min(310px,90vw);max-height:calc(100vh - 104px);max-height:calc(100dvh - 104px);overflow-y:auto;padding:10px;border-radius:14px;background:#0f172a;border:1px solid rgba(56,189,248,.35);display:flex;flex-direction:column;gap:8px;font-size:11px;box-shadow:0 12px 28px rgba(0,0,0,.68)}
+.psp-speed-pop{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:max(60px,calc(env(safe-area-inset-bottom) + 56px));z-index:43;width:min(340px,calc(100% - 20px));max-height:calc(100vh - 104px);max-height:calc(100dvh - 104px);overflow-y:auto;padding:10px;border-radius:14px;background:#0d1628;border:1px solid rgba(56,189,248,.48);display:flex;flex-direction:column;gap:8px;font-size:11px;box-shadow:0 12px 28px rgba(0,0,0,.72)}
+.psp-speed-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.psp-speed-cur{padding:2px 8px;border-radius:999px;background:rgba(14,165,233,.22);border:1px solid rgba(56,189,248,.45);color:#7dd3fc;font:900 10.5px/1.2 system-ui,sans-serif}
+.psp-speed-range{width:100%;height:24px;margin:0;accent-color:#22d3ee;cursor:pointer}
+.psp-speed-scale{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.psp-speed-pill{min-height:30px;padding:4px 3px;border-radius:8px;border:1px solid rgba(148,163,184,.28);background:#172235;color:#e2e8f0;font:850 10px/1.1 system-ui,sans-serif;text-align:center;cursor:pointer;touch-action:manipulation;white-space:nowrap}
+.psp-speed-pill.is-on{border-color:#22d3ee;background:#0c4a6e;color:#e0f2fe;box-shadow:inset 0 1px 0 rgba(125,211,252,.45)}
+.psp-chip.is-reset{border-color:rgba(251,191,36,.48);background:rgba(120,53,15,.48);color:#fde68a}
+@media(max-width:420px){.psp-speed-scale{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .psp-drawer-row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
 .psp-chip{min-height:34px;padding:6px 10px;border-radius:9px;border:1px solid rgba(148,163,184,.3);background:#1e293b;color:#f8fafc;font-size:10px;font-weight:850;cursor:pointer;touch-action:manipulation}
 .psp-chip.is-on{border-color:#22d3ee;background:#0c4a6e;color:#e0f2fe}
@@ -1410,6 +1419,7 @@ window.openSourcePlayer = function(links, options = {}) {
                                 <span class="psp-time" data-psp-time>00:00 / 00:00</span>
                             </div>
                             <div class="psp-grp">
+                                <button type="button" class="psp-ibtn" data-psp-speed-shortcut title="Speed Scale (0.25x – 10x)">1&times;</button>
                                 <button type="button" class="psp-ibtn is-on" data-psp-fit-cycle title="Stretch / Original">STRETCH</button>
                                 <button type="button" class="psp-ibtn" data-psp-rotate title="Rotate Screen"><i class="fa-solid fa-rotate"></i></button>
                                 <button type="button" class="psp-ibtn" data-psp-pip title="Picture in Picture">PiP</button><button type="button" class="psp-ibtn" data-psp-fs aria-label="Fullscreen" title="Fullscreen"><i class="fa-solid fa-expand"></i></button>
@@ -1455,6 +1465,33 @@ window.openSourcePlayer = function(links, options = {}) {
                             </div>
                         </div>
                     </div>
+                    <div class="psp-speed-pop" data-psp-speed-pop hidden role="region" aria-label="Playback speed scale">
+                        <div class="psp-speed-head">
+                            <div class="psp-grp"><strong>Speed</strong><span class="psp-speed-cur" data-psp-speed-cur>1&times; Normal</span></div>
+                            <div class="psp-grp">
+                                <button type="button" class="psp-chip is-reset" data-psp-speed-reset>Reset (1&times;)</button>
+                                <button type="button" class="psp-chip" data-psp-speed-close aria-label="Close speed scale">&times;</button>
+                            </div>
+                        </div>
+                        <input type="range" class="psp-speed-range" data-psp-speed-range min="0" max="14" step="1" value="3" aria-label="Playback speed scale 0.25x to 10x">
+                        <div class="psp-speed-scale">
+                            <button type="button" class="psp-speed-pill" data-psp-speed-val="0.25">0.25&times;</button>
+                            <button type="button" class="psp-speed-pill" data-psp-speed-val="0.5">0.5&times;</button>
+                            <button type="button" class="psp-speed-pill" data-psp-speed-val="0.75">0.75&times;</button>
+                            <button type="button" class="psp-speed-pill is-on" data-psp-speed-val="1">1&times; Normal</button>
+                            <button type="button" class="psp-speed-pill" data-psp-speed-val="1.25">1.25&times;</button>
+                            <button type="button" class="psp-speed-pill" data-psp-speed-val="1.5">1.50&times;</button>
+                            <button type="button" class="psp-speed-pill" data-psp-speed-val="2">2&times;</button>
+                            <button type="button" class="psp-speed-pill" data-psp-speed-val="3">3&times;</button>
+                            <button type="button" class="psp-speed-pill" data-psp-speed-val="4">4&times;</button>
+                            <button type="button" class="psp-speed-pill" data-psp-speed-val="5">5&times;</button>
+                            <button type="button" class="psp-speed-pill" data-psp-speed-val="6">6&times;</button>
+                            <button type="button" class="psp-speed-pill" data-psp-speed-val="7">7&times;</button>
+                            <button type="button" class="psp-speed-pill" data-psp-speed-val="8">8&times;</button>
+                            <button type="button" class="psp-speed-pill" data-psp-speed-val="9">9&times;</button>
+                            <button type="button" class="psp-speed-pill" data-psp-speed-val="10">10&times;</button>
+                        </div>
+                    </div>
                 </div>`;
                 if (!root.isConnected) document.body.appendChild(root);
                 // Keep the close control alive even if an optional player feature fails during setup.
@@ -1487,6 +1524,7 @@ window.openSourcePlayer = function(links, options = {}) {
                 const audioDrawer = null;
                 const ccDrawer = null;
                 const moreDrawer = root.querySelector('[data-psp-more-drawer]');
+                const speedPop = root.querySelector('[data-psp-speed-pop]');
                 const resumeBar = root.querySelector('[data-psp-resume]');
                 const brightMask = root.querySelector('[data-psp-bright-mask]');
                 const unlockBtn = root.querySelector('[data-psp-unlock]');
@@ -1642,6 +1680,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     if (locked) return;
                     setUiHidden(false);
                     clearTimeout(idleTimer);
+                    if ((moreDrawer && !moreDrawer.hidden) || (speedPop && !speedPop.hidden)) return;
                     idleTimer = setTimeout(() => setUiHidden(true), 3500);
                 };
                 if (cloudSensor) {
@@ -1663,7 +1702,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     const hit = document.elementFromPoint(event.clientX, event.clientY);
                     const candidate = hit?.closest?.('button,a,label');
                     if (!candidate || !root.contains(candidate) || candidate.disabled || candidate.closest('[hidden]')) return;
-                    if (head.contains(candidate) || ctrl.contains(candidate) || candidate.closest('.psp-drawer')) {
+                    if (head.contains(candidate) || ctrl.contains(candidate) || candidate.closest('.psp-drawer,.psp-speed-pop')) {
                         revealTapCandidate = candidate;
                         revealTapPoint = { id: event.pointerId, x: event.clientX, y: event.clientY };
                     }
@@ -3092,18 +3131,67 @@ window.openSourcePlayer = function(links, options = {}) {
                 seekRange.addEventListener('change', commitSeekBar);
                 seekRange.addEventListener('pointerup', commitSeekBar);
                 seekRange.addEventListener('pointercancel', () => { isDraggingSeek = false; });
-                const speeds = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
-                root.querySelector('[data-psp-speed]').onclick = e => {
-                    const idx = speeds.indexOf(video.playbackRate);
-                    const next = speeds[(idx + 1) % speeds.length];
-                    video.playbackRate = next;
-                    e.currentTarget.textContent = `Speed: ${next}×`;
-                    showHud(`Speed ${next}×`);
+                const speeds = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+                const speedShortBtn = root.querySelector('[data-psp-speed-shortcut]');
+                const speedMenuBtn = root.querySelector('[data-psp-speed]');
+                const speedCurBadge = root.querySelector('[data-psp-speed-cur]');
+                const speedRange = root.querySelector('[data-psp-speed-range]');
+                const fmtSpeedTag = r => (r === 1.5 ? '1.50×' : `${r}×`);
+                const applyPlaybackSpeed = (rate, showBanner = true) => {
+                    const num = Number(rate);
+                    const next = speeds.includes(num) ? num : 1;
+                    try { video.playbackRate = next; } catch {}
+                    const tag = fmtSpeedTag(next);
+                    if (speedMenuBtn) {
+                        speedMenuBtn.textContent = `Speed: ${tag}`;
+                        speedMenuBtn.classList.toggle('is-on', next !== 1);
+                    }
+                    if (speedShortBtn) {
+                        speedShortBtn.textContent = tag;
+                        speedShortBtn.classList.toggle('is-on', next !== 1);
+                    }
+                    if (speedCurBadge) speedCurBadge.textContent = next === 1 ? '1× Normal' : tag;
+                    if (speedRange) {
+                        const sIdx = speeds.indexOf(next);
+                        if (sIdx >= 0) speedRange.value = String(sIdx);
+                    }
+                    root.querySelectorAll('[data-psp-speed-val]').forEach(el => {
+                        el.classList.toggle('is-on', Number(el.getAttribute('data-psp-speed-val')) === next);
+                    });
+                    if (showBanner) showHud(next === 1 ? 'Speed 1× (Normal)' : `Speed ${tag}`);
                 };
-                const closeAllDrawers = () => { if (moreDrawer) moreDrawer.hidden = true; };
-                root.querySelector('[data-psp-more]').onclick = () => { moreDrawer.hidden = !moreDrawer.hidden; };
-                root.querySelector('[data-psp-more-close]').onclick = () => { moreDrawer.hidden = true; };
+                if (speedMenuBtn) speedMenuBtn.onclick = () => {
+                    const idx = speeds.indexOf(Number(video.playbackRate));
+                    const next = speeds[(idx >= 0 ? idx + 1 : 4) % speeds.length];
+                    applyPlaybackSpeed(next);
+                };
+                const closeAllDrawers = () => {
+                    if (moreDrawer) moreDrawer.hidden = true;
+                    if (speedPop) speedPop.hidden = true;
+                    wakeUi();
+                };
+                if (speedShortBtn) speedShortBtn.onclick = () => {
+                    const openNext = Boolean(speedPop?.hidden);
+                    if (moreDrawer) moreDrawer.hidden = true;
+                    if (speedPop) speedPop.hidden = !openNext;
+                    wakeUi();
+                };
+                root.querySelector('[data-psp-speed-close]')?.addEventListener('click', () => { if (speedPop) speedPop.hidden = true; wakeUi(); });
+                root.querySelector('[data-psp-speed-reset]')?.addEventListener('click', () => applyPlaybackSpeed(1));
+                speedRange?.addEventListener('input', () => {
+                    const sIdx = Number(speedRange.value);
+                    if (sIdx >= 0 && sIdx < speeds.length) applyPlaybackSpeed(speeds[sIdx]);
+                });
+                root.querySelector('[data-psp-more]').onclick = () => {
+                    const openNext = Boolean(moreDrawer?.hidden);
+                    if (speedPop) speedPop.hidden = true;
+                    moreDrawer.hidden = !openNext;
+                    wakeUi();
+                };
+                root.querySelector('[data-psp-more-close]').onclick = () => { moreDrawer.hidden = true; wakeUi(); };
                 root.addEventListener('click', e => {
+                    const spdBtn = e.target.closest('[data-psp-speed-val]');
+                    if (spdBtn) { applyPlaybackSpeed(Number(spdBtn.getAttribute('data-psp-speed-val'))); return; }
                     const fit = e.target.closest('[data-psp-fit]');
                     if (fit) { setFitMode(fit.getAttribute('data-psp-fit')); return; }
                     const engine = e.target.closest('[data-psp-engine]');
@@ -3225,7 +3313,7 @@ window.openSourcePlayer = function(links, options = {}) {
                         const dx = isCssRot ? ((e.clientY || gStartY) - gStartY) : ((e.clientX || gStartX) - gStartX);
                         seekToSec(gStartVal + Math.round(dx * 0.25));
                     } else if (!gMode && !tapMoved && e.type === 'pointerup' && !locked && !e.target.closest('button,a,input,iframe,.psp-resume-bar')) {
-                        if ((ccDrawer && !ccDrawer.hidden) || !moreDrawer.hidden || (audioDrawer && !audioDrawer.hidden)) {
+                        if ((ccDrawer && !ccDrawer.hidden) || !moreDrawer.hidden || (speedPop && !speedPop.hidden) || (audioDrawer && !audioDrawer.hidden)) {
                             clearTimeout(singleTapTimer);
                             closeAllDrawers();
                             wakeUi();
@@ -3261,7 +3349,7 @@ window.openSourcePlayer = function(links, options = {}) {
                 const onKey = e => {
                     if (!root.isConnected || document.getElementById('provider-player-view') || e.target.closest('input,textarea')) return;
                     if (e.key === 'Escape') {
-                        if ((ccDrawer && !ccDrawer.hidden) || !moreDrawer.hidden || (audioDrawer && !audioDrawer.hidden)) { closeAllDrawers(); }
+                        if ((ccDrawer && !ccDrawer.hidden) || !moreDrawer.hidden || (speedPop && !speedPop.hidden) || (audioDrawer && !audioDrawer.hidden)) { closeAllDrawers(); }
                         else closePlayer();
                     } else if (e.key === ' ' || e.key.toLowerCase() === 'k') { e.preventDefault(); playBtn.click(); }
                     else if (e.key === 'ArrowLeft') { seekToSec(getSeekBaseSec() - 5, '-5s'); }
@@ -3397,15 +3485,27 @@ window.openSourcePlayer = function(links, options = {}) {
                         bind('[data-psp-drive-fs]', fullscreen); bind('[data-psp-fs]', fullscreen);
                         bind('[data-psp-more]', () => { const d = root.querySelector('[data-psp-more-drawer]'); if (d) d.hidden = !d.hidden; });
                         let emergencyFit = 'stretch', emergencyRate = 1;
+                        const emSpeeds = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4, 5, 6, 7, 8, 9, 10];
                         root.addEventListener('click', event => {
-                            const target = event.target.closest('[data-psp-fit-cycle],[data-psp-fit],[data-psp-speed],[data-psp-mute],[data-psp-resume-no],[data-psp-resume-dismiss],[data-psp-retry-chunk],[data-psp-engine],[data-psp-ext-copy]');
+                            const target = event.target.closest('[data-psp-fit-cycle],[data-psp-fit],[data-psp-speed],[data-psp-speed-shortcut],[data-psp-speed-val],[data-psp-speed-reset],[data-psp-speed-close],[data-psp-mute],[data-psp-resume-no],[data-psp-resume-dismiss],[data-psp-retry-chunk],[data-psp-engine],[data-psp-ext-copy]');
                             if (!target) return;
                             if (target.matches('[data-psp-fit-cycle],[data-psp-fit]')) {
                                 emergencyFit = target.matches('[data-psp-fit]') ? target.getAttribute('data-psp-fit') : (emergencyFit === 'stretch' ? 'orig' : 'stretch');
                                 video.style.objectFit = emergencyFit === 'orig' ? 'contain' : 'fill';
                                 video.style.width = '100%'; video.style.height = '100%'; video.style.maxWidth = '100%'; video.style.maxHeight = '100%';
                                 target.textContent = emergencyFit === 'orig' ? 'ORIGINAL' : 'STRETCH';
-                            } else if (target.matches('[data-psp-speed]')) { emergencyRate = emergencyRate >= 2 ? 0.5 : emergencyRate + 0.25; video.playbackRate = emergencyRate; target.textContent = `Speed: ${emergencyRate}×`; }
+                            } else if (target.matches('[data-psp-speed-shortcut]')) {
+                                const sp = root.querySelector('[data-psp-speed-pop]'); if (sp) sp.hidden = !sp.hidden;
+                            } else if (target.matches('[data-psp-speed-close]')) {
+                                const sp = root.querySelector('[data-psp-speed-pop]'); if (sp) sp.hidden = true;
+                            } else if (target.matches('[data-psp-speed],[data-psp-speed-val],[data-psp-speed-reset]')) {
+                                if (target.matches('[data-psp-speed-reset]')) emergencyRate = 1;
+                                else if (target.matches('[data-psp-speed-val]')) emergencyRate = Number(target.getAttribute('data-psp-speed-val')) || 1;
+                                else emergencyRate = emSpeeds[(emSpeeds.indexOf(emergencyRate) + 1) % emSpeeds.length];
+                                video.playbackRate = emergencyRate;
+                                const sEl = root.querySelector('[data-psp-speed]'); if (sEl) sEl.textContent = `Speed: ${emergencyRate}×`;
+                                const scEl = root.querySelector('[data-psp-speed-shortcut]'); if (scEl) scEl.textContent = `${emergencyRate}×`;
+                            }
                             else if (target.matches('[data-psp-mute]')) { video.muted = !video.muted; }
                             else if (target.matches('[data-psp-resume-no]')) { video.currentTime = 0; root.querySelector('[data-psp-resume]').hidden = true; }
                             else if (target.matches('[data-psp-resume-dismiss]')) root.querySelector('[data-psp-resume]').hidden = true;
