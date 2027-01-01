@@ -2889,7 +2889,7 @@
     <!-- Delay records live in delays-data.js; chapter entries live in chapters-data.js -->
     <script src="./delays-data.js"></script>
     <script src="./chapters-data.js"></script>
-        <script src="./video-player.js?v=20270101-player-ui-41" defer></script>
+        <script src="./video-player.js?v=20270101-player-ui-42" defer></script>
 
     <script>
         // delayData (delays-data.js) and syllabusData (chapters-data.js) loaded above
@@ -17196,8 +17196,34 @@ html.day-theme-active #tracker-homework-notice .notice-movie-eps{color:#0369a1;b
                     return launchV2Stage(entry);
                 }
                 if (mode === 'mirror' && meta?.mirrorUrl) {
+                    const rawMirror = String(meta.mirrorUrl).trim();
+                    const isZipMirror = Boolean(window.isZipDownloadUrl?.(rawMirror));
+                    const isHttpsMirror = /^https:\/\//i.test(rawMirror);
+                    const workerMirrorUrl = isHttpsMirror
+                        ? `${WORKER_ORIGIN}/?action=${isZipMirror ? 'zip_stream' : 'media_proxy'}&dl=1&url=${encodeURIComponent(rawMirror)}`
+                        : rawMirror;
+                    let finalMirrorHref = rawMirror;
+                    if (isHttpsMirror) {
+                        showMovieActionToast('⚡ Mirror link check ho raha hai…');
+                        try {
+                            const acM = new AbortController();
+                            const tM = window.setTimeout(() => acM.abort(), 4500);
+                            const mRes = await fetch(workerMirrorUrl, { method: 'HEAD', cache: 'no-store', signal: acM.signal });
+                            window.clearTimeout(tM);
+                            if (!mRes.ok) {
+                                if (entry.driveId) {
+                                    showMovieActionToast('⚠️ Mirror link expire/down hai — Direct DL (V1) chalu ho raha hai…');
+                                    return directDownload(btnEl, entry, { ...meta, directMode: 'v1' });
+                                }
+                                showMovieActionToast(`❌ Mirror link server se expire ya unavailable hai (${mRes.status}).`);
+                                return false;
+                            }
+                            const disp = (mRes.headers.get('content-disposition') || '').toLowerCase();
+                            if (disp.includes('attachment')) finalMirrorHref = workerMirrorUrl;
+                        } catch (_) {}
+                    }
                     const ma = document.createElement('a');
-                    ma.href = meta.mirrorUrl;
+                    ma.href = finalMirrorHref;
                     ma.rel = 'noopener noreferrer';
                     ma.setAttribute('referrerpolicy', 'no-referrer');
                     ma.setAttribute('download', '');

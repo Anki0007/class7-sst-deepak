@@ -157,11 +157,12 @@ window.classifyMediaEntry = function(entry, workerOriginFallback = 'https://anki
     });
 
     const nativeLinks = [...driveLinks, ...streamLinks];
-    const nonZipStreamDl = streamLinks.find(u => !window.isZipDownloadUrl(u)) || '';
+    const nonZipStreamDl = streamLinks.find(u => !window.isZipDownloadUrl(u) && window.getMediaLinkKind(u) !== 'manifest') || '';
+    const anyStreamDl = nonZipStreamDl || streamLinks.find(u => window.getMediaLinkKind(u) !== 'manifest') || '';
     const downloadUrl = primaryDriveId
         ? `${workerOriginFallback}/?id=${encodeURIComponent(primaryDriveId)}`
-        : (driveLinks[0] || nonZipStreamDl || '');
-    const hasDownload = Boolean(primaryDriveId || driveLinks.length || nonZipStreamDl);
+        : (driveLinks[0] || anyStreamDl || '');
+    const hasDownload = Boolean(primaryDriveId || driveLinks.length || anyStreamDl);
     const hasNative = nativeLinks.length > 0;
     const hasEmbed = embedLinks.length > 0;
     const playMode = allSources.length > 1 ? 'multi' : (hasEmbed && !hasNative ? 'embed-only' : 'native-only');
@@ -508,11 +509,11 @@ window.classifyDownloadEntry = function(entry, workerOriginFallback = 'https://a
             index: downloads.length,
             type: 'dl-mirror',
             label: `⚡ Mirror Download ${mirrorNum++}`,
-            sub: isZip ? 'High speed · Downloads .zip · May stop midway' : 'High speed · Can stop or fail sometimes',
+            sub: isZip ? 'Fast · Extracts clean .mkv via proxy · May expire' : 'High speed · Via Cloud Proxy · May stop midway',
             subHtml: isZip
-                ? '<span class="psp-hl-sky">High speed</span> · <span class="psp-hl-warn">Downloads .zip</span> · <span class="psp-hl-warn">May stop midway</span>'
+                ? '<span class="psp-hl-sky">High speed</span> · <span class="psp-hl-ok">Clean video file</span> · <span class="psp-hl-warn">Link can expire</span>'
                 : '<span class="psp-hl-sky">High speed</span> · <span class="psp-hl-warn">Can stop or fail sometimes</span>',
-            badge: isZip ? '⚡ FAST · ZIP' : '⚡ FAST',
+            badge: '⚡ FAST',
             isZip,
             url: u
         });

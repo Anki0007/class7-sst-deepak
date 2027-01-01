@@ -3664,6 +3664,7 @@ export default {
         if (method !== "GET" && method !== "HEAD") return json({ error: "Method not allowed" }, 405, cors);
         const targetUrl = isPublicHttpsStreamUrl(url.searchParams.get("url"));
         if (!targetUrl) return json({ error: "A valid public HTTPS media URL is required" }, 400, cors);
+        const dispType = url.searchParams.get("dl") === "1" ? "attachment" : "inline";
 
         const rangeHdr = request.headers.get("Range") || "";
         const rm = rangeHdr.trim().match(/^bytes=(\d+)-(\d*)$/);
@@ -3741,7 +3742,7 @@ export default {
               const upAcceptsRange = (upRes.status === 206) || /bytes/i.test(upRes.headers.get("accept-ranges") || "");
               outHeaders.set("Accept-Ranges", upAcceptsRange ? "bytes" : "none");
               outHeaders.set("Content-Type", finalMime);
-              outHeaders.set("Content-Disposition", `inline; filename*=UTF-8''${encodeURIComponent(fallbackName)}`);
+              outHeaders.set("Content-Disposition", `${dispType}; filename*=UTF-8''${encodeURIComponent(fallbackName)}`);
               outHeaders.set("Cache-Control", "private, max-age=3600");
               outHeaders.set("X-Content-Type-Options", "nosniff");
               for (const h of ["content-range", "content-length", "etag", "last-modified"]) {
@@ -3779,7 +3780,7 @@ export default {
               const payloadStream = makePassthroughFromReader(headBuf.subarray(dataOff));
               const outHeaders = new Headers(cors);
               outHeaders.set("Content-Type", mime);
-              outHeaders.set("Content-Disposition", `inline; filename*=UTF-8''${encodeURIComponent(innerName)}`);
+              outHeaders.set("Content-Disposition", `${dispType}; filename*=UTF-8''${encodeURIComponent(innerName)}`);
               outHeaders.set("Cache-Control", "private, max-age=3600");
               outHeaders.set("X-Content-Type-Options", "nosniff");
               outHeaders.set("X-Zip-Method", String(zMethod));
@@ -3824,7 +3825,7 @@ export default {
             const upAcceptsRange = (upRes.status === 206) || /bytes/i.test(upRes.headers.get("accept-ranges") || "");
             outHeaders.set("Accept-Ranges", upAcceptsRange ? "bytes" : "none");
             outHeaders.set("Content-Type", finalMime);
-            outHeaders.set("Content-Disposition", `inline; filename*=UTF-8''${encodeURIComponent(fallbackName)}`);
+            outHeaders.set("Content-Disposition", `${dispType}; filename*=UTF-8''${encodeURIComponent(fallbackName)}`);
             outHeaders.set("Cache-Control", "private, max-age=3600");
             outHeaders.set("X-Content-Type-Options", "nosniff");
             if (method === "HEAD") { upRes.body?.cancel?.().catch(() => {}); return new Response(null, { status: 200, headers: outHeaders }); }
@@ -3838,7 +3839,7 @@ export default {
         }
         const outHeaders = new Headers(cors);
         outHeaders.set("Content-Type", info.mime);
-        outHeaders.set("Content-Disposition", `inline; filename*=UTF-8''${encodeURIComponent(info.innerName)}`);
+        outHeaders.set("Content-Disposition", `${dispType}; filename*=UTF-8''${encodeURIComponent(info.innerName)}`);
         outHeaders.set("Cache-Control", "private, max-age=3600");
         outHeaders.set("X-Content-Type-Options", "nosniff");
 
@@ -4004,6 +4005,7 @@ export default {
         if (method !== "GET" && method !== "HEAD") return json({ error: "Method not allowed" }, 405, cors);
         const targetUrl = isPublicHttpsStreamUrl(url.searchParams.get("url"));
         if (!targetUrl) return json({ error: "A valid public HTTPS media URL is required" }, 400, cors);
+        const dispType = url.searchParams.get("dl") === "1" ? "attachment" : "inline";
         const upHeaders = new Headers({ "User-Agent": "Mozilla/5.0" });
         const range = request.headers.get("Range");
         const ifRange = request.headers.get("If-Range");
@@ -4035,7 +4037,7 @@ export default {
         const upAcceptsRange = (upRes.status === 206) || /bytes/i.test(upRes.headers.get("accept-ranges") || "");
         outHeaders.set("Accept-Ranges", upAcceptsRange ? "bytes" : "none");
         outHeaders.set("Content-Type", finalMime);
-        outHeaders.set("Content-Disposition", `inline; filename*=UTF-8''${encodeURIComponent(meta.original || "stream.mp4")}`);
+        outHeaders.set("Content-Disposition", `${dispType}; filename*=UTF-8''${encodeURIComponent(meta.original || "stream.mp4")}`);
         outHeaders.set("Cache-Control", "private, max-age=3600");
         outHeaders.set("X-Content-Type-Options", "nosniff");
         if (method === "HEAD") {
