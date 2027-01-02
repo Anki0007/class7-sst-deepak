@@ -56,6 +56,7 @@ window.classifyMediaEntry = function(entry, workerOriginFallback = 'https://anki
     const embedLinks = [];
     const driveLinks = [];
     const driveItems = [];
+    const hlsLinks = [];
     const streamLinks = [];
     let primaryDriveId = String(entry?.driveId || '').trim();
     const extractAnyDriveId = (uStr) => {
@@ -80,6 +81,8 @@ window.classifyMediaEntry = function(entry, workerOriginFallback = 'https://anki
         const kind = embedSet.has(u) ? 'embed' : window.getMediaLinkKind(u);
         if (kind === 'embed') {
             embedLinks.push(u);
+        } else if (kind === 'manifest') {
+            hlsLinks.push(u);
         } else if (kind === 'drive') {
             const did = extractAnyDriveId(u);
             driveLinks.push(u);
@@ -99,11 +102,24 @@ window.classifyMediaEntry = function(entry, workerOriginFallback = 'https://anki
     }
 
     // Build dynamic Server 1..N list:
-    // For each G-Drive ID: Server X = G-Drive View Mode, Server Y = Cloudflare Streamable G-Drive Native Stream
-    // Next: Every other direct streamable link (.mkv.zip / .mp4 / .m3u8)
+    // First: Premium HLS (.m3u8 / .mpd) multi-quality adaptive streams
+    // Next: For each G-Drive ID: G-Drive View Mode + Cloudflare Streamable G-Drive Native Stream
+    // Next: Every other direct streamable link (.mkv.zip / .mp4)
     // Last: Embed links (hdplay4u / iframe embeds with AdBlock & Anti-Redirect Shield)
     const allSources = [];
-    const typeCounts = { 'drive-view': 0, 'drive-stream': 0, 'stream': 0, 'embed': 0 };
+    const typeCounts = { 'hls-stream': 0, 'drive-view': 0, 'drive-stream': 0, 'stream': 0, 'embed': 0 };
+    hlsLinks.forEach((u) => {
+        allSources.push({
+            index: allSources.length,
+            type: 'hls-stream',
+            typeOccurrence: typeCounts['hls-stream']++,
+            label: `Server ${allSources.length + 1}`,
+            sub: 'Multi-Quality · Audio & Subs · Auto-Resume',
+            subHtml: '<span class="psp-hl-ok">Multi-Quality</span> · <span class="psp-hl-sky">Audio &amp; Subs</span> · <span class="psp-hl-ok">Auto-Resume</span>',
+            badge: 'PREMIUM HLS',
+            url: u
+        });
+    });
     driveItems.forEach((d) => {
         allSources.push({
             index: allSources.length,
@@ -156,7 +172,7 @@ window.classifyMediaEntry = function(entry, workerOriginFallback = 'https://anki
         });
     });
 
-    const nativeLinks = [...driveLinks, ...streamLinks];
+    const nativeLinks = [...hlsLinks, ...driveLinks, ...streamLinks];
     const nonZipStreamDl = streamLinks.find(u => !window.isZipDownloadUrl(u) && window.getMediaLinkKind(u) !== 'manifest') || '';
     const anyStreamDl = nonZipStreamDl || streamLinks.find(u => window.getMediaLinkKind(u) !== 'manifest') || '';
     const downloadUrl = primaryDriveId
@@ -166,7 +182,7 @@ window.classifyMediaEntry = function(entry, workerOriginFallback = 'https://anki
     const hasNative = nativeLinks.length > 0;
     const hasEmbed = embedLinks.length > 0;
     const playMode = allSources.length > 1 ? 'multi' : (hasEmbed && !hasNative ? 'embed-only' : 'native-only');
-    return { embedLinks, driveLinks, driveItems, streamLinks, nativeLinks, allSources, primaryDriveId, downloadUrl, hasDownload, hasNative, hasEmbed, playMode };
+    return { embedLinks, driveLinks, driveItems, hlsLinks, streamLinks, nativeLinks, allSources, primaryDriveId, downloadUrl, hasDownload, hasNative, hasEmbed, playMode };
 };
 
 window.getSourcePlayerLinks = entry => window.classifyMediaEntry(entry).embedLinks;
@@ -399,7 +415,7 @@ window.launchPlayableSourceAt = function(entry, startIdx = 0, meta = {}) {
         const remainingNonEmbed = ordered.slice(stepIdx).filter(x => x.type !== 'embed');
         const embedFallbacks = ordered.filter(x => x.type === 'embed').map(x => x.url);
         const startEngine = curItem.type === 'drive-view' ? 'cloud' : 'stream';
-        const firstStreamUrl = (curItem.type === 'drive-stream' || curItem.type === 'stream') ? curItem.url : '';
+        const firstStreamUrl = (curItem.type === 'hls-stream' || curItem.type === 'drive-stream' || curItem.type === 'stream') ? curItem.url : '';
         const fallbackList = remainingNonEmbed.slice(1).map(x => ({
             type: x.type,
             url: x.url,
@@ -655,16 +671,19 @@ html.day-theme-active #psp-source-picker-modal .psp-srv-heading{color:#0369a1}
 #psp-source-picker-modal .psp-srv-panel .psp-srv-btn.is-full{grid-column:1 / -1;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:10px;padding:9px 11px!important}
 #psp-source-picker-modal .psp-srv-panel .psp-srv-btn.is-drive-1{border-color:rgba(110,231,183,.58)!important;background:linear-gradient(150deg,rgba(16,185,129,.34),rgba(6,78,59,.52))!important}
 #psp-source-picker-modal .psp-srv-panel .psp-srv-btn.is-drive-2{border-color:rgba(125,211,252,.6)!important;background:linear-gradient(150deg,rgba(14,165,233,.34),rgba(7,89,133,.54))!important}
+#psp-source-picker-modal .psp-srv-panel .psp-srv-btn.is-hls{border-color:rgba(250,204,21,.72)!important;background:linear-gradient(150deg,rgba(168,85,247,.38),rgba(88,28,135,.58))!important}
 html.day-theme-active #psp-source-picker-modal .psp-srv-panel .psp-srv-btn.is-drive-1{border-color:rgba(16,185,129,.58)!important;background:linear-gradient(155deg,rgba(209,250,229,.84),rgba(110,231,183,.52))!important}
 html.day-theme-active #psp-source-picker-modal .psp-srv-panel .psp-srv-btn.is-drive-2{border-color:rgba(2,132,199,.52)!important;background:linear-gradient(155deg,rgba(224,242,254,.86),rgba(125,211,252,.52))!important}
+html.day-theme-active #psp-source-picker-modal .psp-srv-panel .psp-srv-btn.is-hls{border-color:rgba(168,85,247,.62)!important;background:linear-gradient(155deg,rgba(254,243,199,.92),rgba(233,213,255,.72))!important}
 #psp-source-picker-modal .psp-srv-top{display:flex;align-items:center;justify-content:space-between;gap:4px;width:100%;min-width:0}
 #psp-source-picker-modal .psp-srv-name{font:850 12.5px/1.2 system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 #psp-source-picker-modal .psp-srv-tag{font:900 8.5px/1.1 system-ui,sans-serif;padding:2px 6px;border-radius:999px;background:rgba(15,23,42,.52);color:#f8fafc;border:1px solid rgba(255,255,255,.28);box-shadow:inset 0 1px rgba(255,255,255,.25),0 1px 0 var(--cg-edge);white-space:nowrap;flex:none}
 #psp-source-picker-modal .psp-srv-btn.is-drive-1 .psp-srv-tag{background:linear-gradient(155deg,#34d399,#059669);color:#fff;border-color:rgba(167,243,208,.72)}
 #psp-source-picker-modal .psp-srv-btn.is-drive-2 .psp-srv-tag{background:linear-gradient(155deg,#38bdf8,#0284c7);color:#fff;border-color:rgba(186,230,253,.72)}
+#psp-source-picker-modal .psp-srv-btn.is-hls .psp-srv-tag{background:linear-gradient(155deg,#f59e0b,#9333ea);color:#fff;border-color:rgba(253,224,71,.85);letter-spacing:.05em;padding:2px 9px}
 #psp-source-picker-modal .psp-srv-btn.is-embed .psp-srv-tag{background:linear-gradient(155deg,#f59e0b,#dc2626);color:#fff;border-color:rgba(254,202,202,.82);letter-spacing:.06em;padding:2px 9px}
 html.day-theme-active #psp-source-picker-modal .psp-srv-tag{background:rgba(15,23,42,.12);color:#0f172a;border-color:rgba(15,23,42,.2)}
-html.day-theme-active #psp-source-picker-modal .psp-srv-btn.is-drive-1 .psp-srv-tag,html.day-theme-active #psp-source-picker-modal .psp-srv-btn.is-drive-2 .psp-srv-tag,html.day-theme-active #psp-source-picker-modal .psp-srv-btn.is-embed .psp-srv-tag{color:#fff}
+html.day-theme-active #psp-source-picker-modal .psp-srv-btn.is-drive-1 .psp-srv-tag,html.day-theme-active #psp-source-picker-modal .psp-srv-btn.is-drive-2 .psp-srv-tag,html.day-theme-active #psp-source-picker-modal .psp-srv-btn.is-hls .psp-srv-tag,html.day-theme-active #psp-source-picker-modal .psp-srv-btn.is-embed .psp-srv-tag{color:#fff}
 #psp-source-picker-modal .psp-srv-sub{font:650 11px/1.32 system-ui,sans-serif;color:var(--cg-muted)}
 #psp-source-picker-modal .psp-hl-warn{color:#fde047;font-weight:850;background:rgba(245,158,11,.18);padding:0 4px;border-radius:4px;white-space:nowrap}
 #psp-source-picker-modal .psp-hl-ad{color:#fca5a5;font-weight:850;background:rgba(239,68,68,.2);padding:0 4px;border-radius:4px;white-space:nowrap}
@@ -765,7 +784,7 @@ html.day-theme-active #psp-source-picker-modal .psp-hl-sky{color:#0369a1}
             } else {
                 const isG1 = src.type === 'drive-view' || src.type === 'dl-v1';
                 const isG2 = src.type === 'drive-stream' || src.type === 'dl-v2';
-                const cls = isG1 ? 'is-drive-1' : (isG2 ? 'is-drive-2' : (src.type === 'embed' ? 'is-embed' : ''));
+                const cls = isG1 ? 'is-drive-1' : (isG2 ? 'is-drive-2' : (src.type === 'hls-stream' ? 'is-hls' : (src.type === 'embed' ? 'is-embed' : '')));
                 const ico = mode === 'download' ? (src.type === 'dl-v1' ? '&#11015; ' : '') : '&#9654; ';
                 out.push(`<button type="button" class="psp-srv-btn is-full ${cls}" data-pick-source-idx="${i}">
                   <div style="min-width:0"><div class="psp-srv-name">${ico}${escTxt(src.label)}</div><div class="psp-srv-sub">${src.subHtml || escTxt(src.sub)}</div></div>
@@ -1267,9 +1286,11 @@ window.openSourcePlayer = function(links, options = {}) {
                 const isDashManifest = url => /\.mpd(?:$|[?#])/i.test(String(url || '')) || /(?:format|type)=mpd(?:&|$)/i.test(String(url || ''));
                 const makeSourceEntry = (rawUrl, fallbackDriveId = '', serverLabel = '') => {
                     const cleanUrl = String(rawUrl || '').trim();
-                    const fid = (cleanUrl && window.getMediaLinkKind(cleanUrl) === 'drive' ? extractDriveIdAny(cleanUrl) : '') || String(fallbackDriveId || '').trim();
-                    const isDrive = Boolean(fid) && (
-                        !cleanUrl || /(?:drive\.google\.com|drive\.usercontent\.google\.com|docs\.google\.com|workers\.dev)/i.test(cleanUrl)
+                    const isManifest = isHlsManifest(cleanUrl) || isDashManifest(cleanUrl);
+                    const urlKind = cleanUrl ? window.getMediaLinkKind(cleanUrl) : '';
+                    const fid = isManifest ? '' : ((cleanUrl && urlKind === 'drive' ? extractDriveIdAny(cleanUrl) : '') || (!cleanUrl || urlKind === 'drive' ? String(fallbackDriveId || '').trim() : ''));
+                    const isDrive = Boolean(fid) && !isManifest && (
+                        !cleanUrl || urlKind === 'drive'
                     );
                     const isZip = !isDrive && isZipArchiveUrl(cleanUrl);
                     const zipStreamUrl = (cfg.workerOrigin && isZip && /^https:\/\//i.test(cleanUrl))
@@ -1427,6 +1448,7 @@ window.openSourcePlayer = function(links, options = {}) {
                                 <span class="psp-time" data-psp-time>00:00 / 00:00</span>
                             </div>
                             <div class="psp-grp">
+                                <button type="button" class="psp-ibtn" data-psp-quality-btn hidden title="Video Quality">Auto</button>
                                 <button type="button" class="psp-ibtn" data-psp-speed-shortcut title="Speed Scale (0.25x – 10x)">1&times;</button>
                                 <button type="button" class="psp-ibtn is-on" data-psp-fit-cycle title="Stretch / Original">STRETCH</button>
                                 <button type="button" class="psp-ibtn" data-psp-rotate title="Rotate Screen"><i class="fa-solid fa-rotate"></i></button>
@@ -1437,6 +1459,18 @@ window.openSourcePlayer = function(links, options = {}) {
                     </footer>
                     <div class="psp-drawer" data-psp-more-drawer hidden>
                         <div class="psp-drawer-row"><strong>Player Menu &amp; Settings</strong><button type="button" class="psp-chip" data-psp-more-close>&times;</button></div>
+                        <div class="psp-drawer-row" data-psp-hls-quality-row hidden>
+                            <span>Quality:</span>
+                            <div class="psp-grp" data-psp-hls-quality-list></div>
+                        </div>
+                        <div class="psp-drawer-row" data-psp-hls-audio-row hidden>
+                            <span>Audio:</span>
+                            <div class="psp-grp" data-psp-hls-audio-list></div>
+                        </div>
+                        <div class="psp-drawer-row" data-psp-hls-sub-row hidden>
+                            <span>Subtitles:</span>
+                            <div class="psp-grp" data-psp-hls-sub-list></div>
+                        </div>
                         <div class="psp-drawer-row">
                             <span>Controls:</span>
                             <div class="psp-grp">
@@ -1973,18 +2007,28 @@ window.openSourcePlayer = function(links, options = {}) {
                 const startManifestPlayback = async (url, startAt = 0) => {
                     if (cloudHls) { cloudHls.destroy(); cloudHls = null; }
                     if (cloudDash) { cloudDash.reset(); cloudDash = null; }
+                    syncHlsTracksUi();
                     if (curEngine === 'cloudflare') video.crossOrigin = 'anonymous';
                     if (startAt > 0) video.addEventListener('loadedmetadata', () => { try { video.currentTime = startAt; } catch {} }, { once: true });
                     if (isHlsManifest(url)) {
-                        if (video.canPlayType('application/vnd.apple.mpegurl')) {
-                            video.src = url; video.load(); video.play().catch(error => {
-                                if (error?.name === 'NotAllowedError' || error?.name === 'AbortError') return;
-                                advanceFallback(video.currentTime || startAt || 0);
-                            }); return;
+                        const Hls = ('MediaSource' in window || 'ManagedMediaSource' in window) ? await loadHlsLibrary().catch(() => null) : null;
+                        if (!Hls || !Hls.isSupported()) {
+                            if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                                video.src = url; video.load(); video.play().catch(error => {
+                                    if (error?.name === 'NotAllowedError' || error?.name === 'AbortError') return;
+                                    advanceFallback(video.currentTime || startAt || 0);
+                                }); return;
+                            }
+                            throw new Error('HLS is not supported on this device');
                         }
-                        const Hls = await loadHlsLibrary();
-                        if (!Hls.isSupported()) throw new Error('HLS is not supported on this device');
-                        cloudHls = new Hls({ enableWorker: true, lowLatencyMode: false, ...(startAt > 0 ? { startPosition: startAt } : {}) });
+                        cloudHls = new Hls({
+                            enableWorker: true,
+                            lowLatencyMode: false,
+                            maxBufferLength: 24,
+                            maxMaxBufferLength: 48,
+                            backBufferLength: 15,
+                            ...(startAt > 0 ? { startPosition: startAt } : {})
+                        });
                         cloudHls.subtitleDisplay = false;
                         cloudHls.subtitleTrack = -1;
                         cloudHls.on(Hls.Events.ERROR, (_event, data) => {
@@ -1992,11 +2036,17 @@ window.openSourcePlayer = function(links, options = {}) {
                             advanceFallback(video.currentTime || startAt || 0);
                         });
                         cloudHls.on(Hls.Events.MANIFEST_PARSED, () => {
+                            syncHlsTracksUi();
                             video.play().catch(error => {
                                 if (error?.name === 'NotAllowedError' || error?.name === 'AbortError') return;
                                 advanceFallback(video.currentTime || startAt || 0);
                             });
                         });
+                        cloudHls.on(Hls.Events.LEVEL_SWITCHED, syncHlsTracksUi);
+                        cloudHls.on(Hls.Events.AUDIO_TRACKS_UPDATED, syncHlsTracksUi);
+                        cloudHls.on(Hls.Events.AUDIO_TRACK_SWITCHED, syncHlsTracksUi);
+                        cloudHls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, syncHlsTracksUi);
+                        cloudHls.on(Hls.Events.SUBTITLE_TRACK_SWITCH, syncHlsTracksUi);
                         cloudHls.loadSource(url); cloudHls.attachMedia(video); return;
                     }
                     if (isDashManifest(url)) {
@@ -3203,14 +3253,120 @@ window.openSourcePlayer = function(links, options = {}) {
                     const sIdx = Number(speedRange.value);
                     if (sIdx >= 0 && sIdx < speeds.length) applyPlaybackSpeed(speeds[sIdx]);
                 });
+                const hlsQualityBtn = root.querySelector('[data-psp-quality-btn]');
+                const hlsQualityRow = root.querySelector('[data-psp-hls-quality-row]');
+                const hlsQualityList = root.querySelector('[data-psp-hls-quality-list]');
+                const hlsAudioRow = root.querySelector('[data-psp-hls-audio-row]');
+                const hlsAudioList = root.querySelector('[data-psp-hls-audio-list]');
+                const hlsSubRow = root.querySelector('[data-psp-hls-sub-row]');
+                const hlsSubList = root.querySelector('[data-psp-hls-sub-list]');
+                const escHls = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+                const syncHlsTracksUi = () => {
+                    const hls = cloudHls;
+                    const levels = Array.isArray(hls?.levels) ? hls.levels : [];
+                    const audioTracks = Array.isArray(hls?.audioTracks) ? hls.audioTracks : [];
+                    const subTracks = Array.isArray(hls?.subtitleTracks) ? hls.subtitleTracks : [];
+                    if (hlsQualityRow && hlsQualityList) {
+                        if (levels.length > 1) {
+                            const isAuto = Boolean(hls.autoLevelEnabled) || Number(hls.currentLevel) < 0;
+                            const curLv = Number(hls.loadLevel >= 0 ? hls.loadLevel : hls.currentLevel);
+                            const btns = [`<button type="button" class="psp-chip${isAuto ? ' is-on' : ''}" data-psp-hls-lvl="-1">Auto</button>`];
+                            levels.forEach((lv, idx) => {
+                                const lbl = lv.height ? `${lv.height}p` : (lv.name || `Q${idx + 1}`);
+                                const active = !isAuto && Number(hls.currentLevel) === idx;
+                                btns.push(`<button type="button" class="psp-chip${active ? ' is-on' : ''}" data-psp-hls-lvl="${idx}">${escHls(lbl)}</button>`);
+                            });
+                            hlsQualityList.innerHTML = btns.join('');
+                            hlsQualityRow.hidden = false;
+                            if (hlsQualityBtn) {
+                                const curH = curLv >= 0 && levels[curLv]?.height ? `${levels[curLv].height}p` : '';
+                                hlsQualityBtn.textContent = isAuto ? (curH ? `Auto (${curH})` : 'Auto') : (curH || 'HD');
+                                hlsQualityBtn.hidden = false;
+                            }
+                        } else {
+                            hlsQualityRow.hidden = true;
+                            if (hlsQualityBtn) hlsQualityBtn.hidden = true;
+                        }
+                    }
+                    if (hlsAudioRow && hlsAudioList) {
+                        if (audioTracks.length > 1) {
+                            const curA = Number(hls.audioTrack);
+                            hlsAudioList.innerHTML = audioTracks.map((tr, idx) => {
+                                const lbl = tr.name || tr.lang || `Audio ${idx + 1}`;
+                                return `<button type="button" class="psp-chip${curA === idx ? ' is-on' : ''}" data-psp-hls-aud="${idx}">${escHls(lbl)}</button>`;
+                            }).join('');
+                            hlsAudioRow.hidden = false;
+                        } else {
+                            hlsAudioRow.hidden = true;
+                        }
+                    }
+                    if (hlsSubRow && hlsSubList) {
+                        if (subTracks.length > 0) {
+                            const curS = Number(hls.subtitleTrack);
+                            const btns = [`<button type="button" class="psp-chip${curS < 0 ? ' is-on' : ''}" data-psp-hls-sub="-1">Off</button>`];
+                            subTracks.forEach((tr, idx) => {
+                                const lbl = tr.name || tr.lang || `Sub ${idx + 1}`;
+                                btns.push(`<button type="button" class="psp-chip${curS === idx ? ' is-on' : ''}" data-psp-hls-sub="${idx}">${escHls(lbl)}</button>`);
+                            });
+                            hlsSubList.innerHTML = btns.join('');
+                            hlsSubRow.hidden = false;
+                        } else {
+                            hlsSubRow.hidden = true;
+                        }
+                    }
+                };
+                if (hlsQualityBtn) hlsQualityBtn.onclick = () => {
+                    if (speedPop) speedPop.hidden = true;
+                    moreDrawer.hidden = false;
+                    syncHlsTracksUi();
+                    wakeUi();
+                };
                 root.querySelector('[data-psp-more]').onclick = () => {
                     const openNext = Boolean(moreDrawer?.hidden);
                     if (speedPop) speedPop.hidden = true;
+                    if (openNext) syncHlsTracksUi();
                     moreDrawer.hidden = !openNext;
                     wakeUi();
                 };
                 root.querySelector('[data-psp-more-close]').onclick = () => { moreDrawer.hidden = true; wakeUi(); };
                 root.addEventListener('click', e => {
+                    const hlsLvlBtn = e.target.closest('[data-psp-hls-lvl]');
+                    if (hlsLvlBtn && cloudHls) {
+                        const lvl = Number(hlsLvlBtn.getAttribute('data-psp-hls-lvl'));
+                        if (lvl < 0) {
+                            cloudHls.currentLevel = -1;
+                            cloudHls.nextLevel = -1;
+                            cloudHls.loadLevel = -1;
+                            showHud('Quality: Auto');
+                        } else {
+                            cloudHls.currentLevel = lvl;
+                            cloudHls.nextLevel = lvl;
+                            cloudHls.loadLevel = lvl;
+                            const h = cloudHls.levels?.[lvl]?.height;
+                            showHud(`Quality: ${h ? h + 'p' : 'Fixed'}`);
+                        }
+                        syncHlsTracksUi();
+                        return;
+                    }
+                    const hlsAudBtn = e.target.closest('[data-psp-hls-aud]');
+                    if (hlsAudBtn && cloudHls) {
+                        const aIdx = Number(hlsAudBtn.getAttribute('data-psp-hls-aud'));
+                        cloudHls.audioTrack = aIdx;
+                        const aLbl = cloudHls.audioTracks?.[aIdx]?.name || cloudHls.audioTracks?.[aIdx]?.lang || `Audio ${aIdx + 1}`;
+                        showHud(`Audio: ${aLbl}`);
+                        syncHlsTracksUi();
+                        return;
+                    }
+                    const hlsSubBtn = e.target.closest('[data-psp-hls-sub]');
+                    if (hlsSubBtn && cloudHls) {
+                        const sIdx = Number(hlsSubBtn.getAttribute('data-psp-hls-sub'));
+                        cloudHls.subtitleTrack = sIdx;
+                        cloudHls.subtitleDisplay = sIdx >= 0;
+                        const sLbl = sIdx < 0 ? 'Off' : (cloudHls.subtitleTracks?.[sIdx]?.name || cloudHls.subtitleTracks?.[sIdx]?.lang || `Sub ${sIdx + 1}`);
+                        showHud(`Subtitles: ${sLbl}`);
+                        syncHlsTracksUi();
+                        return;
+                    }
                     const spdBtn = e.target.closest('[data-psp-speed-val]');
                     if (spdBtn) { applyPlaybackSpeed(Number(spdBtn.getAttribute('data-psp-speed-val'))); return; }
                     const fit = e.target.closest('[data-psp-fit]');

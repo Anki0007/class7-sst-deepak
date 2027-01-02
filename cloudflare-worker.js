@@ -490,8 +490,9 @@ async function moderateArtwork(raw, env, cors) {
     return new Response(safe.body,{headers:{...Object.fromEntries(safe.headers),...cors}});
   } catch { return hiddenArtwork(cors); }
 }
+const HF_LOC_CACHE = new Map();
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const { headers: cors, allowed } = corsHeaders(request, env);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     if (!env.ALLOWED_ORIGIN) return json({ error: "Configure ALLOWED_ORIGIN to the exact website origin" }, 500, cors);
@@ -4307,17 +4308,6 @@ export default {
         if (parts.length < 3 || !/^[A-Za-z0-9._-]+$/.test(parts[0]) || !/^[A-Za-z0-9._-]+$/.test(parts[1])) {
           return json({ error: "Invalid HF dataset path" }, 400, cors);
         }
-        const upstreamUrl = `https://huggingface.co/datasets/${encodeURIComponent(parts[0])}/${encodeURIComponent(parts[1])}/resolve/main/${parts.slice(2).map(encodeURIComponent).join("/")}`;
-        const reqHeaders = new Headers();
-        if (env.HF_TOKEN) reqHeaders.set("Authorization", `Bearer ${env.HF_TOKEN}`);
-        const rangeHeader = request.headers.get("Range");
-        if (rangeHeader && method === "GET") reqHeaders.set("Range", rangeHeader);
-
-        const upstreamRes = await fetch(upstreamUrl, { method, headers: reqHeaders, redirect: "follow" });
-        if (!upstreamRes.ok && upstreamRes.status !== 206) {
-          return json({ error: `HF upstream error ${upstreamRes.status}` }, upstreamRes.status === 404 ? 404 : 502, cors);
-        }
-
         const HF_MIME_MAP = {
           m3u8: "application/vnd.apple.mpegurl",
           ts: "video/mp2t",
@@ -4327,16 +4317,70 @@ export default {
           srt: "application/x-subrip; charset=utf-8"
         };
         const ext = (hfPath.match(/\.([A-Za-z0-9]{1,12})$/) || [])[1]?.toLowerCase() || "";
+        const rangeHeader = request.headers.get("Range");
+        const edgeCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
+        const canEdgeCache = Boolean(edgeCache && method === "GET" && !rangeHeader && HF_MIME_MAP[ext]);
+        const cacheKeyUrl = new URL(url.origin + url.pathname);
+        if (canEdgeCache) {
+          const cachedRes = await edgeCache.match(cacheKeyUrl.href).catch(() => null);
+          if (cachedRes) {
+            const ch = new Headers(cachedRes.headers);
+            for (const [k, v] of Object.entries(cors)) ch.set(k, v);
+            return new Response(cachedRes.body, { status: cachedRes.status, headers: ch });
+          }
+        }
+
+        const upstreamUrl = `https://huggingface.co/datasets/${encodeURIComponent(parts[0])}/${encodeURIComponent(parts[1])}/resolve/main/${parts.slice(2).map(encodeURIComponent).join("/")}`;
+        const fetchFromHf = async (bypassLocCache) => {
+          const now = Date.now();
+          let directTarget = !bypassLocCache ? HF_LOC_CACHE.get(upstreamUrl) : null;
+          if (directTarget && directTarget.exp > now) {
+            const dh = new Headers();
+            if (rangeHeader && method === "GET") dh.set("Range", rangeHeader);
+            const r = await fetch(directTarget.url, { method, headers: dh, redirect: "follow" });
+            if (r.ok || r.status === 206) return r;
+            HF_LOC_CACHE.delete(upstreamUrl);
+          }
+          const reqHeaders = new Headers();
+          if (env.HF_TOKEN) reqHeaders.set("Authorization", `Bearer ${env.HF_TOKEN}`);
+          if (rangeHeader && method === "GET") reqHeaders.set("Range", rangeHeader);
+          const r1 = await fetch(upstreamUrl, { method, headers: reqHeaders, redirect: "manual" });
+          if (r1.status >= 300 && r1.status < 400) {
+            const loc = r1.headers.get("Location");
+            if (loc) {
+              const absLoc = new URL(loc, upstreamUrl).href;
+              if (HF_LOC_CACHE.size > 300) HF_LOC_CACHE.clear();
+              HF_LOC_CACHE.set(upstreamUrl, { url: absLoc, exp: now + 480000 });
+              const dh = new Headers();
+              if (rangeHeader && method === "GET") dh.set("Range", rangeHeader);
+              return fetch(absLoc, { method, headers: dh, redirect: "follow" });
+            }
+          }
+          return r1;
+        };
+
+        const upstreamRes = await fetchFromHf(false);
+        if (!upstreamRes.ok && upstreamRes.status !== 206) {
+          return json({ error: `HF upstream error ${upstreamRes.status}` }, upstreamRes.status === 404 ? 404 : 502, cors);
+        }
+
+        const cacheCtrl = ext === "m3u8" ? "public, max-age=30" : "public, max-age=3600";
         const outHeaders = new Headers(cors);
         outHeaders.set("Accept-Ranges", "bytes");
         outHeaders.set("Content-Type", HF_MIME_MAP[ext] || upstreamRes.headers.get("Content-Type") || "application/octet-stream");
-        outHeaders.set("Cache-Control", ext === "m3u8" ? "private, max-age=30" : "private, max-age=3600");
+        outHeaders.set("Cache-Control", cacheCtrl);
         outHeaders.set("X-Content-Type-Options", "nosniff");
         const cl = upstreamRes.headers.get("Content-Length");
         const cr = upstreamRes.headers.get("Content-Range");
         if (cl) outHeaders.set("Content-Length", cl);
         if (cr) outHeaders.set("Content-Range", cr);
-        return new Response(method === "HEAD" ? null : upstreamRes.body, { status: upstreamRes.status, headers: outHeaders });
+
+        const clientRes = new Response(method === "HEAD" ? null : upstreamRes.body, { status: upstreamRes.status, headers: outHeaders });
+        if (canEdgeCache && upstreamRes.status === 200) {
+          const putPromise = edgeCache.put(cacheKeyUrl.href, clientRes.clone()).catch(() => {});
+          if (ctx?.waitUntil) ctx.waitUntil(putPromise);
+        }
+        return clientRes;
       }
 
       const isR2Path = !action && url.pathname.startsWith("/r2/");

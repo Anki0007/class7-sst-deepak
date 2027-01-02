@@ -35,6 +35,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
     <link rel="preconnect" href="https://docs.google.com" crossorigin>
+    <link rel="preconnect" href="https://ankits-cloud.minaserver8457.workers.dev" crossorigin>
     <!-- Prebuilt utilities avoid downloading and compiling Tailwind in the browser. -->
     <link rel="stylesheet" href="index-tailwind.css?v=20261213-scroll-v6">
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
@@ -2889,7 +2890,7 @@
     <!-- Delay records live in delays-data.js; chapter entries live in chapters-data.js -->
     <script src="./delays-data.js"></script>
     <script src="./chapters-data.js"></script>
-        <script src="./video-player.js?v=20270102-player-ui-46" defer></script>
+        <script src="./video-player.js?v=20270102-player-ui-47" defer></script>
 
     <script>
         // delayData (delays-data.js) and syllabusData (chapters-data.js) loaded above
@@ -13041,7 +13042,11 @@ function renderMonths(year) {
         const pipeSubjectContainer = document.getElementById('subject-orbs-container');
         if (pipeSubjectContainer && !window._pipeLayoutObserver) {
             window._pipeLayoutObserver = new MutationObserver(() => {
-                requestAnimationFrame(() => requestAnimationFrame(drawWings));
+                if (window._pipeLayoutRaf) return;
+                window._pipeLayoutRaf = requestAnimationFrame(() => {
+                    window._pipeLayoutRaf = 0;
+                    drawWings();
+                });
             });
             window._pipeLayoutObserver.observe(pipeSubjectContainer, { childList: true, subtree: true });
         }
