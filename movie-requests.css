@@ -2958,6 +2958,8 @@ html.day-theme-active .mr-univ-badge {
   .mr-score-cell:nth-child(2) { border-bottom: 1px solid var(--mr-border); }
   #movie-detail-sheet .mr-circle-btn { width: 30px; height: 30px; flex-basis: 30px; }
 }
+.mr-cinema-hero.has-trailer-open .mr-cinema-backdrop,
+.mr-cinema-hero.has-trailer-open .mr-cinema-bg-stretch,
 .mr-cinema-hero.has-trailer-open .mr-cinema-bg-img {
   display: none !important;
   -webkit-mask-image: none !important;
