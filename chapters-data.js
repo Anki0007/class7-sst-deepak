@@ -10,9 +10,10 @@
  */
 
 const syllabusData = [
-	{ date: '30 December 2026', shortSub: 'SST', subject: 'SST Part ⓶', chapter: 'Ch 5: India, a Home to Many', tags: ['History'], tags: ['Culture & Heritage'], page: '125', status: 'Started' },     
-{ date: '30 December 2026', shortSub: 'SST', subject: 'SST Part ⓶', chapter: 'Ch 2: India and Her Neighbours', page: '97', status: 'Finished' },    
-{ date: '29 December 2026', shortSub: 'Math', subject: 'Maths Part ⓶', chapter: 'Ch 4: Another Peek Beyond the Point', page: '67', status: 'Finished' },
+	{ date: '02 January 2027', shortSub: 'Math', subject: 'Maths Part ⓶', chapter: 'Ch 5: Connecting the Dots..., page: '97', status: 'Started' },
+	{ date: '30 December 2026', shortSub: 'SST', subject: 'SST Part ⓶', chapter: 'Ch 5: India, a Home to Many', tags: ['History', 'Culture & Heritage'], page: '125', status: 'Started' },
+	{ date: '30 December 2026', shortSub: 'SST', subject: 'SST Part ⓶', chapter: 'Ch 2: India and Her Neighbours', page: '97', status: 'Finished' },
+	{ date: '29 December 2026', shortSub: 'Math', subject: 'Maths Part ⓶', chapter: 'Ch 4: Another Peek Beyond the Point', page: '67', status: 'Finished' },
     { date: '09 December 2026', shortSub: 'SST', subject: 'SST Part ⓶', chapter: 'Ch 2: India and Her Neighbours', tags: ['Geography'], page: '29', status: 'Started' },
     { date: '09 December 2026', shortSub: 'SST', subject: 'SST Part ⓶', chapter: 'Ch 4: Turning Tides: 11th and 12th Centuries', tags: ['History'], page: '97', status: 'Finished' },
     { date: '07 December 2026', shortSub: 'Math', subject: 'Maths Part ⓶', chapter: 'Ch 4: Another Peek Beyond the Point', page: '67', status: 'Started' },
