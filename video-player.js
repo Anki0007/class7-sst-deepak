@@ -2052,6 +2052,10 @@ window.openSourcePlayer = function(links, options = {}) {
                             maxBufferLength: 24,
                             maxMaxBufferLength: 48,
                             backBufferLength: 15,
+                            startLevel: -1,
+                            abrEwmaDefaultEstimate: (navigator.connection?.downlink && navigator.connection.downlink >= 1.5) ? Math.round(navigator.connection.downlink * 850000) : 2500000,
+                            abrBandWidthFactor: 0.95,
+                            abrBandWidthUpFactor: 0.85,
                             ...(startAt > 0 ? { startPosition: startAt } : {})
                         });
                         cloudHls.subtitleDisplay = false;
@@ -2063,11 +2067,22 @@ window.openSourcePlayer = function(links, options = {}) {
                         cloudHls.on(Hls.Events.MANIFEST_PARSED, () => {
                             applyDefaultPreferredSub();
                             syncHlsTracksUi();
+                            setTimeout(bindSmartSubtitleTracks, 120);
                             video.play().catch(error => {
                                 if (error?.name === 'NotAllowedError' || error?.name === 'AbortError') return;
                                 advanceFallback(video.currentTime || startAt || 0);
                             });
                         });
+                        video.addEventListener('playing', () => {
+                            applyDefaultPreferredSub();
+                            bindSmartSubtitleTracks();
+                        }, { once: true });
+                        if (Hls.Events.CUES_PARSED) {
+                            cloudHls.on(Hls.Events.CUES_PARSED, () => {
+                                bindSmartSubtitleTracks();
+                                renderSmartSubOverlay();
+                            });
+                        }
                         cloudHls.on(Hls.Events.LEVEL_SWITCHED, (_ev, data) => {
                             syncHlsTracksUi();
                             if (cloudHls && (cloudHls.autoLevelEnabled || Number(cloudHls.currentLevel) < 0) && Number.isFinite(data?.level)) {
@@ -3351,13 +3366,28 @@ window.openSourcePlayer = function(links, options = {}) {
                 };
                 const bindSmartSubtitleTracks = () => {
                     const tracks = video.textTracks;
-                    if (!tracks) return;
+                    if (!tracks || !tracks.length) return;
                     shell?.classList.add('has-smart-subs');
                     const curS = cloudHls ? Number(cloudHls.subtitleTrack) : -1;
+                    const activeMeta = (cloudHls && curS >= 0) ? cloudHls.subtitleTracks?.[curS] : null;
+                    const activeName = String(activeMeta?.name || '').trim().toLowerCase();
+                    const activeLang = String(activeMeta?.lang || '').trim().toLowerCase();
+                    let matchedIdx = -1;
+                    if (curS >= 0) {
+                        for (let i = 0; i < tracks.length; i++) {
+                            const lbl = String(tracks[i]?.label || '').trim().toLowerCase();
+                            const lng = String(tracks[i]?.language || '').trim().toLowerCase();
+                            if ((activeName && lbl === activeName) || (activeLang && lng === activeLang && (!activeName || lbl === activeName))) {
+                                matchedIdx = i; break;
+                            }
+                        }
+                        if (matchedIdx < 0 && curS < tracks.length) matchedIdx = curS;
+                        if (matchedIdx < 0 && tracks.length === 1) matchedIdx = 0;
+                    }
                     for (let i = 0; i < tracks.length; i++) {
                         const tr = tracks[i];
                         if (!tr) continue;
-                        tr.mode = (curS >= 0 && i === curS) ? 'hidden' : 'disabled';
+                        tr.mode = (matchedIdx >= 0 && i === matchedIdx) ? 'hidden' : 'disabled';
                         if (!tr._pspCueBound) {
                             tr._pspCueBound = true;
                             tr.addEventListener('cuechange', renderSmartSubOverlay);
