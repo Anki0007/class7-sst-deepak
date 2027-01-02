@@ -1457,7 +1457,6 @@ window.openSourcePlayer = function(links, options = {}) {
                             <input type="range" class="psp-seek-range" data-psp-seek min="0" max="1000" value="0" aria-label="Seek timeline">
                         </div>
                         <div class="psp-row">
-                            <div class="psp-volume" data-psp-volume-wrap hidden><button type="button" class="psp-volume-mute" data-psp-mute aria-label="Mute player audio" title="Mute player audio"><i class="fa-solid fa-volume-high" aria-hidden="true"></i></button><div class="psp-volume-clip" data-psp-volume-clip><input type="range" min="0" max="300" step="1" value="100" data-psp-volume aria-label="Player volume boost up to 300 percent"></div><span data-psp-volume-value>100%</span></div>
                             <div class="psp-grp">
                                 <button type="button" class="psp-ibtn" data-psp-play aria-label="Play / Pause"><i class="fa-solid fa-play"></i></button>
                                 <span class="psp-time" data-psp-time>00:00 / 00:00</span>
@@ -2067,15 +2066,17 @@ window.openSourcePlayer = function(links, options = {}) {
                             }
                             throw new Error('HLS is not supported on this device');
                         }
+                        const isLowMem = (navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2);
                         cloudHls = new Hls({
                             enableWorker: true,
                             lowLatencyMode: false,
                             startLevel: 0,
-                            maxBufferLength: 30,
-                            maxMaxBufferLength: 60,
+                            maxBufferLength: isLowMem ? 45 : 90,
+                            maxMaxBufferLength: isLowMem ? 90 : 180,
                             backBufferLength: 15,
-                            highBufferWatchdogPeriod: 2,
-                            nudgeMaxRetry: 5,
+                            maxBufferHole: 0.5,
+                            highBufferWatchdogPeriod: 1.5,
+                            nudgeMaxRetry: 6,
                             fragLoadingMaxRetry: 6,
                             abrEwmaFastLive: 2.0,
                             abrEwmaSlowLive: 4.0,
@@ -2396,7 +2397,7 @@ window.openSourcePlayer = function(links, options = {}) {
 
                     if (mode === 'cloudflare') {
                         setBufLoader(true, `Preparing ${getCurServerLabel()}…`);
-                        volumeWrap.hidden = true;
+                        if (volumeWrap) volumeWrap.hidden = true;
                         cloudflareFailed = false;
                         const mySeq = engineStepSeq;
                         ensureCloudflareReady(startAt).catch(() => {
@@ -2412,7 +2413,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     if (mode === 'cloud' && drivePreviewUrl) {
                         setBufLoader(false);
                         root.classList.add('is-drive-preview');
-                        volumeWrap.hidden = true;
+                        if (volumeWrap) volumeWrap.hidden = true;
                         modeBadge.textContent = 'DRIVE CLOUD';
                         statusEl.textContent = `${getCurServerLabel()} · Google Drive viewer`;
                         video.pause();
@@ -2437,7 +2438,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     }
                     root.classList.remove('is-drive-preview');
                     setBufLoader(true, cur.isZip ? `Loading ${getCurServerLabel()}…` : `Buffering ${getCurServerLabel()}…`);
-                    volumeWrap.hidden = true;
+                    if (volumeWrap) volumeWrap.hidden = true;
                     video.style.display = 'block';
                     modeBadge.textContent = mode === 'force-mp4' ? 'FORCE MP4' : (mode === 'proxy' ? 'RELAY STREAM' : (cur.isZip ? 'ZIP STREAM' : 'CHUNK STREAM'));
                     statusEl.textContent = cur.isDriveFile
@@ -3190,7 +3191,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     try { return new URL(video.currentSrc || video.src, location.href).origin === location.origin; } catch { return false; }
                 };
                 const syncVolumeBoostMeter = () => {
-                    volumeWrap.hidden = curEngine === 'cloud' || !canAmplifyCurrentSource();
+                    if (volumeWrap) volumeWrap.hidden = curEngine === 'cloud' || !canAmplifyCurrentSource();
                 };
                 video.addEventListener('loadedmetadata', syncVolumeBoostMeter);
                 const ensureVolumeGraph = () => {
@@ -3220,8 +3221,8 @@ window.openSourcePlayer = function(links, options = {}) {
                     const pct = Math.max(0, Math.min(300, Number(raw) || 0));
                     video.muted = false;
                     const setDisplayedVolume = value => {
-                        volumeRange.value = String(value);
-                        volumeValue.textContent = Math.round(value) + '%';
+                        if (volumeRange) volumeRange.value = String(value);
+                        if (volumeValue) volumeValue.textContent = Math.round(value) + '%';
                         if (volumeClip) {
                             volumeClip.style.width = '';
                             const baseWidth = volumeClip.getBoundingClientRect().width;
@@ -3239,7 +3240,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     if (!ensureVolumeGraph()) {
                         volumeApplySeq++;
                         setDisplayedVolume(100);
-                        volumeWrap.hidden = true;
+                        if (volumeWrap) volumeWrap.hidden = true;
                         statusEl.textContent = 'Volume boost unavailable for this source; audio remains normal';
                         return;
                     }
@@ -3259,21 +3260,30 @@ window.openSourcePlayer = function(links, options = {}) {
                             volumeDryGain.gain.value = 1;
                             volumeGain.gain.value = 0;
                             setDisplayedVolume(100);
-                            volumeWrap.hidden = true;
+                            if (volumeWrap) volumeWrap.hidden = true;
                             statusEl.textContent = 'Audio boost unavailable; normal audio remains on';
                         }
                     };
                     resumeContext();
                 };
-                volumeRange.addEventListener('pointerdown', event => { try { volumeRange.setPointerCapture(event.pointerId); } catch {} });
-                volumeRange.addEventListener('input', () => applyVolume(volumeRange.value));
-                root.querySelector('[data-psp-mute]').onclick = e => {
+                volumeRange?.addEventListener('pointerdown', event => { try { volumeRange.setPointerCapture(event.pointerId); } catch {} });
+                volumeRange?.addEventListener('input', () => applyVolume(volumeRange.value));
+                const muteBtnEl = root.querySelector('[data-psp-mute]');
+                if (muteBtnEl) muteBtnEl.onclick = e => {
                     video.muted = !video.muted;
                     manualMuteByUser = Boolean(video.muted);
                     e.currentTarget.innerHTML = video.muted ? '<i class="fa-solid fa-volume-xmark"></i>' : '<i class="fa-solid fa-volume-high"></i>';
                     e.currentTarget.setAttribute('aria-label', video.muted ? 'Unmute' : 'Mute');
                     e.currentTarget.title = video.muted ? 'Unmute' : 'Mute';
                     showHud(video.muted ? 'Muted' : `Vol ${Math.round(video.volume * 100)}%`);
+                };
+                if (playBtn) playBtn.onclick = () => {
+                    if (video.paused || video.ended) {
+                        video.play().then(() => wakeUi()).catch(() => {});
+                    } else {
+                        video.pause();
+                        wakeUi();
+                    }
                 };
                 let seekCommitTimer = 0;
                 seekRange.addEventListener('pointerdown', () => { isDraggingSeek = true; clearTimeout(seekCommitTimer); });
@@ -3833,7 +3843,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     else if (e.key.toLowerCase() === 'l') { seekToSec(getSeekBaseSec() + 10, '+10s'); }
                     else if (e.key === 'ArrowUp') { e.preventDefault(); video.volume = Math.min(1, video.volume + 0.1); showHud(`Vol ${Math.round(video.volume * 100)}%`); }
                     else if (e.key === 'ArrowDown') { e.preventDefault(); video.volume = Math.max(0, video.volume - 0.1); showHud(`Vol ${Math.round(video.volume * 100)}%`); }
-                    else if (e.key.toLowerCase() === 'm') { root.querySelector('[data-psp-mute]').click(); }
+                    else if (e.key.toLowerCase() === 'm') { const mb = root.querySelector('[data-psp-mute]'); if (mb) mb.click(); else { video.muted = !video.muted; showHud(video.muted ? 'Muted' : 'Unmuted'); } }
                     else if (e.key.toLowerCase() === 'f') { root.querySelector('[data-psp-fs]').click(); }
 
                 };

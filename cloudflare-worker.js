@@ -4331,6 +4331,31 @@ export default {
         }
 
         const upstreamUrl = `https://huggingface.co/datasets/${encodeURIComponent(parts[0])}/${encodeURIComponent(parts[1])}/resolve/main/${parts.slice(2).map(encodeURIComponent).join("/")}`;
+        const isDirectRedirectSeg = method === "GET" && (ext === "ts" || ext === "m4s" || ext === "mp4");
+        if (isDirectRedirectSeg) {
+          const now = Date.now();
+          let cachedLoc = HF_LOC_CACHE.get(upstreamUrl);
+          if (!cachedLoc || cachedLoc.exp <= now) {
+            const reqHeaders = new Headers();
+            if (env.HF_TOKEN) reqHeaders.set("Authorization", `Bearer ${env.HF_TOKEN}`);
+            const r1 = await fetch(upstreamUrl, { method: "HEAD", headers: reqHeaders, redirect: "manual" });
+            if (r1.status >= 300 && r1.status < 400) {
+              const loc = r1.headers.get("Location");
+              if (loc) {
+                const absLoc = new URL(loc, upstreamUrl).href;
+                if (HF_LOC_CACHE.size > 300) HF_LOC_CACHE.clear();
+                cachedLoc = { url: absLoc, exp: now + 300000 };
+                HF_LOC_CACHE.set(upstreamUrl, cachedLoc);
+              }
+            }
+          }
+          if (cachedLoc && /^https:\/\/[^/]*\.(?:hf\.co|huggingface\.co)\//i.test(cachedLoc.url)) {
+            const rh = new Headers(cors);
+            rh.set("Location", cachedLoc.url);
+            rh.set("Cache-Control", "private, max-age=180");
+            return new Response(null, { status: 302, headers: rh });
+          }
+        }
         const fetchFromHf = async (bypassLocCache) => {
           const now = Date.now();
           let directTarget = !bypassLocCache ? HF_LOC_CACHE.get(upstreamUrl) : null;
