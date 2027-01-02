@@ -1171,9 +1171,9 @@ window.openSourcePlayer = function(links, options = {}) {
 #pro-stream-player-modal{position:fixed;inset:0;z-index:2147483647;background:#000;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation;overscroll-behavior:contain}
 .psp-shell{position:relative;width:100%;height:100%;background:#000;color:#f8fafc;overflow:hidden;font-family:system-ui,-apple-system,sans-serif}
 #pro-stream-player-modal.is-css-rotated .psp-shell{position:absolute;top:50%;left:50%;width:var(--psp-vh,100vh);height:var(--psp-vw,100vw);transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center}
-#pro-stream-player-modal.is-css-rotated .psp-drawer,#pro-stream-player-modal.is-css-rotated .psp-speed-pop{max-height:calc(var(--psp-vw,100vw) - 96px);width:min(330px,calc(var(--psp-vh,100vh) - 24px))}
+#pro-stream-player-modal.is-css-rotated .psp-drawer,#pro-stream-player-modal.is-css-rotated .psp-speed-pop,#pro-stream-player-modal.is-css-rotated .psp-mini-pop{max-height:calc(var(--psp-vw,100vw) - 96px);width:min(330px,calc(var(--psp-vh,100vh) - 24px))}
 #pro-stream-player-modal.is-css-rotated-to-portrait .psp-shell{position:absolute;top:50%;left:50%;width:var(--psp-vh,100vh);height:var(--psp-vw,100vw);transform:translate(-50%,-50%) rotate(-90deg);transform-origin:center center}
-#pro-stream-player-modal.is-css-rotated-to-portrait .psp-drawer,#pro-stream-player-modal.is-css-rotated-to-portrait .psp-speed-pop{max-height:calc(var(--psp-vw,100vw) - 96px);width:min(330px,calc(var(--psp-vh,100vh) - 24px))}
+#pro-stream-player-modal.is-css-rotated-to-portrait .psp-drawer,#pro-stream-player-modal.is-css-rotated-to-portrait .psp-speed-pop,#pro-stream-player-modal.is-css-rotated-to-portrait .psp-mini-pop{max-height:calc(var(--psp-vw,100vw) - 96px);width:min(330px,calc(var(--psp-vh,100vh) - 24px))}
 #pro-stream-player-modal [hidden]{display:none!important}
 #pro-stream-player-modal button,#pro-stream-player-modal a,#pro-stream-player-modal label{pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .psp-stage{position:absolute;inset:0;width:100%;height:100%;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none}
@@ -1232,6 +1232,13 @@ window.openSourcePlayer = function(links, options = {}) {
 .psp-drawer-row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
 .psp-chip{min-height:34px;padding:6px 10px;border-radius:9px;border:1px solid rgba(148,163,184,.3);background:#1e293b;color:#f8fafc;font-size:10px;font-weight:850;cursor:pointer;touch-action:manipulation}
 .psp-chip.is-on{border-color:#22d3ee;background:#0c4a6e;color:#e0f2fe}
+.psp-mini-pop{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:max(60px,calc(env(safe-area-inset-bottom) + 56px));z-index:43;width:min(280px,calc(100% - 20px));max-height:calc(100vh - 104px);max-height:calc(100dvh - 104px);overflow-y:auto;padding:10px;border-radius:14px;background:#0d1628;border:1px solid rgba(56,189,248,.48);display:flex;flex-direction:column;gap:8px;font-size:11px;box-shadow:0 12px 28px rgba(0,0,0,.72)}
+.psp-q-toast{position:absolute;top:max(54px,calc(env(safe-area-inset-top) + 48px));left:max(12px,env(safe-area-inset-left));z-index:21;padding:4px 10px;border-radius:999px;background:rgba(9,13,22,.88);border:1px solid rgba(56,189,248,.46);color:#e0f2fe;font:850 10.5px/1.2 system-ui,sans-serif;pointer-events:none;opacity:0;transition:opacity .18s ease}
+.psp-q-toast.is-show{opacity:1}
+.psp-sub-overlay{position:absolute;left:50%;bottom:max(78px,calc(env(safe-area-inset-bottom) + 74px));transform:translateX(-50%);z-index:15;max-width:min(90%,720px);padding:0 10px;text-align:center;pointer-events:none;transition:bottom .18s ease}
+#pro-stream-player-modal.is-ui-hidden .psp-sub-overlay{bottom:max(18px,calc(env(safe-area-inset-bottom) + 14px))}
+.psp-sub-line{display:inline-block;padding:3px 9px;border-radius:6px;background:rgba(2,6,23,.74);color:#fef08a;font:750 clamp(13px,2.2vw,18px)/1.35 system-ui,sans-serif;text-shadow:0 1px 3px rgba(0,0,0,.95);white-space:pre-line}
+.psp-shell.has-smart-subs video::-webkit-media-text-track-container{display:none!important}
 .psp-ext-prompt{position:absolute;left:50%;top:max(54px,calc(env(safe-area-inset-top) + 48px));transform:translateX(-50%);z-index:22;width:min(360px,calc(100% - 24px));padding:9px 11px;border-radius:12px;background:#0b1324;border:1.5px solid rgba(56,189,248,.6);color:#f8fafc;display:flex;flex-direction:column;gap:7px;font-size:11px;box-shadow:0 6px 18px rgba(0,0,0,.68)}
 #pro-stream-player-modal.is-css-rotated .psp-ext-prompt,#pro-stream-player-modal.is-css-rotated-to-portrait .psp-ext-prompt{width:min(360px,calc(var(--psp-vh,100vh) - 36px))}
 .psp-ext-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
@@ -1393,6 +1400,8 @@ window.openSourcePlayer = function(links, options = {}) {
                         <div class="psp-cloud-sensor" data-psp-cloud-sensor></div>
                         <div class="psp-hud-pill" data-psp-hud></div>
                         <div class="psp-buf-loader" data-psp-buf-loader hidden aria-live="polite"><span class="psp-buf-spin" aria-hidden="true"></span><span data-psp-buf-txt>Loading…</span></div>
+                        <div class="psp-q-toast" data-psp-q-toast></div>
+                        <div class="psp-sub-overlay" data-psp-sub-overlay hidden></div>
                         <div class="psp-notice-banner" data-psp-notice hidden></div>
                         <div class="psp-hold2x" data-psp-hold2x>2&times; FAST &raquo;</div>
                         <button type="button" class="psp-unlock" data-psp-unlock hidden>&#128275; Tap to Unlock</button>
@@ -1448,6 +1457,8 @@ window.openSourcePlayer = function(links, options = {}) {
                                 <span class="psp-time" data-psp-time>00:00 / 00:00</span>
                             </div>
                             <div class="psp-grp">
+                                <button type="button" class="psp-ibtn" data-psp-cc-btn hidden title="Subtitles (Tap: On/Off · Hold: Languages)">CC</button>
+                                <button type="button" class="psp-ibtn" data-psp-audio-btn hidden title="Audio Track">Audio</button>
                                 <button type="button" class="psp-ibtn" data-psp-quality-btn hidden title="Video Quality">Auto</button>
                                 <button type="button" class="psp-ibtn" data-psp-speed-shortcut title="Speed Scale (0.25x – 10x)">1&times;</button>
                                 <button type="button" class="psp-ibtn is-on" data-psp-fit-cycle title="Stretch / Original">STRETCH</button>
@@ -1506,6 +1517,18 @@ window.openSourcePlayer = function(links, options = {}) {
                                 <button type="button" class="psp-chip" data-psp-ext-copy>Copy URL</button>
                             </div>
                         </div>
+                    </div>
+                    <div class="psp-mini-pop" data-psp-quality-pop hidden role="region" aria-label="Video Quality">
+                        <div class="psp-speed-head"><strong>Video Quality</strong><button type="button" class="psp-chip" data-psp-pop-close>&times;</button></div>
+                        <div class="psp-grp" data-psp-pop-quality-list></div>
+                    </div>
+                    <div class="psp-mini-pop" data-psp-audio-pop hidden role="region" aria-label="Audio Track">
+                        <div class="psp-speed-head"><strong>Audio Track</strong><button type="button" class="psp-chip" data-psp-pop-close>&times;</button></div>
+                        <div class="psp-grp" data-psp-pop-audio-list></div>
+                    </div>
+                    <div class="psp-mini-pop" data-psp-sub-pop hidden role="region" aria-label="Subtitles">
+                        <div class="psp-speed-head"><strong>Subtitles</strong><button type="button" class="psp-chip" data-psp-pop-close>&times;</button></div>
+                        <div class="psp-grp" data-psp-pop-sub-list></div>
                     </div>
                     <div class="psp-speed-pop" data-psp-speed-pop hidden role="region" aria-label="Playback speed scale">
                         <div class="psp-speed-head">
@@ -2007,6 +2030,8 @@ window.openSourcePlayer = function(links, options = {}) {
                 const startManifestPlayback = async (url, startAt = 0) => {
                     if (cloudHls) { cloudHls.destroy(); cloudHls = null; }
                     if (cloudDash) { cloudDash.reset(); cloudDash = null; }
+                    hlsSubAutoInit = false;
+                    lastAutoQToastLevel = -1;
                     syncHlsTracksUi();
                     if (curEngine === 'cloudflare') video.crossOrigin = 'anonymous';
                     if (startAt > 0) video.addEventListener('loadedmetadata', () => { try { video.currentTime = startAt; } catch {} }, { once: true });
@@ -2036,17 +2061,33 @@ window.openSourcePlayer = function(links, options = {}) {
                             advanceFallback(video.currentTime || startAt || 0);
                         });
                         cloudHls.on(Hls.Events.MANIFEST_PARSED, () => {
+                            applyDefaultPreferredSub();
                             syncHlsTracksUi();
                             video.play().catch(error => {
                                 if (error?.name === 'NotAllowedError' || error?.name === 'AbortError') return;
                                 advanceFallback(video.currentTime || startAt || 0);
                             });
                         });
-                        cloudHls.on(Hls.Events.LEVEL_SWITCHED, syncHlsTracksUi);
+                        cloudHls.on(Hls.Events.LEVEL_SWITCHED, (_ev, data) => {
+                            syncHlsTracksUi();
+                            if (cloudHls && (cloudHls.autoLevelEnabled || Number(cloudHls.currentLevel) < 0) && Number.isFinite(data?.level)) {
+                                if (lastAutoQToastLevel >= 0 && lastAutoQToastLevel !== data.level) {
+                                    const h = cloudHls.levels?.[data.level]?.height;
+                                    if (h) showQualityToast(`Auto: ${h}p`);
+                                }
+                                lastAutoQToastLevel = data.level;
+                            }
+                        });
                         cloudHls.on(Hls.Events.AUDIO_TRACKS_UPDATED, syncHlsTracksUi);
                         cloudHls.on(Hls.Events.AUDIO_TRACK_SWITCHED, syncHlsTracksUi);
-                        cloudHls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, syncHlsTracksUi);
-                        cloudHls.on(Hls.Events.SUBTITLE_TRACK_SWITCH, syncHlsTracksUi);
+                        cloudHls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, () => {
+                            applyDefaultPreferredSub();
+                            syncHlsTracksUi();
+                        });
+                        cloudHls.on(Hls.Events.SUBTITLE_TRACK_SWITCH, () => {
+                            bindSmartSubtitleTracks();
+                            syncHlsTracksUi();
+                        });
                         cloudHls.loadSource(url); cloudHls.attachMedia(video); return;
                     }
                     if (isDashManifest(url)) {
@@ -3236,23 +3277,13 @@ window.openSourcePlayer = function(links, options = {}) {
                     const next = speeds[(idx >= 0 ? idx + 1 : 4) % speeds.length];
                     applyPlaybackSpeed(next);
                 };
-                const closeAllDrawers = () => {
-                    if (moreDrawer) moreDrawer.hidden = true;
-                    if (speedPop) speedPop.hidden = true;
-                    wakeUi();
-                };
-                if (speedShortBtn) speedShortBtn.onclick = () => {
-                    const openNext = Boolean(speedPop?.hidden);
-                    if (moreDrawer) moreDrawer.hidden = true;
-                    if (speedPop) speedPop.hidden = !openNext;
-                    wakeUi();
-                };
-                root.querySelector('[data-psp-speed-close]')?.addEventListener('click', () => { if (speedPop) speedPop.hidden = true; wakeUi(); });
-                root.querySelector('[data-psp-speed-reset]')?.addEventListener('click', () => applyPlaybackSpeed(1));
-                speedRange?.addEventListener('input', () => {
-                    const sIdx = Number(speedRange.value);
-                    if (sIdx >= 0 && sIdx < speeds.length) applyPlaybackSpeed(speeds[sIdx]);
-                });
+                const qualityPop = root.querySelector('[data-psp-quality-pop]');
+                const audioPop = root.querySelector('[data-psp-audio-pop]');
+                const subPop = root.querySelector('[data-psp-sub-pop]');
+                const qToastEl = root.querySelector('[data-psp-q-toast]');
+                const subOverlayEl = root.querySelector('[data-psp-sub-overlay]');
+                const hlsCcBtn = root.querySelector('[data-psp-cc-btn]');
+                const hlsAudioBtn = root.querySelector('[data-psp-audio-btn]');
                 const hlsQualityBtn = root.querySelector('[data-psp-quality-btn]');
                 const hlsQualityRow = root.querySelector('[data-psp-hls-quality-row]');
                 const hlsQualityList = root.querySelector('[data-psp-hls-quality-list]');
@@ -3260,70 +3291,241 @@ window.openSourcePlayer = function(links, options = {}) {
                 const hlsAudioList = root.querySelector('[data-psp-hls-audio-list]');
                 const hlsSubRow = root.querySelector('[data-psp-hls-sub-row]');
                 const hlsSubList = root.querySelector('[data-psp-hls-sub-list]');
+                const popQualityList = root.querySelector('[data-psp-pop-quality-list]');
+                const popAudioList = root.querySelector('[data-psp-pop-audio-list]');
+                const popSubList = root.querySelector('[data-psp-pop-sub-list]');
+                let hlsSubAutoInit = false, lastSubTrackIdx = 0, lastAutoQToastLevel = -1, qToastTimer = 0;
+
+                const closeAllDrawers = (keep = null) => {
+                    if (moreDrawer && keep !== moreDrawer) moreDrawer.hidden = true;
+                    if (speedPop && keep !== speedPop) speedPop.hidden = true;
+                    if (qualityPop && keep !== qualityPop) qualityPop.hidden = true;
+                    if (audioPop && keep !== audioPop) audioPop.hidden = true;
+                    if (subPop && keep !== subPop) subPop.hidden = true;
+                };
+                const showQualityToast = (msg) => {
+                    if (!qToastEl || !msg) return;
+                    clearTimeout(qToastTimer);
+                    qToastEl.textContent = msg;
+                    qToastEl.classList.add('is-show');
+                    qToastTimer = setTimeout(() => qToastEl.classList.remove('is-show'), 2500);
+                };
                 const escHls = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+                const pickPreferredSubTrack = (subTracks) => {
+                    if (!Array.isArray(subTracks) || !subTracks.length) return -1;
+                    const txt = tr => `${tr?.name || ''} ${tr?.lang || ''}`.toLowerCase();
+                    const isEng = s => /(?:^|\b)(?:en|eng|english)(?:\b|$)/.test(s);
+                    const sdhEng = subTracks.findIndex(tr => { const s = txt(tr); return /\bsdh\b/.test(s) && isEng(s); });
+                    if (sdhEng >= 0) return sdhEng;
+                    const normEng = subTracks.findIndex(tr => isEng(txt(tr)));
+                    return normEng >= 0 ? normEng : 0;
+                };
+                const renderSmartSubOverlay = () => {
+                    if (!subOverlayEl) return;
+                    const tracks = video.textTracks;
+                    const subOn = cloudHls ? Number(cloudHls.subtitleTrack) >= 0 : false;
+                    if (!tracks || !tracks.length || (cloudHls && !subOn)) {
+                        subOverlayEl.hidden = true;
+                        subOverlayEl.innerHTML = '';
+                        return;
+                    }
+                    const lines = [];
+                    for (let i = 0; i < tracks.length; i++) {
+                        const tr = tracks[i];
+                        if (!tr || tr.mode === 'disabled') continue;
+                        const cues = tr.activeCues;
+                        if (cues && cues.length) {
+                            for (let j = 0; j < cues.length; j++) {
+                                const t = String(cues[j]?.text || '').replace(/<[^>]+>/g, '').trim();
+                                if (t) lines.push(t);
+                            }
+                        }
+                    }
+                    if (lines.length) {
+                        subOverlayEl.innerHTML = `<span class="psp-sub-line">${escHls(lines.join('\n'))}</span>`;
+                        subOverlayEl.hidden = false;
+                    } else {
+                        subOverlayEl.hidden = true;
+                        subOverlayEl.innerHTML = '';
+                    }
+                };
+                const bindSmartSubtitleTracks = () => {
+                    const tracks = video.textTracks;
+                    if (!tracks) return;
+                    shell?.classList.add('has-smart-subs');
+                    const curS = cloudHls ? Number(cloudHls.subtitleTrack) : -1;
+                    for (let i = 0; i < tracks.length; i++) {
+                        const tr = tracks[i];
+                        if (!tr) continue;
+                        tr.mode = (curS >= 0 && i === curS) ? 'hidden' : 'disabled';
+                        if (!tr._pspCueBound) {
+                            tr._pspCueBound = true;
+                            tr.addEventListener('cuechange', renderSmartSubOverlay);
+                        }
+                    }
+                    renderSmartSubOverlay();
+                };
+                video.textTracks?.addEventListener?.('addtrack', bindSmartSubtitleTracks, { signal: rootAc.signal });
+                const applyDefaultPreferredSub = () => {
+                    if (hlsSubAutoInit || !cloudHls) return;
+                    const subTracks = Array.isArray(cloudHls.subtitleTracks) ? cloudHls.subtitleTracks : [];
+                    if (!subTracks.length) return;
+                    hlsSubAutoInit = true;
+                    const prefIdx = pickPreferredSubTrack(subTracks);
+                    if (prefIdx >= 0) {
+                        lastSubTrackIdx = prefIdx;
+                        cloudHls.subtitleTrack = prefIdx;
+                        cloudHls.subtitleDisplay = false;
+                        bindSmartSubtitleTracks();
+                    }
+                };
                 const syncHlsTracksUi = () => {
                     const hls = cloudHls;
                     const levels = Array.isArray(hls?.levels) ? hls.levels : [];
                     const audioTracks = Array.isArray(hls?.audioTracks) ? hls.audioTracks : [];
                     const subTracks = Array.isArray(hls?.subtitleTracks) ? hls.subtitleTracks : [];
-                    if (hlsQualityRow && hlsQualityList) {
-                        if (levels.length > 1) {
-                            const isAuto = Boolean(hls.autoLevelEnabled) || Number(hls.currentLevel) < 0;
-                            const curLv = Number(hls.loadLevel >= 0 ? hls.loadLevel : hls.currentLevel);
-                            const btns = [`<button type="button" class="psp-chip${isAuto ? ' is-on' : ''}" data-psp-hls-lvl="-1">Auto</button>`];
-                            levels.forEach((lv, idx) => {
-                                const lbl = lv.height ? `${lv.height}p` : (lv.name || `Q${idx + 1}`);
-                                const active = !isAuto && Number(hls.currentLevel) === idx;
-                                btns.push(`<button type="button" class="psp-chip${active ? ' is-on' : ''}" data-psp-hls-lvl="${idx}">${escHls(lbl)}</button>`);
-                            });
-                            hlsQualityList.innerHTML = btns.join('');
-                            hlsQualityRow.hidden = false;
-                            if (hlsQualityBtn) {
-                                const curH = curLv >= 0 && levels[curLv]?.height ? `${levels[curLv].height}p` : '';
-                                hlsQualityBtn.textContent = isAuto ? (curH ? `Auto (${curH})` : 'Auto') : (curH || 'HD');
-                                hlsQualityBtn.hidden = false;
-                            }
-                        } else {
-                            hlsQualityRow.hidden = true;
-                            if (hlsQualityBtn) hlsQualityBtn.hidden = true;
+                    if (levels.length > 1) {
+                        const isAuto = Boolean(hls.autoLevelEnabled) || Number(hls.currentLevel) < 0;
+                        const curLv = Number(hls.loadLevel >= 0 ? hls.loadLevel : hls.currentLevel);
+                        const btns = [`<button type="button" class="psp-chip${isAuto ? ' is-on' : ''}" data-psp-hls-lvl="-1">Auto</button>`];
+                        levels.forEach((lv, idx) => {
+                            const lbl = lv.height ? `${lv.height}p` : (lv.name || `Q${idx + 1}`);
+                            const active = !isAuto && Number(hls.currentLevel) === idx;
+                            btns.push(`<button type="button" class="psp-chip${active ? ' is-on' : ''}" data-psp-hls-lvl="${idx}">${escHls(lbl)}</button>`);
+                        });
+                        const qHtml = btns.join('');
+                        if (hlsQualityList) hlsQualityList.innerHTML = qHtml;
+                        if (popQualityList) popQualityList.innerHTML = qHtml;
+                        if (hlsQualityRow) hlsQualityRow.hidden = false;
+                        if (hlsQualityBtn) {
+                            const curH = curLv >= 0 && levels[curLv]?.height ? `${levels[curLv].height}p` : '';
+                            hlsQualityBtn.textContent = isAuto ? (curH ? `Auto (${curH})` : 'Auto') : (curH || 'HD');
+                            hlsQualityBtn.hidden = false;
                         }
+                    } else {
+                        if (hlsQualityRow) hlsQualityRow.hidden = true;
+                        if (hlsQualityBtn) hlsQualityBtn.hidden = true;
                     }
-                    if (hlsAudioRow && hlsAudioList) {
-                        if (audioTracks.length > 1) {
-                            const curA = Number(hls.audioTrack);
-                            hlsAudioList.innerHTML = audioTracks.map((tr, idx) => {
-                                const lbl = tr.name || tr.lang || `Audio ${idx + 1}`;
-                                return `<button type="button" class="psp-chip${curA === idx ? ' is-on' : ''}" data-psp-hls-aud="${idx}">${escHls(lbl)}</button>`;
-                            }).join('');
-                            hlsAudioRow.hidden = false;
-                        } else {
-                            hlsAudioRow.hidden = true;
+                    if (audioTracks.length > 1) {
+                        const curA = Number(hls.audioTrack);
+                        const aHtml = audioTracks.map((tr, idx) => {
+                            const lbl = tr.name || tr.lang || `Audio ${idx + 1}`;
+                            return `<button type="button" class="psp-chip${curA === idx ? ' is-on' : ''}" data-psp-hls-aud="${idx}">${escHls(lbl)}</button>`;
+                        }).join('');
+                        if (hlsAudioList) hlsAudioList.innerHTML = aHtml;
+                        if (popAudioList) popAudioList.innerHTML = aHtml;
+                        if (hlsAudioRow) hlsAudioRow.hidden = false;
+                        if (hlsAudioBtn) {
+                            const curLbl = audioTracks[curA]?.lang?.toUpperCase() || audioTracks[curA]?.name || 'Audio';
+                            hlsAudioBtn.textContent = `Audio: ${curLbl}`;
+                            hlsAudioBtn.hidden = false;
                         }
+                    } else {
+                        if (hlsAudioRow) hlsAudioRow.hidden = true;
+                        if (hlsAudioBtn) hlsAudioBtn.hidden = true;
                     }
-                    if (hlsSubRow && hlsSubList) {
-                        if (subTracks.length > 0) {
-                            const curS = Number(hls.subtitleTrack);
-                            const btns = [`<button type="button" class="psp-chip${curS < 0 ? ' is-on' : ''}" data-psp-hls-sub="-1">Off</button>`];
-                            subTracks.forEach((tr, idx) => {
-                                const lbl = tr.name || tr.lang || `Sub ${idx + 1}`;
-                                btns.push(`<button type="button" class="psp-chip${curS === idx ? ' is-on' : ''}" data-psp-hls-sub="${idx}">${escHls(lbl)}</button>`);
-                            });
-                            hlsSubList.innerHTML = btns.join('');
-                            hlsSubRow.hidden = false;
-                        } else {
-                            hlsSubRow.hidden = true;
+                    if (subTracks.length > 0) {
+                        const curS = Number(hls.subtitleTrack);
+                        if (curS >= 0) lastSubTrackIdx = curS;
+                        const btns = [`<button type="button" class="psp-chip${curS < 0 ? ' is-on' : ''}" data-psp-hls-sub="-1">Off</button>`];
+                        subTracks.forEach((tr, idx) => {
+                            const lbl = tr.name || tr.lang || `Sub ${idx + 1}`;
+                            btns.push(`<button type="button" class="psp-chip${curS === idx ? ' is-on' : ''}" data-psp-hls-sub="${idx}">${escHls(lbl)}</button>`);
+                        });
+                        const sHtml = btns.join('');
+                        if (hlsSubList) hlsSubList.innerHTML = sHtml;
+                        if (popSubList) popSubList.innerHTML = sHtml;
+                        if (hlsSubRow) hlsSubRow.hidden = false;
+                        if (hlsCcBtn) {
+                            hlsCcBtn.hidden = false;
+                            hlsCcBtn.classList.toggle('is-on', curS >= 0);
                         }
+                    } else {
+                        if (hlsSubRow) hlsSubRow.hidden = true;
+                        if (hlsCcBtn) hlsCcBtn.hidden = true;
+                        renderSmartSubOverlay();
                     }
                 };
                 if (hlsQualityBtn) hlsQualityBtn.onclick = () => {
-                    if (speedPop) speedPop.hidden = true;
-                    moreDrawer.hidden = false;
-                    syncHlsTracksUi();
+                    const openNext = Boolean(qualityPop?.hidden);
+                    closeAllDrawers(qualityPop);
+                    if (openNext) syncHlsTracksUi();
+                    if (qualityPop) qualityPop.hidden = !openNext;
                     wakeUi();
                 };
+                if (hlsAudioBtn) hlsAudioBtn.onclick = () => {
+                    const openNext = Boolean(audioPop?.hidden);
+                    closeAllDrawers(audioPop);
+                    if (openNext) syncHlsTracksUi();
+                    if (audioPop) audioPop.hidden = !openNext;
+                    wakeUi();
+                };
+                if (hlsCcBtn) {
+                    let ccHoldTimer = 0, ccHeld = false;
+                    hlsCcBtn.addEventListener('pointerdown', () => {
+                        ccHeld = false;
+                        clearTimeout(ccHoldTimer);
+                        ccHoldTimer = setTimeout(() => {
+                            ccHeld = true;
+                            closeAllDrawers(subPop);
+                            syncHlsTracksUi();
+                            if (subPop) subPop.hidden = false;
+                            wakeUi();
+                        }, 420);
+                    });
+                    const cancelCcHold = () => clearTimeout(ccHoldTimer);
+                    hlsCcBtn.addEventListener('pointercancel', cancelCcHold);
+                    hlsCcBtn.addEventListener('pointerleave', cancelCcHold);
+                    hlsCcBtn.addEventListener('contextmenu', e => {
+                        e.preventDefault();
+                        clearTimeout(ccHoldTimer);
+                        ccHeld = true;
+                        closeAllDrawers(subPop);
+                        syncHlsTracksUi();
+                        if (subPop) subPop.hidden = false;
+                        wakeUi();
+                    });
+                    hlsCcBtn.onclick = () => {
+                        clearTimeout(ccHoldTimer);
+                        if (ccHeld) { ccHeld = false; return; }
+                        if (!cloudHls) return;
+                        const subTracks = Array.isArray(cloudHls.subtitleTracks) ? cloudHls.subtitleTracks : [];
+                        if (!subTracks.length) return;
+                        const curS = Number(cloudHls.subtitleTrack);
+                        if (curS >= 0) {
+                            lastSubTrackIdx = curS;
+                            cloudHls.subtitleTrack = -1;
+                            cloudHls.subtitleDisplay = false;
+                            showHud('Subtitles: Off');
+                        } else {
+                            const tgt = (lastSubTrackIdx >= 0 && lastSubTrackIdx < subTracks.length) ? lastSubTrackIdx : pickPreferredSubTrack(subTracks);
+                            cloudHls.subtitleTrack = tgt;
+                            cloudHls.subtitleDisplay = false;
+                            const sLbl = subTracks[tgt]?.name || subTracks[tgt]?.lang || 'On';
+                            showHud(`Subtitles: ${sLbl}`);
+                        }
+                        bindSmartSubtitleTracks();
+                        syncHlsTracksUi();
+                    };
+                }
+                if (speedShortBtn) speedShortBtn.onclick = () => {
+                    const openNext = Boolean(speedPop?.hidden);
+                    closeAllDrawers(speedPop);
+                    if (speedPop) speedPop.hidden = !openNext;
+                    wakeUi();
+                };
+                root.querySelectorAll('[data-psp-pop-close]').forEach(btn => {
+                    btn.addEventListener('click', () => { closeAllDrawers(); wakeUi(); });
+                });
+                root.querySelector('[data-psp-speed-close]')?.addEventListener('click', () => { if (speedPop) speedPop.hidden = true; wakeUi(); });
+                root.querySelector('[data-psp-speed-reset]')?.addEventListener('click', () => applyPlaybackSpeed(1));
+                speedRange?.addEventListener('input', () => {
+                    const sIdx = Number(speedRange.value);
+                    if (sIdx >= 0 && sIdx < speeds.length) applyPlaybackSpeed(speeds[sIdx]);
+                });
                 root.querySelector('[data-psp-more]').onclick = () => {
                     const openNext = Boolean(moreDrawer?.hidden);
-                    if (speedPop) speedPop.hidden = true;
+                    closeAllDrawers(moreDrawer);
                     if (openNext) syncHlsTracksUi();
                     moreDrawer.hidden = !openNext;
                     wakeUi();
@@ -3346,6 +3548,7 @@ window.openSourcePlayer = function(links, options = {}) {
                             showHud(`Quality: ${h ? h + 'p' : 'Fixed'}`);
                         }
                         syncHlsTracksUi();
+                        if (qualityPop && !qualityPop.hidden) qualityPop.hidden = true;
                         return;
                     }
                     const hlsAudBtn = e.target.closest('[data-psp-hls-aud]');
@@ -3355,16 +3558,20 @@ window.openSourcePlayer = function(links, options = {}) {
                         const aLbl = cloudHls.audioTracks?.[aIdx]?.name || cloudHls.audioTracks?.[aIdx]?.lang || `Audio ${aIdx + 1}`;
                         showHud(`Audio: ${aLbl}`);
                         syncHlsTracksUi();
+                        if (audioPop && !audioPop.hidden) audioPop.hidden = true;
                         return;
                     }
                     const hlsSubBtn = e.target.closest('[data-psp-hls-sub]');
                     if (hlsSubBtn && cloudHls) {
                         const sIdx = Number(hlsSubBtn.getAttribute('data-psp-hls-sub'));
+                        if (sIdx >= 0) lastSubTrackIdx = sIdx;
                         cloudHls.subtitleTrack = sIdx;
-                        cloudHls.subtitleDisplay = sIdx >= 0;
+                        cloudHls.subtitleDisplay = false;
                         const sLbl = sIdx < 0 ? 'Off' : (cloudHls.subtitleTracks?.[sIdx]?.name || cloudHls.subtitleTracks?.[sIdx]?.lang || `Sub ${sIdx + 1}`);
                         showHud(`Subtitles: ${sLbl}`);
+                        bindSmartSubtitleTracks();
                         syncHlsTracksUi();
+                        if (subPop && !subPop.hidden) subPop.hidden = true;
                         return;
                     }
                     const spdBtn = e.target.closest('[data-psp-speed-val]');
@@ -3490,7 +3697,7 @@ window.openSourcePlayer = function(links, options = {}) {
                         const dx = isCssRot ? ((e.clientY || gStartY) - gStartY) : ((e.clientX || gStartX) - gStartX);
                         seekToSec(gStartVal + Math.round(dx * 0.25));
                     } else if (!gMode && !tapMoved && e.type === 'pointerup' && !locked && !e.target.closest('button,a,input,iframe,.psp-resume-bar')) {
-                        if ((ccDrawer && !ccDrawer.hidden) || !moreDrawer.hidden || (speedPop && !speedPop.hidden) || (audioDrawer && !audioDrawer.hidden)) {
+                        if ((ccDrawer && !ccDrawer.hidden) || !moreDrawer.hidden || (speedPop && !speedPop.hidden) || (qualityPop && !qualityPop.hidden) || (audioPop && !audioPop.hidden) || (subPop && !subPop.hidden) || (audioDrawer && !audioDrawer.hidden)) {
                             clearTimeout(singleTapTimer);
                             closeAllDrawers();
                             wakeUi();
@@ -3526,7 +3733,7 @@ window.openSourcePlayer = function(links, options = {}) {
                 const onKey = e => {
                     if (!root.isConnected || document.getElementById('provider-player-view') || e.target.closest('input,textarea')) return;
                     if (e.key === 'Escape') {
-                        if ((ccDrawer && !ccDrawer.hidden) || !moreDrawer.hidden || (speedPop && !speedPop.hidden) || (audioDrawer && !audioDrawer.hidden)) { closeAllDrawers(); }
+                        if ((ccDrawer && !ccDrawer.hidden) || !moreDrawer.hidden || (speedPop && !speedPop.hidden) || (qualityPop && !qualityPop.hidden) || (audioPop && !audioPop.hidden) || (subPop && !subPop.hidden) || (audioDrawer && !audioDrawer.hidden)) { closeAllDrawers(); }
                         else closePlayer();
                     } else if (e.key === ' ' || e.key.toLowerCase() === 'k') { e.preventDefault(); playBtn.click(); }
                     else if (e.key === 'ArrowLeft') { seekToSec(getSeekBaseSec() - 5, '-5s'); }
