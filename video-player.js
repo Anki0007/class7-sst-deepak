@@ -1235,10 +1235,10 @@ window.openSourcePlayer = function(links, options = {}) {
 .psp-mini-pop{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:max(60px,calc(env(safe-area-inset-bottom) + 56px));z-index:43;width:min(280px,calc(100% - 20px));max-height:calc(100vh - 104px);max-height:calc(100dvh - 104px);overflow-y:auto;padding:10px;border-radius:14px;background:#0d1628;border:1px solid rgba(56,189,248,.48);display:flex;flex-direction:column;gap:8px;font-size:11px;box-shadow:0 12px 28px rgba(0,0,0,.72)}
 .psp-q-toast{position:absolute;top:max(54px,calc(env(safe-area-inset-top) + 48px));left:max(12px,env(safe-area-inset-left));z-index:21;padding:4px 10px;border-radius:999px;background:rgba(9,13,22,.88);border:1px solid rgba(56,189,248,.46);color:#e0f2fe;font:850 10.5px/1.2 system-ui,sans-serif;pointer-events:none;opacity:0;transition:opacity .18s ease}
 .psp-q-toast.is-show{opacity:1}
-.psp-sub-overlay{position:absolute;left:50%;bottom:max(78px,calc(env(safe-area-inset-bottom) + 74px));transform:translateX(-50%);z-index:15;max-width:min(90%,720px);padding:0 10px;text-align:center;pointer-events:none;transition:bottom .18s ease}
+.psp-sub-overlay{position:absolute;left:50%;bottom:max(78px,calc(env(safe-area-inset-bottom) + 74px));transform:translateX(-50%);z-index:15;max-width:min(88%,680px);padding:0 10px;text-align:center;pointer-events:none;transition:bottom .18s ease}
 #pro-stream-player-modal.is-ui-hidden .psp-sub-overlay{bottom:max(18px,calc(env(safe-area-inset-bottom) + 14px))}
-.psp-sub-line{display:inline-block;padding:3px 9px;border-radius:6px;background:rgba(2,6,23,.74);color:#fef08a;font:750 clamp(13px,2.2vw,18px)/1.35 system-ui,sans-serif;text-shadow:0 1px 3px rgba(0,0,0,.95);white-space:pre-line}
-.psp-shell.has-smart-subs video::-webkit-media-text-track-container{display:none!important}
+.psp-sub-line{display:inline-block;padding:4px 12px;border-radius:8px;background:rgba(2,6,23,.82);color:#fef08a;font:800 clamp(16px,3.2vw,22px)/1.38 system-ui,sans-serif;text-shadow:0 1px 4px rgba(0,0,0,1);white-space:pre-line}
+.psp-shell.has-smart-subs video::-webkit-media-text-track-container{display:none!important;opacity:0!important;visibility:hidden!important}
 .psp-ext-prompt{position:absolute;left:50%;top:max(54px,calc(env(safe-area-inset-top) + 48px));transform:translateX(-50%);z-index:22;width:min(360px,calc(100% - 24px));padding:9px 11px;border-radius:12px;background:#0b1324;border:1.5px solid rgba(56,189,248,.6);color:#f8fafc;display:flex;flex-direction:column;gap:7px;font-size:11px;box-shadow:0 6px 18px rgba(0,0,0,.68)}
 #pro-stream-player-modal.is-css-rotated .psp-ext-prompt,#pro-stream-player-modal.is-css-rotated-to-portrait .psp-ext-prompt{width:min(360px,calc(var(--psp-vh,100vh) - 36px))}
 .psp-ext-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
@@ -2031,6 +2031,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     if (cloudHls) { cloudHls.destroy(); cloudHls = null; }
                     if (cloudDash) { cloudDash.reset(); cloudDash = null; }
                     hlsSubAutoInit = false;
+                    userDisabledSubs = false;
                     lastAutoQToastLevel = -1;
                     syncHlsTracksUi();
                     if (curEngine === 'cloudflare') video.crossOrigin = 'anonymous';
@@ -2058,7 +2059,7 @@ window.openSourcePlayer = function(links, options = {}) {
                             abrBandWidthUpFactor: 0.85,
                             ...(startAt > 0 ? { startPosition: startAt } : {})
                         });
-                        cloudHls.subtitleDisplay = false;
+                        cloudHls.subtitleDisplay = true;
                         cloudHls.subtitleTrack = -1;
                         cloudHls.on(Hls.Events.ERROR, (_event, data) => {
                             if (!data?.fatal) return;
@@ -2067,7 +2068,7 @@ window.openSourcePlayer = function(links, options = {}) {
                         cloudHls.on(Hls.Events.MANIFEST_PARSED, () => {
                             applyDefaultPreferredSub();
                             syncHlsTracksUi();
-                            setTimeout(bindSmartSubtitleTracks, 120);
+                            setTimeout(() => { applyDefaultPreferredSub(); bindSmartSubtitleTracks(); }, 120);
                             video.play().catch(error => {
                                 if (error?.name === 'NotAllowedError' || error?.name === 'AbortError') return;
                                 advanceFallback(video.currentTime || startAt || 0);
@@ -2077,10 +2078,25 @@ window.openSourcePlayer = function(links, options = {}) {
                             applyDefaultPreferredSub();
                             bindSmartSubtitleTracks();
                         }, { once: true });
+                        video.addEventListener('timeupdate', () => {
+                            if (userDisabledSubs || !cloudHls) return;
+                            if (Number(cloudHls.subtitleTrack) < 0 && Array.isArray(cloudHls.subtitleTracks) && cloudHls.subtitleTracks.length) {
+                                applyDefaultPreferredSub();
+                            }
+                            bindSmartSubtitleTracks();
+                        });
                         if (Hls.Events.CUES_PARSED) {
                             cloudHls.on(Hls.Events.CUES_PARSED, () => {
                                 bindSmartSubtitleTracks();
                                 renderSmartSubOverlay();
+                            });
+                        }
+                        if (Hls.Events.FRAG_LOADED) {
+                            cloudHls.on(Hls.Events.FRAG_LOADED, () => {
+                                if (!userDisabledSubs) {
+                                    applyDefaultPreferredSub();
+                                    bindSmartSubtitleTracks();
+                                }
                             });
                         }
                         cloudHls.on(Hls.Events.LEVEL_SWITCHED, (_ev, data) => {
@@ -3309,7 +3325,7 @@ window.openSourcePlayer = function(links, options = {}) {
                 const popQualityList = root.querySelector('[data-psp-pop-quality-list]');
                 const popAudioList = root.querySelector('[data-psp-pop-audio-list]');
                 const popSubList = root.querySelector('[data-psp-pop-sub-list]');
-                let hlsSubAutoInit = false, lastSubTrackIdx = 0, lastAutoQToastLevel = -1, qToastTimer = 0;
+                let hlsSubAutoInit = false, userDisabledSubs = false, lastSubTrackIdx = 0, lastAutoQToastLevel = -1, qToastTimer = 0;
 
                 const closeAllDrawers = (keep = null) => {
                     if (moreDrawer && keep !== moreDrawer) moreDrawer.hidden = true;
@@ -3397,15 +3413,16 @@ window.openSourcePlayer = function(links, options = {}) {
                 };
                 video.textTracks?.addEventListener?.('addtrack', bindSmartSubtitleTracks, { signal: rootAc.signal });
                 const applyDefaultPreferredSub = () => {
-                    if (hlsSubAutoInit || !cloudHls) return;
+                    if (userDisabledSubs || !cloudHls) return;
                     const subTracks = Array.isArray(cloudHls.subtitleTracks) ? cloudHls.subtitleTracks : [];
                     if (!subTracks.length) return;
+                    if (hlsSubAutoInit && Number(cloudHls.subtitleTrack) >= 0) return;
                     hlsSubAutoInit = true;
                     const prefIdx = pickPreferredSubTrack(subTracks);
                     if (prefIdx >= 0) {
                         lastSubTrackIdx = prefIdx;
+                        cloudHls.subtitleDisplay = true;
                         cloudHls.subtitleTrack = prefIdx;
-                        cloudHls.subtitleDisplay = false;
                         bindSmartSubtitleTracks();
                     }
                 };
@@ -3523,14 +3540,16 @@ window.openSourcePlayer = function(links, options = {}) {
                         if (!subTracks.length) return;
                         const curS = Number(cloudHls.subtitleTrack);
                         if (curS >= 0) {
+                            userDisabledSubs = true;
                             lastSubTrackIdx = curS;
                             cloudHls.subtitleTrack = -1;
                             cloudHls.subtitleDisplay = false;
                             showHud('Subtitles: Off');
                         } else {
+                            userDisabledSubs = false;
                             const tgt = (lastSubTrackIdx >= 0 && lastSubTrackIdx < subTracks.length) ? lastSubTrackIdx : pickPreferredSubTrack(subTracks);
+                            cloudHls.subtitleDisplay = true;
                             cloudHls.subtitleTrack = tgt;
-                            cloudHls.subtitleDisplay = false;
                             const sLbl = subTracks[tgt]?.name || subTracks[tgt]?.lang || 'On';
                             showHud(`Subtitles: ${sLbl}`);
                         }
@@ -3594,9 +3613,10 @@ window.openSourcePlayer = function(links, options = {}) {
                     const hlsSubBtn = e.target.closest('[data-psp-hls-sub]');
                     if (hlsSubBtn && cloudHls) {
                         const sIdx = Number(hlsSubBtn.getAttribute('data-psp-hls-sub'));
+                        userDisabledSubs = sIdx < 0;
                         if (sIdx >= 0) lastSubTrackIdx = sIdx;
+                        cloudHls.subtitleDisplay = sIdx >= 0;
                         cloudHls.subtitleTrack = sIdx;
-                        cloudHls.subtitleDisplay = false;
                         const sLbl = sIdx < 0 ? 'Off' : (cloudHls.subtitleTracks?.[sIdx]?.name || cloudHls.subtitleTracks?.[sIdx]?.lang || `Sub ${sIdx + 1}`);
                         showHud(`Subtitles: ${sLbl}`);
                         bindSmartSubtitleTracks();
