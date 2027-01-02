@@ -10841,9 +10841,9 @@
     const heroSlides = collectHeroSlides(item).map(moderatedArtwork);
     const blurCls = adultInfo.blur ? " mr-adult-blur" : "";
     const heroBgHtml = `<div class="mr-cinema-slide is-layer-a" data-mr-hero-slide="a"><canvas class="mr-cinema-bg-stretch${blurCls}" data-mr-hero-bg-stretch width="48" height="64" aria-hidden="true"></canvas><img class="mr-cinema-bg-img is-layer-a${blurCls}" data-mr-hero-bg="a" data-mr-hero-bg-img ${heroSlides[0] ? `src="${esc(heroSlides[0])}"` : ""} alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" /></div>`;
-    const eyebrowParts = [esc(getMediaTypeLabel(item).toUpperCase())];
-    if (item.seasonNum && item.episodeNum) eyebrowParts.push(`S${String(item.seasonNum).padStart(2, "0")}E${String(item.episodeNum).padStart(2, "0")}`);
-    if (item.runtime) eyebrowParts.push(esc(item.runtime));
+    const heroTrendBadge = heroTrendingHTML(item);
+    const ribbonTypeSlug = getMediaTypeLabel(item).replace(/[^a-z0-9]+/gi, "-").toLowerCase() || "show";
+    const ribbonTypeLabel = displayMediaType(item).toUpperCase();
 
     const detailHtml = `
       <div class="mr-cinema-hero has-detail-fade-anchor${state.activeDetailState.trailerOpen ? " has-trailer-open" : ""}${(ageGateBanner || quotaSlots.topHtml) ? " has-detail-notice" : ""}">
@@ -10866,19 +10866,10 @@
             </div>
           </div>
           <div class="mr-hero-info">
-            <div class="mr-hero-eyebrow">
-              <span>${eyebrowParts.join(" · ")}</span>
-            </div>
-            <h2 class="mr-hero-title" data-mr-copy-title role="button" tabindex="0" title="Tap to copy name with year">${st ? `<span class="mr-detail-status-led ${esc(st.cls)}" role="img" aria-label="${esc(st.label)}"></span>` : ""}${esc(item.title)}</h2>
+            <h2 class="mr-hero-title" data-mr-copy-title role="button" tabindex="0" title="Tap to copy name with year">${heroTrendBadge ? `${heroTrendBadge} ` : ""}${esc(item.title)}</h2>
             ${item.tagline ? `<p class="mr-hero-tagline" data-mr-hero-tagline>${esc(item.tagline)}</p>` : ""}
             ${item.altTitle ? `<div class="mr-hero-alt">${esc(item.altTitle)}</div>` : ""}
             ${item.parentShow ? `<div class="mr-hero-parent">${esc(item.parentShow)}</div>` : ""}
-            <div class="mr-hero-rating-row" data-mr-hero-rating-source="${esc(item.rating ? (item.ratingSource || "Rating") : "")}" data-mr-hero-rating-val="${item.rating ? Number(item.rating).toFixed(1) : ""}">
-              <span data-mr-hero-rating-slot>${renderProviderBrand(item.ratingSource, true)}${renderProviderScore(item.rating, item.ratingSource)}</span>
-              <span data-mr-hero-age-slot>${cleanAge ? `<span class="mr-age-chip ${cleanAge.tier}">${esc(cleanAge.short)}</span>` : ""}</span>
-              ${heroTrendingHTML(item)}
-              ${renderProviderVotes(item.ratingVotes)}
-            </div>
           </div>
         </div>
         ${item.genres?.length ? `<div class="mr-genre-row">${item.genres.slice(0, 4).map(g => `<span class="mr-genre-pill">${esc(g)}</span>`).join("")}</div>` : ""}
@@ -10907,7 +10898,7 @@
             <span class="mr-score-sub mr-release-status">${st ? `<span class="mr-detail-status-led ${esc(st.cls)}" aria-hidden="true"></span>${esc(st.label)}` : esc(item.airDate ? formatShortDate(item.airDate) : "Timeline")}</span>
           </div>
           <div class="mr-score-cell">
-            <span class="mr-score-k">${isSeriesLike ? "Episodes" : "Length"}</span>
+            <span class="mr-score-k"><span class="mr-ribbon-type-tag is-${esc(ribbonTypeSlug)}">${esc(ribbonTypeLabel)}</span></span>
             <span class="mr-score-v" data-mr-score-ep style="color:${isSeriesLike ? "var(--mr-cyan)" : "var(--mr-text)"}">${esc(seasonStatVal)}</span>
             <span class="mr-score-sub">${esc(seasonStatSub)}</span>
           </div>
