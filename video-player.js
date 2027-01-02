@@ -2050,12 +2050,17 @@ window.openSourcePlayer = function(links, options = {}) {
                         cloudHls = new Hls({
                             enableWorker: true,
                             lowLatencyMode: false,
-                            maxBufferLength: 24,
-                            maxMaxBufferLength: 48,
+                            startLevel: 0,
+                            maxBufferLength: 30,
+                            maxMaxBufferLength: 60,
                             backBufferLength: 15,
-                            startLevel: -1,
+                            highBufferWatchdogPeriod: 2,
+                            nudgeMaxRetry: 5,
+                            fragLoadingMaxRetry: 6,
+                            abrEwmaFastLive: 2.0,
+                            abrEwmaSlowLive: 4.0,
                             abrEwmaDefaultEstimate: (navigator.connection?.downlink && navigator.connection.downlink >= 1.5) ? Math.round(navigator.connection.downlink * 850000) : 2500000,
-                            abrBandWidthFactor: 0.95,
+                            abrBandWidthFactor: 0.9,
                             abrBandWidthUpFactor: 0.85,
                             ...(startAt > 0 ? { startPosition: startAt } : {})
                         });
