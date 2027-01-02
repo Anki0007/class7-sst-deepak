@@ -1237,7 +1237,13 @@ window.openSourcePlayer = function(links, options = {}) {
 .psp-q-toast.is-show{opacity:1}
 .psp-sub-overlay{position:absolute;left:50%;bottom:max(78px,calc(env(safe-area-inset-bottom) + 74px));transform:translateX(-50%);z-index:15;max-width:min(88%,680px);padding:0 10px;text-align:center;pointer-events:none;transition:bottom .18s ease}
 #pro-stream-player-modal.is-ui-hidden .psp-sub-overlay{bottom:max(18px,calc(env(safe-area-inset-bottom) + 14px))}
-.psp-sub-line{display:inline-block;padding:4px 12px;border-radius:8px;background:rgba(2,6,23,.82);color:#fef08a;font:800 clamp(16px,3.2vw,22px)/1.38 system-ui,sans-serif;text-shadow:0 1px 4px rgba(0,0,0,1);white-space:pre-line}
+.psp-sub-line{display:inline-block;padding:4px 10px;border-radius:7px;background:rgba(2,6,23,.82);color:#fef08a;font-family:system-ui,sans-serif;font-weight:800;font-size:calc(clamp(12px,2.4vw,16.5px) * var(--psp-sub-scale,1));line-height:1.38;text-shadow:0 1px 4px rgba(0,0,0,1);white-space:pre-line}
+.psp-sub-size-box{display:flex;flex-direction:column;gap:6px;padding-top:6px;border-top:1px solid rgba(148,163,184,.22)}
+.psp-sub-rod-wrap{position:relative;height:26px;border-radius:999px;background:rgba(15,23,42,.92);border:1px solid rgba(56,189,248,.42);overflow:hidden;display:flex;align-items:center}
+.psp-sub-rod-fill{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,rgba(14,165,233,.48),rgba(34,211,238,.78));pointer-events:none}
+.psp-sub-rod{position:relative;z-index:2;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;touch-action:none}
+.psp-sub-rod-lbl{position:absolute;left:12px;right:12px;z-index:1;display:flex;justify-content:space-between;font:850 10px/1 system-ui,sans-serif;color:#e0f2fe;pointer-events:none}
+.psp-sub-preview-box{padding:8px;border-radius:10px;background:#020617;border:1px solid rgba(148,163,184,.24);text-align:center;min-height:42px;display:flex;align-items:center;justify-content:center}
 .psp-shell.has-smart-subs video::-webkit-media-text-track-container{display:none!important;opacity:0!important;visibility:hidden!important}
 .psp-ext-prompt{position:absolute;left:50%;top:max(54px,calc(env(safe-area-inset-top) + 48px));transform:translateX(-50%);z-index:22;width:min(360px,calc(100% - 24px));padding:9px 11px;border-radius:12px;background:#0b1324;border:1.5px solid rgba(56,189,248,.6);color:#f8fafc;display:flex;flex-direction:column;gap:7px;font-size:11px;box-shadow:0 6px 18px rgba(0,0,0,.68)}
 #pro-stream-player-modal.is-css-rotated .psp-ext-prompt,#pro-stream-player-modal.is-css-rotated-to-portrait .psp-ext-prompt{width:min(360px,calc(var(--psp-vh,100vh) - 36px))}
@@ -1529,6 +1535,20 @@ window.openSourcePlayer = function(links, options = {}) {
                     <div class="psp-mini-pop" data-psp-sub-pop hidden role="region" aria-label="Subtitles">
                         <div class="psp-speed-head"><strong>Subtitles</strong><button type="button" class="psp-chip" data-psp-pop-close>&times;</button></div>
                         <div class="psp-grp" data-psp-pop-sub-list></div>
+                        <div class="psp-sub-size-box">
+                            <div class="psp-speed-head">
+                                <span>Size: <strong class="psp-speed-cur" data-psp-sub-size-val>100%</strong></span>
+                                <button type="button" class="psp-chip is-reset" data-psp-sub-size-reset>Reset</button>
+                            </div>
+                            <div class="psp-sub-rod-wrap">
+                                <div class="psp-sub-rod-fill" data-psp-sub-rod-fill style="width:28.5%"></div>
+                                <div class="psp-sub-rod-lbl"><span>A-</span><span>A+</span></div>
+                                <input type="range" class="psp-sub-rod" data-psp-sub-size-range min="60" max="200" step="5" value="100" aria-label="Subtitle size">
+                            </div>
+                            <div class="psp-sub-preview-box">
+                                <span class="psp-sub-line" data-psp-sub-preview>This is how subtitles will look!</span>
+                            </div>
+                        </div>
                     </div>
                     <div class="psp-speed-pop" data-psp-speed-pop hidden role="region" aria-label="Playback speed scale">
                         <div class="psp-speed-head">
@@ -3330,6 +3350,22 @@ window.openSourcePlayer = function(links, options = {}) {
                 const popQualityList = root.querySelector('[data-psp-pop-quality-list]');
                 const popAudioList = root.querySelector('[data-psp-pop-audio-list]');
                 const popSubList = root.querySelector('[data-psp-pop-sub-list]');
+                const subSizeRange = root.querySelector('[data-psp-sub-size-range]');
+                const subSizeValEl = root.querySelector('[data-psp-sub-size-val]');
+                const subRodFillEl = root.querySelector('[data-psp-sub-rod-fill]');
+                const subSizeResetBtn = root.querySelector('[data-psp-sub-size-reset]');
+                const applySubtitleScale = (pct) => {
+                    const clamped = Math.max(60, Math.min(200, Math.round(Number(pct) || 100)));
+                    const scale = (clamped / 100).toFixed(2);
+                    shell?.style.setProperty('--psp-sub-scale', scale);
+                    if (subSizeRange) subSizeRange.value = String(clamped);
+                    if (subSizeValEl) subSizeValEl.textContent = `${clamped}%`;
+                    if (subRodFillEl) subRodFillEl.style.width = `${((clamped - 60) / 140 * 100).toFixed(1)}%`;
+                    try { localStorage.setItem('psp_sub_scale_v1', String(clamped)); } catch {}
+                };
+                try { applySubtitleScale(Number(localStorage.getItem('psp_sub_scale_v1') || 100)); } catch { applySubtitleScale(100); }
+                subSizeRange?.addEventListener('input', () => applySubtitleScale(subSizeRange.value));
+                subSizeResetBtn?.addEventListener('click', () => applySubtitleScale(100));
                 let hlsSubAutoInit = false, userDisabledSubs = false, lastSubTrackIdx = 0, lastAutoQToastLevel = -1, qToastTimer = 0;
 
                 const closeAllDrawers = (keep = null) => {
