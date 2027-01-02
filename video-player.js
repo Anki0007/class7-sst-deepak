@@ -1547,6 +1547,14 @@ window.openSourcePlayer = function(links, options = {}) {
                             <div class="psp-sub-preview-box">
                                 <span class="psp-sub-line" data-psp-sub-preview>This is how subtitles will look!</span>
                             </div>
+                            <div class="psp-speed-head">
+                                <span>Sync: <strong class="psp-speed-cur" data-psp-sub-sync-val>0.0s</strong></span>
+                                <div class="psp-grp">
+                                    <button type="button" class="psp-chip" data-psp-sub-sync="-0.5">-0.5s</button>
+                                    <button type="button" class="psp-chip is-reset" data-psp-sub-sync="0">0s</button>
+                                    <button type="button" class="psp-chip" data-psp-sub-sync="0.5">+0.5s</button>
+                                </div>
+                            </div>
                         </div>
                     </div>
                     <div class="psp-speed-pop" data-psp-speed-pop hidden role="region" aria-label="Playback speed scale">
@@ -2051,6 +2059,8 @@ window.openSourcePlayer = function(links, options = {}) {
                     if (cloudDash) { cloudDash.reset(); cloudDash = null; }
                     hlsSubAutoInit = false;
                     userDisabledSubs = false;
+                    directSubCues = [];
+                    directSubCache.clear();
                     lastAutoQToastLevel = -1;
                     syncHlsTracksUi();
                     if (curEngine === 'cloudflare') video.crossOrigin = 'anonymous';
@@ -2110,7 +2120,9 @@ window.openSourcePlayer = function(links, options = {}) {
                                 applyDefaultPreferredSub();
                             }
                             bindSmartSubtitleTracks();
+                            renderSmartSubOverlay();
                         });
+                        video.addEventListener('seeked', renderSmartSubOverlay);
                         if (Hls.Events.CUES_PARSED) {
                             cloudHls.on(Hls.Events.CUES_PARSED, () => {
                                 bindSmartSubtitleTracks();
@@ -3377,6 +3389,63 @@ window.openSourcePlayer = function(links, options = {}) {
                 subSizeRange?.addEventListener('input', () => applySubtitleScale(subSizeRange.value));
                 subSizeResetBtn?.addEventListener('click', () => applySubtitleScale(100));
                 let hlsSubAutoInit = false, userDisabledSubs = false, lastSubTrackIdx = 0, lastAutoQToastLevel = -1, qToastTimer = 0;
+                let directSubCues = [], subSyncOffsetSec = 0;
+                const directSubCache = new Map();
+                const subSyncValEl = root.querySelector('[data-psp-sub-sync-val]');
+                const parseVttTime = (ts) => {
+                    const m = String(ts || '').trim().match(/^(?:(\d+):)?(\d{1,2}):(\d{2})[.,](\d{3})/);
+                    if (!m) return NaN;
+                    return (Number(m[1] || 0) * 3600) + (Number(m[2]) * 60) + Number(m[3]) + (Number(m[4]) / 1000);
+                };
+                const parseVttText = (raw) => {
+                    const blocks = String(raw || '').replace(/\r\n/g, '\n').split(/\n{2,}/);
+                    const cues = [];
+                    for (const blk of blocks) {
+                        const lines = blk.split('\n').map(l => l.trimEnd()).filter(Boolean);
+                        const arrowIdx = lines.findIndex(l => l.includes('-->'));
+                        if (arrowIdx < 0) continue;
+                        const tm = lines[arrowIdx].match(/([^\s]+)\s+-->\s+([^\s]+)/);
+                        if (!tm) continue;
+                        const start = parseVttTime(tm[1]);
+                        const end = parseVttTime(tm[2]);
+                        if (!Number.isFinite(start) || !Number.isFinite(end)) continue;
+                        const text = lines.slice(arrowIdx + 1).join('\n').replace(/<[^>]+>/g, '').trim();
+                        if (text) cues.push({ start, end, text });
+                    }
+                    return cues;
+                };
+                const loadDirectSubTrack = async (trackIdx) => {
+                    if (trackIdx < 0 || !cloudHls) { directSubCues = []; renderSmartSubOverlay(); return; }
+                    const tr = cloudHls.subtitleTracks?.[trackIdx];
+                    const trUrl = String(tr?.url || '').trim();
+                    if (!trUrl) return;
+                    if (directSubCache.has(trUrl)) {
+                        directSubCues = directSubCache.get(trUrl);
+                        renderSmartSubOverlay();
+                        return;
+                    }
+                    try {
+                        let res = await fetch(trUrl);
+                        if (!res.ok) return;
+                        let txt = await res.text();
+                        if (/^\s*#EXTM3U/m.test(txt)) {
+                            const vttLine = txt.split(/\r?\n/).map(s => s.trim()).find(s => s && !s.startsWith('#'));
+                            if (vttLine) {
+                                const vttUrl = new URL(vttLine, trUrl).href;
+                                const r2 = await fetch(vttUrl);
+                                if (r2.ok) txt = await r2.text();
+                            }
+                        }
+                        const cues = parseVttText(txt);
+                        if (cues.length) {
+                            directSubCache.set(trUrl, cues);
+                            if (!userDisabledSubs && Number(cloudHls?.subtitleTrack) === trackIdx) {
+                                directSubCues = cues;
+                                renderSmartSubOverlay();
+                            }
+                        }
+                    } catch {}
+                };
 
                 const closeAllDrawers = (keep = null) => {
                     if (moreDrawer && keep !== moreDrawer) moreDrawer.hidden = true;
@@ -3404,9 +3473,31 @@ window.openSourcePlayer = function(links, options = {}) {
                 };
                 const renderSmartSubOverlay = () => {
                     if (!subOverlayEl) return;
-                    const tracks = video.textTracks;
                     const subOn = cloudHls ? Number(cloudHls.subtitleTrack) >= 0 : false;
-                    if (!tracks || !tracks.length || (cloudHls && !subOn)) {
+                    if (cloudHls && !subOn) {
+                        subOverlayEl.hidden = true;
+                        subOverlayEl.innerHTML = '';
+                        return;
+                    }
+                    if (directSubCues.length) {
+                        const t = (video.currentTime || 0) - subSyncOffsetSec;
+                        const active = [];
+                        for (let i = 0; i < directSubCues.length; i++) {
+                            const c = directSubCues[i];
+                            if (t >= c.start && t <= c.end) active.push(c.text);
+                            else if (c.start > t) break;
+                        }
+                        if (active.length) {
+                            subOverlayEl.innerHTML = `<span class="psp-sub-line">${escHls(active.join('\n'))}</span>`;
+                            subOverlayEl.hidden = false;
+                        } else {
+                            subOverlayEl.hidden = true;
+                            subOverlayEl.innerHTML = '';
+                        }
+                        return;
+                    }
+                    const tracks = video.textTracks;
+                    if (!tracks || !tracks.length) {
                         subOverlayEl.hidden = true;
                         subOverlayEl.innerHTML = '';
                         return;
@@ -3474,6 +3565,7 @@ window.openSourcePlayer = function(links, options = {}) {
                         lastSubTrackIdx = prefIdx;
                         cloudHls.subtitleDisplay = true;
                         cloudHls.subtitleTrack = prefIdx;
+                        loadDirectSubTrack(prefIdx);
                         bindSmartSubtitleTracks();
                     }
                 };
@@ -3601,6 +3693,7 @@ window.openSourcePlayer = function(links, options = {}) {
                             const tgt = (lastSubTrackIdx >= 0 && lastSubTrackIdx < subTracks.length) ? lastSubTrackIdx : pickPreferredSubTrack(subTracks);
                             cloudHls.subtitleDisplay = true;
                             cloudHls.subtitleTrack = tgt;
+                            loadDirectSubTrack(tgt);
                             const sLbl = subTracks[tgt]?.name || subTracks[tgt]?.lang || 'On';
                             showHud(`Subtitles: ${sLbl}`);
                         }
@@ -3661,6 +3754,14 @@ window.openSourcePlayer = function(links, options = {}) {
                         if (audioPop && !audioPop.hidden) audioPop.hidden = true;
                         return;
                     }
+                    const subSyncBtn = e.target.closest('[data-psp-sub-sync]');
+                    if (subSyncBtn) {
+                        const delta = Number(subSyncBtn.getAttribute('data-psp-sub-sync'));
+                        subSyncOffsetSec = delta === 0 ? 0 : Math.round((subSyncOffsetSec + delta) * 10) / 10;
+                        if (subSyncValEl) subSyncValEl.textContent = `${subSyncOffsetSec > 0 ? '+' : ''}${subSyncOffsetSec.toFixed(1)}s`;
+                        renderSmartSubOverlay();
+                        return;
+                    }
                     const hlsSubBtn = e.target.closest('[data-psp-hls-sub]');
                     if (hlsSubBtn && cloudHls) {
                         const sIdx = Number(hlsSubBtn.getAttribute('data-psp-hls-sub'));
@@ -3668,6 +3769,8 @@ window.openSourcePlayer = function(links, options = {}) {
                         if (sIdx >= 0) lastSubTrackIdx = sIdx;
                         cloudHls.subtitleDisplay = sIdx >= 0;
                         cloudHls.subtitleTrack = sIdx;
+                        if (sIdx >= 0) loadDirectSubTrack(sIdx);
+                        else { directSubCues = []; renderSmartSubOverlay(); }
                         const sLbl = sIdx < 0 ? 'Off' : (cloudHls.subtitleTracks?.[sIdx]?.name || cloudHls.subtitleTracks?.[sIdx]?.lang || `Sub ${sIdx + 1}`);
                         showHud(`Subtitles: ${sLbl}`);
                         bindSmartSubtitleTracks();
