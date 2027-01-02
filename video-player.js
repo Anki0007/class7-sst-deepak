@@ -1409,7 +1409,7 @@ window.openSourcePlayer = function(links, options = {}) {
                             </div>
                         </div>
                         <div class="psp-actions">
-                            <span class="psp-srv-pill" data-psp-cur-server hidden>Server 1</span><button type="button" class="psp-ibtn" data-psp-switch-src hidden title="All Servers">Servers</button><button type="button" class="psp-ibtn" data-psp-next-src hidden title="Next Server">Next Server</button><button type="button" class="psp-ibtn" data-psp-drive-rotate title="Rotate screen" aria-label="Rotate screen"><i class="fa-solid fa-rotate"></i></button><button type="button" class="psp-ibtn" data-psp-drive-fs title="Fullscreen" aria-label="Fullscreen"><i class="fa-solid fa-expand"></i></button><button type="button" class="psp-ibtn" data-psp-close aria-label="Close Player">&times;</button>
+                            <span class="psp-srv-pill" data-psp-cur-server hidden></span><button type="button" class="psp-ibtn" data-psp-switch-src hidden title="All Servers">Servers</button><button type="button" class="psp-ibtn" data-psp-next-src hidden title="Next Server">Next Server</button><button type="button" class="psp-ibtn" data-psp-drive-rotate title="Rotate screen" aria-label="Rotate screen"><i class="fa-solid fa-rotate"></i></button><button type="button" class="psp-ibtn" data-psp-drive-fs title="Fullscreen" aria-label="Fullscreen"><i class="fa-solid fa-expand"></i></button><button type="button" class="psp-ibtn" data-psp-close aria-label="Close Player">&times;</button>
                         </div>
                     </header>
                     <footer class="psp-ctrl" data-psp-ctrl>
@@ -2191,10 +2191,15 @@ window.openSourcePlayer = function(links, options = {}) {
                     const primaryDriveIdx = sourceCandidates.findIndex(s => s.drivePreviewUrl);
                     if (primaryDriveIdx >= 0 && curEngine !== 'cloud') {
                         curSourceIdx = primaryDriveIdx;
+                        const driveViewMatch = Array.isArray(cfg.fallbackItems)
+                            ? cfg.fallbackItems.find(fi => fi?.type === 'drive-view' && fi?.driveId === sourceCandidates[primaryDriveIdx]?.fileId)
+                            : null;
+                        if (driveViewMatch?.label) sourceCandidates[primaryDriveIdx].serverLabel = driveViewMatch.label;
+                        else if (cfg.activeServerType === 'drive-stream') sourceCandidates[primaryDriveIdx].serverLabel = 'Server 1';
                         syncActiveSourceMeta();
                         drivePreviewUrl = sourceCandidates[primaryDriveIdx].drivePreviewUrl;
-                        statusEl.textContent = 'Opening Google Drive viewer… Please wait';
-                        showPlayerNotice('Stream fail hua — Google Drive Viewer open ho raha hai, player close na karein…', 5500);
+                        statusEl.textContent = `${getCurServerLabel()} · Opening Google Drive viewer…`;
+                        showPlayerNotice(`Stream fail hua — ${getCurServerLabel()} (Google Drive Viewer) open ho raha hai, player close na karein…`, 5500);
                         loadEngine('cloud', startAt);
                         return true;
                     }
@@ -2262,7 +2267,7 @@ window.openSourcePlayer = function(links, options = {}) {
                         root.classList.add('is-drive-preview');
                         volumeWrap.hidden = true;
                         modeBadge.textContent = 'DRIVE CLOUD';
-                        statusEl.textContent = 'Google Drive viewer';
+                        statusEl.textContent = `${getCurServerLabel()} · Google Drive viewer`;
                         video.pause();
                         video.style.display = 'none';
                         const f = document.createElement('iframe');
