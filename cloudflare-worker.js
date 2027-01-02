@@ -4294,6 +4294,51 @@ export default {
         return new Response(upstream.body, { status: 200, headers });
       }
 
+      const isHfPath = !action && url.pathname.startsWith("/hf/");
+      if (isHfPath) {
+        if (method !== "GET" && method !== "HEAD") return json({ error: "Method not allowed" }, 405, cors);
+        let hfPath = "";
+        try { hfPath = decodeURIComponent(url.pathname.slice(4)); } catch { return json({ error: "Invalid HF path" }, 400, cors); }
+        hfPath = hfPath.trim().replace(/^\/+/, "");
+        if (!hfPath || hfPath.length > 512 || hfPath.includes("..") || hfPath.includes("\\") || /[\u0000-\u001f\u007f]/u.test(hfPath)) {
+          return json({ error: "Invalid HF path" }, 400, cors);
+        }
+        const parts = hfPath.split("/").filter(Boolean);
+        if (parts.length < 3 || !/^[A-Za-z0-9._-]+$/.test(parts[0]) || !/^[A-Za-z0-9._-]+$/.test(parts[1])) {
+          return json({ error: "Invalid HF dataset path" }, 400, cors);
+        }
+        const upstreamUrl = `https://huggingface.co/datasets/${encodeURIComponent(parts[0])}/${encodeURIComponent(parts[1])}/resolve/main/${parts.slice(2).map(encodeURIComponent).join("/")}`;
+        const reqHeaders = new Headers();
+        if (env.HF_TOKEN) reqHeaders.set("Authorization", `Bearer ${env.HF_TOKEN}`);
+        const rangeHeader = request.headers.get("Range");
+        if (rangeHeader && method === "GET") reqHeaders.set("Range", rangeHeader);
+
+        const upstreamRes = await fetch(upstreamUrl, { method, headers: reqHeaders, redirect: "follow" });
+        if (!upstreamRes.ok && upstreamRes.status !== 206) {
+          return json({ error: `HF upstream error ${upstreamRes.status}` }, upstreamRes.status === 404 ? 404 : 502, cors);
+        }
+
+        const HF_MIME_MAP = {
+          m3u8: "application/vnd.apple.mpegurl",
+          ts: "video/mp2t",
+          m4s: "video/iso.segment",
+          mp4: "video/mp4",
+          vtt: "text/vtt; charset=utf-8",
+          srt: "application/x-subrip; charset=utf-8"
+        };
+        const ext = (hfPath.match(/\.([A-Za-z0-9]{1,12})$/) || [])[1]?.toLowerCase() || "";
+        const outHeaders = new Headers(cors);
+        outHeaders.set("Accept-Ranges", "bytes");
+        outHeaders.set("Content-Type", HF_MIME_MAP[ext] || upstreamRes.headers.get("Content-Type") || "application/octet-stream");
+        outHeaders.set("Cache-Control", ext === "m3u8" ? "private, max-age=30" : "private, max-age=3600");
+        outHeaders.set("X-Content-Type-Options", "nosniff");
+        const cl = upstreamRes.headers.get("Content-Length");
+        const cr = upstreamRes.headers.get("Content-Range");
+        if (cl) outHeaders.set("Content-Length", cl);
+        if (cr) outHeaders.set("Content-Range", cr);
+        return new Response(method === "HEAD" ? null : upstreamRes.body, { status: upstreamRes.status, headers: outHeaders });
+      }
+
       const isR2Path = !action && url.pathname.startsWith("/r2/");
       if (action === "r2_stream" || isR2Path) {
         if (method !== "GET" && method !== "HEAD") return json({ error: "Method not allowed" }, 405, cors);
