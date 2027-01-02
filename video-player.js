@@ -384,6 +384,7 @@ window.launchPlayableSourceAt = function(entry, startIdx = 0, meta = {}) {
             window.openSourcePlayer(embedListAfter, {
                 epEntry: entry,
                 epMeta: meta,
+                serverLabel: curItem.label,
                 serverPref: { type: 'embed', typeOccurrence: curItem.typeOccurrence || 0 },
                 onPickSources: list.length > 1 ? () => {
                     document.getElementById('provider-player-view')?.remove();
@@ -1101,7 +1102,9 @@ window.openSourcePlayer = function(links, options = {}) {
         restoringRedirect = false;
         redirectStamps.length = 0;
         frame.style.opacity = '1';
-        label.textContent = 'Embed Server ' + (index + 1) + '/' + urls.length;
+        label.textContent = options.serverLabel
+            ? (options.serverLabel + (urls.length > 1 ? ` · ${index + 1}/${urls.length}` : ''))
+            : ('Embed Server ' + (index + 1) + '/' + urls.length);
         next.hidden = !options.onNext && index + 1 >= urls.length;
         frame.src = urls[index];
     }
@@ -1167,6 +1170,7 @@ window.openSourcePlayer = function(links, options = {}) {
 .psp-ibtn.is-on{border-color:#22d3ee;background:rgba(8,145,178,.36);color:#ecfeff}
 #pro-stream-player-modal [data-psp-close]{background:#dc2626!important;border-color:#ef4444!important;color:#ffffff!important}
 #pro-stream-player-modal [data-psp-close]:hover{background:#b91c1c!important}
+.psp-srv-pill{height:40px;padding:0 10px;border-radius:10px;border:1px solid rgba(56,189,248,.48);background:rgba(14,165,233,.20);color:#7dd3fc;font-size:11px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;flex:none}
 #pro-video-el{width:100%;height:100%;max-width:none;max-height:none;object-fit:fill;background:#000;display:block}
 .psp-bright-mask{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:2}
 .psp-cloud-frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;z-index:5}
@@ -1219,7 +1223,7 @@ window.openSourcePlayer = function(links, options = {}) {
 .psp-ext-btn{min-height:30px;padding:4px 9px;border-radius:8px;border:1px solid rgba(56,189,248,.45);background:#0c4a6e;color:#e0f2fe;font-size:10.5px;font-weight:900;text-decoration:none;display:inline-flex;align-items:center;gap:4px;cursor:pointer}
 .psp-ext-btn.is-primary{background:linear-gradient(135deg,#0284c7,#2563eb);border-color:rgba(147,197,253,.65);color:#fff}
 .psp-ext-btn.is-unmute{background:linear-gradient(135deg,#059669,#10b981);border-color:rgba(110,231,183,.65);color:#fff}
-@media(max-width:380px){.psp-ibtn{height:36px;min-width:36px;padding:0 7px;font-size:10px}.psp-chip{min-height:32px;padding:5px 8px}.psp-time{font-size:9.5px}}
+@media(max-width:380px){.psp-ibtn,.psp-srv-pill{height:36px;min-width:36px;padding:0 7px;font-size:10px}.psp-chip{min-height:32px;padding:5px 8px}.psp-time{font-size:9.5px}}
 </style>`);
                 }
 
@@ -1261,7 +1265,7 @@ window.openSourcePlayer = function(links, options = {}) {
                 };
                 const isHlsManifest = url => /\.m3u8(?:$|[?#])/i.test(String(url || '')) || /(?:format|type)=m3u8(?:&|$)/i.test(String(url || ''));
                 const isDashManifest = url => /\.mpd(?:$|[?#])/i.test(String(url || '')) || /(?:format|type)=mpd(?:&|$)/i.test(String(url || ''));
-                const makeSourceEntry = (rawUrl, fallbackDriveId = '') => {
+                const makeSourceEntry = (rawUrl, fallbackDriveId = '', serverLabel = '') => {
                     const cleanUrl = String(rawUrl || '').trim();
                     const fid = (cleanUrl && window.getMediaLinkKind(cleanUrl) === 'drive' ? extractDriveIdAny(cleanUrl) : '') || String(fallbackDriveId || '').trim();
                     const isDrive = Boolean(fid) && (
@@ -1295,7 +1299,8 @@ window.openSourcePlayer = function(links, options = {}) {
                         mediaProxyUrl,
                         forceMp4Url: mp4Url,
                         drivePreviewUrl: isDrive ? `https://drive.google.com/file/d/${encodeURIComponent(fid)}/preview` : '',
-                        startSec: parseDriveStartSec(cleanUrl)
+                        startSec: parseDriveStartSec(cleanUrl),
+                        serverLabel: String(serverLabel || '').trim()
                     };
                 };
                 const sourceCandidates = (() => {
@@ -1309,8 +1314,10 @@ window.openSourcePlayer = function(links, options = {}) {
                         seen.add(sig);
                         list.push(e);
                     };
-                    if (cfg.directUrl || cfg.fileId) pushEntry(makeSourceEntry(cfg.directUrl || '', cfg.fileId || ''));
-                    if (Array.isArray(cfg.fallbackUrls)) {
+                    if (cfg.directUrl || cfg.fileId) pushEntry(makeSourceEntry(cfg.directUrl || '', cfg.fileId || '', cfg.activeServerLabel || ''));
+                    if (Array.isArray(cfg.fallbackItems) && cfg.fallbackItems.length) {
+                        for (const fi of cfg.fallbackItems) pushEntry(makeSourceEntry(fi?.url || '', fi?.driveId || '', fi?.label || ''));
+                    } else if (Array.isArray(cfg.fallbackUrls)) {
                         for (const fu of cfg.fallbackUrls) pushEntry(makeSourceEntry(fu));
                     }
                     // Preserve explicit stream-first order when user picked a stream source, otherwise put Drive first
@@ -1318,7 +1325,8 @@ window.openSourcePlayer = function(links, options = {}) {
                     return list.sort((a, b) => Number(b.isDriveFile) - Number(a.isDriveFile));
                 })();
                 let curSourceIdx = 0;
-                const getCurSource = () => sourceCandidates[curSourceIdx] || makeSourceEntry(cfg.directUrl || '', cfg.fileId || '');
+                const getCurSource = () => sourceCandidates[curSourceIdx] || makeSourceEntry(cfg.directUrl || '', cfg.fileId || '', cfg.activeServerLabel || '');
+                const getCurServerLabel = () => getCurSource().serverLabel || cfg.activeServerLabel || `Server ${curSourceIdx + 1}`;
                 const getFallbackDrivePreviewUrl = () => (getCurSource().drivePreviewUrl || sourceCandidates.find(s => s.drivePreviewUrl)?.drivePreviewUrl || '');
                 const buildStreamUrl = (forceMime = '') => {
                     const cur = getCurSource();
@@ -1401,7 +1409,7 @@ window.openSourcePlayer = function(links, options = {}) {
                             </div>
                         </div>
                         <div class="psp-actions">
-                            <button type="button" class="psp-ibtn" data-psp-switch-src hidden title="All Servers">Servers</button><button type="button" class="psp-ibtn" data-psp-next-src hidden title="Next Server">Next Server</button><button type="button" class="psp-ibtn" data-psp-drive-rotate title="Rotate screen" aria-label="Rotate screen"><i class="fa-solid fa-rotate"></i></button><button type="button" class="psp-ibtn" data-psp-drive-fs title="Fullscreen" aria-label="Fullscreen"><i class="fa-solid fa-expand"></i></button><button type="button" class="psp-ibtn" data-psp-close aria-label="Close Player">&times;</button>
+                            <span class="psp-srv-pill" data-psp-cur-server hidden>Server 1</span><button type="button" class="psp-ibtn" data-psp-switch-src hidden title="All Servers">Servers</button><button type="button" class="psp-ibtn" data-psp-next-src hidden title="Next Server">Next Server</button><button type="button" class="psp-ibtn" data-psp-drive-rotate title="Rotate screen" aria-label="Rotate screen"><i class="fa-solid fa-rotate"></i></button><button type="button" class="psp-ibtn" data-psp-drive-fs title="Fullscreen" aria-label="Fullscreen"><i class="fa-solid fa-expand"></i></button><button type="button" class="psp-ibtn" data-psp-close aria-label="Close Player">&times;</button>
                         </div>
                     </header>
                     <footer class="psp-ctrl" data-psp-ctrl>
@@ -1626,10 +1634,18 @@ window.openSourcePlayer = function(links, options = {}) {
                     else if (audioBad && playedMs >= 3500) { showExtPlayerPrompt('audio', autoMuted); wakeUi(); }
                     else if (autoMuted) showExtPlayerPrompt('muted', true);
                 };
+                const curServerPill = root.querySelector('[data-psp-cur-server]');
+                const syncCurServerPill = () => {
+                    if (!curServerPill) return;
+                    const srvLbl = getCurServerLabel();
+                    curServerPill.textContent = srvLbl;
+                    curServerPill.hidden = !srvLbl;
+                };
                 const syncActiveSourceMeta = () => {
                     streamBaseUrl = buildStreamUrl();
                     forceMp4Url = buildStreamUrl('video/mp4');
                     drivePreviewUrl = getFallbackDrivePreviewUrl();
+                    syncCurServerPill();
                     const bestExternal = streamBaseUrl || forceMp4Url || getCurSource().rawUrl || drivePreviewUrl;
                     root.querySelectorAll('[data-psp-ext-open]').forEach(a => a.setAttribute('href', buildLocalIntentUrl(bestExternal)));
                     root.querySelectorAll('[data-psp-ext-vlc]').forEach(a => a.setAttribute('href', buildLocalIntentUrl(bestExternal, 'org.videolan.vlc')));
@@ -2227,7 +2243,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     }
 
                     if (mode === 'cloudflare') {
-                        setBufLoader(true, 'Preparing stream…');
+                        setBufLoader(true, `Preparing ${getCurServerLabel()}…`);
                         volumeWrap.hidden = true;
                         cloudflareFailed = false;
                         const mySeq = engineStepSeq;
@@ -2268,15 +2284,15 @@ window.openSourcePlayer = function(links, options = {}) {
                         return;
                     }
                     root.classList.remove('is-drive-preview');
-                    setBufLoader(true, cur.isZip ? 'Loading stream…' : 'Buffering…');
+                    setBufLoader(true, cur.isZip ? `Loading ${getCurServerLabel()}…` : `Buffering ${getCurServerLabel()}…`);
                     volumeWrap.hidden = true;
                     video.style.display = 'block';
                     modeBadge.textContent = mode === 'force-mp4' ? 'FORCE MP4' : (mode === 'proxy' ? 'RELAY STREAM' : (cur.isZip ? 'ZIP STREAM' : 'CHUNK STREAM'));
                     statusEl.textContent = cur.isDriveFile
-                        ? 'Google Drive stream loading… Please wait'
+                        ? `${getCurServerLabel()} loading… Please wait`
                         : (sourceCandidates.length > 1
-                            ? `Backup Stream (${curSourceIdx + 1}/${sourceCandidates.length}) · Loading…`
-                            : (cur.isZip ? 'Unpacking stream… Please wait' : 'Loading stream… Please wait'));
+                            ? `${getCurServerLabel()} (${curSourceIdx + 1}/${sourceCandidates.length}) · Loading…`
+                            : `Loading ${getCurServerLabel()}… Please wait`);
                     if (cur.isDriveFile && sourceCandidates.length > 1) {
                         showPlayerNotice('Google Drive stream load ho raha hai — agar fail hua to backup apne aap chalega, player close na karein…', 4500);
                     }
@@ -2704,7 +2720,7 @@ window.openSourcePlayer = function(links, options = {}) {
                     return true;
                 };
                 const handleStreamStall = () => {
-                    const stallLabel = video.seeking ? 'Seeking…' : (video.readyState < 2 ? 'Loading stream…' : 'Buffering…');
+                    const stallLabel = video.seeking ? `Seeking ${getCurServerLabel()}…` : (video.readyState < 2 ? `Loading ${getCurServerLabel()}…` : `Buffering ${getCurServerLabel()}…`);
                     statusEl.textContent = stallLabel;
                     if (curEngine !== 'cloud') setBufLoader(true, stallLabel);
                     clearTimeout(waitingTimer);
